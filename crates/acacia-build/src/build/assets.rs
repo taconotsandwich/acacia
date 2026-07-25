@@ -32,28 +32,12 @@ pub(super) fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<()
     }
 
     eprintln!("step 4/14: generating project audio buses...");
-    let namespace = csharp_namespace_from_project_name(&ctx.manifest.project.name);
+    let namespace = acacia_project::scaffold::csharp_project_namespace(&ctx.manifest.project.name);
     let output_path =
         acacia_project::scaffold::generate_project_audio_buses(&ctx.project_dir, &namespace)
             .map_err(|e| CliError::Other(e.to_string()))?;
     eprintln!("  wrote {}", output_path.display());
     Ok(())
-}
-
-fn csharp_namespace_from_project_name(name: &str) -> String {
-    name.split(['-', '_', ' '])
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => {
-                    let upper: String = first.to_uppercase().collect();
-                    upper + chars.as_str()
-                }
-            }
-        })
-        .collect()
 }
 
 pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {

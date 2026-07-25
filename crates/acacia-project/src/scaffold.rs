@@ -47,6 +47,37 @@ pub struct EnginePaths {
     pub weaver_dll: Option<PathBuf>,
 }
 
+/// Derive a valid C# namespace root from a project name.
+///
+/// The name is split on every non-alphanumeric boundary and pascal-cased, then
+/// the result is guaranteed to be a legal C# identifier: an empty result, or one
+/// that would begin with anything other than an ASCII letter or `_`, is prefixed
+/// with `_`. A project may legally be named with a leading digit (e.g.
+/// `3d-minimal`), but a C# namespace may not begin with one, so `3d-minimal`
+/// becomes `_3dMinimal` rather than the invalid `3dMinimal`.
+///
+/// This is the single derivation for the scripts-build pipeline: the scaffolded
+/// `RootNamespace`, `.csproj`/`.sln` stems and `SampleBehaviour.cs`, the
+/// generated `ProjectAudioBuses.g.cs`, and editor-created scripts all route
+/// through it so every generated `.cs` in a project shares one namespace root.
+pub fn csharp_project_namespace(name: &str) -> String {
+    let mut out = String::new();
+    for part in name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|part| !part.is_empty())
+    {
+        let mut chars = part.chars();
+        if let Some(first) = chars.next() {
+            out.push(first.to_ascii_uppercase());
+            out.push_str(chars.as_str());
+        }
+    }
+    match out.chars().next() {
+        Some(first) if first.is_ascii_alphabetic() || first == '_' => out,
+        _ => format!("_{out}"),
+    }
+}
+
 /// Options for creating a project from one exact canonical sample.
 pub struct ScaffoldOptions<'a> {
     /// Overwrite the target directory if it already exists.
@@ -203,7 +234,7 @@ fn finalize_sample_project(
     rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
 
     if project_has_csharp(project_dir)? {
-        let namespace = to_pascal_case(name);
+        let namespace = csharp_project_namespace(name);
         if project_dir
             .join("settings/project/audio_mixer.toml")
             .is_file()
@@ -377,7 +408,7 @@ fn create_project_package_driven(
         scaffold_csharp,
     )?;
 
-    let namespace = to_pascal_case(name);
+    let namespace = csharp_project_namespace(name);
     if scaffold_csharp {
         std::fs::write(
             project_dir.join(format!("assets/scripts/{}.csproj", namespace)),

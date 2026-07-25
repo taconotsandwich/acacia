@@ -139,31 +139,7 @@ fn is_valid_csharp_identifier(value: &str) -> bool {
 }
 
 pub(super) fn project_script_namespace(project_name: &str) -> String {
-    let namespace = pascal_case(project_name);
-    if is_valid_csharp_identifier(&namespace) {
-        namespace
-    } else {
-        format!("Acacia{namespace}")
-    }
-}
-
-fn pascal_case(value: &str) -> String {
-    let mut out = String::new();
-    for part in value
-        .split(|value: char| !value.is_ascii_alphanumeric())
-        .filter(|part| !part.is_empty())
-    {
-        let mut chars = part.chars();
-        if let Some(first) = chars.next() {
-            out.push(first.to_ascii_uppercase());
-            out.extend(chars);
-        }
-    }
-    if out.is_empty() {
-        "AcaciaProject".to_string()
-    } else {
-        out
-    }
+    scaffold::csharp_project_namespace(project_name)
 }
 
 pub(super) fn script_template(namespace: &str, class_name: &str) -> String {

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use super::csharp_project_namespace;
 use super::templates::*;
 use super::EnginePaths;
 use super::ProjectError;
@@ -423,8 +424,8 @@ pub fn generate_directory_build_props(
 /// the default template if missing. Returns the path to the `.csproj`.
 pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectError> {
     let scripts_dir = project_dir.join("assets/scripts");
-    let pascal_name = to_pascal_case(name);
-    let csproj_path = scripts_dir.join(format!("{}.csproj", pascal_name));
+    let namespace = csharp_project_namespace(name);
+    let csproj_path = scripts_dir.join(format!("{}.csproj", namespace));
 
     if csproj_path.exists() {
         return Ok(csproj_path);
@@ -432,7 +433,6 @@ pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectE
 
     std::fs::create_dir_all(&scripts_dir)?;
 
-    let namespace = to_pascal_case(name);
     std::fs::write(
         &csproj_path,
         DEFAULT_CSPROJ.replace("{namespace}", &namespace),
@@ -486,12 +486,12 @@ pub fn ensure_sln(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectErro
         }
     }
 
-    let pascal_name = to_pascal_case(name);
+    let namespace = csharp_project_namespace(name);
     let project_guid = format!("{{{}}}", uuid::Uuid::new_v4().to_string().to_uppercase());
     let sln_content = DEFAULT_SLN
         .replace("{project_guid}", &project_guid)
-        .replace("{project_name}", &pascal_name);
-    let sln_name = format!("{}.sln", pascal_name);
+        .replace("{project_name}", &namespace);
+    let sln_name = format!("{}.sln", namespace);
     let sln_path = project_dir.join(&sln_name);
     std::fs::write(&sln_path, sln_content)?;
 

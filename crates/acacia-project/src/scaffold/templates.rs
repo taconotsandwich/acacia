@@ -23,19 +23,3 @@ pub(super) const DEFAULT_PERSISTENCE: &str = include_str!("data/persistence.toml
 pub(super) const DEFAULT_EDITOR: &str = include_str!("data/editor.toml");
 
 pub(super) const DEFAULT_TAGS: &str = include_str!("data/tags.toml");
-
-pub(super) fn to_pascal_case(s: &str) -> String {
-    s.split(['-', '_', ' '])
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => {
-                    let upper: String = first.to_uppercase().collect();
-                    upper + chars.as_str()
-                }
-            }
-        })
-        .collect()
-}
