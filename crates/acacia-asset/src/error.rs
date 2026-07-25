@@ -82,6 +82,7 @@ impl From<crate::import_action::ImportExecuteRequestError> for AssetRegistryErro
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 impl From<crate::import_action::ImportActionIdentityError> for AssetRegistryError {
     fn from(error: crate::import_action::ImportActionIdentityError) -> Self {
         Self::Import(error.to_string())
