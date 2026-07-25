@@ -53,6 +53,7 @@ name = "acacia-import-protocol"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-core",
  "serde",
  "serde_json",
  "thiserror",

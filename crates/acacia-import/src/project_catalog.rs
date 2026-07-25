@@ -1,17 +1,23 @@
 use std::path::{Path, PathBuf};
 
+use acacia_asset::ImportTarget;
 use acacia_dylib::{DylibError, FunctionRegistry};
+use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 use acacia_project::{
-    manifest::ProjectManifest,
+    manifest::{ManifestError, ProjectManifest},
     native_plugins::{prepare_host_importer_artifacts, NativePluginError},
 };
 
+use crate::pipeline::failure::project_failure;
 use crate::{ImporterCatalogError, ImporterRegistry};
 
 pub use acacia_project::native_plugins::HostPluginRole;
 
 #[derive(Debug, thiserror::Error)]
-pub enum ProjectImporterCatalogError {
+enum ProjectImporterCatalogError {
+    #[error("failed to load project importer manifest: {0}")]
+    Manifest(#[from] ManifestError),
+
     #[error(transparent)]
     NativePlugin(#[from] NativePluginError),
 
@@ -38,7 +44,30 @@ pub enum ProjectImporterCatalogError {
     },
 }
 
-pub fn project_importer_registry<F>(
+pub fn project_importer_registry(
+    project_dir: &Path,
+    role: HostPluginRole,
+    target: &ImportTarget,
+) -> Result<ImporterRegistry, ImportFailure> {
+    let result = (|| {
+        let manifest = ProjectManifest::load(project_dir)?;
+        let packages = manifest.resolve_engine_packages()?;
+        build_project_importer_registry(project_dir, &manifest, role, |package| {
+            packages.contains(package)
+        })
+    })();
+    result.map_err(|error| {
+        project_failure(
+            project_dir,
+            target,
+            ImportFailurePhase::Preparation,
+            ImportFailureKind::ImporterUnavailable,
+            error,
+        )
+    })
+}
+
+fn build_project_importer_registry<F>(
     project_dir: &Path,
     manifest: &ProjectManifest,
     role: HostPluginRole,
@@ -86,4 +115,47 @@ where
     }
 
     Ok(registry)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_import_protocol::ImportFailureContext;
+
+    #[test]
+    fn project_registry_reports_preparation_failure_for_invalid_engine_identity() {
+        let project = tempfile::tempdir().expect("project tempdir");
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            r#"
+[project]
+name = "invalid-engine"
+
+[engine]
+version = " invalid "
+
+[engine.packages]
+enabled = []
+"#,
+        )
+        .expect("write project manifest");
+        let target = ImportTarget::default();
+
+        let failure =
+            match project_importer_registry(project.path(), HostPluginRole::Client, &target) {
+                Ok(_) => panic!("invalid engine identity must reject registry preparation"),
+                Err(failure) => failure,
+            };
+
+        assert_eq!(failure.phase(), ImportFailurePhase::Preparation);
+        assert_eq!(failure.kind(), ImportFailureKind::ImporterUnavailable);
+        assert_eq!(failure.target(), &target);
+        assert_eq!(
+            failure.context(),
+            &ImportFailureContext::Project {
+                project_root: project.path().to_string_lossy().into_owned(),
+            }
+        );
+        assert!(failure.message().contains("engine identity"));
+    }
 }

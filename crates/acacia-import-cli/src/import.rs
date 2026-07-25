@@ -7,7 +7,6 @@ use std::path::Path;
 
 use acacia_asset::{ImportRole, ImportTarget};
 use acacia_import::{project_importer_registry, HostPluginRole};
-use acacia_project::manifest::ProjectManifest;
 
 use crate::error::ImportCliError as CliError;
 
@@ -22,15 +21,9 @@ pub fn cmd_import(project: &Path, target_platform: &str) -> Result<(), CliError>
     }
     let target = ImportTarget::standard(target_platform, ImportRole::Client)
         .map_err(|error| CliError::Other(error.to_string()))?;
-    let manifest = ProjectManifest::load(project)?;
-    let engine_packages = manifest.resolve_engine_packages()?;
     // The exact target selects the platform's texture format and size limit.
-    let mut pipeline =
-        project_importer_registry(project, &manifest, HostPluginRole::Client, |package| {
-            engine_packages.contains(package)
-        })
-        .map_err(|error| CliError::Other(error.to_string()))?
-        .into_pipeline_with_target(project, target);
+    let importer_registry = project_importer_registry(project, HostPluginRole::Client, &target)?;
+    let mut pipeline = importer_registry.into_pipeline_with_target(project, target);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;

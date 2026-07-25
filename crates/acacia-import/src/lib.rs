@@ -171,6 +171,10 @@ pub(crate) mod test_support {
 
 pub use acacia_asset::ImporterCatalogError;
 pub use acacia_asset::ImporterMetadata;
+pub use acacia_import_protocol::{
+    ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
+    ImportFailurePhase,
+};
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 pub use acaciadata_importer::AcaciaDataImporter;
 #[cfg(any(
@@ -197,8 +201,8 @@ pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
 };
 pub use plugin::AssetWatcherPlugin;
-pub use project_catalog::{project_importer_registry, HostPluginRole, ProjectImporterCatalogError};
-pub use registry::{ImporterRegistry, ImporterResolutionError};
+pub use project_catalog::{project_importer_registry, HostPluginRole};
+pub use registry::{ActionMaterializationFailure, ImporterRegistry, ImporterResolutionError};
 #[cfg(feature = "acacia-render")]
 pub use shader_importer::ShaderImporter;
 #[cfg(feature = "acacia-render2d")]

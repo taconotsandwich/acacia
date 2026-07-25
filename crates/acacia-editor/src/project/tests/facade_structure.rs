@@ -75,8 +75,8 @@ fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
         "asset lifecycle must depend on the import module only for editor options"
     );
     assert!(
-        asset_lifecycle_src.contains(") -> Result<ImportOutcome, EditorProjectError>"),
-        "asset lifecycle must return the core import outcome directly"
+        asset_lifecycle_src.contains(") -> Result<ImportOutcome, ImportFailure>"),
+        "asset lifecycle must return the canonical structured import failure directly"
     );
     assert!(
         asset_create_src.contains("pub fn create_primitive_mesh_asset("),

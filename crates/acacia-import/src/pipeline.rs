@@ -12,6 +12,10 @@ use crate::registry::ImporterRegistry;
 mod action;
 #[path = "pipeline/discovery.rs"]
 mod discovery;
+#[path = "pipeline/execution.rs"]
+mod execution;
+#[path = "pipeline/failure.rs"]
+pub(crate) mod failure;
 #[path = "pipeline/importers.rs"]
 mod importers;
 #[path = "pipeline/operations.rs"]

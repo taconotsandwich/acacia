@@ -190,12 +190,30 @@ fn import_project_asset_rejects_unsupported_extension_without_registry_entry() {
 
     let result = import_project_asset(&mut state, "assets/custom/unsupported.binpack", false);
 
-    assert!(matches!(
-        result,
-        Err(EditorProjectError::AssetRegistry(
-            acacia_asset::AssetRegistryError::Import(_)
-        ))
-    ));
+    let Err(EditorProjectError::Import(failure)) = result else {
+        panic!("unsupported extension must return a structured import failure");
+    };
+    assert_eq!(
+        failure.phase(),
+        acacia_import::ImportFailurePhase::Preparation
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import::ImportFailureKind::InvalidInput
+    );
+    let acacia_import::ImportFailureContext::Source {
+        source_key,
+        importer_id,
+        ..
+    } = failure.context()
+    else {
+        panic!("single-file import failure must retain source context");
+    };
+    assert_eq!(
+        source_key.as_ref().map(ToString::to_string),
+        Some("project://assets/custom/unsupported.binpack".to_string())
+    );
+    assert!(importer_id.is_none());
     let registry = read_test_registry(&project_dir);
     assert!(registry
         .lookup_by_path("assets/custom/unsupported.binpack")

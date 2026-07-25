@@ -338,6 +338,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
     match err {
         EditorProjectError::State(_) => EditorCommandErrorKind::State,
         EditorProjectError::AssetRegistry(_)
+        | EditorProjectError::Import(_)
         | EditorProjectError::AssetNotFound(_)
         | EditorProjectError::EmptyAssetPath
         | EditorProjectError::InvalidAssetPath(_)
@@ -396,7 +397,6 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
         EditorProjectError::Io(_) => EditorCommandErrorKind::Io,
         EditorProjectError::Manifest(_)
-        | EditorProjectError::ImporterCatalog(_)
         | EditorProjectError::Project(_)
         | EditorProjectError::Node(_)
         | EditorProjectError::NoOpenProject

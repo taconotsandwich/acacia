@@ -2,7 +2,6 @@ use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation};
 use acacia_import::{
     project_importer_registry, ArtifactChangeKind, HostPluginRole, ImporterRegistry,
 };
-use acacia_project::manifest::ProjectManifest;
 
 #[test]
 fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
@@ -20,16 +19,18 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
         .join("tests")
         .join("fixtures")
         .join("native-importer-workflow");
-    let manifest = ProjectManifest::from_toml(&format!(
+    std::fs::write(
+        project_root.join("acacia.toml"),
+        format!(
         "[project]\nname = \"native-workflow-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins.workflow]\npath = '{}'\nimporters = true\n",
         fixture_dir.display()
-    ))
+    ),
+    )
     .unwrap();
     let target = ImportTarget::default();
 
     let registry =
-        project_importer_registry(&project_root, &manifest, HostPluginRole::Client, |_| false)
-            .unwrap();
+        project_importer_registry(&project_root, HostPluginRole::Client, &target).unwrap();
     assert_native_workflow_is_the_extension_owner(&registry, &source);
 
     let mut pipeline = registry.into_pipeline_with_target(&project_root, target.clone());

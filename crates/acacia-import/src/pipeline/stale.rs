@@ -1,11 +1,12 @@
-use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
+use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
+use super::failure::source_failure;
 use super::paths::source_path_from_registry_path;
 use super::ImportPipeline;
 
 impl ImportPipeline {
-    pub fn stale_assets(&self) -> Result<Vec<AssetId>, AssetRegistryError> {
+    pub fn stale_assets(&self) -> Result<Vec<AssetId>, ImportFailure> {
         let mut stale = Vec::new();
 
         for entry in self.registry.all_entries() {
@@ -16,16 +17,42 @@ impl ImportPipeline {
                 continue;
             };
             let full_path = self.asset_dir.join(source_path);
-            self.importer_registry.validate_registry_entry(entry)?;
+            self.importer_registry
+                .validate_registry_entry(entry)
+                .map_err(|error| {
+                    source_failure(
+                        &full_path,
+                        &self.target,
+                        Some(entry.key()),
+                        Some(entry.id()),
+                        entry.importer().map(|binding| binding.importer_id()),
+                        ImportFailurePhase::Preparation,
+                        ImportFailureKind::InvalidInput,
+                        error,
+                    )
+                })?;
             let Some(binding) = entry.importer() else {
                 continue;
             };
-            let request = self.analyze_request(
-                entry.id(),
-                entry.path(),
-                &full_path,
-                binding.settings().clone(),
-            )?;
+            let request = self
+                .analyze_request(
+                    entry.id(),
+                    entry.path(),
+                    &full_path,
+                    binding.settings().clone(),
+                )
+                .map_err(|error| {
+                    source_failure(
+                        &full_path,
+                        &self.target,
+                        Some(entry.key()),
+                        Some(entry.id()),
+                        Some(binding.importer_id()),
+                        ImportFailurePhase::Analysis,
+                        ImportFailureKind::InvalidAction,
+                        error,
+                    )
+                })?;
             let evaluation = self.importer_registry.evaluate_action(
                 binding.importer_id(),
                 &request,

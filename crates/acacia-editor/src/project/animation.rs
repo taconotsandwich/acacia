@@ -150,7 +150,7 @@ fn edit_animation_clip_document_journaled(
             write_project_file_atomically(&source_file, &before_bytes)?;
             let _ =
                 import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
-            return Err(err);
+            return Err(err.into());
         }
     } else {
         let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));

@@ -2,7 +2,9 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImporterBinding, ImporterSettings};
 use acacia_core::AssetId;
+use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
+use super::failure::source_failure;
 use super::ImportPipeline;
 
 impl ImportPipeline {
@@ -10,10 +12,10 @@ impl ImportPipeline {
         &mut self,
         path: &Path,
         settings: ImporterSettings,
-    ) -> Result<AssetId, AssetRegistryError> {
+    ) -> Result<AssetId, ImportFailure> {
         self.load_state()?;
         let before_registry = self.registry.clone();
-        let result = (|| {
+        let result: Result<AssetId, AssetRegistryError> = (|| {
             let path = self.canonical_import_source(path)?;
             let registry_path = self.registry_asset_path(&path)?;
             self.register_imported_source(&path, &registry_path)?;
@@ -29,7 +31,25 @@ impl ImportPipeline {
         if result.is_err() {
             self.registry = before_registry;
         }
-        result
+        result.map_err(|error| {
+            let kind = match &error {
+                AssetRegistryError::Io(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    ImportFailureKind::SourceNotFound
+                }
+                AssetRegistryError::Io(_) => ImportFailureKind::Io,
+                _ => ImportFailureKind::InvalidInput,
+            };
+            source_failure(
+                path,
+                &self.target,
+                None,
+                None,
+                None,
+                ImportFailurePhase::Preparation,
+                kind,
+                error,
+            )
+        })
     }
 
     pub(super) fn register_imported_source(

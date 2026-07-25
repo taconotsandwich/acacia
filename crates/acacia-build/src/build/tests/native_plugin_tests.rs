@@ -228,9 +228,8 @@ enabled = ["acacia-import-gltf"]
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let importer_registry = acacia_import::project_importer_registry(
         project_dir,
-        &ctx.manifest,
         acacia_import::HostPluginRole::Client,
-        |package| ctx.engine_packages.contains(package),
+        &ctx.target.import_target(ctx.role),
     )
     .unwrap();
     let mut asset_registry = acacia_asset::AssetRegistry::new();

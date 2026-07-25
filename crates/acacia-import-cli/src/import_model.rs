@@ -12,7 +12,6 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 use acacia_import::{project_importer_registry, HostPluginRole};
-use acacia_project::manifest::ProjectManifest;
 
 use crate::error::ImportCliError as CliError;
 
@@ -113,14 +112,9 @@ pub fn cmd_import_model(
 ) -> Result<ImportModelReport, CliError> {
     let staged = stage_external_model(project_dir, source_path)?;
     let asset_dir = project_dir.join("assets");
-    let manifest = ProjectManifest::load(project_dir)?;
-    let engine_packages = manifest.resolve_engine_packages()?;
+    let target = ImportTarget::default();
 
-    let registry =
-        project_importer_registry(project_dir, &manifest, HostPluginRole::Client, |package| {
-            engine_packages.contains(package)
-        })
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let registry = project_importer_registry(project_dir, HostPluginRole::Client, &target)?;
     let default_settings = registry
         .default_binding_for_source(&staged.staged_path)?
         .settings()
@@ -146,7 +140,7 @@ pub fn cmd_import_model(
         texture_references.insert(dependency.reference.clone());
     }
     let staged_model_key = staged_asset_key(&asset_dir, &staged.staged_path)?;
-    let mut pipeline = registry.into_pipeline_with_target(project_dir, ImportTarget::default());
+    let mut pipeline = registry.into_pipeline_with_target(project_dir, target);
     pipeline.load_state()?;
     let base_settings = pipeline
         .registry()

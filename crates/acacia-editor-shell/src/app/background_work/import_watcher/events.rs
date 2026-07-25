@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use acacia_core::AssetId;
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::AssetEntry;
-use acacia_import::{ArtifactChangeKind, ImportOutcome};
+use acacia_import::{ArtifactChangeKind, ImportFailure, ImportOutcome};
 
 pub(super) type ImportDependencyIndex = HashMap<String, Vec<String>>;
 
@@ -47,12 +47,6 @@ pub(super) enum ImportWorkerMessage {
     /// The worker itself failed catastrophically (e.g. it panicked). Distinct
     /// from a per-file failure, which travels in `Completed.failures`.
     Failed { job_id: EditorJobId, error: String },
-}
-
-/// A single file that failed to import, with the source path for the console.
-pub(super) struct ImportFailure {
-    pub(super) path: String,
-    pub(super) error: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -871,6 +871,7 @@ dependencies = [
  "acacia-graph-view",
  "acacia-graph-view-build",
  "acacia-image",
+ "acacia-import-protocol",
  "acacia-import-support",
  "acacia-loader",
  "acacia-mesh",
@@ -928,6 +929,7 @@ name = "acacia-import-protocol"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-core",
  "serde",
  "serde_json",
  "thiserror 2.0.18",

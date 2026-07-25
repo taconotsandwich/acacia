@@ -203,7 +203,7 @@ fn import_aborts_when_a_declared_input_changes_during_execute() {
 }
 
 #[test]
-fn invalid_primary_path_is_rejected_before_importer_analysis() {
+fn analyze_request_rejects_primary_path_outside_asset_root() {
     let asset_dir = make_temp_dir()
         .canonicalize()
         .expect("canonical asset root");
@@ -212,7 +212,7 @@ fn invalid_primary_path_is_rejected_before_importer_analysis() {
     fs::write(&outside_source, b"outside").expect("write outside source");
     let asset_id = AssetId::new();
     let source_key = acacia_asset::AssetKey::project("outside.probe").unwrap();
-    let request = acacia_asset::ImportAnalyzeRequest::new(
+    let error = acacia_asset::ImportAnalyzeRequest::new(
         asset_id,
         source_key.clone(),
         outside_source.to_string_lossy(),
@@ -221,23 +221,11 @@ fn invalid_primary_path_is_rejected_before_importer_analysis() {
         acacia_asset::ImportTarget::default(),
         std::collections::BTreeMap::from([(source_key, asset_id)]),
     )
-    .unwrap();
-
-    let analyses = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            AnalyzeCountingImporter {
-                analyses: Arc::clone(&analyses),
-            },
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register counting importer");
-    let manifest = acacia_asset::ImportManifest::new(request.target().clone());
-    assert!(registry
-        .materialize_action("analyze-counting", &request, &manifest)
-        .is_err());
-    assert_eq!(analyses.load(std::sync::atomic::Ordering::SeqCst), 0);
+    .expect_err("outside-root primary path must be rejected");
+    assert!(matches!(
+        error,
+        acacia_asset::ImportAnalyzeRequestError::InvalidSourcePath { .. }
+    ));
 
     fs::remove_dir_all(project_root).ok();
 }
@@ -276,6 +264,10 @@ fn action_rejects_a_manifest_for_a_different_target() {
     let error = registry
         .materialize_action("copy", &request, &manifest)
         .expect_err("mismatched manifest target must be rejected");
+    assert!(matches!(
+        &error,
+        crate::ActionMaterializationFailure::InvalidAction(_)
+    ));
     assert!(error.to_string().contains("does not match manifest target"));
 
     fs::remove_dir_all(project_root).ok();

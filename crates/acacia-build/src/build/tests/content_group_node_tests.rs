@@ -74,7 +74,14 @@ compression = "none"
     // Write the node into the import cache exactly as the node importer does:
     // verbatim binary, keeping the `Camera2D` name-form component key.
     let imported = acacia_node::binary::write_binary(&authored_camera_node(2.5)).unwrap();
-    write_node_import_output(project_dir, &test_target(), id, "camera.bin", &imported);
+    write_node_import_output(
+        project_dir,
+        &test_target(),
+        id,
+        id,
+        "camera.bin",
+        &imported,
+    );
 
     write_project_registry(
         project_dir,
@@ -143,7 +150,14 @@ compression = "none"
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
     let imported = acacia_node::binary::write_binary(&authored_camera_node(1.0)).unwrap();
-    write_node_import_output(project_dir, &test_target(), id, "camera.bin", &imported);
+    write_node_import_output(
+        project_dir,
+        &test_target(),
+        id,
+        id,
+        "camera.bin",
+        &imported,
+    );
 
     write_project_registry(
         project_dir,
@@ -198,7 +212,14 @@ enabled = ["acacia-render2d"]
     );
 
     let imported = acacia_node::binary::write_binary(&canonical).unwrap();
-    write_node_import_output(project_dir, &test_target(), id, "camera.bin", &imported);
+    write_node_import_output(
+        project_dir,
+        &test_target(),
+        id,
+        id,
+        "camera.bin",
+        &imported,
+    );
 
     // No content_groups config: the node falls into the default group, which
     // exercises the second (default-group) staging site.

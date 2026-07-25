@@ -393,13 +393,7 @@ impl ImportWatcher {
                             window,
                             session,
                             floating_windows,
-                            ConsoleEntry::warn(
-                                format!(
-                                    "Auto-import failed for {}: {}",
-                                    failure.path, failure.error
-                                ),
-                                "assets",
-                            ),
+                            ConsoleEntry::warn(format!("Auto-import failed: {failure}"), "assets"),
                         );
                     }
                     if !cancelled {

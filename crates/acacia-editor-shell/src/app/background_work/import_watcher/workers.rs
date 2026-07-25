@@ -6,7 +6,7 @@ use std::thread::JoinHandle;
 use acacia_editor::project::{self, ProjectImportOptions};
 use acacia_editor::session::EditorJobId;
 
-use super::events::{ImportFailure, ImportWorkerMessage};
+use super::events::ImportWorkerMessage;
 
 pub(super) fn spawn_import_worker(
     tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
@@ -41,10 +41,7 @@ pub(super) fn spawn_import_worker(
                 };
                 match outcome {
                     Ok(outcome) => outcomes.push(outcome),
-                    Err(error) => failures.push(ImportFailure {
-                        path: rel.clone(),
-                        error: error.to_string(),
-                    }),
+                    Err(failure) => failures.push(failure),
                 }
             });
             let dependency_index = project::project_import_dependency_index(&project_dir)

@@ -69,7 +69,7 @@ pub fn import_project_file_headless(
     project_dir: &Path,
     source_file: &Path,
     options: ProjectImportOptions,
-) -> Result<ImportOutcome, EditorProjectError> {
+) -> Result<ImportOutcome, acacia_import::ImportFailure> {
     import_project_file(project_dir, source_file, options)
 }
 

@@ -365,10 +365,8 @@ fn importer_registry_for_build(ctx: &BuildContext) -> Result<ImporterRegistry, C
     } else {
         HostPluginRole::Client
     };
-    project_importer_registry(&ctx.project_dir, &ctx.manifest, role, |package| {
-        ctx.engine_packages.contains(package)
-    })
-    .map_err(|error| CliError::Other(error.to_string()))
+    let target = ctx.target.import_target(ctx.role);
+    Ok(project_importer_registry(&ctx.project_dir, role, &target)?)
 }
 
 impl NodeInstanceResolver for ProjectRegistryResolver {

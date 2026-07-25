@@ -165,7 +165,23 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
 
     let err = animation_clip3d_set_sample_rate(&mut state, &asset_id, "60").unwrap_err();
 
-    assert!(matches!(err, EditorProjectError::AssetRegistry(_)));
+    let EditorProjectError::Import(failure) = err else {
+        panic!("reimport failure must preserve the structured import failure");
+    };
+    assert_eq!(
+        failure.phase(),
+        acacia_import::ImportFailurePhase::Execution
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import::ImportFailureKind::ImporterRejected
+    );
+    let canonical_source = source.canonicalize().unwrap();
+    assert!(matches!(
+        failure.context(),
+        acacia_import::ImportFailureContext::Action { source_path, .. }
+            if source_path == &canonical_source.to_string_lossy()
+    ), "unexpected import failure context: {:?}", failure.context());
     let text = std::fs::read_to_string(&source).unwrap();
     assert!(text.contains("sample_rate = 24.0"));
     assert!(!text.contains("sample_rate = 60.0"));

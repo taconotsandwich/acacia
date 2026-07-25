@@ -289,32 +289,6 @@ impl Importer for MutatingInputImporter {
     }
 }
 
-struct AnalyzeCountingImporter {
-    analyses: Arc<AtomicUsize>,
-}
-
-impl Importer for AnalyzeCountingImporter {
-    fn metadata(&self) -> ImporterMetadata {
-        test_importer_metadata("analyze-counting", &["probe"])
-    }
-
-    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
-    }
-
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
-        self.analyses.fetch_add(1, Ordering::SeqCst);
-        ImportAnalysis::new(self.metadata().algorithm_version).map_err(Into::into)
-    }
-
-    fn execute(&self, _ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        unreachable!("request validation must reject before execution")
-    }
-}
-
 struct SkipRaceImporter {
     analyses: Arc<AtomicUsize>,
 }

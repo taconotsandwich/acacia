@@ -177,6 +177,7 @@ acacia-obj = { path = "../acacia-obj", default-features = false, optional = true
 acacia-model-import = { path = "../acacia-model-import", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
+acacia-import-protocol = { path = "../acacia-import-protocol" }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }

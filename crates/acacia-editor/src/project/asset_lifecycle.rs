@@ -5,7 +5,10 @@ use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
     ImportManifest, ImportTarget, ImportValidateSettingsRequest, ProjectImportStore,
 };
-use acacia_import::{ImportOptions, ImportOutcome, ImporterRegistry};
+use acacia_import::{
+    project_importer_registry, HostPluginRole, ImportFailure, ImportOptions, ImportOutcome,
+    ImporterRegistry,
+};
 
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField};
@@ -216,10 +219,11 @@ pub(crate) fn import_project_file(
     project_dir: &Path,
     source_file: &Path,
     options: ProjectImportOptions,
-) -> Result<ImportOutcome, EditorProjectError> {
+) -> Result<ImportOutcome, ImportFailure> {
     let target = ImportTarget::default();
-    let mut pipeline =
-        importer_registry_for_project(project_dir)?.into_pipeline_with_target(project_dir, target);
+    let importer_registry =
+        project_importer_registry(project_dir, HostPluginRole::Client, &target)?;
+    let mut pipeline = importer_registry.into_pipeline_with_target(project_dir, target);
     pipeline.load_state()?;
     let outcome = pipeline.import_file_with_options(
         source_file,

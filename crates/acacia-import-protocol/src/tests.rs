@@ -51,6 +51,42 @@ fn frames_after_hello_roundtrip_without_negotiation() {
 }
 
 #[test]
+fn completed_failure_frame_roundtrips_the_canonical_failure() {
+    let failure = ImportFailure::new(
+        ImportFailurePhase::Execution,
+        ImportFailureKind::ImporterRejected,
+        ImportTarget::default(),
+        ImportFailureContext::Source {
+            source_path: "/project/assets/model.fbx".to_string(),
+            source_key: Some(acacia_asset::AssetKey::project("assets/model.fbx").unwrap()),
+            asset_id: None,
+            importer_id: Some("fbx".to_string()),
+        },
+        "decoder rejected input",
+    )
+    .unwrap();
+    let display = failure.to_string();
+    let frame = WorkerFrame::Completed(ImporterCompletion {
+        request_id: 41,
+        outcome: ImporterInvocationOutcome::Failed(failure),
+    });
+
+    let mut encoded = Vec::new();
+    write_worker_frame(&mut encoded, &frame).unwrap();
+    let decoded = read_worker_frame(&mut encoded.as_slice()).unwrap();
+
+    assert_eq!(decoded, frame);
+    let WorkerFrame::Completed(ImporterCompletion {
+        outcome: ImporterInvocationOutcome::Failed(decoded),
+        ..
+    }) = decoded
+    else {
+        panic!("completed failure frame changed shape");
+    };
+    assert_eq!(decoded.to_string(), display);
+}
+
+#[test]
 fn initialization_requires_canonical_sorted_packages_and_bound_artifacts() {
     let artifact = NativeImporterArtifact::new(
         "model-import",

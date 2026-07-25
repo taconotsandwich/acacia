@@ -2,7 +2,9 @@ use acacia_asset::{
     AssetRegistryError, ImportActionIdentity, ImportAnalyzeRequest, ImportManifest, ImportRecord,
 };
 use acacia_core::AssetId;
+use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
+use crate::pipeline::failure::{action_failure, source_materialization_failure};
 use crate::ImporterRegistry;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,13 +44,34 @@ impl ImporterRegistry {
         request: &ImportAnalyzeRequest,
         manifest: &ImportManifest,
         validate_outputs: impl FnOnce(&ImportRecord) -> Result<bool, AssetRegistryError>,
-    ) -> Result<ImportEvaluation, AssetRegistryError> {
-        let action = self.materialize_action(importer_id, request, manifest)?;
+    ) -> Result<ImportEvaluation, ImportFailure> {
+        let source_path = std::path::Path::new(request.source_path());
+        let action = self
+            .materialize_action(importer_id, request, manifest)
+            .map_err(|failure| {
+                source_materialization_failure(
+                    source_path,
+                    request.target(),
+                    request.source_key(),
+                    request.asset_id(),
+                    importer_id,
+                    failure,
+                )
+            })?;
         let status = match manifest.get(action.primary().source_key()) {
             Some(record)
                 if record.action == action
                     && primary_output_matches(record, request.asset_id())
-                    && validate_outputs(record)? =>
+                    && validate_outputs(record).map_err(|error| {
+                        action_failure(
+                            source_path,
+                            request.target(),
+                            &action,
+                            ImportFailurePhase::Evaluation,
+                            ImportFailureKind::StoreRejected,
+                            error,
+                        )
+                    })? =>
             {
                 ImportEvaluationStatus::Current
             }

@@ -1,21 +1,20 @@
 use std::path::Path;
 
-use acacia_asset::{AssetRegistry, ProjectImportStore, ProjectImportWrite};
+use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
 use acacia_import::{project_importer_registry, HostPluginRole, ImporterRegistry};
-use acacia_project::manifest::ProjectManifest;
 
 use super::super::EditorProjectError;
 
 pub(crate) fn importer_registry_for_project(
     project_dir: &Path,
 ) -> Result<ImporterRegistry, EditorProjectError> {
-    let manifest = ProjectManifest::load(project_dir)?;
-    let packages = manifest.resolve_engine_packages()?;
-    project_importer_registry(project_dir, &manifest, HostPluginRole::Client, |package| {
-        packages.contains(package)
-    })
-    .map_err(Into::into)
+    let target = ImportTarget::default();
+    Ok(project_importer_registry(
+        project_dir,
+        HostPluginRole::Client,
+        &target,
+    )?)
 }
 
 pub(crate) fn register_project_source_asset(

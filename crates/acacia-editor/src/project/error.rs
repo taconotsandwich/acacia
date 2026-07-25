@@ -22,6 +22,9 @@ pub enum EditorProjectError {
     AssetRegistry(#[from] acacia_asset::error::AssetRegistryError),
 
     #[error(transparent)]
+    Import(#[from] acacia_import::ImportFailure),
+
+    #[error(transparent)]
     State(#[from] crate::state::EditorStateError),
 
     #[error("no project is open")]
@@ -193,9 +196,6 @@ pub enum EditorProjectError {
 
     #[error("failed to encode asset: {0}")]
     AssetEncodeFailed(String),
-
-    #[error(transparent)]
-    ImporterCatalog(#[from] acacia_import::ProjectImporterCatalogError),
 
     #[error("player build failed: {0}")]
     PlayerBuildFailed(String),

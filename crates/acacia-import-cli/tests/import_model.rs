@@ -10,7 +10,6 @@ use acacia_asset::Importer;
 use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_import_cli::cmd_import_model;
 use acacia_import_cli::import_model::stage_external_model;
-use acacia_project::manifest::ProjectManifest;
 
 /// A project directory with every model importer enabled.
 fn test_project() -> tempfile::TempDir {
@@ -92,14 +91,8 @@ fn configure_model_scale(project: &Path, staged_path: &Path, registry_path: &str
         acacia_asset::ImporterSettingValue::Float(scale),
     );
     let settings = acacia_asset::ImporterSettings::new(values).expect("updated model settings");
-    let manifest = ProjectManifest::load(project).expect("load project");
-    let packages = manifest
-        .resolve_engine_packages()
-        .expect("resolve packages");
-    let registry =
-        project_importer_registry(project, &manifest, HostPluginRole::Client, |package| {
-            packages.contains(package)
-        })
+    let target = acacia_asset::ImportTarget::default();
+    let registry = project_importer_registry(project, HostPluginRole::Client, &target)
         .expect("build importer registry");
     let mut pipeline = registry.into_pipeline(project);
     pipeline.load_state().expect("load import state");

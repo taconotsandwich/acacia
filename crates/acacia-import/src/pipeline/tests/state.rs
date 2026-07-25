@@ -104,9 +104,33 @@ fn failed_import_restores_registry_manifest_and_cache_outputs() {
 
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, FailingAfterWriteImporter);
 
-    let result = pipeline.import_file(&source_path);
+    let failure = pipeline
+        .import_file(&source_path)
+        .expect_err("failing importer must return a structured failure");
 
-    assert!(result.is_err());
+    assert_eq!(
+        failure.phase(),
+        acacia_import_protocol::ImportFailurePhase::Execution
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::ImporterRejected
+    );
+    assert_eq!(failure.target(), pipeline.target());
+    let acacia_import_protocol::ImportFailureContext::Action {
+        source_path: failed_path,
+        action,
+    } = failure.context()
+    else {
+        panic!("execution failure must preserve its complete action");
+    };
+    assert_eq!(failed_path, source_path.to_str().unwrap());
+    assert_eq!(
+        action.primary().source_key().as_str(),
+        "project://assets/broken.fail"
+    );
+    assert_eq!(action.importer().importer_id(), "failing-after-write");
+    assert!(failure.message().contains("forced failure"));
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
     assert!(acacia_asset::ProjectImportStore::open(&cache_dir)
@@ -222,7 +246,73 @@ fn malformed_current_manifest_is_rejected() {
     .expect("corrupt manifest");
 
     let mut reloaded = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
-    assert!(reloaded.load_state().is_err());
+    let failure = reloaded
+        .load_state()
+        .expect_err("malformed state must fail preparation");
+    assert_eq!(
+        failure.phase(),
+        acacia_import_protocol::ImportFailurePhase::Preparation
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::StoreRejected
+    );
+    assert_eq!(failure.target(), reloaded.target());
+    assert_eq!(
+        failure.context(),
+        &acacia_import_protocol::ImportFailureContext::Project {
+            project_root: project_root.to_string_lossy().into_owned(),
+        }
+    );
+
+    fs::remove_dir_all(project_root).ok();
+}
+
+#[test]
+fn save_state_classifies_registry_rejection_as_project_publication_failure() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    pipeline.load_state().expect("load fresh state");
+
+    let source_id = AssetId::new();
+    pipeline.registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
+schema = 2
+
+[[assets]]
+id = "{source_id}"
+path = "assets/unowned.txt"
+key = "project://assets/unowned.txt"
+type_name = "Text"
+
+[assets.importer]
+importer_id = "unavailable"
+
+[assets.importer.settings]
+"#
+    ))
+    .expect("construct registry with a catalog-unowned importer");
+
+    let failure = pipeline
+        .save_state()
+        .expect_err("invalid registry must fail publication");
+    assert_eq!(
+        failure.phase(),
+        acacia_import_protocol::ImportFailurePhase::Publication
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::StoreRejected
+    );
+    assert_eq!(failure.target(), pipeline.target());
+    assert_eq!(
+        failure.context(),
+        &acacia_import_protocol::ImportFailureContext::Project {
+            project_root: project_root.to_string_lossy().into_owned(),
+        }
+    );
+    assert!(failure.message().contains("unavailable"));
 
     fs::remove_dir_all(project_root).ok();
 }

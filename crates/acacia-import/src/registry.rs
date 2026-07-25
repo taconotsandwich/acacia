@@ -26,6 +26,16 @@ pub enum ImporterResolutionError {
     UnknownImporterId { id: String },
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum ActionMaterializationFailure {
+    #[error(transparent)]
+    ImporterUnavailable(AssetRegistryError),
+    #[error(transparent)]
+    ImporterRejected(AssetRegistryError),
+    #[error(transparent)]
+    InvalidAction(AssetRegistryError),
+}
+
 pub struct ImporterRegistry {
     engine_identity: String,
     importers: Vec<Box<dyn Importer>>,
@@ -173,28 +183,45 @@ impl ImporterRegistry {
         importer_id: &str,
         request: &ImportAnalyzeRequest,
         manifest: &ImportManifest,
-    ) -> Result<ImportActionIdentity, AssetRegistryError> {
+    ) -> Result<ImportActionIdentity, ActionMaterializationFailure> {
         let entry = self
             .catalog_entry_by_id(importer_id)
-            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+            .map_err(|error| AssetRegistryError::Import(error.to_string()))
+            .map_err(ActionMaterializationFailure::ImporterUnavailable)?;
         if manifest.target() != request.target() {
-            return Err(AssetRegistryError::Import(format!(
-                "import action target `{}` does not match manifest target `{}`",
-                serde_json::to_string(request.target()).expect("import target must serialize"),
-                serde_json::to_string(manifest.target()).expect("import target must serialize")
-            )));
+            return Err(ActionMaterializationFailure::InvalidAction(
+                AssetRegistryError::Import(format!(
+                    "import action target `{}` does not match manifest target `{}`",
+                    serde_json::to_string(request.target()).expect("import target must serialize"),
+                    serde_json::to_string(manifest.target()).expect("import target must serialize")
+                )),
+            ));
         }
-        let validated = crate::pipeline::validate_action_request(request)?;
-        entry.settings_schema().validate(request.settings())?;
+        let validated = crate::pipeline::validate_action_request(request)
+            .map_err(ActionMaterializationFailure::InvalidAction)?;
+        entry
+            .settings_schema()
+            .validate(request.settings())
+            .map_err(AssetRegistryError::from)
+            .map_err(ActionMaterializationFailure::InvalidAction)?;
         let importer = self
             .resolve_by_id(importer_id)
-            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
-        importer.validate_settings(&ImportValidateSettingsRequest {
-            settings: request.settings().clone(),
-        })?;
-        let analysis = importer.analyze(request)?;
-        analysis.validate_for(request)?;
+            .map_err(|error| AssetRegistryError::Import(error.to_string()))
+            .map_err(ActionMaterializationFailure::ImporterUnavailable)?;
+        importer
+            .validate_settings(&ImportValidateSettingsRequest {
+                settings: request.settings().clone(),
+            })
+            .map_err(ActionMaterializationFailure::ImporterRejected)?;
+        let analysis = importer
+            .analyze(request)
+            .map_err(ActionMaterializationFailure::ImporterRejected)?;
+        analysis
+            .validate_for(request)
+            .map_err(AssetRegistryError::from)
+            .map_err(ActionMaterializationFailure::InvalidAction)?;
         crate::pipeline::materialize_import_action(request, &analysis, entry, manifest, validated)
+            .map_err(ActionMaterializationFailure::InvalidAction)
     }
 
     pub fn register_imported_source(

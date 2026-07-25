@@ -1,3 +1,4 @@
+mod failure;
 mod framing;
 
 use std::fmt;
@@ -6,6 +7,10 @@ use acacia_asset::{ImportTarget, ImporterCatalog, ImporterRequest, ImporterRespo
 use serde::{Deserialize, Serialize};
 
 pub use acacia_asset::Sha256Digest;
+pub use failure::{
+    ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
+    ImportFailurePhase,
+};
 pub use framing::{
     decode_importer_request, decode_importer_response, encode_importer_request,
     encode_importer_response, read_coordinator_frame, read_worker_frame, read_worker_hello,
@@ -371,16 +376,10 @@ pub enum WorkerReadyError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ImporterFailure {
-    pub message: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum ImporterInvocationOutcome {
     Completed(ImporterResponse),
-    Failed(ImporterFailure),
+    Failed(ImportFailure),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
