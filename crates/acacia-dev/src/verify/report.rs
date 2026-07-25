@@ -54,6 +54,9 @@ pub(crate) fn format_step_report(report: &StepReport, index: usize, total: usize
                 report.name, report.duration
             );
         }
+        StepOutcome::Cached => {
+            let _ = writeln!(output, "[{index}/{total}] cached {}", report.name);
+        }
         StepOutcome::Unavailable(message) => {
             let _ = writeln!(
                 output,
@@ -143,6 +146,7 @@ impl StepReport {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum StepOutcome {
     Passed,
+    Cached,
     Failed(String),
     TimedOut(Duration),
     Unavailable(String),
@@ -152,6 +156,7 @@ impl StepOutcome {
     fn label(&self) -> &'static str {
         match self {
             Self::Passed => "passed",
+            Self::Cached => "cached",
             Self::Failed(_) => "failed",
             Self::TimedOut(_) => "timed-out",
             Self::Unavailable(_) => "unavailable",
@@ -160,7 +165,7 @@ impl StepOutcome {
 
     fn detail(&self) -> Option<String> {
         match self {
-            Self::Passed => None,
+            Self::Passed | Self::Cached => None,
             Self::Failed(reason) | Self::Unavailable(reason) => Some(reason.clone()),
             Self::TimedOut(timeout) => Some(format!("timeout after {}s", timeout.as_secs())),
         }
@@ -168,7 +173,7 @@ impl StepOutcome {
 
     pub(super) fn blocks_success(&self, tier: VerifyTier) -> bool {
         match self {
-            Self::Passed => false,
+            Self::Passed | Self::Cached => false,
             Self::Unavailable(_) if tier.tolerates_unavailable_requirements() => false,
             Self::Unavailable(_) | Self::Failed(_) | Self::TimedOut(_) => true,
         }

@@ -1,12 +1,14 @@
-use std::time::Instant;
+use std::path::Path;
+use std::time::{Duration, Instant};
 
 use crate::workspace_root;
 
 use super::{
+    cache::{working_tree_fingerprint, StepCache},
     options::{
         default_log_dir, filter_steps, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier,
     },
-    report::{print_step_report, print_summary, VerifySummary},
+    report::{print_step_report, print_summary, StepOutcome, StepReport, VerifySummary},
     step::{Step, StepRunConfig},
 };
 
@@ -58,17 +60,26 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     std::fs::create_dir_all(&log_dir)
         .map_err(|err| format!("create verifier log dir {}: {err}", log_dir.display()))?;
 
+    // A None fingerprint (any git failure) disables caching without aborting the run.
+    let mut cache = if options.no_cache {
+        None
+    } else {
+        working_tree_fingerprint(&root).map(|fingerprint| StepCache::load(&root, fingerprint))
+    };
+
     let started = Instant::now();
     let mut reports = Vec::new();
 
     for (index, step) in steps.iter().enumerate() {
-        let report = step.run(
+        let report = run_or_reuse_step(
+            step,
             &root,
             &StepRunConfig {
                 index,
                 timeout: options.effective_timeout(step),
                 log_dir: Some(&log_dir),
             },
+            cache.as_mut(),
         )?;
         if !options.json {
             print_step_report(&report, index + 1, steps.len());
@@ -99,6 +110,42 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     }
 }
 
+pub(crate) fn run_or_reuse_step(
+    step: &Step,
+    root: &Path,
+    config: &StepRunConfig<'_>,
+    cache: Option<&mut StepCache>,
+) -> Result<StepReport, String> {
+    let cache_eligible = !step.no_cache;
+    if cache_eligible {
+        if let Some(cache) = &cache {
+            if cache.contains(step.name) {
+                return Ok(cached_report(step));
+            }
+        }
+    }
+    let report = step.run(root, config)?;
+    // Write through after each pass so an aborted run keeps its progress.
+    if cache_eligible && report.outcome == StepOutcome::Passed {
+        if let Some(cache) = cache {
+            cache.record(step.name);
+            cache.save();
+        }
+    }
+    Ok(report)
+}
+
+fn cached_report(step: &Step) -> StepReport {
+    StepReport {
+        name: step.name.to_string(),
+        command: step.command_words(),
+        duration: Duration::ZERO,
+        outcome: StepOutcome::Cached,
+        stdout_log: None,
+        stderr_log: None,
+    }
+}
+
 pub(crate) fn format_tier_catalog() -> String {
     let tiers = VerifyTier::ALL
         .iter()
@@ -126,7 +173,7 @@ pub(crate) fn format_tier_catalog() -> String {
 
 pub(crate) fn format_check_help() -> String {
     let mut output = String::from(
-        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching steps\n  --skip <text>      Exclude matching steps\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --log-dir <path>   Store logs in a custom directory\n\n",
+        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching steps\n  --skip <text>      Exclude matching steps\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --no-cache         Ignore the same-tree resume cache\n  --log-dir <path>   Store logs in a custom directory\n\n",
     );
     output.push_str(&format_tier_catalog());
     output

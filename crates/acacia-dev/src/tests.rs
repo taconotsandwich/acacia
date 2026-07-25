@@ -3,6 +3,7 @@ use acacia_engine_packages::feature_sync::resolve_editor_build_plan;
 
 include!("tests/cli.rs");
 include!("tests/runner.rs");
+include!("tests/cache.rs");
 include!("tests/tiers.rs");
 include!("tests/coverage.rs");
 include!("tests/platform.rs");

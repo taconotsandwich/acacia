@@ -215,6 +215,7 @@ pub(crate) struct VerifyOptions {
     pub(crate) tier: VerifyTier,
     pub(crate) mode: VerifyMode,
     pub(crate) keep_going: bool,
+    pub(crate) no_cache: bool,
     pub(crate) json: bool,
     pub(crate) help: bool,
     pub(crate) only: Vec<String>,
@@ -244,6 +245,7 @@ impl Default for VerifyOptions {
             tier: VerifyTier::Fast,
             mode: VerifyMode::Check,
             keep_going: false,
+            no_cache: false,
             json: false,
             help: false,
             only: Vec::new(),
@@ -275,6 +277,7 @@ impl VerifyOptions {
             match arg.as_str() {
                 "--" => {}
                 "--keep-going" if mode == VerifyMode::Check => options.keep_going = true,
+                "--no-cache" if mode == VerifyMode::Check => options.no_cache = true,
                 "--json" => options.json = true,
                 "-h" | "--help" => options.help = true,
                 "--only" => {

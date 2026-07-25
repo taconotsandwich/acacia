@@ -41,6 +41,9 @@ pub(crate) struct Step {
     pub(crate) env: Vec<(&'static str, &'static str)>,
     pub(crate) kind: StepKind,
     pub(crate) timeout: Duration,
+    // Steps that depend on a GPU adapter or a live window must re-run every time;
+    // same-tree caching would wrongly skip them.
+    pub(crate) no_cache: bool,
 }
 
 impl Step {
@@ -56,6 +59,7 @@ impl Step {
             env: Vec::new(),
             kind: StepKind::Command,
             timeout: Duration::from_secs(120),
+            no_cache: false,
         }
     }
 
@@ -72,11 +76,17 @@ impl Step {
             env: Vec::new(),
             kind: StepKind::UiSessionRequired(platform),
             timeout: Duration::from_secs(120),
+            no_cache: false,
         }
     }
 
     pub(crate) fn requiring_host(mut self, platform: HostPlatform) -> Self {
         self.kind = StepKind::HostRequired(platform);
+        self
+    }
+
+    pub(crate) fn no_cache(mut self) -> Self {
+        self.no_cache = true;
         self
     }
 

@@ -1,3 +1,4 @@
+mod cache;
 mod options;
 mod report;
 mod runner;
@@ -17,6 +18,10 @@ pub(super) use self::{
 
 #[cfg(test)]
 pub(super) use self::{
+    cache::{working_tree_fingerprint, StepCache},
     report::{format_step_report, format_summary},
-    runner::{format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog},
+    runner::{
+        format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,
+        run_or_reuse_step,
+    },
 };

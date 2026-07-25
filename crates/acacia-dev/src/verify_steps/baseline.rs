@@ -371,7 +371,8 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "scaled_overlay_pointer_maps_viewport_position_to_canvas_layout",
             ],
         )
-        .with_timeout(Duration::from_secs(180)),
+        .with_timeout(Duration::from_secs(180))
+        .no_cache(),
         Step::command(
             "editor shell viewport reload model",
             "cargo",
@@ -384,7 +385,8 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "reload_world_does_not_accumulate_entities",
             ],
         )
-        .with_timeout(Duration::from_secs(600)),
+        .with_timeout(Duration::from_secs(600))
+        .no_cache(),
         Step::command(
             "editor shell viewport command surface",
             "cargo",
@@ -397,7 +399,8 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "execute_command_runs_builtins_on_preview_world",
             ],
         )
-        .with_timeout(Duration::from_secs(180)),
+        .with_timeout(Duration::from_secs(180))
+        .no_cache(),
     ]
 }
 

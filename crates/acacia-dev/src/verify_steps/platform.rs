@@ -19,7 +19,8 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
             "--ignored",
         ],
     )
-    .with_timeout(Duration::from_secs(600))]
+    .with_timeout(Duration::from_secs(600))
+    .no_cache()]
 }
 
 pub(crate) fn gpu_readback_steps() -> Vec<Step> {
@@ -28,7 +29,8 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
         "cargo",
         vec!["test", "-p", "acacia-gpu", "--test", "texture_readback"],
     )
-    .with_timeout(Duration::from_secs(180))]
+    .with_timeout(Duration::from_secs(180))
+    .no_cache()]
 }
 
 pub(crate) fn gpu_shell_steps() -> Vec<Step> {
@@ -43,7 +45,8 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
             "viewport_render",
         ],
     )
-    .with_timeout(Duration::from_secs(600))]
+    .with_timeout(Duration::from_secs(600))
+    .no_cache()]
 }
 
 pub(crate) fn ui_linux_steps() -> Vec<Step> {
@@ -118,7 +121,8 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
                 "--exact",
             ],
         )
-        .with_timeout(Duration::from_secs(60)),
+        .with_timeout(Duration::from_secs(60))
+        .no_cache(),
         Step::ui(
             "macOS native editor window automation",
             UiPlatform::MacOs,
@@ -135,7 +139,8 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
             ],
         )
         .with_env("RUST_TEST_THREADS", "1")
-        .with_timeout(Duration::from_secs(900)),
+        .with_timeout(Duration::from_secs(900))
+        .no_cache(),
         Step::ui(
             "macOS viewport render readback",
             UiPlatform::MacOs,
@@ -153,7 +158,8 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
             ],
         )
         .with_env("RUST_TEST_THREADS", "1")
-        .with_timeout(Duration::from_secs(240)),
+        .with_timeout(Duration::from_secs(240))
+        .no_cache(),
         Step::ui(
             "macOS viewport resize readback",
             UiPlatform::MacOs,
@@ -171,7 +177,8 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
             ],
         )
         .with_env("RUST_TEST_THREADS", "1")
-        .with_timeout(Duration::from_secs(240)),
+        .with_timeout(Duration::from_secs(240))
+        .no_cache(),
     ]
 }
 
@@ -196,7 +203,8 @@ pub(crate) fn dogfood_steps() -> Vec<Step> {
     )
     .requiring_host(HostPlatform::LinuxX86_64)
     .with_env("RUST_TEST_THREADS", "1")
-    .with_timeout(Duration::from_secs(1_800))]
+    .with_timeout(Duration::from_secs(1_800))
+    .no_cache()]
 }
 
 pub(crate) fn dogfood_runtime_steps() -> Vec<Step> {
