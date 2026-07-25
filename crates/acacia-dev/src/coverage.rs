@@ -2,6 +2,12 @@ use std::{fs, io::Write, path::Path, process::Command};
 
 use crate::{exit_status_label, require_tool_in_path, run_status, workspace_root};
 
+// Committed whole-percent floor for whole-workspace Rust line coverage, enforced by
+// `just coverage --check`. This is a ratchet: raise it as real coverage rises, and
+// never lower it. A run below the floor means a coverage regression to fix, not a
+// number to relax.
+const COVERAGE_FLOOR_PCT: u32 = 71;
+
 pub(crate) fn coverage(args: Vec<String>) -> Result<(), String> {
     let options = CoverageOptions::parse(args)?;
     if options.help {
@@ -37,6 +43,7 @@ struct CoverageOptions {
     emit_html: bool,
     open_html: bool,
     rust_package: Option<String>,
+    check: bool,
     help: bool,
 }
 
@@ -48,6 +55,7 @@ impl Default for CoverageOptions {
             emit_html: false,
             open_html: false,
             rust_package: None,
+            check: false,
             help: false,
         }
     }
@@ -62,6 +70,7 @@ impl CoverageOptions {
             match arg.as_str() {
                 "--rust-only" => options.run_dotnet = false,
                 "--dotnet-only" => options.run_rust = false,
+                "--check" => options.check = true,
                 "--html" => options.emit_html = true,
                 "--open" => {
                     options.emit_html = true;
@@ -80,6 +89,22 @@ impl CoverageOptions {
             }
             index += 1;
         }
+        if options.check {
+            // The floor is defined on the whole Rust workspace, so --check is
+            // rust-only and cannot be narrowed or swapped to the C# side.
+            if options.rust_package.is_some() {
+                return Err(
+                    "--check enforces the whole Rust workspace floor; remove --package".to_string(),
+                );
+            }
+            if !options.run_rust {
+                return Err(
+                    "--check enforces the Rust workspace floor; it cannot combine with --dotnet-only"
+                        .to_string(),
+                );
+            }
+            options.run_dotnet = false;
+        }
         Ok(options)
     }
 }
@@ -88,11 +113,13 @@ fn print_coverage_help() {
     println!("Usage: just coverage [options]");
     println!();
     println!("Measures test coverage for the Rust workspace and the C# test projects.");
-    println!("Report-only: this command never fails because coverage is low.");
+    println!("Report-only without --check: the command never fails because coverage is low.");
+    println!("With --check it fails when workspace line coverage drops below the committed floor.");
     println!();
     println!("Options:");
     println!("  --rust-only        Only run Rust (cargo-llvm-cov) coverage.");
     println!("  --dotnet-only      Only run C# (coverlet) coverage.");
+    println!("  --check            Rust-only; fail if workspace line coverage is below the floor.");
     println!("  -p, --package <c>  Limit Rust coverage to one crate (e.g. acacia-node).");
     println!("  --html             Also emit an HTML report (Rust) for local browsing.");
     println!("  --open             Open the Rust HTML report when done (implies --html).");
@@ -119,7 +146,15 @@ fn run_rust_coverage(
     } else {
         vec!["--workspace".to_string()]
     };
-    let mut no_report = vec!["llvm-cov".to_string(), "--no-report".to_string()];
+    // Coverage is a measurement tool, not a test gate: the verify tiers own the test
+    // gates, and the workspace carries known-red suites tracked as debt. Without
+    // --ignore-run-fail, cargo-llvm-cov aborts on the first failing suite and never
+    // reports, so measurement would die before producing a number.
+    let mut no_report = vec![
+        "llvm-cov".to_string(),
+        "--no-report".to_string(),
+        "--ignore-run-fail".to_string(),
+    ];
     no_report.append(&mut scope);
     run_status(root, "cargo", &no_report)?;
     run_status(
@@ -151,6 +186,14 @@ fn run_rust_coverage(
         .map_err(|err| format!("write coverage summary to stdout: {err}"))?;
     fs::write(rust_out.join("summary.txt"), &summary)
         .map_err(|err| format!("write rust coverage summary: {err}"))?;
+    if options.check {
+        let summary_text = String::from_utf8_lossy(&summary);
+        let measured = enforce_coverage_floor(&summary_text, COVERAGE_FLOOR_PCT)?;
+        println!();
+        println!(
+            "==> Coverage floor OK: line coverage {measured:.2}% >= floor {COVERAGE_FLOOR_PCT}%"
+        );
+    }
     if options.emit_html {
         run_status(
             root,
@@ -174,6 +217,54 @@ fn run_rust_coverage(
 }
 
 const COVERAGE_IGNORE_REGEX: &str = "(bindings/output/|crates/acacia-bindgen/|-derive/|/tests?/)";
+
+// Column index of the line-coverage percent in the TOTAL row of
+// `cargo llvm-cov report --summary-only`, which is whitespace-separated as:
+//   TOTAL, regions, missed regions, region%, functions, missed functions,
+//   function%, lines, missed lines, LINE% (index 9), then optional branch columns.
+const TOTAL_LINE_COVERAGE_FIELD: usize = 9;
+
+/// Parse the whole-workspace line-coverage percent from the `TOTAL` row of a
+/// `cargo llvm-cov report --summary-only` text block. Returns the percent as an
+/// `f64` (e.g. `71.32`). Any shape that does not match the documented column
+/// layout is an error naming what was expected.
+fn parse_total_line_coverage(summary: &str) -> Result<f64, String> {
+    let total = summary
+        .lines()
+        .find(|line| line.trim_start().starts_with("TOTAL"))
+        .ok_or_else(|| {
+            "coverage summary has no TOTAL row to read line coverage from".to_string()
+        })?;
+    let fields: Vec<&str> = total.split_whitespace().collect();
+    let raw = fields.get(TOTAL_LINE_COVERAGE_FIELD).ok_or_else(|| {
+        format!(
+            "coverage TOTAL row has {} fields, expected line coverage in column {}",
+            fields.len(),
+            TOTAL_LINE_COVERAGE_FIELD + 1
+        )
+    })?;
+    let digits = raw.strip_suffix('%').ok_or_else(|| {
+        format!("coverage TOTAL line-coverage field '{raw}' did not end with '%'")
+    })?;
+    digits
+        .parse::<f64>()
+        .map_err(|err| format!("coverage TOTAL line-coverage field '{raw}' is not a number: {err}"))
+}
+
+/// Read the measured line coverage from `summary` and fail if it is strictly
+/// below `floor` percent. On success returns the measured percent so the caller
+/// can report both numbers.
+fn enforce_coverage_floor(summary: &str, floor: u32) -> Result<f64, String> {
+    let measured = parse_total_line_coverage(summary)?;
+    if measured < f64::from(floor) {
+        Err(format!(
+            "line coverage {measured:.2}% is below the committed floor of {floor}%; \
+             fix the coverage regression instead of lowering the floor"
+        ))
+    } else {
+        Ok(measured)
+    }
+}
 
 fn run_dotnet_coverage(root: &Path, coverage_dir: &Path) -> Result<(), String> {
     require_tool_in_path("dotnet")?;
@@ -276,5 +367,88 @@ mod tests {
     #[test]
     fn coverage_package_option_requires_value() {
         assert!(CoverageOptions::parse(vec!["--package".into()]).is_err());
+    }
+
+    #[test]
+    fn coverage_check_is_rust_only() {
+        let options = CoverageOptions::parse(vec!["--check".into()]).unwrap();
+
+        assert!(options.check);
+        assert!(options.run_rust);
+        assert!(!options.run_dotnet);
+    }
+
+    #[test]
+    fn coverage_check_rejects_package() {
+        let result = CoverageOptions::parse(vec![
+            "--check".into(),
+            "--package".into(),
+            "acacia-node".into(),
+        ]);
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn coverage_check_rejects_dotnet_only() {
+        let result = CoverageOptions::parse(vec!["--check".into(), "--dotnet-only".into()]);
+
+        assert!(result.is_err());
+    }
+
+    const SUMMARY_ABOVE_FLOOR: &str = "\
+Filename                Regions Missed  Cover Functions Missed  Cover  Lines Missed  Cover
+-----------------------------------------------------------------------------------------
+crates/a/src/lib.rs         100     20 80.00%        50     10 80.00%    200     40 80.00%
+-----------------------------------------------------------------------------------------
+TOTAL                      5000   1000 80.00%      2000    400 80.00%  10000   2868 71.32%
+";
+
+    const SUMMARY_BELOW_FLOOR: &str = "\
+Filename                Regions Missed  Cover Functions Missed  Cover  Lines Missed  Cover
+-----------------------------------------------------------------------------------------
+crates/a/src/lib.rs         100     40 60.00%        50     20 60.00%    200     80 60.00%
+-----------------------------------------------------------------------------------------
+TOTAL                      5000   2000 60.00%      2000    800 60.00%  10000   3050 69.50%
+";
+
+    #[test]
+    fn parses_total_line_coverage_above_floor() {
+        let measured = parse_total_line_coverage(SUMMARY_ABOVE_FLOOR).unwrap();
+
+        assert!((measured - 71.32).abs() < 1e-9);
+        assert!(enforce_coverage_floor(SUMMARY_ABOVE_FLOOR, COVERAGE_FLOOR_PCT).is_ok());
+    }
+
+    #[test]
+    fn enforce_coverage_floor_fails_below_floor() {
+        let measured = parse_total_line_coverage(SUMMARY_BELOW_FLOOR).unwrap();
+
+        assert!((measured - 69.50).abs() < 1e-9);
+        assert!(enforce_coverage_floor(SUMMARY_BELOW_FLOOR, COVERAGE_FLOOR_PCT).is_err());
+    }
+
+    #[test]
+    fn parse_total_line_coverage_errors_when_total_row_missing() {
+        let no_total = "\
+Filename                Regions Missed  Cover Functions Missed  Cover  Lines Missed  Cover
+crates/a/src/lib.rs         100     20 80.00%        50     10 80.00%    200     40 80.00%
+";
+
+        assert!(parse_total_line_coverage(no_total).is_err());
+    }
+
+    #[test]
+    fn parse_total_line_coverage_errors_on_malformed_percent() {
+        let malformed = "TOTAL 5000 1000 80.00% 2000 400 80.00% 10000 2868 not-a-percent\n";
+
+        assert!(parse_total_line_coverage(malformed).is_err());
+    }
+
+    #[test]
+    fn parse_total_line_coverage_errors_on_non_numeric_percent() {
+        let non_numeric = "TOTAL 5000 1000 80.00% 2000 400 80.00% 10000 2868 abc%\n";
+
+        assert!(parse_total_line_coverage(non_numeric).is_err());
     }
 }
