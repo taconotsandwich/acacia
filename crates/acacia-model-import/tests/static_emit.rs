@@ -1,13 +1,14 @@
 #![cfg(all(feature = "mesh", not(feature = "animation")))]
 
 use acacia_api_desc::DescriptorKey;
-use acacia_asset::{ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest};
 use acacia_core::AssetId;
 use acacia_model_import::{
     emit_model, ModelAnimation, ModelDocument, ModelImportSettings, ModelInfluence, ModelMesh,
     ModelMorph, ModelNode, ModelSkeleton, ModelSkin, ModelTransform, NodeAttachment,
     PassthroughEncoder,
 };
+
+mod support;
 
 #[test]
 fn mesh_only_emission_omits_animation_owned_assets_and_components() {
@@ -60,23 +61,15 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
     let cache = tempfile::tempdir().expect("create cache");
     let asset_id = AssetId::new();
     let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
-    let analyze_request = ImportAnalyzeRequest::new(
+    let context = support::execute_request(
         asset_id,
-        source_key.clone(),
+        source_key,
         "model.gltf",
         ".",
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
-    )
-    .unwrap();
-    let analysis = ImportAnalysis::new("test").unwrap();
-    let context = ImportExecuteRequest::from_analysis(
-        &analyze_request,
-        &analysis,
-        cache.path().to_string_lossy(),
-    )
-    .unwrap();
+        cache.path(),
+    );
     let result = emit_model(
         &context,
         &document,

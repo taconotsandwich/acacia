@@ -75,7 +75,7 @@ impl Importer for SettingsProbeImporter {
 #[test]
 fn complete_importer_settings_reach_analysis_and_execution() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("asset.settingsprobe");
     fs::write(&source_path, b"source").expect("write source");
 
@@ -108,7 +108,7 @@ fn complete_importer_settings_reach_analysis_and_execution() {
 #[test]
 fn stored_custom_settings_reach_analysis_and_execution_unchanged() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("custom.settingsprobe");
     fs::write(&source_path, b"source").expect("write source");
     let custom = acacia_asset::ImporterSettings::new([

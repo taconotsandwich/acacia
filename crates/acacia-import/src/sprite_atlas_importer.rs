@@ -31,7 +31,7 @@ use acacia_import_support::sprite_settings::{
 };
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_ATLAS_IMPORTER_FINGERPRINT: &str = "binary-value";
+pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "binary-value";
 
 #[derive(Debug, Default, Deserialize)]
 pub struct SpriteAtlasFile {
@@ -84,7 +84,7 @@ impl Importer for SpriteAtlasImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "sprite-atlas",
-            SPRITE_ATLAS_IMPORTER_FINGERPRINT,
+            SPRITE_ATLAS_IMPORTER_ALGORITHM,
             "acacia-render2d",
             ["spriteatlas"],
             ImportStage::Aggregate,
@@ -108,12 +108,12 @@ impl Importer for SpriteAtlasImporter {
                 source.display()
             ))
         })?;
-        let fingerprint_inputs = resolve_sources(asset_dir, &file.atlas.sources)?
+        let source_inputs = resolve_sources(asset_dir, &file.atlas.sources)?
             .into_iter()
             .map(|(path, _meta)| path)
             .collect();
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(fingerprint_inputs)?)
+            .with_source_inputs(source_inputs)?)
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {

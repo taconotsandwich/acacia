@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::frontend;
-use crate::local_inputs::load_gltf_inputs;
+use crate::local_inputs::{load_gltf_inputs, resolve_gltf_dependencies};
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
@@ -23,7 +23,7 @@ use acacia_model_import::{
     PassthroughEncoder, ResolvedModelImportSettings, TextureEncoder,
 };
 
-/// V1 importer fingerprints distinguish the asset shape emitted with animation.
+/// V1 algorithm variants distinguish the asset shape emitted with animation.
 pub const GLTF_IMPORTER_STATIC_V1: &str = "v1-static";
 pub const GLTF_IMPORTER_ANIMATED_V1: &str = "v1-animation";
 
@@ -64,7 +64,7 @@ impl GltfImporter {
         let raw = decode_model_import_settings(ctx.settings(), capabilities)?;
         let resolved = ResolvedModelImportSettings::resolve(&raw, ctx)?;
 
-        let loaded = load_gltf_inputs(&source)?;
+        let loaded = load_gltf_inputs(&source, Path::new(ctx.asset_root()))?;
         let doc =
             frontend::build_document(&loaded.document, &loaded.buffers, &loaded.images, &resolved)?;
 
@@ -137,7 +137,7 @@ impl GltfImporter {
         )?;
         let source = Path::new(request.source_path());
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(model_input_files(source)?)?
+            .with_source_inputs(model_input_files(source, Path::new(request.asset_root()))?)?
             .with_resolved_asset_references(request, settings.asset_references())?)
     }
 }
@@ -149,8 +149,11 @@ impl GltfImporter {
 /// [`GltfImporter::import_with_encoder`] and [`GltfImporter::analyze`]
 /// so the registered input set never drifts from what the import reads.
 ///
-pub fn model_input_files(source: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
-    Ok(model_dependencies(source)?
+pub fn model_input_files(
+    source: &Path,
+    asset_root: &Path,
+) -> Result<Vec<PathBuf>, AssetRegistryError> {
+    Ok(model_dependencies(source, asset_root)?
         .into_iter()
         .map(|dependency| dependency.source_path().to_owned())
         .collect::<BTreeSet<_>>()
@@ -158,8 +161,11 @@ pub fn model_input_files(source: &Path) -> Result<Vec<PathBuf>, AssetRegistryErr
         .collect())
 }
 
-pub fn model_dependencies(source: &Path) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
-    Ok(load_gltf_inputs(source)?.dependencies)
+pub fn model_dependencies(
+    source: &Path,
+    asset_root: &Path,
+) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
+    resolve_gltf_dependencies(source, asset_root)
 }
 
 fn requires_unsupported_compression(document: &gltf::Document) -> bool {
@@ -174,6 +180,8 @@ mod tests {
     use std::fs;
 
     fn analyze_request(source: &Path, asset_root: &Path) -> ImportAnalyzeRequest {
+        let source = source.canonicalize().unwrap();
+        let asset_root = asset_root.canonicalize().unwrap();
         let asset_id = acacia_core::AssetId::new();
         let source_key = acacia_asset::AssetKey::project("assets/test.gltf").unwrap();
         ImportAnalyzeRequest::new(
@@ -214,7 +222,8 @@ mod tests {
         }"#;
         fs::write(&gltf, json).expect("write gltf");
 
-        let inputs = model_input_files(&gltf).unwrap();
+        let asset_root = dir.path().canonicalize().unwrap();
+        let inputs = model_input_files(&gltf, &asset_root).unwrap();
         assert!(
             inputs.contains(&fs::canonicalize(dir.path().join("geometry.bin")).unwrap()),
             "external buffer must be listed: {inputs:?}"
@@ -227,6 +236,28 @@ mod tests {
             !inputs.iter().any(|p| p.to_string_lossy().contains("data:")),
             "data-URI image must not be listed as a file: {inputs:?}"
         );
+    }
+
+    #[test]
+    fn analysis_does_not_decode_embedded_data_uris() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let asset_root = dir.path().canonicalize().unwrap();
+        let gltf = asset_root.join("scene.gltf");
+        fs::write(
+            &gltf,
+            r#"{
+                "asset":{"version":"2.0"},
+                "buffers":[
+                    {"uri":"data:application/octet-stream;base64,not-valid-base64","byteLength":4}
+                ]
+            }"#,
+        )
+        .expect("write gltf");
+
+        let analysis = GltfImporter
+            .analyze(&analyze_request(&gltf, &asset_root))
+            .expect("embedded bytes are not external analysis inputs");
+        assert!(analysis.source_inputs().is_empty());
     }
 
     #[test]
@@ -261,6 +292,46 @@ mod tests {
         assert!(error.to_string().contains("unsupported"));
     }
 
+    #[test]
+    fn analysis_rejects_external_inputs_outside_asset_root_before_loading() {
+        let project = tempfile::tempdir().expect("tempdir");
+        let project_root = project.path().canonicalize().unwrap();
+        let asset_root = project_root.join("assets");
+        fs::create_dir(&asset_root).expect("create assets");
+        let outside = project_root.join("outside.bin");
+        fs::write(&outside, [1, 2, 3, 4]).expect("write outside buffer");
+        let gltf = asset_root.join("scene.gltf");
+        fs::write(
+            &gltf,
+            r#"{"asset":{"version":"2.0"},"buffers":[{"uri":"../outside.bin","byteLength":4}]}"#,
+        )
+        .expect("write gltf");
+
+        let error = GltfImporter
+            .analyze(&analyze_request(&gltf, &asset_root))
+            .expect_err("outside-root buffer must be rejected");
+        assert!(error.to_string().contains("outside model asset root"));
+    }
+
+    #[test]
+    fn analysis_rejects_nonregular_external_inputs_before_loading() {
+        let project = tempfile::tempdir().expect("tempdir");
+        let asset_root = project.path().canonicalize().unwrap();
+        let directory = asset_root.join("buffer.bin");
+        fs::create_dir(&directory).expect("create nonregular buffer");
+        let gltf = asset_root.join("scene.gltf");
+        fs::write(
+            &gltf,
+            r#"{"asset":{"version":"2.0"},"buffers":[{"uri":"buffer.bin","byteLength":4}]}"#,
+        )
+        .expect("write gltf");
+
+        let error = GltfImporter
+            .analyze(&analyze_request(&gltf, &asset_root))
+            .expect_err("nonregular buffer must be rejected");
+        assert!(error.to_string().contains("must be a regular file"));
+    }
+
     fn settings_with_texture_reference(reference: &str) -> acacia_asset::ImporterSettings {
         let mut values =
             acacia_model_import::model_import_settings_schema(model_import_capabilities(true))
@@ -284,7 +355,8 @@ mod tests {
     #[test]
     fn analysis_declares_model_registry_texture_references() {
         let source_dir = tempfile::tempdir().unwrap();
-        let source = source_dir.path().join("model.gltf");
+        let asset_root = source_dir.path().canonicalize().unwrap();
+        let source = asset_root.join("model.gltf");
         fs::write(&source, r#"{"asset":{"version":"2.0"}}"#).unwrap();
         let source_id = acacia_core::AssetId::new();
         let texture_id = acacia_core::AssetId::new();
@@ -295,7 +367,7 @@ mod tests {
             source_id,
             source_key.clone(),
             source.to_string_lossy(),
-            source_dir.path().to_string_lossy(),
+            asset_root.to_string_lossy(),
             settings_with_texture_reference(&reference),
             acacia_asset::ImportTarget::default(),
             [(source_key, source_id), (texture_key, texture_id)]
@@ -310,10 +382,14 @@ mod tests {
             analysis.resolved_asset_references().get(&reference),
             Some(&texture_id)
         );
-        assert_eq!(analysis.external_asset_dependencies(), &[texture_id]);
+        assert_eq!(analysis.asset_dependencies(), &[texture_id]);
 
-        let execute =
-            acacia_asset::ImportExecuteRequest::from_analysis(&request, &analysis, "/tmp").unwrap();
+        let execute = acacia_import_test_support::test_execute_request(
+            &GltfImporter,
+            &request,
+            &analysis,
+            Path::new("/tmp"),
+        );
         assert_eq!(
             execute.resolve_asset_reference(&reference),
             Some(texture_id)
@@ -327,7 +403,8 @@ mod tests {
     #[test]
     fn analysis_rejects_unknown_model_registry_texture_references() {
         let source_dir = tempfile::tempdir().unwrap();
-        let source = source_dir.path().join("model.gltf");
+        let asset_root = source_dir.path().canonicalize().unwrap();
+        let source = asset_root.join("model.gltf");
         fs::write(&source, r#"{"asset":{"version":"2.0"}}"#).unwrap();
         let source_id = acacia_core::AssetId::new();
         let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
@@ -336,7 +413,7 @@ mod tests {
             source_id,
             source_key.clone(),
             source.to_string_lossy(),
-            source_dir.path().to_string_lossy(),
+            asset_root.to_string_lossy(),
             settings_with_texture_reference(reference),
             acacia_asset::ImportTarget::default(),
             [(source_key, source_id)].into_iter().collect(),

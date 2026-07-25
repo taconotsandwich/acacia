@@ -77,7 +77,7 @@ impl Importer for GltfImporter {
                 request,
                 self.animation_enabled && cfg!(feature = "acacia-animation"),
             )?
-            .with_identity_salt(self.metadata().algorithm_version)?)
+            .with_action_variant(self.metadata().algorithm_version)?)
     }
 }
 

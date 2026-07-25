@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetKey, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, Importer,
+    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportTarget, Importer,
 };
 use acacia_core::AssetId;
 use acacia_import::sprite_sheet_importer::SpriteSheetImporter;
@@ -22,7 +22,7 @@ fn temp_dir(label: &str) -> PathBuf {
         .join(format!("acacia-render2d-spritesheet-int-{label}-{id}"))
         .join("assets");
     fs::create_dir_all(&path).expect("create temp dir");
-    path
+    path.canonicalize().expect("canonical temp dir")
 }
 
 fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
@@ -37,7 +37,12 @@ fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
 fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
     let cache_dir = temp_dir("cache");
     let asset_id = AssetId::new();
-    let source_key = AssetKey::project("assets/test.spritesheet").unwrap();
+    let source_path = descriptor
+        .strip_prefix(asset_dir)
+        .expect("descriptor must be below asset root")
+        .to_str()
+        .expect("descriptor path must be UTF-8");
+    let source_key = AssetKey::project(source_path).unwrap();
     let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
         source_key.clone(),
@@ -48,18 +53,36 @@ fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
         BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
-    let analysis = ImportAnalysis::new("test").unwrap();
-    let ctx = ImportExecuteRequest::from_analysis(
-        &analyze_request,
-        &analysis,
-        cache_dir.to_string_lossy(),
-    )
-    .unwrap();
+    let ctx = materialized_request(&analyze_request, &cache_dir);
     let result = SpriteSheetImporter
         .execute(&ctx)
         .expect("spritesheet import should succeed");
     let _ = cache_dir;
     result
+}
+
+fn materialized_request(
+    analyze_request: &ImportAnalyzeRequest,
+    output_dir: &Path,
+) -> ImportExecuteRequest {
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
+    registry
+        .register(
+            SpriteSheetImporter,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
+        .expect("register spritesheet importer");
+    let manifest = ImportManifest::new(analyze_request.target().clone());
+    let action = registry
+        .materialize_action("sprite-sheet", analyze_request, &manifest)
+        .expect("materialize spritesheet action");
+    ImportExecuteRequest::new(
+        action,
+        analyze_request.source_path(),
+        output_dir.to_string_lossy(),
+        analyze_request.asset_root(),
+    )
+    .unwrap()
 }
 
 fn read_atlas(path: &str) -> StoredTextureAtlas {
@@ -255,7 +278,7 @@ metadata = "sheet.json"
     )
     .expect("descriptor");
 
-    let registry = ImporterRegistry::with_defaults();
+    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
     let mut pipeline = registry.into_pipeline(
         asset_dir
             .parent()
@@ -309,12 +332,7 @@ metadata = "sheet.json"
     let analysis = SpriteSheetImporter
         .analyze(&analyze_request)
         .expect("analyze spritesheet");
-    let ctx = ImportExecuteRequest::from_analysis(
-        &analyze_request,
-        &analysis,
-        cache_dir.to_string_lossy(),
-    )
-    .unwrap();
+    let ctx = materialized_request(&analyze_request, &cache_dir);
     let _ = SpriteSheetImporter
         .execute(&ctx)
         .expect("import should succeed");
@@ -322,20 +340,14 @@ metadata = "sheet.json"
     // Both image and metadata files must be recorded so editing them forces
     // reimport.
     assert!(
-        analysis
-            .fingerprint_inputs()
-            .iter()
-            .any(|p| p == &image_path),
-        "image path missing from fingerprint_inputs: {:?}",
-        analysis.fingerprint_inputs()
+        analysis.source_inputs().iter().any(|p| p == &image_path),
+        "image path missing from source_inputs: {:?}",
+        analysis.source_inputs()
     );
     assert!(
-        analysis
-            .fingerprint_inputs()
-            .iter()
-            .any(|p| p == &json_path),
-        "metadata path missing from fingerprint_inputs: {:?}",
-        analysis.fingerprint_inputs()
+        analysis.source_inputs().iter().any(|p| p == &json_path),
+        "metadata path missing from source_inputs: {:?}",
+        analysis.source_inputs()
     );
 
     fs::remove_dir_all(&asset_dir).ok();

@@ -23,14 +23,14 @@ use crate::image_import_settings::{
 #[derive(Default)]
 pub struct ImageImporter;
 
-/// Importer fingerprint for the binary stored-sprite and atlas payloads.
-pub const IMAGE_IMPORTER_FINGERPRINT: &str = "binary-value";
+/// Importer algorithm identity for the binary stored-sprite and atlas payloads.
+pub const IMAGE_IMPORTER_ALGORITHM: &str = "binary-value";
 
 impl Importer for ImageImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "image",
-            IMAGE_IMPORTER_FINGERPRINT,
+            IMAGE_IMPORTER_ALGORITHM,
             "acacia-render",
             [
                 "png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "gif", "tif", "tiff",
@@ -68,7 +68,7 @@ impl Importer for ImageImporter {
                         Path::new(request.source_path()),
                         &settings.terrain,
                     );
-                    Ok(analysis.with_fingerprint_inputs(inputs)?)
+                    Ok(analysis.with_source_inputs(inputs)?)
                 }
                 #[cfg(not(feature = "acacia-terrain"))]
                 {
@@ -147,7 +147,11 @@ fn import_texture_or_sprite(
     fs::create_dir_all(cache_parent)?;
 
     fs::write(&output_path, &baked.atex)?;
-    let dependencies = ctx.dependencies().to_vec();
+    let dependencies: Vec<acacia_core::AssetId> = ctx
+        .asset_dependencies()
+        .iter()
+        .map(acacia_asset::ImportAssetDependency::asset_id)
+        .collect();
     let primary = acacia_asset::ImportOutput {
         asset_id: ctx.asset_id(),
         subasset: None,
@@ -310,7 +314,7 @@ mod tests {
         let importer = ImageImporter::default();
         assert_eq!(
             importer.metadata().algorithm_version,
-            IMAGE_IMPORTER_FINGERPRINT
+            IMAGE_IMPORTER_ALGORITHM
         );
     }
 
@@ -331,7 +335,7 @@ mod tests {
         let analysis = ImageImporter::default()
             .analyze(&request)
             .expect("analyze image");
-        assert_eq!(analysis.identity_salt(), IMAGE_IMPORTER_FINGERPRINT);
+        assert_eq!(analysis.action_variant(), IMAGE_IMPORTER_ALGORITHM);
     }
 
     #[test]

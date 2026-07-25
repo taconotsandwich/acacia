@@ -17,14 +17,14 @@ use acacia_asset::{
     ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 use acacia_model_import::{
-    canonical_model_texture_reference, decode_model_import_settings, emit_model,
-    ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder,
+    canonical_model_source_input, canonical_model_texture_reference, decode_model_import_settings,
+    emit_model, ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder,
     ResolvedModelImportSettings, TextureEncoder,
 };
 
 use acacia_ufbx::{build_document, resolve_relative, ExternalTexture, ExternalTextures};
 
-/// V1 importer fingerprints distinguish the asset shape emitted with animation.
+/// V1 algorithm variants distinguish the asset shape emitted with animation.
 pub const FBX_IMPORTER_STATIC_V1: &str = "v1-static";
 pub const FBX_IMPORTER_ANIMATED_V1: &str = "v1-animation";
 
@@ -60,14 +60,18 @@ impl FbxImporter {
         texture_encoder: &dyn TextureEncoder,
         animation_enabled: bool,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = PathBuf::from(ctx.source_path());
+        let asset_root = Path::new(ctx.asset_root());
+        let source =
+            canonical_model_source_input(Path::new(ctx.source_path()), asset_root, "FBX source")?;
         let capabilities = model_import_capabilities(animation_enabled);
         let raw = decode_model_import_settings(ctx.settings(), capabilities)?;
         let resolved = ResolvedModelImportSettings::resolve(&raw, ctx)?;
 
         let bytes = fs::read(&source)?;
         let scene = load_scene(&bytes, resolved.scale)?;
-        let external = load_external_textures(&scene, source.parent())?.textures;
+        let texture_sources =
+            resolve_external_texture_sources(&scene, source.parent(), asset_root)?;
+        let external = load_external_textures(&texture_sources)?;
         let document = build_document(&scene, &resolved, "fbx-import", &external)?;
 
         emit_model(ctx, &document, &raw, texture_encoder)
@@ -125,7 +129,7 @@ impl FbxImporter {
         )?;
         let source = Path::new(request.source_path());
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(model_input_files(source)?)?
+            .with_source_inputs(model_input_files(source, Path::new(request.asset_root()))?)?
             .with_resolved_asset_references(request, settings.asset_references())?)
     }
 }
@@ -136,11 +140,13 @@ impl FbxImporter {
 /// [`FbxImporter::import_with_encoder`] and [`FbxImporter::analyze`] so the
 /// registered input set never drifts from what the import reads.
 ///
-/// Texture discovery needs a full ufbx parse, so this runs on every
-/// discovery/stale pass, not just on reimport. An external texture without a
-/// usable path, or whose file cannot be read, is rejected.
-pub fn model_input_files(source: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
-    Ok(model_dependencies(source)?
+/// Texture discovery parses only the primary FBX bytes. External paths are
+/// confined and declared without reading their contents during analysis.
+pub fn model_input_files(
+    source: &Path,
+    asset_root: &Path,
+) -> Result<Vec<PathBuf>, AssetRegistryError> {
+    Ok(model_dependencies(source, asset_root)?
         .into_iter()
         .map(|dependency| dependency.source_path().to_owned())
         .collect::<BTreeSet<_>>()
@@ -148,23 +154,38 @@ pub fn model_input_files(source: &Path) -> Result<Vec<PathBuf>, AssetRegistryErr
         .collect())
 }
 
-pub fn model_dependencies(source: &Path) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
-    let bytes = fs::read(source)?;
+pub fn model_dependencies(
+    source: &Path,
+    asset_root: &Path,
+) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
+    let source = canonical_model_source_input(source, asset_root, "FBX source")?;
+    let bytes = fs::read(&source)?;
     let scene = load_scene(&bytes, 1.0)?;
-    Ok(load_external_textures(&scene, source.parent())?.dependencies)
+    Ok(
+        resolve_external_texture_sources(&scene, source.parent(), asset_root)?
+            .into_iter()
+            .map(|source| {
+                ModelSourceDependency::texture(
+                    canonical_model_texture_reference(&source.reference),
+                    source.path,
+                )
+            })
+            .collect(),
+    )
 }
 
-struct LoadedExternalTextures {
-    textures: ExternalTextures,
-    dependencies: Vec<ModelSourceDependency>,
+struct ExternalTextureSource {
+    element_id: u32,
+    reference: String,
+    path: PathBuf,
 }
 
-fn load_external_textures(
+fn resolve_external_texture_sources(
     scene: &ufbx::Scene,
     base: Option<&Path>,
-) -> Result<LoadedExternalTextures, AssetRegistryError> {
-    let mut textures = ExternalTextures::new();
-    let mut dependencies = Vec::new();
+    asset_root: &Path,
+) -> Result<Vec<ExternalTextureSource>, AssetRegistryError> {
+    let mut sources = Vec::new();
     for texture in &scene.textures {
         if !texture.content.is_empty() {
             continue;
@@ -186,44 +207,53 @@ fn load_external_textures(
                 "FBX texture reference has no source directory: {reference}"
             ))
         })?;
-        let path = fs::canonicalize(&candidate).map_err(|error| {
+        let path = canonical_model_source_input(
+            &candidate,
+            asset_root,
+            &format!("FBX texture `{reference}`"),
+        )?;
+        sources.push(ExternalTextureSource {
+            element_id: texture.element.element_id,
+            reference: reference.to_owned(),
+            path,
+        });
+    }
+    Ok(sources)
+}
+
+fn load_external_textures(
+    sources: &[ExternalTextureSource],
+) -> Result<ExternalTextures, AssetRegistryError> {
+    let mut textures = ExternalTextures::new();
+    for source in sources {
+        let bytes = fs::read(&source.path).map_err(|error| {
             AssetRegistryError::Import(format!(
-                "failed to resolve FBX texture '{reference}' at '{}': {error}",
-                candidate.display()
-            ))
-        })?;
-        let bytes = fs::read(&path).map_err(|error| {
-            AssetRegistryError::Import(format!(
-                "failed to read FBX texture '{reference}' at '{}': {error}",
-                path.display()
+                "failed to read FBX texture '{}' at '{}': {error}",
+                source.reference,
+                source.path.display()
             ))
         })?;
         if bytes.is_empty() {
             return Err(AssetRegistryError::Import(format!(
-                "FBX texture '{reference}' at '{}' is empty",
-                path.display()
+                "FBX texture '{}' at '{}' is empty",
+                source.reference,
+                source.path.display()
             )));
         }
-        let suggested_name = path
+        let suggested_name = source
+            .path
             .file_name()
             .and_then(|name| name.to_str())
             .map(str::to_owned);
-        dependencies.push(ModelSourceDependency::texture(
-            canonical_model_texture_reference(reference),
-            path.clone(),
-        ));
         textures.insert(
-            texture.element.element_id,
+            source.element_id,
             ExternalTexture {
                 bytes,
                 suggested_name,
             },
         );
     }
-    Ok(LoadedExternalTextures {
-        textures,
-        dependencies,
-    })
+    Ok(textures)
 }
 
 /// Load an FBX buffer with the engine's normalization options.

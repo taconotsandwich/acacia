@@ -59,6 +59,7 @@ fn record_import_output(
         project_root,
         target,
         asset_id,
+        asset_id,
         subasset,
         type_name,
         output_path
@@ -75,6 +76,7 @@ fn record_import_output(
 fn publish_import_output(
     project_root: &Path,
     target: &acacia_asset::ImportTarget,
+    primary_asset_id: AssetId,
     asset_id: AssetId,
     subasset: Option<&str>,
     type_name: &str,
@@ -91,22 +93,59 @@ fn publish_import_output(
     let prepared = savepoint.prepare(&[staged]).unwrap();
     let prepared_output = prepared.outputs().next().expect("prepared import output");
     let object_sha256 = prepared_output.object_sha256().clone();
+    let source_key =
+        acacia_asset::AssetKey::project(format!("assets/test-{primary_asset_id}.asset")).unwrap();
     let record = acacia_asset::ImportRecord {
-        source_path: format!("assets/test-{asset_id}.asset"),
-        importer_id: "test.importer".to_string(),
-        algorithm_version: "1".to_string(),
-        input_fingerprint: acacia_asset::hash_bytes(
-            format!("test-{asset_id}-{}", target.cache_key()).as_bytes(),
-        ),
-        fingerprint_inputs: Vec::new(),
-        dependency_snapshots: Vec::new(),
-        outputs: vec![acacia_asset::ManifestOutput {
-            asset_id,
-            subasset: subasset.map(str::to_string),
-            type_name: type_name.to_string(),
-            object_sha256,
-            dependencies: Vec::new(),
-        }],
+        action: acacia_asset::ImportActionIdentity::new(
+            acacia_asset::ImportPrimaryInput::new(
+                primary_asset_id,
+                source_key,
+                acacia_asset::hash_bytes(
+                    format!("test-{primary_asset_id}-{}", target.cache_key()).as_bytes(),
+                ),
+            )
+            .unwrap(),
+            Vec::new(),
+            Vec::new(),
+            acacia_asset::ImporterSettings::empty(),
+            target.clone(),
+            acacia_asset::ImporterActionIdentity::new(
+                "test.importer",
+                "1",
+                "test",
+                "test-package",
+                "acacia-test-engine",
+                acacia_asset::ImporterImplementation::BuiltIn,
+            )
+            .unwrap(),
+        )
+        .unwrap(),
+        outputs: if primary_asset_id == asset_id {
+            vec![acacia_asset::ManifestOutput {
+                asset_id,
+                subasset: None,
+                type_name: type_name.to_string(),
+                object_sha256,
+                dependencies: Vec::new(),
+            }]
+        } else {
+            vec![
+                acacia_asset::ManifestOutput {
+                    asset_id: primary_asset_id,
+                    subasset: None,
+                    type_name: "TestPrimary".to_string(),
+                    object_sha256: object_sha256.clone(),
+                    dependencies: Vec::new(),
+                },
+                acacia_asset::ManifestOutput {
+                    asset_id,
+                    subasset: subasset.map(str::to_string),
+                    type_name: type_name.to_string(),
+                    object_sha256,
+                    dependencies: Vec::new(),
+                },
+            ]
+        },
     };
     write.manifest_mut(target).upsert(record).unwrap();
     write.publish_savepoint(prepared).unwrap();
@@ -128,6 +167,7 @@ fn write_import_output(
         project_root,
         target,
         asset_id,
+        asset_id,
         None,
         "TestAsset",
         file_name,
@@ -138,6 +178,7 @@ fn write_import_output(
 fn write_node_import_output(
     project_root: &Path,
     target: &acacia_asset::ImportTarget,
+    source_id: AssetId,
     asset_id: AssetId,
     file_name: &str,
     contents: &[u8],
@@ -145,6 +186,7 @@ fn write_node_import_output(
     publish_import_output(
         project_root,
         target,
+        source_id,
         asset_id,
         Some("node.acacia"),
         "Node",

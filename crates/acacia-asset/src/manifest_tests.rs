@@ -1,351 +1,333 @@
 use super::*;
-use crate::{hash_bytes, ImportTarget};
+use crate::{
+    hash_bytes, ImportActionIdentity, ImportPrimaryInput, ImportRole, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings,
+};
+
+fn action(
+    source: &str,
+    asset_id: AssetId,
+    target: ImportTarget,
+    dependencies: Vec<AssetId>,
+) -> ImportActionIdentity {
+    ImportActionIdentity::new(
+        ImportPrimaryInput::new(
+            asset_id,
+            AssetKey::project(source).unwrap(),
+            hash_bytes(format!("source:{source}").as_bytes()),
+        )
+        .unwrap(),
+        Vec::new(),
+        dependencies
+            .into_iter()
+            .map(|asset_id| ImportAssetDependency::new(asset_id, None, Vec::new()).unwrap())
+            .collect(),
+        ImporterSettings::empty(),
+        target,
+        ImporterActionIdentity::new(
+            "acacia.test",
+            "1",
+            "default",
+            "acacia-asset",
+            "test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap()
+}
 
 fn output(asset_id: AssetId, dependencies: Vec<AssetId>) -> ManifestOutput {
     ManifestOutput {
         asset_id,
         subasset: None,
-        type_name: "TestAsset".to_string(),
+        type_name: "TestAsset".to_owned(),
         object_sha256: hash_bytes(asset_id.to_string().as_bytes()),
         dependencies,
     }
 }
 
-fn record(source_path: &str, asset_id: AssetId, dependencies: Vec<AssetId>) -> ImportRecord {
+fn record(
+    source: &str,
+    asset_id: AssetId,
+    target: ImportTarget,
+    dependencies: Vec<AssetId>,
+) -> ImportRecord {
     ImportRecord {
-        source_path: source_path.to_string(),
-        importer_id: "acacia.test".to_string(),
-        algorithm_version: "1".to_string(),
-        input_fingerprint: hash_bytes(format!("fingerprint-{source_path}").as_bytes()),
-        fingerprint_inputs: vec![FingerprintInput {
-            path: source_path.to_string(),
-            content_hash: Some(hash_bytes(b"source-hash")),
-        }],
-        dependency_snapshots: dependencies
-            .iter()
-            .copied()
-            .map(|asset_id| DependencySnapshot {
-                asset_id,
-                object_sha256: Some(hash_bytes(format!("dependency-{asset_id}").as_bytes())),
-            })
-            .collect(),
+        action: action(source, asset_id, target, dependencies.clone()),
         outputs: vec![output(asset_id, dependencies)],
     }
 }
 
 #[test]
-fn current_schema_round_trips_complete_source_record() {
+fn current_schema_round_trips_complete_action_record() {
+    let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
     let asset_id = AssetId::new();
     let dependency_id = AssetId::new();
     let mut source_record = record(
-        "textures\\characters\\..\\hero.png",
+        "textures/hero.png",
         asset_id,
+        target.clone(),
         vec![dependency_id],
     );
-    source_record.outputs[0].subasset = Some("sprite/idle".to_string());
-    source_record.fingerprint_inputs.push(FingerprintInput {
-        path: "textures/missing.input".to_string(),
-        content_hash: None,
+    let fragment = "sprite/idle";
+    let subasset_id = AssetId::subasset(asset_id, fragment);
+    source_record.outputs.push(ManifestOutput {
+        asset_id: subasset_id,
+        subasset: Some(fragment.to_owned()),
+        type_name: "TestAsset".to_owned(),
+        object_sha256: hash_bytes(b"sprite/idle"),
+        dependencies: vec![asset_id],
     });
 
-    let mut manifest = ImportManifest::new(ImportTarget::default());
-    manifest.upsert(source_record).expect("insert record");
-    let serialized = manifest.to_toml().expect("serialize manifest");
-    let reparsed = ImportManifest::from_toml(&serialized).expect("parse manifest");
-    let parsed = reparsed.get("textures/hero.png").expect("record");
+    let mut manifest = ImportManifest::new(target);
+    manifest.upsert(source_record.clone()).unwrap();
+    let serialized = manifest.to_toml().unwrap();
+    let reparsed = ImportManifest::from_toml(&serialized).unwrap();
+    let parsed = reparsed
+        .get(source_record.action.primary().source_key())
+        .unwrap();
 
-    assert_eq!(parsed.source_path, "textures/hero.png");
-    assert_eq!(parsed.importer_id, "acacia.test");
-    assert_eq!(parsed.algorithm_version, "1");
-    assert_eq!(parsed.outputs.len(), 1);
-    assert_eq!(parsed.outputs[0].subasset.as_deref(), Some("sprite/idle"));
-    assert_eq!(parsed.outputs[0].dependencies, vec![dependency_id]);
-    assert!(parsed
-        .fingerprint_inputs
-        .iter()
-        .any(|input| input.content_hash.is_none()));
-}
-
-#[test]
-fn manifest_output_serializes_the_object_digest_reference() {
-    let mut manifest = ImportManifest::new(ImportTarget::default());
-    manifest
-        .upsert(record("asset.test", AssetId::new(), vec![]))
-        .expect("record");
-    let serialized = manifest.to_toml().expect("manifest");
-
-    assert!(serialized.contains("object_sha256 = "));
-    let parsed = ImportManifest::from_toml(&serialized).expect("parse manifest");
+    assert_eq!(parsed.action, source_record.action);
+    assert!(parsed.outputs.iter().any(|output| {
+        output.asset_id == subasset_id && output.subasset.as_deref() == Some(fragment)
+    }));
     assert_eq!(
         parsed
-            .get("asset.test")
-            .expect("record")
             .outputs
-            .first()
-            .expect("output")
-            .object_sha256,
-        manifest
-            .get("asset.test")
-            .expect("record")
-            .outputs
-            .first()
-            .expect("output")
-            .object_sha256
+            .iter()
+            .find(|output| output.asset_id == asset_id)
+            .unwrap()
+            .dependencies,
+        vec![dependency_id]
     );
+    assert!(serialized.contains("object_sha256 = "));
 }
 
 #[test]
-fn source_paths_normalize_without_changing_case() {
-    assert_eq!(
-        normalize_manifest_path("Characters\\Hero\\.\\..\\HERO.png").expect("normalize"),
-        "Characters/HERO.png"
-    );
-    assert_eq!(
-        normalize_manifest_path("../shared/./image.png").expect("normalize"),
-        "../shared/image.png"
-    );
-    assert_eq!(
-        normalize_manifest_path("//server/assets/../hero.png").expect("normalize"),
-        "//server/hero.png"
-    );
-}
-
-#[test]
-fn upsert_uses_normalized_source_as_identity() {
-    let first_id = AssetId::new();
-    let second_id = AssetId::new();
-    let mut manifest = ImportManifest::new(ImportTarget::default());
-    manifest
-        .upsert(record("sprites/./hero.png", first_id, vec![]))
-        .expect("first insert");
-    let replaced = manifest
-        .upsert(record("sprites\\hero.png", second_id, vec![]))
-        .expect("replacement")
-        .expect("previous record");
-
-    assert_eq!(replaced.outputs[0].asset_id, first_id);
-    assert_eq!(manifest.len(), 1);
-    assert_eq!(
-        manifest
-            .get("sprites/hero.png")
-            .expect("current record")
-            .outputs[0]
-            .asset_id,
-        second_id
-    );
-}
-
-#[test]
-fn needs_reimport_checks_importer_version_and_fingerprint() {
+fn exact_action_equality_controls_manifest_reuse() {
+    let target = ImportTarget::default();
     let id = AssetId::new();
-    let mut manifest = ImportManifest::new(ImportTarget::default());
+    let current = action("asset.test", id, target.clone(), Vec::new());
+    let mut manifest = ImportManifest::new(target.clone());
     manifest
-        .upsert(record("asset.test", id, vec![]))
-        .expect("insert");
+        .upsert(ImportRecord {
+            action: current.clone(),
+            outputs: vec![output(id, Vec::new())],
+        })
+        .unwrap();
 
-    let fingerprint = hash_bytes(b"fingerprint-asset.test");
-    assert!(!manifest.needs_reimport("asset.test", "acacia.test", "1", &fingerprint));
-    assert!(manifest.needs_reimport("asset.test", "acacia.replacement", "1", &fingerprint));
-    assert!(manifest.needs_reimport("asset.test", "acacia.test", "2", &fingerprint));
-    assert!(manifest.needs_reimport("asset.test", "acacia.test", "1", &hash_bytes(b"changed")));
+    assert!(manifest.matches_action(&current));
+    let changed = ImportActionIdentity::new(
+        current.primary().clone(),
+        current.source_inputs().to_vec(),
+        current.asset_dependencies().to_vec(),
+        current.settings().clone(),
+        target,
+        ImporterActionIdentity::new(
+            "acacia.test",
+            "1",
+            "changed",
+            "acacia-asset",
+            "test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(!manifest.matches_action(&changed));
+}
+
+#[test]
+fn manifest_rejects_action_for_another_exact_target() {
+    let client = ImportTarget::standard("linux", ImportRole::Client).unwrap();
+    let server = ImportTarget::standard("linux", ImportRole::Server).unwrap();
+    let record = record("asset.test", AssetId::new(), server, Vec::new());
+
+    assert!(ImportManifest::new(client).upsert(record).is_err());
+}
+
+#[test]
+fn manifest_requires_exactly_one_fragmentless_primary_output() {
+    let target = ImportTarget::default();
+    let primary_id = AssetId::new();
+    let mut missing = record("missing.asset", primary_id, target.clone(), Vec::new());
+    missing.outputs.clear();
+    assert!(ImportManifest::new(target.clone()).upsert(missing).is_err());
+
+    let mut duplicate = record("duplicate.asset", primary_id, target.clone(), Vec::new());
+    duplicate.outputs.push(output(primary_id, Vec::new()));
+    assert!(ImportManifest::new(target.clone())
+        .upsert(duplicate)
+        .is_err());
+
+    let mut mislabeled = record("mislabeled.asset", primary_id, target.clone(), Vec::new());
+    mislabeled.outputs[0].subasset = Some("sprite/idle".to_owned());
+    assert!(ImportManifest::new(target).upsert(mislabeled).is_err());
+}
+
+#[test]
+fn manifest_requires_canonical_subasset_fragment_and_derived_asset_id_pairs() {
+    let target = ImportTarget::default();
+    let primary_id = AssetId::new();
+    let fragment = "sprite/idle";
+    let mut valid = record("valid.asset", primary_id, target.clone(), Vec::new());
+    valid.outputs.push(ManifestOutput {
+        asset_id: AssetId::subasset(primary_id, fragment),
+        subasset: Some(fragment.to_owned()),
+        type_name: "TestAsset".to_owned(),
+        object_sha256: hash_bytes(b"valid subasset"),
+        dependencies: Vec::new(),
+    });
+    ImportManifest::new(target.clone()).upsert(valid).unwrap();
+
+    let mut missing_fragment = record(
+        "missing-fragment.asset",
+        primary_id,
+        target.clone(),
+        Vec::new(),
+    );
+    missing_fragment
+        .outputs
+        .push(output(AssetId::new(), Vec::new()));
+    assert!(ImportManifest::new(target.clone())
+        .upsert(missing_fragment)
+        .is_err());
+
+    let mut mismatched_id = record(
+        "mismatched-id.asset",
+        primary_id,
+        target.clone(),
+        Vec::new(),
+    );
+    let mut mismatched_output = output(AssetId::new(), Vec::new());
+    mismatched_output.subasset = Some(fragment.to_owned());
+    mismatched_id.outputs.push(mismatched_output);
+    assert!(ImportManifest::new(target.clone())
+        .upsert(mismatched_id)
+        .is_err());
+
+    let mut noncanonical = record("noncanonical.asset", primary_id, target.clone(), Vec::new());
+    noncanonical.outputs.push(ManifestOutput {
+        asset_id: AssetId::subasset(primary_id, fragment),
+        subasset: Some("sprite//idle".to_owned()),
+        type_name: "TestAsset".to_owned(),
+        object_sha256: hash_bytes(b"noncanonical subasset"),
+        dependencies: Vec::new(),
+    });
+    assert!(ImportManifest::new(target).upsert(noncanonical).is_err());
 }
 
 #[test]
 fn output_and_reverse_dependency_queries_are_manifest_scoped() {
+    let target = ImportTarget::default();
     let dependency = AssetId::new();
     let dependent = AssetId::new();
-    let mut manifest = ImportManifest::new(ImportTarget::default());
+    let source_key = AssetKey::project("dependent.asset").unwrap();
+    let mut manifest = ImportManifest::new(target.clone());
     manifest
-        .upsert(record("dependent.asset", dependent, vec![dependency]))
-        .expect("dependent record");
+        .upsert(record(
+            "dependent.asset",
+            dependent,
+            target,
+            vec![dependency],
+        ))
+        .unwrap();
 
     assert_eq!(manifest.dependencies_of(dependent), vec![dependency]);
     assert_eq!(manifest.dependents_of(dependency), vec![dependent]);
-    assert_eq!(
-        manifest.dependent_sources_of(dependency),
-        vec!["dependent.asset"]
-    );
+    assert_eq!(manifest.dependent_sources_of(dependency), vec![source_key]);
 }
 
 #[test]
-fn duplicate_output_id_is_rejected() {
+fn duplicate_output_ownership_is_rejected_but_objects_may_be_shared() {
+    let target = ImportTarget::default();
     let shared_id = AssetId::new();
-    let mut manifest = ImportManifest::new(ImportTarget::default());
-    manifest
-        .upsert(record("first.asset", shared_id, vec![]))
-        .expect("first record");
-    let error = manifest
-        .upsert(record("second.asset", shared_id, vec![]))
-        .expect_err("duplicate output must fail");
-
-    assert!(matches!(&error, AssetRegistryError::Duplicate(_)));
-}
-
-#[test]
-fn identical_object_digest_is_allowed_across_assets() {
-    let first = record("first.asset", AssetId::new(), vec![]);
-    let mut second = record("second.asset", AssetId::new(), vec![]);
-    second.outputs[0].object_sha256 = first.outputs[0].object_sha256.clone();
-
-    let mut manifest = ImportManifest::new(ImportTarget::default());
-    manifest.upsert(first).expect("first output owner");
-    manifest
-        .upsert(second)
-        .expect("immutable objects may be shared");
-    assert_eq!(manifest.len(), 2);
-}
-
-#[test]
-fn duplicate_inputs_and_outputs_inside_a_record_are_rejected() {
-    let id = AssetId::new();
-    let mut duplicate_inputs = record("asset.test", id, vec![]);
-    duplicate_inputs.fingerprint_inputs.push(FingerprintInput {
-        path: "./asset.test".to_string(),
-        content_hash: Some(hash_bytes(b"other-hash")),
-    });
+    let first = record("first.asset", shared_id, target.clone(), Vec::new());
+    let mut duplicate = record("second.asset", shared_id, target.clone(), Vec::new());
+    duplicate.outputs[0].object_sha256 = first.outputs[0].object_sha256.clone();
+    let mut manifest = ImportManifest::new(target.clone());
+    manifest.upsert(first).unwrap();
     assert!(matches!(
-        ImportManifest::new(ImportTarget::default()).upsert(duplicate_inputs),
+        manifest.upsert(duplicate),
         Err(AssetRegistryError::Duplicate(_))
     ));
 
-    let mut duplicate_outputs = record("asset.test", id, vec![]);
-    duplicate_outputs.outputs.push(output(id, vec![]));
+    let mut shared_object = record("third.asset", AssetId::new(), target, Vec::new());
+    shared_object.outputs[0].object_sha256 = manifest.all_records().next().unwrap().outputs[0]
+        .object_sha256
+        .clone();
+    manifest.upsert(shared_object).unwrap();
+}
+
+#[test]
+fn output_dependencies_must_be_declared_by_the_action_or_emitted_locally() {
+    let target = ImportTarget::default();
+    let source = AssetId::new();
+    let undeclared = AssetId::new();
+    let invalid = ImportRecord {
+        action: action("invalid.asset", source, target.clone(), Vec::new()),
+        outputs: vec![output(source, vec![undeclared])],
+    };
+    assert!(ImportManifest::new(target).upsert(invalid).is_err());
+}
+
+#[test]
+fn duplicate_outputs_inside_one_record_are_rejected() {
+    let target = ImportTarget::default();
+    let id = AssetId::new();
+    let mut duplicate = record("asset.test", id, target.clone(), Vec::new());
+    duplicate.outputs.push(output(id, Vec::new()));
     assert!(matches!(
-        ImportManifest::new(ImportTarget::default()).upsert(duplicate_outputs),
+        ImportManifest::new(target).upsert(duplicate),
         Err(AssetRegistryError::Duplicate(_))
     ));
-
-    let mut shared_object = record("asset.test", id, vec![]);
-    let mut second_output = output(AssetId::new(), vec![]);
-    second_output.object_sha256 = shared_object.outputs[0].object_sha256.clone();
-    shared_object.outputs.push(second_output);
-    ImportManifest::new(ImportTarget::default())
-        .upsert(shared_object)
-        .expect("one record may reference one immutable object more than once");
 }
 
 #[test]
-fn dependency_snapshots_must_exactly_cover_output_dependencies() {
-    let dependency = AssetId::new();
-    let mut missing = record("missing.asset", AssetId::new(), vec![dependency]);
-    missing.dependency_snapshots.clear();
-    assert!(ImportManifest::new(ImportTarget::default())
-        .upsert(missing)
-        .is_err());
-
-    let mut extra = record("extra.asset", AssetId::new(), vec![]);
-    extra.dependency_snapshots.push(DependencySnapshot {
-        asset_id: dependency,
-        object_sha256: None,
-    });
-    assert!(ImportManifest::new(ImportTarget::default())
-        .upsert(extra)
-        .is_err());
-}
-
-#[test]
-fn remove_source_returns_the_target_record() {
+fn remove_source_uses_the_exact_primary_asset_key() {
+    let target = ImportTarget::default();
     let id = AssetId::new();
-    let retained_id = AssetId::new();
-    let mut manifest = ImportManifest::new(ImportTarget::default());
+    let source_key = AssetKey::project("asset.test").unwrap();
+    let mut manifest = ImportManifest::new(target.clone());
     manifest
-        .upsert(record("asset.test", id, vec![]))
-        .expect("target record");
-    manifest
-        .upsert(record("retained.test", retained_id, vec![]))
-        .expect("retained record");
+        .upsert(record("asset.test", id, target, Vec::new()))
+        .unwrap();
 
-    let removed = manifest.remove_source("./asset.test");
-
-    assert_eq!(removed.expect("removed record").outputs[0].asset_id, id);
-    assert_eq!(manifest.len(), 1);
-    assert!(manifest.get("retained.test").is_some());
+    let removed = manifest.remove_source(&source_key).unwrap();
+    assert_eq!(removed.outputs[0].asset_id, id);
+    assert!(manifest.is_empty());
 }
 
 #[test]
-fn serialization_is_deterministic() {
+fn serialization_is_deterministic_by_primary_asset_key() {
+    let target = ImportTarget::default();
     let first_id = AssetId::new();
     let second_id = AssetId::new();
-    let mut first = ImportManifest::new(ImportTarget::default());
-    first
-        .upsert(record("b.asset", second_id, vec![]))
-        .expect("b");
-    first
-        .upsert(record("a.asset", first_id, vec![]))
-        .expect("a");
+    let first_record = record("a.asset", first_id, target.clone(), Vec::new());
+    let second_record = record("b.asset", second_id, target.clone(), Vec::new());
+    let mut first = ImportManifest::new(target.clone());
+    first.upsert(second_record.clone()).unwrap();
+    first.upsert(first_record.clone()).unwrap();
+    let mut second = ImportManifest::new(target);
+    second.upsert(first_record).unwrap();
+    second.upsert(second_record).unwrap();
 
-    let mut second = ImportManifest::new(ImportTarget::default());
-    second
-        .upsert(record("a.asset", first_id, vec![]))
-        .expect("a");
-    second
-        .upsert(record("b.asset", second_id, vec![]))
-        .expect("b");
-
-    assert_eq!(
-        first.to_toml().expect("first serialization"),
-        second.to_toml().expect("second serialization")
-    );
+    assert_eq!(first.to_toml().unwrap(), second.to_toml().unwrap());
 }
 
 #[test]
-fn duplicate_source_in_file_is_rejected() {
-    let source = format!(
-        r#"
-schema = {IMPORT_MANIFEST_SCHEMA}
-
-[target]
-platform = "linux"
-architecture = "x86_64"
-role = "client"
-texture_format = "bc"
-max_texture_size = 4096
-
-[[records]]
-source_path = "asset.test"
-importer_id = "acacia.test"
-algorithm_version = "1"
-input_fingerprint = "{first_fingerprint}"
-fingerprint_inputs = []
-dependency_snapshots = []
-outputs = []
-
-[[records]]
-source_path = "./asset.test"
-importer_id = "acacia.test"
-algorithm_version = "1"
-input_fingerprint = "{second_fingerprint}"
-fingerprint_inputs = []
-dependency_snapshots = []
-outputs = []
-"#,
-        first_fingerprint = hash_bytes(b"one"),
-        second_fingerprint = hash_bytes(b"two"),
-    );
-
-    assert!(matches!(
-        ImportManifest::from_toml(&source),
-        Err(AssetRegistryError::Duplicate(_))
-    ));
-}
-
-#[test]
-fn unknown_current_schema_fields_are_rejected() {
-    let manifest = ImportManifest::new(ImportTarget::default());
-    let serialized = manifest.to_toml().expect("serialize");
+fn malformed_current_manifest_and_unknown_schema_are_rejected() {
+    let serialized = ImportManifest::new(ImportTarget::default())
+        .to_toml()
+        .unwrap();
     let with_unknown = serialized.replace(
         &format!("schema = {IMPORT_MANIFEST_SCHEMA}"),
         &format!("schema = {IMPORT_MANIFEST_SCHEMA}\nunknown = true"),
     );
-
     assert!(ImportManifest::from_toml(&with_unknown).is_err());
-}
-
-#[test]
-fn empty_manifest_round_trips() {
-    let serialized = ImportManifest::new(ImportTarget::default())
-        .to_toml()
-        .expect("serialize");
-    let parsed = ImportManifest::from_toml(&serialized).expect("parse");
-    assert!(parsed.is_empty());
+    assert!(matches!(
+        ImportManifest::from_toml("schema = 99"),
+        Err(AssetRegistryError::UnsupportedSchema { .. })
+    ));
 }

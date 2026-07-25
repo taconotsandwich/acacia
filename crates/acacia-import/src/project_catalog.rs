@@ -15,6 +15,9 @@ pub enum ProjectImporterCatalogError {
     #[error(transparent)]
     NativePlugin(#[from] NativePluginError),
 
+    #[error("project engine identity is invalid: {0}")]
+    InvalidEngineIdentity(ImporterCatalogError),
+
     #[error("failed to load importer plugin '{plugin}' from {path}: {source}")]
     LoadPlugin {
         plugin: String,
@@ -44,20 +47,22 @@ pub fn project_importer_registry<F>(
 where
     F: Fn(&str) -> bool,
 {
-    let mut registry = ImporterRegistry::with_package_filter(is_package_enabled);
+    let engine_identity = manifest.engine.version.clone();
+    let mut registry = ImporterRegistry::with_package_filter(&engine_identity, is_package_enabled)
+        .map_err(ProjectImporterCatalogError::InvalidEngineIdentity)?;
     let artifacts = prepare_host_importer_artifacts(project_dir, manifest, role)?;
     let mut libraries = FunctionRegistry::new();
 
     for artifact in artifacts {
-        let library = libraries.load(&artifact.path).map_err(|source| {
-            ProjectImporterCatalogError::LoadPlugin {
+        let library = libraries
+            .load_verified(&artifact.path, &artifact.library_sha256)
+            .map_err(|source| ProjectImporterCatalogError::LoadPlugin {
                 plugin: artifact.key.clone(),
                 path: artifact.path.clone(),
                 source: Box::new(source),
-            }
-        })?;
+            })?;
         let importers = library
-            .native_importers()
+            .native_importers(&engine_identity, &artifact.package_name)
             .map_err(|source| ProjectImporterCatalogError::LoadPlugin {
                 plugin: artifact.key.clone(),
                 path: artifact.path.clone(),
@@ -69,13 +74,14 @@ where
 
         for importer in importers {
             let importer_id = importer.catalog_entry().metadata().id.clone();
-            registry.register(importer).map_err(|source| {
-                ProjectImporterCatalogError::RegisterImporter {
+            let implementation = importer.implementation().clone();
+            registry
+                .register(importer, implementation)
+                .map_err(|source| ProjectImporterCatalogError::RegisterImporter {
                     plugin: artifact.key.clone(),
                     importer: importer_id,
                     source,
-                }
-            })?;
+                })?;
         }
     }
 

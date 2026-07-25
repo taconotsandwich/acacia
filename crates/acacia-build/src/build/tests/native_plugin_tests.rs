@@ -288,6 +288,7 @@ scale = [1.0, 1.0, 1.0]
     write_node_import_output(
         project_dir,
         &test_target(),
+        source_id,
         subasset_id,
         "hero-node.bin",
         &imported_bytes,

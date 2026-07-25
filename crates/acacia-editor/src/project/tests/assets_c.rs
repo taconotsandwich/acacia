@@ -338,16 +338,12 @@ fn project_assets_report_import_lifecycle_state() {
 
     let asset_id = registered.id.parse().unwrap();
     let target = acacia_asset::ImportTarget::default();
+    let action = import_action_for_source(&project_dir, &asset_path, asset_id);
     let store = publish_test_import_record(
         &project_dir,
         &target,
         ImportRecord {
-            source_path: "assets/custom/player.txt".to_string(),
-            importer_id: "copy".to_string(),
-            algorithm_version: "v1".to_string(),
-            input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
+            action,
             outputs: vec![ManifestOutput {
                 asset_id,
                 subasset: None,

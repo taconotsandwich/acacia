@@ -1,9 +1,8 @@
 ---
 source: crates/acacia-import/tests/integration/lifecycle.rs
-assertion_line: 171
 expression: sorted_manifest
 ---
-schema = 5
+schema = 6
 
 [target]
 platform = "linux"
@@ -13,30 +12,66 @@ texture_format = "bc"
 max_texture_size = 4096
 
 [[records]]
-source_path = "assets/mesh.txt"
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "00000000-0000-0000-0000-000000000001"
+source_key = "project://assets/mesh.txt"
+content_sha256 = "957bb171b8e336041856234b872285aaae81776143453b25c743322ad5d88a34"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
 importer_id = "copy"
 algorithm_version = "v1"
-input_fingerprint = "<redacted>"
-dependency_snapshots = []
+action_variant = "v1"
+package_identity = "acacia-core"
+engine_identity = "acacia-test-engine"
 
-[[records.fingerprint_inputs]]
-path = "<asset-dir>/mesh.txt"
-content_hash = "957bb171b8e336041856234b872285aaae81776143453b25c743322ad5d88a34"
+[records.action.importer.implementation]
+kind = "built_in"
 
 [[records.outputs]]
 asset_id = "00000000-0000-0000-0000-000000000001"
 type_name = "TextAsset"
 object_sha256 = "957bb171b8e336041856234b872285aaae81776143453b25c743322ad5d88a34"
 [[records]]
-source_path = "assets/texture.json"
+[records.action]
+source_inputs = []
+asset_dependencies = []
+
+[records.action.primary]
+asset_id = "00000000-0000-0000-0000-000000000002"
+source_key = "project://assets/texture.json"
+content_sha256 = "12112f7cf5b5cf27465e125997cd884bef9e2ffc5d8e8eca0749a15d306aa89c"
+
+[records.action.settings]
+
+[records.action.target]
+platform = "linux"
+architecture = "x86_64"
+role = "client"
+texture_format = "bc"
+max_texture_size = 4096
+
+[records.action.importer]
 importer_id = "copy"
 algorithm_version = "v1"
-input_fingerprint = "<redacted>"
-dependency_snapshots = []
+action_variant = "v1"
+package_identity = "acacia-core"
+engine_identity = "acacia-test-engine"
 
-[[records.fingerprint_inputs]]
-path = "<asset-dir>/texture.json"
-content_hash = "12112f7cf5b5cf27465e125997cd884bef9e2ffc5d8e8eca0749a15d306aa89c"
+[records.action.importer.implementation]
+kind = "built_in"
 
 [[records.outputs]]
 asset_id = "00000000-0000-0000-0000-000000000002"

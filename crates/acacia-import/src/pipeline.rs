@@ -8,10 +8,10 @@ use acacia_core::AssetId;
 
 use crate::registry::ImporterRegistry;
 
+#[path = "pipeline/action.rs"]
+mod action;
 #[path = "pipeline/discovery.rs"]
 mod discovery;
-#[path = "pipeline/fingerprint.rs"]
-mod fingerprint;
 #[path = "pipeline/importers.rs"]
 mod importers;
 #[path = "pipeline/operations.rs"]
@@ -22,7 +22,7 @@ mod paths;
 mod stale;
 #[path = "pipeline/state.rs"]
 mod state;
-pub use fingerprint::{compose_importer_fingerprint_salt, compute_input_fingerprint};
+pub(crate) use action::{materialize_import_action, validate_action_request};
 
 pub struct ImportPipeline {
     registry: AssetRegistry,
@@ -134,6 +134,32 @@ impl ImportPipeline {
         if self.write.is_some() {
             return Ok(());
         }
+        let project_root = self.project_root.canonicalize()?;
+        let asset_dir = project_root.join("assets");
+        match asset_dir.symlink_metadata() {
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                std::fs::create_dir(&asset_dir)?;
+            }
+            Err(error) => return Err(error.into()),
+        }
+        let asset_metadata = asset_dir.symlink_metadata()?;
+        if asset_metadata.file_type().is_symlink() || !asset_metadata.is_dir() {
+            return Err(AssetRegistryError::Import(format!(
+                "project asset root `{}` must be a non-symlink directory",
+                asset_dir.display()
+            )));
+        }
+        let canonical_asset_dir = asset_dir.canonicalize()?;
+        if canonical_asset_dir != asset_dir || !canonical_asset_dir.starts_with(&project_root) {
+            return Err(AssetRegistryError::Import(format!(
+                "project asset root `{}` must be canonical and contained by project root `{}`",
+                asset_dir.display(),
+                project_root.display()
+            )));
+        }
+        self.project_root = project_root;
+        self.asset_dir = canonical_asset_dir;
         let write = ProjectImportStore::begin_write(&self.project_root)?;
         self.registry = write.registry().clone();
         self.manifest = write

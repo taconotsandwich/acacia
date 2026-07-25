@@ -5,12 +5,42 @@ use acacia_core::AssetId;
 use super::schema::{GenerationFile, HeadFile};
 use super::*;
 use crate::{
-    hash_bytes, DependencySnapshot, FingerprintInput, ImportRecord, ImportRole, ManifestOutput,
-    Sha256Digest,
+    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
 };
 
 fn target(platform: &str) -> ImportTarget {
     ImportTarget::standard(platform, ImportRole::Client).expect("test target")
+}
+
+fn action(
+    source_path: &str,
+    asset_id: AssetId,
+    target: &ImportTarget,
+    bytes: &[u8],
+) -> ImportActionIdentity {
+    ImportActionIdentity::new(
+        ImportPrimaryInput::new(
+            asset_id,
+            AssetKey::project(source_path).unwrap(),
+            hash_bytes(bytes),
+        )
+        .unwrap(),
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        target.clone(),
+        ImporterActionIdentity::new(
+            "test",
+            "1",
+            "default",
+            "acacia-asset",
+            "test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap()
 }
 
 fn add_output(
@@ -31,15 +61,7 @@ fn add_output(
     write
         .manifest_mut(target)
         .upsert(ImportRecord {
-            source_path: source_path.to_owned(),
-            importer_id: "test".to_owned(),
-            algorithm_version: "1".to_owned(),
-            input_fingerprint: hash_bytes(format!("fingerprint-{source_path}").as_bytes()),
-            fingerprint_inputs: vec![FingerprintInput {
-                path: source_path.to_owned(),
-                content_hash: Some(hash_bytes(bytes)),
-            }],
-            dependency_snapshots: Vec::<DependencySnapshot>::new(),
+            action: action(source_path, asset_id, target, bytes),
             outputs: vec![ManifestOutput {
                 asset_id,
                 subasset: None,
@@ -339,7 +361,7 @@ fn missing_or_tampered_regular_object_is_stale_but_store_opens() {
     let record = tampered
         .manifest(&active)
         .expect("manifest")
-        .get("assets/item.bin")
+        .get(&AssetKey::project("assets/item.bin").unwrap())
         .expect("record");
     assert!(!tampered
         .record_outputs_are_valid(record)
@@ -351,7 +373,7 @@ fn missing_or_tampered_regular_object_is_stale_but_store_opens() {
     let record = missing
         .manifest(&active)
         .expect("manifest")
-        .get("assets/item.bin")
+        .get(&AssetKey::project("assets/item.bin").unwrap())
         .expect("record");
     assert!(!missing
         .record_outputs_are_valid(record)
@@ -395,12 +417,12 @@ fn commit_rejects_missing_object_reference() {
     write
         .manifest_mut(&active)
         .upsert(ImportRecord {
-            source_path: "assets/invalid.bin".to_owned(),
-            importer_id: "test".to_owned(),
-            algorithm_version: "1".to_owned(),
-            input_fingerprint: hash_bytes(b"invalid-reference"),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
+            action: action(
+                "assets/invalid.bin",
+                output_id,
+                &active,
+                b"invalid-reference",
+            ),
             outputs: vec![ManifestOutput {
                 asset_id: output_id,
                 subasset: None,
@@ -475,7 +497,7 @@ fn object_symlink_is_rejected_by_store_open() {
     let record = store
         .manifest(&active)
         .expect("manifest")
-        .get("assets/item.bin")
+        .get(&AssetKey::project("assets/item.bin").unwrap())
         .expect("record");
     assert!(store.output_path(&active, id).is_err());
     assert!(store.read_output(&active, id).is_err());

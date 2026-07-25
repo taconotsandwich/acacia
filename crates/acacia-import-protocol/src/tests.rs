@@ -56,7 +56,7 @@ fn initialization_requires_canonical_sorted_packages_and_bound_artifacts() {
         "model-import",
         "model-package",
         "/plugins/model.dylib",
-        Sha256Digest::new([4; 32]),
+        Sha256Digest::from_bytes([4; 32]),
     )
     .unwrap();
     let initialization = WorkerInitialization::new(
@@ -68,8 +68,8 @@ fn initialization_requires_canonical_sorted_packages_and_bound_artifacts() {
 
     assert_eq!(initialization.packages()[1], "model-package");
     assert_eq!(
-        initialization.native_importers()[0].sha256().as_bytes(),
-        &[4; 32]
+        initialization.native_importers()[0].sha256(),
+        &Sha256Digest::from_bytes([4; 32])
     );
     assert!(matches!(
         WorkerInitialization::new(
@@ -95,14 +95,14 @@ fn initialization_rejects_duplicate_artifact_identity_and_path() {
         "model-import",
         "model-package",
         "/plugins/model.dylib",
-        Sha256Digest::new([4; 32]),
+        Sha256Digest::from_bytes([4; 32]),
     )
     .unwrap();
     let duplicate_key = NativeImporterArtifact::new(
         "model-import",
         "model-package",
         "/plugins/model-copy.dylib",
-        Sha256Digest::new([5; 32]),
+        Sha256Digest::from_bytes([5; 32]),
     )
     .unwrap();
     assert!(matches!(
@@ -118,7 +118,7 @@ fn initialization_rejects_duplicate_artifact_identity_and_path() {
         "other-import",
         "model-package",
         "/plugins/model.dylib",
-        Sha256Digest::new([6; 32]),
+        Sha256Digest::from_bytes([6; 32]),
     )
     .unwrap();
     assert!(matches!(

@@ -14,8 +14,9 @@ impl ImportPipeline {
         self.load_state()?;
         let before_registry = self.registry.clone();
         let result = (|| {
-            let registry_path = self.registry_asset_path(path)?;
-            self.register_imported_source(path, &registry_path)?;
+            let path = self.canonical_import_source(path)?;
+            let registry_path = self.registry_asset_path(&path)?;
+            self.register_imported_source(&path, &registry_path)?;
             let id = self
                 .registry
                 .lookup_by_path(&registry_path)

@@ -10,11 +10,9 @@ use acacia_core::AssetId;
 /// same content hash appears at a new path, we consider this a rename/move
 /// and update the registry entry rather than treating it as a delete + add.
 ///
-/// Note: Step 1 replaced the manifest's `source_hash` field with a composite
-/// `input_fingerprint`, so the detector no longer reads the hash from the
-/// manifest. Instead it tracks paths that disappear and lazily probes any new
-/// file's hash to find matches. This requires a previous snapshot of source
-/// hashes — see [`Self::with_known_hashes`].
+/// The complete import action includes the exact source key, so it is not a
+/// rename index. Callers provide a source-content snapshot captured before a
+/// path disappears; new files are then probed against that snapshot.
 pub struct RenameDetector {
     /// Maps content hash -> (asset_id, old_path) for assets whose files are missing.
     missing: HashMap<Sha256Digest, (AssetId, String)>,

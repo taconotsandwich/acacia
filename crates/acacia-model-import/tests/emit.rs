@@ -4,14 +4,13 @@
 
 #[path = "emit/mesh_fixtures.rs"]
 mod mesh_fixtures;
+mod support;
 
 use std::collections::HashMap;
 
 use acacia_animation::Skin;
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{
-    ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
-};
+use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::AssetId;
 use acacia_model_import::{
     emit_model, CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack,
@@ -176,24 +175,15 @@ struct Emitted {
 
 fn execute_request(asset_id: AssetId, output_dir: &std::path::Path) -> ImportExecuteRequest {
     let source_key = acacia_asset::AssetKey::project("assets/models/Hero.fbx").unwrap();
-    let target = acacia_asset::ImportTarget::default();
-    let analyze_request = ImportAnalyzeRequest::new(
+    support::execute_request(
         asset_id,
-        source_key.clone(),
+        source_key,
         "/models/Hero.fbx",
         "/models",
         acacia_asset::ImporterSettings::empty(),
-        target,
-        [(source_key, asset_id)].into_iter().collect(),
+        acacia_asset::ImportTarget::default(),
+        output_dir,
     )
-    .unwrap();
-    let analysis = ImportAnalysis::new("test").unwrap();
-    ImportExecuteRequest::from_analysis(
-        &analyze_request,
-        &analysis,
-        output_dir.to_str().expect("temporary output path is UTF-8"),
-    )
-    .unwrap()
 }
 
 fn emit(doc: &ModelDocument, settings: &ModelImportSettings) -> Emitted {

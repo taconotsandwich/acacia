@@ -7,6 +7,8 @@
 //! loads for authoring. When the source's domain has no registered compiler the
 //! import fails explicitly rather than copying the topology through.
 
+mod view;
+
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -24,8 +26,6 @@ use acacia_graph::{
 };
 use acacia_graph_view_build::GRAPH_VIEW_ENCODER_VERSION;
 
-mod view;
-
 use view::append_graph_view_output;
 
 pub(crate) const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
@@ -33,11 +33,11 @@ const GRAPH_HANDLER_VERSION: &str = "2";
 const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acgv";
 const GRAPH_VIEW_RUNTIME_TYPE: &str = "GraphView";
 
-/// Source-sensitive fingerprint salt for a `Graph` source: the handler version,
+/// Source-sensitive action variant for a `Graph` source: the handler version,
 /// the authored domain, the selected domain compiler's version, and the baked
 /// view encoder version. Missing compilers surface the same explicit error as
-/// import so a stale check can never silently accept an un-compilable graph.
-pub(crate) fn graph_fingerprint_salt(
+/// import so action evaluation never silently accepts an un-compilable graph.
+pub(crate) fn graph_action_variant(
     compilers: &GraphCompilerRegistry,
     source: &Path,
 ) -> Result<String, AssetRegistryError> {
@@ -152,8 +152,8 @@ fn graph_target(target: &ImportTarget) -> GraphTargetProfile {
         ..Default::default()
     };
     graph_target.properties.insert(
-        "profile_fingerprint".to_owned(),
-        toml::Value::String(target.fingerprint().to_string()),
+        "target_sha256".to_owned(),
+        toml::Value::String(target.sha256().to_string()),
     );
     graph_target.properties.insert(
         "max_texture_size".to_owned(),
@@ -183,7 +183,12 @@ pub(crate) fn import_graph(
     })?;
 
     let target = graph_target(ctx.target());
-    let known_assets = ctx.dependencies().iter().copied().collect();
+    let declared_dependencies = ctx
+        .asset_dependencies()
+        .iter()
+        .map(acacia_asset::ImportAssetDependency::asset_id)
+        .collect::<Vec<_>>();
+    let known_assets = declared_dependencies.iter().copied().collect();
     let mut resolver = ImportGraphAssetResolver {
         source_asset: ctx.asset_id(),
         known_assets: &known_assets,
@@ -220,7 +225,7 @@ pub(crate) fn import_graph(
     executed_dependencies.extend(output.dependencies.iter().copied());
     executed_dependencies.sort_by_key(AssetId::uuid);
     executed_dependencies.dedup();
-    if executed_dependencies != ctx.dependencies() {
+    if executed_dependencies != declared_dependencies {
         return Err(AssetRegistryError::Import(format!(
             "Graph execution of '{}' used dependencies not matching its analysis",
             ctx.source_path()

@@ -153,8 +153,9 @@ fn reject_non_project_relative(source_path: &str, file_part: &str) -> Result<(),
 mod tests {
     use super::*;
     use crate::{
-        hash_bytes, AssetRegistry, ImportRecord, ImportRole, ImporterBinding, ImporterSettings,
-        ManifestOutput, ProjectImportStore,
+        hash_bytes, AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput,
+        ImportRecord, ImportRole, ImporterActionIdentity, ImporterBinding, ImporterImplementation,
+        ImporterSettings, ManifestOutput, ProjectImportStore,
     };
 
     fn target() -> ImportTarget {
@@ -190,19 +191,44 @@ mod tests {
         write
             .manifest_mut(&target)
             .upsert(ImportRecord {
-                source_path: "assets/hero.model".to_owned(),
-                importer_id: "model".to_owned(),
-                algorithm_version: "1".to_owned(),
-                input_fingerprint: hash_bytes(b"hero"),
-                fingerprint_inputs: Vec::new(),
-                dependency_snapshots: Vec::new(),
-                outputs: vec![ManifestOutput {
-                    asset_id: node_id,
-                    subasset: Some("node.acacia".to_owned()),
-                    type_name: type_name.to_owned(),
-                    object_sha256,
-                    dependencies: Vec::new(),
-                }],
+                action: ImportActionIdentity::new(
+                    ImportPrimaryInput::new(
+                        source_id,
+                        AssetKey::project("hero.model").unwrap(),
+                        hash_bytes(b"hero"),
+                    )
+                    .unwrap(),
+                    Vec::new(),
+                    Vec::new(),
+                    ImporterSettings::empty(),
+                    target.clone(),
+                    ImporterActionIdentity::new(
+                        "model",
+                        "1",
+                        "default",
+                        "acacia-asset",
+                        "test-engine",
+                        ImporterImplementation::BuiltIn,
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+                outputs: vec![
+                    ManifestOutput {
+                        asset_id: source_id,
+                        subasset: None,
+                        type_name: "Model".to_owned(),
+                        object_sha256: object_sha256.clone(),
+                        dependencies: Vec::new(),
+                    },
+                    ManifestOutput {
+                        asset_id: node_id,
+                        subasset: Some("node.acacia".to_owned()),
+                        type_name: type_name.to_owned(),
+                        object_sha256,
+                        dependencies: Vec::new(),
+                    },
+                ],
             })
             .unwrap();
         write.publish_savepoint(prepared).unwrap();

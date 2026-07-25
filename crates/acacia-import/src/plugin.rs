@@ -100,9 +100,9 @@ mod tests {
         let project_root = asset_dir
             .parent()
             .expect("asset directory has project root");
-        let mut registry = crate::ImporterRegistry::new();
+        let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
         registry
-            .register(CopyImporter)
+            .register(CopyImporter, acacia_asset::ImporterImplementation::BuiltIn)
             .expect("register copy importer");
         registry.into_pipeline(project_root)
     }

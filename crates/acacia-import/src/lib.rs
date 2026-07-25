@@ -68,7 +68,8 @@ pub(crate) mod test_support {
     use std::path::Path;
 
     use acacia_asset::{
-        AssetKey, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget,
+        hash_file, AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest,
+        ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterImplementation,
         ImporterSettings,
     };
     use acacia_core::AssetId;
@@ -103,20 +104,49 @@ pub(crate) mod test_support {
         settings: ImporterSettings,
         target: ImportTarget,
     ) -> ImportExecuteRequest {
-        let source_key = AssetKey::project(format!("assets/test-{asset_id}.source")).unwrap();
-        let asset_ids_by_key = BTreeMap::from([(source_key.clone(), asset_id)]);
-        let analyze_request = ImportAnalyzeRequest::new(
+        let source_path = Path::new(&source_path.into())
+            .canonicalize()
+            .expect("canonical test source")
+            .to_string_lossy()
+            .into_owned();
+        let asset_root = Path::new(&asset_root.into())
+            .canonicalize()
+            .expect("canonical test asset root")
+            .to_string_lossy()
+            .into_owned();
+        let relative_source = Path::new(&source_path)
+            .strip_prefix(Path::new(&asset_root))
+            .expect("test source must be below its asset root");
+        let relative_source = relative_source
+            .to_str()
+            .expect("test source path must be UTF-8");
+        #[cfg(not(windows))]
+        assert!(
+            !relative_source.contains('\\'),
+            "test source path must not contain a Unix backslash"
+        );
+        #[cfg(windows)]
+        let relative_source = relative_source.replace('\\', "/");
+        let source_key = AssetKey::project(format!("assets/{relative_source}")).unwrap();
+        let primary = ImportPrimaryInput::new(
             asset_id,
             source_key,
-            source_path,
-            asset_root.into(),
-            settings,
-            target,
-            asset_ids_by_key,
+            hash_file(Path::new(&source_path)).expect("hash test source"),
         )
         .unwrap();
-        let analysis = ImportAnalysis::new("test-fixture").unwrap();
-        ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir).unwrap()
+        let importer = ImporterActionIdentity::new(
+            "test.fixture",
+            "test",
+            "test-fixture",
+            "acacia-core",
+            "acacia-test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap();
+        let action =
+            ImportActionIdentity::new(primary, Vec::new(), Vec::new(), settings, target, importer)
+                .unwrap();
+        ImportExecuteRequest::new(action, source_path, output_dir, asset_root).unwrap()
     }
 
     pub(crate) fn analyze_request(
@@ -158,12 +188,11 @@ pub use fbx_importer::FbxImporter;
 pub use gltf_importer::GltfImporter;
 #[cfg(feature = "acacia-render")]
 pub use image_importer::ImageImporter;
-pub use node_importer::{NodeImporter, NODE_IMPORTER_FINGERPRINT};
+pub use node_importer::{NodeImporter, NODE_IMPORTER_ALGORITHM};
 #[cfg(feature = "acacia-import-obj")]
 pub use obj_importer::ObjImporter;
 pub use pipeline::{
-    compose_importer_fingerprint_salt, compute_input_fingerprint, ArtifactChange,
-    ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
+    ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
 };
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::{project_importer_registry, HostPluginRole, ProjectImporterCatalogError};
@@ -186,13 +215,13 @@ pub use tiled_map::{
     TiledObject, TiledParseError, TilesetImage, TilesetRef,
 };
 #[cfg(feature = "acacia-tilemap")]
-pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_FINGERPRINT};
+pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_ALGORITHM};
 #[cfg(feature = "acacia-tilemap")]
 pub use tiled_tileset::{
     from_str as tiled_tileset_from_str, from_tsj_str, from_tsx_str, TiledTileset,
 };
 #[cfg(feature = "acacia-tilemap")]
-pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_FINGERPRINT};
+pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_ALGORITHM};
 #[cfg(feature = "acacia-tilemap")]
 pub use tileset_settings::{
     merge_with_defaults, GridParams, SimpleCollision, SlicingMode, TileCollisionSettings,

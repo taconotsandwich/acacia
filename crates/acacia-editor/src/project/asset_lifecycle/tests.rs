@@ -52,7 +52,10 @@ impl Importer for DependencyImporter {
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let asset_dir = Path::new(request.asset_root());
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(vec![asset_dir.join("shared.bin")])?
+            .with_source_inputs(vec![
+                asset_dir.join("shared.bin"),
+                asset_dir.join("missing.claimed"),
+            ])?
             .with_claimed_sources(vec![asset_dir.join("missing.claimed")])?)
     }
 }
@@ -60,25 +63,32 @@ impl Importer for DependencyImporter {
 #[test]
 fn dependency_index_includes_missing_inputs_and_every_owner() {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
-    let assets_dir = project_dir.path().join("assets");
+    let project_root = project_dir
+        .path()
+        .canonicalize()
+        .expect("canonicalize project temp dir");
+    let assets_dir = project_root.join("assets");
     std::fs::create_dir_all(&assets_dir).expect("create assets dir");
     std::fs::write(assets_dir.join("first.watchmodel"), "first").expect("write first source");
     std::fs::write(assets_dir.join("second.watchmodel"), "second").expect("write second source");
 
-    let mut registry = ImporterRegistry::new();
+    let mut registry = ImporterRegistry::new("test-engine").expect("construct importer registry");
     registry
-        .register(CopyImporter)
+        .register(CopyImporter, acacia_asset::ImporterImplementation::BuiltIn)
         .expect("register copy importer");
     registry
-        .register(DependencyImporter)
+        .register(
+            DependencyImporter,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
         .expect("register dependency importer");
     write_bound_sources(
-        project_dir.path(),
+        &project_root,
         &registry,
         &["assets/first.watchmodel", "assets/second.watchmodel"],
     );
 
-    let index = import_dependency_index_for_registry(project_dir.path(), &registry)
+    let index = import_dependency_index_for_registry(&project_root, &registry)
         .expect("build dependency index");
 
     assert_eq!(
@@ -208,8 +218,12 @@ impl Importer for LifecycleImporter {
 #[test]
 fn full_lifecycle_scan_reuses_one_supplied_importer_catalog() {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
-    write_manifest(project_dir.path(), &[]);
-    let assets_dir = project_dir.path().join("assets");
+    let project_root = project_dir
+        .path()
+        .canonicalize()
+        .expect("canonicalize project temp dir");
+    write_manifest(&project_root, &[]);
+    let assets_dir = project_root.join("assets");
     std::fs::create_dir_all(&assets_dir).expect("create assets dir");
     let sources = [
         assets_dir.join("first.lifecycletest"),
@@ -219,13 +233,17 @@ fn full_lifecycle_scan_reuses_one_supplied_importer_catalog() {
         std::fs::write(source, source.to_string_lossy().as_bytes()).expect("write source");
     }
 
-    let mut import_registry = ImporterRegistry::new();
+    let mut import_registry =
+        ImporterRegistry::new("test-engine").expect("construct importer registry");
     import_registry
-        .register(LifecycleImporter {
-            analyses: Arc::new(AtomicUsize::new(0)),
-        })
+        .register(
+            LifecycleImporter {
+                analyses: Arc::new(AtomicUsize::new(0)),
+            },
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
         .expect("register lifecycle importer");
-    let mut pipeline = import_registry.into_pipeline(project_dir.path());
+    let mut pipeline = import_registry.into_pipeline(&project_root);
     for source in &sources {
         pipeline
             .import_file(source)
@@ -233,17 +251,21 @@ fn full_lifecycle_scan_reuses_one_supplied_importer_catalog() {
     }
     pipeline.save_state().expect("save imported state");
 
-    let store = ProjectImportStore::open(project_dir.path()).expect("open imported state");
+    let store = ProjectImportStore::open(&project_root).expect("open imported state");
     let analyses = Arc::new(AtomicUsize::new(0));
-    let mut scan_registry = ImporterRegistry::new();
+    let mut scan_registry =
+        ImporterRegistry::new("test-engine").expect("construct importer registry");
     scan_registry
-        .register(LifecycleImporter {
-            analyses: Arc::clone(&analyses),
-        })
+        .register(
+            LifecycleImporter {
+                analyses: Arc::clone(&analyses),
+            },
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
         .expect("register scan importer");
 
     let entries = asset_entries_from_store_with_context(
-        project_dir.path(),
+        &project_root,
         &store,
         AssetLifecycleScanContext::Full(&scan_registry),
     )

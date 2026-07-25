@@ -96,7 +96,8 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
     std::fs::create_dir_all(node_path.parent().unwrap()).unwrap();
     write_node_file(&node_path, &node_file).unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = ImporterRegistry::with_defaults()
+    let asset_id = ImporterRegistry::with_defaults("acacia-test-engine")
+        .unwrap()
         .register_imported_source(&mut registry, relative_path, "UIDocument")
         .unwrap();
     write_test_registry(&project_dir, &registry);

@@ -10,10 +10,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{
-    ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult, Importer,
-};
+use acacia_asset::{ImportAnalyzeRequest, ImportOutput, ImportResult, Importer};
 use acacia_core::AssetId;
+use acacia_import_test_support::test_execute_request;
 use acacia_node::NodeFile;
 use acacia_obj::ObjImporter;
 use tempfile::TempDir;
@@ -28,7 +27,7 @@ fn fixtures_dir() -> PathBuf {
 /// the duration of the assertions (outputs are written as files).
 struct Imported {
     result: ImportResult,
-    fingerprint_inputs: Vec<PathBuf>,
+    source_inputs: Vec<PathBuf>,
     _cache: TempDir,
 }
 
@@ -56,15 +55,13 @@ fn import_obj_with_settings(name: &str, settings: acacia_asset::ImporterSettings
     )
     .unwrap();
     let analysis = ObjImporter.analyze(&request).expect("analyze fixture");
-    let ctx =
-        ImportExecuteRequest::from_analysis(&request, &analysis, cache.path().to_string_lossy())
-            .unwrap();
+    let ctx = test_execute_request(&ObjImporter, &request, &analysis, cache.path());
     let result = ObjImporter
         .execute(&ctx)
         .expect("fixture import should succeed");
     Imported {
         result,
-        fingerprint_inputs: analysis.fingerprint_inputs().to_vec(),
+        source_inputs: analysis.source_inputs().to_vec(),
         _cache: cache,
     }
 }
@@ -134,7 +131,7 @@ fn input_files_has(inputs: &[PathBuf], file_name: &str) -> bool {
 fn obj_materials_texture_and_inputs() {
     let Imported {
         result,
-        fingerprint_inputs,
+        source_inputs,
         _cache,
     } = import_obj("cube.obj");
 
@@ -188,23 +185,26 @@ fn obj_materials_texture_and_inputs() {
         "the color-only material has no diffuse map"
     );
 
-    // The `.mtl` library and the texture image both feed the input fingerprint,
-    // so editing either triggers a reimport.
+    // The `.mtl` library and texture image are both declared source inputs, so
+    // editing either triggers a reimport.
     assert!(
-        input_files_has(&fingerprint_inputs, "cube.mtl"),
-        "mtl must be registered as an input file: {fingerprint_inputs:?}"
+        input_files_has(&source_inputs, "cube.mtl"),
+        "mtl must be registered as a source input: {source_inputs:?}"
     );
     assert!(
-        input_files_has(&fingerprint_inputs, "red_diffuse.png"),
-        "texture must be registered as an input file: {fingerprint_inputs:?}"
+        input_files_has(&source_inputs, "red_diffuse.png"),
+        "texture must be registered as a source input: {source_inputs:?}"
     );
 
     // The set `import` registers must equal what `analyze` reports up
     // front (via `obj_model_input_files`), so the pre-flight and post-import
-    // fingerprints agree and the importer does not re-run on every pass.
-    let mut registered = fingerprint_inputs.clone();
+    // source identities agree and the importer does not re-run on every pass.
+    let mut registered = source_inputs.clone();
     registered.sort();
-    let mut declared = acacia_obj::obj_model_input_files(&fixtures_dir().join("cube.obj"))
+    let asset_root = fixtures_dir()
+        .canonicalize()
+        .expect("canonical fixture root");
+    let mut declared = acacia_obj::obj_model_input_files(&asset_root.join("cube.obj"), &asset_root)
         .expect("load OBJ inputs");
     declared.sort();
     assert_eq!(

@@ -5,7 +5,11 @@ use std::path::Path;
 use acacia_core::AssetId;
 
 use super::*;
-use crate::{AssetKey, ImportExecuteRequest, ImportTarget, ImporterSettings};
+use crate::{
+    hash_bytes, AssetKey, ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest,
+    ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterImplementation,
+    ImporterSettings,
+};
 
 struct CopyImporter;
 
@@ -41,7 +45,11 @@ impl Importer for CopyImporter {
             request.asset_id(),
             "BinaryAsset",
             output_path,
-            request.dependencies().to_vec(),
+            request
+                .asset_dependencies()
+                .iter()
+                .map(ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }
@@ -53,31 +61,35 @@ fn execute_request(
     source_key: AssetKey,
     mut asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
 ) -> ImportExecuteRequest {
-    asset_ids_by_key.insert(source_key.clone(), asset_id);
-    let references = asset_ids_by_key
-        .keys()
-        .filter(|key| *key != &source_key)
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
-    let analyze_request = ImportAnalyzeRequest::new(
-        asset_id,
-        source_key,
-        source_path,
-        "/project",
+    asset_ids_by_key.remove(&source_key);
+    let dependencies = asset_ids_by_key
+        .into_iter()
+        .map(|(key, dependency)| {
+            ImportAssetDependency::new(dependency, None, vec![key.to_string()]).unwrap()
+        })
+        .collect();
+    let identity = ImportActionIdentity::new(
+        ImportPrimaryInput::new(asset_id, source_key, hash_bytes(source_path.as_bytes())).unwrap(),
+        Vec::new(),
+        dependencies,
         ImporterSettings::empty(),
         ImportTarget::default(),
-        asset_ids_by_key,
+        ImporterActionIdentity::new(
+            "test-copy",
+            "1",
+            "test",
+            "acacia-core",
+            "test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
     )
     .unwrap();
-    let analysis = ImportAnalysis::new("test")
-        .unwrap()
-        .with_resolved_asset_references(&analyze_request, references)
-        .unwrap();
-    ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir).unwrap()
+    ImportExecuteRequest::new(identity, source_path, output_dir, "/project").unwrap()
 }
 
 #[test]
-fn importer_analysis_contains_explicit_identity_salt() {
+fn importer_analysis_contains_explicit_action_variant() {
     let importer = CopyImporter;
     let asset_id = AssetId::new();
     let source_key = AssetKey::project("assets/anything.bin").unwrap();
@@ -95,8 +107,8 @@ fn importer_analysis_contains_explicit_identity_salt() {
             .unwrap(),
         )
         .unwrap();
-    assert_eq!(analysis.identity_salt(), "1");
-    assert!(analysis.fingerprint_inputs().is_empty());
+    assert_eq!(analysis.action_variant(), "1");
+    assert!(analysis.source_inputs().is_empty());
 }
 
 #[test]
@@ -111,7 +123,7 @@ fn execute_request_can_be_created() {
     );
     assert_eq!(request.source_path(), "assets/test.bin");
     assert_eq!(request.output_dir(), "/project/.acacia/imports/staging");
-    assert!(request.dependencies().is_empty());
+    assert!(request.asset_dependencies().is_empty());
     assert_eq!(request.target().role(), crate::ImportRole::Editor);
 }
 
@@ -186,15 +198,21 @@ fn catalog_entry(
     extensions: &[&str],
 ) -> ImporterCatalogEntry {
     ImporterCatalogEntry::new(
-        ImporterMetadata::new(
-            id,
-            algorithm_identity,
-            package,
-            extensions,
-            ImportStage::Source,
-        ),
-        ImporterSettingsSchema::empty(),
+        ImporterDeclaration::new(
+            ImporterMetadata::new(
+                id,
+                algorithm_identity,
+                package,
+                extensions,
+                ImportStage::Source,
+            ),
+            ImporterSettingsSchema::empty(),
+        )
+        .unwrap(),
+        ImporterImplementation::BuiltIn,
+        "test-engine",
     )
+    .unwrap()
 }
 
 #[test]
@@ -213,15 +231,32 @@ fn catalog_canonicalizes_extensions_and_importer_order() {
 #[test]
 fn catalog_rejects_noncanonical_identity_and_ownership_conflicts() {
     assert_eq!(
-        ImporterCatalog::new(vec![catalog_entry("Uppercase", "1", "package", &["bin"])])
-            .unwrap_err(),
+        ImporterDeclaration::new(
+            ImporterMetadata::new("Uppercase", "1", "package", ["bin"], ImportStage::Source),
+            ImporterSettingsSchema::empty()
+        )
+        .unwrap_err(),
         ImporterCatalogError::MalformedId {
             id: "Uppercase".to_string()
         }
     );
     assert_eq!(
-        ImporterCatalog::new(vec![catalog_entry("importer", "", "package", &["bin"])]).unwrap_err(),
+        ImporterDeclaration::new(
+            ImporterMetadata::new("importer", "", "package", ["bin"], ImportStage::Source),
+            ImporterSettingsSchema::empty()
+        )
+        .unwrap_err(),
         ImporterCatalogError::EmptyAlgorithmIdentity {
+            id: "importer".to_string()
+        }
+    );
+    assert_eq!(
+        ImporterDeclaration::new(
+            ImporterMetadata::new("importer", " v1 ", "package", ["bin"], ImportStage::Source),
+            ImporterSettingsSchema::empty()
+        )
+        .unwrap_err(),
+        ImporterCatalogError::NonCanonicalAlgorithmIdentity {
             id: "importer".to_string()
         }
     );

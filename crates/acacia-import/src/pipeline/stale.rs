@@ -1,9 +1,8 @@
-use acacia_asset::{AssetRegistryError, ImportValidateSettingsRequest};
+use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 
 use super::paths::source_path_from_registry_path;
 use super::ImportPipeline;
-use super::{compose_importer_fingerprint_salt, compute_input_fingerprint};
 
 impl ImportPipeline {
     pub fn stale_assets(&self) -> Result<Vec<AssetId>, AssetRegistryError> {
@@ -21,54 +20,27 @@ impl ImportPipeline {
             let Some(binding) = entry.importer() else {
                 continue;
             };
-            let metadata = self
-                .importer_registry
-                .catalog_entry_by_id(binding.importer_id())
-                .map_err(|error| AssetRegistryError::Import(error.to_string()))?
-                .metadata()
-                .clone();
-            let importer = self
-                .importer_registry
-                .resolve_by_id(binding.importer_id())
-                .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
-            importer.validate_settings(&ImportValidateSettingsRequest {
-                settings: binding.settings().clone(),
-            })?;
             let request = self.analyze_request(
                 entry.id(),
                 entry.path(),
                 &full_path,
                 binding.settings().clone(),
             )?;
-            let analysis = importer.analyze(&request)?;
-            analysis.validate_for(&request)?;
-            let identity_salt = compose_importer_fingerprint_salt(
-                &metadata,
-                binding.settings(),
-                analysis.identity_salt(),
-            );
-            let fingerprint = compute_input_fingerprint(
-                &full_path,
-                analysis.fingerprint_inputs(),
-                &identity_salt,
-                &self.target,
+            let action = self.importer_registry.materialize_action(
+                binding.importer_id(),
+                &request,
+                &self.manifest,
             )?;
-            let record = self.manifest.get(entry.path());
+            let record = self.manifest.get(action.primary().source_key());
             let record_valid = match record {
                 Some(record) => {
-                    self.primary_output_matches(record, entry.id())
-                        && self.dependency_snapshots_match(record)
+                    record.action == action
+                        && self.primary_output_matches(record, entry.id())
                         && self.recorded_outputs_are_valid(record)?
                 }
                 None => false,
             };
-            let needs_reimport = self.manifest.needs_reimport(
-                entry.path(),
-                &metadata.id,
-                &metadata.algorithm_version,
-                &fingerprint,
-            ) || !record_valid;
-            if needs_reimport {
+            if !record_valid {
                 stale.push(entry.id());
             }
         }

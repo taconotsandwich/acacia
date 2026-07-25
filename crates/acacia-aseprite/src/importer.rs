@@ -10,7 +10,7 @@ use crate::emit::emit_import;
 use crate::external::{collect_external_inputs, resolve_external_tilesets};
 use crate::{decode_document, AsepriteError, AsepriteImportSettings};
 
-pub const ASEPRITE_IMPORTER_FINGERPRINT: &str = "aseprite-native";
+pub const ASEPRITE_IMPORTER_ALGORITHM: &str = "aseprite-native";
 
 pub struct AsepriteImporter;
 
@@ -18,7 +18,7 @@ impl Importer for AsepriteImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "aseprite",
-            ASEPRITE_IMPORTER_FINGERPRINT,
+            ASEPRITE_IMPORTER_ALGORITHM,
             "acacia-import-aseprite",
             ["aseprite", "ase"],
             ImportStage::Aggregate,
@@ -36,12 +36,11 @@ impl Importer for AsepriteImporter {
         let source = Path::new(request.source_path());
         let asset_dir = Path::new(request.asset_root());
         AsepriteImportSettings::decode(request.settings(), source).map_err(asset_error)?;
-        let mut fingerprint_inputs =
-            collect_external_inputs(source, asset_dir).map_err(asset_error)?;
-        fingerprint_inputs.sort();
-        fingerprint_inputs.dedup();
+        let mut source_inputs = collect_external_inputs(source, asset_dir).map_err(asset_error)?;
+        source_inputs.sort();
+        source_inputs.dedup();
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(fingerprint_inputs)?)
+            .with_source_inputs(source_inputs)?)
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {

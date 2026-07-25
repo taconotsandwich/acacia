@@ -10,12 +10,11 @@ pub(super) fn analyze(
         #[cfg(feature = "acacia-graph")]
         "Graph" => format!(
             "handler:Graph:{}",
-            crate::acaciadata_graph::graph_fingerprint_salt(&importer.graph_compilers, source)?
+            crate::acaciadata_graph::graph_action_variant(&importer.graph_compilers, source)?
         ),
         other => format!("type:{other}"),
     };
-    let mut analysis =
-        ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_FINGERPRINT}|{selected}"))?;
+    let mut analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
     match type_name.as_str() {
         #[cfg(feature = "acacia-render2d")]
         "AnimationClip2D" if importer.render2d_enabled => {
@@ -47,7 +46,7 @@ pub(super) fn analyze(
         }
         #[cfg(feature = "acacia-graph")]
         "Graph" => {
-            analysis = analysis.with_external_asset_dependencies(
+            analysis = analysis.with_asset_dependencies(
                 crate::acaciadata_graph::analyze_graph_dependencies(
                     request,
                     &importer.graph_compilers,

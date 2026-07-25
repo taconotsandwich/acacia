@@ -23,12 +23,14 @@ const KNOB_SOURCE_ID: u128 = 0x802;
 fn write_fragment_manifest(
     project_root: &std::path::Path,
     source_path: &str,
+    source_id: AssetId,
     asset_id: AssetId,
     bytes: &[u8],
 ) {
     write_manifest_output(
         project_root,
         source_path,
+        source_id,
         asset_id,
         Some("node.acacia"),
         "Node",
@@ -39,6 +41,7 @@ fn write_fragment_manifest(
 fn write_manifest_output(
     project_root: &std::path::Path,
     source_path: &str,
+    source_id: AssetId,
     asset_id: AssetId,
     subasset: Option<&str>,
     type_name: &str,
@@ -52,25 +55,57 @@ fn write_manifest_output(
     let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
     let output = prepared.outputs().next().unwrap();
     let object_sha256 = output.object_sha256().clone();
-    write
-        .manifest_mut(&target)
-        .upsert(ImportRecord {
-            source_path: source_path.to_string(),
-            importer_id: "test.model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: hash_bytes(b"test-fingerprint"),
-            fingerprint_inputs: vec![acacia_asset::FingerprintInput {
-                path: source_path.to_string(),
-                content_hash: Some(hash_bytes(bytes)),
-            }],
-            dependency_snapshots: Vec::new(),
-            outputs: vec![ManifestOutput {
+    let outputs = match subasset {
+        Some(fragment) => vec![
+            ManifestOutput {
+                asset_id: source_id,
+                subasset: None,
+                type_name: "Model".to_string(),
+                object_sha256: object_sha256.clone(),
+                dependencies: Vec::new(),
+            },
+            ManifestOutput {
                 asset_id,
-                subasset: subasset.map(str::to_string),
+                subasset: Some(fragment.to_string()),
                 type_name: type_name.to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
-            }],
+            },
+        ],
+        None => vec![ManifestOutput {
+            asset_id,
+            subasset: None,
+            type_name: type_name.to_string(),
+            object_sha256,
+            dependencies: Vec::new(),
+        }],
+    };
+    write
+        .manifest_mut(&target)
+        .upsert(ImportRecord {
+            action: acacia_asset::ImportActionIdentity::new(
+                acacia_asset::ImportPrimaryInput::new(
+                    source_id,
+                    acacia_asset::AssetKey::project(source_path).unwrap(),
+                    hash_bytes(bytes),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                acacia_asset::ImporterSettings::empty(),
+                target.clone(),
+                acacia_asset::ImporterActionIdentity::new(
+                    "test.model",
+                    "1",
+                    "test",
+                    "test-package",
+                    "acacia-test-engine",
+                    acacia_asset::ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+            outputs,
         })
         .unwrap();
     write.publish_savepoint(prepared).unwrap();
@@ -233,6 +268,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
             project.path(),
             &format!("assets/{id}.source"),
             id,
+            id,
             None,
             type_name,
             &bytes,
@@ -254,6 +290,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     write_fragment_manifest(
         project.path(),
         "assets/dropped/crate.glb",
+        source_asset_id,
         fragment_asset_id,
         &fragment_bytes,
     );

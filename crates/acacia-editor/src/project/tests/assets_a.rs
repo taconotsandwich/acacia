@@ -45,45 +45,49 @@ fn player_build_args_maps_options_to_cli_flags() {
     );
 }
 
-fn input_fingerprint_for_source(
+fn import_action_for_source(
     project_dir: &Path,
     source_file: &Path,
-) -> acacia_asset::Sha256Digest {
+    asset_id: AssetId,
+) -> acacia_asset::ImportActionIdentity {
     let target = ImportTarget::default();
-    let importers = ImporterRegistry::with_defaults();
-    let importer = importers.resolve(source_file).unwrap();
-    let settings = importer.settings_schema().defaults();
-    let asset_id = acacia_core::AssetId::new();
+    let importers = asset_lifecycle::importer_registry_for_project(project_dir).unwrap();
+    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    let canonical_source_file = source_file.canonicalize().unwrap();
+    let canonical_asset_root = project_dir.join("assets").canonicalize().unwrap();
     let relative = source_file
         .strip_prefix(project_dir)
         .unwrap()
         .to_string_lossy()
         .replace('\\', "/");
     let source_key = acacia_asset::AssetKey::project(relative).unwrap();
+    let entry = store
+        .registry()
+        .lookup_by_key(&source_key)
+        .expect("registered import source");
+    assert_eq!(entry.id(), asset_id);
+    let binding = entry.importer().expect("source importer binding");
+    let asset_ids_by_key = store
+        .registry()
+        .all_entries()
+        .iter()
+        .map(|entry| (entry.key().clone(), entry.id()))
+        .collect();
     let request = acacia_asset::ImportAnalyzeRequest::new(
         asset_id,
-        source_key.clone(),
-        source_file.to_string_lossy(),
-        project_dir.join("assets").to_string_lossy(),
-        settings.clone(),
+        source_key,
+        canonical_source_file.to_string_lossy(),
+        canonical_asset_root.to_string_lossy(),
+        binding.settings().clone(),
         target.clone(),
-        [(source_key, asset_id)].into_iter().collect(),
+        asset_ids_by_key,
     )
     .unwrap();
-    let analysis = importer.analyze(&request).unwrap();
-    analysis.validate_for(&request).unwrap();
-    let identity_salt = compose_importer_fingerprint_salt(
-        &importer.metadata(),
-        &settings,
-        analysis.identity_salt(),
-    );
-    compute_input_fingerprint(
-        source_file,
-        analysis.fingerprint_inputs(),
-        &identity_salt,
-        &target,
-    )
-    .unwrap()
+    let empty_manifest = acacia_asset::ImportManifest::new(target.clone());
+    let manifest = store.manifest(&target).unwrap_or(&empty_manifest);
+    importers
+        .materialize_action(binding.importer_id(), &request, manifest)
+        .unwrap()
 }
 
 #[cfg(feature = "editor-package-acacia-video")]
@@ -583,73 +587,4 @@ fn open_rust_only_project_lists_native_behaviors_and_keeps_picker_available() {
         .collect();
     assert_eq!(names, vec!["rusty_project::Spinner"]);
     assert_eq!(snapshot.script_behaviors[0].fields.len(), 1);
-}
-
-#[test]
-fn parses_script_field_descriptors_keyed_by_full_name() {
-    // A descriptor manifest as shipped metadata extraction writes it: one `script://`-keyed
-    // entry per script, carrying typed fields with defaults; engine component
-    // descriptors (non-`script://` keys) are ignored.
-    let mover_id = DescriptorKey::new("script://GameAssembly/Game.Mover")
-        .unwrap()
-        .descriptor_id();
-    let transform_id = DescriptorKey::new("acacia.core.Transform3D")
-        .unwrap()
-        .descriptor_id();
-    let target_type_id = xxhash_rust::xxh64::xxh64(b"Game.EnemyTarget", 0);
-    let json = r#"{
-        "schemaVersion": $SCHEMA_V1,
-        "components": [
-            {
-                "id": "$MOVER_ID",
-                "key": "script://GameAssembly/Game.Mover",
-                "name": "Mover",
-                "displayName": "Mover",
-                "category": "scripting",
-                "dimension": "any",
-                "classification": {"authoring": true, "runtimeOnly": false, "hidden": false, "serializable": true, "scriptVisible": true},
-                "fields": [
-                    {"name": "speed", "displayName": "Speed", "ty": {"kind": "f32"}, "defaultValue": 3.5, "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}},
-                    {"name": "mode", "displayName": "Mode", "ty": {"kind": "enum", "variants": ["Idle", "Run"]}, "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}},
-                    {"name": "target", "displayName": "Target", "ty": {"kind": "reference", "contract": {"declared_type": "Game.ITarget", "implementers": [{"full_name": "Game.EnemyTarget", "type_id": $TARGET_TYPE_ID}]}}, "visibility": {"serializable": true, "editorVisible": true, "scriptVisible": true}}
-                ]
-            },
-            {
-                "id": "$TRANSFORM_ID",
-                "key": "acacia.core.Transform3D",
-                "name": "Transform3D",
-                "displayName": "Transform3D",
-                "category": "core",
-                "dimension": "any",
-                "classification": {"authoring": true, "runtimeOnly": false, "hidden": false, "serializable": true, "scriptVisible": true},
-                "fields": []
-            }
-        ]
-    }"#
-    .replace(
-        "$SCHEMA_V1",
-        &acacia_api_manifest::DescriptorManifest::SCHEMA_V1.to_string(),
-    )
-    .replace("$MOVER_ID", &mover_id.to_string())
-        .replace("$TRANSFORM_ID", &transform_id.to_string())
-        .replace("$TARGET_TYPE_ID", &target_type_id.to_string());
-    let by_name = parse_script_field_descriptors(&json);
-    assert_eq!(by_name.len(), 1, "only the script:// entry is harvested");
-    let fields = by_name.get("Game.Mover").expect("Game.Mover fields");
-    assert_eq!(fields.len(), 3);
-    assert_eq!(fields[0].name, "speed");
-    assert_eq!(fields[0].ty, FieldType::F32);
-    assert_eq!(fields[0].default_value, Some(DescriptorValue::new(3.5_f64)));
-    assert_eq!(
-        fields[1].ty,
-        FieldType::Enum {
-            variants: vec!["Idle".to_string(), "Run".to_string()]
-        }
-    );
-    let FieldType::Reference { contract } = &fields[2].ty else {
-        panic!("target must parse as a reference field");
-    };
-    assert_eq!(contract.declared_type, "Game.ITarget");
-    assert_eq!(contract.implementers[0].full_name, "Game.EnemyTarget");
-    assert_eq!(contract.implementers[0].type_id, target_type_id);
 }

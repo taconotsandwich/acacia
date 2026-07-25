@@ -5,7 +5,7 @@
 //! Per-commit tests already cover the parser, the importer's individual
 //! emissions, and a `TileDataLoader` byte round-trip. This file goes one step
 //! further: drive a Tiled map through the public
-//! `ImporterRegistry::with_defaults() -> into_pipeline -> import_file` surface
+//! `ImporterRegistry::with_defaults("acacia-test-engine").unwrap() -> into_pipeline -> import_file` surface
 //! that downstream callers (the editor, `acacia build`) actually use, then
 //! decode the emitted packed Node cache file through `acacia_node::NodeFile` to
 //! confirm the importer's output is loadable by the runtime's node-file path.
@@ -138,7 +138,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     fs::write(&map_path, TMJ_MAP_WITH_OBJECTS).expect("write tmj fixture");
 
     // Drive the public surface: registry -> pipeline -> import_file.
-    let registry = ImporterRegistry::with_defaults();
+    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
     let mut pipeline = registry.into_pipeline(
         asset_dir
             .parent()

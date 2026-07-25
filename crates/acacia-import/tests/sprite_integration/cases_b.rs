@@ -101,12 +101,7 @@ path = "ui/*.png"
         BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
-    let analysis = SpriteAtlasImporter
-        .analyze(&analyze_request)
-        .expect("analyze atlas");
-    let ctx =
-        ImportExecuteRequest::from_analysis(&analyze_request, &analysis, cache.to_string_lossy())
-            .unwrap();
+    let ctx = materialized_execute_request(SpriteAtlasImporter, &analyze_request, &cache);
 
     let result = SpriteAtlasImporter.execute(&ctx).expect("atlas");
     let atlas_path = result
@@ -134,8 +129,8 @@ path = "ui/*.png"
         }
     }
     assert!(
-        !analysis.fingerprint_inputs().is_empty(),
-        "atlas importer must register packed source files as input files"
+        !ctx.source_inputs().is_empty(),
+        "atlas action must record packed source files as inputs"
     );
 
     fs::remove_dir_all(&project).ok();
@@ -172,7 +167,7 @@ duration = 0.25
     )
     .expect("anim file");
 
-    let registry = ImporterRegistry::with_defaults();
+    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
     let mut pipeline = registry.into_pipeline(&project);
     pipeline
         .configure_importer_settings(
@@ -307,7 +302,7 @@ value = 1.0
     )
     .expect("anim3d file");
 
-    let registry = ImporterRegistry::with_defaults();
+    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
     let mut pipeline = registry.into_pipeline(
         asset_dir
             .parent()

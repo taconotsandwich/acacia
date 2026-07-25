@@ -1,5 +1,5 @@
 /// Phase gate verification: place files, import, verify outputs and manifest;
-/// modify one file, re-import, verify only the changed file's manifest hash updated.
+/// modify one file, re-import, verify only the changed file's action updated.
 ///
 /// `import_all` returns an outcome for every source it processed. Staleness
 /// detection is performed via `stale_assets()` and by comparing the strict
@@ -70,16 +70,16 @@ fn import_modify_reimport_only_changed() {
     );
     assert!(second_outcomes.iter().all(|outcome| outcome.is_skipped()));
 
-    // Manifest hashes must be unchanged.
+    // Complete actions must be unchanged.
     let entry_a_second = import_record(&pipeline, "assets/data_a.txt").clone();
     let entry_b_second = import_record(&pipeline, "assets/data_b.txt").clone();
     assert_eq!(
-        entry_a_first.input_fingerprint, entry_a_second.input_fingerprint,
-        "data_a input fingerprint must not change when content is unchanged"
+        entry_a_first.action, entry_a_second.action,
+        "data_a action must not change when content is unchanged"
     );
     assert_eq!(
-        entry_b_first.input_fingerprint, entry_b_second.input_fingerprint,
-        "data_b input fingerprint must not change when content is unchanged"
+        entry_b_first.action, entry_b_second.action,
+        "data_b action must not change when content is unchanged"
     );
 
     // --- Modify data_b only ---
@@ -119,18 +119,18 @@ fn import_modify_reimport_only_changed() {
     assert!(outcome_a.is_skipped(), "unchanged data_a must be skipped");
     assert!(outcome_b.executed, "modified data_b must execute");
 
-    // data_a's source hash must be unchanged (it was not re-imported).
+    // data_a's action must be unchanged (it was not re-imported).
     let entry_a_third = import_record(&pipeline, "assets/data_a.txt").clone();
     assert_eq!(
-        entry_a_first.input_fingerprint, entry_a_third.input_fingerprint,
-        "data_a fingerprint must remain stable across the third import"
+        entry_a_first.action, entry_a_third.action,
+        "data_a action must remain stable across the third import"
     );
 
-    // data_b's source hash must differ (it was re-imported with new content).
+    // data_b's action must differ (it was re-imported with new content).
     let entry_b_third = import_record(&pipeline, "assets/data_b.txt").clone();
     assert_ne!(
-        entry_b_first.input_fingerprint, entry_b_third.input_fingerprint,
-        "data_b fingerprint must change after the source file was modified"
+        entry_b_first.action, entry_b_third.action,
+        "data_b action must change after the source file was modified"
     );
 
     // The artifact for data_b must now contain the new content.
@@ -178,7 +178,7 @@ fn import_all_creates_registry_and_manifest() {
         let source_path = format!("assets/{}", outcome.source_path);
         let record = import_record(&pipeline, &source_path);
         let output = primary_output(record, outcome.asset_id);
-        assert_eq!(record.importer_id, outcome.importer_id);
+        assert_eq!(record.action.importer().importer_id(), outcome.importer_id);
         let output_path = resolved_output_path(&pipeline, outcome.asset_id);
         assert!(output_path.is_file());
         assert_eq!(
@@ -221,8 +221,9 @@ fn import_all_creates_registry_and_manifest() {
     for outcome in &imported {
         let source_path = format!("assets/{}", outcome.source_path);
         let original = import_record(&pipeline, &source_path);
+        let source_key = AssetKey::project(&source_path).expect("project source key");
         let restored = restored_manifest
-            .get(&source_path)
+            .get(&source_key)
             .expect("restored source record");
         assert_eq!(
             original, restored,
@@ -278,9 +279,9 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
     fs::remove_dir_all(&asset_dir).ok();
 }
 
-/// Test 1: Re-importing the same content produces the same source hash (content-addressed
+/// Test 1: Re-importing the same content produces the same action (content-addressed
 /// identity). Because AssetIds are assigned by registry path on first import, a second
-/// import of an unchanged file must produce the same manifest source_hash.
+/// import of an unchanged file must produce the same manifest action.
 #[test]
 fn asset_id_stable_on_reimport_same_content() {
     let asset_dir = make_temp_dir("stable-id");
@@ -297,19 +298,15 @@ fn asset_id_stable_on_reimport_same_content() {
         .expect("registry entry")
         .id();
 
-    let hash_first = import_record(&pipeline, "assets/stable.txt")
-        .input_fingerprint
-        .clone();
+    let action_first = import_record(&pipeline, "assets/stable.txt").action.clone();
 
     pipeline.import_all().expect("second import");
 
-    let hash_second = import_record(&pipeline, "assets/stable.txt")
-        .input_fingerprint
-        .clone();
+    let action_second = import_record(&pipeline, "assets/stable.txt").action.clone();
 
     assert_eq!(
-        hash_first, hash_second,
-        "input fingerprint must be identical for unchanged content across multiple imports"
+        action_first, action_second,
+        "the complete action must be identical for unchanged content across multiple imports"
     );
 
     // The immutable object's digest tracks the source bytes exactly.

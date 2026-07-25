@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::{DependencySnapshot, ProjectImportStore};
+use acacia_asset::{ImportActionIdentity, ImportAssetDependency, ProjectImportStore};
 
 #[test]
 fn host_route_asset_job_undo_workflow() {
@@ -102,10 +102,18 @@ fn host_route_asset_job_undo_workflow() {
         .record_for_output(host_asset_id)
         .unwrap()
         .clone();
-    host_record.dependency_snapshots = vec![DependencySnapshot {
-        asset_id: dependency_asset_id,
-        object_sha256: dependency_object_sha256,
-    }];
+    host_record.action = ImportActionIdentity::new(
+        host_record.action.primary().clone(),
+        host_record.action.source_inputs().to_vec(),
+        vec![
+            ImportAssetDependency::new(dependency_asset_id, dependency_object_sha256, Vec::new())
+                .unwrap(),
+        ],
+        host_record.action.settings().clone(),
+        host_record.action.target().clone(),
+        host_record.action.importer().clone(),
+    )
+    .unwrap();
     host_record
         .outputs
         .iter_mut()

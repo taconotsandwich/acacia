@@ -166,7 +166,7 @@ fn cc0_fixtures_all_import() {
     }
 }
 
-// -- dirty-tracking: external buffers and images feed the input fingerprint --
+// -- dirty tracking: external buffers and images are declared source inputs --
 
 /// Write a text `.gltf` whose geometry lives in an external `.bin` and whose
 /// base-color texture is an external image, next to those sibling files.
@@ -223,8 +223,8 @@ fn stage_external_gltf() -> (TempDir, PathBuf, PathBuf, PathBuf) {
 
 /// The external `.bin` buffer and external image a `.gltf` references are both
 /// registered as import inputs, and that set is exactly what `analyze`
-/// reports up front (via `gltf_model_input_files`), so the pre-flight and
-/// post-import fingerprints agree and the importer does not re-run every pass.
+/// reports up front (via `gltf_model_input_files`), so analysis and execution
+/// agree and the importer does not re-run every pass.
 #[test]
 fn external_buffer_and_image_are_tracked_by_analysis() {
     let (_dir, gltf, buffer, image) = stage_external_gltf();
@@ -240,7 +240,7 @@ fn external_buffer_and_image_are_tracked_by_analysis() {
             .defaults(),
         ))
         .expect("analyze external-file glTF");
-    let mut registered = analysis.fingerprint_inputs().to_vec();
+    let mut registered = analysis.source_inputs().to_vec();
     registered.sort();
     assert!(
         registered.contains(&buffer),
@@ -251,7 +251,8 @@ fn external_buffer_and_image_are_tracked_by_analysis() {
         "external image must be a registered input: {registered:?}"
     );
 
-    let mut declared = acacia_gltf::gltf_model_input_files(&gltf).unwrap();
+    let asset_root = gltf.parent().unwrap().canonicalize().unwrap();
+    let mut declared = acacia_gltf::gltf_model_input_files(&gltf, &asset_root).unwrap();
     declared.sort();
     assert_eq!(
         declared, registered,

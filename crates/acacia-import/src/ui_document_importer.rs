@@ -60,7 +60,10 @@ impl Importer for UIDocumentImporter {
             ctx.asset_id(),
             "UIDocument",
             output_path.to_string_lossy().to_string(),
-            ctx.dependencies().to_vec(),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }

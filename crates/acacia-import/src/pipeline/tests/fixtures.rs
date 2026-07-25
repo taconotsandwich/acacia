@@ -6,6 +6,7 @@ use acacia_asset::{
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 fn make_temp_dir() -> PathBuf {
@@ -14,7 +15,7 @@ fn make_temp_dir() -> PathBuf {
         .join(format!("acacia-test-{}", id))
         .join("assets");
     fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+    dir.canonicalize().expect("canonical temp dir")
 }
 
 macro_rules! empty_settings_schema {
@@ -214,8 +215,7 @@ impl Importer for PathDependentImporter {
 }
 
 /// Importer that declares one sibling file through analysis and
-/// records it in `ImportExecuteRequest.fingerprint_inputs`. Used to verify the
-/// composite-fingerprint logic.
+/// records it in the complete action.
 struct SidecarAwareImporter;
 
 impl Importer for SidecarAwareImporter {
@@ -234,7 +234,7 @@ impl Importer for SidecarAwareImporter {
         let sidecar =
             Path::new(request.source_path()).with_extension("sidecared.sidecar");
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(vec![sidecar.clone()])?
+            .with_source_inputs(vec![sidecar.clone()])?
             .with_claimed_sources(vec![sidecar])?)
     }
 
@@ -245,6 +245,105 @@ impl Importer for SidecarAwareImporter {
             fs::create_dir_all(parent)?;
         }
         fs::write(&output_path, &bytes)?;
+        Ok(ImportResult::single(
+            ctx.asset_id(),
+            "BinaryAsset",
+            output_path,
+            Vec::new(),
+        ))
+    }
+}
+
+struct MutatingInputImporter;
+
+impl Importer for MutatingInputImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("mutating-input", &["race"])
+    }
+
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let input = Path::new(request.source_path()).with_extension("race.input");
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_source_inputs(vec![input])?)
+    }
+
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let input = Path::new(ctx.source_path()).with_extension("race.input");
+        let bytes = fs::read(&input)?;
+        fs::write(&input, b"changed during execute")?;
+        let output_path = ctx.output_path(ctx.asset_id());
+        fs::write(&output_path, bytes)?;
+        Ok(ImportResult::single(
+            ctx.asset_id(),
+            "BinaryAsset",
+            output_path,
+            Vec::new(),
+        ))
+    }
+}
+
+struct AnalyzeCountingImporter {
+    analyses: Arc<AtomicUsize>,
+}
+
+impl Importer for AnalyzeCountingImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("analyze-counting", &["probe"])
+    }
+
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
+    fn analyze(
+        &self,
+        _request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        self.analyses.fetch_add(1, Ordering::SeqCst);
+        ImportAnalysis::new(self.metadata().algorithm_version).map_err(Into::into)
+    }
+
+    fn execute(&self, _ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        unreachable!("request validation must reject before execution")
+    }
+}
+
+struct SkipRaceImporter {
+    analyses: Arc<AtomicUsize>,
+}
+
+impl Importer for SkipRaceImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        test_importer_metadata("skip-race", &["skiprace"])
+    }
+
+    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
+        acacia_asset::ImporterSettingsSchema::empty()
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let sidecar =
+            Path::new(request.source_path()).with_extension("skiprace.input");
+        if self.analyses.fetch_add(1, Ordering::SeqCst) == 3 {
+            fs::write(&sidecar, b"changed before skip")?;
+        }
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_source_inputs(vec![sidecar])?)
+    }
+
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let output_path = ctx.output_path(ctx.asset_id());
+        fs::write(&output_path, fs::read(ctx.source_path())?)?;
         Ok(ImportResult::single(
             ctx.asset_id(),
             "BinaryAsset",
@@ -307,7 +406,7 @@ fn test_importer_metadata(
 
 struct HandoverImporter {
     id: &'static str,
-    identity_salt: &'static str,
+    action_variant: &'static str,
     payload: &'static [u8],
 }
 
@@ -330,7 +429,7 @@ impl Importer for HandoverImporter {
         &self,
         _request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        Ok(ImportAnalysis::new(self.identity_salt)?)
+        Ok(ImportAnalysis::new(self.action_variant)?)
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {

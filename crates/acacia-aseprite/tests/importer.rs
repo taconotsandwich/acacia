@@ -8,6 +8,7 @@ use acacia_asset::{
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
+use acacia_import_test_support::test_execute_request;
 use acacia_node::file::{NodeData, COMPONENT_FIELDS_FIELD};
 use acacia_render2d::sprite_asset::{
     AlphaMode, ColorSpace, FilterMode, PlaybackDirection, SpriteFilter, SpriteWrap,
@@ -109,8 +110,8 @@ fn analyzer_accepts_complete_settings() {
     );
     let analysis = AsepriteImporter.analyze(&request).unwrap();
     assert_eq!(
-        analysis.identity_salt(),
-        acacia_aseprite::ASEPRITE_IMPORTER_FINGERPRINT
+        analysis.action_variant(),
+        acacia_aseprite::ASEPRITE_IMPORTER_ALGORITHM
     );
 }
 
@@ -492,15 +493,7 @@ fn context_with_target_and_settings(
     let request = analyze_request(source, asset_dir, target.clone(), settings);
     let analysis = AsepriteImporter.analyze(&request).unwrap();
     let output = TempDir::new().unwrap();
-    let execute = ImportExecuteRequest::from_analysis(
-        &request,
-        &analysis,
-        output
-            .path()
-            .to_str()
-            .expect("temporary output path is UTF-8"),
-    )
-    .unwrap();
+    let execute = test_execute_request(&AsepriteImporter, &request, &analysis, output.path());
     (output, execute)
 }
 
@@ -511,6 +504,8 @@ fn analyze_request(
     settings: ImporterSettings,
 ) -> ImportAnalyzeRequest {
     let asset_id = AssetId::new();
+    let source = fs::canonicalize(source).expect("canonical temporary source");
+    let asset_dir = fs::canonicalize(asset_dir).expect("canonical temporary asset root");
     let file_name = source.file_name().unwrap().to_str().unwrap();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
     ImportAnalyzeRequest::new(

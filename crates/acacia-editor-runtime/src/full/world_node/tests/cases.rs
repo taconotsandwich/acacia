@@ -1,6 +1,7 @@
 use super::*;
 use acacia_asset::{
-    hash_bytes, AssetRegistry, DependencySnapshot, FingerprintInput, ImportRecord, ManifestOutput,
+    hash_bytes, AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
     ProjectImportStore,
 };
 
@@ -16,34 +17,65 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
-    let staged = savepoint.output_dir().join(format!("{subasset_id}.bin"));
+    let staged_primary = savepoint.output_dir().join(format!("{source_id}.bin"));
+    std::fs::write(&staged_primary, b"hero model").unwrap();
+    let staged_subasset = savepoint.output_dir().join(format!("{subasset_id}.bin"));
     std::fs::write(
-        &staged,
+        &staged_subasset,
         acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
     )
     .unwrap();
-    let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
-    let output = prepared.outputs().next().unwrap();
-    let object_sha256 = output.object_sha256().clone();
+    let prepared = savepoint
+        .prepare(&[staged_primary, staged_subasset])
+        .unwrap();
+    let (primary_object_sha256, subasset_object_sha256) = {
+        let mut prepared_outputs = prepared.outputs();
+        (
+            prepared_outputs.next().unwrap().object_sha256().clone(),
+            prepared_outputs.next().unwrap().object_sha256().clone(),
+        )
+    };
     write
         .manifest_mut(&target)
         .upsert(ImportRecord {
-            source_path: "assets/hero.glb".to_string(),
-            importer_id: "test.model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: hash_bytes(b"test-fingerprint"),
-            fingerprint_inputs: vec![FingerprintInput {
-                path: "assets/hero.glb".to_string(),
-                content_hash: Some(hash_bytes(b"hero")),
-            }],
-            dependency_snapshots: Vec::<DependencySnapshot>::new(),
-            outputs: vec![ManifestOutput {
-                asset_id: subasset_id,
-                subasset: Some("node.acacia".to_string()),
-                type_name: "Node".to_string(),
-                object_sha256,
-                dependencies: Vec::new(),
-            }],
+            action: ImportActionIdentity::new(
+                ImportPrimaryInput::new(
+                    source_id,
+                    AssetKey::project("assets/hero.glb").unwrap(),
+                    hash_bytes(b"hero"),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                ImporterSettings::empty(),
+                target.clone(),
+                ImporterActionIdentity::new(
+                    "test-model",
+                    "1",
+                    "1",
+                    "acacia-editor-runtime-tests",
+                    "acacia-test-engine",
+                    ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+            outputs: vec![
+                ManifestOutput {
+                    asset_id: source_id,
+                    subasset: None,
+                    type_name: "Model".to_string(),
+                    object_sha256: primary_object_sha256,
+                    dependencies: Vec::new(),
+                },
+                ManifestOutput {
+                    asset_id: subasset_id,
+                    subasset: Some("node.acacia".to_string()),
+                    type_name: "Node".to_string(),
+                    object_sha256: subasset_object_sha256,
+                    dependencies: Vec::new(),
+                },
+            ],
         })
         .unwrap();
     write.publish_savepoint(prepared).unwrap();

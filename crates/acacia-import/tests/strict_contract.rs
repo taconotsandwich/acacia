@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    ImportStage, Importer, ImporterImplementation, ImporterMetadata,
 };
 use acacia_import::{ImporterCatalogError, ImporterRegistry, ImporterResolutionError};
 
@@ -77,8 +77,10 @@ impl Importer for CollidingImporter {
 
 #[test]
 fn public_catalog_is_case_normalized_strict_and_atomic() {
-    let mut registry = ImporterRegistry::new();
-    registry.register(NewFormatImporter).unwrap();
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
+    registry
+        .register(NewFormatImporter, ImporterImplementation::BuiltIn)
+        .unwrap();
 
     assert_eq!(
         registry
@@ -94,7 +96,7 @@ fn public_catalog_is_case_normalized_strict_and_atomic() {
     ));
 
     assert!(matches!(
-        registry.register(CollidingImporter),
+        registry.register(CollidingImporter, ImporterImplementation::BuiltIn),
         Err(ImporterCatalogError::DuplicateExtensionOwner { .. })
     ));
     assert_eq!(registry.catalog().importers().len(), 1);
@@ -116,8 +118,10 @@ fn public_pipeline_reimports_when_an_exact_output_disappears() {
     let source = assets.join("example.NEWFMT");
     std::fs::write(&source, b"compiled content").unwrap();
 
-    let mut importer_registry = ImporterRegistry::new();
-    importer_registry.register(NewFormatImporter).unwrap();
+    let mut importer_registry = ImporterRegistry::new("acacia-test-engine").unwrap();
+    importer_registry
+        .register(NewFormatImporter, ImporterImplementation::BuiltIn)
+        .unwrap();
     let mut pipeline = importer_registry.into_pipeline(project.path());
     let first = pipeline.import_file(&source).unwrap();
     assert!(first.executed);

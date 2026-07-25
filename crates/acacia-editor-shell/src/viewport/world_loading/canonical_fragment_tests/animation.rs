@@ -146,6 +146,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             project.path(),
             &format!("assets/{id}.source"),
             id,
+            id,
             None,
             type_name,
             &bytes,
@@ -187,6 +188,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     write_fragment_manifest(
         project.path(),
         "assets/animated.glb",
+        source_asset_id,
         fragment_asset_id,
         &fragment_bytes,
     );
@@ -279,6 +281,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         project.path(),
         &format!("assets/{skeleton_id}.source"),
         skeleton_id,
+        skeleton_id,
         None,
         "Skeleton",
         &bincode::serialize(&replacement).unwrap(),
@@ -286,6 +289,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     write_manifest_output(
         project.path(),
         &format!("assets/{clip_id}.source"),
+        clip_id,
         clip_id,
         None,
         "AnimationClip3D",

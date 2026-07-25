@@ -1,6 +1,8 @@
 include!("tests/store_fixtures.rs");
 include!("tests/setup.rs");
+include!("tests/facade_structure.rs");
 include!("tests/assets_a.rs");
+include!("tests/assets_descriptors.rs");
 include!("tests/assets_b.rs");
 include!("tests/assets_c.rs");
 include!("tests/imports.rs");

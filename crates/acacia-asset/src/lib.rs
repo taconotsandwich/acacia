@@ -36,14 +36,16 @@ pub use group::{AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1, ASSET
 pub use hash::{hash_bytes, hash_file, Sha256Digest, Sha256DigestParseError};
 #[cfg(any(feature = "authoring", test))]
 pub use import_action::{
-    invoke_importer, ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest,
-    ImportAnalyzeRequestError, ImportExecuteRequest, ImportExecuteRequestError, ImportOutput,
-    ImportResult, ImportValidateSettingsRequest, ImporterRequest, ImporterResponse,
+    invoke_importer, ImportActionIdentity, ImportActionIdentityError, ImportAnalysis,
+    ImportAnalysisError, ImportAnalyzeRequest, ImportAnalyzeRequestError, ImportAssetDependency,
+    ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportPrimaryInput,
+    ImportResult, ImportSourceInput, ImportValidateSettingsRequest, ImporterActionIdentity,
+    ImporterImplementation, ImporterRequest, ImporterResponse,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use importer::{
-    normalize_importer_extension, ImportStage, Importer, ImporterCatalog, ImporterCatalogEntry,
-    ImporterCatalogError, ImporterMetadata,
+    normalize_importer_extension, validate_engine_identity, ImportStage, Importer, ImporterCatalog,
+    ImporterCatalogEntry, ImporterCatalogError, ImporterDeclaration, ImporterMetadata,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use importer_settings::{
@@ -53,10 +55,7 @@ pub use importer_settings::{
 #[cfg(any(feature = "authoring", test))]
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
 #[cfg(any(feature = "authoring", test))]
-pub use manifest::{
-    normalize_manifest_path, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord,
-    ManifestOutput, IMPORT_MANIFEST_SCHEMA,
-};
+pub use manifest::{ImportManifest, ImportRecord, ManifestOutput, IMPORT_MANIFEST_SCHEMA};
 #[cfg(any(feature = "authoring", test))]
 pub use node_instance::resolve_node_instance_source;
 #[cfg(any(feature = "authoring", test))]

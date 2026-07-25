@@ -33,7 +33,7 @@ use glam::{Quat, Vec3};
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 use serde::Deserialize;
 
-const ACACIADATA_IMPORTER_FINGERPRINT: &str = "binary-value";
+const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value";
 #[cfg(feature = "acacia-render2d")]
 const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
 #[cfg(feature = "acacia-animation")]
@@ -322,7 +322,7 @@ impl Importer for AcaciaDataImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "acaciadata",
-            ACACIADATA_IMPORTER_FINGERPRINT,
+            ACACIADATA_IMPORTER_ALGORITHM,
             "acacia-core",
             ["acaciadata"],
             ImportStage::Aggregate,
@@ -371,7 +371,10 @@ fn bake_typed_acaciadata(
         ctx.asset_id(),
         type_name,
         output_path.to_string_lossy().to_string(),
-        ctx.dependencies().to_vec(),
+        ctx.asset_dependencies()
+            .iter()
+            .map(acacia_asset::ImportAssetDependency::asset_id)
+            .collect(),
     ))
 }
 
@@ -460,7 +463,11 @@ fn import_animation_clip_2d(
     let bytes = encode_stored(&stored).map_err(|err| {
         AssetRegistryError::Import(format!("failed to serialize AnimationClip2D: {err}"))
     })?;
-    let dependencies = ctx.dependencies().to_vec();
+    let dependencies = ctx
+        .asset_dependencies()
+        .iter()
+        .map(acacia_asset::ImportAssetDependency::asset_id)
+        .collect();
     write_single_output(ctx, "AnimationClip2D", "sprite-anim", &bytes, dependencies)
 }
 
@@ -558,7 +565,11 @@ fn import_animation_clip_3d(
     let bytes = bincode::serialize(&clip).map_err(|err| {
         AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}"))
     })?;
-    let dependencies = ctx.dependencies().to_vec();
+    let dependencies = ctx
+        .asset_dependencies()
+        .iter()
+        .map(acacia_asset::ImportAssetDependency::asset_id)
+        .collect();
     write_single_output(ctx, "AnimationClip3D", "animclip", &bytes, dependencies)
 }
 

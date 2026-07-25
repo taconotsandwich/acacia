@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer,
+    ImporterImplementation, ImporterMetadata,
 };
 
 use super::{ImporterCatalogError, ImporterRegistry, ImporterResolutionError};
@@ -65,9 +66,12 @@ impl Importer for CatalogImporter {
 
 #[test]
 fn registration_normalizes_extensions_at_the_catalog_boundary() {
-    let mut registry = ImporterRegistry::new();
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
     registry
-        .register(CatalogImporter::new("image", &["PNG", "JpG"]))
+        .register(
+            CatalogImporter::new("image", &["PNG", "JpG"]),
+            ImporterImplementation::BuiltIn,
+        )
         .expect("register image importer");
 
     assert_eq!(
@@ -90,13 +94,19 @@ fn registration_normalizes_extensions_at_the_catalog_boundary() {
 
 #[test]
 fn duplicate_extension_ownership_is_rejected_atomically() {
-    let mut registry = ImporterRegistry::new();
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
     registry
-        .register(CatalogImporter::new("first", &["PNG"]))
+        .register(
+            CatalogImporter::new("first", &["PNG"]),
+            ImporterImplementation::BuiltIn,
+        )
         .expect("register first importer");
 
     assert_eq!(
-        registry.register(CatalogImporter::new("second", &["png"])),
+        registry.register(
+            CatalogImporter::new("second", &["png"]),
+            ImporterImplementation::BuiltIn,
+        ),
         Err(ImporterCatalogError::DuplicateExtensionOwner {
             extension: "png".to_string(),
             owner_id: "first".to_string(),
@@ -118,13 +128,19 @@ fn duplicate_extension_ownership_is_rejected_atomically() {
 
 #[test]
 fn duplicate_importer_ids_are_rejected_atomically() {
-    let mut registry = ImporterRegistry::new();
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
     registry
-        .register(CatalogImporter::new("shared", &["first"]))
+        .register(
+            CatalogImporter::new("shared", &["first"]),
+            ImporterImplementation::BuiltIn,
+        )
         .expect("register first importer");
 
     assert_eq!(
-        registry.register(CatalogImporter::new("shared", &["second"])),
+        registry.register(
+            CatalogImporter::new("shared", &["second"]),
+            ImporterImplementation::BuiltIn,
+        ),
         Err(ImporterCatalogError::DuplicateImporterId {
             id: "shared".to_string()
         })
@@ -140,9 +156,12 @@ fn duplicate_importer_ids_are_rejected_atomically() {
 
 #[test]
 fn duplicate_normalized_extensions_in_one_importer_are_rejected() {
-    let mut registry = ImporterRegistry::new();
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
     assert_eq!(
-        registry.register(CatalogImporter::new("image", &["PNG", "png"])),
+        registry.register(
+            CatalogImporter::new("image", &["PNG", "png"]),
+            ImporterImplementation::BuiltIn,
+        ),
         Err(ImporterCatalogError::DuplicateDeclaredExtension {
             id: "image".to_string(),
             extension: "png".to_string(),
@@ -206,15 +225,18 @@ fn empty_and_malformed_metadata_are_rejected() {
     ];
 
     for (importer, expected) in cases {
-        let mut registry = ImporterRegistry::new();
-        assert_eq!(registry.register(importer), Err(expected));
+        let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
+        assert_eq!(
+            registry.register(importer, ImporterImplementation::BuiltIn),
+            Err(expected)
+        );
         assert!(registry.catalog().importers().is_empty());
     }
 }
 
 #[test]
 fn explicit_unknown_importer_id_is_an_error() {
-    let registry = ImporterRegistry::new();
+    let registry = ImporterRegistry::new("acacia-test-engine").unwrap();
     assert_eq!(
         registry.resolve_by_id("missing").err(),
         Some(ImporterResolutionError::UnknownImporterId {
@@ -223,21 +245,35 @@ fn explicit_unknown_importer_id_is_an_error() {
     );
 }
 
+#[test]
+fn registry_construction_rejects_noncanonical_engine_identity() {
+    assert!(matches!(
+        ImporterRegistry::new(" engine "),
+        Err(ImporterCatalogError::NonCanonicalEngineIdentity)
+    ));
+    assert!(matches!(
+        ImporterRegistry::with_defaults("engine\nidentity"),
+        Err(ImporterCatalogError::NonCanonicalEngineIdentity)
+    ));
+}
+
 #[cfg(feature = "acacia-import-aseprite")]
 #[test]
 fn aseprite_extensions_have_one_independent_package_owner() {
-    let render2d = ImporterRegistry::with_package_filter(|package| {
+    let render2d = ImporterRegistry::with_package_filter("acacia-test-engine", |package| {
         matches!(package, "acacia-core" | "acacia-render" | "acacia-render2d")
-    });
+    })
+    .unwrap();
     assert!(!render2d.has_importer_for_file(Path::new("hero.ase")));
     assert!(!render2d.has_importer_for_file(Path::new("hero.aseprite")));
 
-    let aseprite = ImporterRegistry::with_package_filter(|package| {
+    let aseprite = ImporterRegistry::with_package_filter("acacia-test-engine", |package| {
         matches!(
             package,
             "acacia-core" | "acacia-render" | "acacia-render2d" | "acacia-import-aseprite"
         )
-    });
+    })
+    .unwrap();
     for source in ["hero.ase", "hero.aseprite"] {
         let metadata = aseprite
             .resolve(Path::new(source))

@@ -279,11 +279,11 @@ rect = [0, 0, 16, 16]
 }
 
 // -----------------------------------------------------------------------
-// Test (c): source image added as input file for fingerprinting
+// Test (c): source image declared as a complete action input
 // -----------------------------------------------------------------------
 
 #[test]
-fn source_image_added_as_input_file_for_fingerprinting() {
+fn source_image_is_declared_as_an_action_input() {
     let dir = make_temp_dir();
 
     let png_path = dir.join("terrain.png");
@@ -303,7 +303,7 @@ fn source_image_added_as_input_file_for_fingerprinting() {
         ))
         .expect("analyze tileset");
     assert_eq!(
-        analysis.fingerprint_inputs(),
+        analysis.source_inputs(),
         &[png_path],
         "analysis should return the sibling PNG"
     );
@@ -338,7 +338,7 @@ tileset.source = "inactive.tsj"
         ))
         .expect("analyze active tileset mode");
 
-    assert_eq!(analysis.fingerprint_inputs(), &[png_path]);
+    assert_eq!(analysis.source_inputs(), &[png_path]);
     fs::remove_dir_all(&dir).ok();
 }
 
@@ -362,7 +362,7 @@ fn missing_mode_returns_required_error() {
     )
     .expect("write descriptor");
 
-    let registry = crate::ImporterRegistry::with_defaults();
+    let registry = crate::ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
     let mut pipeline = registry.into_pipeline(&cache_dir);
     let err = pipeline
         .import_file(&dir.join("terrain.tilesetimport"))

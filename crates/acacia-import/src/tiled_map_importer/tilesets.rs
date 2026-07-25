@@ -12,7 +12,7 @@ use acacia_import_support::compression::InputColorSpace;
 
 use super::tile_layers::TilesetInfo;
 
-pub(super) fn fingerprint_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf> {
+pub(super) fn source_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf> {
     let map_dir = map_path.parent().unwrap_or(Path::new("."));
     let mut inputs = Vec::new();
 

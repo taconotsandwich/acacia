@@ -2,13 +2,11 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetKey, AssetRegistryError, DependencySnapshot, ImportExecuteRequest, ImportManifest,
-    ImportRecord, ImportResult, ImportValidateSettingsRequest, ManifestOutput, ProjectImportWrite,
-    Sha256Digest,
+    AssetKey, AssetRegistryError, ImportExecuteRequest, ImportManifest, ImportRecord, ImportResult,
+    ManifestOutput, ProjectImportWrite,
 };
 use acacia_core::AssetId;
 
-use super::fingerprint::{compose_importer_fingerprint_salt, compute_fingerprint};
 use super::paths::source_path_from_registry_path;
 use super::{ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline};
 
@@ -43,7 +41,8 @@ impl ImportPipeline {
             if !triggered {
                 continue;
             }
-            let Some(relative_path) = source_path_from_registry_path(&source) else {
+            let Some(relative_path) = source_path_from_registry_path(source.path_without_scheme())
+            else {
                 continue;
             };
             let source_path = self.asset_dir.join(relative_path);
@@ -72,6 +71,8 @@ impl ImportPipeline {
         options: ImportOptions,
     ) -> Result<ImportOutcome, AssetRegistryError> {
         self.ensure_write()?;
+        let canonical_path = self.canonical_import_source(path)?;
+        let path = canonical_path.as_path();
         let relative_path = self.relative_asset_path(path)?;
         let registry_path = self.registry_asset_path(path)?;
         let before_registry = self.registry.clone();
@@ -85,35 +86,13 @@ impl ImportPipeline {
                 .id();
             let importer_id = binding.importer_id().to_owned();
             let settings = binding.settings().clone();
-            let metadata = self
-                .importer_registry
-                .catalog_entry_by_id(&importer_id)
-                .map_err(|error| AssetRegistryError::Import(error.to_string()))?
-                .metadata()
-                .clone();
-            let importer = self.importer_by_id(&importer_id)?;
-            importer
-                .validate_settings(&ImportValidateSettingsRequest {
-                    settings: settings.clone(),
-                })
-                .map_err(|error| {
-                    AssetRegistryError::Import(format!(
-                        "importer '{}' rejected persisted settings: {error}",
-                        metadata.id
-                    ))
-                })?;
-            let request = self.analyze_request(asset_id, &registry_path, path, settings.clone())?;
-            let analysis = importer.analyze(&request)?;
-            analysis.validate_for(&request)?;
-            let identity_salt =
-                compose_importer_fingerprint_salt(&metadata, &settings, analysis.identity_salt());
-            let preflight = compute_fingerprint(
-                path,
-                analysis.fingerprint_inputs(),
-                &identity_salt,
-                &self.target,
+            let request = self.analyze_request(asset_id, &registry_path, path, settings)?;
+            let action = self.importer_registry.materialize_action(
+                &importer_id,
+                &request,
+                &self.manifest,
             )?;
-            let previous_record = self.manifest.get(&registry_path).cloned();
+            let previous_record = self.manifest.get(action.primary().source_key()).cloned();
             let previous_outputs_valid = match previous_record.as_ref() {
                 Some(record) => self.recorded_outputs_are_valid(record)?,
                 None => false,
@@ -121,10 +100,8 @@ impl ImportPipeline {
             Ok::<_, AssetRegistryError>((
                 asset_id,
                 importer_id,
-                metadata,
-                settings,
-                analysis,
-                preflight,
+                request,
+                action,
                 previous_record,
                 previous_outputs_valid,
             ))
@@ -132,10 +109,8 @@ impl ImportPipeline {
         let (
             asset_id,
             importer_id,
-            metadata,
-            settings,
-            analysis,
-            preflight,
+            analyze_request,
+            mut action,
             previous_record,
             previous_outputs_valid,
         ) = match setup {
@@ -146,36 +121,44 @@ impl ImportPipeline {
                 return Err(error);
             }
         };
-        if !options.force
-            && !self.manifest.needs_reimport(
-                &registry_path,
-                &metadata.id,
-                &metadata.algorithm_version,
-                &preflight.value,
-            )
+        let skip_candidate = !options.force
             && previous_record.as_ref().is_some_and(|record| {
-                self.primary_output_matches(record, asset_id)
-                    && self.dependency_snapshots_match(record)
+                record.action == action && self.primary_output_matches(record, asset_id)
             })
-            && previous_outputs_valid
-        {
-            let record = previous_record.expect("skip requires an existing import record");
-            let write = self
-                .write
-                .as_ref()
-                .expect("import state is loaded before artifact resolution");
-            let artifacts = record
-                .outputs
-                .iter()
-                .map(|output| artifact_change(ArtifactChangeKind::Unchanged, output, write))
-                .collect::<Vec<_>>();
-            return Ok(ImportOutcome {
-                asset_id,
-                importer_id,
-                source_path: relative_path,
-                executed: false,
-                artifacts,
-            });
+            && previous_outputs_valid;
+        if skip_candidate {
+            let revalidated = match self.importer_registry.materialize_action(
+                &importer_id,
+                &analyze_request,
+                &self.manifest,
+            ) {
+                Ok(action) => action,
+                Err(error) => {
+                    self.registry = before_registry;
+                    self.manifest = before_manifest;
+                    return Err(error);
+                }
+            };
+            if revalidated == action {
+                let record = previous_record.expect("skip requires an existing import record");
+                let write = self
+                    .write
+                    .as_ref()
+                    .expect("import state is loaded before artifact resolution");
+                let artifacts = record
+                    .outputs
+                    .iter()
+                    .map(|output| artifact_change(ArtifactChangeKind::Unchanged, output, write))
+                    .collect::<Vec<_>>();
+                return Ok(ImportOutcome {
+                    asset_id,
+                    importer_id,
+                    source_path: relative_path,
+                    executed: false,
+                    artifacts,
+                });
+            }
+            action = revalidated;
         }
 
         let result = (|| {
@@ -191,11 +174,11 @@ impl ImportPipeline {
                 ))
             })?;
 
-            let analyze_request = self.analyze_request(asset_id, &registry_path, path, settings)?;
-            let ctx = ImportExecuteRequest::from_analysis(
-                &analyze_request,
-                &analysis,
+            let ctx = ImportExecuteRequest::new(
+                action.clone(),
+                analyze_request.source_path(),
                 savepoint_output_dir,
+                analyze_request.asset_root(),
             )?;
 
             let import_result: ImportResult = self.importer_by_id(&importer_id)?.execute(&ctx)?;
@@ -207,8 +190,7 @@ impl ImportPipeline {
                 )));
             }
 
-            let source_key = AssetKey::project(&registry_path)
-                .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
+            let source_key = action.primary().source_key().clone();
             let source_subasset_prefix = format!("{}#", source_key.as_str());
             let prior_subasset_ids: HashSet<AssetId> = before_registry
                 .all_entries()
@@ -268,6 +250,17 @@ impl ImportPipeline {
                 pending_outputs.push(output);
             }
             let prepared = savepoint.prepare(&staged_outputs)?;
+            let verified_action = self.importer_registry.materialize_action(
+                &importer_id,
+                &analyze_request,
+                &self.manifest,
+            )?;
+            if verified_action != action {
+                return Err(AssetRegistryError::Import(format!(
+                    "import inputs changed while importer `{importer_id}` executed for {}",
+                    path.display()
+                )));
+            }
             let outputs = pending_outputs
                 .into_iter()
                 .zip(prepared.outputs())
@@ -292,20 +285,11 @@ impl ImportPipeline {
                 let _ = self.registry.remove(*stale_id);
             }
 
-            let dependency_snapshots = self.dependency_snapshots_for(&outputs);
-            let record = ImportRecord {
-                source_path: registry_path.clone(),
-                importer_id: metadata.id.to_string(),
-                algorithm_version: metadata.algorithm_version.to_string(),
-                input_fingerprint: preflight.value,
-                fingerprint_inputs: preflight.inputs,
-                dependency_snapshots,
-                outputs,
-            };
+            let record = ImportRecord { action, outputs };
             let mut next_manifest = self.manifest.clone();
             next_manifest.upsert(record)?;
             let stored_record = next_manifest
-                .get(&registry_path)
+                .get(&source_key)
                 .expect("the candidate import record was inserted")
                 .clone();
             let write = self
@@ -344,15 +328,6 @@ impl ImportPipeline {
             && primary.is_some_and(|output| output.asset_id == asset_id)
     }
 
-    pub(super) fn dependency_snapshots_match(&self, record: &ImportRecord) -> bool {
-        record.dependency_snapshots.iter().all(|snapshot| {
-            self.manifest
-                .output(snapshot.asset_id)
-                .map(|output| &output.object_sha256)
-                == snapshot.object_sha256.as_ref()
-        })
-    }
-
     pub(super) fn recorded_outputs_are_valid(
         &self,
         record: &ImportRecord,
@@ -361,34 +336,6 @@ impl ImportPipeline {
             .as_ref()
             .expect("import state is loaded before output validation")
             .record_outputs_are_valid(record)
-    }
-
-    fn dependency_snapshots_for(&self, outputs: &[ManifestOutput]) -> Vec<DependencySnapshot> {
-        let current_digests: HashMap<AssetId, &Sha256Digest> = outputs
-            .iter()
-            .map(|output| (output.asset_id, &output.object_sha256))
-            .collect();
-        let mut dependency_ids: Vec<AssetId> = outputs
-            .iter()
-            .flat_map(|output| output.dependencies.iter().copied())
-            .collect();
-        dependency_ids.sort_by_key(ToString::to_string);
-        dependency_ids.dedup();
-        dependency_ids
-            .into_iter()
-            .map(|asset_id| DependencySnapshot {
-                asset_id,
-                object_sha256: current_digests
-                    .get(&asset_id)
-                    .copied()
-                    .cloned()
-                    .or_else(|| {
-                        self.manifest
-                            .output(asset_id)
-                            .map(|output| output.object_sha256.clone())
-                    }),
-            })
-            .collect()
     }
 }
 
@@ -401,7 +348,7 @@ enum PropagationVisit {
 fn ordered_propagation_sources(
     manifest: &ImportManifest,
     changed_assets: &HashSet<AssetId>,
-) -> Vec<String> {
+) -> Vec<AssetKey> {
     let mut pending_assets: Vec<AssetId> = changed_assets.iter().copied().collect();
     pending_assets.sort_by_key(ToString::to_string);
     let mut visited_assets = HashSet::new();
@@ -420,7 +367,7 @@ fn ordered_propagation_sources(
         }
     }
 
-    let mut sources: Vec<String> = affected_sources.iter().cloned().collect();
+    let mut sources: Vec<AssetKey> = affected_sources.iter().cloned().collect();
     sources.sort();
     let mut visits = HashMap::new();
     let mut ordered = Vec::with_capacity(sources.len());
@@ -437,17 +384,17 @@ fn ordered_propagation_sources(
 }
 
 fn visit_propagation_source(
-    source: &str,
-    affected_sources: &HashSet<String>,
+    source: &AssetKey,
+    affected_sources: &HashSet<AssetKey>,
     manifest: &ImportManifest,
-    visits: &mut HashMap<String, PropagationVisit>,
-    ordered: &mut Vec<String>,
+    visits: &mut HashMap<AssetKey, PropagationVisit>,
+    ordered: &mut Vec<AssetKey>,
 ) {
     match visits.get(source) {
         Some(PropagationVisit::Visiting | PropagationVisit::Complete) => return,
         None => {}
     }
-    visits.insert(source.to_string(), PropagationVisit::Visiting);
+    visits.insert(source.clone(), PropagationVisit::Visiting);
 
     let mut upstream_sources = manifest
         .get(source)
@@ -455,7 +402,7 @@ fn visit_propagation_source(
         .flat_map(|record| record.outputs.iter())
         .flat_map(|output| output.dependencies.iter())
         .filter_map(|dependency| manifest.record_for_output(*dependency))
-        .map(|record| record.source_path.clone())
+        .map(|record| record.action.primary().source_key().clone())
         .filter(|upstream| upstream != source && affected_sources.contains(upstream))
         .collect::<Vec<_>>();
     upstream_sources.sort();
@@ -464,8 +411,8 @@ fn visit_propagation_source(
         visit_propagation_source(&upstream, affected_sources, manifest, visits, ordered);
     }
 
-    visits.insert(source.to_string(), PropagationVisit::Complete);
-    ordered.push(source.to_string());
+    visits.insert(source.clone(), PropagationVisit::Complete);
+    ordered.push(source.clone());
 }
 
 fn compare_artifacts(

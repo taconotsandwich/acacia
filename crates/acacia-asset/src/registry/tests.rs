@@ -209,15 +209,21 @@ fn replacing_complete_settings_validates_and_persists() {
         .unwrap();
     let custom = ImporterSettings::new([("srgb", Value::Boolean(false))]).unwrap();
     let catalog = crate::ImporterCatalog::new(vec![crate::ImporterCatalogEntry::new(
-        crate::ImporterMetadata::new(
-            "image",
-            "test",
-            "acacia-render",
-            ["png"],
-            crate::ImportStage::Source,
-        ),
-        schema,
-    )])
+        crate::ImporterDeclaration::new(
+            crate::ImporterMetadata::new(
+                "image",
+                "test",
+                "acacia-render",
+                ["png"],
+                crate::ImportStage::Source,
+            ),
+            schema,
+        )
+        .unwrap(),
+        crate::ImporterImplementation::BuiltIn,
+        "test-engine",
+    )
+    .unwrap()])
     .unwrap();
 
     catalog

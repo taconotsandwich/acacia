@@ -3,13 +3,21 @@ fn pipeline_with_importer(
     project_root: impl Into<PathBuf>,
     importer: impl Importer,
 ) -> ImportPipeline {
-    let mut registry = crate::ImporterRegistry::new();
+    let asset_dir = asset_dir.into();
+    let project_root = project_root.into();
+    assert_eq!(
+        asset_dir,
+        project_root.join("assets"),
+        "test pipeline must use the project asset root"
+    );
+    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
     registry
-        .register(importer)
+        .register(
+            importer,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
         .expect("test importer metadata must be valid");
-    let mut pipeline = registry.into_pipeline(project_root);
-    pipeline.asset_dir = asset_dir.into();
-    pipeline
+    registry.into_pipeline(project_root)
 }
 
 fn pipeline_with_importer_and_target(
@@ -18,13 +26,21 @@ fn pipeline_with_importer_and_target(
     target: acacia_asset::ImportTarget,
     importer: impl Importer,
 ) -> ImportPipeline {
-    let mut registry = crate::ImporterRegistry::new();
+    let asset_dir = asset_dir.into();
+    let project_root = project_root.into();
+    assert_eq!(
+        asset_dir,
+        project_root.join("assets"),
+        "test pipeline must use the project asset root"
+    );
+    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
     registry
-        .register(importer)
+        .register(
+            importer,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
         .expect("test importer metadata must be valid");
-    let mut pipeline = registry.into_pipeline_with_target(project_root, target);
-    pipeline.asset_dir = asset_dir.into();
-    pipeline
+    registry.into_pipeline_with_target(project_root, target)
 }
 
 fn resolved_output_path(pipeline: &ImportPipeline, asset_id: AssetId) -> PathBuf {

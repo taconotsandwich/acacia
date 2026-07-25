@@ -1,7 +1,8 @@
 use super::*;
 use crate::acaciadata_importer::AcaciaDataImporter;
-use acacia_graph::{descriptor, GraphCompiler, GraphDiagnostic};
-use acacia_graph::{GraphAuxiliaryOutput, GraphDocument};
+use acacia_graph::{
+    descriptor, GraphAuxiliaryOutput, GraphCompiler, GraphDiagnostic, GraphDocument,
+};
 use std::sync::Arc;
 use tempfile::TempDir;
 
@@ -130,7 +131,7 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
 }
 
 #[test]
-fn graph_fingerprint_includes_selected_domain_compiler_version() {
+fn graph_action_variant_includes_selected_domain_compiler_version() {
     use acacia_asset::Importer;
     let temp = TempDir::new().unwrap();
     let context = graph_context(&temp);
@@ -152,8 +153,8 @@ fn graph_fingerprint_includes_selected_domain_compiler_version() {
         crate::test_support::analyze_request(source.to_string_lossy(), context.asset_root());
     let one_analysis = one.analyze(&request).unwrap();
     let two_analysis = two.analyze(&request).unwrap();
-    let one_salt = one_analysis.identity_salt();
-    let two_salt = two_analysis.identity_salt();
+    let one_salt = one_analysis.action_variant();
+    let two_salt = two_analysis.action_variant();
     assert!(one_salt.contains("domain:acacia.test"));
     assert!(one_salt.contains("compiler:fake-1"));
     assert_ne!(one_salt, two_salt);
@@ -223,7 +224,7 @@ fn wrong_graph_schema_never_falls_through_to_copy() {
     let invalid = String::from_utf8(MINIMAL_GRAPH.to_vec())
         .unwrap()
         .replace("acacia.graph.v1", "acacia.graph.v999");
-    fs::write(context.source_path(), invalid).unwrap();
+    fs::write(&context.source_path(), invalid).unwrap();
     let importer = AcaciaDataImporter::default();
 
     let error = importer

@@ -42,7 +42,7 @@ use acacia_import_support::compression::{
 use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const TILESET_IMPORTER_FINGERPRINT: &str = "binary-value";
+pub const TILESET_IMPORTER_ALGORITHM: &str = "binary-value";
 
 /// Source image extensions searched in order when resolving the sibling image.
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp"];
@@ -53,7 +53,7 @@ impl Importer for TilesetImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "tileset",
-            TILESET_IMPORTER_FINGERPRINT,
+            TILESET_IMPORTER_ALGORITHM,
             "acacia-render2d",
             ["tilesetimport"],
             ImportStage::Aggregate,
@@ -69,9 +69,9 @@ impl Importer for TilesetImporter {
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
-        let fingerprint_inputs = tileset_fingerprint_inputs(source, request.target().platform())?;
+        let source_inputs = tileset_source_inputs(source, request.target().platform())?;
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(fingerprint_inputs)?)
+            .with_source_inputs(source_inputs)?)
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
@@ -346,7 +346,7 @@ fn import_tiled_metadata(
     })
 }
 
-fn tileset_fingerprint_inputs(
+fn tileset_source_inputs(
     descriptor_path: &Path,
     platform: &str,
 ) -> Result<Vec<PathBuf>, AssetRegistryError> {

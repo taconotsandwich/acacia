@@ -23,6 +23,7 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 use acacia_fbx::FbxImporter;
+use acacia_import_test_support::test_execute_request;
 use acacia_node::NodeFile;
 use tempfile::TempDir;
 
@@ -49,7 +50,7 @@ fn import_context_with_settings(
 ) -> ImportExecuteRequest {
     let request = analyze_request(asset_id, source, settings);
     let analysis = FbxImporter.analyze(&request).unwrap();
-    ImportExecuteRequest::from_analysis(&request, &analysis, cache.to_string_lossy()).unwrap()
+    test_execute_request(&FbxImporter, &request, &analysis, cache)
 }
 
 fn analyze_request(
@@ -57,6 +58,7 @@ fn analyze_request(
     source: &Path,
     settings: acacia_asset::ImporterSettings,
 ) -> ImportAnalyzeRequest {
+    let source = fs::canonicalize(source).expect("canonical fixture source");
     let file_name = source.file_name().unwrap().to_str().unwrap();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
     ImportAnalyzeRequest::new(
@@ -358,7 +360,7 @@ fn skinned_import_omits_animation_assets() {
     )));
 }
 
-// -- dirty-tracking: external textures feed the input fingerprint ------------
+// -- dirty tracking: external textures are declared source inputs ------------
 
 /// Stage `textured.fbx` next to a real external texture so the reference
 /// resolves to a readable sibling file.
@@ -413,21 +415,24 @@ fn fbx_texture_wrap_modes_are_emitted_as_material_sampler() {
 
 /// The external texture an FBX references is registered as an import input, and
 /// the set `import` registers is exactly what `analyze` reports up front
-/// (via `fbx_model_input_files`), so the pre-flight and post-import fingerprints
-/// agree and the importer does not re-run on every pass.
+/// (via `fbx_model_input_files`), so analysis and execution agree and the
+/// importer does not re-run on every pass.
 #[test]
 fn fbx_external_texture_is_tracked_by_analysis() {
-    let (_dir, model, texture) = stage_textured_fbx();
+    let (dir, model, texture) = stage_textured_fbx();
+    let asset_root = fs::canonicalize(dir.path()).expect("canonical asset root");
+    let model = fs::canonicalize(model).expect("canonical model");
     let texture = fs::canonicalize(texture).expect("canonical texture");
 
-    let mut registered = analyze(&model).fingerprint_inputs().to_vec();
+    let mut registered = analyze(&model).source_inputs().to_vec();
     registered.sort();
     assert!(
         registered.contains(&texture),
         "external texture must be a registered input: {registered:?}"
     );
 
-    let mut declared = acacia_fbx::fbx_model_input_files(&model).expect("load FBX inputs");
+    let mut declared =
+        acacia_fbx::fbx_model_input_files(&model, &asset_root).expect("load FBX inputs");
     declared.sort();
     assert_eq!(
         declared, registered,
@@ -436,17 +441,47 @@ fn fbx_external_texture_is_tracked_by_analysis() {
 }
 
 #[test]
-fn fbx_analysis_fingerprints_external_texture() {
+fn fbx_analysis_declares_external_texture_source() {
     let (dir, model, texture) = stage_textured_fbx();
     let texture = fs::canonicalize(texture).expect("canonical texture");
 
     let analysis = analyze(&model);
     assert!(
-        analysis.fingerprint_inputs().contains(&texture),
-        "texture must be fingerprinted: {:?}",
-        analysis.fingerprint_inputs()
+        analysis.source_inputs().contains(&texture),
+        "texture must be declared as a source input: {:?}",
+        analysis.source_inputs()
     );
     let _ = &dir;
+}
+
+#[test]
+fn fbx_analysis_rejects_external_texture_outside_asset_root() {
+    let project = tempfile::tempdir().unwrap();
+    let asset_root = project.path().join("assets");
+    fs::create_dir(&asset_root).unwrap();
+    let model = asset_root.join("model.fbx");
+    let fixture = fs::read_to_string(fixtures_dir().join("textured.fbx"))
+        .unwrap()
+        .replace("textures/wood.png", "../outside.png");
+    fs::write(&model, fixture).unwrap();
+    fs::copy(
+        fixtures_dir().join("red_diffuse.png"),
+        project.path().join("outside.png"),
+    )
+    .unwrap();
+
+    let request = analyze_request(
+        AssetId::new(),
+        &model,
+        acacia_model_import::model_import_settings_schema(acacia_fbx::model_import_capabilities(
+            true,
+        ))
+        .defaults(),
+    );
+    let error = FbxImporter
+        .analyze(&request)
+        .expect_err("external texture must remain inside the asset root");
+    assert!(error.to_string().contains("outside model asset root"));
 }
 
 // -- opt-in real-file smoke test ---------------------------------------------
@@ -493,130 +528,5 @@ mod no_mesh_feature {
 // -- mesh-feature: decoded geometry, skins, and clips ------------------------
 
 #[cfg(feature = "mesh")]
-mod mesh_feature {
-    use super::*;
-    #[cfg(feature = "animation")]
-    use acacia_animation::{AnimationClip3D, Skeleton, Skin};
-    use acacia_loader::{AssetLoader as _, LoadContext};
-    use acacia_mesh::{Mesh, MeshLoader};
-
-    fn mesh_outputs(result: &ImportResult) -> Vec<&ImportOutput> {
-        result
-            .outputs
-            .iter()
-            .filter(|output| {
-                output.type_name == "Mesh"
-                    && output
-                        .subasset
-                        .as_deref()
-                        .map(|label| label.starts_with("mesh/"))
-                        .unwrap_or(true)
-            })
-            .collect()
-    }
-
-    fn decode_mesh(output: &ImportOutput) -> Mesh {
-        let bytes = fs::read(&output.output_path).unwrap();
-        let mut ctx = LoadContext::new(AssetId::new());
-        MeshLoader.load(&bytes, &mut ctx).unwrap()
-    }
-
-    #[test]
-    fn cube_primary_mesh_geometry() {
-        let Imported { result, _cache, .. } = import_fixture("cube.fbx");
-
-        // Mesh 0 is primary; the material is now a sub-asset.
-        let primary = &result.outputs[0];
-        assert_eq!(primary.subasset, None);
-        assert_eq!(primary.type_name, "Mesh");
-        assert_eq!(
-            by_subasset(&result, "material/0.acaciadata").type_name,
-            "PbrMaterial"
-        );
-
-        // One mesh asset (excluding any LOD sub-assets).
-        assert_eq!(mesh_outputs(&result).len(), 1);
-
-        let mesh = decode_mesh(primary);
-        // Six quads triangulate to 12 triangles = 36 corner indices; each face
-        // has its own generated normal, so the eight cube corners split into 24
-        // deduplicated vertices.
-        assert_eq!(mesh.indices.len(), 36);
-        assert_eq!(mesh.positions.len(), 24);
-    }
-
-    #[test]
-    fn multi_material_splits_into_two_mesh_assets() {
-        let Imported { result, _cache, .. } = import_fixture("multi_material.fbx");
-
-        let meshes = mesh_outputs(&result);
-        assert_eq!(meshes.len(), 2, "expected one mesh asset per material slot");
-        // Three faces each -> 6 triangles -> 18 indices per split.
-        for output in meshes {
-            assert_eq!(decode_mesh(output).indices.len(), 18);
-        }
-    }
-
-    #[test]
-    #[cfg(feature = "animation")]
-    fn skinned_skeleton_skin_and_clips() {
-        let Imported {
-            asset_id,
-            result,
-            _cache,
-        } = import_fixture("skinned.fbx");
-
-        // Mesh is primary under the mesh feature.
-        assert_eq!(result.outputs[0].type_name, "Mesh");
-
-        let skeleton: Skeleton = bincode::deserialize(
-            &fs::read(&by_subasset(&result, "skeleton.acskeleton").output_path).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(skeleton.bone_count, 2);
-        assert_eq!(skeleton.bone_names, vec!["Root", "Child"]);
-        assert_eq!(skeleton.parent_indices, vec![-1, 0]);
-
-        // Two clips with the two takes' durations.
-        let clip0: AnimationClip3D = bincode::deserialize(
-            &fs::read(&by_subasset(&result, "animation/0.animclip").output_path).unwrap(),
-        )
-        .unwrap();
-        let clip1: AnimationClip3D = bincode::deserialize(
-            &fs::read(&by_subasset(&result, "animation/1.animclip").output_path).unwrap(),
-        )
-        .unwrap();
-        assert!(
-            (clip0.duration - 1.0).abs() < 1e-3,
-            "clip0 dur {}",
-            clip0.duration
-        );
-        assert!(
-            (clip1.duration - 0.5).abs() < 1e-3,
-            "clip1 dur {}",
-            clip1.duration
-        );
-        assert!(!clip0.tracks.is_empty());
-
-        // The graph wires the skeleton and clip 0.
-        let graph = by_subasset(&result, "animation/0.acanimgraph");
-        let skeleton_id = AssetId::subasset(asset_id, "skeleton.acskeleton");
-        let clip0_id = AssetId::subasset(asset_id, "animation/0.animclip");
-        assert_eq!(graph.dependencies, vec![skeleton_id, clip0_id]);
-
-        // The skin's shared vertex (control point 2) is influenced by both bones
-        // with weights that renormalize to 0.5 / 0.5, while a corner welded to a
-        // single bone stays fully weighted.
-        let skin: Skin = bincode::deserialize(
-            &fs::read(&by_subasset(&result, "skin/0.acskin").output_path).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(skin.influences.len(), 4);
-        let solo = &skin.influences[0];
-        assert!((solo.weights[0] - 1.0).abs() < EPS);
-        let shared = &skin.influences[2];
-        assert_eq!([shared.joints[0], shared.joints[1]], [0, 1]);
-        assert!((shared.weights[0] - 0.5).abs() < EPS);
-        assert!((shared.weights[1] - 0.5).abs() < EPS);
-    }
-}
+#[path = "import/mesh_feature.rs"]
+mod mesh_feature;

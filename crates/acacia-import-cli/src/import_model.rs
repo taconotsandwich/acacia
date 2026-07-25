@@ -44,9 +44,9 @@ impl ModelFormat {
             ))
         })?;
         let discovered = match self {
-            Self::Fbx => acacia_fbx::fbx_model_dependencies(source),
-            Self::Obj => acacia_obj::obj_model_dependencies(source),
-            Self::Gltf | Self::Glb => acacia_gltf::gltf_model_dependencies(source),
+            Self::Fbx => acacia_fbx::fbx_model_dependencies(source, source_dir),
+            Self::Obj => acacia_obj::obj_model_dependencies(source, source_dir),
+            Self::Gltf | Self::Glb => acacia_gltf::gltf_model_dependencies(source, source_dir),
         }?;
         let mut dependencies = Vec::with_capacity(discovered.len());
         for dependency in discovered {
@@ -197,7 +197,21 @@ fn staged_asset_key(asset_dir: &Path, staged_path: &Path) -> Result<AssetKey, Cl
             staged_path.display()
         ))
     })?;
-    let reference = relative.to_string_lossy().replace('\\', "/");
+    let reference = relative.to_str().ok_or_else(|| {
+        CliError::Other(format!(
+            "staged model path is not UTF-8: {}",
+            staged_path.display()
+        ))
+    })?;
+    #[cfg(not(windows))]
+    if reference.contains('\\') {
+        return Err(CliError::Other(format!(
+            "staged model path contains a backslash, which is not canonical on this platform: {}",
+            staged_path.display()
+        )));
+    }
+    #[cfg(windows)]
+    let reference = reference.replace('\\', "/");
     AssetKey::project(&reference).map_err(|error| {
         CliError::Other(format!(
             "failed to author staged asset key '{reference}': {error}"
@@ -399,6 +413,12 @@ fn validate_model_reference(reference: &str) -> Result<(), CliError> {
 }
 
 fn safe_relative_dependency_path(reference: &str) -> Result<PathBuf, CliError> {
+    #[cfg(not(windows))]
+    if reference.contains('\\') {
+        return Err(CliError::Other(format!(
+            "model dependency reference contains a backslash, which is not canonical on this platform: {reference}"
+        )));
+    }
     let path = Path::new(reference);
     if path.is_absolute() {
         return Err(CliError::Other(format!(

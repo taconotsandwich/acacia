@@ -134,6 +134,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-import-support",
+ "acacia-import-test-support",
  "acacia-node",
  "acacia-render2d",
  "acacia-tilemap",
@@ -707,6 +708,7 @@ dependencies = [
  "acacia-animation",
  "acacia-asset",
  "acacia-core",
+ "acacia-import-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-model-import",
@@ -733,6 +735,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-import-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-model-import",
@@ -946,6 +949,13 @@ dependencies = [
  "serde",
  "tempfile",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "acacia-import-test-support"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
 ]
 
 [[package]]
@@ -1223,6 +1233,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-core",
+ "acacia-import-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-model-import",
@@ -1381,7 +1392,6 @@ dependencies = [
  "acacia-dylib",
  "acacia-engine-packages",
  "serde",
- "sha2",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",

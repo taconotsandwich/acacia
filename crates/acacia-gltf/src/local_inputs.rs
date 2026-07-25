@@ -2,7 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
-use acacia_model_import::{canonical_model_texture_reference, ModelSourceDependency};
+use acacia_model_import::{
+    canonical_model_source_input, canonical_model_texture_reference, ModelSourceDependency,
+};
 use base64::Engine;
 
 use crate::frontend::ResolvedImage;
@@ -11,23 +13,72 @@ pub(crate) struct LoadedGltf {
     pub document: gltf::Document,
     pub buffers: Vec<gltf::buffer::Data>,
     pub images: Vec<ResolvedImage>,
-    pub dependencies: Vec<ModelSourceDependency>,
 }
 
-pub(crate) fn load_gltf_inputs(source: &Path) -> Result<LoadedGltf, AssetRegistryError> {
-    let source_bytes = fs::read(source)?;
-    let parsed = gltf::Gltf::from_slice(&source_bytes)
-        .map_err(|error| AssetRegistryError::Import(format!("glTF parse error: {error}")))?;
+struct ParsedGltf {
+    document: gltf::Document,
+    blob: Option<Vec<u8>>,
+    source_path: PathBuf,
+}
+
+pub(crate) fn load_gltf_inputs(
+    source: &Path,
+    asset_root: &Path,
+) -> Result<LoadedGltf, AssetRegistryError> {
+    let parsed = parse_gltf_source(source, asset_root)?;
     let document = parsed.document;
-    let (buffers, mut dependencies) = load_buffers(&document, source.parent(), parsed.blob)?;
-    let (images, image_dependencies) = load_images(&document, &buffers, source.parent())?;
-    dependencies.extend(image_dependencies);
+    let base = parsed.source_path.parent();
+    let buffers = load_buffers(&document, base, parsed.blob, asset_root)?;
+    let images = load_images(&document, &buffers, base, asset_root)?;
 
     Ok(LoadedGltf {
         document,
         buffers,
         images,
-        dependencies,
+    })
+}
+
+pub(crate) fn resolve_gltf_dependencies(
+    source: &Path,
+    asset_root: &Path,
+) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
+    let parsed = parse_gltf_source(source, asset_root)?;
+    let base = parsed.source_path.parent();
+    let mut dependencies = Vec::new();
+    for buffer in parsed.document.buffers() {
+        let gltf::buffer::Source::Uri(uri) = buffer.source() else {
+            continue;
+        };
+        if let Some(path) = resolve_external_uri_path(base, uri, "buffer", asset_root)? {
+            dependencies.push(ModelSourceDependency::auxiliary(
+                canonical_model_texture_reference(uri),
+                path,
+            ));
+        }
+    }
+    for image in parsed.document.images() {
+        let gltf::image::Source::Uri { uri, .. } = image.source() else {
+            continue;
+        };
+        if let Some(path) = resolve_external_uri_path(base, uri, "image", asset_root)? {
+            dependencies.push(ModelSourceDependency::texture(
+                canonical_model_texture_reference(uri),
+                path,
+            ));
+        }
+    }
+    Ok(dependencies)
+}
+
+fn parse_gltf_source(source: &Path, asset_root: &Path) -> Result<ParsedGltf, AssetRegistryError> {
+    let source_path = canonical_model_source_input(source, asset_root, "glTF source")?;
+    let source_bytes = fs::read(&source_path)?;
+    let parsed = gltf::Gltf::from_slice(&source_bytes)
+        .map_err(|error| AssetRegistryError::Import(format!("glTF parse error: {error}")))?;
+    Ok(ParsedGltf {
+        document: parsed.document,
+        blob: parsed.blob,
+        source_path,
     })
 }
 
@@ -35,9 +86,9 @@ fn load_buffers(
     document: &gltf::Document,
     base: Option<&Path>,
     blob: Option<Vec<u8>>,
-) -> Result<(Vec<gltf::buffer::Data>, Vec<ModelSourceDependency>), AssetRegistryError> {
+    asset_root: &Path,
+) -> Result<Vec<gltf::buffer::Data>, AssetRegistryError> {
     let mut buffers = Vec::new();
-    let mut dependencies = Vec::new();
     for buffer in document.buffers() {
         let bytes = match buffer.source() {
             gltf::buffer::Source::Bin => blob.clone().ok_or_else(|| {
@@ -46,15 +97,9 @@ fn load_buffers(
                     buffer.index()
                 ))
             })?,
-            gltf::buffer::Source::Uri(uri) => match load_uri(base, uri, "buffer")? {
+            gltf::buffer::Source::Uri(uri) => match load_uri(base, uri, "buffer", asset_root)? {
                 LoadedUri::Data(bytes) => bytes,
-                LoadedUri::File { path, bytes } => {
-                    dependencies.push(ModelSourceDependency::auxiliary(
-                        canonical_model_texture_reference(uri),
-                        path,
-                    ));
-                    bytes
-                }
+                LoadedUri::File { bytes, .. } => bytes,
             },
         };
         if bytes.len() < buffer.length() {
@@ -67,16 +112,16 @@ fn load_buffers(
         }
         buffers.push(gltf::buffer::Data(bytes));
     }
-    Ok((buffers, dependencies))
+    Ok(buffers)
 }
 
 fn load_images(
     document: &gltf::Document,
     buffers: &[gltf::buffer::Data],
     base: Option<&Path>,
-) -> Result<(Vec<ResolvedImage>, Vec<ModelSourceDependency>), AssetRegistryError> {
+    asset_root: &Path,
+) -> Result<Vec<ResolvedImage>, AssetRegistryError> {
     let mut images = Vec::new();
-    let mut dependencies = Vec::new();
     for image in document.images() {
         let resolved = match image.source() {
             gltf::image::Source::View { view, .. } => {
@@ -112,46 +157,44 @@ fn load_images(
                     suggested_name: None,
                 }
             }
-            gltf::image::Source::Uri { uri, .. } => match load_uri(base, uri, "image")? {
-                LoadedUri::Data(bytes) => {
-                    if bytes.is_empty() {
-                        return Err(AssetRegistryError::Import(format!(
-                            "glTF image {} has no encoded bytes",
-                            image.index()
-                        )));
+            gltf::image::Source::Uri { uri, .. } => {
+                match load_uri(base, uri, "image", asset_root)? {
+                    LoadedUri::Data(bytes) => {
+                        if bytes.is_empty() {
+                            return Err(AssetRegistryError::Import(format!(
+                                "glTF image {} has no encoded bytes",
+                                image.index()
+                            )));
+                        }
+                        ResolvedImage {
+                            reference: String::new(),
+                            bytes,
+                            suggested_name: None,
+                        }
                     }
-                    ResolvedImage {
-                        reference: String::new(),
-                        bytes,
-                        suggested_name: None,
-                    }
-                }
-                LoadedUri::File { path, bytes } => {
-                    if bytes.is_empty() {
-                        return Err(AssetRegistryError::Import(format!(
-                            "glTF image {} has no encoded bytes",
-                            image.index()
-                        )));
-                    }
-                    let suggested_name = path
-                        .file_name()
-                        .and_then(|name| name.to_str())
-                        .map(str::to_owned);
-                    dependencies.push(ModelSourceDependency::texture(
-                        canonical_model_texture_reference(uri),
-                        path,
-                    ));
-                    ResolvedImage {
-                        reference: canonical_model_texture_reference(uri),
-                        bytes,
-                        suggested_name,
+                    LoadedUri::File { path, bytes } => {
+                        if bytes.is_empty() {
+                            return Err(AssetRegistryError::Import(format!(
+                                "glTF image {} has no encoded bytes",
+                                image.index()
+                            )));
+                        }
+                        let suggested_name = path
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .map(str::to_owned);
+                        ResolvedImage {
+                            reference: canonical_model_texture_reference(uri),
+                            bytes,
+                            suggested_name,
+                        }
                     }
                 }
-            },
+            }
         };
         images.push(resolved);
     }
-    Ok((images, dependencies))
+    Ok(images)
 }
 
 enum LoadedUri {
@@ -159,9 +202,14 @@ enum LoadedUri {
     File { path: PathBuf, bytes: Vec<u8> },
 }
 
-fn load_uri(base: Option<&Path>, uri: &str, kind: &str) -> Result<LoadedUri, AssetRegistryError> {
+fn resolve_external_uri_path(
+    base: Option<&Path>,
+    uri: &str,
+    kind: &str,
+    asset_root: &Path,
+) -> Result<Option<PathBuf>, AssetRegistryError> {
     if uri.starts_with("data:") {
-        return Ok(LoadedUri::Data(decode_data_uri(uri)?));
+        return Ok(None);
     }
     let relative = if let Some(value) = uri.strip_prefix("file://") {
         value
@@ -185,12 +233,20 @@ fn load_uri(base: Option<&Path>, uri: &str, kind: &str) -> Result<LoadedUri, Ass
         })?
         .join(candidate)
     };
-    let path = fs::canonicalize(&candidate).map_err(|error| {
-        AssetRegistryError::Import(format!(
-            "failed to resolve glTF {kind} URI '{uri}' at '{}': {error}",
-            candidate.display()
-        ))
-    })?;
+    let path =
+        canonical_model_source_input(&candidate, asset_root, &format!("glTF {kind} URI '{uri}'"))?;
+    Ok(Some(path))
+}
+
+fn load_uri(
+    base: Option<&Path>,
+    uri: &str,
+    kind: &str,
+    asset_root: &Path,
+) -> Result<LoadedUri, AssetRegistryError> {
+    let Some(path) = resolve_external_uri_path(base, uri, kind, asset_root)? else {
+        return Ok(LoadedUri::Data(decode_data_uri(uri)?));
+    };
     let bytes = fs::read(&path).map_err(|error| {
         AssetRegistryError::Import(format!(
             "failed to read glTF {kind} URI '{uri}' at '{}': {error}",

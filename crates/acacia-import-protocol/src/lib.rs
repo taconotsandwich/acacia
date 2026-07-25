@@ -5,13 +5,14 @@ use std::fmt;
 use acacia_asset::{ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
 use serde::{Deserialize, Serialize};
 
+pub use acacia_asset::Sha256Digest;
 pub use framing::{
     decode_importer_request, decode_importer_response, encode_importer_request,
     encode_importer_response, read_coordinator_frame, read_worker_frame, read_worker_hello,
     write_coordinator_frame, write_worker_frame, write_worker_hello, FrameError, MAX_FRAME_BYTES,
 };
 
-pub const IMPORT_PROTOCOL_IDENTITY: &str = "acacia.import.worker.action";
+pub const IMPORT_PROTOCOL_IDENTITY: &str = "acacia.import.worker.complete-action";
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -103,20 +104,6 @@ pub struct NativeImporterArtifact {
     package: String,
     library_path: String,
     sha256: Sha256Digest,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Sha256Digest([u8; 32]);
-
-impl Sha256Digest {
-    pub const fn new(bytes: [u8; 32]) -> Self {
-        Self(bytes)
-    }
-
-    pub const fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
-    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]

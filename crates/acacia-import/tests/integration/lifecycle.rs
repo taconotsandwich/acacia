@@ -155,11 +155,6 @@ fn import_manifest_snapshot() {
     for (real_id, placeholder) in &id_pairs {
         stabilized = stabilized.replace(real_id.as_str(), placeholder);
     }
-    // Redact the composite input fingerprint — it depends on the importer
-    // version and the exact target fingerprint, both of which we don't
-    // want to bake into the snapshot.
-    let stabilized = redact_fingerprint(&stabilized);
-
     let mut manifest_parts = stabilized.trim().split("[[records]]");
     let header = manifest_parts.next().unwrap_or_default().trim();
     let mut entry_blocks: Vec<String> = manifest_parts
@@ -264,8 +259,7 @@ fn delete_source_stale_detection() {
 
 /// Test 9: Import two files, delete one source, verify the manifest retains the entry
 /// for the deleted file (no automatic cleanup). A fresh manifest (representing a
-/// re-initialized session without prior data) reports the deleted asset as needing
-/// reimport.
+/// re-initialized session without prior data) has no action for the deleted asset.
 #[test]
 fn delete_source_manifest_cleanup() {
     let asset_dir = make_temp_dir("manifest-cleanup");
@@ -285,46 +279,25 @@ fn delete_source_manifest_cleanup() {
         primary_output(import_record(&pipeline, "assets/delete_me.txt"), id_deleted);
     assert_eq!(deleted_output.asset_id, id_deleted);
     assert!(resolved_output_path(&pipeline, id_deleted).is_file());
+    let deleted_key = AssetKey::project("assets/delete_me.txt").unwrap();
     assert!(
-        pipeline.manifest().get("assets/delete_me.txt").is_some(),
+        pipeline.manifest().get(&deleted_key).is_some(),
         "manifest must have an entry for the file before deletion"
     );
 
     fs::remove_file(asset_dir.join("delete_me.txt")).expect("delete source");
 
     assert!(
-        pipeline.manifest().get("assets/delete_me.txt").is_some(),
+        pipeline.manifest().get(&deleted_key).is_some(),
         "manifest must still contain the entry for the deleted file (no automatic cleanup)"
     );
 
     let fresh_manifest =
         ImportManifest::new(ImportTarget::standard("linux", ImportRole::Client).unwrap());
-    let unrelated_fingerprint = hash_bytes(b"unrelated import fingerprint");
     assert!(
-        fresh_manifest.needs_reimport(
-            "assets/delete_me.txt",
-            "copy",
-            "v1",
-            &unrelated_fingerprint,
-        ),
-        "a fresh manifest must indicate the deleted asset needs reimport"
+        fresh_manifest.get(&deleted_key).is_none(),
+        "a fresh manifest must have no action for the deleted asset"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
-}
-
-/// Replace `input_fingerprint = "..."` values in TOML with a stable
-/// placeholder so the snapshot is independent of the importer-version /
-/// target-hash contribution to the composite fingerprint.
-fn redact_fingerprint(toml: &str) -> String {
-    let mut out = String::with_capacity(toml.len());
-    for line in toml.lines() {
-        if line.starts_with("input_fingerprint = ") {
-            out.push_str("input_fingerprint = \"<redacted>\"");
-        } else {
-            out.push_str(line);
-        }
-        out.push('\n');
-    }
-    out
 }

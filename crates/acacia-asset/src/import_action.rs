@@ -8,8 +8,13 @@ use crate::importer::Importer;
 use crate::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettings};
 
 mod execute;
+mod identity;
 mod path_scope;
-pub use execute::{ImportExecuteRequest, ImportExecuteRequestError};
+pub use execute::{ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportResult};
+pub use identity::{
+    ImportActionIdentity, ImportActionIdentityError, ImportAssetDependency, ImportPrimaryInput,
+    ImportSourceInput, ImporterActionIdentity, ImporterImplementation,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -121,6 +126,11 @@ impl ImportAnalyzeRequest {
         if self.asset_root.is_empty() {
             return Err(ImportAnalyzeRequestError::EmptyAssetRoot);
         }
+        if self.source_key.scheme() != "project" {
+            return Err(ImportAnalyzeRequestError::SourceNotProject {
+                source_key: self.source_key.to_string(),
+            });
+        }
         path_scope::validate_scoped_path(Path::new(&self.source_path), Path::new(&self.asset_root))
             .map_err(|reason| ImportAnalyzeRequestError::InvalidSourcePath {
                 source_path: PathBuf::from(&self.source_path),
@@ -182,6 +192,8 @@ pub enum ImportAnalyzeRequestError {
     EmptySourcePath,
     #[error("import analysis asset root must not be empty")]
     EmptyAssetRoot,
+    #[error("import analysis source key `{source_key}` must use the project scheme")]
+    SourceNotProject { source_key: String },
     #[error(
         "import analysis source path `{source_path}` is invalid for asset root `{asset_root}`: {reason}"
     )]
@@ -207,27 +219,27 @@ pub enum ImportAnalyzeRequestError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "ImportAnalysisFields", into = "ImportAnalysisFields")]
 pub struct ImportAnalysis {
-    fingerprint_inputs: Vec<PathBuf>,
+    source_inputs: Vec<PathBuf>,
     claimed_sources: Vec<PathBuf>,
-    external_asset_dependencies: Vec<AssetId>,
+    asset_dependencies: Vec<AssetId>,
     resolved_asset_references: BTreeMap<String, AssetId>,
-    identity_salt: String,
+    action_variant: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct ImportAnalysisFields {
-    fingerprint_inputs: Vec<PathBuf>,
+    source_inputs: Vec<PathBuf>,
     claimed_sources: Vec<PathBuf>,
-    external_asset_dependencies: Vec<AssetId>,
+    asset_dependencies: Vec<AssetId>,
     resolved_asset_references: BTreeMap<String, AssetId>,
-    identity_salt: String,
+    action_variant: String,
 }
 
 impl ImportAnalysis {
-    pub fn new(identity_salt: impl Into<String>) -> Result<Self, ImportAnalysisError> {
+    pub fn new(action_variant: impl Into<String>) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
-            identity_salt.into(),
+            action_variant.into(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -235,15 +247,15 @@ impl ImportAnalysis {
         )
     }
 
-    pub fn with_fingerprint_inputs(
+    pub fn with_source_inputs(
         self,
-        fingerprint_inputs: Vec<PathBuf>,
+        source_inputs: Vec<PathBuf>,
     ) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
-            self.identity_salt,
-            fingerprint_inputs,
+            self.action_variant,
+            source_inputs,
             self.claimed_sources,
-            self.external_asset_dependencies,
+            self.asset_dependencies,
             self.resolved_asset_references,
         )
     }
@@ -253,21 +265,21 @@ impl ImportAnalysis {
         claimed_sources: Vec<PathBuf>,
     ) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
-            self.identity_salt,
-            self.fingerprint_inputs,
+            self.action_variant,
+            self.source_inputs,
             claimed_sources,
-            self.external_asset_dependencies,
+            self.asset_dependencies,
             self.resolved_asset_references,
         )
     }
 
-    pub fn with_external_asset_dependencies(
+    pub fn with_asset_dependencies(
         self,
         dependencies: Vec<AssetId>,
     ) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
-            self.identity_salt,
-            self.fingerprint_inputs,
+            self.action_variant,
+            self.source_inputs,
             self.claimed_sources,
             dependencies,
             self.resolved_asset_references,
@@ -279,10 +291,10 @@ impl ImportAnalysis {
         references: BTreeMap<String, AssetId>,
     ) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
-            self.identity_salt,
-            self.fingerprint_inputs,
+            self.action_variant,
+            self.source_inputs,
             self.claimed_sources,
-            self.external_asset_dependencies,
+            self.asset_dependencies,
             references,
         )
     }
@@ -297,7 +309,7 @@ impl ImportAnalysis {
         S: Into<String>,
     {
         let mut resolved = self.resolved_asset_references;
-        let mut dependencies = self.external_asset_dependencies;
+        let mut dependencies = self.asset_dependencies;
         for reference in references {
             let reference = reference.into();
             let asset_id = request.resolve_asset_reference(&reference).ok_or_else(|| {
@@ -311,57 +323,57 @@ impl ImportAnalysis {
             }
         }
         Self::from_parts(
-            self.identity_salt,
-            self.fingerprint_inputs,
+            self.action_variant,
+            self.source_inputs,
             self.claimed_sources,
             dependencies,
             resolved,
         )
     }
 
-    pub fn with_identity_salt(
+    pub fn with_action_variant(
         self,
-        identity_salt: impl Into<String>,
+        action_variant: impl Into<String>,
     ) -> Result<Self, ImportAnalysisError> {
         Self::from_parts(
-            identity_salt.into(),
-            self.fingerprint_inputs,
+            action_variant.into(),
+            self.source_inputs,
             self.claimed_sources,
-            self.external_asset_dependencies,
+            self.asset_dependencies,
             self.resolved_asset_references,
         )
     }
 
-    pub fn fingerprint_inputs(&self) -> &[PathBuf] {
-        &self.fingerprint_inputs
+    pub fn source_inputs(&self) -> &[PathBuf] {
+        &self.source_inputs
     }
 
     pub fn claimed_sources(&self) -> &[PathBuf] {
         &self.claimed_sources
     }
 
-    pub fn external_asset_dependencies(&self) -> &[AssetId] {
-        &self.external_asset_dependencies
+    pub fn asset_dependencies(&self) -> &[AssetId] {
+        &self.asset_dependencies
     }
 
     pub fn resolved_asset_references(&self) -> &BTreeMap<String, AssetId> {
         &self.resolved_asset_references
     }
 
-    pub fn identity_salt(&self) -> &str {
-        &self.identity_salt
+    pub fn action_variant(&self) -> &str {
+        &self.action_variant
     }
 
     pub fn validate_for(&self, request: &ImportAnalyzeRequest) -> Result<(), ImportAnalysisError> {
         Self::from_parts(
-            self.identity_salt.clone(),
-            self.fingerprint_inputs.clone(),
+            self.action_variant.clone(),
+            self.source_inputs.clone(),
             self.claimed_sources.clone(),
-            self.external_asset_dependencies.clone(),
+            self.asset_dependencies.clone(),
             self.resolved_asset_references.clone(),
         )?;
         let asset_root = Path::new(request.asset_root());
-        for path in &self.fingerprint_inputs {
+        for path in &self.source_inputs {
             path_scope::validate_scoped_path(path, asset_root).map_err(|reason| {
                 ImportAnalysisError::InvalidFilesystemInput {
                     path: path.clone(),
@@ -370,7 +382,7 @@ impl ImportAnalysis {
                 }
             })?;
         }
-        for asset_id in &self.external_asset_dependencies {
+        for asset_id in &self.asset_dependencies {
             if *asset_id == request.asset_id {
                 return Err(ImportAnalysisError::SourceDependsOnItself {
                     asset_id: *asset_id,
@@ -385,7 +397,7 @@ impl ImportAnalysis {
                     .values()
                     .any(|resolved| resolved == asset_id)
             {
-                return Err(ImportAnalysisError::UnknownExternalAssetDependency {
+                return Err(ImportAnalysisError::UnknownAssetDependency {
                     asset_id: *asset_id,
                 });
             }
@@ -411,32 +423,35 @@ impl ImportAnalysis {
     }
 
     fn from_parts(
-        identity_salt: String,
-        mut fingerprint_inputs: Vec<PathBuf>,
+        action_variant: String,
+        mut source_inputs: Vec<PathBuf>,
         mut claimed_sources: Vec<PathBuf>,
         mut dependencies: Vec<AssetId>,
         resolved_asset_references: BTreeMap<String, AssetId>,
     ) -> Result<Self, ImportAnalysisError> {
-        if identity_salt.is_empty() {
-            return Err(ImportAnalysisError::EmptyIdentitySalt);
+        if action_variant.is_empty()
+            || action_variant.trim() != action_variant
+            || action_variant.chars().any(char::is_control)
+        {
+            return Err(ImportAnalysisError::NonCanonicalActionVariant);
         }
-        fingerprint_inputs.sort();
-        reject_duplicate_paths(&fingerprint_inputs, |path| {
-            ImportAnalysisError::DuplicateFingerprintInput { path }
+        source_inputs.sort();
+        reject_duplicate_paths(&source_inputs, |path| {
+            ImportAnalysisError::DuplicateSourceInput { path }
         })?;
         claimed_sources.sort();
         reject_duplicate_paths(&claimed_sources, |path| {
             ImportAnalysisError::DuplicateClaimedSource { path }
         })?;
-        fingerprint_inputs.extend(claimed_sources.iter().cloned());
-        fingerprint_inputs.sort();
-        fingerprint_inputs.dedup();
+        for path in &claimed_sources {
+            if source_inputs.binary_search(path).is_err() {
+                return Err(ImportAnalysisError::ClaimedSourceNotDeclared { path: path.clone() });
+            }
+        }
         dependencies.sort_by_key(|asset_id| asset_id.uuid());
         for pair in dependencies.windows(2) {
             if pair[0] == pair[1] {
-                return Err(ImportAnalysisError::DuplicateExternalAssetDependency {
-                    asset_id: pair[0],
-                });
+                return Err(ImportAnalysisError::DuplicateAssetDependency { asset_id: pair[0] });
             }
         }
         for (reference, asset_id) in &resolved_asset_references {
@@ -454,11 +469,11 @@ impl ImportAnalysis {
             }
         }
         Ok(Self {
-            fingerprint_inputs,
+            source_inputs,
             claimed_sources,
-            external_asset_dependencies: dependencies,
+            asset_dependencies: dependencies,
             resolved_asset_references,
-            identity_salt,
+            action_variant,
         })
     }
 }
@@ -468,10 +483,10 @@ impl TryFrom<ImportAnalysisFields> for ImportAnalysis {
 
     fn try_from(fields: ImportAnalysisFields) -> Result<Self, Self::Error> {
         Self::from_parts(
-            fields.identity_salt,
-            fields.fingerprint_inputs,
+            fields.action_variant,
+            fields.source_inputs,
             fields.claimed_sources,
-            fields.external_asset_dependencies,
+            fields.asset_dependencies,
             fields.resolved_asset_references,
         )
     }
@@ -480,23 +495,25 @@ impl TryFrom<ImportAnalysisFields> for ImportAnalysis {
 impl From<ImportAnalysis> for ImportAnalysisFields {
     fn from(analysis: ImportAnalysis) -> Self {
         Self {
-            fingerprint_inputs: analysis.fingerprint_inputs,
+            source_inputs: analysis.source_inputs,
             claimed_sources: analysis.claimed_sources,
-            external_asset_dependencies: analysis.external_asset_dependencies,
+            asset_dependencies: analysis.asset_dependencies,
             resolved_asset_references: analysis.resolved_asset_references,
-            identity_salt: analysis.identity_salt,
+            action_variant: analysis.action_variant,
         }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ImportAnalysisError {
-    #[error("import analysis identity salt must not be empty")]
-    EmptyIdentitySalt,
-    #[error("import analysis declares fingerprint input `{path}` more than once")]
-    DuplicateFingerprintInput { path: PathBuf },
+    #[error("import analysis action variant must be nonempty and canonical")]
+    NonCanonicalActionVariant,
+    #[error("import analysis declares source input `{path}` more than once")]
+    DuplicateSourceInput { path: PathBuf },
     #[error("import analysis claims source `{path}` more than once")]
     DuplicateClaimedSource { path: PathBuf },
+    #[error("import analysis claims source `{path}` without declaring it as a source input")]
+    ClaimedSourceNotDeclared { path: PathBuf },
     #[error(
         "import analysis filesystem input `{path}` is invalid for asset root `{asset_root}`: {reason}"
     )]
@@ -506,11 +523,11 @@ pub enum ImportAnalysisError {
         reason: &'static str,
     },
     #[error("import analysis declares asset dependency `{asset_id}` more than once")]
-    DuplicateExternalAssetDependency { asset_id: AssetId },
+    DuplicateAssetDependency { asset_id: AssetId },
     #[error("import analysis source asset `{asset_id}` cannot depend on itself")]
     SourceDependsOnItself { asset_id: AssetId },
-    #[error("import analysis declares unknown external asset dependency `{asset_id}`")]
-    UnknownExternalAssetDependency { asset_id: AssetId },
+    #[error("import analysis declares unknown asset dependency `{asset_id}`")]
+    UnknownAssetDependency { asset_id: AssetId },
     #[error("import analysis contains an empty resolved asset reference")]
     EmptyResolvedAssetReference,
     #[error(
@@ -545,41 +562,7 @@ fn reject_duplicate_paths(
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ImportOutput {
-    pub asset_id: AssetId,
-    pub subasset: Option<String>,
-    pub type_name: String,
-    pub output_path: String,
-    pub dependencies: Vec<AssetId>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ImportResult {
-    pub outputs: Vec<ImportOutput>,
-}
-
-impl ImportResult {
-    pub fn single(
-        asset_id: AssetId,
-        type_name: impl Into<String>,
-        output_path: impl Into<String>,
-        dependencies: Vec<AssetId>,
-    ) -> Self {
-        Self {
-            outputs: vec![ImportOutput {
-                asset_id,
-                subasset: None,
-                type_name: type_name.into(),
-                output_path: output_path.into(),
-                dependencies,
-            }],
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(clippy::large_enum_variant)]
 #[serde(
     tag = "action",
     content = "request",

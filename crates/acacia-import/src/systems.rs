@@ -1,3 +1,4 @@
+use acacia_asset::AssetKey;
 use acacia_ecs::{Res, ResMut};
 use acacia_loader::AssetServer;
 
@@ -41,14 +42,23 @@ pub fn poll_watcher_system(
                 apply_import_outcome(&server, outcome);
             }
             WatchEvent::Removed(path) => {
-                let relative = path
-                    .strip_prefix(pipeline.asset_dir())
-                    .unwrap_or(path)
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                let registry_path = format!("assets/{relative}");
+                let registry_path = match pipeline.registry_asset_path(path) {
+                    Ok(path) => path,
+                    Err(error) => {
+                        tracing::error!(
+                            source_path = %path.display(),
+                            %error,
+                            "asset watcher removal path is invalid"
+                        );
+                        continue;
+                    }
+                };
 
-                if let Some(record) = pipeline.manifest().get(&registry_path) {
+                let source_key = AssetKey::project(&registry_path).ok();
+                if let Some(record) = source_key
+                    .as_ref()
+                    .and_then(|source_key| pipeline.manifest().get(source_key))
+                {
                     for output in &record.outputs {
                         server.mark_missing(output.asset_id);
                     }

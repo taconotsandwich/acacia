@@ -226,11 +226,33 @@ mod tests {
             [(source_key, texture_id)].into_iter().collect(),
         )
         .unwrap();
-        let analysis = acacia_asset::ImportAnalysis::new("test").unwrap();
-        let ctx = ImportExecuteRequest::from_analysis(
-            &analyze_request,
-            &analysis,
+        let action = acacia_asset::ImportActionIdentity::new(
+            acacia_asset::ImportPrimaryInput::new(
+                analyze_request.asset_id(),
+                analyze_request.source_key().clone(),
+                acacia_asset::hash_bytes(b"test sprite"),
+            )
+            .unwrap(),
+            Vec::new(),
+            Vec::new(),
+            analyze_request.settings().clone(),
+            analyze_request.target().clone(),
+            acacia_asset::ImporterActionIdentity::new(
+                "sprite-test",
+                "test",
+                "test",
+                "acacia-import-support",
+                "acacia-test-engine",
+                acacia_asset::ImporterImplementation::BuiltIn,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let ctx = ImportExecuteRequest::new(
+            action,
+            analyze_request.source_path(),
             temp.path().to_string_lossy(),
+            analyze_request.asset_root(),
         )
         .unwrap();
         let emissions = [SpriteEmission {

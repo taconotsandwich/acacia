@@ -47,7 +47,7 @@ use acacia_import_support::sprite_emit::{
 use acacia_import_support::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_SHEET_IMPORTER_FINGERPRINT: &str = "binary-value";
+pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "binary-value";
 
 #[derive(Debug, Deserialize)]
 pub struct SpriteSheetDescriptor {
@@ -80,7 +80,7 @@ impl Importer for SpriteSheetImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "sprite-sheet",
-            SPRITE_SHEET_IMPORTER_FINGERPRINT,
+            SPRITE_SHEET_IMPORTER_ALGORITHM,
             "acacia-render2d",
             ["spritesheet"],
             ImportStage::Aggregate,
@@ -108,12 +108,10 @@ impl Importer for SpriteSheetImporter {
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| PathBuf::from("."));
         Ok(
-            ImportAnalysis::new(self.metadata().algorithm_version)?.with_fingerprint_inputs(
-                vec![
-                    dir.join(&descriptor.sheet.image),
-                    dir.join(&descriptor.sheet.metadata),
-                ],
-            )?,
+            ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(vec![
+                dir.join(&descriptor.sheet.image),
+                dir.join(&descriptor.sheet.metadata),
+            ])?,
         )
     }
 

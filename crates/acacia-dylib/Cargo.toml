@@ -6,7 +6,10 @@ publish = false
 
 [features]
 default = []
-loader = ["dep:libloading", "dep:thiserror"]
+loader = [
+    "dep:libloading",
+    "dep:thiserror",
+]
 host-symbol = []
 hot-reload = ["loader", "dep:flume", "dep:notify"]
 native-importer = [
@@ -15,6 +18,7 @@ native-importer = [
     "acacia-asset/authoring",
     "dep:acacia-import-protocol",
     "dep:serde_json",
+    "dep:tempfile",
 ]
 
 [dependencies]
@@ -24,11 +28,11 @@ flume = { workspace = true, optional = true }
 libloading = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }
-tempfile = { workspace = true }
 
 [[test]]
 name = "phase_gate"

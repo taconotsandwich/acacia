@@ -27,6 +27,7 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 use acacia_gltf::GltfImporter;
+use acacia_import_test_support::test_execute_request;
 use acacia_node::NodeFile;
 use tempfile::TempDir;
 
@@ -60,13 +61,15 @@ fn import_context_with_settings(
 ) -> ImportExecuteRequest {
     let request = analyze_request(source, settings);
     let analysis = GltfImporter.analyze(&request).unwrap();
-    ImportExecuteRequest::from_analysis(&request, &analysis, cache.to_string_lossy()).unwrap()
+    test_execute_request(&GltfImporter, &request, &analysis, cache)
 }
 
 fn analyze_request(
     source: &Path,
     settings: acacia_asset::ImporterSettings,
 ) -> ImportAnalyzeRequest {
+    let source = source.canonicalize().unwrap();
+    let asset_root = source.parent().unwrap().to_owned();
     let asset_id = AssetId::new();
     let file_name = source.file_name().unwrap().to_str().unwrap();
     let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
@@ -74,7 +77,7 @@ fn analyze_request(
         asset_id,
         source_key.clone(),
         source.to_string_lossy().into_owned(),
-        source.parent().unwrap().to_string_lossy().into_owned(),
+        asset_root.to_string_lossy().into_owned(),
         settings,
         acacia_asset::ImportTarget::default(),
         [(source_key, asset_id)].into_iter().collect(),
@@ -99,8 +102,7 @@ fn import_path_with_settings(
     let cache = tempfile::tempdir().unwrap();
     let request = analyze_request(source, settings);
     let analysis = GltfImporter.analyze(&request)?;
-    let ctx =
-        ImportExecuteRequest::from_analysis(&request, &analysis, cache.path().to_string_lossy())?;
+    let ctx = test_execute_request(&GltfImporter, &request, &analysis, cache.path());
     let result = GltfImporter.execute(&ctx)?;
     Ok(Imported {
         result,

@@ -78,7 +78,7 @@ impl Importer for FbxImporter {
                 request,
                 self.animation_enabled && cfg!(feature = "acacia-animation"),
             )?
-            .with_identity_salt(self.metadata().algorithm_version)?)
+            .with_action_variant(self.metadata().algorithm_version)?)
     }
 }
 
@@ -154,7 +154,7 @@ Connections:  {
         let source = models_dir.join("triangle.fbx");
         fs::write(&source, TRIANGLE_FBX).expect("write fbx");
 
-        let registry = ImporterRegistry::with_defaults();
+        let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
         let mut pipeline = registry.into_pipeline(&cache_dir);
         let asset_id = pipeline.import_file(&source).expect("import fbx").asset_id;
 

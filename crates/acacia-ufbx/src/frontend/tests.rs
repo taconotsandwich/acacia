@@ -1,7 +1,10 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::{ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest};
+    use acacia_asset::{
+        hash_bytes, ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest,
+        ImportPrimaryInput, ImporterActionIdentity, ImporterImplementation,
+    };
     use acacia_model_import::{ModelImportSettings, SamplerFilter};
 
     fn execute_request(source: &str) -> ImportExecuteRequest {
@@ -18,11 +21,33 @@ mod tests {
             [(source_key, asset_id)].into_iter().collect(),
         )
         .unwrap();
-        let analysis = ImportAnalysis::new("test").unwrap();
-        ImportExecuteRequest::from_analysis(
-            &request,
-            &analysis,
+        let identity = ImportActionIdentity::new(
+            ImportPrimaryInput::new(
+                request.asset_id(),
+                request.source_key().clone(),
+                hash_bytes(source.as_bytes()),
+            )
+            .unwrap(),
+            Vec::new(),
+            Vec::new(),
+            request.settings().clone(),
+            request.target().clone(),
+            ImporterActionIdentity::new(
+                "ufbx-test",
+                "test",
+                "test",
+                "acacia-ufbx",
+                "acacia-test-engine",
+                ImporterImplementation::BuiltIn,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        ImportExecuteRequest::new(
+            identity,
+            request.source_path(),
             std::env::temp_dir().to_string_lossy(),
+            request.asset_root(),
         )
         .unwrap()
     }

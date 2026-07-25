@@ -77,7 +77,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
             dir.to_string_lossy(),
         ))
         .expect("analyze Tiled map");
-    assert_eq!(analysis.fingerprint_inputs(), expected_inputs.as_slice());
+    assert_eq!(analysis.source_inputs(), expected_inputs.as_slice());
 
     let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter

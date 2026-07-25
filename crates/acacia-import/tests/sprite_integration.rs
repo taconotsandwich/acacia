@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_animation::AnimationClip3D;
 use acacia_asset::{
-    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
-    ImporterSettingValue, ImporterSettings,
+    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRole, ImportTarget,
+    Importer, ImporterSettingValue, ImporterSettings,
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
@@ -24,7 +24,7 @@ fn temp_dir(label: &str) -> PathBuf {
         .join(format!("acacia-render2d-int-{label}-{id}"))
         .join("assets");
     fs::create_dir_all(&path).expect("create temp dir");
-    path
+    path.canonicalize().expect("canonical temp dir")
 }
 
 fn execute_request(
@@ -67,11 +67,30 @@ fn execute_request_with_settings(
         asset_ids_by_key,
     )
     .unwrap();
-    let analysis = ImageImporter::default()
-        .analyze(&analyze_request)
-        .expect("analyze image");
-    ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir.to_string_lossy())
-        .unwrap()
+    materialized_execute_request(ImageImporter::default(), &analyze_request, output_dir)
+}
+
+fn materialized_execute_request(
+    importer: impl Importer,
+    analyze_request: &ImportAnalyzeRequest,
+    output_dir: &Path,
+) -> ImportExecuteRequest {
+    let importer_id = importer.metadata().id;
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
+    registry
+        .register(importer, acacia_asset::ImporterImplementation::BuiltIn)
+        .expect("register test importer");
+    let manifest = ImportManifest::new(analyze_request.target().clone());
+    let action = registry
+        .materialize_action(&importer_id, analyze_request, &manifest)
+        .expect("materialize test action");
+    ImportExecuteRequest::new(
+        action,
+        analyze_request.source_path(),
+        output_dir.to_string_lossy(),
+        analyze_request.asset_root(),
+    )
+    .unwrap()
 }
 
 fn sprite_settings(mode: &str, configure: impl FnOnce(&mut Table)) -> ImporterSettings {

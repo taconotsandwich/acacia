@@ -1,33 +1,15 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
-use crate::{error::AssetRegistryError, ImportTarget, Sha256Digest};
+use crate::{
+    error::AssetRegistryError, AssetKey, ImportActionIdentity, ImportAssetDependency, ImportTarget,
+    Sha256Digest,
+};
 
-pub const IMPORT_MANIFEST_SCHEMA: u32 = 5;
+pub const IMPORT_MANIFEST_SCHEMA: u32 = 6;
 
-/// One file involved in the input fingerprint. A missing `content_hash`
-/// records that the path did not exist when the import completed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FingerprintInput {
-    pub path: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub content_hash: Option<Sha256Digest>,
-}
-
-/// The output state of an asset dependency when the source was imported. A
-/// missing object records an unresolved or missing dependency.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DependencySnapshot {
-    pub asset_id: AssetId,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub object_sha256: Option<Sha256Digest>,
-}
-
-/// One exact immutable object emitted by an import.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManifestOutput {
@@ -40,16 +22,10 @@ pub struct ManifestOutput {
     pub dependencies: Vec<AssetId>,
 }
 
-/// Complete import state for one normalized source path in this manifest's target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImportRecord {
-    pub source_path: String,
-    pub importer_id: String,
-    pub algorithm_version: String,
-    pub input_fingerprint: Sha256Digest,
-    pub fingerprint_inputs: Vec<FingerprintInput>,
-    pub dependency_snapshots: Vec<DependencySnapshot>,
+    pub action: ImportActionIdentity,
     pub outputs: Vec<ManifestOutput>,
 }
 
@@ -71,7 +47,7 @@ struct ManifestFile {
 #[derive(Debug, Clone)]
 pub struct ImportManifest {
     target: ImportTarget,
-    records: HashMap<String, ImportRecord>,
+    records: HashMap<AssetKey, ImportRecord>,
 }
 
 impl ImportManifest {
@@ -86,9 +62,6 @@ impl ImportManifest {
         &self.target
     }
 
-    /// Parse only the current generated-manifest schema. The preliminary
-    /// schema read lets callers distinguish a stale generated manifest from a
-    /// malformed current one without interpreting the stale record shape.
     #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(source: &str) -> Result<Self, AssetRegistryError> {
         let schema: ManifestSchema = toml::from_str(source)?;
@@ -116,7 +89,12 @@ impl ImportManifest {
             .cloned()
             .map(canonicalize_record)
             .collect::<Result<Vec<_>, _>>()?;
-        records.sort_by(|a, b| a.source_path.cmp(&b.source_path));
+        records.sort_by(|left, right| {
+            left.action
+                .primary()
+                .source_key()
+                .cmp(right.action.primary().source_key())
+        });
         Ok(toml::to_string(&ManifestFile {
             schema: IMPORT_MANIFEST_SCHEMA,
             target: self.target.clone(),
@@ -129,35 +107,23 @@ impl ImportManifest {
         record: ImportRecord,
     ) -> Result<Option<ImportRecord>, AssetRegistryError> {
         let record = canonicalize_record(record)?;
-        let key = record.source_path.clone();
-        self.validate_output_ownership(&record, Some(key.as_str()))?;
+        self.validate_record(&record)?;
+        let key = record.action.primary().source_key().clone();
+        self.validate_output_ownership(&record, Some(&key))?;
         Ok(self.records.insert(key, record))
     }
 
-    pub fn remove_source(&mut self, source_path: &str) -> Option<ImportRecord> {
-        let Ok(source_path) = normalize_manifest_path(source_path) else {
-            return None;
-        };
-        self.records.remove(&source_path)
+    pub fn remove_source(&mut self, source_key: &AssetKey) -> Option<ImportRecord> {
+        self.records.remove(source_key)
     }
 
-    pub fn get(&self, source_path: &str) -> Option<&ImportRecord> {
-        let source_path = normalize_manifest_path(source_path).ok()?;
-        self.records.get(&source_path)
+    pub fn get(&self, source_key: &AssetKey) -> Option<&ImportRecord> {
+        self.records.get(source_key)
     }
 
-    pub fn needs_reimport(
-        &self,
-        source_path: &str,
-        importer_id: &str,
-        algorithm_version: &str,
-        input_fingerprint: &Sha256Digest,
-    ) -> bool {
-        self.get(source_path).is_none_or(|record| {
-            record.importer_id != importer_id
-                || record.algorithm_version != algorithm_version
-                || &record.input_fingerprint != input_fingerprint
-        })
+    pub fn matches_action(&self, action: &ImportActionIdentity) -> bool {
+        self.get(action.primary().source_key())
+            .is_some_and(|record| record.action == *action)
     }
 
     pub fn record_for_output(&self, asset_id: AssetId) -> Option<&ImportRecord> {
@@ -196,8 +162,8 @@ impl ImportManifest {
         dependents
     }
 
-    pub fn dependent_sources_of(&self, asset_id: AssetId) -> Vec<String> {
-        let mut sources: Vec<String> = self
+    pub fn dependent_sources_of(&self, asset_id: AssetId) -> Vec<AssetKey> {
+        let mut sources: Vec<AssetKey> = self
             .records
             .values()
             .filter(|record| {
@@ -206,7 +172,7 @@ impl ImportManifest {
                     .iter()
                     .any(|output| output.dependencies.contains(&asset_id))
             })
-            .map(|record| record.source_path.clone())
+            .map(|record| record.action.primary().source_key().clone())
             .collect();
         sources.sort();
         sources.dedup();
@@ -228,11 +194,11 @@ impl ImportManifest {
     #[cfg(any(feature = "authoring", test))]
     fn insert_new(&mut self, record: ImportRecord) -> Result<(), AssetRegistryError> {
         let record = canonicalize_record(record)?;
-        let key = record.source_path.clone();
+        self.validate_record(&record)?;
+        let key = record.action.primary().source_key().clone();
         if self.records.contains_key(&key) {
             return Err(AssetRegistryError::Duplicate(format!(
-                "import record for {}",
-                key
+                "import record for {key}"
             )));
         }
         self.validate_output_ownership(&record, None)?;
@@ -240,13 +206,48 @@ impl ImportManifest {
         Ok(())
     }
 
+    fn validate_record(&self, record: &ImportRecord) -> Result<(), AssetRegistryError> {
+        if record.action.target() != &self.target {
+            return Err(AssetRegistryError::Import(format!(
+                "import record target `{}` does not match manifest target `{}`",
+                serde_json::to_string(record.action.target())
+                    .expect("import target must serialize"),
+                serde_json::to_string(&self.target).expect("import target must serialize")
+            )));
+        }
+
+        validate_output_identities(record)?;
+        let output_ids = record
+            .outputs
+            .iter()
+            .map(|output| output.asset_id)
+            .collect::<HashSet<_>>();
+        let external_ids = record
+            .action
+            .asset_dependencies()
+            .iter()
+            .map(ImportAssetDependency::asset_id)
+            .collect::<HashSet<_>>();
+        for output in &record.outputs {
+            for dependency in &output.dependencies {
+                if !output_ids.contains(dependency) && !external_ids.contains(dependency) {
+                    return Err(AssetRegistryError::Import(format!(
+                        "manifest output {} depends on undeclared action asset {}",
+                        output.asset_id, dependency
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn validate_output_ownership(
         &self,
         candidate: &ImportRecord,
-        replacing: Option<&str>,
+        replacing: Option<&AssetKey>,
     ) -> Result<(), AssetRegistryError> {
         for (key, record) in &self.records {
-            if replacing == Some(key.as_str()) {
+            if replacing == Some(key) {
                 continue;
             }
             for output in &candidate.outputs {
@@ -264,75 +265,68 @@ impl ImportManifest {
     }
 }
 
-pub fn normalize_manifest_path(path: &str) -> Result<String, AssetRegistryError> {
-    let standardized = path.replace('\\', "/");
-    let prefix = if standardized.starts_with("//") {
-        "//"
-    } else if standardized.starts_with('/') {
-        "/"
-    } else {
-        ""
-    };
-    let mut components: Vec<&str> = Vec::new();
-    for component in standardized.split('/') {
-        match component {
-            "" | "." => {}
-            ".." => {
-                let can_pop = components
-                    .last()
-                    .is_some_and(|part| *part != ".." && !part.ends_with(':'));
-                if can_pop {
-                    components.pop();
-                } else if prefix.is_empty() {
-                    components.push(component);
-                }
-            }
-            _ => components.push(component),
-        }
+fn validate_output_identities(record: &ImportRecord) -> Result<(), AssetRegistryError> {
+    let primary = record.action.primary();
+    let primary_outputs = record
+        .outputs
+        .iter()
+        .filter(|output| output.asset_id == primary.asset_id())
+        .collect::<Vec<_>>();
+    if primary_outputs.len() != 1 {
+        return Err(AssetRegistryError::Import(format!(
+            "import record must contain exactly one primary output for {}, found {}",
+            primary.asset_id(),
+            primary_outputs.len()
+        )));
+    }
+    if primary_outputs[0].subasset.is_some() {
+        return Err(AssetRegistryError::Import(format!(
+            "primary output {} must not declare a subasset fragment",
+            primary.asset_id()
+        )));
     }
 
-    let joined = components.join("/");
-    let normalized = format!("{prefix}{joined}");
-    if normalized.is_empty() || normalized == "/" || normalized == "//" {
-        return Err(AssetRegistryError::Import(
-            "manifest path must identify a file".to_string(),
-        ));
+    for output in &record.outputs {
+        if output.asset_id == primary.asset_id() {
+            continue;
+        }
+        let fragment = output.subasset.as_deref().ok_or_else(|| {
+            AssetRegistryError::Import(format!(
+                "non-primary output {} must declare a subasset fragment",
+                output.asset_id
+            ))
+        })?;
+        let subasset_key = primary
+            .source_key()
+            .with_subasset(fragment)
+            .map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "manifest output {} has invalid subasset fragment `{fragment}`: {error}",
+                    output.asset_id
+                ))
+            })?;
+        let canonical_fragment = subasset_key
+            .fragment()
+            .expect("with_subasset must produce a fragment");
+        if canonical_fragment != fragment {
+            return Err(AssetRegistryError::Import(format!(
+                "manifest output {} subasset fragment `{fragment}` is not canonical",
+                output.asset_id
+            )));
+        }
+        let expected = AssetId::subasset(primary.asset_id(), canonical_fragment);
+        if output.asset_id != expected {
+            return Err(AssetRegistryError::Import(format!(
+                "manifest output {} does not match subasset `{fragment}` derived from primary {}",
+                output.asset_id,
+                primary.asset_id()
+            )));
+        }
     }
-    Ok(normalized)
+    Ok(())
 }
 
 fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRegistryError> {
-    record.source_path = normalize_manifest_path(&record.source_path)?;
-    validate_canonical_value("manifest importer_id", &record.importer_id)?;
-    validate_canonical_value("manifest algorithm_version", &record.algorithm_version)?;
-
-    for input in &mut record.fingerprint_inputs {
-        input.path = normalize_manifest_path(&input.path)?;
-    }
-    record
-        .fingerprint_inputs
-        .sort_by(|a, b| a.path.cmp(&b.path));
-    if record
-        .fingerprint_inputs
-        .windows(2)
-        .any(|pair| pair[0].path == pair[1].path)
-    {
-        return Err(AssetRegistryError::Duplicate(
-            "fingerprint input".to_string(),
-        ));
-    }
-
-    record
-        .dependency_snapshots
-        .sort_by_key(|snapshot| snapshot.asset_id.to_string());
-    reject_duplicate_asset_ids(
-        record
-            .dependency_snapshots
-            .iter()
-            .map(|snapshot| snapshot.asset_id),
-        "dependency snapshot",
-    )?;
-
     for output in &mut record.outputs {
         if let Some(subasset) = &output.subasset {
             validate_canonical_value("manifest output subasset", subasset)?;
@@ -340,40 +334,22 @@ fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRe
         validate_canonical_value("manifest output type_name", &output.type_name)?;
         normalize_dependencies(&mut output.dependencies);
     }
-    record.outputs.sort_by(|a, b| {
-        a.asset_id
-            .to_string()
-            .cmp(&b.asset_id.to_string())
-            .then_with(|| a.subasset.cmp(&b.subasset))
-            .then_with(|| a.object_sha256.cmp(&b.object_sha256))
+    record.outputs.sort_by(|left, right| {
+        left.asset_id
+            .uuid()
+            .cmp(&right.asset_id.uuid())
+            .then_with(|| left.subasset.cmp(&right.subasset))
+            .then_with(|| left.object_sha256.cmp(&right.object_sha256))
     });
     reject_duplicate_asset_ids(
         record.outputs.iter().map(|output| output.asset_id),
         "manifest output",
     )?;
-
-    let mut dependency_ids: Vec<AssetId> = record
-        .outputs
-        .iter()
-        .flat_map(|output| output.dependencies.iter().copied())
-        .collect();
-    normalize_dependencies(&mut dependency_ids);
-    let snapshot_ids: Vec<AssetId> = record
-        .dependency_snapshots
-        .iter()
-        .map(|snapshot| snapshot.asset_id)
-        .collect();
-    if snapshot_ids != dependency_ids {
-        return Err(AssetRegistryError::Import(
-            "manifest dependency snapshots must exactly match output dependencies".to_string(),
-        ));
-    }
-
     Ok(record)
 }
 
 fn validate_canonical_value(name: &str, value: &str) -> Result<(), AssetRegistryError> {
-    if value.is_empty() || value.trim() != value {
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
         return Err(AssetRegistryError::Import(format!(
             "{name} must be nonempty and canonical"
         )));
@@ -395,7 +371,7 @@ fn reject_duplicate_asset_ids(
 }
 
 fn normalize_dependencies(dependencies: &mut Vec<AssetId>) {
-    dependencies.sort_by_key(|id| id.to_string());
+    dependencies.sort_by_key(AssetId::uuid);
     dependencies.dedup();
 }
 

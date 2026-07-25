@@ -81,3 +81,9 @@ impl From<crate::import_action::ImportExecuteRequestError> for AssetRegistryErro
         Self::Import(error.to_string())
     }
 }
+
+impl From<crate::import_action::ImportActionIdentityError> for AssetRegistryError {
+    fn from(error: crate::import_action::ImportActionIdentityError) -> Self {
+        Self::Import(error.to_string())
+    }
+}

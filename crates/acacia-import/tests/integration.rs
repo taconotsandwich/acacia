@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_bytes, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget,
+    hash_bytes, AssetKey, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget,
     ManifestOutput,
 };
 use acacia_core::AssetId;
@@ -15,14 +15,14 @@ fn make_temp_dir(label: &str) -> PathBuf {
         .join(format!("acacia-integ-{}-{}", label, id))
         .join("assets");
     fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+    dir.canonicalize().expect("canonical temp dir")
 }
 
 fn test_pipeline(asset_dir: &Path) -> ImportPipeline {
     let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
-    let mut registry = ImporterRegistry::new();
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
     registry
-        .register(CopyImporter)
+        .register(CopyImporter, acacia_asset::ImporterImplementation::BuiltIn)
         .expect("register copy importer");
     registry.into_pipeline_with_target(
         asset_dir
@@ -33,9 +33,10 @@ fn test_pipeline(asset_dir: &Path) -> ImportPipeline {
 }
 
 fn import_record<'a>(pipeline: &'a ImportPipeline, source_path: &str) -> &'a ImportRecord {
+    let source_key = AssetKey::project(source_path).expect("canonical project source key");
     pipeline
         .manifest()
-        .get(source_path)
+        .get(&source_key)
         .unwrap_or_else(|| panic!("manifest record for {source_path}"))
 }
 

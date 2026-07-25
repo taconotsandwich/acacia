@@ -28,10 +28,10 @@ pub struct AssetEntry {
     pub labels: Vec<String>,
     pub lifecycle_state: AssetLifecycleState,
     pub inspector_fields: Vec<InspectorField>,
-    /// Stored import fingerprint for the active profile (`""` when the asset is
-    /// unmanaged). Used by the shell as half of the thumbnail cache key so a
-    /// reimport invalidates the cached preview.
-    pub import_fingerprint: String,
+    /// Digest of the complete import action for the active target (`""` when
+    /// the asset is unmanaged). Used by the shell as half of the thumbnail
+    /// cache key so a reimport invalidates the cached preview.
+    pub import_action_sha256: String,
     /// For a `.acaciadata` data asset, the data type's short name read from the
     /// file's `type` header (e.g. `WeaponStatsData`) — the ScriptableObject-style
     /// class the asset instances. `None` for every other asset, and for material
@@ -56,13 +56,13 @@ impl AssetEntry {
             labels: Vec::new(),
             lifecycle_state: AssetLifecycleState::Registered,
             inspector_fields: Vec::new(),
-            import_fingerprint: String::new(),
+            import_action_sha256: String::new(),
             data_type_name: None,
         }
     }
 
-    pub fn with_import_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
-        self.import_fingerprint = fingerprint.into();
+    pub fn with_import_action_sha256(mut self, digest: impl Into<String>) -> Self {
+        self.import_action_sha256 = digest.into();
         self
     }
 

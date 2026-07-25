@@ -5,10 +5,7 @@ use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
     ImportManifest, ImportTarget, ImportValidateSettingsRequest, ProjectImportStore,
 };
-use acacia_import::{
-    compose_importer_fingerprint_salt, compute_input_fingerprint, ImportOptions, ImportOutcome,
-    ImporterRegistry,
-};
+use acacia_import::{ImportOptions, ImportOutcome, ImporterRegistry};
 
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField};
@@ -312,11 +309,7 @@ fn import_dependency_index_for_registry(
         analysis
             .validate_for(&request)
             .map_err(acacia_asset::AssetRegistryError::from)?;
-        for input in analysis
-            .fingerprint_inputs()
-            .iter()
-            .chain(analysis.claimed_sources())
-        {
+        for input in analysis.source_inputs() {
             let Some(input_path) = project_relative_import_path(project_dir, input) else {
                 continue;
             };
@@ -477,9 +470,9 @@ fn asset_entry_from_registry_entry_with_context(
     let kind = entry.type_name().to_owned();
     let key = entry.key().to_string();
     let lifecycle_state = asset_lifecycle_state(project_dir, store, entry, import_manifest, scan)?;
-    let import_fingerprint = import_manifest
+    let import_action_sha256 = import_manifest
         .record_for_output(entry.id())
-        .map(|manifest_entry| manifest_entry.input_fingerprint.to_string())
+        .map(|record| record.action.sha256().to_string())
         .unwrap_or_default();
     // A data asset's concrete type (its `.acaciadata` `type` header) is the
     // ScriptableObject-style identity; surface it in the read-only Kind row so the
@@ -516,7 +509,7 @@ fn asset_entry_from_registry_entry_with_context(
     )
     .with_labels(entry.labels().to_vec())
     .with_lifecycle_state(lifecycle_state.clone())
-    .with_import_fingerprint(import_fingerprint)
+    .with_import_action_sha256(import_action_sha256)
     .with_inspector_fields(inspector_fields);
     if let Some(type_name) = data_type_name {
         asset_entry = asset_entry.with_data_type_name(type_name);
@@ -554,22 +547,6 @@ fn asset_lifecycle_state(
         return Ok(AssetLifecycleState::ImportStale);
     };
 
-    let metadata = importers
-        .catalog_entry_by_id(binding.importer_id())
-        .map_err(|error| acacia_asset::AssetRegistryError::Import(error.to_string()))?
-        .metadata()
-        .clone();
-    let importer = importers
-        .resolve_by_id(binding.importer_id())
-        .map_err(|error| acacia_asset::AssetRegistryError::Import(error.to_string()))?;
-    if import_record.importer_id != metadata.id
-        || import_record.algorithm_version != metadata.algorithm_version
-    {
-        return Ok(AssetLifecycleState::ImportStale);
-    }
-    importer.validate_settings(&ImportValidateSettingsRequest {
-        settings: binding.settings().clone(),
-    })?;
     let request = project_analyze_request(
         project_dir,
         store.registry(),
@@ -578,29 +555,8 @@ fn asset_lifecycle_state(
         binding.settings().clone(),
         target.clone(),
     )?;
-    let analysis = importer.analyze(&request)?;
-    analysis
-        .validate_for(&request)
-        .map_err(acacia_asset::AssetRegistryError::from)?;
-    let importer_fingerprint_salt =
-        compose_importer_fingerprint_salt(&metadata, binding.settings(), analysis.identity_salt());
-    let current_fingerprint = compute_input_fingerprint(
-        &source_file,
-        analysis.fingerprint_inputs(),
-        &importer_fingerprint_salt,
-        &target,
-    )?;
-    if current_fingerprint != import_record.input_fingerprint {
-        return Ok(AssetLifecycleState::ImportStale);
-    }
-
-    let dependencies_match = import_record.dependency_snapshots.iter().all(|snapshot| {
-        import_manifest
-            .output(snapshot.asset_id)
-            .map(|output| &output.object_sha256)
-            == snapshot.object_sha256.as_ref()
-    });
-    if !dependencies_match || !store.record_outputs_are_valid(import_record)? {
+    let action = importers.materialize_action(binding.importer_id(), &request, import_manifest)?;
+    if import_record.action != action || !store.record_outputs_are_valid(import_record)? {
         return Ok(AssetLifecycleState::ImportStale);
     }
 

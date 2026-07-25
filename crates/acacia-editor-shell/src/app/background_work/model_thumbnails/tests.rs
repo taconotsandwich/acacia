@@ -1,7 +1,7 @@
 use super::*;
 
 fn model(id: &str, fp: &str, path: &str) -> AssetEntry {
-    AssetEntry::new(id, "hero", "Model", path).with_import_fingerprint(fp)
+    AssetEntry::new(id, "hero", "Model", path).with_import_action_sha256(fp)
 }
 
 fn node(path: &str) -> AssetEntry {
@@ -57,7 +57,7 @@ fn enqueue_skips_cached_and_deduplicates() {
 }
 
 #[test]
-fn failed_keys_are_not_retried_until_the_fingerprint_changes() {
+fn failed_keys_are_not_retried_until_the_action_digest_changes() {
     let mut queue = ThumbnailQueue::new();
     let assets = vec![
         model("m1", "fp1", "assets/a.fbx"),
@@ -68,11 +68,11 @@ fn failed_keys_are_not_retried_until_the_fingerprint_changes() {
     let target = queue.pending.pop_front().unwrap();
     mark_failed(&mut queue.queued, &mut queue.failed, &target, "boom".into());
 
-    // Same fingerprint: the failed model is not re-enqueued (no retry-loop).
+    // Same action digest: the failed model is not re-enqueued (no retry-loop).
     queue.enqueue_missing(&targets, |_| false);
     assert!(queue.pending.is_empty());
 
-    // A reimport (new fingerprint => new key) clears the failure and retries.
+    // A reimport (new action digest => new key) clears the failure and retries.
     let reimported = vec![
         model("m1", "fp2", "assets/a.fbx"),
         node("assets/a.fbx#node.acacia"),
@@ -164,12 +164,19 @@ mod gpu_tests {
         ))
     }
 
-    fn write_fragment_manifest(project_root: &std::path::Path, asset_id: AssetId, bytes: &[u8]) {
+    fn write_fragment_manifest(
+        project_root: &std::path::Path,
+        source_id: AssetId,
+        asset_id: AssetId,
+        bytes: &[u8],
+    ) {
         write_manifest_output(
             project_root,
             "assets/hero.glb",
+            source_id,
             asset_id,
             Some("node.acacia"),
+            "Model",
             "Node",
             bytes,
         );
@@ -178,8 +185,10 @@ mod gpu_tests {
     fn write_manifest_output(
         project_root: &std::path::Path,
         source_path: &str,
+        source_id: AssetId,
         asset_id: AssetId,
         subasset: Option<&str>,
+        primary_type_name: &str,
         type_name: &str,
         bytes: &[u8],
     ) {
@@ -191,25 +200,63 @@ mod gpu_tests {
         let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
         let output = prepared.outputs().next().unwrap();
         let object_sha256 = output.object_sha256().clone();
-        write
-            .manifest_mut(&target)
-            .upsert(ImportRecord {
-                source_path: source_path.to_string(),
-                importer_id: "test.model".to_string(),
-                algorithm_version: "1".to_string(),
-                input_fingerprint: hash_bytes(b"test-fingerprint"),
-                fingerprint_inputs: vec![acacia_asset::FingerprintInput {
-                    path: source_path.to_string(),
-                    content_hash: Some(hash_bytes(bytes)),
-                }],
-                dependency_snapshots: Vec::new(),
-                outputs: vec![ManifestOutput {
+        let outputs = match subasset {
+            Some(fragment) => {
+                assert_eq!(asset_id, AssetId::subasset(source_id, fragment));
+                vec![
+                    ManifestOutput {
+                        asset_id: source_id,
+                        subasset: None,
+                        type_name: primary_type_name.to_string(),
+                        object_sha256: object_sha256.clone(),
+                        dependencies: Vec::new(),
+                    },
+                    ManifestOutput {
+                        asset_id,
+                        subasset: Some(fragment.to_string()),
+                        type_name: type_name.to_string(),
+                        object_sha256,
+                        dependencies: Vec::new(),
+                    },
+                ]
+            }
+            None => {
+                assert_eq!(asset_id, source_id);
+                vec![ManifestOutput {
                     asset_id,
-                    subasset: subasset.map(str::to_string),
+                    subasset: None,
                     type_name: type_name.to_string(),
                     object_sha256,
                     dependencies: Vec::new(),
-                }],
+                }]
+            }
+        };
+        write
+            .manifest_mut(&target)
+            .upsert(ImportRecord {
+                action: acacia_asset::ImportActionIdentity::new(
+                    acacia_asset::ImportPrimaryInput::new(
+                        source_id,
+                        acacia_asset::AssetKey::project(source_path).unwrap(),
+                        hash_bytes(bytes),
+                    )
+                    .unwrap(),
+                    Vec::new(),
+                    Vec::new(),
+                    acacia_asset::ImporterSettings::empty(),
+                    target.clone(),
+                    acacia_asset::ImporterActionIdentity::new(
+                        "test.model",
+                        "1",
+                        "test",
+                        "test-package",
+                        "acacia-test-engine",
+                        acacia_asset::ImporterImplementation::BuiltIn,
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+                outputs,
             })
             .unwrap();
         write.publish_savepoint(prepared).unwrap();
@@ -270,7 +317,9 @@ mod gpu_tests {
             dir.path(),
             &format!("assets/{mesh_id}.source"),
             mesh_id,
+            mesh_id,
             None,
+            "Mesh",
             "Mesh",
             &encode_mesh(&mesh),
         );
@@ -278,7 +327,9 @@ mod gpu_tests {
             dir.path(),
             &format!("assets/{material_id}.source"),
             material_id,
+            material_id,
             None,
+            "Material",
             "Material",
             &default_unlit_material(),
         );
@@ -403,7 +454,9 @@ mod gpu_tests {
             project.path(),
             &format!("assets/{mesh_id}.source"),
             mesh_id,
+            mesh_id,
             None,
+            "Mesh",
             "Mesh",
             &encode_mesh(&mesh),
         );
@@ -411,7 +464,9 @@ mod gpu_tests {
             project.path(),
             &format!("assets/{material_id}.source"),
             material_id,
+            material_id,
             None,
+            "Material",
             "Material",
             &default_unlit_material(),
         );
@@ -423,7 +478,7 @@ mod gpu_tests {
         let fragment_bytes =
             acacia_node::binary::write_binary(&imported_mesh_subasset(mesh_id, material_id))
                 .unwrap();
-        write_fragment_manifest(project.path(), subasset_id, &fragment_bytes);
+        write_fragment_manifest(project.path(), source_id, subasset_id, &fragment_bytes);
         let fragment = "assets/hero.glb#node.acacia";
         let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
         *write.registry_mut() = AssetRegistry::from_toml(&format!(

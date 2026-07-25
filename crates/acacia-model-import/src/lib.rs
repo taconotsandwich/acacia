@@ -123,6 +123,7 @@ mod settings_decode;
 mod settings_resolve;
 mod settings_schema;
 mod source_dependency;
+mod source_path;
 mod texture;
 
 pub use document::{
@@ -142,4 +143,5 @@ pub use settings_decode::{canonical_model_texture_reference, decode_model_import
 pub use settings_resolve::{ResolvedMaterialOverride, ResolvedModelImportSettings};
 pub use settings_schema::model_import_settings_schema;
 pub use source_dependency::{ModelSourceDependency, ModelSourceDependencyKind};
+pub use source_path::canonical_model_source_input;
 pub use texture::{EncodedTexture, PassthroughEncoder, TextureEncodeRequest, TextureEncoder};

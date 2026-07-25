@@ -2,10 +2,10 @@ type ExecutionCounts = Arc<Mutex<HashMap<String, usize>>>;
 
 fn dependency_analysis(
     request: &ImportAnalyzeRequest,
-    identity_salt: String,
+    action_variant: String,
     dependency_reference: Option<&str>,
 ) -> Result<ImportAnalysis, AssetRegistryError> {
-    let analysis = ImportAnalysis::new(identity_salt)?;
+    let analysis = ImportAnalysis::new(action_variant)?;
     match dependency_reference {
         Some(reference) => {
             Ok(analysis.with_resolved_asset_references(request, [reference])?)

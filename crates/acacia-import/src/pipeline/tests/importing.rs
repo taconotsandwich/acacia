@@ -1,7 +1,7 @@
 #[test]
 fn import_all_empty_dir() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
@@ -16,7 +16,7 @@ fn import_all_empty_dir() {
 #[test]
 fn discovery_orders_image_sources_before_referencing_acaciadata() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let animation_dir = asset_dir.join("anims");
     let texture_dir = asset_dir.join("textures");
     fs::create_dir_all(&animation_dir).expect("animation dir");
@@ -38,7 +38,7 @@ duration = 1.0
     .expect("animation source");
     fs::write(&texture_path, b"texture").expect("image source");
 
-    let mut pipeline = crate::ImporterRegistry::with_defaults().into_pipeline(&cache_dir);
+    let mut pipeline = crate::ImporterRegistry::with_defaults("acacia-test-engine").unwrap().into_pipeline(&cache_dir);
     pipeline.asset_dir = asset_dir.clone();
     let discovered = pipeline
         .discover_importable_files()
@@ -63,7 +63,7 @@ duration = 1.0
 #[test]
 fn copy_importer_copies_to_cache() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("hello.txt");
     fs::write(&source_path, b"hello world").expect("write source");
@@ -87,7 +87,7 @@ fn copy_importer_copies_to_cache() {
 #[test]
 fn import_rejects_an_output_outside_its_savepoint() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("asset.crosstarget");
     fs::write(&source_path, b"source").expect("write source");
 
@@ -117,7 +117,7 @@ fn import_rejects_an_output_outside_its_savepoint() {
 #[test]
 fn import_all_skips_hidden_files_and_directories() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     fs::write(asset_dir.join("kept.txt"), b"kept").expect("write visible file");
     fs::write(asset_dir.join(".gitignore"), b"build/").expect("write hidden file");
@@ -144,7 +144,7 @@ fn import_all_skips_hidden_files_and_directories() {
 #[test]
 fn import_file_records_typed_subasset_outputs() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("hero.multi");
     fs::write(&source_path, b"source").expect("write source");
@@ -191,7 +191,7 @@ fn import_file_records_typed_subasset_outputs() {
 #[test]
 fn skipped_import_preserves_importer_output_type() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("hero.multi");
     fs::write(&source_path, b"source").expect("write source");
@@ -223,7 +223,7 @@ fn skipped_import_preserves_importer_output_type() {
 #[test]
 fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("hero.shrink");
     let unrelated_path = asset_dir.join("other.shrink");
     fs::write(&source_path, "with-child").expect("write source");
@@ -354,18 +354,24 @@ labels = []
 #[test]
 fn import_all_preregisters_paths_for_dependency_resolution() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     fs::create_dir_all(asset_dir.join("textures")).expect("texture dir");
     fs::write(asset_dir.join("textures/albedo.png"), b"texture").expect("write texture");
     fs::write(asset_dir.join("model.dep"), b"model").expect("write model");
 
-    let mut importer_registry = crate::ImporterRegistry::new();
+    let mut importer_registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
     importer_registry
-        .register(PathDependentImporter)
+        .register(
+            PathDependentImporter,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
         .expect("register dependent importer");
     importer_registry
-        .register(StubTextureImporter)
+        .register(
+            StubTextureImporter,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
         .expect("register texture importer");
     let mut pipeline = importer_registry.into_pipeline(&cache_dir);
     pipeline.asset_dir = asset_dir.clone();
@@ -396,9 +402,9 @@ fn import_all_preregisters_paths_for_dependency_resolution() {
 }
 
 #[test]
-fn reimport_skipped_when_fingerprint_unchanged() {
+fn reimport_skipped_when_action_unchanged() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("data.txt");
     fs::write(&source_path, b"stable content").expect("write source");
@@ -408,27 +414,28 @@ fn reimport_skipped_when_fingerprint_unchanged() {
     let imported_first = pipeline.import_all().expect("first import");
     assert_eq!(imported_first.len(), 1);
 
-    let fp_after_first = pipeline
+    let source_key = acacia_asset::AssetKey::project("data.txt").unwrap();
+    let action_after_first = pipeline
         .manifest()
-        .get("assets/data.txt")
+        .get(&source_key)
         .expect("manifest record")
-        .input_fingerprint
+        .action
         .clone();
 
     let imported_second = pipeline.import_all().expect("second import");
     assert_eq!(imported_second.len(), 1);
     assert!(imported_second[0].is_skipped());
 
-    let fp_after_second = pipeline
+    let action_after_second = pipeline
         .manifest()
-        .get("assets/data.txt")
+        .get(&source_key)
         .expect("manifest record after second import")
-        .input_fingerprint
+        .action
         .clone();
 
     assert_eq!(
-        fp_after_first, fp_after_second,
-        "fingerprint should not change on second import"
+        action_after_first, action_after_second,
+        "the complete action must remain equal for unchanged inputs"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -438,7 +445,7 @@ fn reimport_skipped_when_fingerprint_unchanged() {
 #[test]
 fn reimport_triggered_when_source_changed() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("changing.txt");
     fs::write(&source_path, b"original content").expect("write source");
@@ -447,26 +454,27 @@ fn reimport_triggered_when_source_changed() {
 
     let first = pipeline.import_all().expect("first import");
     let id = first[0].asset_id;
-    let fp_after_first = pipeline
+    let source_key = acacia_asset::AssetKey::project("changing.txt").unwrap();
+    let action_after_first = pipeline
         .manifest()
-        .get("assets/changing.txt")
+        .get(&source_key)
         .expect("record")
-        .input_fingerprint
+        .action
         .clone();
 
     fs::write(&source_path, b"modified content").expect("modify source");
 
     pipeline.import_all().expect("second import");
-    let fp_after_second = pipeline
+    let action_after_second = pipeline
         .manifest()
-        .get("assets/changing.txt")
+        .get(&source_key)
         .expect("record after second")
-        .input_fingerprint
+        .action
         .clone();
 
     assert_ne!(
-        fp_after_first, fp_after_second,
-        "fingerprint should change after source modification"
+        action_after_first, action_after_second,
+        "the complete action must change after source modification"
     );
 
     let cached = fs::read(resolved_output_path(&pipeline, id)).expect("read cache");
@@ -479,7 +487,7 @@ fn reimport_triggered_when_source_changed() {
 #[test]
 fn missing_object_rebuilds_but_tampered_object_is_not_overwritten() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("guarded.txt");
     fs::write(&source_path, b"trusted output").expect("write source");
 
@@ -531,7 +539,7 @@ fn missing_object_rebuilds_but_tampered_object_is_not_overwritten() {
 #[test]
 fn changing_output_content_for_same_asset_keeps_immutable_old_object() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("asset.switch");
     fs::write(&source_path, "bin").expect("write first mode");
 

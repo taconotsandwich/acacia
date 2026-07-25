@@ -22,15 +22,28 @@ fn record_import_output(project_root: &Path, id: AssetId, bytes: &[u8], type_nam
     write
         .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
-            source_path: format!("assets/{id}.source"),
-            importer_id: "test.viewport".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: acacia_asset::hash_bytes(format!("input-{id}").as_bytes()),
-            fingerprint_inputs: vec![acacia_asset::FingerprintInput {
-                path: format!("assets/{id}.source"),
-                content_hash: Some(acacia_asset::hash_bytes(bytes)),
-            }],
-            dependency_snapshots: Vec::new(),
+            action: acacia_asset::ImportActionIdentity::new(
+                acacia_asset::ImportPrimaryInput::new(
+                    id,
+                    acacia_asset::AssetKey::project(format!("assets/{id}.source")).unwrap(),
+                    acacia_asset::hash_bytes(bytes),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                acacia_asset::ImporterSettings::empty(),
+                target.clone(),
+                acacia_asset::ImporterActionIdentity::new(
+                    "test.viewport",
+                    "1",
+                    "test",
+                    "test-package",
+                    "acacia-test-engine",
+                    acacia_asset::ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id: id,
                 subasset: None,
@@ -106,7 +119,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
 }
 
 #[test]
-fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
+fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     let dir = tempfile::tempdir().unwrap();
     let mesh_id = AssetId::new();
     let first = cube_mesh();
@@ -335,7 +348,7 @@ fn set_world_hydrates_materials_from_the_project_import_store() {
 }
 
 #[test]
-fn fingerprint_refresh_replaces_a_loaded_material_with_same_id() {
+fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     let dir = tempfile::tempdir().unwrap();
     let material_id = AssetId::new();
     record_import_output(
@@ -436,7 +449,7 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
 }
 
 #[test]
-fn fingerprint_refresh_evicts_an_unreferenced_material_before_a_future_reload() {
+fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload() {
     let dir = tempfile::tempdir().unwrap();
     let material_id = AssetId::new();
     record_import_output(

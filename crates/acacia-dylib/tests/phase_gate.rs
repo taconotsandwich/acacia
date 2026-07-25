@@ -5,10 +5,16 @@ use std::sync::{Mutex, MutexGuard};
 
 #[cfg(feature = "native-importer")]
 use acacia_asset::{
-    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget,
-    ImportValidateSettingsRequest, ImporterRequest, ImporterResponse, ImporterSettings,
+    hash_file, AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency,
+    ImportExecuteRequest, ImportPrimaryInput, ImportSourceInput, ImportTarget,
+    ImportValidateSettingsRequest, ImporterActionIdentity, ImporterImplementation, ImporterRequest,
+    ImporterResponse, ImporterSettings,
 };
 use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_V1};
+
+#[cfg(feature = "native-importer")]
+#[path = "phase_gate/native_importer_provenance.rs"]
+mod native_importer_provenance;
 
 static PHASE_GATE: Mutex<()> = Mutex::new(());
 
@@ -84,17 +90,28 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
     let source_path = temp.path().join("source.fixture");
     std::fs::write(&source_path, b"fixture source").expect("write fixture source");
     let cache_dir = temp.path().join("cache");
+    let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
 
     let mut registry = FunctionRegistry::new();
-    let library = registry.load(&dylib_path).expect("load fixture plugin");
+    let library = registry
+        .load_verified(&dylib_path, &library_sha256)
+        .expect("load verified fixture plugin");
     let importers = library
-        .native_importers()
+        .native_importers("engine-2026.07", "fixture-package")
         .expect("validate importer capability")
         .expect("fixture declares importer capability");
     assert_eq!(importers.len(), 1);
     let importer = importers.into_iter().next().expect("one importer");
     assert_eq!(importer.library_name(), "test_plugin");
+    assert_eq!(importer.library_sha256(), &library_sha256);
+    assert_eq!(
+        importer.implementation(),
+        &ImporterImplementation::Native {
+            library_sha256: library_sha256.clone()
+        }
+    );
     let catalog_entry = importer.catalog_entry();
+    assert_eq!(catalog_entry.engine_identity(), "engine-2026.07");
     assert_eq!(catalog_entry.metadata().id, "fixture-native");
     assert_eq!(catalog_entry.metadata().algorithm_version, "1");
     assert_eq!(catalog_entry.metadata().package, "fixture-package");
@@ -139,10 +156,10 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
         panic!("analyze action returned the wrong response");
     };
     assert_eq!(
-        analysis.fingerprint_inputs(),
+        analysis.source_inputs(),
         &[PathBuf::from(format!("{source}.dependency"))]
     );
-    assert_eq!(analysis.identity_salt(), format!("fixture:{source}"));
+    assert_eq!(analysis.action_variant(), format!("fixture:{source}"));
 
     registry
         .unload("test_plugin")
@@ -152,10 +169,44 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
 
     let output_dir = cache_dir.join(target.cache_key());
     std::fs::create_dir_all(&output_dir).expect("create target output directory");
-    let execute_request = ImportExecuteRequest::from_analysis(
-        &analyze_request,
-        &analysis,
+    let importer_identity = ImporterActionIdentity::new(
+        catalog_entry.metadata().id.clone(),
+        catalog_entry.metadata().algorithm_version.clone(),
+        analysis.action_variant(),
+        catalog_entry.metadata().package.clone(),
+        catalog_entry.engine_identity(),
+        catalog_entry.implementation().clone(),
+    )
+    .expect("native importer action identity");
+    let identity = ImportActionIdentity::new(
+        ImportPrimaryInput::new(
+            asset_id,
+            analyze_request.source_key().clone(),
+            hash_file(&source_path).expect("hash primary source"),
+        )
+        .expect("primary source identity"),
+        vec![ImportSourceInput::new(
+            AssetKey::project("source.fixture.dependency").expect("dependency source key"),
+            None,
+            false,
+        )
+        .expect("dependency source identity")],
+        vec![ImportAssetDependency::new(
+            dependency_id,
+            None,
+            vec!["project://assets/dependency.fixture".to_string()],
+        )
+        .expect("asset dependency identity")],
+        analyze_request.settings().clone(),
+        target,
+        importer_identity,
+    )
+    .expect("complete action identity");
+    let execute_request = ImportExecuteRequest::new(
+        identity,
+        source,
         output_dir.to_string_lossy(),
+        temp.path().to_string_lossy(),
     )
     .expect("strict execute request");
     let execute_response = importer
@@ -178,13 +229,14 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
 fn test_native_importer_capability_rejects_abi_mismatch() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("renamed-plugin");
+    let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
     let mut registry = FunctionRegistry::new();
     let library = registry
-        .load(&dylib_path)
+        .load_verified(&dylib_path, &library_sha256)
         .expect("base plugin manifest is valid");
 
     let error = library
-        .native_importers()
+        .native_importers("engine-2026.07", "renamed-plugin")
         .expect_err("mismatched importer ABI must fail");
     assert!(
         matches!(

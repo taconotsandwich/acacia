@@ -52,9 +52,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_animation::{AnimationClip3D, MorphTargetData, Skeleton};
-use acacia_asset::{AssetKey, ImportExecuteRequest, ImportResult, ImportTarget, Importer};
+use acacia_asset::{
+    AssetKey, ImportExecuteRequest, ImportManifest, ImportResult, ImportTarget, Importer,
+};
 use acacia_core::AssetId;
-use acacia_import::{FbxImporter, GltfImporter};
+use acacia_import::{FbxImporter, GltfImporter, ImporterRegistry};
 use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
 
@@ -93,27 +95,41 @@ struct Twin {
     base_color_key: Option<String>,
 }
 
-fn import(label: &'static str, importer: &dyn Importer, file: &str) -> Twin {
+fn import(label: &'static str, importer: impl Importer, file: &str) -> Twin {
     let cache = temp_dir("cache");
     let source = fixtures_dir().join(file);
     let asset_id = AssetId::new();
     let source_key = AssetKey::project(format!("assets/{file}")).unwrap();
+    let settings = importer.settings_schema().defaults();
+    let importer_id = importer.metadata().id;
     let analyze_request = acacia_asset::ImportAnalyzeRequest::new(
         asset_id,
         source_key.clone(),
         source.to_string_lossy(),
         fixtures_dir().to_string_lossy(),
-        importer.settings_schema().defaults(),
+        settings,
         ImportTarget::default(),
         BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
-    let analysis = importer.analyze(&analyze_request).unwrap();
-    analysis.validate_for(&analyze_request).unwrap();
-    let ctx =
-        ImportExecuteRequest::from_analysis(&analyze_request, &analysis, cache.to_string_lossy())
-            .unwrap();
-    let result = importer
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
+    registry
+        .register(importer, acacia_asset::ImporterImplementation::BuiltIn)
+        .expect("register model importer");
+    let manifest = ImportManifest::new(analyze_request.target().clone());
+    let action = registry
+        .materialize_action(&importer_id, &analyze_request, &manifest)
+        .expect("materialize model action");
+    let ctx = ImportExecuteRequest::new(
+        action,
+        analyze_request.source_path(),
+        cache.to_string_lossy(),
+        analyze_request.asset_root(),
+    )
+    .unwrap();
+    let result = registry
+        .resolve_by_id(&importer_id)
+        .expect("registered model importer")
         .execute(&ctx)
         .unwrap_or_else(|err| panic!("{label} import of {file} failed: {err:?}"));
 
@@ -246,8 +262,8 @@ fn quat_close(a: [f32; 4], b: [f32; 4]) -> bool {
 fn load_twins() -> (Twin, Twin) {
     let fbx_importer = FbxImporter::default();
     let gltf_importer = GltfImporter::default();
-    let fbx = import("fbx", &fbx_importer, "parity.fbx");
-    let gltf = import("gltf", &gltf_importer, "parity.gltf");
+    let fbx = import("fbx", fbx_importer, "parity.fbx");
+    let gltf = import("gltf", gltf_importer, "parity.gltf");
     (fbx, gltf)
 }
 

@@ -27,11 +27,11 @@ mod import_watcher;
 mod model_thumbnails;
 
 use builds::{BuildTick, BuildWork};
-use import_watcher::events::ImportedAssetFingerprintTracker;
+use import_watcher::events::ImportedAssetActionTracker;
 use import_watcher::{build_import_watcher, ImportWatcher};
 use model_thumbnails::{drive_thumbnail_surface, ThumbnailQueue};
 
-const IMPORT_FINGERPRINT_SCAN_INTERVAL: Duration = Duration::from_millis(400);
+const IMPORT_ACTION_SCAN_INTERVAL: Duration = Duration::from_millis(400);
 pub(super) const THUMBNAIL_RENDER_SIZE: u32 = 128;
 
 pub(super) struct ScriptBuildStart {
@@ -44,8 +44,8 @@ struct BackgroundWorkState {
     logs: LogCollectorReceiver,
     builds: BuildWork,
     import_watcher: Option<ImportWatcher>,
-    imported_asset_fingerprints: ImportedAssetFingerprintTracker,
-    last_import_fingerprint_scan: Instant,
+    imported_asset_actions: ImportedAssetActionTracker,
+    last_import_action_scan: Instant,
     thumbnail_renderer: ViewportRenderer,
     thumbnail_queue: ThumbnailQueue,
     project_windows: Rc<ProjectWindowCoordinator>,
@@ -78,8 +78,8 @@ impl BackgroundWorkCoordinator {
                 logs,
                 builds: BuildWork::new(),
                 import_watcher: build_import_watcher(session, project_root),
-                imported_asset_fingerprints: ImportedAssetFingerprintTracker::new(&initial_assets),
-                last_import_fingerprint_scan: Instant::now(),
+                imported_asset_actions: ImportedAssetActionTracker::new(&initial_assets),
+                last_import_action_scan: Instant::now(),
                 thumbnail_renderer,
                 thumbnail_queue: ThumbnailQueue::new(),
                 project_windows,
@@ -253,12 +253,12 @@ impl BackgroundWorkCoordinator {
                 )
             })
             .unwrap_or_default();
-        let scan_due = now.duration_since(state.last_import_fingerprint_scan)
-            >= IMPORT_FINGERPRINT_SCAN_INTERVAL;
+        let scan_due =
+            now.duration_since(state.last_import_action_scan) >= IMPORT_ACTION_SCAN_INTERVAL;
         if !asset_changes.is_empty() || scan_due {
             let assets = tick.session.borrow().snapshot().assets;
-            asset_changes.extend(state.imported_asset_fingerprints.update(&assets));
-            state.last_import_fingerprint_scan = now;
+            asset_changes.extend(state.imported_asset_actions.update(&assets));
+            state.last_import_action_scan = now;
         }
         if !asset_changes.is_empty() {
             let refresh_result = tick

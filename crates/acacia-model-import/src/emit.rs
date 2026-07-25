@@ -16,7 +16,9 @@ use acacia_animation::{
     scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
     InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
 };
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult};
+use acacia_asset::{
+    AssetRegistryError, ImportAssetDependency, ImportExecuteRequest, ImportOutput, ImportResult,
+};
 use acacia_core::AssetId;
 
 #[cfg(feature = "animation")]
@@ -162,7 +164,10 @@ pub fn emit_model(
                 encode_mesh_with_lod_refs(&base, &thresholds)
             };
             let mut dependencies = if index == 0 {
-                ctx.dependencies().to_vec()
+                ctx.asset_dependencies()
+                    .iter()
+                    .map(ImportAssetDependency::asset_id)
+                    .collect()
             } else {
                 Vec::new()
             };

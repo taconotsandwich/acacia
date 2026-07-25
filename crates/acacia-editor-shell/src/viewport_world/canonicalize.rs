@@ -88,8 +88,7 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
 mod tests {
     use super::*;
     use acacia_asset::{
-        hash_bytes, AssetRegistry, DependencySnapshot, FingerprintInput, ImportRecord,
-        ManifestOutput, ProjectImportStore,
+        hash_bytes, AssetRegistry, ImportRecord, ManifestOutput, ProjectImportStore,
     };
     use acacia_core::AssetId;
     use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
@@ -218,22 +217,44 @@ mod tests {
         write
             .manifest_mut(&target)
             .upsert(ImportRecord {
-                source_path: "assets/hero.glb".to_string(),
-                importer_id: "test.model".to_string(),
-                algorithm_version: "1".to_string(),
-                input_fingerprint: hash_bytes(b"test-fingerprint"),
-                fingerprint_inputs: vec![FingerprintInput {
-                    path: "assets/hero.glb".to_string(),
-                    content_hash: Some(hash_bytes(b"hero")),
-                }],
-                dependency_snapshots: Vec::<DependencySnapshot>::new(),
-                outputs: vec![ManifestOutput {
-                    asset_id: id,
-                    subasset: Some("node.acacia".to_string()),
-                    type_name: "Node".to_string(),
-                    object_sha256,
-                    dependencies: Vec::new(),
-                }],
+                action: acacia_asset::ImportActionIdentity::new(
+                    acacia_asset::ImportPrimaryInput::new(
+                        source_id,
+                        acacia_asset::AssetKey::project("assets/hero.glb").unwrap(),
+                        hash_bytes(b"hero"),
+                    )
+                    .unwrap(),
+                    Vec::new(),
+                    Vec::new(),
+                    acacia_asset::ImporterSettings::empty(),
+                    target.clone(),
+                    acacia_asset::ImporterActionIdentity::new(
+                        "test.model",
+                        "1",
+                        "test",
+                        "test-package",
+                        "acacia-test-engine",
+                        acacia_asset::ImporterImplementation::BuiltIn,
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+                outputs: vec![
+                    ManifestOutput {
+                        asset_id: source_id,
+                        subasset: None,
+                        type_name: "Model".to_string(),
+                        object_sha256: object_sha256.clone(),
+                        dependencies: Vec::new(),
+                    },
+                    ManifestOutput {
+                        asset_id: id,
+                        subasset: Some("node.acacia".to_string()),
+                        type_name: "Node".to_string(),
+                        object_sha256,
+                        dependencies: Vec::new(),
+                    },
+                ],
             })
             .unwrap();
         write.publish_savepoint(prepared).unwrap();

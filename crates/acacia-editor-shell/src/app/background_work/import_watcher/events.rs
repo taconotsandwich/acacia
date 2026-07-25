@@ -76,14 +76,14 @@ impl ImportedAssetChanges {
     }
 }
 
-pub(in crate::app::background_work) struct ImportedAssetFingerprintTracker {
-    fingerprints: HashMap<AssetId, String>,
+pub(in crate::app::background_work) struct ImportedAssetActionTracker {
+    action_digests: HashMap<AssetId, String>,
 }
 
-impl ImportedAssetFingerprintTracker {
+impl ImportedAssetActionTracker {
     pub(in crate::app::background_work) fn new(assets: &[AssetEntry]) -> Self {
         Self {
-            fingerprints: asset_fingerprints(assets),
+            action_digests: asset_action_digests(assets),
         }
     }
 
@@ -91,16 +91,16 @@ impl ImportedAssetFingerprintTracker {
         &mut self,
         assets: &[AssetEntry],
     ) -> ImportedAssetChanges {
-        let next = asset_fingerprints(assets);
+        let next = asset_action_digests(assets);
         let mut changes = ImportedAssetChanges {
             changed: next
                 .iter()
-                .filter_map(|(id, fingerprint)| {
-                    (self.fingerprints.get(id) != Some(fingerprint)).then_some(*id)
+                .filter_map(|(id, digest)| {
+                    (self.action_digests.get(id) != Some(digest)).then_some(*id)
                 })
                 .collect(),
             removed: self
-                .fingerprints
+                .action_digests
                 .keys()
                 .filter(|id| !next.contains_key(id))
                 .copied()
@@ -108,12 +108,12 @@ impl ImportedAssetFingerprintTracker {
         };
         changes.changed.sort_by_key(ToString::to_string);
         changes.removed.sort_by_key(ToString::to_string);
-        self.fingerprints = next;
+        self.action_digests = next;
         changes
     }
 }
 
-pub(super) fn asset_fingerprints(assets: &[AssetEntry]) -> HashMap<AssetId, String> {
+pub(super) fn asset_action_digests(assets: &[AssetEntry]) -> HashMap<AssetId, String> {
     assets
         .iter()
         .filter_map(|asset| {
@@ -121,7 +121,7 @@ pub(super) fn asset_fingerprints(assets: &[AssetEntry]) -> HashMap<AssetId, Stri
                 .id
                 .parse::<AssetId>()
                 .ok()
-                .map(|id| (id, asset.import_fingerprint.clone()))
+                .map(|id| (id, asset.import_action_sha256.clone()))
         })
         .collect()
 }
@@ -138,7 +138,7 @@ pub(super) fn imported_asset_changes(
                 .id
                 .parse::<AssetId>()
                 .ok()
-                .map(|id| (id, asset.import_fingerprint.as_str()))
+                .map(|id| (id, asset.import_action_sha256.as_str()))
         })
         .collect();
     let after: HashMap<AssetId, &str> = after
@@ -148,15 +148,13 @@ pub(super) fn imported_asset_changes(
                 .id
                 .parse::<AssetId>()
                 .ok()
-                .map(|id| (id, asset.import_fingerprint.as_str()))
+                .map(|id| (id, asset.import_action_sha256.as_str()))
         })
         .collect();
     let mut changes = ImportedAssetChanges {
         changed: after
             .iter()
-            .filter_map(|(id, fingerprint)| {
-                (before.get(id).copied() != Some(*fingerprint)).then_some(*id)
-            })
+            .filter_map(|(id, digest)| (before.get(id).copied() != Some(*digest)).then_some(*id))
             .collect(),
         removed: before
             .keys()

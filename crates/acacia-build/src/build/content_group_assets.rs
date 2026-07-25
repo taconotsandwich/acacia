@@ -134,16 +134,17 @@ impl ImportOutputIndex {
             ))
         })?;
         for record in manifest.all_records() {
+            let source_key = record.action.primary().source_key();
             if !store.record_outputs_are_valid(record).map_err(|error| {
                 CliError::Other(format!(
                     "failed to validate import outputs for '{}' in target '{}': {error}",
-                    record.source_path,
+                    source_key,
                     target.cache_key()
                 ))
             })? {
                 return Err(CliError::Other(format!(
                     "import outputs for '{}' in target '{}' failed immutable object validation",
-                    record.source_path,
+                    source_key,
                     target.cache_key()
                 )));
             }

@@ -5,11 +5,11 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, Importer,
+    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportTarget, Importer,
     ImporterSettingValue, ImporterSettings,
 };
 use acacia_core::AssetId;
-use acacia_import::ImageImporter;
+use acacia_import::{ImageImporter, ImporterRegistry};
 
 fn image_settings(
     split: i64,
@@ -112,12 +112,27 @@ fn execute_request(
     asset_dir: &Path,
     settings: ImporterSettings,
 ) -> ImportExecuteRequest {
-    let analyze_request = analyze_request(source, asset_dir, settings);
-    let analysis = ImageImporter::default()
-        .analyze(&analyze_request)
-        .expect("analyze terrain image");
-    ImportExecuteRequest::from_analysis(&analyze_request, &analysis, output_dir.to_string_lossy())
-        .unwrap()
+    let source = source.canonicalize().expect("canonical terrain source");
+    let asset_dir = asset_dir.canonicalize().expect("canonical asset root");
+    let analyze_request = analyze_request(&source, &asset_dir, settings);
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
+    registry
+        .register(
+            ImageImporter::default(),
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
+        .expect("register image importer");
+    let manifest = ImportManifest::new(analyze_request.target().clone());
+    let action = registry
+        .materialize_action("image", &analyze_request, &manifest)
+        .expect("materialize terrain action");
+    ImportExecuteRequest::new(
+        action,
+        analyze_request.source_path(),
+        output_dir.to_string_lossy(),
+        analyze_request.asset_root(),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -143,7 +158,7 @@ fn terrain_asset_kind_bakes_the_configured_tile() {
 }
 
 #[test]
-fn terrain_analysis_fingerprints_configured_companions() {
+fn terrain_analysis_declares_configured_companions() {
     let asset_dir = tempfile::tempdir().unwrap();
     let source = asset_dir.path().join("height.png");
     let request = analyze_request(
@@ -156,7 +171,7 @@ fn terrain_analysis_fingerprints_configured_companions() {
         .expect("terrain analysis");
 
     assert_eq!(
-        analysis.fingerprint_inputs(),
+        analysis.source_inputs(),
         &[
             asset_dir.path().join("detail.png"),
             asset_dir.path().join("holes.png"),

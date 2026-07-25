@@ -204,15 +204,28 @@ importer_id = "ui-document"
     write
         .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
-            source_path: "assets/ui/hud.html".to_string(),
-            importer_id: "ui-document".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: acacia_asset::hash_bytes(b"render-frame-ui"),
-            fingerprint_inputs: vec![acacia_asset::FingerprintInput {
-                path: "assets/ui/hud.html".to_string(),
-                content_hash: Some(acacia_asset::hash_file(&ui_dir.join("hud.html")).unwrap()),
-            }],
-            dependency_snapshots: Vec::new(),
+            action: acacia_asset::ImportActionIdentity::new(
+                acacia_asset::ImportPrimaryInput::new(
+                    asset_id,
+                    acacia_asset::AssetKey::project("assets/ui/hud.html").unwrap(),
+                    acacia_asset::hash_file(&ui_dir.join("hud.html")).unwrap(),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                acacia_asset::ImporterSettings::empty(),
+                target.clone(),
+                acacia_asset::ImporterActionIdentity::new(
+                    "ui-document",
+                    "v1",
+                    "v1",
+                    "acacia-ui",
+                    "acacia-test-engine",
+                    acacia_asset::ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
                 subasset: None,

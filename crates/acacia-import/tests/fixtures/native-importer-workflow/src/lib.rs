@@ -14,11 +14,11 @@ use acacia_import_protocol::{decode_importer_request, encode_importer_response};
 
 static ANALYZED: AtomicBool = AtomicBool::new(false);
 
-const WORKFLOW_CATALOG_ENTRY: &[u8] = br#"{
+const WORKFLOW_DECLARATION: &[u8] = br#"{
     "metadata":{
         "id":"test.native-workflow",
         "algorithm_version":"1",
-        "package":"native-workflow",
+        "package":"native-importer-workflow",
         "extensions":["nwf"],
         "stage":"source"
     },
@@ -26,7 +26,7 @@ const WORKFLOW_CATALOG_ENTRY: &[u8] = br#"{
 }"#;
 
 static IMPORTERS: [NativeImporterDeclaration; 1] = [NativeImporterDeclaration {
-    catalog_entry: NativeBytes::from_static(WORKFLOW_CATALOG_ENTRY),
+    declaration: NativeBytes::from_static(WORKFLOW_DECLARATION),
     invoke: Some(invoke),
 }];
 
@@ -37,7 +37,7 @@ impl Importer for WorkflowImporter {
         ImporterMetadata::new(
             "test.native-workflow",
             "1",
-            "native-workflow",
+            "native-importer-workflow",
             ["nwf"],
             ImportStage::Source,
         )
@@ -54,8 +54,8 @@ impl Importer for WorkflowImporter {
         ANALYZED.store(true, Ordering::Release);
         Ok(
             ImportAnalysis::new(format!("native-workflow:{}", request.source_path()))?
-                .with_fingerprint_inputs(vec![PathBuf::from(format!(
-                    "{}.fingerprint",
+                .with_source_inputs(vec![PathBuf::from(format!(
+                    "{}.meta",
                     request.source_path()
                 ))])?,
         )

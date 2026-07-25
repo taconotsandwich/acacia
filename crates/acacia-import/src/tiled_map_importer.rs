@@ -50,8 +50,8 @@ mod validation;
 use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 use validation::validate_supported_map;
 
-/// Importer fingerprint for binary Tiled sidecar payloads.
-pub const TILED_MAP_IMPORTER_FINGERPRINT: &str = "canonical-tile-cell-transforms";
+/// Importer algorithm identity for binary Tiled sidecar payloads.
+pub const TILED_MAP_IMPORTER_ALGORITHM: &str = "canonical-tile-cell-transforms";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -63,7 +63,7 @@ impl Importer for TiledMapImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "tiled-map",
-            TILED_MAP_IMPORTER_FINGERPRINT,
+            TILED_MAP_IMPORTER_ALGORITHM,
             "acacia-render2d",
             ["tmx", "tmj"],
             ImportStage::Aggregate,
@@ -87,7 +87,7 @@ impl Importer for TiledMapImporter {
             ))
         })?;
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_fingerprint_inputs(tilesets::fingerprint_inputs(source, &map))?)
+            .with_source_inputs(tilesets::source_inputs(source, &map))?)
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {

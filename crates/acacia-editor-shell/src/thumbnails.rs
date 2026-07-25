@@ -3,9 +3,9 @@
 //! Image assets are decoded from their source file and resized to a small
 //! preview; every other kind gets a deterministic per-kind solid-color
 //! placeholder. Decoded previews are cached keyed by `(asset_id,
-//! import_fingerprint)` so a reimport (which changes the fingerprint)
+//! import_action_sha256)` so a reimport (which changes the action digest)
 //! invalidates the entry while plain rename/move (which preserve the id and
-//! fingerprint) reuse it.
+//! action identity) reuse it.
 //!
 //! Thumbnails live only here, never on the editor snapshot/state, so those stay
 //! `PartialEq`-clean. Decoding runs in the shell sync layer and remains separate
@@ -24,16 +24,16 @@ const THUMB_SIZE: u32 = 64;
 const PREVIEW_MAX_EDGE: u32 = 4096;
 
 pub struct ThumbnailCache {
-    /// Decoded image previews keyed by `(asset_id, import_fingerprint)`.
+    /// Decoded image previews keyed by `(asset_id, import_action_sha256)`.
     images: RefCell<HashMap<(String, String), Image>>,
-    /// Full-size image previews keyed by `(asset_id, import_fingerprint)`.
+    /// Full-size image previews keyed by `(asset_id, import_action_sha256)`.
     previews: RefCell<HashMap<(String, String), Image>>,
     /// Memoized per-kind placeholder swatches keyed by asset kind.
     placeholders: RefCell<HashMap<String, Image>>,
-    /// GPU-rendered 3D model thumbnails keyed by `(asset_id, import_fingerprint)`.
+    /// GPU-rendered 3D model thumbnails keyed by `(asset_id, import_action_sha256)`.
     /// Produced off the render timer by the shell's model-thumbnail pipeline and consulted
-    /// first by [`Self::thumbnail_for`]; a reimport changes the fingerprint and so
-    /// invalidates the entry (evicted lazily by [`Self::retain_renders`]).
+    /// first by [`Self::thumbnail_for`]; a reimport changes the action digest
+    /// and invalidates the entry (evicted lazily by [`Self::retain_renders`]).
     renders: RefCell<HashMap<(String, String), Image>>,
 }
 
@@ -53,14 +53,14 @@ impl ThumbnailCache {
     pub fn thumbnail_for(&self, asset: &AssetEntry, project_path: &str) -> Image {
         // A GPU-rendered 3D preview, when one exists, wins over the per-kind
         // placeholder for a Mesh/Model row: the render is the real content the
-        // browser wants to show. Keyed by `(id, fingerprint)`, so a reimport falls
-        // back to the placeholder until the fresh render lands (pop-in accepted).
-        let render_key = (asset.id.clone(), asset.import_fingerprint.clone());
+        // browser wants to show. Keyed by `(id, action digest)`, so a reimport
+        // falls back to the placeholder until the fresh render lands.
+        let render_key = (asset.id.clone(), asset.import_action_sha256.clone());
         if let Some(image) = self.renders.borrow().get(&render_key) {
             return image.clone();
         }
         if is_image_path(&asset.path) {
-            let key = (asset.id.clone(), asset.import_fingerprint.clone());
+            let key = (asset.id.clone(), asset.import_action_sha256.clone());
             if let Some(image) = self.images.borrow().get(&key) {
                 return image.clone();
             }
@@ -70,10 +70,10 @@ impl ThumbnailCache {
             }
         } else if is_video_asset(&asset.kind, &asset.path) {
             // Poster-frame preview: the first decoded frame of the clip, cached
-            // under the same `(id, fingerprint)` key as image previews.
+            // under the same `(id, action digest)` key as image previews.
             #[cfg(feature = "editor-package-acacia-video")]
             {
-                let key = (asset.id.clone(), asset.import_fingerprint.clone());
+                let key = (asset.id.clone(), asset.import_action_sha256.clone());
                 if let Some(image) = self.images.borrow().get(&key) {
                     return image.clone();
                 }
@@ -90,7 +90,7 @@ impl ThumbnailCache {
         if !is_image_path(&asset.path) {
             return None;
         }
-        let key = (asset.id.clone(), asset.import_fingerprint.clone());
+        let key = (asset.id.clone(), asset.import_action_sha256.clone());
         if let Some(image) = self.previews.borrow().get(&key) {
             return Some(image.clone());
         }
@@ -101,23 +101,23 @@ impl ThumbnailCache {
     }
 
     /// Whether a GPU-rendered thumbnail is cached for `(asset_id,
-    /// import_fingerprint)`. The asset sink reads this to decide whether a
+    /// import_action_sha256)`. The asset sink reads this to decide whether a
     /// Mesh/Model row shows an image (the render) or its kind glyph.
-    pub fn has_render(&self, asset_id: &str, import_fingerprint: &str) -> bool {
+    pub fn has_render(&self, asset_id: &str, import_action_sha256: &str) -> bool {
         self.renders
             .borrow()
-            .contains_key(&(asset_id.to_string(), import_fingerprint.to_string()))
+            .contains_key(&(asset_id.to_string(), import_action_sha256.to_string()))
     }
 
-    /// Store a freshly rendered 3D thumbnail for `(asset_id, import_fingerprint)`.
-    pub fn insert_render(&self, asset_id: &str, import_fingerprint: &str, image: Image) {
+    /// Store a freshly rendered 3D thumbnail for `(asset_id, import_action_sha256)`.
+    pub fn insert_render(&self, asset_id: &str, import_action_sha256: &str, image: Image) {
         self.renders.borrow_mut().insert(
-            (asset_id.to_string(), import_fingerprint.to_string()),
+            (asset_id.to_string(), import_action_sha256.to_string()),
             image,
         );
     }
 
-    /// Drop cached renders whose `(asset_id, import_fingerprint)` key is not in
+    /// Drop cached renders whose `(asset_id, import_action_sha256)` key is not in
     /// `live_keys` — the still-current renderable-model set. Called during queue
     /// refill so a reimported or deleted model does not keep a stale render.
     pub fn retain_renders(&self, live_keys: &HashSet<(String, String)>) {
@@ -129,7 +129,7 @@ impl ThumbnailCache {
     /// Drop every GPU-rendered model thumbnail.
     ///
     /// A render can depend on imported material or texture subassets whose
-    /// fingerprint is not part of the top-level model row's cache key. The
+    /// action digest is not part of the top-level model row's cache key. The
     /// import watcher calls this before refreshing asset-browser surfaces so
     /// those rows immediately fall back to placeholders until recaptured.
     pub fn clear_renders(&self) {
@@ -330,12 +330,12 @@ mod tests {
 
         let cache = ThumbnailCache::default();
         let asset = AssetEntry::new("id1", "red.png", "Texture", "assets/textures/red.png")
-            .with_import_fingerprint("fp1");
+            .with_import_action_sha256("fp1");
         let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
         // Aspect-preserving fit within 64x64: width clamps to 64, height to 32.
         assert!(thumb.size().width > 0 && thumb.size().width <= THUMB_SIZE);
         assert!(thumb.size().height > 0 && thumb.size().height <= THUMB_SIZE);
-        // Second call is served from cache (same fingerprint key).
+        // Second call is served from cache (same action-digest key).
         let again = cache.thumbnail_for(&asset, project.to_str().unwrap());
         assert_eq!(again.size().width, thumb.size().width);
 
@@ -403,13 +403,13 @@ mod tests {
 
         let cache = ThumbnailCache::default();
         let asset = AssetEntry::new("vid1", "intro.gif", "VideoClip", "videos/intro.gif")
-            .with_import_fingerprint("fp1");
+            .with_import_action_sha256("fp1");
         let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
         // 128x64 fit within 64x64 -> 64x32: a real decode, not the 64x64 swatch.
         assert!(thumb.size().width > 0 && thumb.size().width <= THUMB_SIZE);
         assert!(thumb.size().height > 0 && thumb.size().height <= THUMB_SIZE);
         assert!(thumb.size().width != THUMB_SIZE || thumb.size().height != THUMB_SIZE);
-        // Second call is served from the image cache (same fingerprint key).
+        // Second call is served from the image cache (same action-digest key).
         let again = cache.thumbnail_for(&asset, project.to_str().unwrap());
         assert_eq!(again.size().width, thumb.size().width);
         assert_eq!(again.size().height, thumb.size().height);
@@ -430,33 +430,33 @@ mod tests {
     fn cached_render_wins_over_a_model_placeholder() {
         let cache = ThumbnailCache::default();
         let asset = AssetEntry::new("model-1", "hero", "Model", "assets/hero.fbx")
-            .with_import_fingerprint("fp1");
+            .with_import_action_sha256("fp1");
 
         // No render yet: a Model row falls back to the per-kind placeholder swatch.
-        assert!(!cache.has_render(&asset.id, &asset.import_fingerprint));
+        assert!(!cache.has_render(&asset.id, &asset.import_action_sha256));
         let placeholder = cache.thumbnail_for(&asset, "/unused");
         assert_eq!(placeholder.size().width, THUMB_SIZE);
 
         // Once a render is inserted, `thumbnail_for` returns it (a distinct 96x96
         // image here) instead of the 64x64 swatch.
         let render = solid_swatch_sized([10, 20, 30, 255], 96);
-        cache.insert_render(&asset.id, &asset.import_fingerprint, render);
-        assert!(cache.has_render(&asset.id, &asset.import_fingerprint));
+        cache.insert_render(&asset.id, &asset.import_action_sha256, render);
+        assert!(cache.has_render(&asset.id, &asset.import_action_sha256));
         let shown = cache.thumbnail_for(&asset, "/unused");
         assert_eq!(shown.size().width, 96);
         assert_eq!(shown.size().height, 96);
     }
 
     #[test]
-    fn a_reimport_fingerprint_change_misses_the_stale_render() {
+    fn a_reimport_action_sha256_change_misses_the_stale_render() {
         let cache = ThumbnailCache::default();
         cache.insert_render("model-1", "fp1", solid_swatch_sized([1, 2, 3, 255], 96));
 
-        // The row now carries a new fingerprint (a reimport): the old render is a
+        // The row now carries a new action digest (a reimport): the old render is a
         // miss, so the browser shows the placeholder until the new render lands.
         let reimported = AssetEntry::new("model-1", "hero", "Model", "assets/hero.fbx")
-            .with_import_fingerprint("fp2");
-        assert!(!cache.has_render(&reimported.id, &reimported.import_fingerprint));
+            .with_import_action_sha256("fp2");
+        assert!(!cache.has_render(&reimported.id, &reimported.import_action_sha256));
         let shown = cache.thumbnail_for(&reimported, "/unused");
         assert_eq!(shown.size().width, THUMB_SIZE);
     }

@@ -1,12 +1,11 @@
 use std::{
     ffi::OsString,
     fs::{File, OpenOptions},
-    io::Read,
     path::{Path, PathBuf},
     process::Command,
 };
 
-use sha2::{Digest, Sha256};
+use acacia_asset::{hash_file, Sha256Digest};
 
 use crate::manifest::ProjectManifest;
 
@@ -65,7 +64,9 @@ pub fn configure_native_plugin_server_build(
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HostPluginArtifact {
     pub key: String,
+    pub package_name: String,
     pub path: PathBuf,
+    pub library_sha256: Sha256Digest,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -163,12 +164,13 @@ pub enum NativePluginError {
     },
 
     #[error(
-        "native plugin '{plugin}': content-addressed host artifact {path} does not match digest {digest}"
+        "native plugin '{plugin}': content-addressed host artifact {path} has digest {actual}, expected {expected}"
     )]
     SnapshotDigestMismatch {
         plugin: String,
         path: PathBuf,
-        digest: String,
+        expected: Sha256Digest,
+        actual: Sha256Digest,
     },
 }
 
@@ -335,14 +337,16 @@ pub fn prepare_host_importer_artifacts(
                 path: artifact_path,
             });
         }
-        let snapshot_path = snapshot_host_artifact(
+        let (snapshot_path, library_sha256) = snapshot_host_artifact(
             &plugin.key,
             &artifact_path,
             &plugin_cache_dir.join("artifacts"),
         )?;
         artifacts.push(HostPluginArtifact {
             key: plugin.key,
+            package_name: plugin.package_name,
             path: snapshot_path,
+            library_sha256,
         });
     }
     Ok(artifacts)
@@ -361,9 +365,9 @@ fn snapshot_host_artifact(
     plugin: &str,
     artifact_path: &Path,
     snapshot_root: &Path,
-) -> Result<PathBuf, NativePluginError> {
+) -> Result<(PathBuf, Sha256Digest), NativePluginError> {
     let digest = host_artifact_digest(plugin, artifact_path)?;
-    let snapshot_dir = snapshot_root.join(&digest);
+    let snapshot_dir = snapshot_root.join(digest.as_str());
     std::fs::create_dir_all(&snapshot_dir).map_err(|source| {
         NativePluginError::SnapshotArtifact {
             plugin: plugin.to_owned(),
@@ -378,12 +382,13 @@ fn snapshot_host_artifact(
     if snapshot_path.exists() {
         let existing_digest = host_artifact_digest(plugin, &snapshot_path)?;
         if existing_digest == digest {
-            return Ok(snapshot_path);
+            return Ok((snapshot_path, digest));
         }
         return Err(NativePluginError::SnapshotDigestMismatch {
             plugin: plugin.to_owned(),
             path: snapshot_path,
-            digest,
+            expected: digest,
+            actual: existing_digest,
         });
     }
 
@@ -402,38 +407,24 @@ fn snapshot_host_artifact(
             source,
         }
     })?;
-    Ok(snapshot_path)
+    let snapshot_digest = host_artifact_digest(plugin, &snapshot_path)?;
+    if snapshot_digest != digest {
+        return Err(NativePluginError::SnapshotDigestMismatch {
+            plugin: plugin.to_owned(),
+            path: snapshot_path,
+            expected: digest,
+            actual: snapshot_digest,
+        });
+    }
+    Ok((snapshot_path, digest))
 }
 
-fn host_artifact_digest(plugin: &str, path: &Path) -> Result<String, NativePluginError> {
-    let mut file = File::open(path).map_err(|source| NativePluginError::SnapshotArtifact {
+fn host_artifact_digest(plugin: &str, path: &Path) -> Result<Sha256Digest, NativePluginError> {
+    hash_file(path).map_err(|source| NativePluginError::SnapshotArtifact {
         plugin: plugin.to_owned(),
         path: path.to_path_buf(),
         source,
-    })?;
-    let mut hasher = Sha256::new();
-    let mut buffer = [0_u8; 64 * 1024];
-    loop {
-        let read =
-            file.read(&mut buffer)
-                .map_err(|source| NativePluginError::SnapshotArtifact {
-                    plugin: plugin.to_owned(),
-                    path: path.to_path_buf(),
-                    source,
-                })?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
-    let bytes = hasher.finalize();
-    let mut digest = String::with_capacity(bytes.len() * 2);
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    for byte in bytes {
-        digest.push(char::from(HEX[usize::from(byte >> 4)]));
-        digest.push(char::from(HEX[usize::from(byte & 0x0f)]));
-    }
-    Ok(digest)
+    })
 }
 
 fn validate_plugin_key(key: &str) -> Result<(), NativePluginError> {

@@ -1,11 +1,11 @@
 //! Dirty-tracking integration for the model importers.
 //!
 //! A model import reads more than its source file: the `.mtl` an `.obj` names,
-//! its texture images, and glTF buffers. Each must feed the composite input
-//! fingerprint so editing it re-imports. These tests drive the real
+//! its texture images, and glTF buffers. Each must be declared in the action
+//! identity so editing it re-imports. These tests drive the real
 //! [`ImportPipeline`] over an on-disk OBJ + MTL and assert the pipeline's own
 //! staleness detection fires on external dependency edits, and that the
-//! importer logic version participates in the fingerprint.
+//! importer logic version participates in the action.
 
 #![cfg(any(
     feature = "acacia-import-obj",
@@ -15,20 +15,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-#[cfg(all(
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx",
-    feature = "acacia-import-obj"
-))]
-use acacia_asset::ImportTarget;
 use acacia_asset::Importer;
 use acacia_core::AssetId;
-#[cfg(all(
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx",
-    feature = "acacia-import-obj"
-))]
-use acacia_import::compute_input_fingerprint;
 #[cfg(all(
     feature = "acacia-import-gltf",
     feature = "acacia-import-fbx",
@@ -53,16 +41,16 @@ fn make_temp_project(label: &str) -> PathBuf {
     let project_root =
         std::env::temp_dir().join(format!("acacia-model-dirty-{label}-{}", AssetId::new()));
     fs::create_dir_all(project_root.join("assets")).expect("create temp project");
-    project_root
+    project_root.canonicalize().expect("canonical temp project")
 }
 
 fn pipeline_with_importer(
     project_root: impl Into<PathBuf>,
     importer: impl Importer,
 ) -> ImportPipeline {
-    let mut registry = ImporterRegistry::new();
+    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
     registry
-        .register(importer)
+        .register(importer, acacia_asset::ImporterImplementation::BuiltIn)
         .expect("register model importer");
     registry.into_pipeline(project_root)
 }
@@ -75,7 +63,7 @@ const CUBE_OBJ: &str = "mtllib tri.mtl\no Tri\nusemtl Mat\nv 0 0 0\nv 1 0 0\nv 0
 const CUBE_MTL: &str = "newmtl Mat\nKd 0.8 0.1 0.1\n";
 
 /// Editing the `.mtl` an OBJ reads invalidates the stored import: the pipeline
-/// reports the asset stale and a re-import produces a fresh input fingerprint.
+/// reports the asset stale and a re-import produces a different action.
 #[test]
 #[cfg(feature = "acacia-import-obj")]
 fn obj_mtl_edits_trigger_reimport() {
@@ -94,11 +82,12 @@ fn obj_mtl_edits_trigger_reimport() {
         .lookup_by_path("assets/tri.obj")
         .expect("registry entry for tri.obj")
         .id();
-    let fp_initial = pipeline
+    let source_key = acacia_asset::AssetKey::project("tri.obj").unwrap();
+    let action_initial = pipeline
         .manifest()
-        .get("assets/tri.obj")
+        .get(&source_key)
         .expect("manifest entry after first import")
-        .input_fingerprint
+        .action
         .clone();
 
     assert!(
@@ -117,41 +106,41 @@ fn obj_mtl_edits_trigger_reimport() {
         "editing the .mtl must mark the model stale"
     );
     pipeline.import_all().expect("reimport after mtl edit");
-    let fp_after_mtl = pipeline
+    let action_after_mtl = pipeline
         .manifest()
-        .get("assets/tri.obj")
+        .get(&source_key)
         .expect("manifest entry after mtl edit")
-        .input_fingerprint
+        .action
         .clone();
     assert_ne!(
-        fp_initial, fp_after_mtl,
-        "the input fingerprint must change when the .mtl changes"
+        action_initial, action_after_mtl,
+        "the complete action must change when the .mtl changes"
     );
 
     fs::remove_dir_all(&project_root).ok();
 }
 
-/// V1 importer modes participate in the composite input fingerprint.
+/// Importer modes participate in the complete action identity.
 #[test]
 #[cfg(all(
     feature = "acacia-import-gltf",
     feature = "acacia-import-fbx",
     feature = "acacia-import-obj"
 ))]
-fn importer_v1_fingerprints_participate_in_import_identity() {
-    let expected_v1_fingerprint = if cfg!(feature = "acacia-animation") {
+fn importer_modes_participate_in_import_identity() {
+    let expected_algorithm_version = if cfg!(feature = "acacia-animation") {
         "v1-animation"
     } else {
         "v1-static"
     };
     assert_eq!(
         FbxImporter::default().metadata().algorithm_version,
-        expected_v1_fingerprint,
+        expected_algorithm_version,
         "FBX must expose its active V1 asset shape"
     );
     assert_eq!(
         GltfImporter::default().metadata().algorithm_version,
-        expected_v1_fingerprint,
+        expected_algorithm_version,
         "glTF must expose its active V1 asset shape"
     );
     assert_eq!(
@@ -160,22 +149,28 @@ fn importer_v1_fingerprints_participate_in_import_identity() {
         "OBJ must expose its V1 asset shape"
     );
 
-    // Two V1 modes over the same source must not share an import result.
-    let project_root = make_temp_project("version");
-    let source = project_root.join("assets/tri.obj");
-    fs::write(&source, CUBE_OBJ).expect("write obj");
-    let profile = ImportTarget::default();
-    let inputs: Vec<PathBuf> = Vec::new();
-    let static_mode = compute_input_fingerprint(&source, &inputs, "v1-static", &profile)
-        .expect("static V1 fingerprint");
-    let animated_mode = compute_input_fingerprint(&source, &inputs, "v1-animation", &profile)
-        .expect("animated V1 fingerprint");
+    let static_mode = acacia_asset::ImporterActionIdentity::new(
+        "gltf",
+        "v1-static",
+        "gltf-static",
+        "acacia-import-gltf",
+        "acacia-test-engine",
+        acacia_asset::ImporterImplementation::BuiltIn,
+    )
+    .unwrap();
+    let animated_mode = acacia_asset::ImporterActionIdentity::new(
+        "gltf",
+        "v1-animation",
+        "gltf-animation",
+        "acacia-import-gltf",
+        "acacia-test-engine",
+        acacia_asset::ImporterImplementation::BuiltIn,
+    )
+    .unwrap();
     assert_ne!(
         static_mode, animated_mode,
-        "V1 importer modes must have distinct fingerprints"
+        "importer modes must have distinct action provenance"
     );
-
-    fs::remove_dir_all(&project_root).ok();
 }
 
 #[test]

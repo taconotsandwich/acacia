@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{AssetRegistryError, ImportValidateSettingsRequest};
+use acacia_asset::AssetRegistryError;
 
 use super::ImportPipeline;
 
@@ -76,20 +76,25 @@ impl ImportPipeline {
                     "importable source '{registry_path}' is missing its importer binding"
                 ))
             })?;
-            let importer = self
-                .importer_registry
-                .resolve_by_id(binding.importer_id())
-                .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
             let settings = binding.settings().clone();
-            importer.validate_settings(&ImportValidateSettingsRequest {
-                settings: settings.clone(),
-            })?;
             let request = self.analyze_request(entry.id(), &registry_path, file_path, settings)?;
-            let analysis = importer.analyze(&request)?;
-            analysis.validate_for(&request)?;
-            for source in analysis.claimed_sources() {
-                if source != file_path {
-                    claimed.insert(source.clone());
+            let action = self.importer_registry.materialize_action(
+                binding.importer_id(),
+                &request,
+                &self.manifest,
+            )?;
+            for input in action
+                .source_inputs()
+                .iter()
+                .filter(|input| input.is_claimed())
+            {
+                let source_path = input.source_key().path_without_scheme();
+                let relative = source_path.strip_prefix("assets/").ok_or_else(|| {
+                    AssetRegistryError::InvalidAssetKey(input.source_key().to_string())
+                })?;
+                let source = self.asset_dir.join(relative);
+                if source.as_path() != file_path.as_path() {
+                    claimed.insert(source);
                 }
             }
         }
@@ -127,9 +132,16 @@ fn collect_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), Asset
         if is_hidden(&path) {
             continue;
         }
-        if path.is_dir() {
+        let file_type = entry.file_type()?;
+        if file_type.is_symlink() {
+            return Err(AssetRegistryError::Import(format!(
+                "asset discovery rejects noncanonical symlink `{}`",
+                path.display()
+            )));
+        }
+        if file_type.is_dir() {
             collect_files_inner(&path, files)?;
-        } else {
+        } else if file_type.is_file() {
             files.push(path);
         }
     }

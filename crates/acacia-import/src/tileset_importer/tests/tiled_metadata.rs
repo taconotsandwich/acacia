@@ -56,7 +56,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
             dir.to_string_lossy(),
         ))
         .expect("analyze tileset");
-    assert_eq!(analysis.fingerprint_inputs(), expected_inputs.as_slice());
+    assert_eq!(analysis.source_inputs(), expected_inputs.as_slice());
 
     let asset_id = AssetId::new();
     let ctx = crate::test_support::execute_request(

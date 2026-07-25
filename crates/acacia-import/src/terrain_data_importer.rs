@@ -62,7 +62,10 @@ impl Importer for TerrainTileImporter {
             ctx.asset_id(),
             "TerrainTileData".to_string(),
             output_path.to_string_lossy().to_string(),
-            ctx.dependencies().to_vec(),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }
@@ -163,15 +166,17 @@ pub(crate) fn import_terrain_source_image(
         ctx.asset_id(),
         "TerrainTileData".to_string(),
         output_path.to_string_lossy().to_string(),
-        ctx.dependencies().to_vec(),
+        ctx.asset_dependencies()
+            .iter()
+            .map(acacia_asset::ImportAssetDependency::asset_id)
+            .collect(),
     ))
 }
 
 /// Convert one master image set into `split x split` tiles. Tile `(0, 0)` is
 /// the primary output (`subasset: None`, the source asset id) — the pipeline
-/// requires the source id to appear in the manifest so its skip/stale check
-/// works (`operations.rs` keys `needs_reimport` on the source id). The
-/// remaining tiles are subassets addressed as
+/// requires exactly one primary output matching the action's source asset.
+/// The remaining tiles are subassets addressed as
 /// `<source>#tile/x{X}-y{Y}.terrain-tile`, each
 /// written to its own id-keyed cache path, mirroring the mesh-plus-materials
 /// multi-output convention.

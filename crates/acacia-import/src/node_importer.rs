@@ -12,7 +12,7 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-pub const NODE_IMPORTER_FINGERPRINT: &str = "binary-node";
+pub const NODE_IMPORTER_ALGORITHM: &str = "binary-node";
 
 pub struct NodeImporter;
 
@@ -20,7 +20,7 @@ impl Importer for NodeImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "node",
-            NODE_IMPORTER_FINGERPRINT,
+            NODE_IMPORTER_ALGORITHM,
             "acacia-core",
             ["acacia"],
             ImportStage::Source,
@@ -61,7 +61,10 @@ impl Importer for NodeImporter {
             ctx.asset_id(),
             "Node",
             output_path.to_string_lossy().to_string(),
-            ctx.dependencies().to_vec(),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }

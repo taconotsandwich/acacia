@@ -3,9 +3,7 @@ use acacia_asset::{registry::AssetRegistry, ImportTarget};
 #[cfg(test)]
 use acacia_core::AssetId;
 #[cfg(test)]
-use acacia_import::{
-    compose_importer_fingerprint_salt, compute_input_fingerprint, ImporterRegistry,
-};
+use acacia_import::ImporterRegistry;
 #[cfg(test)]
 use acacia_node::{write_node_file, NodeFile};
 #[cfg(test)]

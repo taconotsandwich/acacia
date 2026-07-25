@@ -181,7 +181,7 @@ impl ImportTarget {
         )
     }
 
-    pub fn fingerprint(&self) -> Sha256Digest {
+    pub fn sha256(&self) -> Sha256Digest {
         hash_bytes(
             format!(
                 "platform={}|architecture={}|role={}|texture_format={}|max_texture_size={}",
@@ -234,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn target_fingerprint_includes_import_relevant_configuration() {
+    fn target_digest_includes_import_relevant_configuration() {
         let original = ImportTarget::new(
             "macos",
             "aarch64",
@@ -244,7 +244,7 @@ mod tests {
         )
         .unwrap();
         let compressed = ImportTarget::standard("macos", ImportRole::Client).unwrap();
-        assert_ne!(original.fingerprint(), compressed.fingerprint());
+        assert_ne!(original.sha256(), compressed.sha256());
         assert_ne!(original.cache_key(), compressed.cache_key());
     }
 

@@ -5,10 +5,43 @@ use std::path::Path;
 use acacia_core::AssetId;
 
 use super::*;
-use crate::{hash_bytes, FingerprintInput, ImportRecord, ImportRole, ManifestOutput, Sha256Digest};
+use crate::{
+    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
+};
 
 fn target(platform: &str) -> ImportTarget {
     ImportTarget::standard(platform, ImportRole::Client).expect("target")
+}
+
+fn action(
+    source_path: &str,
+    asset_id: AssetId,
+    target: &ImportTarget,
+    bytes: &[u8],
+) -> ImportActionIdentity {
+    ImportActionIdentity::new(
+        ImportPrimaryInput::new(
+            asset_id,
+            AssetKey::project(source_path).unwrap(),
+            hash_bytes(bytes),
+        )
+        .unwrap(),
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        target.clone(),
+        ImporterActionIdentity::new(
+            "test",
+            "1",
+            "default",
+            "acacia-asset",
+            "test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap()
 }
 
 fn publish_bytes(write: &ProjectImportWrite, file_name: &str, bytes: &[u8]) -> Sha256Digest {
@@ -37,17 +70,7 @@ fn publish_record(
     write
         .manifest_mut(target)
         .upsert(ImportRecord {
-            source_path: source_path.to_owned(),
-            importer_id: "test".to_owned(),
-            algorithm_version: "1".to_owned(),
-            input_fingerprint: hash_bytes(
-                format!("{source_path}:{}", target.cache_key()).as_bytes(),
-            ),
-            fingerprint_inputs: vec![FingerprintInput {
-                path: source_path.to_owned(),
-                content_hash: Some(hash_bytes(bytes)),
-            }],
-            dependency_snapshots: Vec::new(),
+            action: action(source_path, asset_id, target, bytes),
             outputs: vec![ManifestOutput {
                 asset_id,
                 subasset: None,
@@ -264,30 +287,30 @@ fn stale_output_does_not_hide_a_later_structural_error() {
     let mut write = ProjectImportStore::begin_write(project.path()).expect("write");
     let missing_digest = publish_bytes(&write, "missing.bin", b"missing");
     let structural_digest = publish_bytes(&write, "structural.bin", b"structural");
-    let mut asset_ids = [AssetId::new(), AssetId::new()];
-    asset_ids.sort_by_key(|asset_id| asset_id.to_string());
+    let primary_id = AssetId::new();
+    let subasset_id = AssetId::subasset(primary_id, "structural");
+    let (primary_digest, subasset_digest) = if primary_id.uuid() < subasset_id.uuid() {
+        (missing_digest.clone(), structural_digest.clone())
+    } else {
+        (structural_digest.clone(), missing_digest.clone())
+    };
     write
         .manifest_mut(&active)
         .upsert(ImportRecord {
-            source_path: "assets/multiple.bin".to_owned(),
-            importer_id: "test".to_owned(),
-            algorithm_version: "1".to_owned(),
-            input_fingerprint: hash_bytes(b"multiple"),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
+            action: action("assets/multiple.bin", primary_id, &active, b"multiple"),
             outputs: vec![
                 ManifestOutput {
-                    asset_id: asset_ids[0],
+                    asset_id: primary_id,
                     subasset: None,
                     type_name: "TestAsset".to_owned(),
-                    object_sha256: missing_digest.clone(),
+                    object_sha256: primary_digest,
                     dependencies: Vec::new(),
                 },
                 ManifestOutput {
-                    asset_id: asset_ids[1],
+                    asset_id: subasset_id,
                     subasset: Some("structural".to_owned()),
                     type_name: "TestAsset".to_owned(),
-                    object_sha256: structural_digest.clone(),
+                    object_sha256: subasset_digest,
                     dependencies: Vec::new(),
                 },
             ],
@@ -304,13 +327,13 @@ fn stale_output_does_not_hide_a_later_structural_error() {
     let store_record = store
         .manifest(&active)
         .expect("store manifest")
-        .get("assets/multiple.bin")
+        .get(&AssetKey::project("assets/multiple.bin").unwrap())
         .expect("store record");
     assert!(store.record_outputs_are_valid(store_record).is_err());
     let write_record = next_write
         .manifest(&active)
         .expect("writer manifest")
-        .get("assets/multiple.bin")
+        .get(&AssetKey::project("assets/multiple.bin").unwrap())
         .expect("writer record");
     assert!(next_write.record_outputs_are_valid(write_record).is_err());
 }

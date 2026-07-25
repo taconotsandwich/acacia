@@ -427,14 +427,14 @@ fn import_outcomes_report_every_changed_and_removed_artifact() {
 }
 
 #[test]
-fn fingerprint_diff_reports_changed_added_and_removed_asset_ids() {
+fn action_digest_diff_reports_changed_added_and_removed_asset_ids() {
     let unchanged = AssetId::new();
     let changed = AssetId::new();
     let removed = AssetId::new();
     let added = AssetId::new();
-    let entry = |id: AssetId, fingerprint: &str| {
+    let entry = |id: AssetId, digest: &str| {
         AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
-            .with_import_fingerprint(fingerprint)
+            .with_import_action_sha256(digest)
     };
     let before = vec![
         entry(unchanged, "same"),
@@ -456,41 +456,41 @@ fn fingerprint_diff_reports_changed_added_and_removed_asset_ids() {
 }
 
 #[test]
-fn fingerprint_tracker_is_idempotent_between_asset_refreshes() {
+fn action_tracker_is_idempotent_between_asset_refreshes() {
     let id = AssetId::new();
     let assets = vec![
         AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
-            .with_import_fingerprint("first"),
+            .with_import_action_sha256("first"),
     ];
-    let mut tracker = ImportedAssetFingerprintTracker::new(&assets);
+    let mut tracker = ImportedAssetActionTracker::new(&assets);
 
     assert!(tracker.update(&assets).is_empty());
     let reimported = vec![
         AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
-            .with_import_fingerprint("second"),
+            .with_import_action_sha256("second"),
     ];
     assert_eq!(tracker.update(&reimported).changed, vec![id]);
     assert!(tracker.update(&reimported).is_empty());
 }
 
 #[test]
-fn fingerprint_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
+fn action_digest_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
     let model_id = AssetId::new();
     let child_id = AssetId::new();
     let before = vec![
         AssetEntry::new(model_id.to_string(), "hero", "Model", "assets/hero.glb")
-            .with_import_fingerprint("old-model"),
+            .with_import_action_sha256("old-model"),
         AssetEntry::new(
             child_id.to_string(),
             "walk",
             "AnimationClip3D",
             "assets/hero.glb#animation/1.animclip",
         )
-        .with_import_fingerprint("old-model"),
+        .with_import_action_sha256("old-model"),
     ];
     let after = vec![
         AssetEntry::new(model_id.to_string(), "hero", "Model", "assets/hero.glb")
-            .with_import_fingerprint("new-model"),
+            .with_import_action_sha256("new-model"),
     ];
 
     let changes = imported_asset_changes(&before, &after);

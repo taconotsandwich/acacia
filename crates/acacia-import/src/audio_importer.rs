@@ -215,7 +215,10 @@ impl Importer for AudioImporter {
             ctx.asset_id(),
             "AudioClip",
             output_path.to_string_lossy().to_string(),
-            ctx.dependencies().to_vec(),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }
@@ -350,7 +353,7 @@ mod tests {
         )
         .unwrap();
         let analysis = AudioImporter.analyze(&request).expect("analyze audio");
-        assert_eq!(analysis.identity_salt(), "v1");
+        assert_eq!(analysis.action_variant(), "v1");
     }
 
     #[test]

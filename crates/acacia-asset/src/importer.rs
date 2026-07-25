@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::AssetRegistryError;
 use crate::import_action::{
     ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportValidateSettingsRequest,
+    ImportValidateSettingsRequest, ImporterImplementation,
 };
 use crate::importer_settings::{ImporterSettings, ImporterSettingsSchema};
 use crate::registry::{AssetRegistry, RegistryEntry};
@@ -55,25 +55,42 @@ impl ImporterMetadata {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ImporterCatalogEntry {
+#[serde(
+    try_from = "ImporterDeclarationFields",
+    into = "ImporterDeclarationFields"
+)]
+pub struct ImporterDeclaration {
     metadata: ImporterMetadata,
     settings_schema: ImporterSettingsSchema,
 }
 
-impl ImporterCatalogEntry {
-    pub fn new(metadata: ImporterMetadata, settings_schema: ImporterSettingsSchema) -> Self {
-        Self {
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ImporterDeclarationFields {
+    metadata: ImporterMetadata,
+    settings_schema: ImporterSettingsSchema,
+}
+
+impl ImporterDeclaration {
+    pub fn new(
+        mut metadata: ImporterMetadata,
+        settings_schema: ImporterSettingsSchema,
+    ) -> Result<Self, ImporterCatalogError> {
+        validate_importer_metadata(&mut metadata)?;
+        settings_schema
+            .validate(&settings_schema.defaults())
+            .map_err(|source| ImporterCatalogError::InvalidSettingsDefaults {
+                id: metadata.id.clone(),
+                source,
+            })?;
+        Ok(Self {
             metadata,
             settings_schema,
-        }
+        })
     }
 
-    pub fn from_importer(importer: &dyn Importer) -> Self {
-        Self {
-            metadata: importer.metadata(),
-            settings_schema: importer.settings_schema(),
-        }
+    pub fn from_importer(importer: &dyn Importer) -> Result<Self, ImporterCatalogError> {
+        Self::new(importer.metadata(), importer.settings_schema())
     }
 
     pub fn metadata(&self) -> &ImporterMetadata {
@@ -82,6 +99,112 @@ impl ImporterCatalogEntry {
 
     pub fn settings_schema(&self) -> &ImporterSettingsSchema {
         &self.settings_schema
+    }
+}
+
+impl TryFrom<ImporterDeclarationFields> for ImporterDeclaration {
+    type Error = ImporterCatalogError;
+
+    fn try_from(fields: ImporterDeclarationFields) -> Result<Self, Self::Error> {
+        Self::new(fields.metadata, fields.settings_schema)
+    }
+}
+
+impl From<ImporterDeclaration> for ImporterDeclarationFields {
+    fn from(declaration: ImporterDeclaration) -> Self {
+        Self {
+            metadata: declaration.metadata,
+            settings_schema: declaration.settings_schema,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    try_from = "ImporterCatalogEntryFields",
+    into = "ImporterCatalogEntryFields"
+)]
+pub struct ImporterCatalogEntry {
+    declaration: ImporterDeclaration,
+    implementation: ImporterImplementation,
+    engine_identity: String,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ImporterCatalogEntryFields {
+    declaration: ImporterDeclaration,
+    implementation: ImporterImplementation,
+    engine_identity: String,
+}
+
+impl ImporterCatalogEntry {
+    pub fn new(
+        declaration: ImporterDeclaration,
+        implementation: ImporterImplementation,
+        engine_identity: impl Into<String>,
+    ) -> Result<Self, ImporterCatalogError> {
+        let engine_identity = engine_identity.into();
+        validate_engine_identity(&engine_identity)?;
+        Ok(Self {
+            declaration,
+            implementation,
+            engine_identity,
+        })
+    }
+
+    pub fn from_importer(
+        importer: &dyn Importer,
+        implementation: ImporterImplementation,
+        engine_identity: impl Into<String>,
+    ) -> Result<Self, ImporterCatalogError> {
+        Self::new(
+            ImporterDeclaration::from_importer(importer)?,
+            implementation,
+            engine_identity,
+        )
+    }
+
+    pub fn declaration(&self) -> &ImporterDeclaration {
+        &self.declaration
+    }
+
+    pub fn metadata(&self) -> &ImporterMetadata {
+        self.declaration.metadata()
+    }
+
+    pub fn settings_schema(&self) -> &ImporterSettingsSchema {
+        self.declaration.settings_schema()
+    }
+
+    pub fn implementation(&self) -> &ImporterImplementation {
+        &self.implementation
+    }
+
+    pub fn engine_identity(&self) -> &str {
+        &self.engine_identity
+    }
+}
+
+impl TryFrom<ImporterCatalogEntryFields> for ImporterCatalogEntry {
+    type Error = ImporterCatalogError;
+
+    fn try_from(fields: ImporterCatalogEntryFields) -> Result<Self, Self::Error> {
+        Self::new(
+            fields.declaration,
+            fields.implementation,
+            fields.engine_identity,
+        )
+    }
+}
+
+impl From<ImporterCatalogEntry> for ImporterCatalogEntryFields {
+    fn from(entry: ImporterCatalogEntry) -> Self {
+        Self {
+            declaration: entry.declaration,
+            implementation: entry.implementation,
+            engine_identity: entry.engine_identity,
+        }
     }
 }
 
@@ -101,21 +224,13 @@ impl ImporterCatalog {
     pub fn new(mut importers: Vec<ImporterCatalogEntry>) -> Result<Self, ImporterCatalogError> {
         let mut importer_ids = BTreeSet::new();
         let mut extension_owners = BTreeMap::<String, String>::new();
-        for entry in &mut importers {
-            validate_importer_metadata(&mut entry.metadata)?;
-            entry
-                .settings_schema
-                .validate(&entry.settings_schema.defaults())
-                .map_err(|source| ImporterCatalogError::InvalidSettingsDefaults {
-                    id: entry.metadata.id.clone(),
-                    source,
-                })?;
-
-            let id = entry.metadata.id.clone();
+        for entry in &importers {
+            validate_engine_identity(&entry.engine_identity)?;
+            let id = entry.metadata().id.clone();
             if !importer_ids.insert(id.clone()) {
                 return Err(ImporterCatalogError::DuplicateImporterId { id });
             }
-            for extension in &entry.metadata.extensions {
+            for extension in &entry.metadata().extensions {
                 if let Some(owner_id) = extension_owners.insert(extension.clone(), id.clone()) {
                     return Err(ImporterCatalogError::DuplicateExtensionOwner {
                         extension: extension.clone(),
@@ -125,7 +240,7 @@ impl ImporterCatalog {
                 }
             }
         }
-        importers.sort_by(|left, right| left.metadata.id.cmp(&right.metadata.id));
+        importers.sort_by(|left, right| left.metadata().id.cmp(&right.metadata().id));
         Ok(Self { importers })
     }
 
@@ -226,9 +341,9 @@ impl ImporterCatalog {
         let owner = self
             .importers
             .iter()
-            .find(|entry| entry.metadata.id == importer_id)
+            .find(|entry| entry.metadata().id == importer_id)
             .expect("validated importer binding must resolve through this catalog");
-        owner.settings_schema.validate(&settings)?;
+        owner.settings_schema().validate(&settings)?;
         registry.replace_validated_importer_settings(id, &importer_id, settings)
     }
 
@@ -242,8 +357,8 @@ impl ImporterCatalog {
             AssetRegistryError::Import(format!("source '{path}' has no importer catalog owner"))
         })?;
         let binding = crate::ImporterBinding::new(
-            owner.metadata.id.clone(),
-            owner.settings_schema.defaults(),
+            owner.metadata().id.clone(),
+            owner.settings_schema().defaults(),
         )?;
         registry.register_imported_source(path, type_name, binding)
     }
@@ -258,7 +373,10 @@ impl ImporterCatalog {
                 path.display()
             ))
         })?;
-        crate::ImporterBinding::new(owner.metadata.id.clone(), owner.settings_schema.defaults())
+        crate::ImporterBinding::new(
+            owner.metadata().id.clone(),
+            owner.settings_schema().defaults(),
+        )
     }
 
     pub fn configure_imported_source(
@@ -280,7 +398,7 @@ impl ImporterCatalog {
             .and_then(normalize_importer_extension)?;
         self.importers
             .iter()
-            .find(|entry| entry.metadata.extensions.contains(&extension))
+            .find(|entry| entry.metadata().extensions.contains(&extension))
     }
 }
 
@@ -308,6 +426,8 @@ pub enum ImporterCatalogError {
     MalformedId { id: String },
     #[error("importer `{id}` must declare a non-empty algorithm identity")]
     EmptyAlgorithmIdentity { id: String },
+    #[error("importer `{id}` must declare a canonical algorithm identity")]
+    NonCanonicalAlgorithmIdentity { id: String },
     #[error("importer `{id}` must declare a non-empty package")]
     EmptyPackage { id: String },
     #[error("importer `{id}` declares malformed package `{package}`")]
@@ -333,6 +453,18 @@ pub enum ImporterCatalogError {
         id: String,
         source: crate::ImporterSettingsError,
     },
+    #[error("importer catalog engine identity must be nonempty and canonical")]
+    NonCanonicalEngineIdentity,
+}
+
+pub fn validate_engine_identity(engine_identity: &str) -> Result<(), ImporterCatalogError> {
+    if engine_identity.is_empty()
+        || engine_identity.trim() != engine_identity
+        || engine_identity.chars().any(char::is_control)
+    {
+        return Err(ImporterCatalogError::NonCanonicalEngineIdentity);
+    }
+    Ok(())
 }
 
 fn validate_importer_metadata(metadata: &mut ImporterMetadata) -> Result<(), ImporterCatalogError> {
@@ -345,6 +477,11 @@ fn validate_importer_metadata(metadata: &mut ImporterMetadata) -> Result<(), Imp
     }
     if metadata.algorithm_version.is_empty() {
         return Err(ImporterCatalogError::EmptyAlgorithmIdentity { id });
+    }
+    if metadata.algorithm_version.trim() != metadata.algorithm_version
+        || metadata.algorithm_version.chars().any(char::is_control)
+    {
+        return Err(ImporterCatalogError::NonCanonicalAlgorithmIdentity { id });
     }
     if metadata.package.is_empty() {
         return Err(ImporterCatalogError::EmptyPackage { id });

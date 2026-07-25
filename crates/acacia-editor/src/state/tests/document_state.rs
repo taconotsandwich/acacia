@@ -213,7 +213,7 @@ fn set_assets_preserving_history_keeps_undo_history_for_background_import() {
 
     state.set_assets_preserving_history(vec![
         AssetEntry::new("asset-1", "hero.fbx", "Model", "assets/hero.fbx")
-            .with_import_fingerprint("reimported"),
+            .with_import_action_sha256("reimported"),
         AssetEntry::new("asset-2", "prop.fbx", "Model", "assets/prop.fbx"),
     ]);
 
@@ -223,7 +223,7 @@ fn set_assets_preserving_history_keeps_undo_history_for_background_import() {
         "background import must preserve undo history"
     );
     assert_eq!(snapshot.assets.len(), 2, "asset list is refreshed");
-    assert_eq!(snapshot.assets[0].import_fingerprint, "reimported");
+    assert_eq!(snapshot.assets[0].import_action_sha256, "reimported");
 
     // The preserved node edit still undoes correctly, independent of the
     // reimported asset list (a World command restores nodes only).
@@ -261,7 +261,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
         "Node",
         fragment_path,
     )
-    .with_import_fingerprint("first")]);
+    .with_import_action_sha256("first")]);
     attach_world_document(&mut state);
     let instance_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![instance_node(&instance_id, fragment_path, None)]);
@@ -301,7 +301,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
         "Node",
         fragment_path,
     )
-    .with_import_fingerprint("second")]);
+    .with_import_action_sha256("second")]);
 
     assert_eq!(gain(&state), 20.0);
     assert!(

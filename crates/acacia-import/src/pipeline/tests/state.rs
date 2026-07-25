@@ -1,7 +1,7 @@
 #[test]
 fn import_all_discovers_uppercase_extension_through_catalog() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("asset.TXT");
     fs::write(&source_path, b"some content").expect("write");
@@ -22,13 +22,19 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
 
 #[test]
 fn registry_construction_rejects_duplicate_extension_ownership() {
-    let mut importer_registry = crate::ImporterRegistry::new();
+    let mut importer_registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
     importer_registry
-        .register(crate::CopyImporter)
+        .register(
+            crate::CopyImporter,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
         .expect("register copy importer");
 
     assert_eq!(
-        importer_registry.register(ConflictingTextImporter),
+        importer_registry.register(
+            ConflictingTextImporter,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        ),
         Err(crate::ImporterCatalogError::DuplicateExtensionOwner {
             extension: "txt".to_string(),
             owner_id: "copy".to_string(),
@@ -40,7 +46,7 @@ fn registry_construction_rejects_duplicate_extension_ownership() {
 #[test]
 fn import_file_unknown_extension_returns_error() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("model.glb");
     fs::write(&source_path, b"glb data").expect("write");
@@ -64,7 +70,7 @@ fn import_file_unknown_extension_returns_error() {
 #[test]
 fn import_file_with_options_reports_importer_and_skips_unchanged() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("data.txt");
     fs::write(&source_path, b"stable").expect("write");
@@ -72,12 +78,7 @@ fn import_file_with_options_reports_importer_and_skips_unchanged() {
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let first = pipeline
-        .import_file_with_options(
-            &source_path,
-            ImportOptions {
-                force: false,
-            },
-        )
+        .import_file_with_options(&source_path, ImportOptions { force: false })
         .expect("first import");
     let second = pipeline
         .import_file_with_options(&source_path, ImportOptions::default())
@@ -96,7 +97,7 @@ fn import_file_with_options_reports_importer_and_skips_unchanged() {
 #[test]
 fn failed_import_restores_registry_manifest_and_cache_outputs() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("broken.fail");
     fs::write(&source_path, b"broken").expect("write");
@@ -120,7 +121,7 @@ fn failed_import_restores_registry_manifest_and_cache_outputs() {
 #[test]
 fn failed_reimport_keeps_last_published_object_unchanged() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("hero.shrink");
     fs::write(&source_path, "with-child").expect("write valid source");
 
@@ -177,32 +178,77 @@ fn load_save_state_round_trip() {
         .expect("registry lookup after load");
     assert_eq!(entry.path(), "assets/round_trip.txt");
 
+    let source_key = acacia_asset::AssetKey::project("round_trip.txt").unwrap();
     let manifest_entry = pipeline2
         .manifest()
-        .get("assets/round_trip.txt")
+        .get(&source_key)
         .expect("manifest record after load");
-    assert_eq!(manifest_entry.input_fingerprint.as_str().len(), 64);
+    assert_eq!(manifest_entry.action.sha256().as_str().len(), 64);
 
     assert!(
-        !pipeline2
-            .manifest()
-            .needs_reimport(
-                "assets/round_trip.txt",
-                "copy",
-                "v1",
-                &manifest_entry.input_fingerprint,
-            ),
-        "should not need reimport after loading persisted state"
+        pipeline2
+            .stale_assets()
+            .expect("evaluate loaded action")
+            .is_empty(),
+        "the persisted complete action should remain current after loading state"
     );
 
     fs::remove_dir_all(&project_dir).ok();
+}
+
+#[test]
+fn malformed_current_manifest_is_rejected() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    pipeline.load_state().expect("load fresh state");
+    pipeline.save_state().expect("commit target manifest");
+
+    let store = acacia_asset::ProjectImportStore::open(&project_root).expect("open store");
+    let generation = store.generation_sha256().expect("generation");
+    let manifest_path = store
+        .root()
+        .join("generations")
+        .join(generation.as_str())
+        .join("manifests")
+        .join(format!("{}.toml", pipeline.target().cache_key()));
+    fs::write(
+        manifest_path,
+        format!(
+            "schema = {}\nrecords = [",
+            acacia_asset::IMPORT_MANIFEST_SCHEMA
+        ),
+    )
+    .expect("corrupt manifest");
+
+    let mut reloaded = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    assert!(reloaded.load_state().is_err());
+
+    fs::remove_dir_all(project_root).ok();
+}
+
+#[test]
+fn stale_assets_returns_sources_with_changed_primary_inputs() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let source = asset_dir.join("item.txt");
+    fs::write(&source, b"initial").expect("write source");
+
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    pipeline.import_all().expect("initial import");
+    assert!(pipeline.stale_assets().expect("fresh actions").is_empty());
+
+    fs::write(&source, b"changed content").expect("change source");
+    assert_eq!(pipeline.stale_assets().expect("changed action").len(), 1);
+
+    fs::remove_dir_all(project_root).ok();
 }
 
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 #[test]
 fn acacia_material_imported() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     // Material files use the unified `.acaciadata` envelope with a
     // canonical `type = "..."` header.
@@ -217,11 +263,8 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     let source_path = asset_dir.join("red.acaciadata");
     fs::write(&source_path, mat_content).expect("write material");
 
-    let mut pipeline = pipeline_with_importer(
-        &asset_dir,
-        &cache_dir,
-        crate::AcaciaDataImporter::default(),
-    );
+    let mut pipeline =
+        pipeline_with_importer(&asset_dir, &cache_dir, crate::AcaciaDataImporter::default());
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1);

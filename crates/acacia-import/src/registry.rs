@@ -6,8 +6,10 @@ mod builtins;
 mod catalog_tests;
 
 use acacia_asset::{
-    normalize_importer_extension, AssetRegistry, AssetRegistryError, ImportTarget, Importer,
-    ImporterBinding, ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError, RegistryEntry,
+    normalize_importer_extension, validate_engine_identity, AssetRegistry, AssetRegistryError,
+    ImportActionIdentity, ImportAnalyzeRequest, ImportManifest, ImportTarget,
+    ImportValidateSettingsRequest, Importer, ImporterBinding, ImporterCatalog,
+    ImporterCatalogEntry, ImporterCatalogError, ImporterImplementation, RegistryEntry,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -25,22 +27,31 @@ pub enum ImporterResolutionError {
 }
 
 pub struct ImporterRegistry {
+    engine_identity: String,
     importers: Vec<Box<dyn Importer>>,
     catalog: ImporterCatalog,
     id_map: HashMap<String, usize>,
 }
 
 impl ImporterRegistry {
-    pub fn new() -> Self {
-        Self {
+    pub fn new(engine_identity: impl Into<String>) -> Result<Self, ImporterCatalogError> {
+        let engine_identity = engine_identity.into();
+        validate_engine_identity(&engine_identity)?;
+        Ok(Self {
+            engine_identity,
             importers: Vec::new(),
             catalog: ImporterCatalog::empty(),
             id_map: HashMap::new(),
-        }
+        })
     }
 
-    pub fn register(&mut self, importer: impl Importer) -> Result<(), ImporterCatalogError> {
-        let candidate = ImporterCatalogEntry::from_importer(&importer);
+    pub fn register(
+        &mut self,
+        importer: impl Importer,
+        implementation: ImporterImplementation,
+    ) -> Result<(), ImporterCatalogError> {
+        let candidate =
+            ImporterCatalogEntry::from_importer(&importer, implementation, &self.engine_identity)?;
         let id = candidate.metadata().id.clone();
         let mut entries = self.catalog.importers().to_vec();
         entries.push(candidate);
@@ -60,7 +71,7 @@ impl ImporterRegistry {
     }
 
     pub(super) fn register_builtin(&mut self, importer: impl Importer) {
-        self.register(importer)
+        self.register(importer, ImporterImplementation::BuiltIn)
             .expect("built-in importer metadata must form a valid, collision-free catalog");
     }
 
@@ -157,6 +168,35 @@ impl ImporterRegistry {
             .replace_registry_importer_settings(registry, id, settings)
     }
 
+    pub fn materialize_action(
+        &self,
+        importer_id: &str,
+        request: &ImportAnalyzeRequest,
+        manifest: &ImportManifest,
+    ) -> Result<ImportActionIdentity, AssetRegistryError> {
+        let entry = self
+            .catalog_entry_by_id(importer_id)
+            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+        if manifest.target() != request.target() {
+            return Err(AssetRegistryError::Import(format!(
+                "import action target `{}` does not match manifest target `{}`",
+                serde_json::to_string(request.target()).expect("import target must serialize"),
+                serde_json::to_string(manifest.target()).expect("import target must serialize")
+            )));
+        }
+        let validated = crate::pipeline::validate_action_request(request)?;
+        entry.settings_schema().validate(request.settings())?;
+        let importer = self
+            .resolve_by_id(importer_id)
+            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+        importer.validate_settings(&ImportValidateSettingsRequest {
+            settings: request.settings().clone(),
+        })?;
+        let analysis = importer.analyze(request)?;
+        analysis.validate_for(request)?;
+        crate::pipeline::materialize_import_action(request, &analysis, entry, manifest, validated)
+    }
+
     pub fn register_imported_source(
         &self,
         registry: &mut AssetRegistry,
@@ -186,6 +226,10 @@ impl ImporterRegistry {
         &self.catalog
     }
 
+    pub fn engine_identity(&self) -> &str {
+        &self.engine_identity
+    }
+
     /// Build an `ImportPipeline` from this registry, transferring all
     /// importers into the pipeline. Uses the default editor target.
     pub fn into_pipeline(
@@ -202,12 +246,6 @@ impl ImporterRegistry {
         target: ImportTarget,
     ) -> crate::pipeline::ImportPipeline {
         crate::pipeline::ImportPipeline::with_importer_registry(project_root, target, self)
-    }
-}
-
-impl Default for ImporterRegistry {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -265,9 +303,9 @@ mod tests {
 
     #[test]
     fn unknown_extension_is_rejected() {
-        let mut registry = ImporterRegistry::new();
+        let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
         registry
-            .register(CopyImporter)
+            .register(CopyImporter, ImporterImplementation::BuiltIn)
             .expect("register copy importer");
         assert_eq!(
             registry
@@ -283,12 +321,12 @@ mod tests {
     #[cfg(feature = "acacia-import-gltf")]
     #[test]
     fn registered_importer_returned_for_known_extension() {
-        let mut registry = ImporterRegistry::new();
+        let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
         registry
-            .register(CopyImporter)
+            .register(CopyImporter, ImporterImplementation::BuiltIn)
             .expect("register copy importer");
         registry
-            .register(GltfImporter::default())
+            .register(GltfImporter::default(), ImporterImplementation::BuiltIn)
             .expect("register glTF importer");
         let importer = registry.resolve(Path::new("model.glb")).unwrap();
         assert!(supports_extension(importer, "glb"));
@@ -304,12 +342,12 @@ mod tests {
     #[cfg(feature = "acacia-render")]
     #[test]
     fn case_insensitive_extension_lookup() {
-        let mut registry = ImporterRegistry::new();
+        let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
         registry
-            .register(CopyImporter)
+            .register(CopyImporter, ImporterImplementation::BuiltIn)
             .expect("register copy importer");
         registry
-            .register(ImageImporter::default())
+            .register(ImageImporter::default(), ImporterImplementation::BuiltIn)
             .expect("register image importer");
         let importer = registry.resolve(Path::new("photo.PNG")).unwrap();
         assert!(supports_extension(importer, "png"));
@@ -330,7 +368,7 @@ mod tests {
     ))]
     #[test]
     fn with_defaults_has_all_importers() {
-        let registry = ImporterRegistry::with_defaults();
+        let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
 
         let glb = registry.resolve(Path::new("a.glb")).unwrap();
         assert!(supports_extension(glb, "glb"));
@@ -374,7 +412,7 @@ mod tests {
         assert!(supports_extension(tmx, "tmx"));
         assert_eq!(
             tmx.metadata().algorithm_version,
-            crate::TILED_MAP_IMPORTER_FINGERPRINT,
+            crate::TILED_MAP_IMPORTER_ALGORITHM,
             "tmx should map to TiledMapImporter"
         );
 
@@ -390,7 +428,7 @@ mod tests {
         assert!(supports_extension(tmj, "tmj"));
         assert_eq!(
             tmj.metadata().algorithm_version,
-            crate::TILED_MAP_IMPORTER_FINGERPRINT,
+            crate::TILED_MAP_IMPORTER_ALGORITHM,
             "tmj should map to TiledMapImporter"
         );
 
@@ -416,12 +454,13 @@ mod tests {
     #[cfg(feature = "acacia-ui")]
     #[test]
     fn registry_with_packages_only_registers_enabled_package_importers() {
-        let registry = ImporterRegistry::with_package_filter(|p| {
+        let registry = ImporterRegistry::with_package_filter("acacia-test-engine", |p| {
             matches!(
                 p,
                 "acacia-core" | "acacia-input" | "acacia-render" | "acacia-ui"
             )
-        });
+        })
+        .unwrap();
 
         assert!(registry.has_importer_for_file(Path::new("ui/hud.html")));
         assert!(registry.has_importer_for_file(Path::new("copy.txt")));
@@ -447,9 +486,10 @@ mod tests {
     #[cfg(feature = "acacia-animation")]
     #[test]
     fn registry_with_animation_package_registers_acaciadata_importer() {
-        let registry = ImporterRegistry::with_package_filter(|p| {
+        let registry = ImporterRegistry::with_package_filter("acacia-test-engine", |p| {
             matches!(p, "acacia-core" | "acacia-animation")
-        });
+        })
+        .unwrap();
 
         assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
@@ -466,12 +506,13 @@ mod tests {
     #[cfg(feature = "acacia-terrain")]
     #[test]
     fn registry_with_terrain_package_registers_terrain_importer() {
-        let registry = ImporterRegistry::with_package_filter(|p| {
+        let registry = ImporterRegistry::with_package_filter("acacia-test-engine", |p| {
             matches!(
                 p,
                 "acacia-core" | "acacia-render" | "acacia-render3d" | "acacia-terrain"
             )
-        });
+        })
+        .unwrap();
         assert!(registry.has_importer_for_file(Path::new("world.terrain-tile")));
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
         assert!(!registry.has_importer_for_file(Path::new("model.glb")));
@@ -487,9 +528,10 @@ mod tests {
     ))]
     #[test]
     fn model_format_packages_register_independently() {
-        let render3d = ImporterRegistry::with_package_filter(|package| {
+        let render3d = ImporterRegistry::with_package_filter("acacia-test-engine", |package| {
             matches!(package, "acacia-core" | "acacia-render" | "acacia-render3d")
-        });
+        })
+        .unwrap();
         assert!(!render3d.has_importer_for_file(Path::new("model.gltf")));
         assert!(!render3d.has_importer_for_file(Path::new("model.fbx")));
         assert!(!render3d.has_importer_for_file(Path::new("model.obj")));
@@ -499,10 +541,11 @@ mod tests {
             ("acacia-import-fbx", "fbx"),
             ("acacia-import-obj", "obj"),
         ] {
-            let registry = ImporterRegistry::with_package_filter(|enabled| {
+            let registry = ImporterRegistry::with_package_filter("acacia-test-engine", |enabled| {
                 matches!(enabled, "acacia-core" | "acacia-render" | "acacia-render3d")
                     || enabled == package
-            });
+            })
+            .unwrap();
             assert!(registry.has_importer_for_file(Path::new(&format!("model.{extension}"))));
             for other in ["gltf", "fbx", "obj"] {
                 if other != extension {
@@ -523,7 +566,7 @@ mod tests {
         let source = asset_dir.join("data.txt");
         std::fs::write(&source, b"some text data").expect("write source");
 
-        let registry = ImporterRegistry::with_defaults();
+        let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
         let mut pipeline = registry.into_pipeline(&cache_dir);
         let result = pipeline.import_file(&source);
         assert!(result.is_ok(), "pipeline from registry should import txt");
@@ -533,7 +576,7 @@ mod tests {
 
     #[test]
     fn file_with_no_extension_is_rejected() {
-        let registry = ImporterRegistry::with_defaults();
+        let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
         let path = PathBuf::from("Makefile");
         assert_eq!(
             registry

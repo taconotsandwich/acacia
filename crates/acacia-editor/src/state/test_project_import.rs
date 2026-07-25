@@ -45,40 +45,80 @@ pub(super) fn publish_node_artifact(
 ) -> (AssetId, PathBuf) {
     let target = acacia_asset::ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project_dir).unwrap();
-    let mut importers = ImporterRegistry::new();
-    importers.register(NodeArtifactImporter).unwrap();
+    let mut importers = ImporterRegistry::new("test-engine").expect("construct importer registry");
+    importers
+        .register(
+            NodeArtifactImporter,
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
+        .unwrap();
     let primary_id = importers
         .register_imported_source(write.registry_mut(), source_path, "Node")
         .unwrap();
-    let asset_id = match subasset {
-        Some(fragment) => write
-            .registry_mut()
-            .register_generated_subasset(primary_id, fragment, "Node")
-            .unwrap(),
-        None => primary_id,
-    };
+    let asset_id = subasset
+        .map(|fragment| {
+            write
+                .registry_mut()
+                .register_generated_subasset(primary_id, fragment, "Node")
+                .unwrap()
+        })
+        .unwrap_or(primary_id);
     let savepoint = write.begin_savepoint().unwrap();
-    let staged = savepoint.output_dir().join(format!("{asset_id}.node"));
-    std::fs::write(&staged, contents).unwrap();
-    let prepared = savepoint.prepare(&[staged]).unwrap();
-    let prepared_output = prepared.outputs().next().unwrap();
-    let object_sha256 = prepared_output.object_sha256().clone();
+    let primary_staged = savepoint.output_dir().join(format!("{primary_id}.node"));
+    std::fs::write(&primary_staged, contents).unwrap();
+    let mut staged_paths = vec![primary_staged];
+    if asset_id != primary_id {
+        let subasset_staged = savepoint.output_dir().join(format!("{asset_id}.node"));
+        std::fs::write(&subasset_staged, contents).unwrap();
+        staged_paths.push(subasset_staged);
+    }
+    let prepared = savepoint.prepare(&staged_paths).unwrap();
+    let object_sha256 = prepared
+        .outputs()
+        .map(|output| output.object_sha256().clone())
+        .collect::<Vec<_>>();
+    let mut outputs = vec![ManifestOutput {
+        asset_id: primary_id,
+        subasset: None,
+        type_name: "Node".to_string(),
+        object_sha256: object_sha256[0].clone(),
+        dependencies: Vec::new(),
+    }];
+    if let Some(fragment) = subasset {
+        outputs.push(ManifestOutput {
+            asset_id,
+            subasset: Some(fragment.to_string()),
+            type_name: "Node".to_string(),
+            object_sha256: object_sha256[1].clone(),
+            dependencies: Vec::new(),
+        });
+    }
     write
         .manifest_mut(&target)
         .upsert(ImportRecord {
-            source_path: source_path.to_string(),
-            importer_id: "test-node-artifact".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: acacia_asset::hash_bytes(b"test-fingerprint"),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![ManifestOutput {
-                asset_id,
-                subasset: subasset.map(str::to_string),
-                type_name: "Node".to_string(),
-                object_sha256,
-                dependencies: Vec::new(),
-            }],
+            action: acacia_asset::ImportActionIdentity::new(
+                acacia_asset::ImportPrimaryInput::new(
+                    primary_id,
+                    acacia_asset::AssetKey::project(source_path).unwrap(),
+                    acacia_asset::hash_bytes(contents),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                acacia_asset::ImporterSettings::empty(),
+                target.clone(),
+                acacia_asset::ImporterActionIdentity::new(
+                    "test-node-artifact",
+                    "1",
+                    "1",
+                    "acacia-core",
+                    "test-engine",
+                    acacia_asset::ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+            outputs,
         })
         .unwrap();
     write.publish_savepoint(prepared).unwrap();

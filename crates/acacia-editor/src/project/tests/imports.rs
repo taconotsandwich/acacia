@@ -29,7 +29,8 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "v1").unwrap();
     let mut registry = AssetRegistry::new();
-    let importers = ImporterRegistry::with_defaults();
+    let importers =
+        ImporterRegistry::with_defaults("acacia-test-engine").expect("construct importer registry");
     let primary_id = importers
         .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
         .unwrap();
@@ -42,12 +43,13 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
         &project_dir,
         &target,
         ImportRecord {
-            source_path: "assets/custom/multi.txt".to_string(),
-            importer_id: "copy".to_string(),
-            algorithm_version: "v1".to_string(),
-            input_fingerprint: acacia_asset::hash_bytes(b"stale-fingerprint"),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
+            action: test_import_action(
+                primary_id,
+                "assets/custom/multi.txt",
+                acacia_asset::hash_bytes(b"stale-action"),
+                target.clone(),
+                Vec::new(),
+            ),
             outputs: [
                 (primary_id, None, "TextAsset"),
                 (subasset_id, Some("child".to_string()), "SubAsset"),
@@ -256,7 +258,8 @@ fn move_project_asset_updates_same_source_subassets() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
     let mut registry = AssetRegistry::new();
-    let importers = ImporterRegistry::with_defaults();
+    let importers =
+        ImporterRegistry::with_defaults("acacia-test-engine").expect("construct importer registry");
     let primary_id = importers
         .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
         .unwrap();

@@ -21,7 +21,7 @@ pub extern "C" fn get_value() -> i32 {
     1
 }
 
-const FIXTURE_CATALOG_ENTRY: &[u8] = br#"{
+const FIXTURE_DECLARATION: &[u8] = br#"{
     "metadata":{
         "id":"fixture-native",
         "algorithm_version":"1",
@@ -33,7 +33,7 @@ const FIXTURE_CATALOG_ENTRY: &[u8] = br#"{
 }"#;
 
 static IMPORTERS: [NativeImporterDeclaration; 1] = [NativeImporterDeclaration {
-    catalog_entry: NativeBytes::from_static(FIXTURE_CATALOG_ENTRY),
+    declaration: NativeBytes::from_static(FIXTURE_DECLARATION),
     invoke: Some(invoke_fixture),
 }];
 
@@ -60,21 +60,15 @@ impl Importer for FixtureImporter {
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(
             ImportAnalysis::new(format!("fixture:{}", request.source_path()))?
-                .with_fingerprint_inputs(vec![PathBuf::from(format!(
+                .with_source_inputs(vec![PathBuf::from(format!(
                     "{}.dependency",
                     request.source_path()
                 ))])?
-                .with_resolved_asset_references(
-                    request,
-                    ["project://assets/dependency.fixture"],
-                )?,
+                .with_resolved_asset_references(request, ["project://assets/dependency.fixture"])?,
         )
     }
 
-    fn execute(
-        &self,
-        request: &ImportExecuteRequest,
-    ) -> Result<ImportResult, AssetRegistryError> {
+    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let output_path = request.output_path(request.asset_id());
         let source = std::fs::read(request.source_path())?;
         std::fs::write(&output_path, source)?;
@@ -82,7 +76,11 @@ impl Importer for FixtureImporter {
             request.asset_id(),
             "FixtureNativeAsset",
             output_path,
-            request.dependencies().to_vec(),
+            request
+                .asset_dependencies()
+                .iter()
+                .map(|dependency| dependency.asset_id())
+                .collect(),
         ))
     }
 }

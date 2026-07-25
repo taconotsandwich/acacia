@@ -1,4 +1,4 @@
-use acacia_asset::ImportTarget;
+use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation};
 use acacia_import::{
     project_importer_registry, ArtifactChangeKind, HostPluginRole, ImporterRegistry,
 };
@@ -7,13 +7,14 @@ use acacia_project::manifest::ProjectManifest;
 #[test]
 fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
     let project = tempfile::tempdir().unwrap();
-    let asset_dir = project.path().join("assets");
+    let project_root = project.path().canonicalize().unwrap();
+    let asset_dir = project_root.join("assets");
     std::fs::create_dir_all(&asset_dir).unwrap();
 
     let source = asset_dir.join("sample.nwf");
-    let fingerprint_input = asset_dir.join("sample.nwf.fingerprint");
+    let additional_input = asset_dir.join("sample.nwf.meta");
     std::fs::write(&source, b"source-bytes").unwrap();
-    std::fs::write(&fingerprint_input, b"fingerprint-bytes").unwrap();
+    std::fs::write(&additional_input, b"metadata-bytes").unwrap();
 
     let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -27,11 +28,11 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
     let target = ImportTarget::default();
 
     let registry =
-        project_importer_registry(project.path(), &manifest, HostPluginRole::Client, |_| false)
+        project_importer_registry(&project_root, &manifest, HostPluginRole::Client, |_| false)
             .unwrap();
     assert_native_workflow_is_the_extension_owner(&registry, &source);
 
-    let mut pipeline = registry.into_pipeline_with_target(project.path(), target.clone());
+    let mut pipeline = registry.into_pipeline_with_target(&project_root, target.clone());
     let first = pipeline.import_file(&source).unwrap();
     assert!(first.executed);
     assert_eq!(first.importer_id, "test.native-workflow");
@@ -42,19 +43,32 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
         b"source-bytes"
     );
 
-    let record = pipeline.manifest().get("assets/sample.nwf").unwrap();
-    assert_eq!(record.importer_id, "test.native-workflow");
-    assert_eq!(record.algorithm_version, "1");
-    assert_eq!(record.fingerprint_inputs.len(), 2);
-    assert_eq!(record.fingerprint_inputs[0].path, source.to_string_lossy());
+    let source_key = AssetKey::project("sample.nwf").unwrap();
+    let record = pipeline.manifest().get(&source_key).unwrap();
     assert_eq!(
-        record.fingerprint_inputs[1].path,
-        fingerprint_input.to_string_lossy()
+        record.action.importer().importer_id(),
+        "test.native-workflow"
+    );
+    assert_eq!(record.action.importer().algorithm_version(), "1");
+    assert_eq!(
+        record.action.importer().package_identity(),
+        "native-importer-workflow"
+    );
+    assert_eq!(record.action.importer().engine_identity(), "0.1.0");
+    assert!(matches!(
+        record.action.importer().implementation(),
+        ImporterImplementation::Native { .. }
+    ));
+    assert_eq!(record.action.source_inputs().len(), 1);
+    assert_eq!(
+        record.action.source_inputs()[0].source_key(),
+        &AssetKey::project("sample.nwf.meta").unwrap()
     );
     assert!(record
-        .fingerprint_inputs
+        .action
+        .source_inputs()
         .iter()
-        .all(|input| input.content_hash.is_some()));
+        .all(|input| input.content_sha256().is_some()));
 
     let second = pipeline.import_file(&source).unwrap();
     assert!(second.is_skipped());
