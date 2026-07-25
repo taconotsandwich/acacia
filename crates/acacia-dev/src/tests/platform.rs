@@ -39,7 +39,7 @@ fn mac_ui_native_editor_smoke() {
     if let Some(message) = macos_gui_session_unavailable() {
         panic!("{message}");
     }
-    for program in ["open", "osascript", "screencapture"] {
+    for program in ["osascript", "screencapture"] {
         assert!(
             program_exists(program),
             "missing macOS UI validation helper on PATH: {program}"

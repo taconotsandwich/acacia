@@ -130,18 +130,31 @@ fn launch_macos_editor_app(
     let home = std::env::temp_dir().join(format!("acacia-ui-home-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).expect("create isolated mac UI smoke HOME");
-    let child = Command::new("open")
+    // The launcher is the bundle's front door and the only thing that spawns the
+    // editor shell (with ACACIA_EDITOR_PROJECT); this harness targets the editor's
+    // native window, so it mirrors that spawn against the staged bundle's sibling
+    // acacia-editor-shell symlink -- which also keeps current_exe-relative lookups
+    // (bundled dotnet, editor package) resolving inside the .app.
+    let editor_shell = app_dir.join("Contents/MacOS/acacia-editor-shell");
+    let mut command = Command::new(&editor_shell);
+    command
         .current_dir(root)
-        .arg("-n")
-        .arg("-W")
-        .arg(app_dir)
         .env("HOME", &home)
         .env("ACACIA_EDITOR_PROJECT", project)
         .env("ACACIA_EDITOR_SHELL_SERVE", socket)
         .stdout(Stdio::from(log))
-        .stderr(Stdio::from(stderr))
-        .spawn()
-        .expect("launch bundled macOS editor app");
+        .stderr(Stdio::from(stderr));
+    if std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").is_none() {
+        let dotnet_dir = app_dir.join("Contents/lib/dotnet");
+        if dotnet_dir.join("Acacia.Editor.dll").is_file()
+            && dotnet_dir
+                .join("Acacia.Editor.runtimeconfig.json")
+                .is_file()
+        {
+            command.env("ACACIA_EDITOR_DOTNET_DIR", dotnet_dir);
+        }
+    }
+    let child = command.spawn().expect("launch bundled macOS editor shell");
     MacAppGuard {
         child: Some(child),
         log_path,
