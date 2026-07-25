@@ -8,10 +8,6 @@ include!("tests/prewarm.rs");
 include!("tests/tiers.rs");
 include!("tests/coverage.rs");
 include!("tests/platform.rs");
-#[path = "tests/mac_input.rs"]
-mod mac_input;
-
-use mac_input::*;
 
 #[derive(Debug)]
 struct MacProcessInfo {
@@ -20,19 +16,8 @@ struct MacProcessInfo {
 
 #[derive(Debug)]
 struct MacWindowInfo {
-    x: f64,
-    y: f64,
     width: f64,
     height: f64,
-}
-
-impl MacWindowInfo {
-    fn game_view_stage_point(&self) -> (f64, f64) {
-        (
-            self.x + self.width * 0.49,
-            self.y + (self.height * 0.32).clamp(180.0, self.height - 160.0),
-        )
-    }
 }
 
 struct MacAppGuard {
@@ -84,33 +69,64 @@ impl Drop for MacAppGuard {
     }
 }
 
-#[derive(Default)]
-struct MacInputGuard {
-    mouse_down: Option<(f64, f64)>,
-    key_down: Option<u16>,
-}
-
-impl MacInputGuard {
-    fn release_all(&mut self) {
-        if let Some(key_code) = self.key_down.take() {
-            macos_key_up(key_code);
-        }
-        if let Some((x, y)) = self.mouse_down.take() {
-            macos_mouse_up(x, y);
-        }
-    }
-}
-
-impl Drop for MacInputGuard {
-    fn drop(&mut self) {
-        self.release_all();
-    }
-}
-
-const MAC_KEY_W: u16 = 13;
-const MAC_KEY_Q: u16 = 12;
-const MAC_KEY_ESCAPE: u16 = 53;
-const MAC_MOD_COMMAND: u32 = 1 << 20;
+// Shared System Events handlers for the native panels this harness drives. The
+// panel's buttons sit a couple of levels below the window (an NSOpenPanel keeps
+// them under its split group), and `entire contents` of a file panel enumerates
+// the whole file browser -- minutes, not seconds -- so the search is a bounded
+// breadth-first walk instead. Handlers take the pid so the text stays constant
+// across the scripts that reuse it.
+const MAC_DIALOG_SCRIPT_HELPERS: &str = r#"
+on dialogTargets(pidValue)
+    set targets to {}
+    tell application "System Events"
+        tell (first process whose unix id is pidValue)
+            repeat with windowRef in windows
+                repeat with sheetRef in sheets of windowRef
+                    set end of targets to sheetRef
+                end repeat
+                set subroleText to ""
+                try
+                    set subroleText to subrole of windowRef as text
+                end try
+                if subroleText is not "AXStandardWindow" then set end of targets to windowRef
+            end repeat
+        end tell
+    end tell
+    return targets
+end dialogTargets
+on collectButtons(container, maxDepth)
+    set found to {}
+    set frontier to {container}
+    set level to 0
+    repeat while level < maxDepth
+        set nextLevel to {}
+        repeat with parentRef in frontier
+            set kids to {}
+            try
+                tell application "System Events" to set kids to UI elements of parentRef
+            end try
+            repeat with kidRef in kids
+                set roleText to ""
+                try
+                    tell application "System Events" to set roleText to role of kidRef as text
+                end try
+                if roleText is "AXButton" then set end of found to kidRef
+                set end of nextLevel to kidRef
+            end repeat
+        end repeat
+        set frontier to nextLevel
+        set level to level + 1
+    end repeat
+    return found
+end collectButtons
+on buttonName(buttonRef)
+    set nameText to ""
+    try
+        tell application "System Events" to set nameText to name of buttonRef as text
+    end try
+    return nameText
+end buttonName
+"#;
 
 fn build_macos_editor_app(root: &Path) {
     let status = Command::new("just")
@@ -308,62 +324,79 @@ tell application "System Events"
 tell {process}
     if (count of windows) = 0 then error "no windows"
     tell window 1
-        set p to position
         set s to size
-        set t to name
-        return (item 1 of p as text) & "," & (item 2 of p as text) & "," & (item 1 of s as text) & "," & (item 2 of s as text) & "," & t
+        return (item 1 of s as text) & "," & (item 2 of s as text)
     end tell
 end tell
 end tell
 "#
     );
     let output = osascript(&script)?;
-    let parts = output.trim().splitn(5, ',').collect::<Vec<_>>();
-    if parts.len() != 5 {
-        return Err(format!("unexpected window info: {output}"));
-    }
+    let (width, height) = output
+        .trim()
+        .split_once(',')
+        .ok_or_else(|| format!("unexpected window info: {output}"))?;
     Ok(MacWindowInfo {
-        x: parts[0]
-            .parse::<f64>()
-            .map_err(|err| format!("parse window x: {err}"))?,
-        y: parts[1]
-            .parse::<f64>()
-            .map_err(|err| format!("parse window y: {err}"))?,
-        width: parts[2]
+        width: width
+            .trim()
             .parse::<f64>()
             .map_err(|err| format!("parse window width: {err}"))?,
-        height: parts[3]
+        height: height
+            .trim()
             .parse::<f64>()
             .map_err(|err| format!("parse window height: {err}"))?,
     })
 }
 
-fn activate_macos_process(process: &MacProcessInfo) {
-    let process = applescript_process_selector(process);
+fn macos_frontmost_process_name() -> Option<String> {
+    let script = r#"
+tell application "System Events"
+return name of (first application process whose frontmost is true)
+end tell
+"#;
+    osascript(script)
+        .ok()
+        .filter(|name| !name.is_empty() && !name.contains('"') && !name.contains('\\'))
+}
+
+// The one moment the editor takes the front is its own launch: AppKit activates a
+// freshly launched app, and nothing in this harness asks for focus afterwards.
+// Hand the front back to whatever the user was in -- but only while the editor is
+// still the one holding it, so a user who has since moved on keeps their choice.
+fn restore_macos_front(process: &MacProcessInfo, previous: &str) {
+    let pid = process.pid;
     let script = format!(
         r#"
 tell application "System Events"
-tell {process}
-    set frontmost to true
-    if (count of windows) > 0 then perform action "AXRaise" of window 1
-end tell
+set frontProcess to first application process whose frontmost is true
+if (unix id of frontProcess) is {pid} then set frontmost of (first application process whose name is "{previous}") to true
 end tell
 "#
     );
-    osascript(&script).expect("activate macOS editor process");
-    std::thread::sleep(Duration::from_millis(250));
+    let _ = osascript(&script);
 }
 
+// Menu bar item 1 is the Apple menu, so item 2 is always the application menu and
+// its Quit item is the app's own graceful shutdown path -- the same one Command-Q
+// reaches, minus the synthesized keystroke.
 fn request_macos_editor_quit(process: &MacProcessInfo) {
     let process = applescript_process_selector(process);
     let script = format!(
         r#"
 tell application "System Events"
 tell {process}
-    set frontmost to true
+    click menu bar item 2 of menu bar 1
+    tell menu 1 of menu bar item 2 of menu bar 1
+        repeat with itemRef in menu items
+            if (name of itemRef as text) begins with "Quit" then
+                click itemRef
+                return "clicked"
+            end if
+        end repeat
+    end tell
 end tell
-keystroke "q" using command down
 end tell
+error "Quit menu item not found"
 "#
     );
     let _ = osascript(&script);
@@ -431,7 +464,6 @@ end tell
 }
 
 fn open_and_cancel_macos_file_dialog(process: &MacProcessInfo) {
-    activate_macos_process(process);
     let before = macos_dialog_counts(process);
     let process_selector = applescript_process_selector(process);
     let script = format!(
@@ -454,8 +486,61 @@ error "Open World menu item not found"
     );
     osascript(&script).expect("open native macOS file dialog from menu");
     wait_for_macos_dialog_change(process, before, Duration::from_secs(10));
-    macos_key_chord(&[], MAC_KEY_ESCAPE);
-    wait_for_macos_dialog_settled(process, before, Duration::from_secs(10));
+
+    let mut report = String::new();
+    for _ in 0..3 {
+        report = press_macos_dialog_cancel(process)
+            .unwrap_or_else(|err| format!("cancel attempt failed: {err}"));
+        if macos_dialog_settled(process, before, Duration::from_secs(4)) {
+            return;
+        }
+    }
+    panic!("native file dialog did not dismiss for process {process:?}\n{report}");
+}
+
+// Press the panel's own Cancel button, reporting the windows, sheets and buttons
+// it walked on the way. The report is the panic text when a panel refuses to
+// dismiss, which is the only time anyone reads it.
+fn press_macos_dialog_cancel(process: &MacProcessInfo) -> Result<String, String> {
+    let pid = process.pid;
+    let script = format!(
+        r#"{MAC_DIALOG_SCRIPT_HELPERS}
+set outputRows to {{}}
+set pressed to "none"
+tell application "System Events"
+    tell (first process whose unix id is {pid})
+        repeat with idx from 1 to (count of windows)
+            set windowRef to window idx
+            set nameText to ""
+            try
+                set nameText to name of windowRef as text
+            end try
+            set subroleText to ""
+            try
+                set subroleText to subrole of windowRef as text
+            end try
+            set end of outputRows to "window " & (idx as text) & " name=" & nameText & " subrole=" & subroleText & " sheets=" & ((count of sheets of windowRef) as text)
+        end repeat
+    end tell
+end tell
+repeat with targetRef in my dialogTargets({pid})
+    set buttonNames to {{}}
+    repeat with buttonRef in my collectButtons(targetRef, 3)
+        set nameText to my buttonName(buttonRef)
+        set end of buttonNames to nameText
+        if nameText is "Cancel" and pressed is "none" then
+            tell application "System Events" to perform action "AXPress" of buttonRef
+            set pressed to "Cancel"
+        end if
+    end repeat
+    set AppleScript's text item delimiters to ", "
+    set end of outputRows to "dialog buttons: " & (buttonNames as text)
+end repeat
+set AppleScript's text item delimiters to linefeed
+return "pressed=" & pressed & linefeed & (outputRows as text)
+"#
+    );
+    osascript(&script)
 }
 
 fn macos_dialog_counts(process: &MacProcessInfo) -> (u64, u64) {
@@ -490,34 +575,21 @@ fn wait_for_macos_dialog_change(process: &MacProcessInfo, before: (u64, u64), ti
     panic!("native file dialog did not appear for process {process:?}");
 }
 
-fn wait_for_macos_dialog_settled(process: &MacProcessInfo, before: (u64, u64), timeout: Duration) {
+fn macos_dialog_settled(process: &MacProcessInfo, before: (u64, u64), timeout: Duration) -> bool {
     let started = Instant::now();
     while started.elapsed() < timeout {
         let now = macos_dialog_counts(process);
         if now.0 <= before.0 && now.1 <= before.1 {
-            return;
+            return true;
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    panic!("native file dialog did not dismiss for process {process:?}");
+    false
 }
 
 fn parse_count_pair(value: &str) -> Option<(u64, u64)> {
     let (first, second) = value.split_once(',')?;
     Some((first.trim().parse().ok()?, second.trim().parse().ok()?))
-}
-
-fn assert_json_array_contains(value: &serde_json::Value, expected: &str, message: &str) {
-    let contains = value
-        .as_array()
-        .map(|items| items.iter().any(|item| item.as_str() == Some(expected)))
-        .unwrap_or(false);
-    assert!(contains, "{message}: {value}");
-}
-
-fn json_number_pair(value: &serde_json::Value) -> Option<(f64, f64)> {
-    let values = value.as_array()?;
-    Some((values.first()?.as_f64()?, values.get(1)?.as_f64()?))
 }
 
 fn applescript_process_selector(process: &MacProcessInfo) -> String {

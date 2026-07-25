@@ -33,8 +33,12 @@ fn mac_ui_preflight() {
     }
 }
 
+// The native surface only: signed-bundle launch, window, menu bar, file dialog,
+// control socket, accessibility, and quit. Everything here is driven through
+// System Events against the spawned pid, so the smoke shares the machine with
+// whoever is using it -- no synthesized input, no activation.
 #[test]
-#[ignore = "requires a logged-in macOS GUI session with Accessibility/Input Monitoring permission"]
+#[ignore = "requires a logged-in macOS GUI session with Accessibility permission"]
 fn mac_ui_native_editor_smoke() {
     if let Some(message) = macos_gui_session_unavailable() {
         panic!("{message}");
@@ -66,12 +70,15 @@ fn mac_ui_native_editor_smoke() {
     build_macos_editor_app(&root);
     let app_dir = root.join("target/dev-app/acacia.app");
     assert!(app_dir.is_dir(), "missing app bundle {}", app_dir.display());
+    let previous_front = macos_frontmost_process_name();
     let mut app = launch_macos_editor_app(&root, &app_dir, &project, &socket, &artifact_dir);
 
     wait_for_live_editor(&socket, Duration::from_secs(45));
     let process = app.process_info();
     let window = wait_for_macos_editor_window(&process, Duration::from_secs(45));
-    activate_macos_process(&process);
+    if let Some(previous) = previous_front.as_deref() {
+        restore_macos_front(&process, previous);
+    }
     assert!(
         window.width >= 640.0 && window.height >= 480.0,
         "native window is too small: {window:?}"
@@ -167,49 +174,24 @@ fn mac_ui_native_editor_smoke() {
     assert_eq!(play["playing"].as_bool(), Some(true), "play state: {play}");
     assert_eq!(play["active"].as_bool(), Some(true), "play state: {play}");
 
-    activate_macos_process(&process);
-    let point = window.game_view_stage_point();
-    let mut input_guard = MacInputGuard::default();
-    macos_mouse_move(point.0, point.1);
-    macos_mouse_down(point.0, point.1);
-    input_guard.mouse_down = Some(point);
-    std::thread::sleep(Duration::from_millis(250));
-
-    let pointer_state = live_value(
+    // The play session is live in the bundled app: the input chain it feeds is
+    // covered headlessly, so this only confirms the backend came up under the
+    // real bundle rather than asserting any held input.
+    let play_state = live_value(
         &socket,
         serde_json::json!({ "api": "Acacia.Editor.GameView.InputState", "arguments": {} }),
     );
     assert_eq!(
-        pointer_state["active"].as_bool(),
+        play_state["playing"].as_bool(),
         Some(true),
-        "input state: {pointer_state}"
+        "input state: {play_state}"
     );
-    assert_json_array_contains(
-        &pointer_state["mouseHeld"],
-        "Mouse/LeftButton",
-        "native mouse down did not reach Game View input",
-    );
-    let mouse_position = json_number_pair(&pointer_state["mousePosition"])
-        .unwrap_or_else(|| panic!("invalid mouse position: {pointer_state}"));
-    assert!(
-        mouse_position.0 > 0.0 && mouse_position.1 > 0.0,
-        "native pointer produced invalid runtime position: {pointer_state}"
+    assert_eq!(
+        play_state["active"].as_bool(),
+        Some(true),
+        "input state: {play_state}"
     );
 
-    macos_key_down(MAC_KEY_W);
-    input_guard.key_down = Some(MAC_KEY_W);
-    std::thread::sleep(Duration::from_millis(250));
-    let key_state = live_value(
-        &socket,
-        serde_json::json!({ "api": "Acacia.Editor.GameView.InputState", "arguments": {} }),
-    );
-    assert_json_array_contains(
-        &key_state["keyboardHeld"],
-        "Keyboard/W",
-        "native key down did not reach Game View input",
-    );
-
-    input_guard.release_all();
     let _ = live_value(
         &socket,
         serde_json::json!({
@@ -218,11 +200,10 @@ fn mac_ui_native_editor_smoke() {
         }),
     );
 
-    activate_macos_process(&process);
-    macos_key_chord(&[MAC_MOD_COMMAND], MAC_KEY_Q);
+    request_macos_editor_quit(&process);
     assert!(
         app.wait_for_exit(Duration::from_secs(10)),
-        "native Command-Q did not terminate the editor; log: {}",
+        "native Quit did not terminate the editor; log: {}",
         app.log_path.display()
     );
 }
