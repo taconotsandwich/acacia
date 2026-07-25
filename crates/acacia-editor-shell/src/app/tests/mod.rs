@@ -184,6 +184,7 @@ mod dock_tooltips;
 mod floating_drag;
 mod floating_wiring;
 mod focus_and_scroll;
+mod game_view_input_mapping;
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph_canvas;
 #[cfg(feature = "editor-package-acacia-graph")]
