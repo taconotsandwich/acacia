@@ -21,6 +21,8 @@ mod plan;
 mod platform;
 #[path = "dev_bundle/process.rs"]
 mod process;
+#[path = "dev_bundle/sign.rs"]
+mod sign;
 #[path = "dev_bundle/stage.rs"]
 mod stage;
 
@@ -38,6 +40,7 @@ pub use plan::BuildSelectorSource;
 pub use platform::host_target_platform;
 use platform::HostPlatform;
 use process::{require_tool_in_path, run_status};
+use sign::sign_dev_binaries;
 use stage::{
     stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle, AcaciaBundleStage,
 };
@@ -238,6 +241,19 @@ fn build_bundle_with_options(
         match target {
             DesktopTargetPlatform::MacOs => {
                 stage_macos_acacia_bundle(&app_dir, stage)?;
+                // TCC keys an app's grant on (CFBundleIdentifier, designated
+                // requirement). `dev.acacia` matches the launcher bundle's
+                // CFBundleIdentifier in stage.rs's Info.plist, so re-signing the
+                // real binaries the `.app` symlinks to with these stable
+                // identifiers keeps grants across rebuilds.
+                sign_dev_binaries(
+                    &root,
+                    &[
+                        (launcher_bin.as_path(), "dev.acacia"),
+                        (editor_bin.as_path(), "dev.acacia.editor-shell"),
+                        (cli_bin.as_path(), "dev.acacia.cli"),
+                    ],
+                )?;
                 StagedBundle::MacosApp(app_dir)
             }
             target if target.is_linux() => {
@@ -250,6 +266,11 @@ fn build_bundle_with_options(
     } else {
         let bundle_dir = target_bundle_dir(&root, target);
         stage_cli_bundle(&root, &bundle_dir, &cli_bin, dotnet_config, &plan.artifacts)?;
+        if target == DesktopTargetPlatform::MacOs {
+            // Same stable-identity signing for the headless macOS CLI bundle so
+            // its TCC grants survive rebuilds.
+            sign_dev_binaries(&root, &[(cli_bin.as_path(), "dev.acacia.cli")])?;
+        }
         StagedBundle::Tree(bundle_dir)
     };
     let package_path = if options.package {
