@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ProjectImportStore,
@@ -24,6 +25,8 @@ mod operations;
 mod paths;
 #[path = "pipeline/planning.rs"]
 mod planning;
+#[path = "pipeline/scheduler.rs"]
+mod scheduler;
 #[path = "pipeline/stale.rs"]
 mod stale;
 #[path = "pipeline/state.rs"]
@@ -33,7 +36,7 @@ pub(crate) use action::{materialize_import_action, validate_action_request};
 pub struct ImportPipeline {
     registry: AssetRegistry,
     manifest: ImportManifest,
-    importer_registry: ImporterRegistry,
+    importer_registry: Arc<ImporterRegistry>,
     project_root: PathBuf,
     asset_dir: PathBuf,
     target: ImportTarget,
@@ -98,7 +101,7 @@ impl ImportPipeline {
         Self {
             registry: AssetRegistry::new(),
             manifest: ImportManifest::new(target.clone()),
-            importer_registry,
+            importer_registry: Arc::new(importer_registry),
             asset_dir: project_root.join("assets"),
             project_root,
             target,

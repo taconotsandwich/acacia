@@ -2,6 +2,18 @@ fn fixture_worker_registry(
     target: acacia_asset::ImportTarget,
     fixture_packages: impl IntoIterator<Item = &'static str>,
 ) -> crate::ImporterRegistry {
+    fixture_worker_registry_with_config(
+        target,
+        fixture_packages,
+        crate::worker::WorkerPoolConfig::default(),
+    )
+}
+
+fn fixture_worker_registry_with_config(
+    target: acacia_asset::ImportTarget,
+    fixture_packages: impl IntoIterator<Item = &'static str>,
+    config: crate::worker::WorkerPoolConfig,
+) -> crate::ImporterRegistry {
     let executable = PathBuf::from(
         std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
             .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
@@ -31,7 +43,7 @@ fn fixture_worker_registry(
         Vec::new(),
     )
     .expect("fixture worker initialization must be valid");
-    crate::ImporterRegistry::start_worker(&executable, &initialization)
+    crate::ImporterRegistry::start_worker_with_config(&executable, &initialization, config)
         .expect("fixture worker must start")
 }
 
@@ -49,6 +61,24 @@ fn pipeline_with_packages(
         "test pipeline must use the project asset root"
     );
     fixture_worker_registry(target, fixture_packages).into_pipeline(project_root)
+}
+
+fn pipeline_with_packages_and_config(
+    asset_dir: impl Into<PathBuf>,
+    project_root: impl Into<PathBuf>,
+    target: acacia_asset::ImportTarget,
+    fixture_packages: impl IntoIterator<Item = &'static str>,
+    config: crate::worker::WorkerPoolConfig,
+) -> ImportPipeline {
+    let asset_dir = asset_dir.into();
+    let project_root = project_root.into();
+    assert_eq!(
+        asset_dir,
+        project_root.join("assets"),
+        "test pipeline must use the project asset root"
+    );
+    fixture_worker_registry_with_config(target, fixture_packages, config)
+        .into_pipeline(project_root)
 }
 
 fn pipeline_with_importer(

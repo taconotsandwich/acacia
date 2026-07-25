@@ -6,3 +6,4 @@ include!("tests/evaluation.rs");
 include!("tests/actions.rs");
 include!("tests/state.rs");
 include!("tests/settings.rs");
+include!("tests/scheduling.rs");

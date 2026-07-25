@@ -37,6 +37,11 @@ pub(super) struct ImportBatchPlan {
 }
 
 impl ImportBatchPlan {
+    pub(super) fn into_schedule_parts(self) -> (Vec<Option<PlannedImport>>, DependencyGraph) {
+        (self.actions, self.graph)
+    }
+
+    #[cfg(test)]
     pub(super) fn into_dependency_order(mut self) -> Vec<PlannedImport> {
         self.graph
             .topological_order()

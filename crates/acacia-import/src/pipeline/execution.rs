@@ -3,13 +3,15 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportRecord, ImportResult, ManifestOutput, ProjectImportWrite,
+    ImportExecuteRequest, ImportRecord, ImportResult, ManifestOutput, ProjectImportSavepoint,
+    ProjectImportWrite,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::failure::{action_failure, inputs_changed_failure};
 use super::{ArtifactChange, ArtifactChangeKind, ImportOutcome, ImportPipeline};
+use crate::registry::ImporterRegistry;
 
 pub(super) struct ImportExecution {
     pub(super) asset_id: AssetId,
@@ -21,22 +23,50 @@ pub(super) struct ImportExecution {
     pub(super) previous_record: Option<ImportRecord>,
 }
 
+pub(super) struct PendingImportExecution {
+    source_path: PathBuf,
+    execution: ImportExecution,
+    request: ImportExecuteRequest,
+    savepoint: ProjectImportSavepoint,
+}
+
+pub(super) struct ExecutedImport {
+    pending: PendingImportExecution,
+    import_result: ImportResult,
+}
+
+impl PendingImportExecution {
+    pub(super) fn run(
+        self,
+        importer_registry: &ImporterRegistry,
+    ) -> Result<ExecutedImport, ImportFailure> {
+        let import_result =
+            importer_registry.execute(&self.execution.importer_id, &self.request)?;
+        Ok(ExecutedImport {
+            pending: self,
+            import_result,
+        })
+    }
+
+    pub(super) fn task_panic_failure(&self) -> ImportFailure {
+        action_failure(
+            &self.source_path,
+            self.execution.action.target(),
+            &self.execution.action,
+            ImportFailurePhase::Execution,
+            ImportFailureKind::ImporterUnavailable,
+            AssetRegistryError::Import("import coordinator execution task panicked".to_string()),
+        )
+    }
+}
+
 impl ImportPipeline {
-    pub(super) fn execute_import_action(
-        &mut self,
+    pub(super) fn prepare_import_execution(
+        &self,
         path: &Path,
         execution: ImportExecution,
-        before_registry: &AssetRegistry,
-    ) -> Result<ImportOutcome, ImportFailure> {
-        let ImportExecution {
-            asset_id,
-            importer_id,
-            relative_path,
-            analyze_request,
-            analysis,
-            action,
-            previous_record,
-        } = execution;
+    ) -> Result<PendingImportExecution, ImportFailure> {
+        let action = &execution.action;
         let savepoint = self
             .write
             .as_ref()
@@ -68,9 +98,9 @@ impl ImportPipeline {
 
         let request = ImportExecuteRequest::new(
             action.clone(),
-            analyze_request.source_path(),
+            execution.analyze_request.source_path(),
             savepoint_output_dir,
-            analyze_request.asset_root(),
+            execution.analyze_request.asset_root(),
         )
         .map_err(AssetRegistryError::from)
         .map_err(|error| {
@@ -83,7 +113,53 @@ impl ImportPipeline {
                 error,
             )
         })?;
-        let import_result: ImportResult = self.importer_registry.execute(&importer_id, &request)?;
+        Ok(PendingImportExecution {
+            source_path: path.to_path_buf(),
+            execution,
+            request,
+            savepoint,
+        })
+    }
+
+    pub(super) fn publish_executed_import(
+        &mut self,
+        executed: ExecutedImport,
+    ) -> Result<ImportOutcome, ImportFailure> {
+        let before_registry = self.registry.clone();
+        let before_manifest = self.manifest.clone();
+        let result = self.publish_executed_import_inner(executed, &before_registry);
+        if result.is_err() {
+            self.registry = before_registry;
+            self.manifest = before_manifest;
+        }
+        result
+    }
+
+    fn publish_executed_import_inner(
+        &mut self,
+        executed: ExecutedImport,
+        before_registry: &AssetRegistry,
+    ) -> Result<ImportOutcome, ImportFailure> {
+        let ExecutedImport {
+            pending,
+            import_result,
+        } = executed;
+        let PendingImportExecution {
+            source_path,
+            execution,
+            request,
+            savepoint,
+        } = pending;
+        let ImportExecution {
+            asset_id,
+            importer_id,
+            relative_path,
+            analyze_request,
+            analysis,
+            action,
+            previous_record,
+        } = execution;
+        let path = source_path.as_path();
         request
             .validate_result(&import_result)
             .map_err(AssetRegistryError::from)

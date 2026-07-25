@@ -45,6 +45,7 @@ worker_fixture!(AggregateOrderImporter, PACKAGE_AGGREGATE_ORDER);
 worker_fixture!(DependencyChainImporter, PACKAGE_DEPENDENCY_CHAIN);
 worker_fixture!(DependencyCycleImporter, PACKAGE_DEPENDENCY_CYCLE);
 worker_fixture!(SettingsProbeImporter, PACKAGE_SETTINGS_PROBE);
+worker_fixture!(SupervisorProbeImporter, PACKAGE_SUPERVISOR_PROBE);
 
 impl WorkerFixture for crate::CopyImporter {
     fn package(&self) -> &'static str {

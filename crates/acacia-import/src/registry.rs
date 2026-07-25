@@ -164,6 +164,10 @@ impl ImporterRegistry {
         }
     }
 
+    pub(crate) fn worker_capacity(&self) -> usize {
+        self.worker.capacity()
+    }
+
     pub fn default_binding_for_source(
         &self,
         path: &Path,

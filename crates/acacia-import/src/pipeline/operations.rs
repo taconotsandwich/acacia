@@ -3,10 +3,15 @@ use std::path::Path;
 use acacia_asset::{AssetRegistryError, ImportRecord};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::execution::{artifact_change, ImportExecution};
+use super::execution::{artifact_change, ImportExecution, PendingImportExecution};
 use super::failure::{action_failure, inputs_changed_failure, project_failure};
 use super::planning::PlannedImport;
 use super::{ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline};
+
+pub(super) enum PlannedImportReadiness {
+    Complete(ImportOutcome),
+    Execute(PendingImportExecution),
+}
 
 impl ImportPipeline {
     pub fn import_all(&mut self) -> Result<Vec<ImportOutcome>, ImportFailure> {
@@ -19,11 +24,16 @@ impl ImportPipeline {
                 error,
             )
         })?;
-        let plan = self.plan_import_batch()?;
-        plan.into_dependency_order()
-            .into_iter()
-            .map(|planned| self.import_planned_with_options(planned, ImportOptions::default()))
-            .collect()
+        let before_registry = self.registry.clone();
+        let before_manifest = self.manifest.clone();
+        let result = self
+            .plan_import_batch()
+            .and_then(|plan| self.execute_import_batch(plan));
+        if result.is_err() {
+            self.registry = before_registry;
+            self.manifest = before_manifest;
+        }
+        result
     }
 
     pub fn import_file(&mut self, path: &Path) -> Result<ImportOutcome, ImportFailure> {
@@ -67,7 +77,16 @@ impl ImportPipeline {
     ) -> Result<ImportOutcome, ImportFailure> {
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let result = self.evaluate_and_import_planned(planned, options, &before_registry);
+        let result = self
+            .prepare_planned_import(planned, options)
+            .and_then(|readiness| match readiness {
+                PlannedImportReadiness::Complete(outcome) => Ok(outcome),
+                PlannedImportReadiness::Execute(pending) => {
+                    let importer_registry = self.importer_registry.clone();
+                    let executed = pending.run(&importer_registry)?;
+                    self.publish_executed_import(executed)
+                }
+            });
         if result.is_err() {
             self.registry = before_registry;
             self.manifest = before_manifest;
@@ -75,12 +94,11 @@ impl ImportPipeline {
         result
     }
 
-    fn evaluate_and_import_planned(
+    pub(super) fn prepare_planned_import(
         &mut self,
         planned: PlannedImport,
         options: ImportOptions,
-        before_registry: &acacia_asset::AssetRegistry,
-    ) -> Result<ImportOutcome, ImportFailure> {
+    ) -> Result<PlannedImportReadiness, ImportFailure> {
         let PlannedImport {
             path,
             asset_id,
@@ -170,19 +188,19 @@ impl ImportPipeline {
                     .iter()
                     .map(|output| artifact_change(ArtifactChangeKind::Unchanged, output, write))
                     .collect::<Vec<_>>();
-                return Ok(ImportOutcome {
+                return Ok(PlannedImportReadiness::Complete(ImportOutcome {
                     asset_id,
                     importer_id,
                     source_path: relative_path,
                     executed: false,
                     artifacts,
-                });
+                }));
             }
             analysis = revalidated_analysis;
             action = revalidated.into_action();
         }
 
-        self.execute_import_action(
+        let pending = self.prepare_import_execution(
             &path,
             ImportExecution {
                 asset_id,
@@ -193,8 +211,8 @@ impl ImportPipeline {
                 action,
                 previous_record,
             },
-            before_registry,
-        )
+        )?;
+        Ok(PlannedImportReadiness::Execute(pending))
     }
 
     pub(super) fn recorded_outputs_are_valid(
