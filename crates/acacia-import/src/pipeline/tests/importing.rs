@@ -12,9 +12,54 @@ fn import_all_empty_dir() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
+#[test]
+fn import_all_executes_a_claimed_source_only_through_its_owner() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let source = asset_dir.join("hero.sidecared");
+    let sidecar = asset_dir.join("hero.sidecared.sidecar");
+    fs::write(&source, b"source").expect("write source");
+    fs::write(&sidecar, b"sidecar").expect("write sidecar");
+
+    {
+        let mut initial =
+            pipeline_with_importer(&asset_dir, &project_root, StubTextureImporter);
+        let outcomes = initial.import_all().expect("import standalone sidecar");
+        assert_eq!(outcomes.len(), 1);
+    }
+
+    let mut pipeline = pipeline_with_packages(
+        &asset_dir,
+        &project_root,
+        acacia_asset::ImportTarget::default(),
+        [
+            SidecarAwareImporter.package(),
+            StubTextureImporter.package(),
+        ],
+    );
+    let outcomes = pipeline.import_all().expect("import claimed source owner");
+    let source_key = acacia_asset::AssetKey::project("hero.sidecared").unwrap();
+    let sidecar_key = acacia_asset::AssetKey::project("hero.sidecared.sidecar").unwrap();
+
+    assert_eq!(outcomes.len(), 1);
+    assert_eq!(
+        outcomes[0].asset_id,
+        pipeline
+            .registry()
+            .lookup_by_key(&source_key)
+            .expect("owner source identity")
+            .id()
+    );
+    assert!(pipeline.registry().lookup_by_key(&sidecar_key).is_some());
+    assert!(pipeline.manifest().get(&source_key).is_some());
+    assert!(pipeline.manifest().get(&sidecar_key).is_none());
+
+    fs::remove_dir_all(&project_root).ok();
+}
+
 #[cfg(all(feature = "acacia-render2d", feature = "acacia-animation"))]
 #[test]
-fn discovery_orders_image_sources_before_referencing_acaciadata() {
+fn import_plan_orders_referenced_image_before_acaciadata() {
     let asset_dir = make_temp_dir();
     let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let animation_dir = asset_dir.join("anims");
@@ -44,20 +89,22 @@ duration = 1.0
         acacia_asset::ImportTarget::default(),
         ["acacia-render", "acacia-render2d", "acacia-animation"],
     );
-    let discovered = pipeline
-        .discover_importable_files()
-        .expect("discover importable files");
-    let image_position = discovered
+    pipeline.load_state().expect("load import state");
+    let planned = pipeline
+        .plan_import_batch()
+        .expect("plan dependency-ordered imports")
+        .into_dependency_order();
+    let image_position = planned
         .iter()
-        .position(|path| path == &texture_path)
-        .expect("image source discovered");
-    let animation_position = discovered
+        .position(|action| action.path == texture_path)
+        .expect("image action planned");
+    let animation_position = planned
         .iter()
-        .position(|path| path == &animation_path)
-        .expect("acaciadata source discovered");
+        .position(|action| action.path == animation_path)
+        .expect("acaciadata action planned");
     assert!(
         image_position < animation_position,
-        "source assets must be discovered before aggregate assets that reference their outputs"
+        "declared asset dependencies must order producers before consumers"
     );
 
     fs::remove_dir_all(&asset_dir).ok();

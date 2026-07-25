@@ -1,6 +1,5 @@
 use std::fs;
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use acacia_asset::{
@@ -48,15 +47,11 @@ impl Importer for MutatingInputImporter {
     }
 }
 
-pub(super) struct SkipRaceImporter {
-    analyses: AtomicUsize,
-}
+pub(super) struct SkipRaceImporter;
 
 impl SkipRaceImporter {
     pub(super) fn new() -> Self {
-        Self {
-            analyses: AtomicUsize::new(0),
-        }
+        Self
     }
 }
 
@@ -73,12 +68,35 @@ impl Importer for SkipRaceImporter {
         &self,
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let sidecar = Path::new(request.source_path()).with_extension("skiprace.input");
-        if self.analyses.fetch_add(1, Ordering::SeqCst) == 3 {
+        let source = Path::new(request.source_path());
+        let sidecar = source.with_extension("skiprace.input");
+        let trigger = source.with_extension("skiprace.trigger");
+        let armed = source.with_extension("skiprace.armed");
+        let ready = source.with_extension("skiprace.ready");
+        let declarations_trigger = source.with_extension("skiprace.declarations-trigger");
+        let declarations_armed = source.with_extension("skiprace.declarations-armed");
+        if ready.try_exists()? {
             fs::write(&sidecar, b"changed before skip")?;
+            fs::remove_file(ready)?;
+        } else if armed.try_exists()? {
+            fs::rename(armed, ready)?;
+        } else if trigger.try_exists()? {
+            fs::rename(trigger, armed)?;
         }
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_source_inputs(vec![sidecar])?)
+        let declarations_changed = if declarations_armed.try_exists()? {
+            fs::remove_file(declarations_armed)?;
+            true
+        } else if declarations_trigger.try_exists()? {
+            fs::rename(declarations_trigger, declarations_armed)?;
+            false
+        } else {
+            false
+        };
+        let mut inputs = vec![sidecar];
+        if declarations_changed {
+            inputs.push(source.with_extension("skiprace.extra"));
+        }
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(inputs)?)
     }
 
     fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {

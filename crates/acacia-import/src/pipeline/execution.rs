@@ -2,13 +2,13 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalyzeRequest,
+    AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
     ImportExecuteRequest, ImportRecord, ImportResult, ManifestOutput, ProjectImportWrite,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::action_failure;
+use super::failure::{action_failure, inputs_changed_failure};
 use super::{ArtifactChange, ArtifactChangeKind, ImportOutcome, ImportPipeline};
 
 pub(super) struct ImportExecution {
@@ -16,6 +16,7 @@ pub(super) struct ImportExecution {
     pub(super) importer_id: String,
     pub(super) relative_path: String,
     pub(super) analyze_request: ImportAnalyzeRequest,
+    pub(super) analysis: ImportAnalysis,
     pub(super) action: ImportActionIdentity,
     pub(super) previous_record: Option<ImportRecord>,
 }
@@ -32,6 +33,7 @@ impl ImportPipeline {
             importer_id,
             relative_path,
             analyze_request,
+            analysis,
             action,
             previous_record,
         } = execution;
@@ -215,9 +217,23 @@ impl ImportPipeline {
                 error,
             )
         })?;
-        let verified_action = self.importer_registry.materialize_action(
+        let verified_analysis = self
+            .importer_registry
+            .analyze_action(&importer_id, &analyze_request)?;
+        if verified_analysis != analysis {
+            return Err(inputs_changed_failure(
+                path,
+                &action,
+                format!(
+                    "import declarations changed while importer `{importer_id}` executed for {}",
+                    path.display()
+                ),
+            ));
+        }
+        let verified_action = self.importer_registry.materialize_analyzed_action(
             &importer_id,
             &analyze_request,
+            &verified_analysis,
             &self.manifest,
         )?;
         if verified_action != action {

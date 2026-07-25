@@ -195,6 +195,16 @@ impl ImporterRegistry {
         request: &ImportAnalyzeRequest,
         manifest: &ImportManifest,
     ) -> Result<ImportActionIdentity, ImportFailure> {
+        validate_manifest_target(importer_id, request, manifest)?;
+        let analysis = self.analyze_action(importer_id, request)?;
+        self.materialize_analyzed_action(importer_id, request, &analysis, manifest)
+    }
+
+    pub(crate) fn analyze_action(
+        &self,
+        importer_id: &str,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, ImportFailure> {
         let entry = self.catalog_entry_by_id(importer_id).map_err(|error| {
             analysis_failure(
                 request,
@@ -203,19 +213,7 @@ impl ImporterRegistry {
                 error,
             )
         })?;
-        if manifest.target() != request.target() {
-            return Err(analysis_failure(
-                request,
-                importer_id,
-                ImportFailureKind::InvalidAction,
-                format!(
-                    "import action target `{}` does not match manifest target `{}`",
-                    target_label(request.target()),
-                    target_label(manifest.target())
-                ),
-            ));
-        }
-        let validated = crate::pipeline::validate_action_request(request).map_err(|error| {
+        crate::pipeline::validate_action_request(request).map_err(|error| {
             analysis_failure(
                 request,
                 importer_id,
@@ -249,7 +247,53 @@ impl ImporterRegistry {
                 error,
             )
         })?;
-        crate::pipeline::materialize_import_action(request, &analysis, entry, manifest, validated)
+        Ok(analysis)
+    }
+
+    pub(crate) fn materialize_analyzed_action(
+        &self,
+        importer_id: &str,
+        request: &ImportAnalyzeRequest,
+        analysis: &ImportAnalysis,
+        manifest: &ImportManifest,
+    ) -> Result<ImportActionIdentity, ImportFailure> {
+        validate_manifest_target(importer_id, request, manifest)?;
+        let entry = self.catalog_entry_by_id(importer_id).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::ImporterUnavailable,
+                error,
+            )
+        })?;
+        let validated = crate::pipeline::validate_action_request(request).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::InvalidAction,
+                error,
+            )
+        })?;
+        entry
+            .settings_schema()
+            .validate(request.settings())
+            .map_err(|error| {
+                analysis_failure(
+                    request,
+                    importer_id,
+                    ImportFailureKind::InvalidAction,
+                    error,
+                )
+            })?;
+        analysis.validate_for(request).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::InvalidAction,
+                error,
+            )
+        })?;
+        crate::pipeline::materialize_import_action(request, analysis, entry, manifest, validated)
             .map_err(|error| {
                 analysis_failure(
                     request,
@@ -303,6 +347,26 @@ impl ImporterRegistry {
     ) -> crate::pipeline::ImportPipeline {
         crate::pipeline::ImportPipeline::with_importer_registry(project_root, self)
     }
+}
+
+fn validate_manifest_target(
+    importer_id: &str,
+    request: &ImportAnalyzeRequest,
+    manifest: &ImportManifest,
+) -> Result<(), ImportFailure> {
+    if manifest.target() == request.target() {
+        return Ok(());
+    }
+    Err(analysis_failure(
+        request,
+        importer_id,
+        ImportFailureKind::InvalidAction,
+        format!(
+            "import action target `{}` does not match manifest target `{}`",
+            target_label(request.target()),
+            target_label(manifest.target())
+        ),
+    ))
 }
 
 fn analysis_failure(

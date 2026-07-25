@@ -230,6 +230,12 @@ impl ImportManifest {
             .collect::<HashSet<_>>();
         for output in &record.outputs {
             for dependency in &output.dependencies {
+                if dependency == &output.asset_id {
+                    return Err(AssetRegistryError::Import(format!(
+                        "manifest output {} cannot depend on itself",
+                        output.asset_id
+                    )));
+                }
                 if !output_ids.contains(dependency) && !external_ids.contains(dependency) {
                     return Err(AssetRegistryError::Import(format!(
                         "manifest output {} depends on undeclared action asset {}",

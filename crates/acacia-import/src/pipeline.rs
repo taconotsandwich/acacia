@@ -22,6 +22,8 @@ mod importers;
 mod operations;
 #[path = "pipeline/paths.rs"]
 mod paths;
+#[path = "pipeline/planning.rs"]
+mod planning;
 #[path = "pipeline/stale.rs"]
 mod stale;
 #[path = "pipeline/state.rs"]

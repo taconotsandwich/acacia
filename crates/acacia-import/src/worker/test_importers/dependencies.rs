@@ -1,7 +1,5 @@
-use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-use std::sync::Mutex;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
@@ -31,15 +29,11 @@ fn source_file_name(source_path: &str) -> Result<&str, AssetRegistryError> {
         .ok_or_else(|| AssetRegistryError::Import("test source has no file name".to_string()))
 }
 
-pub(super) struct AggregateOrderImporter {
-    latest_outputs: Mutex<HashMap<String, Vec<u8>>>,
-}
+pub(super) struct AggregateOrderImporter;
 
 impl AggregateOrderImporter {
     pub(super) fn new() -> Self {
-        Self {
-            latest_outputs: Mutex::new(HashMap::new()),
-        }
+        Self
     }
 }
 
@@ -72,34 +66,16 @@ impl Importer for AggregateOrderImporter {
         let dependency = aggregate_order_dependency(file_name)?
             .map(|reference| required_asset_reference(request, reference))
             .transpose()?;
+        let upstream = || fs::read(Path::new(request.asset_root()).join("z-upstream.order"));
         let payload = match file_name {
             "z-upstream.order" => fs::read(source)?,
-            "b-middle.order" => {
-                let upstream = self
-                    .latest_outputs
-                    .lock()
-                    .expect("latest output lock")
-                    .get("z-upstream.order")
-                    .cloned()
-                    .unwrap_or_else(|| b"missing-upstream".to_vec());
-                [b"middle:".as_slice(), upstream.as_slice()].concat()
-            }
+            "b-middle.order" => [b"middle:".as_slice(), upstream()?.as_slice()].concat(),
             "a-downstream.order" => {
-                let middle = self
-                    .latest_outputs
-                    .lock()
-                    .expect("latest output lock")
-                    .get("b-middle.order")
-                    .cloned()
-                    .unwrap_or_else(|| b"missing-middle".to_vec());
+                let middle = [b"middle:".as_slice(), upstream()?.as_slice()].concat();
                 [b"downstream:".as_slice(), middle.as_slice()].concat()
             }
             _ => unreachable!("aggregate-order dependency validation rejected source"),
         };
-        self.latest_outputs
-            .lock()
-            .expect("latest output lock")
-            .insert(file_name.to_string(), payload.clone());
 
         let output_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&output_path).parent() {
@@ -126,15 +102,11 @@ fn aggregate_order_dependency(file_name: &str) -> Result<Option<&'static str>, A
     }
 }
 
-pub(super) struct DependencyChainImporter {
-    executions: Mutex<HashMap<String, usize>>,
-}
+pub(super) struct DependencyChainImporter;
 
 impl DependencyChainImporter {
     pub(super) fn new() -> Self {
-        Self {
-            executions: Mutex::new(HashMap::new()),
-        }
+        Self
     }
 }
 
@@ -161,13 +133,6 @@ impl Importer for DependencyChainImporter {
 
     fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let file_name = source_file_name(request.source_path())?;
-        *self
-            .executions
-            .lock()
-            .expect("execution counter lock")
-            .entry(file_name.to_string())
-            .or_default() += 1;
-
         let leaf_value = dependency_leaf_value(request)?;
         let dependency = dependency_chain_dependency(file_name)?
             .map(|reference| required_asset_reference(request, reference))
@@ -206,15 +171,11 @@ fn dependency_chain_dependency(
     }
 }
 
-pub(super) struct DependencyCycleImporter {
-    executions: Mutex<HashMap<String, usize>>,
-}
+pub(super) struct DependencyCycleImporter;
 
 impl DependencyCycleImporter {
     pub(super) fn new() -> Self {
-        Self {
-            executions: Mutex::new(HashMap::new()),
-        }
+        Self
     }
 }
 
@@ -242,15 +203,8 @@ impl Importer for DependencyCycleImporter {
     fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let file_name = source_file_name(request.source_path())?;
-        let execution = {
-            let mut executions = self.executions.lock().expect("execution counter lock");
-            let execution = executions.entry(file_name.to_string()).or_default();
-            *execution += 1;
-            *execution
-        };
         let dependency = required_asset_reference(request, dependency_cycle_reference(file_name)?)?;
-        let mut payload = fs::read(source)?;
-        payload.extend_from_slice(format!(":execution-{execution}").as_bytes());
+        let payload = fs::read(source)?;
         let output_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&output_path).parent() {
             fs::create_dir_all(parent)?;

@@ -168,6 +168,11 @@ impl ImportExecuteRequest {
             .collect::<HashSet<_>>();
         for output in &result.outputs {
             for dependency in &output.dependencies {
+                if dependency == &output.asset_id {
+                    return Err(ImportExecuteRequestError::SelfOutputDependency {
+                        output_asset_id: output.asset_id,
+                    });
+                }
                 if !declared.contains(dependency) && !output_ids.contains(dependency) {
                     return Err(ImportExecuteRequestError::UndeclaredOutputDependency {
                         output_asset_id: output.asset_id,
@@ -246,6 +251,8 @@ pub enum ImportExecuteRequestError {
         fragment: String,
         source: crate::AssetUriError,
     },
+    #[error("import output {output_asset_id} cannot depend on itself")]
+    SelfOutputDependency { output_asset_id: AssetId },
     #[error("import output {output_asset_id} depends on undeclared action asset {dependency}")]
     UndeclaredOutputDependency {
         output_asset_id: AssetId,

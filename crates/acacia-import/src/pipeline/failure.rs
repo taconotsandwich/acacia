@@ -71,6 +71,21 @@ pub(crate) fn action_failure(
     .expect("action import failures have valid structured context")
 }
 
+pub(super) fn inputs_changed_failure(
+    source_path: &Path,
+    action: &ImportActionIdentity,
+    message: impl Into<String>,
+) -> ImportFailure {
+    action_failure(
+        source_path,
+        action.target(),
+        action,
+        ImportFailurePhase::Evaluation,
+        ImportFailureKind::InputsChanged,
+        AssetRegistryError::Import(message.into()),
+    )
+}
+
 fn display_path(path: &Path) -> String {
     let display = path.to_string_lossy();
     if display.is_empty() {

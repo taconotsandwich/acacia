@@ -82,11 +82,42 @@ fn skip_revalidation_executes_when_an_input_changes_before_return() {
             .expect("first import")
             .executed
     );
+    fs::write(
+        asset_dir.join("race.skiprace.trigger"),
+        b"mutate during skip revalidation",
+    )
+    .expect("arm skip revalidation race");
     assert!(
         pipeline.import_file(&source).expect("race import").executed,
         "changed input must prevent the skip return"
     );
     assert_eq!(fs::read(sidecar).unwrap(), b"changed before skip");
+
+    fs::remove_dir_all(project_root).ok();
+}
+
+#[test]
+fn import_rejects_declarations_that_change_after_planning() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().expect("project root");
+    let source = asset_dir.join("race.skiprace");
+    let sidecar = asset_dir.join("race.skiprace.input");
+    let trigger = asset_dir.join("race.skiprace.declarations-trigger");
+    fs::write(&source, b"source").expect("write source");
+    fs::write(&sidecar, b"input").expect("write sidecar");
+    fs::write(&trigger, b"trigger").expect("write trigger");
+
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, SkipRaceImporter);
+    let error = pipeline
+        .import_file(&source)
+        .expect_err("changed declarations must invalidate the plan");
+
+    assert_eq!(
+        error.kind(),
+        acacia_import_protocol::ImportFailureKind::InputsChanged
+    );
+    assert!(pipeline.registry().all_entries().is_empty());
+    assert!(pipeline.manifest().is_empty());
 
     fs::remove_dir_all(project_root).ok();
 }
@@ -399,7 +430,15 @@ fn action_records_current_dependency_object_digest_and_propagates_changes() {
     fs::write(&leaf_source, b"v1").expect("write leaf");
 
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, DependencyChainImporter);
-    pipeline.import_all().expect("initial chain import");
+    let initial = pipeline.import_all().expect("initial chain import");
+    assert_eq!(
+        initial
+            .iter()
+            .map(|outcome| outcome.source_path.as_str())
+            .collect::<Vec<_>>(),
+        ["c-leaf.chain", "b-middle.chain", "a-root.chain"]
+    );
+    assert!(initial.iter().all(|outcome| outcome.executed));
 
     let leaf_id = pipeline
         .registry()
@@ -425,6 +464,14 @@ fn action_records_current_dependency_object_digest_and_propagates_changes() {
 
     fs::write(&leaf_source, b"v2").expect("change leaf");
     let changed = pipeline.import_all().expect("propagate changed leaf");
+    assert_eq!(
+        changed
+            .iter()
+            .filter(|outcome| outcome.executed)
+            .map(|outcome| outcome.source_path.as_str())
+            .collect::<Vec<_>>(),
+        ["c-leaf.chain", "b-middle.chain", "a-root.chain"]
+    );
     assert!(action_executed(&changed, "c-leaf.chain"));
     assert!(action_executed(&changed, "b-middle.chain"));
     assert!(action_executed(&changed, "a-root.chain"));
@@ -465,12 +512,17 @@ fn aggregate_dependency_propagation_runs_upstream_before_downstream() {
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, AggregateOrderImporter);
     let outcomes = pipeline.import_all().expect("import aggregate chain");
     assert_eq!(
-        outcomes[3..]
+        outcomes
             .iter()
             .map(|outcome| outcome.source_path.as_str())
             .collect::<Vec<_>>(),
-        ["b-middle.order", "a-downstream.order"]
+        [
+            "z-upstream.order",
+            "b-middle.order",
+            "a-downstream.order"
+        ]
     );
+    assert!(outcomes.iter().all(|outcome| outcome.executed));
     let downstream_id = pipeline
         .registry()
         .lookup_by_path("assets/a-downstream.order")
@@ -486,29 +538,46 @@ fn aggregate_dependency_propagation_runs_upstream_before_downstream() {
 }
 
 #[test]
-fn dependency_cycle_terminates_without_duplicate_reimports() {
+fn dependency_cycle_is_rejected_before_publication() {
     let asset_dir = make_temp_dir();
     let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     fs::write(asset_dir.join("a-first.cycle"), b"first-v1").unwrap();
     fs::write(asset_dir.join("z-last.cycle"), b"last-v1").unwrap();
 
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, DependencyCycleImporter);
-    let outcomes = pipeline.import_all().expect("propagate cycle");
+    let error = pipeline
+        .import_all()
+        .expect_err("cyclic import dependencies must not execute");
     assert_eq!(
-        outcomes[..2]
-            .iter()
-            .map(|outcome| outcome.source_path.as_str())
-            .collect::<Vec<_>>(),
-        ["a-first.cycle", "z-last.cycle"]
+        error.phase(),
+        acacia_import_protocol::ImportFailurePhase::Evaluation
     );
     assert_eq!(
-        outcomes[2..]
-            .iter()
-            .map(|outcome| outcome.source_path.as_str())
-            .collect::<Vec<_>>(),
-        ["z-last.cycle", "a-first.cycle"]
+        error.kind(),
+        acacia_import_protocol::ImportFailureKind::InvalidAction
     );
-    assert!(outcomes.iter().all(|outcome| outcome.executed));
+    assert!(matches!(
+        error.context(),
+        acacia_import_protocol::ImportFailureContext::Project { .. }
+    ));
+    assert!(error.message().contains("a-first.cycle"));
+    assert!(error.message().contains("z-last.cycle"));
+    assert!(pipeline
+        .manifest()
+        .get(&acacia_asset::AssetKey::project("a-first.cycle").unwrap())
+        .is_none());
+    assert!(pipeline
+        .manifest()
+        .get(&acacia_asset::AssetKey::project("z-last.cycle").unwrap())
+        .is_none());
+    assert!(pipeline
+        .registry()
+        .lookup_by_path("assets/a-first.cycle")
+        .is_none());
+    assert!(pipeline
+        .registry()
+        .lookup_by_path("assets/z-last.cycle")
+        .is_none());
 
     fs::remove_dir_all(asset_dir).ok();
     fs::remove_dir_all(cache_dir).ok();

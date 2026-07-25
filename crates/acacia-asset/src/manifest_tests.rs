@@ -273,6 +273,16 @@ fn output_dependencies_must_be_declared_by_the_action_or_emitted_locally() {
 }
 
 #[test]
+fn output_cannot_depend_on_itself() {
+    let target = ImportTarget::default();
+    let source = AssetId::new();
+    let mut invalid = record("invalid.asset", source, target.clone(), Vec::new());
+    invalid.outputs[0].dependencies = vec![source];
+
+    assert!(ImportManifest::new(target).upsert(invalid).is_err());
+}
+
+#[test]
 fn duplicate_outputs_inside_one_record_are_rejected() {
     let target = ImportTarget::default();
     let id = AssetId::new();

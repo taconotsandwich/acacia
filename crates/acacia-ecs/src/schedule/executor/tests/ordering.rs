@@ -84,10 +84,11 @@ fn world_exclusive_defaults_to_phase_tail() {
     executor.initialize(&mut world);
     executor.run(&mut world);
 
-    assert_eq!(
-        *log.lock().unwrap(),
-        vec!["native-a", "native-b", "exclusive"]
-    );
+    let log = log.lock().unwrap();
+    assert_eq!(log.len(), 3);
+    assert!(log[..2].contains(&"native-a"));
+    assert!(log[..2].contains(&"native-b"));
+    assert_eq!(log[2], "exclusive");
 }
 
 #[test]

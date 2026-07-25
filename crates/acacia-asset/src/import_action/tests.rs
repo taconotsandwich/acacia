@@ -389,6 +389,25 @@ fn execute_result_accepts_declared_external_and_action_local_dependencies() {
 }
 
 #[test]
+fn execute_result_rejects_self_output_dependency() {
+    let source_id = AssetId::new();
+    let execute = ImportExecuteRequest::new(
+        action_identity(source_id, Vec::new()),
+        "/project/assets/source.bin",
+        "/tmp/output",
+        "/project/assets",
+    )
+    .unwrap();
+    let result = ImportResult::single(source_id, "Source", "/tmp/output/source", vec![source_id]);
+
+    assert!(matches!(
+        execute.validate_result(&result),
+        Err(ImportExecuteRequestError::SelfOutputDependency { output_asset_id })
+            if output_asset_id == source_id
+    ));
+}
+
+#[test]
 fn action_rejects_unknown_fields() {
     let encoded = br#"{
         "action":"validate_settings",

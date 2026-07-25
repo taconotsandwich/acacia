@@ -47,14 +47,24 @@ impl ImporterRegistry {
     ) -> Result<ImportEvaluation, ImportFailure> {
         let source_path = std::path::Path::new(request.source_path());
         let action = self.materialize_action(importer_id, request, manifest)?;
+        self.evaluate_materialized_action(source_path, action, manifest, validate_outputs)
+    }
+
+    pub(crate) fn evaluate_materialized_action(
+        &self,
+        source_path: &std::path::Path,
+        action: ImportActionIdentity,
+        manifest: &ImportManifest,
+        validate_outputs: impl FnOnce(&ImportRecord) -> Result<bool, AssetRegistryError>,
+    ) -> Result<ImportEvaluation, ImportFailure> {
         let status = match manifest.get(action.primary().source_key()) {
             Some(record)
                 if record.action == action
-                    && primary_output_matches(record, request.asset_id())
+                    && primary_output_matches(record, action.primary().asset_id())
                     && validate_outputs(record).map_err(|error| {
                         action_failure(
                             source_path,
-                            request.target(),
+                            action.target(),
                             &action,
                             ImportFailurePhase::Evaluation,
                             ImportFailureKind::StoreRejected,

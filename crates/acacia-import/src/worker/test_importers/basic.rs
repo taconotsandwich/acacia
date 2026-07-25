@@ -132,7 +132,11 @@ pub(super) struct StubTextureImporter;
 
 impl Importer for StubTextureImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata("test-stub-texture", PACKAGE_STUB_TEXTURE, &["png"])
+        source_metadata(
+            "test-stub-texture",
+            PACKAGE_STUB_TEXTURE,
+            &["png", "sidecar"],
+        )
     }
 
     empty_settings_schema!();
