@@ -1,4 +1,5 @@
 use crate::query::access::Access;
+use acacia_core::DependencyGraph;
 
 /// Dependency graph for parallel system execution within a phase.
 ///
@@ -9,12 +10,7 @@ use crate::query::access::Access;
 /// Exclusive systems act as full barriers: they depend on all prior systems
 /// and all subsequent systems depend on them.
 pub struct SystemGraph {
-    /// dependencies[i] = list of system indices that must complete before i runs.
-    dependencies: Vec<Vec<usize>>,
-    /// dependents[i] = list of system indices that depend on i (i.e., i -> j edges).
-    dependents: Vec<Vec<usize>>,
-    /// Number of predecessors per system (in-degree).
-    in_degree: Vec<usize>,
+    graph: DependencyGraph,
 }
 
 impl SystemGraph {
@@ -39,75 +35,57 @@ impl SystemGraph {
         extra_edges: &[(usize, usize)],
     ) -> Self {
         let n = accesses.len();
-        let mut dependencies: Vec<Vec<usize>> = vec![Vec::new(); n];
-        let mut dependents: Vec<Vec<usize>> = vec![Vec::new(); n];
-        let mut in_degree: Vec<usize> = vec![0; n];
+        let mut edges = Vec::new();
 
         for i in 0..n {
             for j in (i + 1)..n {
                 if exclusive[i] || exclusive[j] || accesses[i].conflicts_with(accesses[j]) {
-                    Self::add_edge(&mut dependencies, &mut dependents, &mut in_degree, i, j);
+                    edges.push((i, j));
                 }
             }
         }
 
         for &(from, to) in extra_edges {
-            if from < n && to < n {
-                Self::add_edge(&mut dependencies, &mut dependents, &mut in_degree, from, to);
+            if from < n && to < n && from != to {
+                edges.push((from, to));
             }
         }
 
         Self {
-            dependencies,
-            dependents,
-            in_degree,
+            graph: DependencyGraph::new(n, edges)
+                .expect("system graph only constructs edges between known systems"),
         }
-    }
-
-    fn add_edge(
-        dependencies: &mut [Vec<usize>],
-        dependents: &mut [Vec<usize>],
-        in_degree: &mut [usize],
-        from: usize,
-        to: usize,
-    ) {
-        if from == to || dependencies[to].contains(&from) {
-            return;
-        }
-        dependencies[to].push(from);
-        dependents[from].push(to);
-        in_degree[to] += 1;
     }
 
     /// Returns the list of system indices that must complete before `index` runs.
     pub fn dependencies(&self, index: usize) -> &[usize] {
-        &self.dependencies[index]
+        self.graph.dependencies(index)
     }
 
     /// Returns the list of system indices that depend on `index` completing.
     pub fn dependents(&self, index: usize) -> &[usize] {
-        &self.dependents[index]
+        self.graph.dependents(index)
     }
 
     /// Returns the in-degree (number of predecessors) of the system at `index`.
     pub fn in_degree(&self, index: usize) -> usize {
-        self.in_degree[index]
+        self.graph.in_degree(index)
     }
 
     /// Returns the number of systems in the graph.
     pub fn len(&self) -> usize {
-        self.dependencies.len()
+        self.graph.len()
     }
 
     /// Returns true if the graph contains no systems.
     pub fn is_empty(&self) -> bool {
-        self.dependencies.is_empty()
+        self.graph.is_empty()
     }
 
     /// Returns a clone of the full in-degree vector, useful for initializing
     /// atomic counters in the executor.
     pub fn initial_in_degrees(&self) -> Vec<usize> {
-        self.in_degree.clone()
+        self.graph.initial_in_degrees()
     }
 }
 
