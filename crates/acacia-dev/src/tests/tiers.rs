@@ -106,6 +106,45 @@ fn physics_tier_gates_all_four_backend_crates() {
 }
 
 #[test]
+fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
+    let steps = acceptance_steps();
+    assert_eq!(steps.len(), 1);
+    let step = &steps[0];
+    assert_eq!(step.program, "cargo");
+    assert_eq!(
+        step.args,
+        vec![
+            "test",
+            "-p",
+            "acacia-acceptance",
+            "--test",
+            "acceptance",
+            "--",
+            "--tags",
+            "@deterministic and not @gpu and not @wallclock",
+        ]
+    );
+    assert_eq!(step.timeout, Duration::from_secs(600));
+    assert_eq!(VerifyTier::Acceptance.steps(), acceptance_steps());
+    assert!(headless_validation_steps()
+        .iter()
+        .any(|candidate| candidate.args == step.args));
+    for tier in [
+        VerifyTier::Mac,
+        VerifyTier::Linux,
+        VerifyTier::Android,
+        VerifyTier::AllAvailable,
+    ] {
+        assert!(
+            tier.steps()
+                .iter()
+                .any(|candidate| candidate.args == step.args),
+            "{tier:?} aggregate should inherit the acceptance step"
+        );
+    }
+}
+
+#[test]
 fn feature_isolation_builds_single_dimension_physics_ffi() {
     let steps = feature_isolation_steps();
     for feature in ["acacia-physics2d", "acacia-physics3d"] {

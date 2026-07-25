@@ -7,6 +7,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(viewport_steps());
     steps.extend(tilemap_steps());
     steps.extend(physics_steps());
+    steps.extend(acceptance_steps());
     steps.extend(coreclr_steps());
     steps.extend(gpu_steps());
     steps.extend(dogfood_steps());
@@ -489,6 +490,24 @@ pub(crate) fn physics_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
     ]
+}
+
+pub(crate) fn acceptance_steps() -> Vec<Step> {
+    vec![Step::command(
+        "acceptance scenarios",
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-acceptance",
+            "--test",
+            "acceptance",
+            "--",
+            "--tags",
+            "@deterministic and not @gpu and not @wallclock",
+        ],
+    )
+    .with_timeout(Duration::from_secs(600))]
 }
 
 pub(crate) fn coreclr_steps() -> Vec<Step> {
