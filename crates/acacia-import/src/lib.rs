@@ -1,77 +1,99 @@
-#[cfg(feature = "acacia-graph")]
+#[cfg(all(feature = "acacia-graph", any(test, feature = "import-worker")))]
 mod acaciadata_graph;
-pub mod acaciadata_importer;
-#[cfg(any(
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx",
-    feature = "acacia-import-obj"
+#[cfg(any(test, feature = "import-worker"))]
+mod acaciadata_importer;
+#[cfg(all(
+    any(
+        feature = "acacia-import-gltf",
+        feature = "acacia-import-fbx",
+        feature = "acacia-import-obj"
+    ),
+    any(test, feature = "import-worker")
 ))]
-pub mod atex_texture_encoder;
-#[cfg(feature = "acacia-audio")]
-pub mod audio_importer;
-pub mod copy_importer;
+mod atex_texture_encoder;
+#[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
+mod audio_importer;
+#[cfg(any(test, feature = "import-worker"))]
+mod copy_importer;
 pub mod debounce;
 mod evaluation;
-#[cfg(feature = "acacia-import-fbx")]
-pub mod fbx_importer;
-#[cfg(feature = "acacia-import-gltf")]
-pub mod gltf_importer;
-#[cfg(feature = "acacia-render")]
+#[cfg(all(feature = "acacia-import-fbx", any(test, feature = "import-worker")))]
+mod fbx_importer;
+#[cfg(all(feature = "acacia-import-gltf", any(test, feature = "import-worker")))]
+mod gltf_importer;
+#[cfg(all(feature = "acacia-render", any(test, feature = "import-worker")))]
 mod image_import_settings;
-#[cfg(feature = "acacia-render")]
-pub mod image_importer;
-#[cfg(feature = "acacia-render3d")]
-pub mod mesh_importer;
-pub mod node_importer;
-#[cfg(feature = "acacia-import-obj")]
-pub mod obj_importer;
+#[cfg(all(feature = "acacia-render", any(test, feature = "import-worker")))]
+mod image_importer;
+#[cfg(all(feature = "acacia-render3d", any(test, feature = "import-worker")))]
+mod mesh_importer;
+#[cfg(any(test, feature = "import-worker"))]
+mod node_importer;
+#[cfg(all(feature = "acacia-import-obj", any(test, feature = "import-worker")))]
+mod obj_importer;
 pub mod pipeline;
 pub mod plugin;
 pub mod project_catalog;
 pub mod registry;
 pub mod rename_detect;
-#[cfg(feature = "acacia-render")]
-pub mod shader_importer;
-#[cfg(feature = "acacia-render2d")]
-pub mod sprite_atlas_importer;
-#[cfg(feature = "acacia-render2d")]
-pub mod sprite_sheet_importer;
+#[cfg(all(feature = "acacia-render", any(test, feature = "import-worker")))]
+mod shader_importer;
+#[cfg(all(feature = "acacia-render2d", any(test, feature = "import-worker")))]
+mod sprite_atlas_importer;
+#[cfg(all(feature = "acacia-render2d", any(test, feature = "import-worker")))]
+mod sprite_sheet_importer;
 pub mod systems;
-#[cfg(feature = "acacia-terrain")]
-pub mod terrain_data_importer;
-#[cfg(feature = "acacia-tilemap")]
-pub mod tile_data_importer;
+#[cfg(all(feature = "acacia-terrain", any(test, feature = "import-worker")))]
+mod terrain_data_importer;
+#[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
+mod tile_data_importer;
 #[cfg(feature = "acacia-tilemap")]
 pub mod tiled_map;
-#[cfg(feature = "acacia-tilemap")]
-pub mod tiled_map_importer;
+#[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
+mod tiled_map_importer;
 #[cfg(feature = "acacia-tilemap")]
 mod tiled_object;
 #[cfg(feature = "acacia-tilemap")]
 pub mod tiled_tileset;
-#[cfg(feature = "acacia-tilemap")]
+#[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
 mod tiled_tileset_emit;
-#[cfg(feature = "acacia-tilemap")]
-pub mod tileset_importer;
+#[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
+mod tileset_importer;
 #[cfg(feature = "acacia-tilemap")]
 pub mod tileset_settings;
 #[cfg(feature = "acacia-tilemap")]
 pub mod tileset_slicing;
-#[cfg(feature = "acacia-ui")]
-pub mod ui_document_importer;
-#[cfg(feature = "acacia-video")]
-pub mod video_importer;
+#[cfg(all(feature = "acacia-ui", any(test, feature = "import-worker")))]
+mod ui_document_importer;
+#[cfg(all(feature = "acacia-video", any(test, feature = "import-worker")))]
+mod video_importer;
 pub mod watcher;
+mod worker;
+
+#[cfg(feature = "import-worker-fixtures")]
+pub use worker::WorkerStartupError;
+#[cfg(feature = "import-worker")]
+pub use worker::{run_stdio as run_import_worker_stdio, WorkerProcessError};
+
+#[cfg(feature = "import-worker-fixtures")]
+pub fn start_import_worker_fixture(
+    executable: &std::path::Path,
+    initialization: &acacia_import_protocol::WorkerInitialization,
+) -> Result<ImporterRegistry, WorkerStartupError> {
+    ImporterRegistry::start_worker(executable, initialization)
+}
 
 #[cfg(test)]
 pub(crate) mod test_support {
+    #[cfg(any(feature = "acacia-tilemap", feature = "acacia-graph"))]
     use std::collections::BTreeMap;
     use std::path::Path;
 
+    #[cfg(any(feature = "acacia-tilemap", feature = "acacia-graph"))]
+    use acacia_asset::ImportAnalyzeRequest;
     use acacia_asset::{
-        hash_file, AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest,
-        ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterImplementation,
-        ImporterSettings,
+        hash_file, AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput,
+        ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
     };
     use acacia_core::AssetId;
 
@@ -150,6 +172,7 @@ pub(crate) mod test_support {
         ImportExecuteRequest::new(action, source_path, output_dir, asset_root).unwrap()
     }
 
+    #[cfg(any(feature = "acacia-tilemap", feature = "acacia-graph"))]
     pub(crate) fn analyze_request(
         source_path: impl Into<String>,
         asset_dir: impl Into<String>,
@@ -175,45 +198,21 @@ pub use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
     ImportFailurePhase,
 };
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-pub use acaciadata_importer::AcaciaDataImporter;
-#[cfg(any(
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx",
-    feature = "acacia-import-obj"
-))]
-pub use atex_texture_encoder::AtexTextureEncoder;
-#[cfg(feature = "acacia-audio")]
-pub use audio_importer::AudioImporter;
-pub use copy_importer::CopyImporter;
+#[cfg(all(any(feature = "acacia-animation", feature = "acacia-render2d"), test))]
+pub(crate) use acaciadata_importer::AcaciaDataImporter;
+#[cfg(test)]
+pub(crate) use copy_importer::CopyImporter;
 pub use debounce::EventDebouncer;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
-#[cfg(feature = "acacia-import-fbx")]
-pub use fbx_importer::FbxImporter;
-#[cfg(feature = "acacia-import-gltf")]
-pub use gltf_importer::GltfImporter;
-#[cfg(feature = "acacia-render")]
-pub use image_importer::ImageImporter;
-pub use node_importer::{NodeImporter, NODE_IMPORTER_ALGORITHM};
-#[cfg(feature = "acacia-import-obj")]
-pub use obj_importer::ObjImporter;
 pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
 };
 pub use plugin::AssetWatcherPlugin;
+#[cfg(feature = "import-worker-fixtures")]
+pub use project_catalog::project_importer_registry_with_worker;
 pub use project_catalog::{project_importer_registry, HostPluginRole};
-pub use registry::{ActionMaterializationFailure, ImporterRegistry, ImporterResolutionError};
-#[cfg(feature = "acacia-render")]
-pub use shader_importer::ShaderImporter;
-#[cfg(feature = "acacia-render2d")]
-pub use sprite_atlas_importer::SpriteAtlasImporter;
-#[cfg(feature = "acacia-render2d")]
-pub use sprite_sheet_importer::SpriteSheetImporter;
+pub use registry::{ImporterRegistry, ImporterResolutionError};
 pub use systems::poll_watcher_system;
-#[cfg(feature = "acacia-terrain")]
-pub use terrain_data_importer::{TerrainTileImporter, TERRAIN_TILE_IMPORTER_V1};
-#[cfg(feature = "acacia-tilemap")]
-pub use tile_data_importer::TileDataImporter;
 #[cfg(feature = "acacia-tilemap")]
 pub use tiled_map::{
     from_str as tiled_from_str, from_tmj_str, from_tmx_str, EmbeddedTileset, Layer, ObjectLayer,
@@ -221,13 +220,9 @@ pub use tiled_map::{
     TiledObject, TiledParseError, TilesetImage, TilesetRef,
 };
 #[cfg(feature = "acacia-tilemap")]
-pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_ALGORITHM};
-#[cfg(feature = "acacia-tilemap")]
 pub use tiled_tileset::{
     from_str as tiled_tileset_from_str, from_tsj_str, from_tsx_str, TiledTileset,
 };
-#[cfg(feature = "acacia-tilemap")]
-pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_ALGORITHM};
 #[cfg(feature = "acacia-tilemap")]
 pub use tileset_settings::{
     merge_with_defaults, GridParams, SimpleCollision, SlicingMode, TileCollisionSettings,
@@ -236,6 +231,4 @@ pub use tileset_settings::{
 };
 #[cfg(feature = "acacia-tilemap")]
 pub use tileset_slicing::{slice_grid, to_stored_tileset, SlicedTile};
-#[cfg(feature = "acacia-ui")]
-pub use ui_document_importer::{UIDocumentImporter, UI_DOCUMENT_IMPORTER_V1};
 pub use watcher::{AssetWatcher, WatchEvent};

@@ -54,10 +54,39 @@ pub(super) fn build_bundle_bins(
     root: &Path,
     release: bool,
     cargo_features: &[String],
+    import_features: &[String],
     artifacts: &[BundleArtifact],
 ) -> Result<(), String> {
     let args = bundle_cargo_args(release, cargo_features, artifacts);
-    run_status(root, "cargo", &args)
+    run_status(root, "cargo", &args)?;
+    if requires_import_worker(artifacts) {
+        let worker_args = import_worker_cargo_args(release, import_features);
+        run_status(root, "cargo", &worker_args)?;
+    }
+    Ok(())
+}
+
+pub(super) fn import_worker_cargo_args(release: bool, import_features: &[String]) -> Vec<String> {
+    let mut args = vec![
+        "build".to_string(),
+        "-p".to_string(),
+        "acacia-import".to_string(),
+        "--bin".to_string(),
+        "acacia-import-worker".to_string(),
+        "--no-default-features".to_string(),
+    ];
+    if release {
+        args.push("--release".to_string());
+    }
+    let mut features = vec!["import-worker".to_string()];
+    features.extend(import_features.iter().cloned());
+    args.push("--features".to_string());
+    args.push(features.join(","));
+    args
+}
+
+fn requires_import_worker(artifacts: &[BundleArtifact]) -> bool {
+    artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorShell)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -99,5 +128,31 @@ pub(super) fn binary_name(base: &str) -> String {
         format!("{base}.exe")
     } else {
         base.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn import_worker_build_is_exact_and_feature_scoped() {
+        assert_eq!(
+            import_worker_cargo_args(
+                true,
+                &["acacia-core".to_string(), "acacia-render".to_string()]
+            ),
+            vec![
+                "build",
+                "-p",
+                "acacia-import",
+                "--bin",
+                "acacia-import-worker",
+                "--no-default-features",
+                "--release",
+                "--features",
+                "import-worker,acacia-core,acacia-render",
+            ]
+        );
     }
 }

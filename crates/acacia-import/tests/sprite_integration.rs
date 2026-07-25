@@ -1,4 +1,8 @@
-#![cfg(all(feature = "acacia-render2d", feature = "acacia-animation"))]
+#![cfg(all(
+    feature = "acacia-render2d",
+    feature = "acacia-animation",
+    feature = "import-worker-fixtures"
+))]
 
 //! Integration tests for sprite import and atlas emission.
 
@@ -9,14 +13,15 @@ use std::path::{Path, PathBuf};
 use acacia_animation::AnimationClip3D;
 use acacia_asset::{
     AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRole, ImportTarget,
-    Importer, ImporterSettingValue, ImporterSettings,
+    ImporterSettingValue, ImporterSettings,
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
-use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};
+use acacia_import::{ImportPipeline, ImporterRegistry};
 use acacia_render2d::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
+
+mod support;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
@@ -28,6 +33,7 @@ fn temp_dir(label: &str) -> PathBuf {
 }
 
 fn execute_request(
+    registry: &ImporterRegistry,
     asset_id: AssetId,
     source: &Path,
     output_dir: &Path,
@@ -36,17 +42,23 @@ fn execute_request(
     target: ImportTarget,
 ) -> ImportExecuteRequest {
     execute_request_with_settings(
+        registry,
         asset_id,
         source,
         output_dir,
         asset_dir,
         source_registry_path,
         target,
-        ImageImporter::default().settings_schema().defaults(),
+        registry
+            .resolve_by_id("image")
+            .expect("image importer in worker catalog")
+            .settings_schema()
+            .defaults(),
     )
 }
 
 fn execute_request_with_settings(
+    registry: &ImporterRegistry,
     asset_id: AssetId,
     source: &Path,
     output_dir: &Path,
@@ -67,22 +79,18 @@ fn execute_request_with_settings(
         asset_ids_by_key,
     )
     .unwrap();
-    materialized_execute_request(ImageImporter::default(), &analyze_request, output_dir)
+    materialized_execute_request(registry, "image", &analyze_request, output_dir)
 }
 
 fn materialized_execute_request(
-    importer: impl Importer,
+    registry: &ImporterRegistry,
+    importer_id: &str,
     analyze_request: &ImportAnalyzeRequest,
     output_dir: &Path,
 ) -> ImportExecuteRequest {
-    let importer_id = importer.metadata().id;
-    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(importer, acacia_asset::ImporterImplementation::BuiltIn)
-        .expect("register test importer");
     let manifest = ImportManifest::new(analyze_request.target().clone());
     let action = registry
-        .materialize_action(&importer_id, analyze_request, &manifest)
+        .materialize_action(importer_id, analyze_request, &manifest)
         .expect("materialize test action");
     ImportExecuteRequest::new(
         action,
@@ -93,16 +101,25 @@ fn materialized_execute_request(
     .unwrap()
 }
 
-fn sprite_settings(mode: &str, configure: impl FnOnce(&mut Table)) -> ImporterSettings {
-    sprite_and_texture_settings(mode, configure, |_| {})
+fn sprite_settings(
+    registry: &ImporterRegistry,
+    mode: &str,
+    configure: impl FnOnce(&mut Table),
+) -> ImporterSettings {
+    sprite_and_texture_settings(registry, mode, configure, |_| {})
 }
 
 fn sprite_and_texture_settings(
+    registry: &ImporterRegistry,
     mode: &str,
     configure_sprite: impl FnOnce(&mut Table),
     configure_texture: impl FnOnce(&mut Table),
 ) -> ImporterSettings {
-    let defaults = ImageImporter::default().settings_schema().defaults();
+    let defaults = registry
+        .resolve_by_id("image")
+        .expect("image importer in worker catalog")
+        .settings_schema()
+        .defaults();
     let mut root = defaults.values().clone();
     root.insert(
         "asset_kind".to_string(),
@@ -125,8 +142,15 @@ fn sprite_and_texture_settings(
     ImporterSettings::new(root).expect("valid sprite settings")
 }
 
-fn texture_settings(configure: impl FnOnce(&mut Table)) -> ImporterSettings {
-    let defaults = ImageImporter::default().settings_schema().defaults();
+fn texture_settings(
+    registry: &ImporterRegistry,
+    configure: impl FnOnce(&mut Table),
+) -> ImporterSettings {
+    let defaults = registry
+        .resolve_by_id("image")
+        .expect("image importer in worker catalog")
+        .settings_schema()
+        .defaults();
     let mut root = defaults.values().clone();
     let texture = root
         .get_mut("texture")
@@ -134,6 +158,10 @@ fn texture_settings(configure: impl FnOnce(&mut Table)) -> ImporterSettings {
         .expect("texture settings table");
     configure(texture);
     ImporterSettings::new(root).expect("valid texture settings")
+}
+
+fn image_registry(target: ImportTarget) -> ImporterRegistry {
+    support::importer_registry(target, &["acacia-render", "acacia-render2d"])
 }
 
 fn frame(id: &str, name: &str, rect: [i64; 4]) -> Value {
@@ -202,8 +230,9 @@ fn texture_asset_kind_produces_single_texture_output() {
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
 
-    let importer = ImageImporter::default();
+    let registry = image_registry(ImportTarget::default());
     let ctx = execute_request(
+        &registry,
         AssetId::new(),
         &source,
         &cache_dir,
@@ -211,7 +240,7 @@ fn texture_asset_kind_produces_single_texture_output() {
         "assets/plain.png",
         ImportTarget::default(),
     );
-    let result = importer.execute(&ctx).expect("import");
+    let result = registry.execute("image", &ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
     assert_eq!(result.outputs[0].type_name, "Texture");
 
@@ -225,17 +254,18 @@ fn single_sprite_settings_emit_one_sprite_and_atlas() {
     let cache_dir = temp_dir("single-cache");
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 8, 8, [200, 50, 50, 255]);
-    let importer = ImageImporter::default();
+    let registry = image_registry(ImportTarget::default());
     let ctx = execute_request_with_settings(
+        &registry,
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/plain.png",
         ImportTarget::default(),
-        sprite_settings("single", |_| {}),
+        sprite_settings(&registry, "single", |_| {}),
     );
-    let result = importer.execute(&ctx).expect("import");
+    let result = registry.execute("image", &ctx).expect("import");
     assert_eq!(result.outputs.len(), 3);
     let types: Vec<&str> = result
         .outputs
@@ -254,15 +284,16 @@ fn grid_mode_emits_one_sprite_per_cell() {
     let cache_dir = temp_dir("grid-cache");
     let source = asset_dir.join("sheet.png");
     write_solid_png(&source, 32, 16, [255, 255, 255, 255]);
-    let importer = ImageImporter::default();
+    let registry = image_registry(ImportTarget::default());
     let ctx = execute_request_with_settings(
+        &registry,
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/sheet.png",
         ImportTarget::default(),
-        sprite_settings("grid", |sprite| {
+        sprite_settings(&registry, "grid", |sprite| {
             sprite
                 .get_mut("grid")
                 .and_then(Value::as_table_mut)
@@ -273,7 +304,7 @@ fn grid_mode_emits_one_sprite_per_cell() {
                 );
         }),
     );
-    let result = importer.execute(&ctx).expect("import");
+    let result = registry.execute("image", &ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
     assert_eq!(result.outputs.len(), 4);
     let sprite_outs: Vec<_> = result
@@ -293,15 +324,16 @@ fn manual_mode_uses_per_frame_entries() {
     let cache_dir = temp_dir("manual-cache");
     let source = asset_dir.join("hero.png");
     write_solid_png(&source, 32, 16, [255, 255, 255, 255]);
-    let importer = ImageImporter::default();
+    let registry = image_registry(ImportTarget::default());
     let ctx = execute_request_with_settings(
+        &registry,
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
-        sprite_settings("manual", |sprite| {
+        sprite_settings(&registry, "manual", |sprite| {
             sprite.insert(
                 "frames".to_string(),
                 Value::Array(vec![
@@ -311,7 +343,7 @@ fn manual_mode_uses_per_frame_entries() {
             );
         }),
     );
-    let result = importer.execute(&ctx).expect("import");
+    let result = registry.execute("image", &ctx).expect("import");
     assert_eq!(result.outputs.len(), 4);
     // Verify the binary atlas records both sprites.
     let atlas_path = result
@@ -340,15 +372,16 @@ fn polygon_mode_writes_sprite_with_mesh() {
     let cache_dir = temp_dir("polygon-cache");
     let source = asset_dir.join("hex.png");
     write_solid_png(&source, 16, 16, [120, 120, 120, 255]);
-    let importer = ImageImporter::default();
+    let registry = image_registry(ImportTarget::default());
     let ctx = execute_request_with_settings(
+        &registry,
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hex.png",
         ImportTarget::default(),
-        sprite_settings("polygon", |sprite| {
+        sprite_settings(&registry, "polygon", |sprite| {
             sprite
                 .get_mut("polygon")
                 .and_then(Value::as_table_mut)
@@ -356,7 +389,7 @@ fn polygon_mode_writes_sprite_with_mesh() {
                 .insert("sides".to_string(), Value::Integer(6));
         }),
     );
-    let result = importer.execute(&ctx).expect("import");
+    let result = registry.execute("image", &ctx).expect("import");
     // 1 image + 1 sprite + 1 atlas = 3.
     assert_eq!(result.outputs.len(), 3);
     let sprite = result
@@ -383,17 +416,18 @@ fn automatic_mode_finds_alpha_islands() {
     let cache_dir = temp_dir("automatic-cache");
     let source = asset_dir.join("islands.png");
     write_two_island_png(&source);
-    let importer = ImageImporter::default();
+    let registry = image_registry(ImportTarget::default());
     let ctx = execute_request_with_settings(
+        &registry,
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/islands.png",
         ImportTarget::default(),
-        sprite_settings("automatic", |_| {}),
+        sprite_settings(&registry, "automatic", |_| {}),
     );
-    let result = importer.execute(&ctx).expect("import");
+    let result = registry.execute("image", &ctx).expect("import");
     // 1 image + 2 sprites + 1 atlas = 4.
     assert_eq!(result.outputs.len(), 4);
     fs::remove_dir_all(&asset_dir).ok();
@@ -409,23 +443,24 @@ fn stable_id_survives_name_rename() {
     let source = asset_dir.join("hero.png");
     write_solid_png(&source, 8, 8, [255, 255, 255, 255]);
 
-    let importer = ImageImporter::default();
+    let registry = image_registry(ImportTarget::default());
     let asset_id = AssetId::new();
     let ctx = execute_request_with_settings(
+        &registry,
         asset_id,
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
-        sprite_settings("manual", |sprite| {
+        sprite_settings(&registry, "manual", |sprite| {
             sprite.insert(
                 "frames".to_string(),
                 Value::Array(vec![frame("first_id", "name_a", [0, 0, 8, 8])]),
             );
         }),
     );
-    let result_one = importer.execute(&ctx).expect("first import");
+    let result_one = registry.execute("image", &ctx).expect("first import");
     let id_one = result_one
         .outputs
         .iter()
@@ -434,20 +469,21 @@ fn stable_id_survives_name_rename() {
         .asset_id;
 
     let ctx_two = execute_request_with_settings(
+        &registry,
         asset_id,
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
-        sprite_settings("manual", |sprite| {
+        sprite_settings(&registry, "manual", |sprite| {
             sprite.insert(
                 "frames".to_string(),
                 Value::Array(vec![frame("first_id", "name_b", [0, 0, 8, 8])]),
             );
         }),
     );
-    let result_two = importer.execute(&ctx_two).expect("second import");
+    let result_two = registry.execute("image", &ctx_two).expect("second import");
     let id_two = result_two
         .outputs
         .iter()
@@ -460,20 +496,21 @@ fn stable_id_survives_name_rename() {
     );
 
     let ctx_three = execute_request_with_settings(
+        &registry,
         asset_id,
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
-        sprite_settings("manual", |sprite| {
+        sprite_settings(&registry, "manual", |sprite| {
             sprite.insert(
                 "frames".to_string(),
                 Value::Array(vec![frame("different_id", "name_b", [0, 0, 8, 8])]),
             );
         }),
     );
-    let result_three = importer.execute(&ctx_three).expect("third import");
+    let result_three = registry.execute("image", &ctx_three).expect("third import");
     let id_three = result_three
         .outputs
         .iter()

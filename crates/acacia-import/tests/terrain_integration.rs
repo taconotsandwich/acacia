@@ -1,23 +1,30 @@
-#![cfg(feature = "acacia-terrain")]
+#![cfg(all(feature = "acacia-terrain", feature = "import-worker-fixtures"))]
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportTarget, Importer,
+    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportTarget,
     ImporterSettingValue, ImporterSettings,
 };
 use acacia_core::AssetId;
-use acacia_import::{ImageImporter, ImporterRegistry};
+use acacia_import::ImporterRegistry;
+
+mod support;
 
 fn image_settings(
+    registry: &ImporterRegistry,
     split: i64,
     splatmaps: &[&str],
     holes: &str,
     detail_density: &str,
 ) -> ImporterSettings {
-    let defaults = ImageImporter::default().settings_schema().defaults();
+    let defaults = registry
+        .resolve_by_id("image")
+        .expect("image importer in worker catalog")
+        .settings_schema()
+        .defaults();
     let mut root = defaults.values().clone();
     root.insert(
         "asset_kind".to_string(),
@@ -107,6 +114,7 @@ fn analyze_request(
 }
 
 fn execute_request(
+    registry: &ImporterRegistry,
     source: &Path,
     output_dir: &Path,
     asset_dir: &Path,
@@ -115,13 +123,6 @@ fn execute_request(
     let source = source.canonicalize().expect("canonical terrain source");
     let asset_dir = asset_dir.canonicalize().expect("canonical asset root");
     let analyze_request = analyze_request(&source, &asset_dir, settings);
-    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            ImageImporter::default(),
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register image importer");
     let manifest = ImportManifest::new(analyze_request.target().clone());
     let action = registry
         .materialize_action("image", &analyze_request, &manifest)
@@ -135,22 +136,29 @@ fn execute_request(
     .unwrap()
 }
 
+fn image_registry() -> ImporterRegistry {
+    support::importer_registry(
+        ImportTarget::default(),
+        &["acacia-render", "acacia-terrain"],
+    )
+}
+
 #[test]
 fn terrain_asset_kind_bakes_the_configured_tile() {
     let asset_dir = tempfile::tempdir().unwrap();
     let cache_dir = tempfile::tempdir().unwrap();
     let source = asset_dir.path().join("height.png");
     write_heightmap(&source, 5);
+    let registry = image_registry();
     let request = execute_request(
+        &registry,
         &source,
         cache_dir.path(),
         asset_dir.path(),
-        image_settings(1, &[], "", ""),
+        image_settings(&registry, 1, &[], "", ""),
     );
 
-    let result = ImageImporter::default()
-        .execute(&request)
-        .expect("terrain import");
+    let result = registry.execute("image", &request).expect("terrain import");
     let bytes = fs::read(&result.outputs[0].output_path).expect("read terrain output");
 
     assert_eq!(result.outputs[0].type_name, "TerrainTileData");
@@ -161,13 +169,14 @@ fn terrain_asset_kind_bakes_the_configured_tile() {
 fn terrain_analysis_declares_configured_companions() {
     let asset_dir = tempfile::tempdir().unwrap();
     let source = asset_dir.path().join("height.png");
+    let registry = image_registry();
     let request = analyze_request(
         &source,
         asset_dir.path(),
-        image_settings(1, &["splat.png"], "holes.png", "detail.png"),
+        image_settings(&registry, 1, &["splat.png"], "holes.png", "detail.png"),
     );
-    let analysis = ImageImporter::default()
-        .analyze(&request)
+    let analysis = registry
+        .analyze("image", &request)
         .expect("terrain analysis");
 
     assert_eq!(
@@ -186,15 +195,17 @@ fn split_setting_emits_one_primary_and_three_subassets() {
     let cache_dir = tempfile::tempdir().unwrap();
     let source = asset_dir.path().join("height.png");
     write_heightmap(&source, 9);
+    let registry = image_registry();
     let request = execute_request(
+        &registry,
         &source,
         cache_dir.path(),
         asset_dir.path(),
-        image_settings(2, &[], "", ""),
+        image_settings(&registry, 2, &[], "", ""),
     );
 
-    let result = ImageImporter::default()
-        .execute(&request)
+    let result = registry
+        .execute("image", &request)
         .expect("split terrain import");
 
     assert_eq!(result.outputs.len(), 4);

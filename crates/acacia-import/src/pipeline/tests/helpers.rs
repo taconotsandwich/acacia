@@ -1,7 +1,45 @@
-fn pipeline_with_importer(
+fn fixture_worker_registry(
+    target: acacia_asset::ImportTarget,
+    fixture_packages: impl IntoIterator<Item = &'static str>,
+) -> crate::ImporterRegistry {
+    let executable = PathBuf::from(
+        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
+    );
+    assert!(
+        executable.is_absolute(),
+        "ACACIA_IMPORT_FIXTURE_WORKER_PATH must be absolute"
+    );
+    assert!(
+        executable
+            .metadata()
+            .map(|metadata| metadata.is_file())
+            .unwrap_or(false),
+        "ACACIA_IMPORT_FIXTURE_WORKER_PATH must name an existing file"
+    );
+
+    let mut packages = std::collections::BTreeSet::from(["acacia-core".to_string()]);
+    packages.extend(
+        fixture_packages
+            .into_iter()
+            .map(std::string::ToString::to_string),
+    );
+    let initialization = acacia_import_protocol::WorkerInitialization::new(
+        "acacia-test-engine",
+        target,
+        packages.into_iter().collect(),
+        Vec::new(),
+    )
+    .expect("fixture worker initialization must be valid");
+    crate::ImporterRegistry::start_worker(&executable, &initialization)
+        .expect("fixture worker must start")
+}
+
+fn pipeline_with_packages(
     asset_dir: impl Into<PathBuf>,
     project_root: impl Into<PathBuf>,
-    importer: impl Importer,
+    target: acacia_asset::ImportTarget,
+    fixture_packages: impl IntoIterator<Item = &'static str>,
 ) -> ImportPipeline {
     let asset_dir = asset_dir.into();
     let project_root = project_root.into();
@@ -10,37 +48,29 @@ fn pipeline_with_importer(
         project_root.join("assets"),
         "test pipeline must use the project asset root"
     );
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            importer,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("test importer metadata must be valid");
-    registry.into_pipeline(project_root)
+    fixture_worker_registry(target, fixture_packages).into_pipeline(project_root)
+}
+
+fn pipeline_with_importer(
+    asset_dir: impl Into<PathBuf>,
+    project_root: impl Into<PathBuf>,
+    fixture: impl WorkerFixture,
+) -> ImportPipeline {
+    pipeline_with_packages(
+        asset_dir,
+        project_root,
+        acacia_asset::ImportTarget::default(),
+        [fixture.package()],
+    )
 }
 
 fn pipeline_with_importer_and_target(
     asset_dir: impl Into<PathBuf>,
     project_root: impl Into<PathBuf>,
     target: acacia_asset::ImportTarget,
-    importer: impl Importer,
+    fixture: impl WorkerFixture,
 ) -> ImportPipeline {
-    let asset_dir = asset_dir.into();
-    let project_root = project_root.into();
-    assert_eq!(
-        asset_dir,
-        project_root.join("assets"),
-        "test pipeline must use the project asset root"
-    );
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            importer,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("test importer metadata must be valid");
-    registry.into_pipeline_with_target(project_root, target)
+    pipeline_with_packages(asset_dir, project_root, target, [fixture.package()])
 }
 
 fn resolved_output_path(pipeline: &ImportPipeline, asset_id: AssetId) -> PathBuf {

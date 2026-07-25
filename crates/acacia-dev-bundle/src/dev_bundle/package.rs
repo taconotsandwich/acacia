@@ -398,6 +398,7 @@ mod tests {
         let launcher_bin = compile_macho(&bin_dir, "acacia-launcher");
         let editor_bin = compile_macho(&bin_dir, "acacia-editor-shell");
         let cli_bin = compile_macho(&bin_dir, "acacia");
+        let import_worker_bin = compile_macho(&bin_dir, "acacia-import-worker");
         std::fs::create_dir_all(root.join("samples")).unwrap();
         std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
         let manifest_path = root.join("editor-package-build.json");
@@ -410,6 +411,7 @@ mod tests {
                 launcher_bin: &launcher_bin,
                 editor_bin: &editor_bin,
                 cli_bin: &cli_bin,
+                import_worker_bin: &import_worker_bin,
                 dotnet_config: "Debug",
                 manifest_path: &manifest_path,
                 artifacts: &[],
@@ -438,6 +440,7 @@ mod tests {
             "Contents/MacOS/acacia-launcher",
             "Contents/MacOS/acacia-editor-shell",
             "Contents/MacOS/acacia-cli",
+            "Contents/MacOS/acacia-import-worker",
         ] {
             let meta = std::fs::symlink_metadata(signed_app.join(entry)).unwrap();
             assert!(
@@ -502,12 +505,24 @@ mod tests {
         let bin_dir = root.join("target/release");
         std::fs::create_dir_all(&bin_dir).unwrap();
         let cli_bin = bin_dir.join("acacia");
+        let import_worker_bin = bin_dir.join("acacia-import-worker");
         std::fs::write(&cli_bin, b"#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::write(&import_worker_bin, b"#!/bin/sh\nexit 0\n").unwrap();
         std::fs::set_permissions(&cli_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(&import_worker_bin, std::fs::Permissions::from_mode(0o755))
+            .unwrap();
         std::fs::create_dir_all(root.join("samples")).unwrap();
         std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
         let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
-        stage_cli_bundle(root, &bundle_dir, &cli_bin, "Debug", &[BundleArtifact::Cli]).unwrap();
+        stage_cli_bundle(
+            root,
+            &bundle_dir,
+            &cli_bin,
+            &import_worker_bin,
+            "Debug",
+            &[BundleArtifact::Cli],
+        )
+        .unwrap();
         // The staged CLI is a symlink, the invariant the packaging step resolves.
         assert!(std::fs::symlink_metadata(bundle_dir.join("bin/acacia"))
             .unwrap()
@@ -531,6 +546,7 @@ mod tests {
         assert!(listing.status.success());
         let listing = String::from_utf8_lossy(&listing.stdout);
         let mut saw_cli = false;
+        let mut saw_import_worker = false;
         for line in listing.lines() {
             let name = line.split_whitespace().last().unwrap_or_default();
             if name.is_empty() {
@@ -546,9 +562,15 @@ mod tests {
             );
             if name == "acacia-0.1.0/bin/acacia" {
                 saw_cli = true;
+            } else if name == "acacia-0.1.0/bin/acacia-import-worker" {
+                saw_import_worker = true;
             }
         }
         assert!(saw_cli, "the CLI binary must be in the archive");
+        assert!(
+            saw_import_worker,
+            "the import worker binary must be in the archive"
+        );
 
         // Extract and confirm the CLI is a real file with its executable bit.
         let extract_dir = root.join("extract");
@@ -562,6 +584,7 @@ mod tests {
             .expect("run tar -xz");
         assert!(extract.success());
         let extracted_cli = extract_dir.join("acacia-0.1.0/bin/acacia");
+        let extracted_worker = extract_dir.join("acacia-0.1.0/bin/acacia-import-worker");
         let meta = std::fs::symlink_metadata(&extracted_cli).unwrap();
         assert!(
             meta.file_type().is_file(),
@@ -572,5 +595,8 @@ mod tests {
             0,
             "the extracted CLI must keep its executable bit"
         );
+        let worker_meta = std::fs::symlink_metadata(&extracted_worker).unwrap();
+        assert!(worker_meta.file_type().is_file());
+        assert_ne!(worker_meta.permissions().mode() & 0o111, 0);
     }
 }

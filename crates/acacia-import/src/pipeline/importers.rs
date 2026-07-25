@@ -78,13 +78,4 @@ impl ImportPipeline {
             ))
         })
     }
-
-    pub(super) fn importer_by_id(
-        &self,
-        importer_id: &str,
-    ) -> Result<&dyn acacia_asset::Importer, AssetRegistryError> {
-        self.importer_registry
-            .resolve_by_id(importer_id)
-            .map_err(|error| AssetRegistryError::Import(error.to_string()))
-    }
 }

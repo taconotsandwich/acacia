@@ -3,7 +3,7 @@ use acacia_graph::GraphCompilerRegistry;
 #[cfg(all(feature = "acacia-graph", feature = "acacia-render"))]
 use std::sync::Arc;
 
-use crate::registry::ImporterRegistry;
+use super::BuiltinImporterRegistry;
 
 const PACKAGE_ANIMATION: &str = "acacia-animation";
 #[cfg(feature = "acacia-audio")]
@@ -33,7 +33,7 @@ const PACKAGE_UI: &str = "acacia-ui";
 const PACKAGE_VIDEO: &str = "acacia-video";
 
 pub(super) fn register_enabled_importers(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     #[cfg(feature = "acacia-render")]
@@ -85,7 +85,7 @@ pub(super) fn register_enabled_importers(
 
 #[cfg(feature = "acacia-render")]
 fn register_render_importers(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if !package_enabled(PACKAGE_RENDER) {
@@ -97,7 +97,7 @@ fn register_render_importers(
 
 #[cfg(feature = "acacia-render3d")]
 fn register_render3d_importers(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if !package_enabled(PACKAGE_RENDER3D) {
@@ -107,7 +107,10 @@ fn register_render3d_importers(
 }
 
 #[cfg(feature = "acacia-import-gltf")]
-fn register_gltf_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+fn register_gltf_importer(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
     if package_enabled(PACKAGE_IMPORT_GLTF) {
         registry.register_builtin(crate::gltf_importer::GltfImporter::new(package_enabled(
             PACKAGE_ANIMATION,
@@ -116,7 +119,10 @@ fn register_gltf_importer(registry: &mut ImporterRegistry, package_enabled: impl
 }
 
 #[cfg(feature = "acacia-import-fbx")]
-fn register_fbx_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+fn register_fbx_importer(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
     if package_enabled(PACKAGE_IMPORT_FBX) {
         registry.register_builtin(crate::fbx_importer::FbxImporter::new(package_enabled(
             PACKAGE_ANIMATION,
@@ -125,7 +131,10 @@ fn register_fbx_importer(registry: &mut ImporterRegistry, package_enabled: impl 
 }
 
 #[cfg(feature = "acacia-import-obj")]
-fn register_obj_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+fn register_obj_importer(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
     if package_enabled(PACKAGE_IMPORT_OBJ) {
         registry.register_builtin(crate::obj_importer::ObjImporter);
     }
@@ -133,7 +142,7 @@ fn register_obj_importer(registry: &mut ImporterRegistry, package_enabled: impl 
 
 #[cfg(feature = "acacia-import-aseprite")]
 fn register_aseprite_importer(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_IMPORT_ASEPRITE) {
@@ -143,7 +152,7 @@ fn register_aseprite_importer(
 
 #[cfg(feature = "acacia-audio")]
 fn register_audio_importers(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_AUDIO) {
@@ -153,7 +162,7 @@ fn register_audio_importers(
 
 #[cfg(feature = "acacia-video")]
 fn register_video_importers(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_VIDEO) {
@@ -162,7 +171,7 @@ fn register_video_importers(
 }
 
 fn register_acaciadata_importer(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     // `.acaciadata` is the common authored-data envelope. Graph source uses it
@@ -190,7 +199,7 @@ fn register_acaciadata_importer(
 
 #[cfg(feature = "acacia-render2d")]
 fn register_render2d_importers(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if !package_enabled(PACKAGE_RENDER2D) {
@@ -202,7 +211,7 @@ fn register_render2d_importers(
 
 #[cfg(feature = "acacia-tilemap")]
 fn register_tilemap_importers(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if !package_enabled(PACKAGE_TILEMAP) {
@@ -215,7 +224,7 @@ fn register_tilemap_importers(
 
 #[cfg(feature = "acacia-terrain")]
 fn register_terrain_importers(
-    registry: &mut ImporterRegistry,
+    registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_TERRAIN) {
@@ -224,7 +233,10 @@ fn register_terrain_importers(
 }
 
 #[cfg(feature = "acacia-ui")]
-fn register_ui_importers(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+fn register_ui_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
     if package_enabled(PACKAGE_UI) {
         registry.register_builtin(crate::ui_document_importer::UIDocumentImporter);
     }

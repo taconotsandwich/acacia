@@ -22,6 +22,26 @@ use acacia_project::{
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+fn fixture_import_worker_path() -> PathBuf {
+    std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+        .map(PathBuf::from)
+        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker")
+}
+
+fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
+    let registry =
+        assets::importer_registry_for_build_with_worker(ctx, &fixture_import_worker_path())?;
+    assets::step_import_with_registry(ctx, registry)
+}
+
+fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
+    assets::step_merge_package_assets_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
+}
+
+fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
+    assets::step_pack_nodes_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
+}
+
 fn build_and_pack_content_groups(
     ctx: &BuildContext,
 ) -> Result<shader_validation::ShaderBuildOutput, CliError> {

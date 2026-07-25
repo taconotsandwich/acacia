@@ -11,7 +11,7 @@ use acacia_asset::{
     AssetKey, AssetRegistryError, ImportTarget, ImporterSettingValue, ImporterSettings,
 };
 use acacia_core::AssetId;
-use acacia_import::{project_importer_registry, HostPluginRole};
+use acacia_import::{project_importer_registry, HostPluginRole, ImporterRegistry};
 
 use crate::error::ImportCliError as CliError;
 
@@ -111,10 +111,35 @@ pub fn cmd_import_model(
     source_path: &Path,
 ) -> Result<ImportModelReport, CliError> {
     let staged = stage_external_model(project_dir, source_path)?;
-    let asset_dir = project_dir.join("assets");
     let target = ImportTarget::default();
-
     let registry = project_importer_registry(project_dir, HostPluginRole::Client, &target)?;
+    import_staged_model(project_dir, staged, registry)
+}
+
+#[cfg(feature = "import-worker-fixtures")]
+pub fn cmd_import_model_with_registry(
+    project_dir: &Path,
+    source_path: &Path,
+    registry: ImporterRegistry,
+) -> Result<ImportModelReport, CliError> {
+    let staged = stage_external_model(project_dir, source_path)?;
+    import_staged_model(project_dir, staged, registry)
+}
+
+fn import_staged_model(
+    project_dir: &Path,
+    staged: StagedModel,
+    registry: ImporterRegistry,
+) -> Result<ImportModelReport, CliError> {
+    let target = ImportTarget::default();
+    if registry.target() != &target {
+        return Err(CliError::Other(format!(
+            "import-model registry target {:?} does not match the required target {:?}",
+            registry.target(),
+            target
+        )));
+    }
+    let asset_dir = project_dir.join("assets");
     let default_settings = registry
         .default_binding_for_source(&staged.staged_path)?
         .settings()
@@ -140,7 +165,7 @@ pub fn cmd_import_model(
         texture_references.insert(dependency.reference.clone());
     }
     let staged_model_key = staged_asset_key(&asset_dir, &staged.staged_path)?;
-    let mut pipeline = registry.into_pipeline_with_target(project_dir, target);
+    let mut pipeline = registry.into_pipeline(project_dir);
     pipeline.load_state()?;
     let base_settings = pipeline
         .registry()

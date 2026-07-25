@@ -169,7 +169,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("graph.acaciadata");
     fs::write(&source, b"type = \"Graph\"\nschema = \"acacia.graph.v1\"\n").unwrap();
-    let mut context = crate::test_support::execute_request(
+    let context = crate::test_support::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),

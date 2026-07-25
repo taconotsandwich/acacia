@@ -85,8 +85,6 @@ impl Importer for FbxImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ImporterRegistry;
-    use acacia_asset::hash_file;
     use acacia_core::AssetId;
     use acacia_loader::{AssetLoader, AssetServer, HandleState, LoadContext};
     use std::fs;
@@ -146,38 +144,26 @@ Connections:  {
 "#;
 
     #[test]
-    fn import_pipeline_imports_fbx_to_canonical_mesh_cache() {
-        let cache_dir = make_temp_dir("cache");
-        let asset_dir = cache_dir.join("assets");
-        let models_dir = asset_dir.join("models");
-        fs::create_dir_all(&models_dir).expect("create models dir");
-        let source = models_dir.join("triangle.fbx");
+    fn direct_import_emits_loadable_canonical_mesh() {
+        let asset_dir = make_temp_dir("direct-assets");
+        let cache_dir = make_temp_dir("direct-cache");
+        let source = asset_dir.join("triangle.fbx");
         fs::write(&source, TRIANGLE_FBX).expect("write fbx");
 
-        let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
-        let mut pipeline = registry.into_pipeline(&cache_dir);
-        let asset_id = pipeline.import_file(&source).expect("import fbx").asset_id;
-
-        let cache_path = pipeline
-            .output_path(asset_id)
-            .expect("resolve output")
-            .expect("FBX output");
-        assert!(
-            cache_path.exists(),
-            "FBX import must write canonical cache file at {}",
-            cache_path.display()
+        let asset_id = AssetId::new();
+        let ctx = crate::test_support::execute_request(
+            asset_id,
+            source.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+            FbxImporter::default().settings_schema().defaults(),
         );
-        let manifest_output = pipeline
-            .manifest()
-            .output(asset_id)
-            .expect("manifest output should be recorded");
-        assert_eq!(
-            manifest_output.object_sha256,
-            hash_file(&cache_path).expect("hash cached file")
-        );
-        assert!(manifest_output.dependencies.is_empty());
+        let result = FbxImporter::default().execute(&ctx).expect("import fbx");
+        let output = &result.outputs[0];
+        assert!(Path::new(&output.output_path).exists());
+        assert!(output.output_path.ends_with(".bin"));
+        assert!(output.dependencies.is_empty());
 
-        let bytes = fs::read(&cache_path).expect("read cached mesh");
+        let bytes = fs::read(&output.output_path).expect("read cached mesh");
         let mut load_ctx = LoadContext::new(asset_id);
         let mesh = acacia_mesh::MeshLoader
             .load(&bytes, &mut load_ctx)
@@ -192,28 +178,13 @@ Connections:  {
         server.register_loader(acacia_mesh::MeshLoader);
         let handle = server.load_from_bytes::<acacia_mesh::Mesh>(asset_id, &bytes);
         assert_eq!(handle.state(), HandleState::Loaded);
-        let loaded_mesh = handle.get().expect("runtime mesh should be loaded");
-        assert_eq!(loaded_mesh.vertex_count(), 3);
-
-        fs::remove_dir_all(&cache_dir).ok();
-    }
-
-    #[test]
-    fn direct_import_reports_bin_output_path() {
-        let asset_dir = make_temp_dir("direct-assets");
-        let cache_dir = make_temp_dir("direct-cache");
-        let source = asset_dir.join("triangle.fbx");
-        fs::write(&source, TRIANGLE_FBX).expect("write fbx");
-
-        let ctx = crate::test_support::execute_request(
-            AssetId::new(),
-            source.to_string_lossy().to_string(),
-            cache_dir.to_string_lossy().to_string(),
-            FbxImporter::default().settings_schema().defaults(),
+        assert_eq!(
+            handle
+                .get()
+                .expect("runtime mesh should be loaded")
+                .vertex_count(),
+            3
         );
-        let result = FbxImporter::default().execute(&ctx).expect("import fbx");
-        assert!(Path::new(&result.outputs[0].output_path).exists());
-        assert!(result.outputs[0].output_path.ends_with(".bin"));
 
         fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();

@@ -22,19 +22,16 @@ fn import_all_discovers_uppercase_extension_through_catalog() {
 
 #[test]
 fn registry_construction_rejects_duplicate_extension_ownership() {
-    let mut importer_registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    importer_registry
-        .register(
-            crate::CopyImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register copy importer");
+    let copy = acacia_asset::ImporterCatalogEntry::from_importer(
+        &crate::CopyImporter,
+        acacia_asset::ImporterImplementation::BuiltIn,
+        "acacia-test-engine",
+    )
+    .expect("copy declaration");
+    let conflicting = conflicting_text_catalog_entry();
 
     assert_eq!(
-        importer_registry.register(
-            ConflictingTextImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        ),
+        acacia_asset::ImporterCatalog::new(vec![copy, conflicting]),
         Err(crate::ImporterCatalogError::DuplicateExtensionOwner {
             extension: "txt".to_string(),
             owner_id: "copy".to_string(),

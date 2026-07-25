@@ -1,6 +1,8 @@
 use std::fmt;
 
-use acacia_asset::{AssetKey, ImportActionIdentity, ImportTarget};
+use acacia_asset::{
+    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportTarget, ImporterRequest,
+};
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
@@ -218,6 +220,89 @@ impl fmt::Display for ImportFailure {
 }
 
 impl std::error::Error for ImportFailure {}
+
+pub fn validate_failure_match(
+    importer_id: &str,
+    request: &ImporterRequest,
+    target: &ImportTarget,
+    failure: &ImportFailure,
+) -> Result<(), ImportFailureMatchError> {
+    if failure.target() != target {
+        return Err(ImportFailureMatchError::Target);
+    }
+    let expected_phase = match request {
+        ImporterRequest::ValidateSettings(_) | ImporterRequest::Analyze(_) => {
+            ImportFailurePhase::Analysis
+        }
+        ImporterRequest::Execute(_) => ImportFailurePhase::Execution,
+    };
+    if failure.phase() != expected_phase {
+        return Err(ImportFailureMatchError::Phase {
+            expected: expected_phase,
+            actual: failure.phase(),
+        });
+    }
+    let matches = match (request, failure.context()) {
+        (
+            ImporterRequest::ValidateSettings(_),
+            ImportFailureContext::Importer {
+                importer_id: failed_importer_id,
+            },
+        ) => failed_importer_id == importer_id,
+        (ImporterRequest::Analyze(request), ImportFailureContext::Source { .. }) => {
+            source_context_matches(importer_id, request, failure.context())
+        }
+        (
+            ImporterRequest::Execute(request),
+            ImportFailureContext::Action {
+                source_path,
+                action,
+            },
+        ) => {
+            request.importer().importer_id() == importer_id
+                && source_path == request.source_path()
+                && action == request.identity()
+        }
+        _ => false,
+    };
+    if matches {
+        Ok(())
+    } else {
+        Err(ImportFailureMatchError::Context)
+    }
+}
+
+fn source_context_matches(
+    importer_id: &str,
+    request: &ImportAnalyzeRequest,
+    context: &ImportFailureContext,
+) -> bool {
+    matches!(
+        context,
+        ImportFailureContext::Source {
+            source_path,
+            source_key: Some(source_key),
+            asset_id: Some(asset_id),
+            importer_id: Some(failed_importer_id),
+        } if source_path == request.source_path()
+            && source_key == request.source_key()
+            && *asset_id == request.asset_id()
+            && failed_importer_id == importer_id
+    )
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum ImportFailureMatchError {
+    #[error("import worker failure target does not match the active worker target")]
+    Target,
+    #[error("import worker failure phase `{actual}` does not match `{expected}`")]
+    Phase {
+        expected: ImportFailurePhase,
+        actual: ImportFailurePhase,
+    },
+    #[error("import worker failure context does not match the active request")]
+    Context,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImportFailureContractError {

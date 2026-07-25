@@ -1,3 +1,5 @@
+#![cfg(feature = "import-worker-fixtures")]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -6,7 +8,9 @@ use acacia_asset::{
     ManifestOutput,
 };
 use acacia_core::AssetId;
-use acacia_import::{CopyImporter, ImportPipeline, ImporterRegistry};
+use acacia_import::ImportPipeline;
+
+mod support;
 
 // Generate a unique temp directory path using a random AssetId.
 fn make_temp_dir(label: &str) -> PathBuf {
@@ -20,15 +24,10 @@ fn make_temp_dir(label: &str) -> PathBuf {
 
 fn test_pipeline(asset_dir: &Path) -> ImportPipeline {
     let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
-    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(CopyImporter, acacia_asset::ImporterImplementation::BuiltIn)
-        .expect("register copy importer");
-    registry.into_pipeline_with_target(
+    support::importer_registry(target, &[]).into_pipeline(
         asset_dir
             .parent()
             .expect("asset directory has project root"),
-        target,
     )
 }
 

@@ -8,8 +8,6 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use crate::ActionMaterializationFailure;
-
 use super::failure::action_failure;
 use super::{ArtifactChange, ArtifactChangeKind, ImportOutcome, ImportPipeline};
 
@@ -83,26 +81,7 @@ impl ImportPipeline {
                 error,
             )
         })?;
-        let importer = self.importer_by_id(&importer_id).map_err(|error| {
-            action_failure(
-                path,
-                &self.target,
-                &action,
-                ImportFailurePhase::Analysis,
-                ImportFailureKind::ImporterUnavailable,
-                error,
-            )
-        })?;
-        let import_result: ImportResult = importer.execute(&request).map_err(|error| {
-            action_failure(
-                path,
-                &self.target,
-                &action,
-                ImportFailurePhase::Execution,
-                ImportFailureKind::ImporterRejected,
-                error,
-            )
-        })?;
+        let import_result: ImportResult = self.importer_registry.execute(&importer_id, &request)?;
         request
             .validate_result(&import_result)
             .map_err(AssetRegistryError::from)
@@ -236,24 +215,11 @@ impl ImportPipeline {
                 error,
             )
         })?;
-        let verified_action = self
-            .importer_registry
-            .materialize_action(&importer_id, &analyze_request, &self.manifest)
-            .map_err(|failure| {
-                let error = match failure {
-                    ActionMaterializationFailure::ImporterUnavailable(error)
-                    | ActionMaterializationFailure::ImporterRejected(error)
-                    | ActionMaterializationFailure::InvalidAction(error) => error,
-                };
-                action_failure(
-                    path,
-                    &self.target,
-                    &action,
-                    ImportFailurePhase::Evaluation,
-                    ImportFailureKind::InputsChanged,
-                    error,
-                )
-            })?;
+        let verified_action = self.importer_registry.materialize_action(
+            &importer_id,
+            &analyze_request,
+            &self.manifest,
+        )?;
         if verified_action != action {
             return Err(action_failure(
                 path,

@@ -23,7 +23,7 @@ pub fn cmd_import(project: &Path, target_platform: &str) -> Result<(), CliError>
         .map_err(|error| CliError::Other(error.to_string()))?;
     // The exact target selects the platform's texture format and size limit.
     let importer_registry = project_importer_registry(project, HostPluginRole::Client, &target)?;
-    let mut pipeline = importer_registry.into_pipeline_with_target(project, target);
+    let mut pipeline = importer_registry.into_pipeline(project);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;

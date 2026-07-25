@@ -6,8 +6,7 @@ use acacia_asset::{
     ImportManifest, ImportTarget, ImportValidateSettingsRequest, ProjectImportStore,
 };
 use acacia_import::{
-    project_importer_registry, HostPluginRole, ImportFailure, ImportOptions, ImportOutcome,
-    ImporterRegistry,
+    HostPluginRole, ImportFailure, ImportOptions, ImportOutcome, ImporterRegistry,
 };
 
 use crate::data_fields::DataAssetManifest;
@@ -29,10 +28,12 @@ use super::EditorProjectError;
 
 #[path = "asset_lifecycle/registry_io.rs"]
 mod registry_io;
+#[cfg(test)]
+use registry_io::fixture_worker_executable;
 pub(crate) use registry_io::{
     begin_journaled_asset_write, commit_project_asset_write, committed_generation,
-    importer_registry_for_project, register_project_source_asset,
-    validate_asset_registry_for_project,
+    importer_registry_for_project, importer_registry_for_project_target,
+    register_project_source_asset, validate_asset_registry_for_project,
 };
 #[path = "asset_lifecycle/import_analysis.rs"]
 mod import_analysis;
@@ -222,8 +223,8 @@ pub(crate) fn import_project_file(
 ) -> Result<ImportOutcome, ImportFailure> {
     let target = ImportTarget::default();
     let importer_registry =
-        project_importer_registry(project_dir, HostPluginRole::Client, &target)?;
-    let mut pipeline = importer_registry.into_pipeline_with_target(project_dir, target);
+        importer_registry_for_project_target(project_dir, HostPluginRole::Client, &target)?;
+    let mut pipeline = importer_registry.into_pipeline(project_dir);
     pipeline.load_state()?;
     let outcome = pipeline.import_file_with_options(
         source_file,
@@ -295,12 +296,12 @@ fn import_dependency_index_for_registry(
                 "importable source '{source_path}' is missing its importer binding"
             ))
         })?;
-        let importer = registry
-            .resolve_by_id(binding.importer_id())
-            .map_err(|error| acacia_asset::AssetRegistryError::Import(error.to_string()))?;
-        importer.validate_settings(&ImportValidateSettingsRequest {
-            settings: binding.settings().clone(),
-        })?;
+        registry.validate_settings(
+            binding.importer_id(),
+            &ImportValidateSettingsRequest {
+                settings: binding.settings().clone(),
+            },
+        )?;
         let request = project_analyze_request(
             project_dir,
             &asset_registry,
@@ -309,7 +310,7 @@ fn import_dependency_index_for_registry(
             binding.settings().clone(),
             ImportTarget::default(),
         )?;
-        let analysis = importer.analyze(&request)?;
+        let analysis = registry.analyze(binding.importer_id(), &request)?;
         analysis
             .validate_for(&request)
             .map_err(acacia_asset::AssetRegistryError::from)?;

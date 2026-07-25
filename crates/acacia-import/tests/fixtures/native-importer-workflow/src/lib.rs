@@ -52,13 +52,15 @@ impl Importer for WorkflowImporter {
         request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         ANALYZED.store(true, Ordering::Release);
-        Ok(
-            ImportAnalysis::new(format!("native-workflow:{}", request.source_path()))?
-                .with_source_inputs(vec![PathBuf::from(format!(
-                    "{}.meta",
-                    request.source_path()
-                ))])?,
-        )
+        Ok(ImportAnalysis::new(format!(
+            "native-workflow:{}:{}",
+            std::process::id(),
+            request.source_path()
+        ))?
+        .with_source_inputs(vec![PathBuf::from(format!(
+            "{}.meta",
+            request.source_path()
+        ))])?)
     }
 
     fn execute(
@@ -72,6 +74,9 @@ impl Importer for WorkflowImporter {
         }
 
         let source = std::fs::read(request.source_path())?;
+        if source == b"abort-worker" {
+            std::process::abort();
+        }
         let output_path = request.output_path(request.asset_id());
         std::fs::write(&output_path, source)?;
 

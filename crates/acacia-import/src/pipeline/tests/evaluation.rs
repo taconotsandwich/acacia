@@ -1,18 +1,13 @@
 #[test]
 fn centralized_evaluation_returns_status_with_the_exact_action() {
-    let asset_dir = make_temp_dir().canonicalize().expect("canonical asset root");
+    let asset_dir = make_temp_dir()
+        .canonicalize()
+        .expect("canonical asset root");
     let project_root = asset_dir.parent().expect("project root");
     let source = asset_dir.join("evaluation.txt");
     fs::write(&source, b"current source").expect("write source");
 
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            crate::CopyImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register copy importer");
-    let mut pipeline = registry.into_pipeline(project_root);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, crate::CopyImporter);
     let outcome = pipeline.import_file(&source).expect("import source");
     let registry_path = pipeline
         .registry_asset_path(&source)
@@ -44,10 +39,7 @@ fn centralized_evaluation_returns_status_with_the_exact_action() {
             },
         )
         .expect("evaluate current action");
-    assert_eq!(
-        current.status(),
-        crate::ImportEvaluationStatus::Current
-    );
+    assert_eq!(current.status(), crate::ImportEvaluationStatus::Current);
     assert_eq!(validation_calls.get(), 1);
 
     fs::write(&source, b"changed source").expect("change source");
@@ -63,10 +55,7 @@ fn centralized_evaluation_returns_status_with_the_exact_action() {
             },
         )
         .expect("evaluate changed action");
-    assert_eq!(
-        required.status(),
-        crate::ImportEvaluationStatus::Required
-    );
+    assert_eq!(required.status(), crate::ImportEvaluationStatus::Required);
     assert_eq!(
         required.action().primary().content_sha256(),
         &acacia_asset::hash_file(&source).expect("hash changed source")

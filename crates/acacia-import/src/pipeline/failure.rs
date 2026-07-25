@@ -6,8 +6,6 @@ use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
 };
 
-use crate::registry::ActionMaterializationFailure;
-
 pub(crate) fn project_failure(
     project_root: &Path,
     target: &ImportTarget,
@@ -71,43 +69,6 @@ pub(crate) fn action_failure(
         error.to_string(),
     )
     .expect("action import failures have valid structured context")
-}
-
-pub(crate) fn source_materialization_failure(
-    source_path: &Path,
-    target: &ImportTarget,
-    source_key: &AssetKey,
-    asset_id: AssetId,
-    importer_id: &str,
-    failure: ActionMaterializationFailure,
-) -> ImportFailure {
-    let (kind, error) = materialization_parts(failure);
-    source_failure(
-        source_path,
-        target,
-        Some(source_key),
-        Some(asset_id),
-        Some(importer_id),
-        ImportFailurePhase::Analysis,
-        kind,
-        error,
-    )
-}
-
-fn materialization_parts(
-    failure: ActionMaterializationFailure,
-) -> (ImportFailureKind, AssetRegistryError) {
-    match failure {
-        ActionMaterializationFailure::ImporterUnavailable(error) => {
-            (ImportFailureKind::ImporterUnavailable, error)
-        }
-        ActionMaterializationFailure::ImporterRejected(error) => {
-            (ImportFailureKind::ImporterRejected, error)
-        }
-        ActionMaterializationFailure::InvalidAction(error) => {
-            (ImportFailureKind::InvalidAction, error)
-        }
-    }
 }
 
 fn display_path(path: &Path) -> String {

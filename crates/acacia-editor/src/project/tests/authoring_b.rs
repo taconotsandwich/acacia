@@ -82,8 +82,7 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = ImporterRegistry::with_defaults("acacia-test-engine")
-        .unwrap()
+    let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();
@@ -155,8 +154,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = ImporterRegistry::with_defaults("acacia-test-engine")
-        .unwrap()
+    let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_3D_DATA_TYPE)
         .unwrap()
         .to_string();
@@ -213,8 +211,7 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = ImporterRegistry::with_defaults("acacia-test-engine")
-        .unwrap()
+    let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();
@@ -256,8 +253,7 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = ImporterRegistry::with_defaults("acacia-test-engine")
-        .unwrap()
+    let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
         .unwrap()
         .to_string();

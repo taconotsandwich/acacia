@@ -226,14 +226,26 @@ enabled = ["acacia-import-gltf"]
     )
     .unwrap();
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let importer_registry = acacia_import::project_importer_registry(
-        project_dir,
-        acacia_import::HostPluginRole::Client,
-        &ctx.target.import_target(ctx.role),
-    )
-    .unwrap();
+    let catalog =
+        acacia_asset::ImporterCatalog::new(vec![acacia_asset::ImporterCatalogEntry::new(
+            acacia_asset::ImporterDeclaration::new(
+                acacia_asset::ImporterMetadata::new(
+                    "gltf",
+                    "test-binding",
+                    "acacia-import-gltf",
+                    ["gltf", "glb"],
+                    acacia_asset::ImportStage::Aggregate,
+                ),
+                acacia_asset::ImporterSettingsSchema::empty(),
+            )
+            .unwrap(),
+            acacia_asset::ImporterImplementation::BuiltIn,
+            "0.1.0",
+        )
+        .unwrap()])
+        .unwrap();
     let mut asset_registry = acacia_asset::AssetRegistry::new();
-    let source_id = importer_registry
+    let source_id = catalog
         .register_imported_source(&mut asset_registry, "assets/hero.glb", "Model")
         .unwrap();
     let subasset_id = asset_registry
@@ -293,7 +305,7 @@ scale = [1.0, 1.0, 1.0]
         &imported_bytes,
     );
 
-    step_pack_nodes(&ctx)
+    super::assets::step_pack_nodes_with_catalog(&ctx, &catalog)
         .expect("packing a world with an imported-model fragment instance must expand it");
 
     let packed = ctx.build_dir.join("data").join("worlds").join("main.bin");

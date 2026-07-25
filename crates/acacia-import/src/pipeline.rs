@@ -89,10 +89,10 @@ impl ImportOutcome {
 impl ImportPipeline {
     pub(crate) fn with_importer_registry(
         project_root: impl Into<PathBuf>,
-        target: ImportTarget,
         importer_registry: ImporterRegistry,
     ) -> Self {
         let project_root = project_root.into();
+        let target = importer_registry.target().clone();
         Self {
             registry: AssetRegistry::new(),
             manifest: ImportManifest::new(target.clone()),
@@ -177,5 +177,5 @@ impl ImportPipeline {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "import-worker-fixtures"))]
 mod tests;

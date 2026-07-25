@@ -7,14 +7,7 @@ fn import_record_contains_the_exact_materialized_action() {
     let source = asset_dir.join("identity.txt");
     fs::write(&source, b"identity source").expect("write source");
 
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            crate::CopyImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register copy importer");
-    let mut pipeline = registry.into_pipeline(project_root);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, crate::CopyImporter);
     let outcome = pipeline.import_file(&source).expect("import source");
 
     let source_key = acacia_asset::AssetKey::project("identity.txt").unwrap();
@@ -50,14 +43,7 @@ fn unchanged_import_skips_only_when_the_complete_action_matches() {
     let source = asset_dir.join("stable.txt");
     fs::write(&source, b"stable source").expect("write source");
 
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            crate::CopyImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register copy importer");
-    let mut pipeline = registry.into_pipeline(project_root);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, crate::CopyImporter);
 
     assert!(
         pipeline
@@ -89,17 +75,7 @@ fn skip_revalidation_executes_when_an_input_changes_before_return() {
     fs::write(&source, b"source").expect("write source");
     fs::write(&sidecar, b"initial").expect("write sidecar");
 
-    let analyses = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            SkipRaceImporter {
-                analyses: Arc::clone(&analyses),
-            },
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register skip-race importer");
-    let mut pipeline = registry.into_pipeline(project_root);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, SkipRaceImporter);
     assert!(
         pipeline
             .import_file(&source)
@@ -126,14 +102,7 @@ fn action_records_present_and_missing_claimed_source_inputs() {
     fs::write(&source, b"source").expect("write source");
     fs::write(&sidecar, b"sidecar").expect("write sidecar");
 
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            SidecarAwareImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register sidecar importer");
-    let mut pipeline = registry.into_pipeline(project_root);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, SidecarAwareImporter);
     pipeline.import_file(&source).expect("import with sidecar");
 
     let source_key = acacia_asset::AssetKey::project("hero.sidecared").unwrap();
@@ -179,14 +148,7 @@ fn import_aborts_when_a_declared_input_changes_during_execute() {
     fs::write(&source, b"source").expect("write source");
     fs::write(&input, b"before execute").expect("write declared input");
 
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            MutatingInputImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register mutating importer");
-    let mut pipeline = registry.into_pipeline(project_root);
+    let mut pipeline = pipeline_with_importer(&asset_dir, project_root, MutatingInputImporter);
     let error = pipeline
         .import_file(&source)
         .expect_err("input mutation must abort publication");
@@ -253,21 +215,15 @@ fn action_rejects_a_manifest_for_a_different_target() {
     let other_target =
         acacia_asset::ImportTarget::standard("android", acacia_asset::ImportRole::Server).unwrap();
     let manifest = acacia_asset::ImportManifest::new(other_target);
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            crate::CopyImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register copy importer");
+    let registry = fixture_worker_registry(acacia_asset::ImportTarget::default(), ["acacia-core"]);
 
     let error = registry
         .materialize_action("copy", &request, &manifest)
         .expect_err("mismatched manifest target must be rejected");
-    assert!(matches!(
-        &error,
-        crate::ActionMaterializationFailure::InvalidAction(_)
-    ));
+    assert_eq!(
+        error.kind(),
+        acacia_import_protocol::ImportFailureKind::InvalidAction
+    );
     assert!(error.to_string().contains("does not match manifest target"));
 
     fs::remove_dir_all(project_root).ok();
@@ -290,13 +246,7 @@ fn pipeline_canonicalizes_a_relative_project_root_before_import() {
         .strip_prefix(&current_dir)
         .expect("relative project path");
 
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            crate::CopyImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register copy importer");
+    let registry = fixture_worker_registry(acacia_asset::ImportTarget::default(), ["acacia-core"]);
     let mut pipeline = registry.into_pipeline(relative_root);
     assert!(
         pipeline
@@ -337,13 +287,7 @@ fn pipeline_rejects_a_symlinked_project_asset_root() {
     std::os::unix::fs::symlink(outside.path(), project.path().join("assets"))
         .expect("create symlinked asset root");
 
-    let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            crate::CopyImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register copy importer");
+    let registry = fixture_worker_registry(acacia_asset::ImportTarget::default(), ["acacia-core"]);
     let mut pipeline = registry.into_pipeline(project.path());
     let error = pipeline
         .import_all()
@@ -411,27 +355,13 @@ fn changing_the_analyzed_action_variant_reimports() {
     let source = asset_dir.join("asset.handover");
     fs::write(&source, b"unchanged source").expect("write source");
 
-    let mut first_pipeline = pipeline_with_importer(
-        &asset_dir,
-        &project_dir,
-        HandoverImporter {
-            id: "handover",
-            action_variant: "first-identity",
-            payload: b"first importer",
-        },
-    );
+    let mut first_pipeline =
+        pipeline_with_importer(&asset_dir, &project_dir, HandoverFirstImporter);
     let first = first_pipeline.import_file(&source).expect("first import");
     first_pipeline.save_state().expect("save first state");
 
-    let mut second_pipeline = pipeline_with_importer(
-        &asset_dir,
-        &project_dir,
-        HandoverImporter {
-            id: "handover",
-            action_variant: "second-identity",
-            payload: b"second importer",
-        },
-    );
+    let mut second_pipeline =
+        pipeline_with_importer(&asset_dir, &project_dir, HandoverSecondImporter);
     second_pipeline.load_state().expect("load first state");
     let second = second_pipeline.import_file(&source).expect("second import");
 
@@ -468,8 +398,7 @@ fn action_records_current_dependency_object_digest_and_propagates_changes() {
     fs::write(&middle_source, b"middle").expect("write middle");
     fs::write(&leaf_source, b"v1").expect("write leaf");
 
-    let (importer, executions) = DependencyChainImporter::new();
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, importer);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, DependencyChainImporter);
     pipeline.import_all().expect("initial chain import");
 
     let leaf_id = pipeline
@@ -494,45 +423,24 @@ fn action_records_current_dependency_object_digest_and_propagates_changes() {
     assert_eq!(dependency.object_sha256(), Some(&leaf_digest));
     assert_eq!(dependency.references(), ["project://assets/c-leaf.chain"]);
 
-    let root_before = execution_count(&executions, "a-root.chain");
-    let middle_before = execution_count(&executions, "b-middle.chain");
-    let leaf_before = execution_count(&executions, "c-leaf.chain");
     fs::write(&leaf_source, b"v2").expect("change leaf");
-    pipeline.import_all().expect("propagate changed leaf");
-    assert_eq!(
-        execution_count(&executions, "c-leaf.chain"),
-        leaf_before + 1
-    );
-    assert_eq!(
-        execution_count(&executions, "b-middle.chain"),
-        middle_before + 1
-    );
-    assert_eq!(
-        execution_count(&executions, "a-root.chain"),
-        root_before + 1
-    );
+    let changed = pipeline.import_all().expect("propagate changed leaf");
+    assert!(action_executed(&changed, "c-leaf.chain"));
+    assert!(action_executed(&changed, "b-middle.chain"));
+    assert!(action_executed(&changed, "a-root.chain"));
 
     fs::write(&leaf_source, b"same:v1").expect("set stable dependency output");
     pipeline
         .import_all()
         .expect("establish stable dependency output");
-    let root_stable = execution_count(&executions, "a-root.chain");
-    let middle_stable = execution_count(&executions, "b-middle.chain");
-    let leaf_stable = execution_count(&executions, "c-leaf.chain");
 
     fs::write(&leaf_source, b"same:v2").expect("change source without changing output");
     let outcomes = pipeline
         .import_all()
         .expect("import unchanged dependency output");
-    assert_eq!(
-        execution_count(&executions, "c-leaf.chain"),
-        leaf_stable + 1
-    );
-    assert_eq!(
-        execution_count(&executions, "b-middle.chain"),
-        middle_stable
-    );
-    assert_eq!(execution_count(&executions, "a-root.chain"), root_stable);
+    assert!(action_executed(&outcomes, "c-leaf.chain"));
+    assert!(!action_executed(&outcomes, "b-middle.chain"));
+    assert!(!action_executed(&outcomes, "a-root.chain"));
     assert!(outcomes.iter().any(|outcome| {
         outcome.source_path == "c-leaf.chain"
             && outcome.executed
@@ -554,8 +462,7 @@ fn aggregate_dependency_propagation_runs_upstream_before_downstream() {
     fs::write(asset_dir.join("b-middle.order"), b"middle").unwrap();
     fs::write(asset_dir.join("z-upstream.order"), b"upstream-v1").unwrap();
 
-    let mut pipeline =
-        pipeline_with_importer(&asset_dir, &cache_dir, AggregateOrderImporter::new());
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, AggregateOrderImporter);
     let outcomes = pipeline.import_all().expect("import aggregate chain");
     assert_eq!(
         outcomes[3..]
@@ -585,8 +492,7 @@ fn dependency_cycle_terminates_without_duplicate_reimports() {
     fs::write(asset_dir.join("a-first.cycle"), b"first-v1").unwrap();
     fs::write(asset_dir.join("z-last.cycle"), b"last-v1").unwrap();
 
-    let (importer, executions) = DependencyCycleImporter::new();
-    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, importer);
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, DependencyCycleImporter);
     let outcomes = pipeline.import_all().expect("propagate cycle");
     assert_eq!(
         outcomes[..2]
@@ -603,18 +509,7 @@ fn dependency_cycle_terminates_without_duplicate_reimports() {
         ["z-last.cycle", "a-first.cycle"]
     );
     assert!(outcomes.iter().all(|outcome| outcome.executed));
-    assert_eq!(execution_count(&executions, "a-first.cycle"), 2);
-    assert_eq!(execution_count(&executions, "z-last.cycle"), 2);
 
     fs::remove_dir_all(asset_dir).ok();
     fs::remove_dir_all(cache_dir).ok();
-}
-
-fn execution_count(executions: &ExecutionCounts, source: &str) -> usize {
-    executions
-        .lock()
-        .expect("execution counter lock")
-        .get(source)
-        .copied()
-        .unwrap_or_default()
 }

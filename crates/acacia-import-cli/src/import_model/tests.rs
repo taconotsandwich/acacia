@@ -12,6 +12,20 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "import-worker-fixtures")]
+    fn fixture_importer_registry(project: &Path) -> acacia_import::ImporterRegistry {
+        let worker = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
+        let target = ImportTarget::default();
+        acacia_import::project_importer_registry_with_worker(
+            project,
+            HostPluginRole::Client,
+            &target,
+            Path::new(&worker),
+        )
+        .expect("start project fixture import worker")
+    }
+
     #[test]
     fn stage_external_model_with_dependencies_copies_source_and_dependencies() {
         let external = tempfile::tempdir().expect("external tempdir");
@@ -195,6 +209,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "import-worker-fixtures")]
     fn import_model_publishes_fragments_to_the_project_import_store() {
         let external = tempfile::tempdir().expect("external tempdir");
         let project = tempfile::tempdir().expect("project tempdir");
@@ -206,7 +221,12 @@ mod tests {
         let source = external.path().join("tri.glb");
         std::fs::write(&source, triangle_glb()).expect("write glb");
 
-        let report = cmd_import_model(project.path(), &source).expect("import triangle glb");
+        let report = cmd_import_model_with_registry(
+            project.path(),
+            &source,
+            fixture_importer_registry(project.path()),
+        )
+        .expect("import triangle glb");
         assert!(report.staged_path.exists());
 
         let store = acacia_asset::ProjectImportStore::open(project.path())
@@ -236,13 +256,23 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "import-worker-fixtures")]
     #[ignore = "set ACACIA_TEST_FBX=/absolute/path/to/external.fbx to run this against a real DCC-authored file"]
     fn import_external_fbx_from_env_path() {
         let source = std::env::var("ACACIA_TEST_FBX").expect("ACACIA_TEST_FBX must be set");
         let project = tempfile::tempdir().expect("project tempdir");
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[project]\nname = \"external-fbx\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-fbx\", \"acacia-animation\"]\n",
+        )
+        .expect("write project manifest");
 
-        let report =
-            cmd_import_model(project.path(), Path::new(&source)).expect("import external fbx");
+        let report = cmd_import_model_with_registry(
+            project.path(),
+            Path::new(&source),
+            fixture_importer_registry(project.path()),
+        )
+        .expect("import external fbx");
 
         assert!(report.staged_path.exists());
         let store = acacia_asset::ProjectImportStore::open(project.path())

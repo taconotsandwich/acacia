@@ -1,41 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportRecord,
-    ImportResult, ImportStage, Importer, ImporterMetadata, ImporterSettingsSchema, ManifestOutput,
+    ImportRecord, ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
+    ImporterImplementation, ImporterMetadata, ImporterSettingsSchema, ManifestOutput,
     ProjectImportStore,
 };
 use acacia_core::AssetId;
-use acacia_import::ImporterRegistry;
-
-struct NodeArtifactImporter;
-
-impl Importer for NodeArtifactImporter {
-    fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "test-node-artifact",
-            "1",
-            "acacia-core",
-            ["fbx", "glb"],
-            ImportStage::Source,
-        )
-    }
-
-    fn settings_schema(&self) -> ImporterSettingsSchema {
-        ImporterSettingsSchema::empty()
-    }
-
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
-        Ok(ImportAnalysis::new("1")?)
-    }
-
-    fn execute(&self, _request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        panic!("node artifact fixtures publish prepared outputs directly")
-    }
-}
 
 pub(super) fn publish_node_artifact(
     project_dir: &Path,
@@ -45,14 +15,25 @@ pub(super) fn publish_node_artifact(
 ) -> (AssetId, PathBuf) {
     let target = acacia_asset::ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project_dir).unwrap();
-    let mut importers = ImporterRegistry::new("test-engine").expect("construct importer registry");
-    importers
-        .register(
-            NodeArtifactImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .unwrap();
-    let primary_id = importers
+    let declaration = ImporterDeclaration::new(
+        ImporterMetadata::new(
+            "test-node-artifact",
+            "1",
+            "acacia-core",
+            ["fbx", "glb"],
+            ImportStage::Source,
+        ),
+        ImporterSettingsSchema::empty(),
+    )
+    .unwrap();
+    let catalog = ImporterCatalog::new(vec![ImporterCatalogEntry::new(
+        declaration,
+        ImporterImplementation::BuiltIn,
+        "test-engine",
+    )
+    .unwrap()])
+    .unwrap();
+    let primary_id = catalog
         .register_imported_source(write.registry_mut(), source_path, "Node")
         .unwrap();
     let asset_id = subasset

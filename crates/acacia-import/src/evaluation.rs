@@ -4,7 +4,7 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use crate::pipeline::failure::{action_failure, source_materialization_failure};
+use crate::pipeline::failure::action_failure;
 use crate::ImporterRegistry;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -46,18 +46,7 @@ impl ImporterRegistry {
         validate_outputs: impl FnOnce(&ImportRecord) -> Result<bool, AssetRegistryError>,
     ) -> Result<ImportEvaluation, ImportFailure> {
         let source_path = std::path::Path::new(request.source_path());
-        let action = self
-            .materialize_action(importer_id, request, manifest)
-            .map_err(|failure| {
-                source_materialization_failure(
-                    source_path,
-                    request.target(),
-                    request.source_key(),
-                    request.asset_id(),
-                    importer_id,
-                    failure,
-                )
-            })?;
+        let action = self.materialize_action(importer_id, request, manifest)?;
         let status = match manifest.get(action.primary().source_key()) {
             Some(record)
                 if record.action == action

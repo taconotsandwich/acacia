@@ -4,6 +4,7 @@ pub(super) fn analyze(
     importer: &AcaciaDataImporter,
     request: &ImportAnalyzeRequest,
 ) -> Result<ImportAnalysis, AssetRegistryError> {
+    let _ = importer;
     let source = Path::new(request.source_path());
     let type_name = read_acaciadata_type_header(source)?;
     let selected = match type_name.as_str() {
@@ -14,7 +15,18 @@ pub(super) fn analyze(
         ),
         other => format!("type:{other}"),
     };
+    #[cfg(any(
+        feature = "acacia-render2d",
+        feature = "acacia-animation",
+        feature = "acacia-graph"
+    ))]
     let mut analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
+    #[cfg(not(any(
+        feature = "acacia-render2d",
+        feature = "acacia-animation",
+        feature = "acacia-graph"
+    )))]
+    let analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
     match type_name.as_str() {
         #[cfg(feature = "acacia-render2d")]
         "AnimationClip2D" if importer.render2d_enabled => {

@@ -1,11 +1,10 @@
-#![cfg(feature = "acacia-render2d")]
+#![cfg(all(feature = "acacia-render2d", feature = "import-worker-fixtures"))]
 
 //! End-to-end pipeline test for the Tiled (`.tmj` / `.tmx`) importer.
 //!
 //! Per-commit tests already cover the parser, the importer's individual
 //! emissions, and a `TileDataLoader` byte round-trip. This file goes one step
-//! further: drive a Tiled map through the public
-//! `ImporterRegistry::with_defaults("acacia-test-engine").unwrap() -> into_pipeline -> import_file` surface
+//! further: drive a Tiled map through the public worker-backed import pipeline
 //! that downstream callers (the editor, `acacia build`) actually use, then
 //! decode the emitted packed Node cache file through `acacia_node::NodeFile` to
 //! confirm the importer's output is loadable by the runtime's node-file path.
@@ -15,9 +14,10 @@ use std::path::PathBuf;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_core::AssetId;
-use acacia_import::ImporterRegistry;
 use acacia_node::NodeFile;
 use image::RgbaImage;
+
+mod support;
 
 const TMJ_MAP_WITH_OBJECTS: &str = r#"{
     "version": "1.10", "tiledversion": "1.10.0",
@@ -138,7 +138,10 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     fs::write(&map_path, TMJ_MAP_WITH_OBJECTS).expect("write tmj fixture");
 
     // Drive the public surface: registry -> pipeline -> import_file.
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = support::importer_registry(
+        acacia_asset::ImportTarget::default(),
+        &["acacia-render2d", "acacia-tilemap"],
+    );
     let mut pipeline = registry.into_pipeline(
         asset_dir
             .parent()

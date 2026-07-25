@@ -84,33 +84,58 @@ impl Plugin for AssetWatcherPlugin {
 mod tests {
     use super::AssetWatcherPlugin;
 
+    use crate::watcher::AssetWatcher;
+    use acacia_app::App;
+    use acacia_loader::AssetLoaderPlugin;
+
+    #[cfg(feature = "import-worker-fixtures")]
     use std::time::Duration;
 
-    use acacia_app::App;
+    #[cfg(feature = "import-worker-fixtures")]
     use acacia_core::AssetId;
+    #[cfg(feature = "import-worker-fixtures")]
     use acacia_ecs::{Phase, Resource, World};
-    use acacia_loader::{AssetEvent, AssetLoaderPlugin, AssetServer, TextAsset};
+    #[cfg(feature = "import-worker-fixtures")]
+    use acacia_loader::{AssetEvent, AssetServer, TextAsset};
 
-    use crate::copy_importer::CopyImporter;
+    #[cfg(feature = "import-worker-fixtures")]
     use crate::pipeline::ImportPipeline;
-    use crate::watcher::AssetWatcher;
 
+    #[cfg(feature = "import-worker-fixtures")]
     fn copy_pipeline(asset_dir: impl Into<std::path::PathBuf>) -> ImportPipeline {
         let asset_dir = asset_dir.into();
         let project_root = asset_dir
             .parent()
             .expect("asset directory has project root");
-        let mut registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-        registry
-            .register(CopyImporter, acacia_asset::ImporterImplementation::BuiltIn)
-            .expect("register copy importer");
-        registry.into_pipeline(project_root)
+        let executable = std::path::PathBuf::from(
+            std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+                .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
+        );
+        assert!(
+            executable.is_absolute(),
+            "ACACIA_IMPORT_FIXTURE_WORKER_PATH must be absolute"
+        );
+        let executable = executable
+            .canonicalize()
+            .expect("fixture worker path must exist");
+        assert!(executable.is_file(), "fixture worker path must name a file");
+        let initialization = acacia_import_protocol::WorkerInitialization::new(
+            "acacia-test-engine",
+            acacia_asset::ImportTarget::default(),
+            vec!["acacia-core".to_string()],
+            Vec::new(),
+        )
+        .expect("fixture worker initialization must be valid");
+        crate::ImporterRegistry::start_worker(&executable, &initialization)
+            .expect("fixture worker must start")
+            .into_pipeline(project_root)
     }
 
     /// Create a canonicalized temp directory. Canonicalizing resolves macOS
     /// symlinks (e.g. `/var` -> `/private/var`) so the paths the OS watcher
     /// reports strip cleanly against the pipeline's `asset_dir`, keeping the
     /// re-imported asset id equal to the one loaded up front.
+    #[cfg(feature = "import-worker-fixtures")]
     fn canonical_temp_dir(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir()
             .join(format!("acacia-watcher-plugin-{tag}-{}", AssetId::new()))
@@ -119,13 +144,16 @@ mod tests {
         std::fs::canonicalize(&dir).unwrap_or(dir)
     }
 
+    #[cfg(feature = "import-worker-fixtures")]
     #[derive(Default)]
     struct ReloadLog(Vec<AssetId>);
+    #[cfg(feature = "import-worker-fixtures")]
     impl Resource for ReloadLog {}
 
     /// Records the `AssetEvent::Reloaded` ids delivered to the ECS event queue
     /// each frame. This is the exact seam `ui_canvas_sync_system` reads, so it
     /// proves the reload reaches the ECS, not just the asset store.
+    #[cfg(feature = "import-worker-fixtures")]
     fn record_reloaded(world: &mut World) {
         let ids: Vec<AssetId> = world
             .read_events::<AssetEvent>()
@@ -156,6 +184,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "import-worker-fixtures")]
     fn no_op_without_asset_server() {
         let asset_dir = canonical_temp_dir("no-server");
 
@@ -174,6 +203,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "import-worker-fixtures")]
     fn starts_watcher_and_ticks_when_prerequisites_present() {
         let asset_dir = canonical_temp_dir("ready");
 
@@ -196,6 +226,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "import-worker-fixtures")]
     fn on_disk_change_reloads_asset_and_emits_reloaded_event() {
         let asset_dir = canonical_temp_dir("e2e");
 

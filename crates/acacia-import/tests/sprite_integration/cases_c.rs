@@ -13,7 +13,9 @@ fn sibling_normal_settings_populate_stored_sprite_normal_map() {
     let normal_id = AssetId::new();
     let sprite_key = AssetKey::project("assets/textures/hero.png").unwrap();
     let normal_key = AssetKey::project("assets/textures/hero_n.png").unwrap();
+    let registry = image_registry(ImportTarget::default());
     let settings = sprite_and_texture_settings(
+        &registry,
         "single",
         |_| {},
         |texture| {
@@ -33,10 +35,8 @@ fn sibling_normal_settings_populate_stored_sprite_normal_map() {
         BTreeMap::from([(sprite_key, sprite_id), (normal_key, normal_id)]),
     )
     .unwrap();
-    let ctx = materialized_execute_request(ImageImporter::default(), &analyze_request, &cache);
-    let result = ImageImporter::default()
-        .execute(&ctx)
-        .expect("sprite import");
+    let ctx = materialized_execute_request(&registry, "image", &analyze_request, &cache);
+    let result = registry.execute("image", &ctx).expect("sprite import");
     let sprite_output = result
         .outputs
         .iter()
@@ -90,7 +90,7 @@ path = "ui/buttons/*.png"
     )
     .expect("descriptor");
 
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = image_registry(ImportTarget::default());
     let mut pipeline = registry.into_pipeline(&project_root);
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
@@ -111,10 +111,11 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
         .to_path_buf();
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = image_registry(ImportTarget::default());
+    let settings = sprite_settings(&registry, "single", |_| {});
     let mut pipeline = registry.into_pipeline(&project_root);
     pipeline
-        .configure_importer_settings(&source, sprite_settings("single", |_| {}))
+        .configure_importer_settings(&source, settings)
         .expect("configure sprite settings");
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
@@ -133,11 +134,20 @@ fn editing_registry_settings_triggers_reimport() {
     let source = asset_dir.join("plain.png");
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
 
-    let mut pipeline = ImporterRegistry::with_defaults("acacia-test-engine")
-        .unwrap()
-        .into_pipeline(&project_root);
+    let registry = image_registry(ImportTarget::default());
+    let single_settings = sprite_settings(&registry, "single", |_| {});
+    let grid_settings = sprite_settings(&registry, "grid", |sprite| {
+        let Some(Value::Table(grid)) = sprite.get_mut("grid") else {
+            panic!("grid settings table");
+        };
+        grid.insert(
+            "cell_size".to_string(),
+            Value::Array(vec![Value::Integer(2), Value::Integer(2)]),
+        );
+    });
+    let mut pipeline = registry.into_pipeline(&project_root);
     pipeline
-        .configure_importer_settings(&source, sprite_settings("single", |_| {}))
+        .configure_importer_settings(&source, single_settings)
         .expect("configure single sprite settings");
     pipeline.import_all().expect("first run");
     let source_key = AssetKey::project("assets/plain.png").unwrap();
@@ -148,15 +158,6 @@ fn editing_registry_settings_triggers_reimport() {
         .action
         .sha256();
 
-    let grid_settings = sprite_settings("grid", |sprite| {
-        let Some(Value::Table(grid)) = sprite.get_mut("grid") else {
-            panic!("grid settings table");
-        };
-        grid.insert(
-            "cell_size".to_string(),
-            Value::Array(vec![Value::Integer(2), Value::Integer(2)]),
-        );
-    });
     pipeline
         .configure_importer_settings(&source, grid_settings)
         .expect("configure grid sprite settings");
@@ -174,14 +175,14 @@ fn editing_registry_settings_triggers_reimport() {
 
 #[test]
 fn registry_routes_acaciadata_to_typed_data_importer() {
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = support::importer_registry(ImportTarget::default(), &[]);
     let importer = registry.resolve(Path::new("walk.acaciadata")).unwrap();
     assert_eq!(importer.metadata().id, "acaciadata");
 }
 
 #[test]
 fn registry_routes_spriteatlas_to_atlas_importer() {
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render2d"]);
     let importer = registry.resolve(Path::new("buttons.spriteatlas")).unwrap();
     assert!(importer
         .metadata()
@@ -198,7 +199,7 @@ fn import_pipeline_from_registry_runs_full_set() {
         .expect("asset directory has project root")
         .to_path_buf();
     write_solid_png(&asset_dir.join("plain.png"), 4, 4, [255, 0, 0, 255]);
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render"]);
     let mut pipeline: ImportPipeline = registry.into_pipeline(&project_root);
     pipeline.import_all().expect("pipeline runs");
 

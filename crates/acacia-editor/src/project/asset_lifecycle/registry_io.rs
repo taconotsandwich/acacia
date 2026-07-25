@@ -2,7 +2,11 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
-use acacia_import::{project_importer_registry, HostPluginRole, ImporterRegistry};
+#[cfg(not(test))]
+use acacia_import::project_importer_registry;
+#[cfg(test)]
+use acacia_import::project_importer_registry_with_worker;
+use acacia_import::{HostPluginRole, ImportFailure, ImporterRegistry};
 
 use super::super::EditorProjectError;
 
@@ -10,11 +14,40 @@ pub(crate) fn importer_registry_for_project(
     project_dir: &Path,
 ) -> Result<ImporterRegistry, EditorProjectError> {
     let target = ImportTarget::default();
-    Ok(project_importer_registry(
+    Ok(importer_registry_for_project_target(
         project_dir,
         HostPluginRole::Client,
         &target,
     )?)
+}
+
+pub(crate) fn importer_registry_for_project_target(
+    project_dir: &Path,
+    role: HostPluginRole,
+    target: &ImportTarget,
+) -> Result<ImporterRegistry, ImportFailure> {
+    #[cfg(not(test))]
+    {
+        project_importer_registry(project_dir, role, target)
+    }
+    #[cfg(test)]
+    {
+        let executable = fixture_worker_executable();
+        project_importer_registry_with_worker(project_dir, role, target, &executable)
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn fixture_worker_executable() -> std::path::PathBuf {
+    let executable = std::path::PathBuf::from(
+        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
+    );
+    assert!(
+        executable.is_absolute(),
+        "ACACIA_IMPORT_FIXTURE_WORKER_PATH must be absolute"
+    );
+    executable
 }
 
 pub(crate) fn register_project_source_asset(

@@ -42,9 +42,8 @@ fn delete_project_asset_removes_same_source_subassets() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
     let mut registry = AssetRegistry::new();
-    let importers =
-        ImporterRegistry::with_defaults("acacia-test-engine").expect("construct importer registry");
-    let primary_id = importers
+    let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
+    let primary_id = catalog
         .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
         .unwrap();
     registry

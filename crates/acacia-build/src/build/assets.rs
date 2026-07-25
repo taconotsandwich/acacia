@@ -41,12 +41,17 @@ pub(super) fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<()
 }
 
 pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
+    let importer_registry = importer_registry_for_build(ctx)?;
+    step_import_with_registry(ctx, importer_registry)
+}
+
+pub(super) fn step_import_with_registry(
+    ctx: &BuildContext,
+    importer_registry: ImporterRegistry,
+) -> Result<(), CliError> {
     eprintln!("step 2/14: importing assets...");
 
-    let import_target = ctx.target.import_target(ctx.role);
-    let importer_registry = importer_registry_for_build(ctx)?;
-
-    let mut pipeline = importer_registry.into_pipeline_with_target(&ctx.project_dir, import_target);
+    let mut pipeline = importer_registry.into_pipeline(&ctx.project_dir);
     pipeline.load_state()?;
     let imported = if ctx.asset_dir.exists() {
         pipeline.import_all()?
@@ -63,6 +68,19 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
 }
 
 pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
+    if ctx.package_dirs.is_empty() {
+        eprintln!("step 3/14: merging package assets...");
+        eprintln!("  no packages, skipping");
+        return Ok(());
+    }
+    let importer_registry = importer_registry_for_build(ctx)?;
+    step_merge_package_assets_with_catalog(ctx, importer_registry.catalog())
+}
+
+pub(super) fn step_merge_package_assets_with_catalog(
+    ctx: &BuildContext,
+    importer_catalog: &acacia_asset::ImporterCatalog,
+) -> Result<(), CliError> {
     eprintln!("step 3/14: merging package assets...");
 
     if ctx.package_dirs.is_empty() {
@@ -74,7 +92,7 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
     let mut project_registry = ProjectImportStore::open(&ctx.project_dir)?
         .registry()
         .clone();
-    importer_registry_for_build(ctx)?.validate_registry(&project_registry)?;
+    importer_catalog.validate_registry(&project_registry)?;
 
     let mut total_merged = 0;
 
@@ -143,7 +161,7 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
 
     // Write the merged registry to the staging area for downstream steps.
     if total_merged > 0 {
-        importer_registry_for_build(ctx)?.validate_registry(&project_registry)?;
+        importer_catalog.validate_registry(&project_registry)?;
         let staging_dir = ctx.build_dir.join("data");
         std::fs::create_dir_all(&staging_dir)?;
         let merged_toml = project_registry
@@ -157,6 +175,14 @@ pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliErr
 }
 
 pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
+    let importer_registry = importer_registry_for_build(ctx)?;
+    step_pack_nodes_with_catalog(ctx, importer_registry.catalog())
+}
+
+pub(super) fn step_pack_nodes_with_catalog(
+    ctx: &BuildContext,
+    importer_catalog: &acacia_asset::ImporterCatalog,
+) -> Result<(), CliError> {
     eprintln!("step 10/14: packing nodes...");
 
     let field_map = load_build_field_map(ctx)?;
@@ -173,8 +199,7 @@ pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
     let authoring = super::authoring_registry::authoring_components();
     let mut resolver =
         ProjectRegistryResolver::new(&ctx.project_dir, ctx.target.import_target(ctx.role))?;
-    importer_registry_for_build(ctx)?
-        .validate_registry(resolver.source_resolver.store().registry())?;
+    importer_catalog.validate_registry(resolver.source_resolver.store().registry())?;
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut count = 0;
 
@@ -367,6 +392,25 @@ fn importer_registry_for_build(ctx: &BuildContext) -> Result<ImporterRegistry, C
     };
     let target = ctx.target.import_target(ctx.role);
     Ok(project_importer_registry(&ctx.project_dir, role, &target)?)
+}
+
+#[cfg(test)]
+pub(super) fn importer_registry_for_build_with_worker(
+    ctx: &BuildContext,
+    executable: &Path,
+) -> Result<ImporterRegistry, CliError> {
+    let role = if ctx.is_server() {
+        HostPluginRole::Server
+    } else {
+        HostPluginRole::Client
+    };
+    let target = ctx.target.import_target(ctx.role);
+    Ok(acacia_import::project_importer_registry_with_worker(
+        &ctx.project_dir,
+        role,
+        &target,
+        executable,
+    )?)
 }
 
 impl NodeInstanceResolver for ProjectRegistryResolver {

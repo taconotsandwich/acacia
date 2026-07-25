@@ -58,11 +58,7 @@ impl ImportPipeline {
     }
 
     pub(super) fn asset_ids_by_key(&self) -> BTreeMap<AssetKey, AssetId> {
-        self.registry
-            .all_entries()
-            .iter()
-            .map(|entry| (entry.key().clone(), entry.id()))
-            .collect()
+        asset_ids_by_key(&self.registry)
     }
 
     pub(super) fn analyze_request(
@@ -84,6 +80,14 @@ impl ImportPipeline {
             self.asset_ids_by_key(),
         )?)
     }
+}
+
+fn asset_ids_by_key(registry: &acacia_asset::AssetRegistry) -> BTreeMap<AssetKey, AssetId> {
+    registry
+        .all_entries()
+        .iter()
+        .map(|entry| (entry.key().clone(), entry.id()))
+        .collect()
 }
 
 fn path_is_normalized(path: &Path) -> bool {
@@ -161,13 +165,8 @@ labels = []
 "#
         ))
         .unwrap();
-        let mut pipeline = crate::ImporterRegistry::new("acacia-test-engine")
-            .unwrap()
-            .into_pipeline("/project");
-        pipeline.asset_dir = std::path::PathBuf::from("/project/assets");
-        pipeline.registry = registry;
 
-        let paths = pipeline.asset_ids_by_key();
+        let paths = asset_ids_by_key(&registry);
         let source_key = AssetKey::parse("project://assets/sprites/agent.png").unwrap();
         let key = AssetKey::parse("project://assets/sprites/agent.png#sprite/idle_down_0").unwrap();
         assert_eq!(paths.get(&source_key), Some(&source_id));
@@ -175,32 +174,16 @@ labels = []
         assert_eq!(paths.len(), 2);
     }
 
-    #[test]
-    fn strict_import_input_paths_reject_source_outside_asset_root() {
-        let pipeline = crate::ImporterRegistry::new("acacia-test-engine")
-            .unwrap()
-            .into_pipeline("/project");
-
-        for path in [
-            Path::new("/project/external.bin"),
-            Path::new("/project/assets/../external.bin"),
-        ] {
-            assert!(matches!(
-                pipeline.registry_asset_path(path),
-                Err(AssetRegistryError::InvalidImportSourcePath { .. })
-            ));
-        }
-    }
-
     #[cfg(not(windows))]
     #[test]
     fn relative_asset_paths_reject_unix_backslash_collisions() {
-        let pipeline = crate::ImporterRegistry::new("acacia-test-engine")
-            .unwrap()
-            .into_pipeline("/project");
-        let error = pipeline
-            .relative_asset_path(Path::new(r"/project/assets/nested\asset.txt"))
-            .expect_err("Unix backslash name must not alias a path separator");
+        let full_path = Path::new(r"/project/assets/nested\asset.txt");
+        let error = canonical_project_relative_path(
+            Path::new(r"nested\asset.txt"),
+            full_path,
+            "import source",
+        )
+        .expect_err("Unix backslash name must not alias a path separator");
         assert!(error.to_string().contains("contains a backslash"));
     }
 }

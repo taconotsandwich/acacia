@@ -362,10 +362,15 @@ fn missing_mode_returns_required_error() {
     )
     .expect("write descriptor");
 
-    let registry = crate::ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
-    let mut pipeline = registry.into_pipeline(&cache_dir);
-    let err = pipeline
-        .import_file(&dir.join("terrain.tilesetimport"))
+    let descriptor = dir.join("terrain.tilesetimport");
+    let request = crate::test_support::execute_request(
+        AssetId::new(),
+        descriptor.to_string_lossy(),
+        cache_dir.to_string_lossy(),
+        acacia_asset::ImporterSettings::empty(),
+    );
+    let err = TilesetImporter
+        .execute(&request)
         .expect_err("expected mode-required error");
 
     let msg = err.to_string();

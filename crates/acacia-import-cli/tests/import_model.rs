@@ -6,12 +6,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[cfg(feature = "import-worker-fixtures")]
 use acacia_asset::Importer;
-use acacia_import::{project_importer_registry, HostPluginRole};
 use acacia_import_cli::cmd_import_model;
+#[cfg(feature = "import-worker-fixtures")]
+use acacia_import_cli::cmd_import_model_with_registry;
 use acacia_import_cli::import_model::stage_external_model;
 
 /// A project directory with every model importer enabled.
+#[cfg(feature = "import-worker-fixtures")]
 fn test_project() -> tempfile::TempDir {
     let project = tempfile::tempdir().expect("project tempdir");
     fs::write(
@@ -31,14 +34,17 @@ enabled = ["acacia-import-gltf", "acacia-import-fbx", "acacia-import-obj", "acac
     project
 }
 
+#[cfg(feature = "import-worker-fixtures")]
 fn fbx_fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-fbx/tests/fixtures")
 }
 
+#[cfg(feature = "import-worker-fixtures")]
 fn obj_fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-obj/tests/fixtures")
 }
 
+#[cfg(feature = "import-worker-fixtures")]
 fn registry(project: &Path) -> acacia_asset::AssetRegistry {
     acacia_asset::ProjectImportStore::open(project)
         .expect("project import store must open")
@@ -46,12 +52,14 @@ fn registry(project: &Path) -> acacia_asset::AssetRegistry {
         .clone()
 }
 
+#[cfg(feature = "import-worker-fixtures")]
 fn registry_text(project: &Path) -> String {
     registry(project)
         .to_toml()
         .expect("active registry must serialize")
 }
 
+#[cfg(feature = "import-worker-fixtures")]
 fn model_settings(project: &Path, registry_path: &str) -> acacia_asset::ImporterSettings {
     let registry = registry(project);
     registry
@@ -63,6 +71,7 @@ fn model_settings(project: &Path, registry_path: &str) -> acacia_asset::Importer
         .clone()
 }
 
+#[cfg(feature = "import-worker-fixtures")]
 fn assert_texture_setting(
     schema: &acacia_asset::ImporterSettingsSchema,
     settings: &acacia_asset::ImporterSettings,
@@ -84,6 +93,34 @@ fn assert_texture_setting(
     );
 }
 
+#[cfg(feature = "import-worker-fixtures")]
+fn fixture_worker_path() -> PathBuf {
+    let path = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
+    PathBuf::from(path)
+}
+
+#[cfg(feature = "import-worker-fixtures")]
+fn importer_registry(project: &Path) -> acacia_import::ImporterRegistry {
+    let target = acacia_asset::ImportTarget::default();
+    acacia_import::project_importer_registry_with_worker(
+        project,
+        acacia_import::HostPluginRole::Client,
+        &target,
+        &fixture_worker_path(),
+    )
+    .expect("start project fixture import worker")
+}
+
+#[cfg(feature = "import-worker-fixtures")]
+fn import_model(
+    project: &Path,
+    source: &Path,
+) -> Result<acacia_import_cli::ImportModelReport, acacia_import_cli::ImportCliError> {
+    cmd_import_model_with_registry(project, source, importer_registry(project))
+}
+
+#[cfg(feature = "import-worker-fixtures")]
 fn configure_model_scale(project: &Path, staged_path: &Path, registry_path: &str, scale: f64) {
     let mut values = model_settings(project, registry_path).values().clone();
     values.insert(
@@ -91,9 +128,7 @@ fn configure_model_scale(project: &Path, staged_path: &Path, registry_path: &str
         acacia_asset::ImporterSettingValue::Float(scale),
     );
     let settings = acacia_asset::ImporterSettings::new(values).expect("updated model settings");
-    let target = acacia_asset::ImportTarget::default();
-    let registry = project_importer_registry(project, HostPluginRole::Client, &target)
-        .expect("build importer registry");
+    let registry = importer_registry(project);
     let mut pipeline = registry.into_pipeline(project);
     pipeline.load_state().expect("load import state");
     pipeline
@@ -103,6 +138,7 @@ fn configure_model_scale(project: &Path, staged_path: &Path, registry_path: &str
 }
 
 #[test]
+#[cfg(feature = "import-worker-fixtures")]
 fn imports_fbx_with_external_texture() {
     let project = test_project();
     let external = tempfile::tempdir().expect("external tempdir");
@@ -118,7 +154,7 @@ fn imports_fbx_with_external_texture() {
     )
     .expect("copy texture");
 
-    let report = cmd_import_model(project.path(), &source).expect("import fbx");
+    let report = import_model(project.path(), &source).expect("import fbx");
 
     let imported = project.path().join("assets/imported/model");
     assert!(imported.join("model.fbx").exists(), "staged fbx");
@@ -146,6 +182,7 @@ fn imports_fbx_with_external_texture() {
 }
 
 #[test]
+#[cfg(feature = "import-worker-fixtures")]
 fn imports_obj_with_mtl_and_texture() {
     let project = test_project();
     let external = tempfile::tempdir().expect("external tempdir");
@@ -157,7 +194,7 @@ fn imports_obj_with_mtl_and_texture() {
     }
 
     let report =
-        cmd_import_model(project.path(), &external.path().join("cube.obj")).expect("import obj");
+        import_model(project.path(), &external.path().join("cube.obj")).expect("import obj");
 
     let imported = project.path().join("assets/imported/cube");
     assert!(imported.join("cube.obj").exists(), "staged obj");
@@ -189,11 +226,12 @@ fn imports_obj_with_mtl_and_texture() {
 }
 
 #[test]
+#[cfg(feature = "import-worker-fixtures")]
 fn imports_gltf_with_external_buffer_and_image() {
     let project = test_project();
     let (external, gltf) = stage_external_gltf();
 
-    let report = cmd_import_model(project.path(), &gltf).expect("import gltf");
+    let report = import_model(project.path(), &gltf).expect("import gltf");
 
     let imported = project.path().join("assets/imported/scene");
     assert!(imported.join("scene.gltf").exists(), "staged gltf");
@@ -241,6 +279,7 @@ fn imports_gltf_with_external_buffer_and_image() {
 }
 
 #[test]
+#[cfg(feature = "import-worker-fixtures")]
 fn rerun_preserves_non_texture_registry_settings() {
     let project = test_project();
     let external = tempfile::tempdir().expect("external tempdir");
@@ -252,11 +291,11 @@ fn rerun_preserves_non_texture_registry_settings() {
     )
     .expect("copy glb");
 
-    let first = cmd_import_model(project.path(), &glb).expect("first import");
+    let first = import_model(project.path(), &glb).expect("first import");
     let registry_path = "assets/imported/BoxVertexColors/BoxVertexColors.glb";
     configure_model_scale(project.path(), &first.staged_path, registry_path, 2.5);
 
-    cmd_import_model(project.path(), &glb).expect("rerun import");
+    import_model(project.path(), &glb).expect("rerun import");
     let settings = model_settings(project.path(), registry_path);
     assert_eq!(
         settings
@@ -267,6 +306,7 @@ fn rerun_preserves_non_texture_registry_settings() {
 }
 
 #[test]
+#[cfg(feature = "import-worker-fixtures")]
 fn imports_self_contained_glb() {
     let project = test_project();
     let external = tempfile::tempdir().expect("external tempdir");
@@ -278,7 +318,7 @@ fn imports_self_contained_glb() {
     )
     .expect("copy glb");
 
-    let report = cmd_import_model(project.path(), &glb).expect("import glb");
+    let report = import_model(project.path(), &glb).expect("import glb");
 
     let imported = project.path().join("assets/imported/BoxVertexColors");
     assert!(imported.join("BoxVertexColors.glb").exists(), "staged glb");
@@ -393,6 +433,7 @@ fn write_buffer_gltf(directory: &Path, references: &[&str]) -> PathBuf {
 /// base-color texture is an external image, next to those sibling files. Mirrors
 /// the acacia-gltf integration fixture. Returns the temp dir (kept alive) and the
 /// `.gltf` path.
+#[cfg(feature = "import-worker-fixtures")]
 fn stage_external_gltf() -> (tempfile::TempDir, PathBuf) {
     fn push_f32s(bin: &mut Vec<u8>, values: &[f32]) {
         for value in values {

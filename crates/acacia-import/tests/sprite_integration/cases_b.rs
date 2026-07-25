@@ -5,36 +5,43 @@ fn complete_texture_settings_change_the_baked_format() {
     let source = asset_dir.join("hero.png");
     write_solid_png(&source, 8, 8, [255, 255, 255, 255]);
 
-    let desktop_importer = ImageImporter::default();
-    let mobile_importer = ImageImporter::default();
+    let desktop_registry = image_registry(ImportTarget::default());
     let ctx_desktop = execute_request_with_settings(
+        &desktop_registry,
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
         ImportTarget::default(),
-        texture_settings(|texture| {
+        texture_settings(&desktop_registry, |texture| {
             texture.insert("compression".to_string(), Value::String("none".to_string()));
         }),
     );
-    let result_desktop = desktop_importer.execute(&ctx_desktop).expect("desktop");
+    let result_desktop = desktop_registry
+        .execute("image", &ctx_desktop)
+        .expect("desktop");
 
+    let mobile_target = ImportTarget::standard("android", ImportRole::Client).unwrap();
+    let mobile_registry = image_registry(mobile_target.clone());
     let ctx_mobile = execute_request_with_settings(
+        &mobile_registry,
         AssetId::new(),
         &source,
         &cache_dir,
         &asset_dir,
         "assets/hero.png",
-        ImportTarget::standard("android", ImportRole::Client).unwrap(),
-        texture_settings(|texture| {
+        mobile_target,
+        texture_settings(&mobile_registry, |texture| {
             texture.insert(
                 "compression".to_string(),
                 Value::String("astc4x4".to_string()),
             );
         }),
     );
-    let result_mobile = mobile_importer.execute(&ctx_mobile).expect("mobile");
+    let result_mobile = mobile_registry
+        .execute("image", &ctx_mobile)
+        .expect("mobile");
 
     let desktop_output = result_desktop
         .outputs
@@ -91,19 +98,25 @@ path = "ui/*.png"
 
     let asset_id = AssetId::new();
     let source_key = AssetKey::project("assets/buttons.spriteatlas").unwrap();
+    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render2d"]);
+    let settings = registry
+        .resolve_by_id("sprite-atlas")
+        .expect("sprite-atlas importer in worker catalog")
+        .settings_schema()
+        .defaults();
     let analyze_request = acacia_asset::ImportAnalyzeRequest::new(
         asset_id,
         source_key.clone(),
         atlas_path.to_string_lossy(),
         project.to_string_lossy(),
-        acacia_asset::ImporterSettings::empty(),
+        settings,
         ImportTarget::default(),
         BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
-    let ctx = materialized_execute_request(SpriteAtlasImporter, &analyze_request, &cache);
+    let ctx = materialized_execute_request(&registry, "sprite-atlas", &analyze_request, &cache);
 
-    let result = SpriteAtlasImporter.execute(&ctx).expect("atlas");
+    let result = registry.execute("sprite-atlas", &ctx).expect("atlas");
     let atlas_path = result
         .outputs
         .iter()
@@ -167,21 +180,19 @@ duration = 0.25
     )
     .expect("anim file");
 
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = image_registry(ImportTarget::default());
+    let settings = sprite_settings(&registry, "manual", |sprite| {
+        sprite.insert(
+            "frames".to_string(),
+            Value::Array(vec![
+                frame("idle0", "idle_0", [0, 0, 16, 16]),
+                frame("idle1", "idle_1", [16, 0, 16, 16]),
+            ]),
+        );
+    });
     let mut pipeline = registry.into_pipeline(&project);
     pipeline
-        .configure_importer_settings(
-            &sheet,
-            sprite_settings("manual", |sprite| {
-                sprite.insert(
-                    "frames".to_string(),
-                    Value::Array(vec![
-                        frame("idle0", "idle_0", [0, 0, 16, 16]),
-                        frame("idle1", "idle_1", [16, 0, 16, 16]),
-                    ]),
-                );
-            }),
-        )
+        .configure_importer_settings(&sheet, settings)
         .expect("configure sprite settings");
     pipeline.import_all().expect("pipeline import");
 
@@ -302,7 +313,7 @@ value = 1.0
     )
     .expect("anim3d file");
 
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = support::importer_registry(ImportTarget::default(), &["acacia-animation"]);
     let mut pipeline = registry.into_pipeline(
         asset_dir
             .parent()

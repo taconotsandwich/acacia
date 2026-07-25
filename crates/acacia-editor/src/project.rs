@@ -1,15 +1,42 @@
 #[cfg(test)]
-use acacia_asset::{registry::AssetRegistry, ImportTarget};
+use acacia_asset::{
+    registry::AssetRegistry, ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry,
+    ImporterDeclaration, ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
+};
 #[cfg(test)]
 use acacia_core::AssetId;
-#[cfg(test)]
-use acacia_import::ImporterRegistry;
 #[cfg(test)]
 use acacia_node::{write_node_file, NodeFile};
 #[cfg(test)]
 use acacia_project::{manifest::ProjectManifest, scaffold};
 #[cfg(test)]
 use std::path::{Path, PathBuf};
+
+#[cfg(test)]
+fn test_importer_catalog(
+    importer_id: &str,
+    extension: &str,
+    stage: ImportStage,
+) -> ImporterCatalog {
+    let declaration = ImporterDeclaration::new(
+        ImporterMetadata::new(
+            importer_id,
+            "test-catalog",
+            "acacia-core",
+            [extension],
+            stage,
+        ),
+        ImporterSettingsSchema::empty(),
+    )
+    .expect("construct test importer declaration");
+    let entry = ImporterCatalogEntry::new(
+        declaration,
+        ImporterImplementation::BuiltIn,
+        "acacia-test-engine",
+    )
+    .expect("construct test importer catalog entry");
+    ImporterCatalog::new(vec![entry]).expect("construct test importer catalog")
+}
 
 #[cfg(test)]
 use crate::data_fields::DataAssetManifest;
@@ -92,10 +119,10 @@ pub use asset_import::{
 };
 pub(super) use asset_lifecycle::{
     asset_entries_from_store, asset_entry_from_registry_entry, begin_journaled_asset_write,
-    commit_project_asset_write, committed_generation, import_project_file, load_asset_registry,
-    load_asset_registry_with_scan, load_data_asset_manifest, refresh_data_asset_type_names,
-    register_project_source_asset, stale_source_paths_from_assets,
-    validate_asset_registry_for_project, AssetLifecycleScan,
+    commit_project_asset_write, committed_generation, import_project_file,
+    importer_registry_for_project_target, load_asset_registry, load_asset_registry_with_scan,
+    load_data_asset_manifest, refresh_data_asset_type_names, register_project_source_asset,
+    stale_source_paths_from_assets, validate_asset_registry_for_project, AssetLifecycleScan,
 };
 pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};
 pub use build::{

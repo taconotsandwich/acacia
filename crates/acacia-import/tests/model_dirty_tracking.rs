@@ -11,31 +11,17 @@
     feature = "acacia-import-obj",
     all(feature = "acacia-import-gltf", feature = "acacia-animation")
 ))]
+#![cfg(feature = "import-worker-fixtures")]
 
 use std::fs;
 use std::path::PathBuf;
 
-use acacia_asset::Importer;
 use acacia_core::AssetId;
-#[cfg(all(
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx",
-    feature = "acacia-import-obj"
-))]
-use acacia_import::FbxImporter;
-#[cfg(all(
-    feature = "acacia-import-gltf",
-    any(
-        feature = "acacia-animation",
-        all(feature = "acacia-import-fbx", feature = "acacia-import-obj")
-    )
-))]
-use acacia_import::GltfImporter;
 #[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
 use acacia_import::ImportOptions;
-#[cfg(feature = "acacia-import-obj")]
-use acacia_import::ObjImporter;
-use acacia_import::{ImportPipeline, ImporterRegistry};
+use acacia_import::ImportPipeline;
+
+mod support;
 
 fn make_temp_project(label: &str) -> PathBuf {
     let project_root =
@@ -44,15 +30,12 @@ fn make_temp_project(label: &str) -> PathBuf {
     project_root.canonicalize().expect("canonical temp project")
 }
 
-fn pipeline_with_importer(
+fn pipeline_with_packages(
     project_root: impl Into<PathBuf>,
-    importer: impl Importer,
+    engine_packages: &[&str],
 ) -> ImportPipeline {
-    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(importer, acacia_asset::ImporterImplementation::BuiltIn)
-        .expect("register model importer");
-    registry.into_pipeline(project_root)
+    support::importer_registry(acacia_asset::ImportTarget::default(), engine_packages)
+        .into_pipeline(project_root)
 }
 
 // A minimal single-triangle OBJ that names its material library, plus a
@@ -74,7 +57,7 @@ fn obj_mtl_edits_trigger_reimport() {
     fs::write(&obj, CUBE_OBJ).expect("write obj");
     fs::write(&mtl, CUBE_MTL).expect("write mtl");
 
-    let mut pipeline = pipeline_with_importer(&project_root, ObjImporter);
+    let mut pipeline = pipeline_with_packages(&project_root, &["acacia-import-obj"]);
 
     pipeline.import_all().expect("first import");
     let id = pipeline
@@ -128,45 +111,64 @@ fn obj_mtl_edits_trigger_reimport() {
     feature = "acacia-import-obj"
 ))]
 fn importer_modes_participate_in_import_identity() {
-    let expected_algorithm_version = if cfg!(feature = "acacia-animation") {
-        "v1-animation"
-    } else {
-        "v1-static"
-    };
+    let static_registry = support::importer_registry(
+        acacia_asset::ImportTarget::default(),
+        &[
+            "acacia-import-fbx",
+            "acacia-import-gltf",
+            "acacia-import-obj",
+        ],
+    );
     assert_eq!(
-        FbxImporter::default().metadata().algorithm_version,
-        expected_algorithm_version,
+        static_registry
+            .resolve_by_id("fbx")
+            .unwrap()
+            .metadata()
+            .algorithm_version,
+        "v1-static",
         "FBX must expose its active V1 asset shape"
     );
     assert_eq!(
-        GltfImporter::default().metadata().algorithm_version,
-        expected_algorithm_version,
+        static_registry
+            .resolve_by_id("gltf")
+            .unwrap()
+            .metadata()
+            .algorithm_version,
+        "v1-static",
         "glTF must expose its active V1 asset shape"
     );
     assert_eq!(
-        ObjImporter.metadata().algorithm_version,
+        static_registry
+            .resolve_by_id("obj")
+            .unwrap()
+            .metadata()
+            .algorithm_version,
         "v1",
         "OBJ must expose its V1 asset shape"
     );
 
-    let static_mode = acacia_asset::ImporterActionIdentity::new(
-        "gltf",
-        "v1-static",
-        "gltf-static",
-        "acacia-import-gltf",
-        "acacia-test-engine",
-        acacia_asset::ImporterImplementation::BuiltIn,
-    )
-    .unwrap();
-    let animated_mode = acacia_asset::ImporterActionIdentity::new(
-        "gltf",
-        "v1-animation",
-        "gltf-animation",
-        "acacia-import-gltf",
-        "acacia-test-engine",
-        acacia_asset::ImporterImplementation::BuiltIn,
-    )
-    .unwrap();
+    let static_mode = static_registry
+        .resolve_by_id("gltf")
+        .unwrap()
+        .metadata()
+        .algorithm_version
+        .clone();
+    let animated_registry = support::importer_registry(
+        acacia_asset::ImportTarget::default(),
+        &[
+            "acacia-animation",
+            "acacia-import-fbx",
+            "acacia-import-gltf",
+            "acacia-import-obj",
+        ],
+    );
+    let animated_mode = animated_registry
+        .resolve_by_id("gltf")
+        .unwrap()
+        .metadata()
+        .algorithm_version
+        .clone();
+    assert_eq!(animated_mode, "v1-animation");
     assert_ne!(
         static_mode, animated_mode,
         "importer modes must have distinct action provenance"
@@ -193,7 +195,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         "MorphTargetData",
     ];
 
-    let mut static_pipeline = pipeline_with_importer(&project_root, GltfImporter::new(false));
+    let mut static_pipeline = pipeline_with_packages(&project_root, &["acacia-import-gltf"]);
     static_pipeline.import_file(&source).expect("static import");
     assert!(static_pipeline
         .registry()
@@ -202,7 +204,8 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .all(|entry| !animation_types.contains(&entry.type_name())));
     static_pipeline.save_state().expect("save static state");
 
-    let mut animated_pipeline = pipeline_with_importer(&project_root, GltfImporter::new(true));
+    let mut animated_pipeline =
+        pipeline_with_packages(&project_root, &["acacia-animation", "acacia-import-gltf"]);
     animated_pipeline.load_state().expect("load static state");
     let animated = animated_pipeline
         .import_file_with_options(&source, ImportOptions::default())
@@ -215,7 +218,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .all(|entry| !animation_types.contains(&entry.type_name())));
     animated_pipeline.save_state().expect("save animated state");
 
-    let mut static_again = pipeline_with_importer(&project_root, GltfImporter::new(false));
+    let mut static_again = pipeline_with_packages(&project_root, &["acacia-import-gltf"]);
     static_again.load_state().expect("load animated state");
     let static_outcome = static_again
         .import_file_with_options(&source, ImportOptions::default())

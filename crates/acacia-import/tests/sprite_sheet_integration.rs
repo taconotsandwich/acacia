@@ -1,4 +1,4 @@
-#![cfg(feature = "acacia-render2d")]
+#![cfg(all(feature = "acacia-render2d", feature = "import-worker-fixtures"))]
 
 //! Integration tests for the `.spritesheet` (TexturePacker / ShoeBox JSON)
 //! importer. Fixtures are generated at test time — no committed binaries.
@@ -8,13 +8,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportTarget, Importer,
+    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportTarget,
 };
 use acacia_core::AssetId;
-use acacia_import::sprite_sheet_importer::SpriteSheetImporter;
 use acacia_import::ImporterRegistry;
 use acacia_render2d::sprite_asset::{StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
+
+mod support;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
@@ -43,35 +44,35 @@ fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
         .to_str()
         .expect("descriptor path must be UTF-8");
     let source_key = AssetKey::project(source_path).unwrap();
+    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render2d"]);
+    let settings = registry
+        .resolve_by_id("sprite-sheet")
+        .expect("sprite-sheet importer in worker catalog")
+        .settings_schema()
+        .defaults();
     let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
         source_key.clone(),
         descriptor.to_string_lossy(),
         asset_dir.to_string_lossy(),
-        acacia_asset::ImporterSettings::empty(),
+        settings,
         ImportTarget::default(),
         BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
-    let ctx = materialized_request(&analyze_request, &cache_dir);
-    let result = SpriteSheetImporter
-        .execute(&ctx)
+    let ctx = materialized_request(&registry, &analyze_request, &cache_dir);
+    let result = registry
+        .execute("sprite-sheet", &ctx)
         .expect("spritesheet import should succeed");
     let _ = cache_dir;
     result
 }
 
 fn materialized_request(
+    registry: &ImporterRegistry,
     analyze_request: &ImportAnalyzeRequest,
     output_dir: &Path,
 ) -> ImportExecuteRequest {
-    let mut registry = ImporterRegistry::new("acacia-test-engine").unwrap();
-    registry
-        .register(
-            SpriteSheetImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register spritesheet importer");
     let manifest = ImportManifest::new(analyze_request.target().clone());
     let action = registry
         .materialize_action("sprite-sheet", analyze_request, &manifest)
@@ -278,7 +279,10 @@ metadata = "sheet.json"
     )
     .expect("descriptor");
 
-    let registry = ImporterRegistry::with_defaults("acacia-test-engine").unwrap();
+    let registry = support::importer_registry(
+        ImportTarget::default(),
+        &["acacia-render", "acacia-render2d"],
+    );
     let mut pipeline = registry.into_pipeline(
         asset_dir
             .parent()
@@ -319,22 +323,28 @@ metadata = "sheet.json"
     let cache_dir = temp_dir("inputs-cache");
     let asset_id = AssetId::new();
     let source_key = AssetKey::project("assets/sheet.spritesheet").unwrap();
+    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render2d"]);
+    let settings = registry
+        .resolve_by_id("sprite-sheet")
+        .expect("sprite-sheet importer in worker catalog")
+        .settings_schema()
+        .defaults();
     let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
         source_key.clone(),
         descriptor.to_string_lossy(),
         asset_dir.to_string_lossy(),
-        acacia_asset::ImporterSettings::empty(),
+        settings,
         ImportTarget::default(),
         BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
-    let analysis = SpriteSheetImporter
-        .analyze(&analyze_request)
+    let analysis = registry
+        .analyze("sprite-sheet", &analyze_request)
         .expect("analyze spritesheet");
-    let ctx = materialized_request(&analyze_request, &cache_dir);
-    let _ = SpriteSheetImporter
-        .execute(&ctx)
+    let ctx = materialized_request(&registry, &analyze_request, &cache_dir);
+    let _ = registry
+        .execute("sprite-sheet", &ctx)
         .expect("import should succeed");
 
     // Both image and metadata files must be recorded so editing them forces

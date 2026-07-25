@@ -35,6 +35,7 @@ pub(super) struct AcaciaBundleStage<'a> {
     pub(super) launcher_bin: &'a Path,
     pub(super) editor_bin: &'a Path,
     pub(super) cli_bin: &'a Path,
+    pub(super) import_worker_bin: &'a Path,
     pub(super) dotnet_config: &'a str,
     pub(super) manifest_path: &'a Path,
     pub(super) artifacts: &'a [BundleArtifact],
@@ -49,6 +50,7 @@ pub(super) fn stage_macos_acacia_bundle(
         launcher_bin,
         editor_bin,
         cli_bin,
+        import_worker_bin,
         dotnet_config,
         manifest_path,
         artifacts,
@@ -64,6 +66,12 @@ pub(super) fn stage_macos_acacia_bundle(
     }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
+    }
+    if !import_worker_bin.is_file() {
+        return Err(format!(
+            "missing import worker binary: {}",
+            import_worker_bin.display()
+        ));
     }
     remove_dir_if_exists(app_dir)?;
     let macos_dir = app_dir.join("Contents/MacOS");
@@ -89,6 +97,10 @@ pub(super) fn stage_macos_acacia_bundle(
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &macos_dir.join("acacia-editor-shell"))?;
     symlink_file_replace(cli_bin, &macos_dir.join("acacia-cli"))?;
+    symlink_file_replace(
+        import_worker_bin,
+        &macos_dir.join(binary_name("acacia-import-worker")),
+    )?;
     copy_dotnet_bundle(
         root,
         &app_dir.join("Contents/lib/dotnet"),
@@ -110,6 +122,7 @@ pub(super) fn stage_linux_acacia_bundle(
         launcher_bin,
         editor_bin,
         cli_bin,
+        import_worker_bin,
         dotnet_config,
         manifest_path,
         artifacts,
@@ -126,6 +139,12 @@ pub(super) fn stage_linux_acacia_bundle(
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
+    if !import_worker_bin.is_file() {
+        return Err(format!(
+            "missing import worker binary: {}",
+            import_worker_bin.display()
+        ));
+    }
     remove_dir_if_exists(bundle_dir)?;
     let bin_dir = bundle_dir.join("bin");
     let resources_dir = bundle_dir.join("resources");
@@ -139,6 +158,10 @@ pub(super) fn stage_linux_acacia_bundle(
     symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-shell"))?;
     symlink_file_replace(cli_bin, &bin_dir.join("acacia"))?;
+    symlink_file_replace(
+        import_worker_bin,
+        &bin_dir.join(binary_name("acacia-import-worker")),
+    )?;
     copy_dotnet_bundle(
         root,
         &bundle_dir.join("lib/dotnet"),
@@ -154,11 +177,18 @@ pub(super) fn stage_cli_bundle(
     root: &Path,
     bundle_dir: &Path,
     cli_bin: &Path,
+    import_worker_bin: &Path,
     dotnet_config: &str,
     artifacts: &[BundleArtifact],
 ) -> Result<(), String> {
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
+    }
+    if !import_worker_bin.is_file() {
+        return Err(format!(
+            "missing import worker binary: {}",
+            import_worker_bin.display()
+        ));
     }
     remove_dir_if_exists(bundle_dir)?;
     let bin_dir = bundle_dir.join("bin");
@@ -168,6 +198,10 @@ pub(super) fn stage_cli_bundle(
     std::fs::create_dir_all(&resources_dir)
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
     symlink_file_replace(cli_bin, &bin_dir.join(binary_name("acacia")))?;
+    symlink_file_replace(
+        import_worker_bin,
+        &bin_dir.join(binary_name("acacia-import-worker")),
+    )?;
     copy_dotnet_bundle(
         root,
         &bundle_dir.join("lib/dotnet"),

@@ -38,8 +38,12 @@ duration = 1.0
     .expect("animation source");
     fs::write(&texture_path, b"texture").expect("image source");
 
-    let mut pipeline = crate::ImporterRegistry::with_defaults("acacia-test-engine").unwrap().into_pipeline(&cache_dir);
-    pipeline.asset_dir = asset_dir.clone();
+    let mut pipeline = pipeline_with_packages(
+        &asset_dir,
+        &cache_dir,
+        acacia_asset::ImportTarget::default(),
+        ["acacia-render", "acacia-render2d", "acacia-animation"],
+    );
     let discovered = pipeline
         .discover_importable_files()
         .expect("discover importable files");
@@ -91,14 +95,7 @@ fn import_rejects_an_output_outside_its_savepoint() {
     let source_path = asset_dir.join("asset.crosstarget");
     fs::write(&source_path, b"source").expect("write source");
 
-    let outside_output = cache_dir.join("outside-savepoint.bin");
-    let mut pipeline = pipeline_with_importer(
-        &asset_dir,
-        &cache_dir,
-        CrossTargetOutputImporter {
-            output_path: outside_output,
-        },
-    );
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, CrossTargetOutputImporter);
     let error = pipeline
         .import_file(&source_path)
         .expect_err("cross-target output must fail");
@@ -170,10 +167,7 @@ fn import_file_records_typed_subasset_outputs() {
 
     assert!(resolved_output_path(&pipeline, primary_id).exists());
     assert!(resolved_output_path(&pipeline, material_entry.id()).exists());
-    assert!(pipeline
-        .manifest()
-        .output(primary_id)
-        .is_some());
+    assert!(pipeline.manifest().output(primary_id).is_some());
     assert_eq!(
         pipeline
             .manifest()
@@ -256,10 +250,7 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     fs::write(&source_path, "invalid").expect("write invalid source");
     assert!(pipeline.import_file(&source_path).is_err());
     assert!(pipeline.registry().lookup(child_id).is_some());
-    assert!(pipeline
-        .manifest()
-        .output(child_id)
-        .is_some());
+    assert!(pipeline.manifest().output(child_id).is_some());
     assert!(child_cache.exists());
 
     fs::write(&source_path, "without-child").expect("write shrunken source");
@@ -269,20 +260,14 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
 
     assert!(pipeline.registry().lookup(child_id).is_none());
     assert!(pipeline.registry().lookup_by_path(child_path).is_none());
-    assert!(pipeline
-        .manifest()
-        .output(child_id)
-        .is_none());
+    assert!(pipeline.manifest().output(child_id).is_none());
     assert!(
         child_cache.exists(),
         "immutable prior-generation artifact is retained"
     );
 
     assert!(pipeline.registry().lookup(unrelated_child_id).is_some());
-    assert!(pipeline
-        .manifest()
-        .output(unrelated_child_id)
-        .is_some());
+    assert!(pipeline.manifest().output(unrelated_child_id).is_some());
     assert!(unrelated_cache.exists(), "unrelated source cache survives");
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -296,8 +281,7 @@ fn import_file_derives_subasset_identity_from_source_and_fragment() {
     fs::create_dir_all(&asset_dir).expect("create asset directory");
 
     let source_id = acacia_core::AssetId::new();
-    let subasset_id =
-        acacia_core::AssetId::subasset(source_id, "material/0.acaciadata");
+    let subasset_id = acacia_core::AssetId::subasset(source_id, "material/0.acaciadata");
     let source_path = asset_dir.join("hero.multi");
     fs::write(&source_path, b"source").expect("write source");
 
@@ -360,21 +344,15 @@ fn import_all_preregisters_paths_for_dependency_resolution() {
     fs::write(asset_dir.join("textures/albedo.png"), b"texture").expect("write texture");
     fs::write(asset_dir.join("model.dep"), b"model").expect("write model");
 
-    let mut importer_registry = crate::ImporterRegistry::new("acacia-test-engine").unwrap();
-    importer_registry
-        .register(
-            PathDependentImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register dependent importer");
-    importer_registry
-        .register(
-            StubTextureImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-        )
-        .expect("register texture importer");
-    let mut pipeline = importer_registry.into_pipeline(&cache_dir);
-    pipeline.asset_dir = asset_dir.clone();
+    let mut pipeline = pipeline_with_packages(
+        &asset_dir,
+        &cache_dir,
+        acacia_asset::ImportTarget::default(),
+        [
+            PathDependentImporter.package(),
+            StubTextureImporter.package(),
+        ],
+    );
 
     pipeline.import_all().expect("import_all");
 
@@ -514,7 +492,9 @@ fn missing_object_rebuilds_but_tampered_object_is_not_overwritten() {
     let tamper_error = pipeline
         .import_file(&source_path)
         .expect_err("tampered immutable object must be rejected");
-    assert!(tamper_error.to_string().contains("does not match its SHA-256 digest"));
+    assert!(tamper_error
+        .to_string()
+        .contains("does not match its SHA-256 digest"));
     assert_eq!(
         fs::read(&rebuilt_path).expect("read rejected tampered object"),
         b"tampered",
@@ -551,7 +531,10 @@ fn changing_output_content_for_same_asset_keeps_immutable_old_object() {
         .expect("resolve old output")
         .expect("old output path");
     assert!(old_path.exists());
-    assert_eq!(fs::read(&old_path).expect("read old object"), b"artifact:bin");
+    assert_eq!(
+        fs::read(&old_path).expect("read old object"),
+        b"artifact:bin"
+    );
     let old_digest = pipeline
         .manifest()
         .output(first.asset_id)
@@ -568,7 +551,10 @@ fn changing_output_content_for_same_asset_keeps_immutable_old_object() {
 
     assert_eq!(second.asset_id, first.asset_id);
     assert!(new_path.exists());
-    assert_eq!(fs::read(&new_path).expect("read new object"), b"artifact:tex");
+    assert_eq!(
+        fs::read(&new_path).expect("read new object"),
+        b"artifact:tex"
+    );
     let new_digest = pipeline
         .manifest()
         .output(second.asset_id)

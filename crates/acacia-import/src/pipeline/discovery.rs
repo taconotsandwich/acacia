@@ -4,9 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{AssetKey, AssetRegistryError};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::{
-    action_failure, project_failure, source_failure, source_materialization_failure,
-};
+use super::failure::{action_failure, project_failure, source_failure};
 use super::ImportPipeline;
 
 impl ImportPipeline {
@@ -182,19 +180,11 @@ impl ImportPipeline {
                         error,
                     )
                 })?;
-            let action = self
-                .importer_registry
-                .materialize_action(binding.importer_id(), &request, &self.manifest)
-                .map_err(|failure| {
-                    source_materialization_failure(
-                        file_path,
-                        &self.target,
-                        entry.key(),
-                        entry.id(),
-                        binding.importer_id(),
-                        failure,
-                    )
-                })?;
+            let action = self.importer_registry.materialize_action(
+                binding.importer_id(),
+                &request,
+                &self.manifest,
+            )?;
             for input in action
                 .source_inputs()
                 .iter()

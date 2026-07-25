@@ -1,102 +1,49 @@
 mod failure;
 mod framing;
+mod provenance;
+mod session;
 
-use std::fmt;
+use std::path::Path;
 
-use acacia_asset::{ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
+use acacia_asset::{ImportRole, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
 use serde::{Deserialize, Serialize};
 
 pub use acacia_asset::Sha256Digest;
 pub use failure::{
-    ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
-    ImportFailurePhase,
+    validate_failure_match, ImportFailure, ImportFailureContext, ImportFailureContractError,
+    ImportFailureKind, ImportFailureMatchError, ImportFailurePhase,
 };
 pub use framing::{
     decode_importer_request, decode_importer_response, encode_importer_request,
     encode_importer_response, read_coordinator_frame, read_worker_frame, read_worker_hello,
     write_coordinator_frame, write_worker_frame, write_worker_hello, FrameError, MAX_FRAME_BYTES,
 };
+pub use provenance::WorkerCatalogProvenanceError;
+pub use session::{HelloError, SessionToken, SessionTokenError, WorkerHello};
 
 pub const IMPORT_PROTOCOL_IDENTITY: &str = "acacia.import.worker.complete-action";
 
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct SessionToken([u8; 32]);
-
-impl SessionToken {
-    pub const fn new(bytes: [u8; 32]) -> Self {
-        Self(bytes)
-    }
-
-    pub const fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
-    }
-
-    fn matches(&self, other: &Self) -> bool {
-        self.0
-            .iter()
-            .zip(other.0.iter())
-            .fold(0_u8, |difference, (left, right)| {
-                difference | (left ^ right)
-            })
-            == 0
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NativeImporterHostRole {
+    Client,
+    Server,
 }
 
-impl fmt::Debug for SessionToken {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("SessionToken([REDACTED])")
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct WorkerHello {
-    pub session_token: SessionToken,
-    pub protocol_identity: String,
-    pub pid: u32,
-}
-
-impl WorkerHello {
-    pub fn new(session_token: SessionToken, pid: u32) -> Self {
-        Self {
-            session_token,
-            protocol_identity: IMPORT_PROTOCOL_IDENTITY.to_string(),
-            pid,
+impl NativeImporterHostRole {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Client => "client",
+            Self::Server => "server",
         }
     }
 
-    pub fn validate(
-        &self,
-        expected_token: &SessionToken,
-        expected_pid: u32,
-    ) -> Result<(), HelloError> {
-        if self.protocol_identity != IMPORT_PROTOCOL_IDENTITY {
-            return Err(HelloError::ProtocolIdentity {
-                actual: self.protocol_identity.clone(),
-            });
+    fn accepts(self, target: &ImportTarget) -> bool {
+        match self {
+            Self::Client => matches!(target.role(), ImportRole::Editor | ImportRole::Client),
+            Self::Server => target.role() == ImportRole::Server,
         }
-        if self.pid == 0 || self.pid != expected_pid {
-            return Err(HelloError::ProcessId {
-                expected: expected_pid,
-                actual: self.pid,
-            });
-        }
-        if !self.session_token.matches(expected_token) {
-            return Err(HelloError::SessionToken);
-        }
-        Ok(())
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum HelloError {
-    #[error("worker protocol identity `{actual}` does not match the coordinator")]
-    ProtocolIdentity { actual: String },
-    #[error("worker hello process id {actual} does not match child process {expected}")]
-    ProcessId { expected: u32, actual: u32 },
-    #[error("worker hello has the wrong session token")]
-    SessionToken,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +54,7 @@ pub enum HelloError {
 pub struct NativeImporterArtifact {
     artifact_key: String,
     package: String,
+    host_role: NativeImporterHostRole,
     library_path: String,
     sha256: Sha256Digest,
 }
@@ -116,6 +64,7 @@ pub struct NativeImporterArtifact {
 struct NativeImporterArtifactFields {
     artifact_key: String,
     package: String,
+    host_role: NativeImporterHostRole,
     library_path: String,
     sha256: Sha256Digest,
 }
@@ -124,6 +73,7 @@ impl NativeImporterArtifact {
     pub fn new(
         artifact_key: impl Into<String>,
         package: impl Into<String>,
+        host_role: NativeImporterHostRole,
         library_path: impl Into<String>,
         sha256: Sha256Digest,
     ) -> Result<Self, WorkerInitializationError> {
@@ -134,14 +84,24 @@ impl NativeImporterArtifact {
             return Err(WorkerInitializationError::MalformedArtifactKey { artifact_key });
         }
         if !is_canonical_token(&package) {
-            return Err(WorkerInitializationError::MalformedPackage { package });
+            return Err(WorkerInitializationError::MalformedNativePackage { package });
         }
         if library_path.is_empty() {
             return Err(WorkerInitializationError::EmptyArtifactPath { artifact_key });
         }
+        if library_path.chars().any(char::is_control) {
+            return Err(WorkerInitializationError::ArtifactPathContainsControl { artifact_key });
+        }
+        if !Path::new(&library_path).is_absolute() {
+            return Err(WorkerInitializationError::NonAbsoluteArtifactPath {
+                artifact_key,
+                library_path,
+            });
+        }
         Ok(Self {
             artifact_key,
             package,
+            host_role,
             library_path,
             sha256,
         })
@@ -153,6 +113,10 @@ impl NativeImporterArtifact {
 
     pub fn package(&self) -> &str {
         &self.package
+    }
+
+    pub const fn host_role(&self) -> NativeImporterHostRole {
+        self.host_role
     }
 
     pub fn library_path(&self) -> &str {
@@ -171,6 +135,7 @@ impl TryFrom<NativeImporterArtifactFields> for NativeImporterArtifact {
         Self::new(
             fields.artifact_key,
             fields.package,
+            fields.host_role,
             fields.library_path,
             fields.sha256,
         )
@@ -182,6 +147,7 @@ impl From<NativeImporterArtifact> for NativeImporterArtifactFields {
         Self {
             artifact_key: artifact.artifact_key,
             package: artifact.package,
+            host_role: artifact.host_role,
             library_path: artifact.library_path,
             sha256: artifact.sha256,
         }
@@ -194,51 +160,53 @@ impl From<NativeImporterArtifact> for NativeImporterArtifactFields {
     into = "WorkerInitializationFields"
 )]
 pub struct WorkerInitialization {
+    engine_identity: String,
     target: ImportTarget,
-    packages: Vec<String>,
+    engine_packages: Vec<String>,
     native_importers: Vec<NativeImporterArtifact>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct WorkerInitializationFields {
+    engine_identity: String,
     target: ImportTarget,
-    packages: Vec<String>,
+    engine_packages: Vec<String>,
     native_importers: Vec<NativeImporterArtifact>,
 }
 
 impl WorkerInitialization {
     pub fn new(
+        engine_identity: impl Into<String>,
         target: ImportTarget,
-        packages: Vec<String>,
+        engine_packages: Vec<String>,
         native_importers: Vec<NativeImporterArtifact>,
     ) -> Result<Self, WorkerInitializationError> {
-        validate_sorted_packages(&packages)?;
-        validate_sorted_artifacts(&native_importers)?;
-        for artifact in &native_importers {
-            if packages
-                .binary_search_by(|package| package.as_str().cmp(artifact.package()))
-                .is_err()
-            {
-                return Err(WorkerInitializationError::ArtifactPackageNotEnabled {
-                    artifact_key: artifact.artifact_key().to_string(),
-                    package: artifact.package().to_string(),
-                });
-            }
+        let engine_identity = engine_identity.into();
+        if acacia_asset::validate_engine_identity(&engine_identity).is_err() {
+            return Err(WorkerInitializationError::NonCanonicalEngineIdentity);
         }
+        validate_sorted_engine_packages(&engine_packages)?;
+        validate_sorted_artifacts(&native_importers)?;
+        validate_artifact_roles(&target, &native_importers)?;
         Ok(Self {
+            engine_identity,
             target,
-            packages,
+            engine_packages,
             native_importers,
         })
+    }
+
+    pub fn engine_identity(&self) -> &str {
+        &self.engine_identity
     }
 
     pub fn target(&self) -> &ImportTarget {
         &self.target
     }
 
-    pub fn packages(&self) -> &[String] {
-        &self.packages
+    pub fn engine_packages(&self) -> &[String] {
+        &self.engine_packages
     }
 
     pub fn native_importers(&self) -> &[NativeImporterArtifact] {
@@ -250,15 +218,21 @@ impl TryFrom<WorkerInitializationFields> for WorkerInitialization {
     type Error = WorkerInitializationError;
 
     fn try_from(fields: WorkerInitializationFields) -> Result<Self, Self::Error> {
-        Self::new(fields.target, fields.packages, fields.native_importers)
+        Self::new(
+            fields.engine_identity,
+            fields.target,
+            fields.engine_packages,
+            fields.native_importers,
+        )
     }
 }
 
 impl From<WorkerInitialization> for WorkerInitializationFields {
     fn from(initialization: WorkerInitialization) -> Self {
         Self {
+            engine_identity: initialization.engine_identity,
             target: initialization.target,
-            packages: initialization.packages,
+            engine_packages: initialization.engine_packages,
             native_importers: initialization.native_importers,
         }
     }
@@ -266,16 +240,27 @@ impl From<WorkerInitialization> for WorkerInitializationFields {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WorkerInitializationError {
-    #[error("worker package `{package}` is malformed")]
-    MalformedPackage { package: String },
-    #[error("worker packages must be strictly sorted; `{previous}` precedes `{current}`")]
-    UnsortedPackages { previous: String, current: String },
-    #[error("worker package `{package}` is listed more than once")]
-    DuplicatePackage { package: String },
+    #[error("worker engine identity must be nonempty and canonical")]
+    NonCanonicalEngineIdentity,
+    #[error("worker engine package `{package}` is malformed")]
+    MalformedEnginePackage { package: String },
+    #[error("worker engine packages must be strictly sorted; `{previous}` precedes `{current}`")]
+    UnsortedEnginePackages { previous: String, current: String },
+    #[error("worker engine package `{package}` is listed more than once")]
+    DuplicateEnginePackage { package: String },
+    #[error("native importer package `{package}` is malformed")]
+    MalformedNativePackage { package: String },
     #[error("native importer artifact key `{artifact_key}` is malformed")]
     MalformedArtifactKey { artifact_key: String },
     #[error("native importer artifact `{artifact_key}` has an empty library path")]
     EmptyArtifactPath { artifact_key: String },
+    #[error("native importer artifact `{artifact_key}` path contains control characters")]
+    ArtifactPathContainsControl { artifact_key: String },
+    #[error("native importer artifact `{artifact_key}` path `{library_path}` must be absolute")]
+    NonAbsoluteArtifactPath {
+        artifact_key: String,
+        library_path: String,
+    },
     #[error(
         "native importer artifacts must be strictly sorted; `{previous}` precedes `{current}`"
     )]
@@ -284,19 +269,104 @@ pub enum WorkerInitializationError {
     DuplicateArtifact { artifact_key: String },
     #[error("native importer artifact path `{library_path}` is listed more than once")]
     DuplicateArtifactPath { library_path: String },
-    #[error("native importer artifact `{artifact_key}` belongs to disabled package `{package}`")]
-    ArtifactPackageNotEnabled {
+    #[error(
+        "native importer artifact `{artifact_key}` duplicates provenance `{package}` at {sha256}"
+    )]
+    DuplicateArtifactProvenance {
         artifact_key: String,
         package: String,
+        sha256: Sha256Digest,
+    },
+    #[error(
+        "native importer artifact `{artifact_key}` host role `{host_role}` does not match target role `{target_role}`"
+    )]
+    ArtifactRoleTargetMismatch {
+        artifact_key: String,
+        host_role: &'static str,
+        target_role: &'static str,
     },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(
+    try_from = "ImporterInvocationFields",
+    into = "ImporterInvocationFields"
+)]
 pub struct ImporterInvocation {
-    pub request_id: u64,
-    pub importer_id: String,
-    pub request: ImporterRequest,
+    request_id: u64,
+    importer_id: String,
+    request: ImporterRequest,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ImporterInvocationFields {
+    request_id: u64,
+    importer_id: String,
+    request: ImporterRequest,
+}
+
+impl ImporterInvocation {
+    pub fn new(
+        request_id: u64,
+        importer_id: impl Into<String>,
+        request: ImporterRequest,
+    ) -> Result<Self, ImporterInvocationError> {
+        if request_id == 0 {
+            return Err(ImporterInvocationError::ZeroRequestId);
+        }
+        let importer_id = importer_id.into();
+        if !is_canonical_token(&importer_id) {
+            return Err(ImporterInvocationError::MalformedImporterId { importer_id });
+        }
+        Ok(Self {
+            request_id,
+            importer_id,
+            request,
+        })
+    }
+
+    pub fn request_id(&self) -> u64 {
+        self.request_id
+    }
+
+    pub fn importer_id(&self) -> &str {
+        &self.importer_id
+    }
+
+    pub fn request(&self) -> &ImporterRequest {
+        &self.request
+    }
+
+    pub fn into_parts(self) -> (u64, String, ImporterRequest) {
+        (self.request_id, self.importer_id, self.request)
+    }
+}
+
+impl TryFrom<ImporterInvocationFields> for ImporterInvocation {
+    type Error = ImporterInvocationError;
+
+    fn try_from(fields: ImporterInvocationFields) -> Result<Self, Self::Error> {
+        Self::new(fields.request_id, fields.importer_id, fields.request)
+    }
+}
+
+impl From<ImporterInvocation> for ImporterInvocationFields {
+    fn from(invocation: ImporterInvocation) -> Self {
+        Self {
+            request_id: invocation.request_id,
+            importer_id: invocation.importer_id,
+            request: invocation.request,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ImporterInvocationError {
+    #[error("importer invocation request id must be nonzero")]
+    ZeroRequestId,
+    #[error("importer invocation id `{importer_id}` is malformed")]
+    MalformedImporterId { importer_id: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -448,10 +518,10 @@ fn response_operation_name(response: &ImporterResponse) -> &'static str {
     }
 }
 
-fn validate_sorted_packages(packages: &[String]) -> Result<(), WorkerInitializationError> {
+fn validate_sorted_engine_packages(packages: &[String]) -> Result<(), WorkerInitializationError> {
     for package in packages {
         if !is_canonical_token(package) {
-            return Err(WorkerInitializationError::MalformedPackage {
+            return Err(WorkerInitializationError::MalformedEnginePackage {
                 package: package.clone(),
             });
         }
@@ -460,12 +530,12 @@ fn validate_sorted_packages(packages: &[String]) -> Result<(), WorkerInitializat
         match pair[0].cmp(&pair[1]) {
             std::cmp::Ordering::Less => {}
             std::cmp::Ordering::Equal => {
-                return Err(WorkerInitializationError::DuplicatePackage {
+                return Err(WorkerInitializationError::DuplicateEnginePackage {
                     package: pair[0].clone(),
                 })
             }
             std::cmp::Ordering::Greater => {
-                return Err(WorkerInitializationError::UnsortedPackages {
+                return Err(WorkerInitializationError::UnsortedEnginePackages {
                     previous: pair[0].clone(),
                     current: pair[1].clone(),
                 })
@@ -479,10 +549,18 @@ fn validate_sorted_artifacts(
     artifacts: &[NativeImporterArtifact],
 ) -> Result<(), WorkerInitializationError> {
     let mut paths = std::collections::BTreeSet::new();
+    let mut provenance = std::collections::BTreeSet::new();
     for artifact in artifacts {
         if !paths.insert(artifact.library_path()) {
             return Err(WorkerInitializationError::DuplicateArtifactPath {
                 library_path: artifact.library_path().to_string(),
+            });
+        }
+        if !provenance.insert((artifact.package(), artifact.sha256())) {
+            return Err(WorkerInitializationError::DuplicateArtifactProvenance {
+                artifact_key: artifact.artifact_key().to_string(),
+                package: artifact.package().to_string(),
+                sha256: artifact.sha256().clone(),
             });
         }
     }
@@ -500,6 +578,22 @@ fn validate_sorted_artifacts(
                     current: pair[1].artifact_key().to_string(),
                 })
             }
+        }
+    }
+    Ok(())
+}
+
+fn validate_artifact_roles(
+    target: &ImportTarget,
+    artifacts: &[NativeImporterArtifact],
+) -> Result<(), WorkerInitializationError> {
+    for artifact in artifacts {
+        if !artifact.host_role().accepts(target) {
+            return Err(WorkerInitializationError::ArtifactRoleTargetMismatch {
+                artifact_key: artifact.artifact_key().to_string(),
+                host_role: artifact.host_role().as_str(),
+                target_role: target.role().as_str(),
+            });
         }
     }
     Ok(())

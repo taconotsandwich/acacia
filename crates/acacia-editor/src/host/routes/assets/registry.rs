@@ -1,8 +1,9 @@
 use crate::session::EditorSession;
 use acacia_asset::ImportTarget;
-use acacia_import::{project_importer_registry, HostPluginRole};
+use acacia_import::HostPluginRole;
 
 use crate::host::importer_descriptor_value;
+use crate::project::importer_registry_for_project_target;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
 pub(super) fn importer_registry_route(host: &EditorSession) -> EditorHostResponse {
@@ -11,7 +12,7 @@ pub(super) fn importer_registry_route(host: &EditorSession) -> EditorHostRespons
         return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
     }
     let target = ImportTarget::default();
-    let registry = match project_importer_registry(
+    let registry = match importer_registry_for_project_target(
         std::path::Path::new(project_path),
         HostPluginRole::Client,
         &target,
