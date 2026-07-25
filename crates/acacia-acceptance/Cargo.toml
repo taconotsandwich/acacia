@@ -1,0 +1,22 @@
+[package]
+name = "acacia-acceptance"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "acacia_acceptance"
+path = "src/lib.rs"
+
+# The acceptance runner is a custom-`main` cucumber binary, not a libtest harness:
+# it drives the scenarios itself and exits non-zero on failure.
+[[test]]
+name = "acceptance"
+harness = false
+
+[dependencies]
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime" }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+cucumber = { workspace = true }
+futures = { workspace = true }

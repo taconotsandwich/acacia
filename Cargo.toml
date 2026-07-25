@@ -105,6 +105,7 @@ members = [
     "crates/acacia-net",
     "crates/acacia-net-derive",
     "crates/acacia-script-rs-derive",
+    "crates/acacia-acceptance",
 ]
 
 [workspace.package]
@@ -206,6 +207,8 @@ wasm-bindgen = "=0.2.126"
 wasm-bindgen-futures = "=0.4.76"
 js-sys = "=0.3.103"
 web-sys = "=0.3.103"
+cucumber = "=0.23.0"
+futures = "=0.3.32"
 
 [profile.dev]
 debug = 1
