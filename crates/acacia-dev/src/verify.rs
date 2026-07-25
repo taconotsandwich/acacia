@@ -19,7 +19,7 @@ pub(super) use self::{
 
 #[cfg(test)]
 pub(super) use self::{
-    cache::{working_tree_fingerprint, StepCache},
+    cache::{FingerprintMemo, StepCache, StepCacheEntry},
     prewarm::{prewarm_commands, PrewarmCommand},
     report::{format_step_report, format_summary},
     runner::{

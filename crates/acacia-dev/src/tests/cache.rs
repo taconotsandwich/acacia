@@ -22,21 +22,43 @@ fn init_scratch_repo() -> tempfile::TempDir {
     temp
 }
 
+fn init_scoped_repo() -> tempfile::TempDir {
+    let temp = init_scratch_repo();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join("inside")).unwrap();
+    std::fs::create_dir_all(root.join("outside")).unwrap();
+    std::fs::write(root.join("inside").join("a.txt"), b"a\n").unwrap();
+    std::fs::write(root.join("outside").join("b.txt"), b"b\n").unwrap();
+    run_git(root, &["add", "inside", "outside"]);
+    run_git(root, &["commit", "-m", "scoped"]);
+    temp
+}
+
+fn scoped_fingerprint(root: &Path, pathspecs: &[&str], salt: &str) -> String {
+    let pathspecs: Vec<String> = pathspecs.iter().map(|path| (*path).to_string()).collect();
+    FingerprintMemo::default()
+        .fingerprint(root, &pathspecs, salt)
+        .expect("fingerprint the scratch repo")
+}
+
 #[test]
 fn fingerprint_is_stable_across_calls_and_changes_with_the_tree() {
     let temp = init_scratch_repo();
     let root = temp.path();
 
-    let first = working_tree_fingerprint(root).expect("fingerprint the clean tree");
-    let again = working_tree_fingerprint(root).expect("fingerprint the clean tree again");
+    let first = scoped_fingerprint(root, &["."], "salt");
+    let again = scoped_fingerprint(root, &["."], "salt");
     assert_eq!(first, again, "identical tree must fingerprint identically");
 
     std::fs::write(root.join("tracked.txt"), b"two\n").unwrap();
-    let modified = working_tree_fingerprint(root).expect("fingerprint the modified tree");
-    assert_ne!(first, modified, "a tracked edit must invalidate the fingerprint");
+    let modified = scoped_fingerprint(root, &["."], "salt");
+    assert_ne!(
+        first, modified,
+        "a tracked edit must invalidate the fingerprint"
+    );
 
     std::fs::write(root.join("untracked.txt"), b"new\n").unwrap();
-    let with_untracked = working_tree_fingerprint(root).expect("fingerprint with an untracked file");
+    let with_untracked = scoped_fingerprint(root, &["."], "salt");
     assert_ne!(
         modified, with_untracked,
         "a new untracked file must invalidate the fingerprint"
@@ -44,10 +66,69 @@ fn fingerprint_is_stable_across_calls_and_changes_with_the_tree() {
 }
 
 #[test]
+fn fingerprint_tracks_only_the_pathspecs_it_was_given() {
+    let temp = init_scoped_repo();
+    let root = temp.path();
+
+    let first = scoped_fingerprint(root, &["inside"], "salt");
+
+    std::fs::write(root.join("outside").join("b.txt"), b"changed\n").unwrap();
+    std::fs::write(root.join("outside").join("new.txt"), b"new\n").unwrap();
+    assert_eq!(
+        first,
+        scoped_fingerprint(root, &["inside"], "salt"),
+        "work outside the pathspecs must not invalidate the fingerprint"
+    );
+
+    std::fs::write(root.join("inside").join("a.txt"), b"changed\n").unwrap();
+    assert_ne!(
+        first,
+        scoped_fingerprint(root, &["inside"], "salt"),
+        "an edit under the pathspecs must invalidate the fingerprint"
+    );
+}
+
+#[test]
+fn fingerprint_survives_commits_that_leave_the_pathspecs_alone() {
+    let temp = init_scoped_repo();
+    let root = temp.path();
+
+    let first = scoped_fingerprint(root, &["inside"], "salt");
+
+    run_git(root, &["commit", "--allow-empty", "-m", "message only"]);
+    assert_eq!(
+        first,
+        scoped_fingerprint(root, &["inside"], "salt"),
+        "a commit that changes no file must not invalidate the fingerprint"
+    );
+
+    std::fs::write(root.join("outside").join("b.txt"), b"changed\n").unwrap();
+    run_git(root, &["add", "outside/b.txt"]);
+    run_git(root, &["commit", "-m", "unrelated"]);
+    assert_eq!(
+        first,
+        scoped_fingerprint(root, &["inside"], "salt"),
+        "committing outside the pathspecs must not invalidate the fingerprint"
+    );
+}
+
+#[test]
+fn fingerprint_changes_with_the_salt() {
+    let temp = init_scratch_repo();
+    let root = temp.path();
+
+    assert_ne!(
+        scoped_fingerprint(root, &["."], "cargo\nclippy"),
+        scoped_fingerprint(root, &["."], "cargo\nclippy\n-D warnings"),
+        "a different salt must produce a different fingerprint"
+    );
+}
+
+#[test]
 fn cache_load_is_empty_when_file_is_missing() {
     let temp = tempfile::tempdir().unwrap();
-    let cache = StepCache::load(temp.path(), "fp-a".to_string());
-    assert!(!cache.contains("anything"));
+    let cache = StepCache::load(temp.path());
+    assert!(!cache.contains("anything", "fp-a"));
 }
 
 #[test]
@@ -57,43 +138,58 @@ fn cache_load_is_empty_when_json_is_corrupt() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("step-cache.json"), b"{ not json").unwrap();
 
-    let cache = StepCache::load(temp.path(), "fp-a".to_string());
-    assert!(!cache.contains("anything"));
+    let cache = StepCache::load(temp.path());
+    assert!(!cache.contains("anything", "fp-a"));
 }
 
 #[test]
-fn cache_load_resets_on_fingerprint_mismatch() {
+fn cache_load_is_empty_for_the_previous_file_format() {
     let temp = tempfile::tempdir().unwrap();
-    let mut original = StepCache::load(temp.path(), "fp-a".to_string());
-    original.record("passed step");
+    let dir = temp.path().join("target").join("acacia-dev");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("step-cache.json"),
+        br#"{"fingerprint":"fp-a","passed":["old step"]}"#,
+    )
+    .unwrap();
+
+    let cache = StepCache::load(temp.path());
+    assert!(!cache.contains("old step", "fp-a"));
+    assert!(!cache.contains("old step", "fp-b"));
+}
+
+#[test]
+fn cache_entry_is_reused_only_for_its_own_fingerprint() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut original = StepCache::load(temp.path());
+    original.record("passed step", "fp-a");
     original.save();
 
-    let reloaded_same = StepCache::load(temp.path(), "fp-a".to_string());
-    assert!(reloaded_same.contains("passed step"));
-
-    let reloaded_other = StepCache::load(temp.path(), "fp-b".to_string());
-    assert!(!reloaded_other.contains("passed step"));
+    let reloaded = StepCache::load(temp.path());
+    assert!(reloaded.contains("passed step", "fp-a"));
+    assert!(!reloaded.contains("passed step", "fp-b"));
 }
 
 #[test]
 fn cache_record_save_reload_round_trips() {
     let temp = tempfile::tempdir().unwrap();
-    let mut cache = StepCache::load(temp.path(), "fp".to_string());
-    cache.record("first");
-    cache.record("second");
+    let mut cache = StepCache::load(temp.path());
+    cache.record("first", "fp-a");
+    cache.record("second", "fp-b");
     cache.save();
 
-    let reloaded = StepCache::load(temp.path(), "fp".to_string());
-    assert!(reloaded.contains("first"));
-    assert!(reloaded.contains("second"));
-    assert!(!reloaded.contains("third"));
+    let reloaded = StepCache::load(temp.path());
+    assert!(reloaded.contains("first", "fp-a"));
+    assert!(reloaded.contains("second", "fp-b"));
+    assert!(!reloaded.contains("first", "fp-b"));
+    assert!(!reloaded.contains("third", "fp-a"));
 }
 
 #[test]
 fn seeded_cache_reports_cached_without_executing() {
     let temp = tempfile::tempdir().unwrap();
-    let mut cache = StepCache::load(temp.path(), "fp".to_string());
-    cache.record("would fail if run");
+    let mut cache = StepCache::load(temp.path());
+    cache.record("would fail if run", "fp");
 
     // "false" exits nonzero; a Cached outcome proves the step was never spawned.
     let step = Step::command("would fail if run", "false", vec![]);
@@ -105,7 +201,10 @@ fn seeded_cache_reports_cached_without_executing() {
             timeout: Duration::from_secs(5),
             log_dir: Some(temp.path()),
         },
-        Some(&mut cache),
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+        }),
     )
     .unwrap();
 
@@ -113,10 +212,39 @@ fn seeded_cache_reports_cached_without_executing() {
 }
 
 #[test]
+fn step_runs_when_its_recorded_fingerprint_is_stale() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut cache = StepCache::load(temp.path());
+    cache.record("changed inputs", "fp-old");
+
+    let step = Step::command("changed inputs", "false", vec![]);
+    let report = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 0,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp-new",
+        }),
+    )
+    .unwrap();
+
+    assert!(
+        matches!(report.outcome, StepOutcome::Failed(_)),
+        "a stale fingerprint must execute the step: {:?}",
+        report.outcome
+    );
+}
+
+#[test]
 fn no_cache_step_runs_even_when_seeded() {
     let temp = tempfile::tempdir().unwrap();
-    let mut cache = StepCache::load(temp.path(), "fp".to_string());
-    cache.record("gpu readback");
+    let mut cache = StepCache::load(temp.path());
+    cache.record("gpu readback", "fp");
 
     let step = Step::command("gpu readback", "false", vec![]).no_cache();
     let report = run_or_reuse_step(
@@ -127,7 +255,10 @@ fn no_cache_step_runs_even_when_seeded() {
             timeout: Duration::from_secs(5),
             log_dir: Some(temp.path()),
         },
-        Some(&mut cache),
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+        }),
     )
     .unwrap();
 
@@ -141,7 +272,7 @@ fn no_cache_step_runs_even_when_seeded() {
 #[test]
 fn passing_step_is_recorded_into_the_cache_file() {
     let temp = tempfile::tempdir().unwrap();
-    let mut cache = StepCache::load(temp.path(), "fp".to_string());
+    let mut cache = StepCache::load(temp.path());
 
     let step = Step::command("cache me", "true", vec![]);
     let report = run_or_reuse_step(
@@ -152,13 +283,19 @@ fn passing_step_is_recorded_into_the_cache_file() {
             timeout: Duration::from_secs(5),
             log_dir: Some(temp.path()),
         },
-        Some(&mut cache),
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+        }),
     )
     .unwrap();
 
     assert_eq!(report.outcome, StepOutcome::Passed);
-    assert!(cache.contains("cache me"));
+    assert!(cache.contains("cache me", "fp"));
 
-    let reloaded = StepCache::load(temp.path(), "fp".to_string());
-    assert!(reloaded.contains("cache me"), "pass must be written through");
+    let reloaded = StepCache::load(temp.path());
+    assert!(
+        reloaded.contains("cache me", "fp"),
+        "pass must be written through"
+    );
 }

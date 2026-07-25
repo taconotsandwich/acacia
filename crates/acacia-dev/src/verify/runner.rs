@@ -1,10 +1,11 @@
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crate::workspace_root;
 
 use super::{
-    cache::{working_tree_fingerprint, StepCache},
+    cache::{toolchain_version, FingerprintMemo, StepCache, StepCacheEntry},
     options::{
         default_log_dir, filter_steps, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier,
     },
@@ -61,20 +62,15 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     std::fs::create_dir_all(&log_dir)
         .map_err(|err| format!("create verifier log dir {}: {err}", log_dir.display()))?;
 
-    // A None fingerprint (any git failure) disables caching without aborting the run.
-    let mut cache = if options.no_cache {
-        None
-    } else {
-        working_tree_fingerprint(&root).map(|fingerprint| StepCache::load(&root, fingerprint))
-    };
+    let mut cache = (!options.no_cache).then(|| StepCache::load(&root));
+    let fingerprints = step_fingerprints(&root, &steps, cache.is_some());
 
     // Compile the tier's binaries untimed up front so each step's timeout only
     // ever measures execution, never a cold-cache compile.
     if !options.no_prewarm {
+        let reusable = reusable_step_names(&steps, &fingerprints, cache.as_ref());
         let commands = prewarm_commands(&steps, |step| {
-            let already_passed =
-                !step.no_cache && cache.as_ref().is_some_and(|seen| seen.contains(step.name));
-            already_passed || step.unavailable_reason().is_some()
+            reusable.contains(step.name) || step.unavailable_reason().is_some()
         });
         if !commands.is_empty() {
             run_prewarm(&commands, &root, &log_dir, options.json);
@@ -85,6 +81,10 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     let mut reports = Vec::new();
 
     for (index, step) in steps.iter().enumerate() {
+        let entry = cache
+            .as_mut()
+            .zip(fingerprints[index].as_deref())
+            .map(|(cache, fingerprint)| StepCacheEntry { cache, fingerprint });
         let report = run_or_reuse_step(
             step,
             &root,
@@ -93,7 +93,7 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
                 timeout: options.effective_timeout(step),
                 log_dir: Some(&log_dir),
             },
-            cache.as_mut(),
+            entry,
         )?;
         if !options.json {
             print_step_report(&report, index + 1, steps.len());
@@ -128,12 +128,12 @@ pub(crate) fn run_or_reuse_step(
     step: &Step,
     root: &Path,
     config: &StepRunConfig<'_>,
-    cache: Option<&mut StepCache>,
+    cache: Option<StepCacheEntry<'_>>,
 ) -> Result<StepReport, String> {
     let cache_eligible = !step.no_cache;
     if cache_eligible {
-        if let Some(cache) = &cache {
-            if cache.contains(step.name) {
+        if let Some(entry) = &cache {
+            if entry.cache.contains(step.name, entry.fingerprint) {
                 return Ok(cached_report(step));
             }
         }
@@ -141,12 +141,52 @@ pub(crate) fn run_or_reuse_step(
     let report = step.run(root, config)?;
     // Write through after each pass so an aborted run keeps its progress.
     if cache_eligible && report.outcome == StepOutcome::Passed {
-        if let Some(cache) = cache {
-            cache.record(step.name);
-            cache.save();
+        if let Some(entry) = cache {
+            entry.cache.record(step.name, entry.fingerprint);
+            entry.cache.save();
         }
     }
     Ok(report)
+}
+
+// A None fingerprint (any git failure) leaves that step uncached without
+// aborting the run. Every step shares one pathspec set today, so the memo pays
+// for the scoped git scan once and each step only rehashes its own salt.
+fn step_fingerprints(root: &Path, steps: &[Step], enabled: bool) -> Vec<Option<String>> {
+    if !enabled {
+        return vec![None; steps.len()];
+    }
+    let pathspecs = vec![String::from(".")];
+    let toolchain = toolchain_version();
+    let mut memo = FingerprintMemo::default();
+    steps
+        .iter()
+        .map(|step| {
+            let salt = format!("{}\n{toolchain}", step.command_words().join("\n"));
+            memo.fingerprint(root, &pathspecs, &salt)
+        })
+        .collect()
+}
+
+fn reusable_step_names<'a>(
+    steps: &'a [Step],
+    fingerprints: &[Option<String>],
+    cache: Option<&StepCache>,
+) -> BTreeSet<&'a str> {
+    let Some(cache) = cache else {
+        return BTreeSet::new();
+    };
+    steps
+        .iter()
+        .zip(fingerprints)
+        .filter(|(step, fingerprint)| {
+            !step.no_cache
+                && fingerprint
+                    .as_deref()
+                    .is_some_and(|fingerprint| cache.contains(step.name, fingerprint))
+        })
+        .map(|(step, _)| step.name)
+        .collect()
 }
 
 fn cached_report(step: &Step) -> StepReport {

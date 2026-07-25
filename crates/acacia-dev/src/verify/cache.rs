@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::BTreeMap,
     io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -7,13 +7,47 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-pub(crate) fn working_tree_fingerprint(root: &Path) -> Option<String> {
-    let head = git_output(root, &["rev-parse", "HEAD"])?;
-    let diff = git_output(root, &["diff", "HEAD"])?;
-    let untracked = git_output(root, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+// Fingerprints are content-based on purpose: the HEAD commit sha never enters the
+// hash, so a reword or a commit that leaves the pathspecs untouched keeps its hits.
+#[derive(Debug, Default)]
+pub(crate) struct FingerprintMemo {
+    scopes: BTreeMap<Vec<String>, Option<String>>,
+}
+
+impl FingerprintMemo {
+    pub(crate) fn fingerprint(
+        &mut self,
+        root: &Path,
+        pathspecs: &[String],
+        salt: &str,
+    ) -> Option<String> {
+        let scope = if let Some(scope) = self.scopes.get(pathspecs) {
+            scope.clone()
+        } else {
+            let scope = scope_digest(root, pathspecs);
+            self.scopes.insert(pathspecs.to_vec(), scope.clone());
+            scope
+        };
+        let mut buffer = scope?.into_bytes();
+        buffer.push(0);
+        buffer.extend_from_slice(salt.as_bytes());
+        git_hash_object_stdin(root, &buffer)
+    }
+}
+
+fn scope_digest(root: &Path, pathspecs: &[String]) -> Option<String> {
+    let tree = git_output(root, &scoped_args(&["ls-tree", "-r", "HEAD"], pathspecs))?;
+    let diff = git_output(root, &scoped_args(&["diff", "HEAD"], pathspecs))?;
+    let untracked = git_output(
+        root,
+        &scoped_args(
+            &["ls-files", "--others", "--exclude-standard", "-z"],
+            pathspecs,
+        ),
+    )?;
 
     let mut buffer = Vec::new();
-    buffer.extend_from_slice(&head);
+    buffer.extend_from_slice(&tree);
     buffer.push(0);
     buffer.extend_from_slice(&diff);
     buffer.push(0);
@@ -44,6 +78,26 @@ pub(crate) fn working_tree_fingerprint(root: &Path) -> Option<String> {
     }
 
     git_hash_object_stdin(root, &buffer)
+}
+
+fn scoped_args<'a>(args: &[&'a str], pathspecs: &'a [String]) -> Vec<&'a str> {
+    let mut scoped = args.to_vec();
+    scoped.push("--");
+    scoped.extend(pathspecs.iter().map(String::as_str));
+    scoped
+}
+
+pub(crate) fn toolchain_version() -> String {
+    let output = Command::new("rustc")
+        .arg("--version")
+        .stderr(Stdio::null())
+        .output();
+    match output {
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        }
+        _ => String::from("rustc unknown"),
+    }
 }
 
 fn git_output(root: &Path, args: &[&str]) -> Option<Vec<u8>> {
@@ -82,22 +136,26 @@ fn git_hash_object_stdin(root: &Path, data: &[u8]) -> Option<String> {
     }
 }
 
+pub(crate) struct StepCacheEntry<'a> {
+    pub(crate) cache: &'a mut StepCache,
+    pub(crate) fingerprint: &'a str,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct StepCache {
-    fingerprint: String,
-    passed: BTreeSet<String>,
+    passed: BTreeMap<String, String>,
     #[serde(skip)]
     path: PathBuf,
 }
 
 impl StepCache {
-    pub(crate) fn load(root: &Path, fingerprint: String) -> Self {
+    pub(crate) fn load(root: &Path) -> Self {
         let path = cache_path(root);
         match Self::read(&path) {
-            Some(cache) if cache.fingerprint == fingerprint => Self { path, ..cache },
-            _ => Self {
-                fingerprint,
-                passed: BTreeSet::new(),
+            // A file written by an older layout fails to deserialize and starts empty.
+            Some(cache) => Self { path, ..cache },
+            None => Self {
+                passed: BTreeMap::new(),
                 path,
             },
         }
@@ -108,12 +166,15 @@ impl StepCache {
         serde_json::from_str(&text).ok()
     }
 
-    pub(crate) fn contains(&self, name: &str) -> bool {
-        self.passed.contains(name)
+    pub(crate) fn contains(&self, name: &str, fingerprint: &str) -> bool {
+        self.passed
+            .get(name)
+            .is_some_and(|passed| passed == fingerprint)
     }
 
-    pub(crate) fn record(&mut self, name: &str) {
-        self.passed.insert(name.to_string());
+    pub(crate) fn record(&mut self, name: &str, fingerprint: &str) {
+        self.passed
+            .insert(name.to_string(), fingerprint.to_string());
     }
 
     pub(crate) fn save(&self) {
