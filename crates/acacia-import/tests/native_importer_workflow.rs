@@ -89,6 +89,9 @@ fn native_importer_abort_terminates_the_worker_without_a_retry() {
     let source = asset_dir.join("abort.nwf");
     std::fs::write(&source, b"abort-worker").unwrap();
     std::fs::write(asset_dir.join("abort.nwf.meta"), b"metadata").unwrap();
+    let healthy = asset_dir.join("healthy.nwf");
+    std::fs::write(&healthy, b"healthy-source").unwrap();
+    std::fs::write(asset_dir.join("healthy.nwf.meta"), b"metadata").unwrap();
     write_project_manifest(&project_root);
 
     let target = ImportTarget::default();
@@ -103,9 +106,12 @@ fn native_importer_abort_terminates_the_worker_without_a_retry() {
         .get(&AssetKey::project("abort.nwf").unwrap())
         .is_none());
 
-    let terminal = pipeline.import_file(&source).unwrap_err();
-    assert_eq!(terminal.kind(), ImportFailureKind::ImporterUnavailable);
-    assert!(terminal.message().contains("no longer available"));
+    let replacement = pipeline.import_file(&healthy).unwrap();
+    assert!(replacement.executed);
+    assert_eq!(
+        std::fs::read(&replacement.artifacts[0].output_path).unwrap(),
+        b"healthy-source"
+    );
 }
 
 fn write_project_manifest(project_root: &std::path::Path) {

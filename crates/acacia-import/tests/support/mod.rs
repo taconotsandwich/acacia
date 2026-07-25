@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::ImportTarget;
 use acacia_import::{
     project_importer_registry_with_worker, start_import_worker_fixture, HostPluginRole,
-    ImporterRegistry,
+    ImporterRegistry, WorkerPoolConfig,
 };
 use acacia_import_protocol::WorkerInitialization;
 
@@ -15,6 +15,14 @@ const TEST_ENGINE_IDENTITY: &str = "acacia-test-engine";
 pub(crate) fn importer_registry(
     target: ImportTarget,
     engine_packages: &[&str],
+) -> ImporterRegistry {
+    importer_registry_with_config(target, engine_packages, WorkerPoolConfig::default())
+}
+
+pub(crate) fn importer_registry_with_config(
+    target: ImportTarget,
+    engine_packages: &[&str],
+    config: WorkerPoolConfig,
 ) -> ImporterRegistry {
     let executable = fixture_worker_path();
     let engine_packages = std::iter::once("acacia-core")
@@ -26,7 +34,8 @@ pub(crate) fn importer_registry(
     let initialization =
         WorkerInitialization::new(TEST_ENGINE_IDENTITY, target, engine_packages, Vec::new())
             .expect("valid fixture worker initialization");
-    start_import_worker_fixture(&executable, &initialization).expect("start fixture import worker")
+    start_import_worker_fixture(&executable, &initialization, config)
+        .expect("start fixture import worker")
 }
 
 pub(crate) fn fixture_worker_path() -> PathBuf {

@@ -46,6 +46,7 @@ pub enum ImportFailureKind {
     InvalidOutput,
     InputsChanged,
     StoreRejected,
+    TimedOut,
 }
 
 impl ImportFailureKind {
@@ -60,6 +61,7 @@ impl ImportFailureKind {
             Self::InvalidOutput => "invalid_output",
             Self::InputsChanged => "inputs_changed",
             Self::StoreRejected => "store_rejected",
+            Self::TimedOut => "timed_out",
         }
     }
 }
@@ -416,6 +418,18 @@ mod tests {
 
         let decoded: ImportFailure = serde_json::from_value(encoded).unwrap();
         assert_eq!(decoded, failure);
+    }
+
+    #[test]
+    fn timeout_failure_kind_uses_its_exact_wire_value() {
+        let encoded = serde_json::to_value(ImportFailureKind::TimedOut).unwrap();
+
+        assert_eq!(encoded, serde_json::json!("timed_out"));
+        assert_eq!(
+            serde_json::from_value::<ImportFailureKind>(encoded).unwrap(),
+            ImportFailureKind::TimedOut
+        );
+        assert_eq!(ImportFailureKind::TimedOut.as_str(), "timed_out");
     }
 
     #[test]

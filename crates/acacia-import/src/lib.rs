@@ -70,17 +70,18 @@ mod video_importer;
 pub mod watcher;
 mod worker;
 
-#[cfg(feature = "import-worker-fixtures")]
-pub use worker::WorkerStartupError;
 #[cfg(feature = "import-worker")]
 pub use worker::{run_stdio as run_import_worker_stdio, WorkerProcessError};
+#[cfg(feature = "import-worker-fixtures")]
+pub use worker::{WorkerPoolConfig, WorkerPoolConfigError, WorkerStartupError};
 
 #[cfg(feature = "import-worker-fixtures")]
 pub fn start_import_worker_fixture(
     executable: &std::path::Path,
     initialization: &acacia_import_protocol::WorkerInitialization,
+    config: WorkerPoolConfig,
 ) -> Result<ImporterRegistry, WorkerStartupError> {
-    ImporterRegistry::start_worker(executable, initialization)
+    ImporterRegistry::start_worker_with_config(executable, initialization, config)
 }
 
 #[cfg(test)]

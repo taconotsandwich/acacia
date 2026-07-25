@@ -6,6 +6,7 @@ mod actions;
 mod basic;
 mod dependencies;
 mod editor;
+mod supervisor;
 
 pub(crate) const PACKAGE_MULTI_OUTPUT: &str = "acacia-test-import-multi-output";
 pub(crate) const PACKAGE_SHRINKING_OUTPUT: &str = "acacia-test-import-shrinking-output";
@@ -26,6 +27,7 @@ pub(crate) const PACKAGE_DEPENDENCY_CYCLE: &str = "acacia-test-import-dependency
 pub(crate) const PACKAGE_SETTINGS_PROBE: &str = "acacia-test-import-settings-probe";
 pub(crate) const PACKAGE_EDITOR_DEPENDENCY: &str = "acacia-test-import-editor-dependency";
 pub(crate) const PACKAGE_EDITOR_LIFECYCLE: &str = "acacia-test-import-editor-lifecycle";
+pub(crate) const PACKAGE_SUPERVISOR_PROBE: &str = "acacia-test-import-supervisor-probe";
 
 pub(crate) fn is_fixture_package(package: &str) -> bool {
     matches!(
@@ -49,6 +51,7 @@ pub(crate) fn is_fixture_package(package: &str) -> bool {
             | PACKAGE_SETTINGS_PROBE
             | PACKAGE_EDITOR_DEPENDENCY
             | PACKAGE_EDITOR_LIFECYCLE
+            | PACKAGE_SUPERVISOR_PROBE
     )
 }
 
@@ -117,6 +120,9 @@ pub(super) fn register_enabled_importers(
     }
     if package_enabled(PACKAGE_EDITOR_LIFECYCLE) {
         registry.register_builtin(editor::EditorLifecycleImporter);
+    }
+    if package_enabled(PACKAGE_SUPERVISOR_PROBE) {
+        registry.register_builtin(supervisor::SupervisorProbeImporter);
     }
 }
 

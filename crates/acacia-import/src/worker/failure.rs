@@ -7,7 +7,38 @@ pub(super) fn unavailable(
     target: &ImportTarget,
     importer_id: &str,
     request: &ImporterRequest,
-    message: impl Into<String>,
+    message: impl std::fmt::Display,
+) -> ImportFailure {
+    request_failure(
+        target,
+        importer_id,
+        request,
+        ImportFailureKind::ImporterUnavailable,
+        message,
+    )
+}
+
+pub(super) fn timed_out(
+    target: &ImportTarget,
+    importer_id: &str,
+    request: &ImporterRequest,
+    message: impl std::fmt::Display,
+) -> ImportFailure {
+    request_failure(
+        target,
+        importer_id,
+        request,
+        ImportFailureKind::TimedOut,
+        message,
+    )
+}
+
+fn request_failure(
+    target: &ImportTarget,
+    importer_id: &str,
+    request: &ImporterRequest,
+    kind: ImportFailureKind,
+    message: impl std::fmt::Display,
 ) -> ImportFailure {
     let (phase, context) = match request {
         ImporterRequest::ValidateSettings(_) => (
@@ -33,14 +64,8 @@ pub(super) fn unavailable(
             },
         ),
     };
-    ImportFailure::new(
-        phase,
-        ImportFailureKind::ImporterUnavailable,
-        target.clone(),
-        context,
-        message,
-    )
-    .expect("worker transport failure fields must satisfy the import failure contract")
+    ImportFailure::new(phase, kind, target.clone(), context, message.to_string())
+        .expect("worker transport failure fields must satisfy the import failure contract")
 }
 
 pub(super) fn invalid_invocation(

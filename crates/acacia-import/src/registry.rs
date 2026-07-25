@@ -12,7 +12,7 @@ use acacia_import_protocol::{
     WorkerInitialization,
 };
 
-use crate::worker::{WorkerClient, WorkerStartupError};
+use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImporterResolutionError {
@@ -32,7 +32,7 @@ pub struct ImporterRegistry {
     engine_identity: String,
     target: ImportTarget,
     catalog: ImporterCatalog,
-    worker: WorkerClient,
+    worker: WorkerSupervisor,
 }
 
 impl ImporterRegistry {
@@ -40,7 +40,15 @@ impl ImporterRegistry {
         executable: &Path,
         initialization: &WorkerInitialization,
     ) -> Result<Self, WorkerStartupError> {
-        let (worker, catalog) = WorkerClient::start(executable, initialization)?;
+        Self::start_worker_with_config(executable, initialization, WorkerPoolConfig::default())
+    }
+
+    pub(crate) fn start_worker_with_config(
+        executable: &Path,
+        initialization: &WorkerInitialization,
+        config: WorkerPoolConfig,
+    ) -> Result<Self, WorkerStartupError> {
+        let (worker, catalog) = WorkerSupervisor::start(executable, initialization, config)?;
         Ok(Self {
             engine_identity: initialization.engine_identity().to_string(),
             target: initialization.target().clone(),

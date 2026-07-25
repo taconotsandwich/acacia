@@ -22,8 +22,12 @@ fn fixture_worker_registry(packages: &[&str]) -> ImporterRegistry {
         Vec::new(),
     )
     .expect("construct fixture worker initialization");
-    acacia_import::start_import_worker_fixture(&executable, &initialization)
-        .expect("start importer fixture worker")
+    acacia_import::start_import_worker_fixture(
+        &executable,
+        &initialization,
+        acacia_import::WorkerPoolConfig::default(),
+    )
+    .expect("start importer fixture worker")
 }
 
 fn write_bound_sources(project_dir: &Path, importers: &ImporterRegistry, sources: &[&str]) {

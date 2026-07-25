@@ -898,6 +898,7 @@ dependencies = [
  "image",
  "insta",
  "lewton",
+ "libc",
  "notify",
  "quick-xml",
  "serde",

@@ -3,7 +3,7 @@
 use std::process::{Command, Stdio};
 
 use acacia_asset::{ImportTarget, ImporterCatalog};
-use acacia_import::start_import_worker_fixture;
+use acacia_import::{start_import_worker_fixture, WorkerPoolConfig};
 use acacia_import_protocol::{
     read_worker_frame, read_worker_hello, write_coordinator_frame, CoordinatorFrame, SessionToken,
     WorkerFrame, WorkerInitialization,
@@ -113,10 +113,11 @@ enabled = []
         Vec::new(),
     )
     .unwrap();
-    let failure = match start_import_worker_fixture(&missing, &initialization) {
-        Ok(_) => panic!("missing explicit worker must reject project importer preparation"),
-        Err(failure) => failure,
-    };
+    let failure =
+        match start_import_worker_fixture(&missing, &initialization, WorkerPoolConfig::default()) {
+            Ok(_) => panic!("missing explicit worker must reject project importer preparation"),
+            Err(failure) => failure,
+        };
     assert!(failure.to_string().contains(&missing.display().to_string()));
 }
 

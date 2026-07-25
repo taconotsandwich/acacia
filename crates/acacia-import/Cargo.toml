@@ -222,6 +222,9 @@ lewton = { workspace = true, optional = true }
 serde.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.186"
+
 [dev-dependencies]
 acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-mesh = { path = "../acacia-mesh" }
