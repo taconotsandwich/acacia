@@ -3,9 +3,11 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
-    ImportManifest, ImportTarget, ProjectImportStore,
+    ImportManifest, ImportTarget, ImporterCatalog, ProjectImportStore,
 };
-use acacia_import::{ImportFailure, ImportOptions, ImportOutcome, ProjectImportService};
+use acacia_import::{
+    ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction,
+};
 
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField};
@@ -255,20 +257,29 @@ pub(crate) fn asset_entries_from_store(
     store: &ProjectImportStore,
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
-    service.validate_registry(store.registry())?;
+    let catalog = service.catalog_snapshot()?;
+    catalog.validate_registry(store.registry())?;
+    let empty_manifest = ImportManifest::new(ImportTarget::default());
+    let import_manifest = store
+        .manifest(&ImportTarget::default())
+        .unwrap_or(&empty_manifest);
     let stale_assets = match scan {
         AssetLifecycleScan::Fast => None,
         AssetLifecycleScan::Full => Some(service.stale_assets()?.into_iter().collect()),
     };
     match scan {
-        AssetLifecycleScan::Fast => asset_entries_from_store_with_context(
+        AssetLifecycleScan::Fast => asset_entries_from_registry_with_context(
             project_dir,
-            store,
+            store.registry(),
+            import_manifest,
+            &catalog,
             AssetLifecycleScanContext::Fast,
         ),
-        AssetLifecycleScan::Full => asset_entries_from_store_with_context(
+        AssetLifecycleScan::Full => asset_entries_from_registry_with_context(
             project_dir,
-            store,
+            store.registry(),
+            import_manifest,
+            &catalog,
             AssetLifecycleScanContext::Full(
                 stale_assets
                     .as_ref()
@@ -278,16 +289,29 @@ pub(crate) fn asset_entries_from_store(
     }
 }
 
-fn asset_entries_from_store_with_context(
+pub(crate) fn asset_entries_from_import_transaction(
+    service: &ProjectImportService,
     project_dir: &Path,
-    store: &ProjectImportStore,
+    transaction: &ProjectImportTransaction<'_>,
+) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    let catalog = service.catalog_snapshot()?;
+    catalog.validate_registry(transaction.registry())?;
+    asset_entries_from_registry_with_context(
+        project_dir,
+        transaction.registry(),
+        transaction.manifest(),
+        &catalog,
+        AssetLifecycleScanContext::Fast,
+    )
+}
+
+fn asset_entries_from_registry_with_context(
+    project_dir: &Path,
+    registry: &AssetRegistry,
+    import_manifest: &ImportManifest,
+    catalog: &ImporterCatalog,
     scan: AssetLifecycleScanContext<'_>,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
-    let registry = store.registry();
-    let empty_manifest = ImportManifest::new(ImportTarget::default());
-    let import_manifest = store
-        .manifest(&ImportTarget::default())
-        .unwrap_or(&empty_manifest);
     // The harvested data-asset schema is read once per registry rebuild and
     // reused for every entry.
     let data_manifest = load_data_asset_manifest(project_dir);
@@ -297,7 +321,8 @@ fn asset_entries_from_store_with_context(
         .map(|entry| {
             asset_entry_from_registry_entry_with_context(
                 project_dir,
-                store,
+                registry,
+                catalog,
                 entry,
                 import_manifest,
                 &data_manifest,
@@ -331,7 +356,9 @@ pub(crate) fn asset_entry_from_registry_entry(
     data_manifest: &DataAssetManifest,
     scan: AssetLifecycleScan,
 ) -> Result<AssetEntry, EditorProjectError> {
-    service.validate_registry(store.registry())?;
+    let catalog = service.catalog_snapshot()?;
+    catalog.validate_registry(store.registry())?;
+    let registry = store.registry();
     let empty_manifest = ImportManifest::new(ImportTarget::default());
     let import_manifest = store
         .manifest(&ImportTarget::default())
@@ -347,7 +374,8 @@ pub(crate) fn asset_entry_from_registry_entry(
         });
     asset_entry_from_registry_entry_with_context(
         project_dir,
-        store,
+        registry,
+        &catalog,
         entry,
         import_manifest,
         data_manifest,
@@ -357,7 +385,8 @@ pub(crate) fn asset_entry_from_registry_entry(
 
 fn asset_entry_from_registry_entry_with_context(
     project_dir: &Path,
-    store: &ProjectImportStore,
+    registry: &AssetRegistry,
+    catalog: &ImporterCatalog,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
     data_manifest: &DataAssetManifest,
@@ -366,7 +395,8 @@ fn asset_entry_from_registry_entry_with_context(
     let path = entry.path().to_owned();
     let kind = entry.type_name().to_owned();
     let key = entry.key().to_string();
-    let lifecycle_state = asset_lifecycle_state(project_dir, store, entry, import_manifest, scan)?;
+    let lifecycle_state =
+        asset_lifecycle_state(project_dir, registry, entry, import_manifest, scan)?;
     let import_action_sha256 = import_manifest
         .record_for_output(entry.id())
         .map(|record| record.action.sha256().to_string())
@@ -386,6 +416,7 @@ fn asset_entry_from_registry_entry_with_context(
         InspectorField::new("Asset", "Labels", entry.labels().join(", ")),
         InspectorField::new("Import", "State", lifecycle_state.label()),
     ];
+    inspector_fields.extend(super::import_settings::inspector_fields(catalog, entry)?);
     inspector_fields.extend(material_inspector_fields(project_dir, entry.path()));
     #[cfg(feature = "editor-package-acacia-animation")]
     inspector_fields.extend(animation_clip_inspector_fields(project_dir, entry.path()));
@@ -416,7 +447,7 @@ fn asset_entry_from_registry_entry_with_context(
 
 fn asset_lifecycle_state(
     project_dir: &Path,
-    store: &ProjectImportStore,
+    registry: &AssetRegistry,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
     scan: AssetLifecycleScanContext<'_>,
@@ -434,8 +465,7 @@ fn asset_lifecycle_state(
         AssetLifecycleScanContext::Fast => return Ok(AssetLifecycleState::Imported),
         AssetLifecycleScanContext::Full(stale_assets) => stale_assets,
     };
-    let source_entry = store
-        .registry()
+    let source_entry = registry
         .lookup_by_path(&source_path)
         .ok_or_else(|| acacia_asset::AssetRegistryError::NotFound(source_path.clone()))?;
     if source_entry.importer().is_none() {

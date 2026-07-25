@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
 
 use crate::{EditorHistoryReplay, EditorTransactionId};
 
@@ -49,7 +49,16 @@ impl AssetFilesystemOperation {
                 .any(|rewrite| rewrite.before_bytes != rewrite.after_bytes)
     }
 
-    pub fn undo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
+    pub fn undo(
+        &self,
+        import_service: &ProjectImportService,
+    ) -> Result<EditorHistoryReplay, EditorProjectError> {
+        self.validate_import_service(import_service)?;
+        let activation = import_service.prepare_generation_activation(
+            &self.after_generation_sha256,
+            &self.before_generation_sha256,
+        )?;
+        let head_path = activation.head_path();
         apply_asset_file_moves(
             self.moves
                 .iter()
@@ -61,23 +70,39 @@ impl AssetFilesystemOperation {
             let file = self.rewrite_undo_path(&rewrite.file);
             write_project_file_atomically(&file, &rewrite.before_bytes)?;
         }
-        let store = ProjectImportStore::activate_generation(
-            &self.project_dir,
-            &self.before_generation_sha256,
-        )?;
-        Ok(self.replay_metadata(true, store.head_path()))
+        activation.commit()?;
+        Ok(self.replay_metadata(true, head_path))
     }
 
-    pub fn redo(&self) -> Result<EditorHistoryReplay, EditorProjectError> {
+    pub fn redo(
+        &self,
+        import_service: &ProjectImportService,
+    ) -> Result<EditorHistoryReplay, EditorProjectError> {
+        self.validate_import_service(import_service)?;
+        let activation = import_service.prepare_generation_activation(
+            &self.before_generation_sha256,
+            &self.after_generation_sha256,
+        )?;
+        let head_path = activation.head_path();
         apply_asset_file_moves(self.moves.iter().cloned())?;
         for rewrite in &self.rewrites {
             write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
         }
-        let store = ProjectImportStore::activate_generation(
-            &self.project_dir,
-            &self.after_generation_sha256,
-        )?;
-        Ok(self.replay_metadata(false, store.head_path()))
+        activation.commit()?;
+        Ok(self.replay_metadata(false, head_path))
+    }
+
+    fn validate_import_service(
+        &self,
+        import_service: &ProjectImportService,
+    ) -> Result<(), EditorProjectError> {
+        let project_dir = self.project_dir.canonicalize()?;
+        if project_dir != import_service.project_root() {
+            return Err(EditorProjectError::InvalidPath(
+                self.project_dir.display().to_string(),
+            ));
+        }
+        Ok(())
     }
 
     fn replay_metadata(&self, undo: bool, head_path: PathBuf) -> EditorHistoryReplay {

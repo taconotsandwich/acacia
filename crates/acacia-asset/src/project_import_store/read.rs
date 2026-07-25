@@ -50,6 +50,29 @@ pub(super) fn load_current(layout: &StoreLayout) -> Result<ProjectImportStore, A
     load_generation(layout, &head.generation_sha256)
 }
 
+pub(super) fn load_exact(
+    layout: &StoreLayout,
+    generation_sha256: &Sha256Digest,
+) -> Result<ProjectImportStore, AssetRegistryError> {
+    match optional_metadata(&layout.root)? {
+        Some(metadata) if metadata.file_type().is_dir() => {}
+        Some(_) => {
+            return Err(AssetRegistryError::Import(format!(
+                "project import store {} is not a regular directory",
+                layout.root.display()
+            )))
+        }
+        None => {
+            return Err(AssetRegistryError::Import(format!(
+                "project import store {} does not exist",
+                layout.root.display()
+            )))
+        }
+    }
+    validate_root_entries(layout)?;
+    load_generation(layout, generation_sha256)
+}
+
 pub(super) fn load_generation(
     layout: &StoreLayout,
     generation_sha256: &Sha256Digest,

@@ -32,6 +32,12 @@ pub fn set_project_asset_field_journaled(
     field_key: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    if field_key.starts_with('/') {
+        return super::import_settings::set_project_importer_setting_journaled(
+            service, state, asset_id, field_key, value,
+        );
+    }
+
     let project_dir = open_project_dir_from_state(state)?;
     let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;

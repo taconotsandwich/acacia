@@ -395,13 +395,13 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
         ".panel {\n  color: #fff;\n}\n"
     );
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".panel {\n  color: white;\n}\n"
     );
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".panel {\n  color: #fff;\n}\n"
@@ -437,13 +437,13 @@ fn edit_css_stylesheet_field_journaled_rewrites_css_asset() {
         ".panel {\n  color: #fff;\n}\n"
     );
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".panel {\n  color: white;\n}\n"
     );
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".panel {\n  color: #fff;\n}\n"
@@ -485,7 +485,7 @@ fn set_ui_document_style_property_journaled_rewrites_embedded_css() {
     assert!(markup.contains("#panel-root { padding: 16px; }"));
     assert!(markup.contains("<style>"));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains("#panel-root { padding: 12px; }"));
@@ -529,7 +529,7 @@ fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css(
         ".root {\n  color: white;\n}\n\n#button {\n  width: 144px;\n}\n"
     );
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".root {\n  color: white;\n}\n"

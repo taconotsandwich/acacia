@@ -34,13 +34,13 @@ fn rename_project_script_asset_renames_matching_csharp_class() {
                 .contains("Renamed C# class PlayerController to HeroController")
     }));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     let restored_path = project_dir.join("assets/scripts/PlayerController.cs");
     let restored = std::fs::read_to_string(&restored_path).unwrap();
     assert!(restored.contains("class PlayerController"));
     assert!(!renamed_path.exists());
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     let redone = std::fs::read_to_string(&renamed_path).unwrap();
     assert!(redone.contains("class HeroController"));
     assert!(!restored_path.exists());

@@ -48,7 +48,7 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
     let mut history = super::super::workspace::OperationHistory::default();
     history.record_asset(first);
     assert!(history
-        .undo_if_matches(Some(second.transaction_id))
+        .undo_if_matches(Some(second.transaction_id), Some(&import_service))
         .unwrap()
         .is_empty());
     assert!(std::fs::read_to_string(&css_file).unwrap().contains("#bbb"));

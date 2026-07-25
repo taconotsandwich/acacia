@@ -187,6 +187,48 @@ impl ProjectImportService {
             .map_err(|error| self.catalog_failure(ImportFailureKind::StoreRejected, error))
     }
 
+    pub fn prepare_generation_activation(
+        &self,
+        expected_generation_sha256: &Sha256Digest,
+        generation_sha256: &Sha256Digest,
+    ) -> Result<ProjectGenerationActivation<'_>, ImportFailure> {
+        let reload = self.inner.reload.lock().map_err(|_| {
+            self.catalog_failure(
+                ImportFailureKind::ImporterUnavailable,
+                "project importer reload lock is poisoned; reload importers before retrying",
+            )
+        })?;
+        let pipeline = self.lock_pipeline()?;
+        if pipeline.is_none() {
+            return Err(self.unavailable_failure());
+        }
+        let catalog = self.available_catalog()?;
+        let write = ProjectImportStore::begin_write(&self.inner.project_root)
+            .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;
+        write
+            .require_base_generation(expected_generation_sha256)
+            .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;
+        let candidate =
+            ProjectImportStore::open_generation(&self.inner.project_root, generation_sha256)
+                .map_err(|error| {
+                    self.publication_failure(ImportFailureKind::StoreRejected, error)
+                })?;
+        catalog
+            .validate_registry(candidate.registry())
+            .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;
+        Ok(ProjectGenerationActivation {
+            _reload: reload,
+            _pipeline: pipeline,
+            write: Some(write),
+            candidate,
+            catalog,
+            expected_generation_sha256: expected_generation_sha256.clone(),
+            generation_sha256: generation_sha256.clone(),
+            project_root: self.inner.project_root.clone(),
+            target: self.inner.target.clone(),
+        })
+    }
+
     pub fn begin(&self) -> Result<ProjectImportTransaction<'_>, ImportFailure> {
         let mut pipeline = self.lock_pipeline()?;
         let Some(coordinator) = pipeline.as_mut() else {
@@ -350,6 +392,20 @@ impl ProjectImportService {
         )
     }
 
+    fn publication_failure(
+        &self,
+        kind: ImportFailureKind,
+        error: impl std::fmt::Display,
+    ) -> ImportFailure {
+        project_failure(
+            &self.inner.project_root,
+            &self.inner.target,
+            ImportFailurePhase::Publication,
+            kind,
+            error,
+        )
+    }
+
     fn lock_pipeline(&self) -> Result<MutexGuard<'_, Option<ImportPipeline>>, ImportFailure> {
         self.inner.pipeline.lock().map_err(|_| {
             self.catalog_failure(
@@ -375,6 +431,50 @@ impl ProjectImportService {
 }
 
 impl acacia_ecs::Resource for ProjectImportService {}
+
+pub struct ProjectGenerationActivation<'a> {
+    _reload: MutexGuard<'a, ()>,
+    _pipeline: MutexGuard<'a, Option<ImportPipeline>>,
+    write: Option<acacia_asset::ProjectImportWrite>,
+    candidate: ProjectImportStore,
+    catalog: ImporterCatalog,
+    expected_generation_sha256: Sha256Digest,
+    generation_sha256: Sha256Digest,
+    project_root: PathBuf,
+    target: ImportTarget,
+}
+
+impl ProjectGenerationActivation<'_> {
+    pub fn head_path(&self) -> PathBuf {
+        self.candidate.head_path()
+    }
+
+    pub fn commit(mut self) -> Result<Sha256Digest, ImportFailure> {
+        let write = self
+            .write
+            .take()
+            .expect("a prepared generation activation retains its writer lease");
+        let snapshot = write
+            .activate_generation(
+                &self.expected_generation_sha256,
+                &self.generation_sha256,
+                &self.catalog,
+            )
+            .map_err(|error| {
+                project_failure(
+                    &self.project_root,
+                    &self.target,
+                    ImportFailurePhase::Publication,
+                    ImportFailureKind::StoreRejected,
+                    error,
+                )
+            })?;
+        Ok(snapshot
+            .generation_sha256()
+            .cloned()
+            .expect("an activated project import store has an exact generation"))
+    }
+}
 
 pub struct ProjectImportTransaction<'a> {
     pipeline: MutexGuard<'a, Option<ImportPipeline>>,

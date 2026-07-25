@@ -36,17 +36,18 @@ impl ProjectImportStore {
         read::load_current(&layout)
     }
 
+    pub fn open_generation(
+        project_root: impl AsRef<Path>,
+        generation_sha256: &Sha256Digest,
+    ) -> Result<Self, AssetRegistryError> {
+        let layout = layout::StoreLayout::resolve(project_root.as_ref())?;
+        read::load_exact(&layout, generation_sha256)
+    }
+
     pub fn begin_write(
         project_root: impl AsRef<Path>,
     ) -> Result<ProjectImportWrite, AssetRegistryError> {
         ProjectImportWrite::begin(project_root.as_ref())
-    }
-
-    pub fn activate_generation(
-        project_root: impl AsRef<Path>,
-        generation_sha256: &Sha256Digest,
-    ) -> Result<Self, AssetRegistryError> {
-        ProjectImportWrite::begin(project_root.as_ref())?.activate(generation_sha256)
     }
 
     pub fn root(&self) -> &Path {

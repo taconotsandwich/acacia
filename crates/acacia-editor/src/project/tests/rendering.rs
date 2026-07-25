@@ -394,10 +394,10 @@ fn set_data_field_rewrites_file_and_journals_undo_bytes() {
     assert!(after.contains("power = 7"));
 
     // Undo restores the original bytes exactly.
-    op.undo().unwrap();
+    op.undo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&source_file).unwrap(), before);
     // Redo reapplies the edit.
-    op.redo().unwrap();
+    op.redo(&service).unwrap();
     assert!(std::fs::read_to_string(&source_file)
         .unwrap()
         .contains("level = 9"));

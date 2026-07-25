@@ -340,14 +340,14 @@ fn timeline_clip_edit_undo_and_redo_restore_bytes() {
     assert_ne!(before, after);
     assert!(op.has_effect());
 
-    op.undo().unwrap();
+    op.undo(&service).unwrap();
     assert_eq!(
         std::fs::read(&source_file).unwrap(),
         before,
         "undo restores the pre-move bytes"
     );
 
-    op.redo().unwrap();
+    op.redo(&service).unwrap();
     assert_eq!(
         std::fs::read(&source_file).unwrap(),
         after,
@@ -523,10 +523,10 @@ fn set_asset_field_undo_restores_exact_prior_bytes() {
     let after_edit = std::fs::read(&source_file).unwrap();
     assert_ne!(after_edit, before);
 
-    op.undo().unwrap();
+    op.undo(&service).unwrap();
     assert_eq!(std::fs::read(&source_file).unwrap(), before);
 
-    op.redo().unwrap();
+    op.redo(&service).unwrap();
     assert_eq!(std::fs::read(&source_file).unwrap(), after_edit);
 }
 

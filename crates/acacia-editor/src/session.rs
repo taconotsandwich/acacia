@@ -368,6 +368,8 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidDataAssetTypeHeader(_)
         | EditorProjectError::UnknownNodeAssetField { .. }
         | EditorProjectError::InvalidNodeAssetFieldValue { .. }
+        | EditorProjectError::UnknownImporterSetting { .. }
+        | EditorProjectError::InvalidImporterSettingValue { .. }
         | EditorProjectError::UnknownTimelineField(_)
         | EditorProjectError::InvalidTimelineFieldValue { .. }
         | EditorProjectError::InvalidTimelineEdit(_)

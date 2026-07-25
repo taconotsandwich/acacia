@@ -314,6 +314,7 @@ pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) 
 
     if !matches!(field.editor_kind.as_str(), "asset" | "node" | "flags")
         && field.group != "Asset"
+        && !field.field_key.starts_with('/')
         && !field.value.is_empty()
     {
         if let Some(index) = options

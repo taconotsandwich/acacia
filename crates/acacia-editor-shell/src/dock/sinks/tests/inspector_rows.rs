@@ -528,6 +528,27 @@ fn integer_row_reaches_the_ui_unfiltered() {
 }
 
 #[test]
+fn importer_setting_keeps_its_catalog_widget_when_value_matches_an_asset_id() {
+    let asset_id = "3f10e70b-c67c-44d3-8f8d-a4a4ae6c3358";
+    let assets = vec![AssetEntry::new(
+        asset_id,
+        "Matching Asset",
+        "Texture",
+        "assets/matching.png",
+    )];
+    let mut field = InspectorField::new("Import", "Label", asset_id);
+    field.editable = true;
+    field.field_key = "/label".to_string();
+    field.editor_kind = "text".to_string();
+
+    let row = inspector_row(&field, &options(&assets, &[]));
+
+    assert_eq!(row.editor_kind.as_str(), "text");
+    assert_eq!(row.value.as_str(), asset_id);
+    assert_eq!(row.raw_value.as_str(), "");
+}
+
+#[test]
 fn folder_row_labels_root_as_assets_and_marks_selection() {
     let root = FolderNode {
         path: String::new(),

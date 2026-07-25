@@ -52,12 +52,12 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
     let edited = std::fs::read_to_string(&file).unwrap();
     assert!(edited.contains("name = \"Renamed Card\""));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains("name = \"Card\""));
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains("name = \"Renamed Card\""));
@@ -148,12 +148,12 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
     assert!(edited.contains(">Play</button>"));
     assert!(edited.contains("data-acacia-id=\"button\""));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains(">Click</button>"));
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains(">Play</button>"));
@@ -215,9 +215,9 @@ fn move_ui_document_element_journaled_reorders_and_restores_exact_bytes() {
     assert!(after.starts_with("<!doctype html>\n<!-- hud authoring fixture -->"));
     assert!(after.contains("#panel-root { padding: 12px; }"));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), before);
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), after);
 }
 
@@ -253,9 +253,9 @@ fn delete_ui_document_element_journaled_removes_only_its_line() {
     let deleted_line = "      <button data-acacia-id=\"start\">Start</button>\n";
     assert_eq!(before.replace(deleted_line, ""), after);
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), after);
 }
 
@@ -278,9 +278,9 @@ fn duplicate_ui_document_element_journaled_inserts_copy_with_fresh_id() {
     assert_eq!(after.matches("data-acacia-id=\"start\"").count(), 1);
     assert_eq!(after.matches("data-acacia-id=\"start-copy\"").count(), 1);
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), after);
 }
 
@@ -306,7 +306,7 @@ fn rename_ui_document_element_id_journaled_touches_only_the_id_attribute() {
     assert_eq!(before.replace(" id=\"panel-root\"", " id=\"hud\""), after);
     assert!(after.contains("data-acacia-id=\"panel-root\" id=\"hud\" class=\"root\""));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
 }
 

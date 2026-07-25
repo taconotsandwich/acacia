@@ -12,6 +12,7 @@ include!("tests/authoring_b.rs");
 include!("tests/timeline.rs");
 include!("tests/rendering.rs");
 include!("tests/components.rs");
+include!("tests/import_settings.rs");
 include!("tests/aseprite_import.rs");
 include!("tests/lifecycle.rs");
 include!("tests/final.rs");

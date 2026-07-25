@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Barrier};
 
-use acacia_asset::{ImportTarget, ProjectImportStore};
-use acacia_import_protocol::WorkerInitialization;
+use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, Sha256Digest};
+use acacia_core::AssetId;
+use acacia_import_protocol::{ImportFailureKind, ImportFailurePhase, WorkerInitialization};
 
 use super::ProjectImportService;
 use crate::project_catalog::HostPluginRole;
@@ -215,6 +216,184 @@ fn dependency_query_preserves_the_published_registry() {
         .registry()
         .lookup_by_path("assets/query-only.txt")
         .is_none());
+}
+
+#[test]
+fn generation_activation_switches_exact_head_without_importing_changed_source() {
+    let fixture = ActivationFixture::new();
+    let (asset_id, first_generation) = fixture.import_bytes(b"first");
+    let (_, second_generation) = fixture.import_bytes(b"second");
+
+    let activation = fixture
+        .service
+        .prepare_generation_activation(&second_generation, &first_generation)
+        .expect("prepare exact generation activation");
+    let head_path = activation.head_path();
+    assert_eq!(
+        ProjectImportStore::open(&fixture.project_root)
+            .unwrap()
+            .generation_sha256(),
+        Some(&second_generation)
+    );
+    assert_eq!(
+        activation.commit().expect("activate first generation"),
+        first_generation
+    );
+
+    let snapshot =
+        ProjectImportStore::open(&fixture.project_root).expect("open activated generation");
+    assert_eq!(snapshot.head_path(), head_path);
+    assert_eq!(snapshot.generation_sha256(), Some(&first_generation));
+    assert_eq!(
+        snapshot
+            .read_output(&fixture.target, asset_id)
+            .expect("read activated output")
+            .expect("activated output exists"),
+        b"first"
+    );
+    assert_eq!(std::fs::read(&fixture.source).unwrap(), b"second");
+}
+
+#[test]
+fn generation_activation_rejects_advanced_head_without_changing_it() {
+    let fixture = ActivationFixture::new();
+    let (_, first_generation) = fixture.import_bytes(b"first");
+    let (_, current_generation) = fixture.import_bytes(b"current");
+
+    let failure = match fixture
+        .service
+        .prepare_generation_activation(&first_generation, &first_generation)
+    {
+        Ok(_) => panic!("advanced HEAD must reject activation"),
+        Err(failure) => failure,
+    };
+
+    assert_eq!(failure.phase(), ImportFailurePhase::Publication);
+    assert_eq!(failure.kind(), ImportFailureKind::StoreRejected);
+    assert_eq!(
+        ProjectImportStore::open(&fixture.project_root)
+            .unwrap()
+            .generation_sha256(),
+        Some(&current_generation)
+    );
+}
+
+#[test]
+fn generation_activation_rejects_catalog_incompatible_candidate_without_changing_head() {
+    let fixture = ActivationFixture::new();
+    let (_, current_generation) = fixture.import_bytes(b"current");
+    let current = ProjectImportStore::open(&fixture.project_root).expect("open current generation");
+    let compatible_registry = current.registry().clone();
+    let registry_source = compatible_registry.to_toml().expect("serialize registry");
+    let importer_id = compatible_registry
+        .lookup_by_path("assets/activation.txt")
+        .and_then(|entry| entry.importer())
+        .map(|binding| binding.importer_id())
+        .expect("fixture source has an importer binding");
+    let incompatible_source = registry_source.replacen(
+        &format!("importer_id = \"{importer_id}\""),
+        "importer_id = \"missing\"",
+        1,
+    );
+    assert_ne!(incompatible_source, registry_source);
+    let incompatible_registry =
+        AssetRegistry::from_toml(&incompatible_source).expect("parse incompatible registry");
+
+    let mut write =
+        ProjectImportStore::begin_write(&fixture.project_root).expect("begin incompatible write");
+    *write.registry_mut() = incompatible_registry;
+    let incompatible = write.commit().expect("publish incompatible candidate");
+    let incompatible_generation = incompatible
+        .generation_sha256()
+        .cloned()
+        .expect("candidate generation digest");
+
+    let mut restore =
+        ProjectImportStore::begin_write(&fixture.project_root).expect("begin current restore");
+    *restore.registry_mut() = compatible_registry;
+    let restored = restore
+        .commit()
+        .expect("restore compatible current generation");
+    assert_eq!(
+        restored.generation_sha256(),
+        Some(&current_generation),
+        "restoring identical state must select the exact original generation"
+    );
+
+    let failure = match fixture
+        .service
+        .prepare_generation_activation(&current_generation, &incompatible_generation)
+    {
+        Ok(_) => panic!("catalog-incompatible generation must reject activation"),
+        Err(failure) => failure,
+    };
+
+    assert_eq!(failure.phase(), ImportFailurePhase::Publication);
+    assert_eq!(failure.kind(), ImportFailureKind::StoreRejected);
+    assert_eq!(
+        ProjectImportStore::open(&fixture.project_root)
+            .unwrap()
+            .generation_sha256(),
+        Some(&current_generation)
+    );
+}
+
+struct ActivationFixture {
+    _project: tempfile::TempDir,
+    project_root: PathBuf,
+    source: PathBuf,
+    target: ImportTarget,
+    service: ProjectImportService,
+}
+
+impl ActivationFixture {
+    fn new() -> Self {
+        let project = tempfile::tempdir().expect("project tempdir");
+        let project_root = project
+            .path()
+            .canonicalize()
+            .expect("canonical project root");
+        let asset_dir = project_root.join("assets");
+        std::fs::create_dir(&asset_dir).expect("create asset directory");
+        let source = asset_dir.join("activation.txt");
+        std::fs::write(&source, b"initial").expect("write source");
+        let target = ImportTarget::default();
+        let initialization = WorkerInitialization::new(
+            "acacia-test-engine",
+            target.clone(),
+            vec!["acacia-core".to_owned()],
+            Vec::new(),
+        )
+        .expect("fixture initialization");
+        let service = ProjectImportService::fixture(
+            &project_root,
+            &fixture_worker_path(),
+            &initialization,
+            WorkerPoolConfig::default(),
+        )
+        .expect("start project import service");
+        Self {
+            _project: project,
+            project_root,
+            source,
+            target,
+            service,
+        }
+    }
+
+    fn import_bytes(&self, bytes: &[u8]) -> (AssetId, Sha256Digest) {
+        std::fs::write(&self.source, bytes).expect("write activation source");
+        let outcome = self
+            .service
+            .import_file(&self.source)
+            .expect("import activation source");
+        let generation = ProjectImportStore::open(&self.project_root)
+            .expect("open imported generation")
+            .generation_sha256()
+            .cloned()
+            .expect("imported generation digest");
+        (outcome.asset_id, generation)
+    }
 }
 
 fn spawn_import(

@@ -67,7 +67,7 @@ fn delete_project_asset_removes_same_source_subassets() {
         .iter()
         .any(|asset| asset.path == "assets/custom/multi.txt#child"));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     let reopened_registry = read_test_registry(&project_dir);
     let paths = reopened_registry
         .all_entries()

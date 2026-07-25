@@ -98,9 +98,10 @@ pub(crate) fn commit_graph_edit_journaled(
         Ok(store) => store,
         Err(error) => {
             rollback_graph_source(
-                &project_dir,
+                service,
                 &source_file,
                 &current_bytes,
+                &before_generation_sha256,
                 &before_generation_sha256,
             )?;
             return Err(EditorProjectError::from(error).into());
@@ -112,9 +113,10 @@ pub(crate) fn commit_graph_edit_journaled(
             Ok(assets) => assets,
             Err(error) => {
                 rollback_graph_source(
-                    &project_dir,
+                    service,
                     &source_file,
                     &current_bytes,
+                    &after_generation_sha256,
                     &before_generation_sha256,
                 )?;
                 return Err(error.into());
@@ -146,13 +148,16 @@ pub(crate) fn commit_graph_edit_journaled(
 }
 
 fn rollback_graph_source(
-    project_dir: &std::path::Path,
+    service: &ProjectImportService,
     source_file: &std::path::Path,
     bytes: &[u8],
+    expected_generation_sha256: &acacia_asset::Sha256Digest,
     generation_sha256: &acacia_asset::Sha256Digest,
 ) -> Result<(), EditorProjectError> {
+    let activation =
+        service.prepare_generation_activation(expected_generation_sha256, generation_sha256)?;
     write_project_file_atomically(source_file, bytes)?;
-    ProjectImportStore::activate_generation(project_dir, generation_sha256)?;
+    activation.commit()?;
     Ok(())
 }
 

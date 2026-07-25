@@ -27,6 +27,7 @@ impl OperationHistory {
     pub(super) fn undo_if_matches(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
+        import_service: Option<&ProjectImportService>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
         let Some(transaction_id) = transaction_id else {
             return Ok(Vec::new());
@@ -42,7 +43,8 @@ impl OperationHistory {
                 .last()
                 .expect("matching asset operation checked above")
                 .clone();
-            replays.push(operation.undo()?);
+            let import_service = import_service.ok_or(EditorProjectError::NoOpenProject)?;
+            replays.push(operation.undo(import_service)?);
             self.asset_redo.push(
                 self.asset_undo
                     .pop_if(|operation| operation.transaction_id == transaction_id)
@@ -72,6 +74,7 @@ impl OperationHistory {
     pub(super) fn redo_if_matches(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
+        import_service: Option<&ProjectImportService>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
         let Some(transaction_id) = transaction_id else {
             return Ok(Vec::new());
@@ -87,7 +90,8 @@ impl OperationHistory {
                 .last()
                 .expect("matching asset operation checked above")
                 .clone();
-            replays.push(operation.redo()?);
+            let import_service = import_service.ok_or(EditorProjectError::NoOpenProject)?;
+            replays.push(operation.redo(import_service)?);
             self.asset_undo.push(
                 self.asset_redo
                     .pop_if(|operation| operation.transaction_id == transaction_id)
@@ -175,13 +179,15 @@ impl WorkspaceDomain {
         &mut self,
         transaction_id: Option<EditorTransactionId>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        self.history.undo_if_matches(transaction_id)
+        self.history
+            .undo_if_matches(transaction_id, self.import_service.as_ref())
     }
 
     pub(super) fn redo_operation(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        self.history.redo_if_matches(transaction_id)
+        self.history
+            .redo_if_matches(transaction_id, self.import_service.as_ref())
     }
 }

@@ -76,6 +76,8 @@ mod error;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "project/graph.rs"]
 mod graph;
+#[path = "project/import_settings.rs"]
+mod import_settings;
 #[path = "project/journal.rs"]
 mod journal;
 #[path = "project/lifecycle.rs"]
@@ -117,10 +119,11 @@ pub use asset_import::{
     reimport_project_asset, reimport_stale_project_assets, ProjectImportOptions,
 };
 pub(super) use asset_lifecycle::{
-    asset_entries_from_store, asset_entry_from_registry_entry, begin_journaled_asset_write,
-    commit_project_asset_write, committed_generation, import_project_file, load_asset_registry,
-    load_asset_registry_with_scan, load_data_asset_manifest, project_import_service_for_project,
-    refresh_data_asset_type_names, register_project_source_asset, stale_source_paths_from_assets,
+    asset_entries_from_import_transaction, asset_entries_from_store,
+    asset_entry_from_registry_entry, begin_journaled_asset_write, commit_project_asset_write,
+    committed_generation, import_project_file, load_asset_registry, load_asset_registry_with_scan,
+    load_data_asset_manifest, project_import_service_for_project, refresh_data_asset_type_names,
+    register_project_source_asset, stale_source_paths_from_assets,
     validate_asset_registry_for_project, AssetLifecycleScan,
 };
 pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};

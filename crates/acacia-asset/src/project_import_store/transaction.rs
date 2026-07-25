@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{
     hash::hash_reader, hash_bytes, AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget,
-    Sha256Digest,
+    ImporterCatalog, Sha256Digest,
 };
 
 use super::layout::{
@@ -111,6 +111,23 @@ impl ProjectImportWrite {
 
     pub fn base_generation_sha256(&self) -> Option<&Sha256Digest> {
         self.base_generation_sha256.as_ref()
+    }
+
+    pub fn require_base_generation(
+        &self,
+        expected_generation_sha256: &Sha256Digest,
+    ) -> Result<(), AssetRegistryError> {
+        if self.base_generation_sha256.as_ref() == Some(expected_generation_sha256) {
+            return Ok(());
+        }
+        let actual = self
+            .base_generation_sha256
+            .as_ref()
+            .map_or_else(|| "<none>".to_owned(), ToString::to_string);
+        Err(AssetRegistryError::Import(format!(
+            "project import HEAD changed: expected generation \
+             '{expected_generation_sha256}', found '{actual}'"
+        )))
     }
 
     pub fn registry(&self) -> &AssetRegistry {
@@ -321,11 +338,15 @@ impl ProjectImportWrite {
         load_generation(&self.layout, &generation_sha256)
     }
 
-    pub(super) fn activate(
+    pub fn activate_generation(
         self,
+        expected_generation_sha256: &Sha256Digest,
         generation_sha256: &Sha256Digest,
+        catalog: &ImporterCatalog,
     ) -> Result<ProjectImportStore, AssetRegistryError> {
-        load_generation(&self.layout, generation_sha256)?;
+        self.require_base_generation(expected_generation_sha256)?;
+        let candidate = load_generation(&self.layout, generation_sha256)?;
+        catalog.validate_registry(candidate.registry())?;
         self.write_head(generation_sha256)?;
         load_generation(&self.layout, generation_sha256)
     }

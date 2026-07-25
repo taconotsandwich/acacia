@@ -119,6 +119,12 @@ pub enum EditorProjectError {
     #[error("invalid value for material field '{field}': {message}")]
     InvalidMaterialFieldValue { field: String, message: String },
 
+    #[error("unknown importer setting '{path}' for importer '{importer_id}'")]
+    UnknownImporterSetting { importer_id: String, path: String },
+
+    #[error("invalid value for importer setting '{path}': {message}")]
+    InvalidImporterSettingValue { path: String, message: String },
+
     #[error("unknown timeline field '{0}'")]
     UnknownTimelineField(String),
 
