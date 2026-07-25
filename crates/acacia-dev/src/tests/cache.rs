@@ -204,6 +204,7 @@ fn seeded_cache_reports_cached_without_executing() {
         Some(StepCacheEntry {
             cache: &mut cache,
             fingerprint: "fp",
+            reuse: true,
         }),
     )
     .unwrap();
@@ -229,6 +230,7 @@ fn step_runs_when_its_recorded_fingerprint_is_stale() {
         Some(StepCacheEntry {
             cache: &mut cache,
             fingerprint: "fp-new",
+            reuse: true,
         }),
     )
     .unwrap();
@@ -258,6 +260,7 @@ fn no_cache_step_runs_even_when_seeded() {
         Some(StepCacheEntry {
             cache: &mut cache,
             fingerprint: "fp",
+            reuse: true,
         }),
     )
     .unwrap();
@@ -286,6 +289,7 @@ fn passing_step_is_recorded_into_the_cache_file() {
         Some(StepCacheEntry {
             cache: &mut cache,
             fingerprint: "fp",
+            reuse: true,
         }),
     )
     .unwrap();
@@ -297,5 +301,61 @@ fn passing_step_is_recorded_into_the_cache_file() {
     assert!(
         reloaded.contains("cache me", "fp"),
         "pass must be written through"
+    );
+}
+
+#[test]
+fn all_ignores_the_recorded_pass_and_records_the_fresh_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut cache = StepCache::load(temp.path());
+    // Seeded in memory only, so the cache file exists afterwards only if this run wrote it.
+    cache.record("re-run me", "fp");
+
+    let step = Step::command("re-run me", "true", vec![]);
+    let report = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 0,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: false,
+        }),
+    )
+    .unwrap();
+
+    assert_eq!(
+        report.outcome,
+        StepOutcome::Passed,
+        "--all must execute a step whose pass is already recorded"
+    );
+    let reloaded = StepCache::load(temp.path());
+    assert!(
+        reloaded.contains("re-run me", "fp"),
+        "--all must record the fresh pass"
+    );
+}
+
+#[test]
+fn all_leaves_no_step_reusable_for_the_prewarm() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut cache = StepCache::load(temp.path());
+    cache.record("warm step", "fp");
+    let steps = vec![Step::command("warm step", "cargo", vec!["check"])];
+    let fingerprints = vec![Some("fp".to_string())];
+
+    assert_eq!(
+        reusable_step_names(&steps, &fingerprints, Some(&cache), true)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec!["warm step"]
+    );
+    assert!(
+        reusable_step_names(&steps, &fingerprints, Some(&cache), false).is_empty(),
+        "--all must prewarm every step"
     );
 }

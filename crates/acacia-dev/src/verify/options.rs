@@ -215,6 +215,7 @@ pub(crate) struct VerifyOptions {
     pub(crate) tier: VerifyTier,
     pub(crate) mode: VerifyMode,
     pub(crate) keep_going: bool,
+    pub(crate) all: bool,
     pub(crate) no_cache: bool,
     pub(crate) no_prewarm: bool,
     pub(crate) json: bool,
@@ -246,6 +247,7 @@ impl Default for VerifyOptions {
             tier: VerifyTier::Fast,
             mode: VerifyMode::Check,
             keep_going: false,
+            all: false,
             no_cache: false,
             no_prewarm: false,
             json: false,
@@ -279,6 +281,8 @@ impl VerifyOptions {
             match arg.as_str() {
                 "--" => {}
                 "--keep-going" if mode == VerifyMode::Check => options.keep_going = true,
+                // The tier named "all" is positional; this flag is the cache bypass.
+                "--all" if mode == VerifyMode::Check => options.all = true,
                 "--no-cache" if mode == VerifyMode::Check => options.no_cache = true,
                 "--no-prewarm" if mode == VerifyMode::Check => options.no_prewarm = true,
                 "--json" => options.json = true,

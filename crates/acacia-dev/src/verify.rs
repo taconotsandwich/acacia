@@ -26,6 +26,6 @@ pub(super) use self::{
     report::{format_step_report, format_summary},
     runner::{
         format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,
-        run_or_reuse_step,
+        reusable_step_names, run_or_reuse_step,
     },
 };

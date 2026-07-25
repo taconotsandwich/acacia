@@ -23,6 +23,7 @@ fn rejects_command_alias_flags() {
 #[test]
 fn plan_rejects_check_only_options() {
     assert!(VerifyOptions::parse_plan(vec!["--keep-going".into()]).is_err());
+    assert!(VerifyOptions::parse_plan(vec!["--all".into()]).is_err());
     assert!(VerifyOptions::parse_plan(vec!["--no-cache".into()]).is_err());
     assert!(VerifyOptions::parse_plan(vec!["--no-prewarm".into()]).is_err());
     assert!(VerifyOptions::parse_plan(vec!["--log-dir=target/logs".into()]).is_err());
@@ -71,11 +72,13 @@ fn compact_command_help_matches_each_parser() {
 
     assert!(check_help.contains("just check [tier]"));
     assert!(check_help.contains("--keep-going"));
+    assert!(check_help.contains("--all"));
     assert!(check_help.contains("--no-cache"));
     assert!(check_help.contains("--no-prewarm"));
     assert!(check_help.contains("--log-dir"));
     assert!(plan_help.contains("just plan [tier]"));
     assert!(!plan_help.contains("--keep-going"));
+    assert!(!plan_help.contains("--all"));
     assert!(!plan_help.contains("--no-cache"));
     assert!(!plan_help.contains("--no-prewarm"));
     assert!(!plan_help.contains("--log-dir"));
@@ -183,6 +186,52 @@ fn compact_successful_summary_prints_only_the_final_log_directory() {
     assert!(!output.contains("focused check"));
     assert!(!output.contains("stdout.log"));
     assert!(!output.contains("summary:"));
+}
+
+#[test]
+fn summary_states_the_cached_count_only_when_steps_were_reused() {
+    let cached = |name: &str| StepReport {
+        name: name.to_string(),
+        command: vec!["cargo".to_string(), "check".to_string()],
+        duration: Duration::ZERO,
+        outcome: StepOutcome::Cached,
+        stdout_log: None,
+        stderr_log: None,
+    };
+    let executed = StepReport {
+        name: "fresh check".to_string(),
+        command: vec!["cargo".to_string(), "check".to_string()],
+        duration: Duration::from_millis(12),
+        outcome: StepOutcome::Passed,
+        stdout_log: None,
+        stderr_log: None,
+    };
+    let summarize = |reports: Vec<StepReport>| VerifySummary {
+        tier: VerifyTier::Fast,
+        duration: Duration::from_secs(2),
+        log_dir: PathBuf::from("target/logs"),
+        reports,
+    };
+
+    let reused = summarize(vec![cached("first"), cached("second"), executed.clone()]);
+    let output = format_summary(&reused);
+    assert!(
+        output.contains(
+            "2 of 3 steps cached (inputs unchanged since their last pass); use --all to re-run everything\n"
+        ),
+        "unexpected summary: {output}"
+    );
+    assert!(output.starts_with("check fast passed"));
+    assert!(output.ends_with("logs: target/logs\n"));
+    assert_eq!(reused.to_json()["cachedSteps"], 2);
+
+    let single = summarize(vec![cached("only")]);
+    assert!(format_summary(&single).contains("1 of 1 step cached ("));
+
+    let executed_only = summarize(vec![executed]);
+    let output = format_summary(&executed_only);
+    assert!(!output.contains("cached"), "unexpected summary: {output}");
+    assert_eq!(executed_only.to_json()["cachedSteps"], 0);
 }
 
 #[test]

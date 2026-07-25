@@ -65,11 +65,14 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
 
     let mut cache = (!options.no_cache).then(|| StepCache::load(&root));
     let fingerprints = step_fingerprints(&root, &steps, cache.is_some());
+    // --all keeps the cache open for writing and only stops it answering, so a
+    // full run leaves every step warm; --no-cache still neither reads nor writes.
+    let reuse_recorded = !options.all;
 
     // Compile the tier's binaries untimed up front so each step's timeout only
     // ever measures execution, never a cold-cache compile.
     if !options.no_prewarm {
-        let reusable = reusable_step_names(&steps, &fingerprints, cache.as_ref());
+        let reusable = reusable_step_names(&steps, &fingerprints, cache.as_ref(), reuse_recorded);
         let commands = prewarm_commands(&steps, |step| {
             reusable.contains(step.name) || step.unavailable_reason().is_some()
         });
@@ -82,10 +85,15 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     let mut reports = Vec::new();
 
     for (index, step) in steps.iter().enumerate() {
-        let entry = cache
-            .as_mut()
-            .zip(fingerprints[index].as_deref())
-            .map(|(cache, fingerprint)| StepCacheEntry { cache, fingerprint });
+        let entry =
+            cache
+                .as_mut()
+                .zip(fingerprints[index].as_deref())
+                .map(|(cache, fingerprint)| StepCacheEntry {
+                    cache,
+                    fingerprint,
+                    reuse: reuse_recorded,
+                });
         let report = run_or_reuse_step(
             step,
             &root,
@@ -134,7 +142,7 @@ pub(crate) fn run_or_reuse_step(
     let cache_eligible = !step.no_cache;
     if cache_eligible {
         if let Some(entry) = &cache {
-            if entry.cache.contains(step.name, entry.fingerprint) {
+            if entry.reuse && entry.cache.contains(step.name, entry.fingerprint) {
                 return Ok(cached_report(step));
             }
         }
@@ -170,12 +178,15 @@ fn step_fingerprints(root: &Path, steps: &[Step], enabled: bool) -> Vec<Option<S
         .collect()
 }
 
-fn reusable_step_names<'a>(
+// Under --all every step runs, so none may count as reusable: each one still
+// needs its prewarm compile kept out of its own timeout.
+pub(crate) fn reusable_step_names<'a>(
     steps: &'a [Step],
     fingerprints: &[Option<String>],
     cache: Option<&StepCache>,
+    reuse_recorded: bool,
 ) -> BTreeSet<&'a str> {
-    let Some(cache) = cache else {
+    let Some(cache) = cache.filter(|_| reuse_recorded) else {
         return BTreeSet::new();
     };
     steps
@@ -229,7 +240,7 @@ pub(crate) fn format_tier_catalog() -> String {
 
 pub(crate) fn format_check_help() -> String {
     let mut output = String::from(
-        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching steps\n  --skip <text>      Exclude matching steps\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --no-cache         Ignore the same-tree resume cache\n  --no-prewarm       Skip the compile prewarm phase\n  --log-dir <path>   Store logs in a custom directory\n\n",
+        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching steps\n  --skip <text>      Exclude matching steps\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --all              Re-run every step and refresh the cache\n  --no-cache         Ignore the same-tree resume cache\n  --no-prewarm       Skip the compile prewarm phase\n  --log-dir <path>   Store logs in a custom directory\n\n",
     );
     output.push_str(&format_tier_catalog());
     output

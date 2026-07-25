@@ -75,6 +75,34 @@ fn parses_verify_runner_options() {
 }
 
 #[test]
+fn parses_the_full_run_flag_beside_the_cache_and_filter_options() {
+    let alone = VerifyOptions::parse(vec!["--all".into()]).unwrap();
+    assert!(alone.all);
+    assert!(!alone.no_cache);
+    assert_eq!(alone.tier, VerifyTier::Fast);
+
+    let combined = VerifyOptions::parse(vec![
+        "mac".into(),
+        "--all".into(),
+        "--no-cache".into(),
+        "--keep-going".into(),
+        "--only".into(),
+        "rustfmt".into(),
+    ])
+    .unwrap();
+    assert!(combined.all);
+    assert!(combined.no_cache);
+    assert!(combined.keep_going);
+    assert_eq!(combined.tier, VerifyTier::Mac);
+    assert_eq!(combined.only, vec!["rustfmt"]);
+
+    // The bare word stays the aggregate tier; only the flag bypasses the cache.
+    let tier = VerifyOptions::parse(vec!["all".into()]).unwrap();
+    assert_eq!(tier.tier, VerifyTier::AllAvailable);
+    assert!(!tier.all);
+}
+
+#[test]
 fn rejects_bad_verify_runner_options() {
     assert!(VerifyOptions::parse(vec!["--timeout=0".into()]).is_err());
     assert!(VerifyOptions::parse(vec!["--timeout".into()]).is_err());

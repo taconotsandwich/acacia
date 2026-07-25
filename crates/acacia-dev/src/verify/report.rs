@@ -18,6 +18,13 @@ impl VerifySummary {
             .all(|report| !report.outcome.blocks_success(self.tier))
     }
 
+    fn cached_count(&self) -> usize {
+        self.reports
+            .iter()
+            .filter(|report| report.outcome == StepOutcome::Cached)
+            .count()
+    }
+
     pub(super) fn failure_message(&self) -> String {
         let failures = self
             .reports
@@ -33,12 +40,13 @@ impl VerifySummary {
         )
     }
 
-    pub(super) fn to_json(&self) -> Value {
+    pub(crate) fn to_json(&self) -> Value {
         json!({
             "tier": self.tier.name(),
             "passed": self.passed(),
             "durationMs": self.duration.as_millis(),
             "logDir": self.log_dir.display().to_string(),
+            "cachedSteps": self.cached_count(),
             "steps": self.reports.iter().map(StepReport::to_json).collect::<Vec<_>>(),
         })
     }
@@ -108,6 +116,19 @@ pub(crate) fn format_summary(summary: &VerifySummary) -> String {
             "check {} passed in {:.1?}",
             summary.tier.name(),
             summary.duration
+        );
+    }
+    let cached = summary.cached_count();
+    if cached > 0 {
+        let noun = if summary.reports.len() == 1 {
+            "step"
+        } else {
+            "steps"
+        };
+        let _ = writeln!(
+            output,
+            "{cached} of {} {noun} cached (inputs unchanged since their last pass); use --all to re-run everything",
+            summary.reports.len()
         );
     }
     let _ = writeln!(output, "logs: {}", summary.log_dir.display());

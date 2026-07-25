@@ -139,6 +139,8 @@ fn git_hash_object_stdin(root: &Path, data: &[u8]) -> Option<String> {
 pub(crate) struct StepCacheEntry<'a> {
     pub(crate) cache: &'a mut StepCache,
     pub(crate) fingerprint: &'a str,
+    // False under --all: recorded passes are ignored, fresh ones still recorded.
+    pub(crate) reuse: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
