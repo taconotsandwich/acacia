@@ -42,6 +42,16 @@ struct MacAppGuard {
 }
 
 impl MacAppGuard {
+    fn process_info(&self) -> MacProcessInfo {
+        MacProcessInfo {
+            pid: self
+                .child
+                .as_ref()
+                .expect("editor shell child process")
+                .id() as u64,
+        }
+    }
+
     fn wait_for_exit(&mut self, timeout: Duration) -> bool {
         let Some(child) = self.child.as_mut() else {
             return true;
@@ -60,7 +70,9 @@ impl Drop for MacAppGuard {
     fn drop(&mut self) {
         if let Some(child) = self.child.as_mut() {
             if !matches!(child.try_wait(), Ok(Some(_))) {
-                request_macos_editor_quit();
+                request_macos_editor_quit(&MacProcessInfo {
+                    pid: child.id() as u64,
+                });
                 let _ = child.wait_timeout(Duration::from_secs(2));
             }
             if !matches!(child.try_wait(), Ok(Some(_))) {
@@ -253,44 +265,18 @@ fn wait_for_editor_job(socket: &Path, job_id: u64, timeout: Duration) {
     panic!("timed out waiting for editor job {job_id}");
 }
 
-fn wait_for_macos_editor_window(timeout: Duration) -> (MacProcessInfo, MacWindowInfo) {
+fn wait_for_macos_editor_window(process: &MacProcessInfo, timeout: Duration) -> MacWindowInfo {
     let started = Instant::now();
     while started.elapsed() < timeout {
-        for process in macos_acacia_processes() {
-            if let Ok(info) = macos_window_info(&process) {
-                return (process, info);
-            }
+        if let Ok(info) = macos_window_info(process) {
+            return info;
         }
         std::thread::sleep(Duration::from_millis(250));
     }
     panic!(
-        "macOS editor process did not expose a native window; candidates:\n{}",
+        "macOS editor process {process:?} did not expose a native window; candidates:\n{}",
         macos_acacia_process_diagnostics()
     );
-}
-
-fn macos_acacia_processes() -> Vec<MacProcessInfo> {
-    let script = r#"
-tell application "System Events"
-set outputRows to {}
-repeat with proc in processes
-    set procName to name of proc as text
-    if procName contains "acacia" or procName contains "Acacia" then set end of outputRows to procName & "," & (unix id of proc as text)
-end repeat
-set AppleScript's text item delimiters to linefeed
-return outputRows as text
-end tell
-"#;
-    osascript(script)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| {
-            let (_, pid) = line.trim().rsplit_once(',')?;
-            Some(MacProcessInfo {
-                pid: pid.trim().parse().ok()?,
-            })
-        })
-        .collect()
 }
 
 fn macos_acacia_process_diagnostics() -> String {
@@ -368,11 +354,8 @@ end tell
     std::thread::sleep(Duration::from_millis(250));
 }
 
-fn request_macos_editor_quit() {
-    let Some(process_info) = macos_acacia_processes().into_iter().next() else {
-        return;
-    };
-    let process = applescript_process_selector(&process_info);
+fn request_macos_editor_quit(process: &MacProcessInfo) {
+    let process = applescript_process_selector(process);
     let script = format!(
         r#"
 tell application "System Events"

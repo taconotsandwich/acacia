@@ -69,7 +69,8 @@ fn mac_ui_native_editor_smoke() {
     let mut app = launch_macos_editor_app(&root, &app_dir, &project, &socket, &artifact_dir);
 
     wait_for_live_editor(&socket, Duration::from_secs(45));
-    let (process, window) = wait_for_macos_editor_window(Duration::from_secs(45));
+    let process = app.process_info();
+    let window = wait_for_macos_editor_window(&process, Duration::from_secs(45));
     activate_macos_process(&process);
     assert!(
         window.width >= 640.0 && window.height >= 480.0,
