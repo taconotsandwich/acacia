@@ -11,6 +11,7 @@ pub mod atex_texture_encoder;
 pub mod audio_importer;
 pub mod copy_importer;
 pub mod debounce;
+mod evaluation;
 #[cfg(feature = "acacia-import-fbx")]
 pub mod fbx_importer;
 #[cfg(feature = "acacia-import-gltf")]
@@ -182,6 +183,7 @@ pub use atex_texture_encoder::AtexTextureEncoder;
 pub use audio_importer::AudioImporter;
 pub use copy_importer::CopyImporter;
 pub use debounce::EventDebouncer;
+pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 #[cfg(feature = "acacia-import-fbx")]
 pub use fbx_importer::FbxImporter;
 #[cfg(feature = "acacia-import-gltf")]

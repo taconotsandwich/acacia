@@ -26,21 +26,13 @@ impl ImportPipeline {
                 &full_path,
                 binding.settings().clone(),
             )?;
-            let action = self.importer_registry.materialize_action(
+            let evaluation = self.importer_registry.evaluate_action(
                 binding.importer_id(),
                 &request,
                 &self.manifest,
+                |record| self.recorded_outputs_are_valid(record),
             )?;
-            let record = self.manifest.get(action.primary().source_key());
-            let record_valid = match record {
-                Some(record) => {
-                    record.action == action
-                        && self.primary_output_matches(record, entry.id())
-                        && self.recorded_outputs_are_valid(record)?
-                }
-                None => false,
-            };
-            if !record_valid {
+            if !evaluation.is_current() {
                 stale.push(entry.id());
             }
         }

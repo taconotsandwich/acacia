@@ -87,33 +87,25 @@ impl ImportPipeline {
             let importer_id = binding.importer_id().to_owned();
             let settings = binding.settings().clone();
             let request = self.analyze_request(asset_id, &registry_path, path, settings)?;
-            let action = self.importer_registry.materialize_action(
+            let evaluation = self.importer_registry.evaluate_action(
                 &importer_id,
                 &request,
                 &self.manifest,
+                |record| self.recorded_outputs_are_valid(record),
             )?;
-            let previous_record = self.manifest.get(action.primary().source_key()).cloned();
-            let previous_outputs_valid = match previous_record.as_ref() {
-                Some(record) => self.recorded_outputs_are_valid(record)?,
-                None => false,
-            };
+            let previous_record = self
+                .manifest
+                .get(evaluation.action().primary().source_key())
+                .cloned();
             Ok::<_, AssetRegistryError>((
                 asset_id,
                 importer_id,
                 request,
-                action,
+                evaluation,
                 previous_record,
-                previous_outputs_valid,
             ))
         })();
-        let (
-            asset_id,
-            importer_id,
-            analyze_request,
-            mut action,
-            previous_record,
-            previous_outputs_valid,
-        ) = match setup {
+        let (asset_id, importer_id, analyze_request, evaluation, previous_record) = match setup {
             Ok(setup) => setup,
             Err(error) => {
                 self.registry = before_registry;
@@ -121,25 +113,23 @@ impl ImportPipeline {
                 return Err(error);
             }
         };
-        let skip_candidate = !options.force
-            && previous_record.as_ref().is_some_and(|record| {
-                record.action == action && self.primary_output_matches(record, asset_id)
-            })
-            && previous_outputs_valid;
+        let mut action = evaluation.action().clone();
+        let skip_candidate = !options.force && evaluation.is_current();
         if skip_candidate {
-            let revalidated = match self.importer_registry.materialize_action(
+            let revalidated = match self.importer_registry.evaluate_action(
                 &importer_id,
                 &analyze_request,
                 &self.manifest,
+                |record| self.recorded_outputs_are_valid(record),
             ) {
-                Ok(action) => action,
+                Ok(evaluation) => evaluation,
                 Err(error) => {
                     self.registry = before_registry;
                     self.manifest = before_manifest;
                     return Err(error);
                 }
             };
-            if revalidated == action {
+            if revalidated.is_current() && revalidated.action() == &action {
                 let record = previous_record.expect("skip requires an existing import record");
                 let write = self
                     .write
@@ -158,7 +148,7 @@ impl ImportPipeline {
                     artifacts,
                 });
             }
-            action = revalidated;
+            action = revalidated.into_action();
         }
 
         let result = (|| {
@@ -316,16 +306,6 @@ impl ImportPipeline {
         }
 
         result
-    }
-
-    pub(super) fn primary_output_matches(&self, record: &ImportRecord, asset_id: AssetId) -> bool {
-        let mut primary_outputs = record
-            .outputs
-            .iter()
-            .filter(|output| output.subasset.is_none());
-        let primary = primary_outputs.next();
-        primary_outputs.next().is_none()
-            && primary.is_some_and(|output| output.asset_id == asset_id)
     }
 
     pub(super) fn recorded_outputs_are_valid(

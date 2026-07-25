@@ -530,9 +530,9 @@ fn asset_lifecycle_state(
     };
 
     let target = ImportTarget::default();
-    let Some(import_record) = import_manifest.record_for_output(entry.id()) else {
+    if import_manifest.record_for_output(entry.id()).is_none() {
         return Ok(AssetLifecycleState::Registered);
-    };
+    }
 
     let importers = match scan {
         AssetLifecycleScanContext::Fast => return Ok(AssetLifecycleState::Imported),
@@ -555,8 +555,11 @@ fn asset_lifecycle_state(
         binding.settings().clone(),
         target.clone(),
     )?;
-    let action = importers.materialize_action(binding.importer_id(), &request, import_manifest)?;
-    if import_record.action != action || !store.record_outputs_are_valid(import_record)? {
+    let evaluation =
+        importers.evaluate_action(binding.importer_id(), &request, import_manifest, |record| {
+            store.record_outputs_are_valid(record)
+        })?;
+    if !evaluation.is_current() {
         return Ok(AssetLifecycleState::ImportStale);
     }
 
