@@ -113,7 +113,7 @@ fn failed_import_restores_registry_manifest_and_cache_outputs() {
         failure.kind(),
         acacia_import_protocol::ImportFailureKind::ImporterRejected
     );
-    assert_eq!(failure.target(), pipeline.target());
+    assert_eq!(failure.target(), &pipeline.target);
     let acacia_import_protocol::ImportFailureContext::Action {
         source_path: failed_path,
         action,
@@ -232,7 +232,7 @@ fn malformed_current_manifest_is_rejected() {
         .join("generations")
         .join(generation.as_str())
         .join("manifests")
-        .join(format!("{}.toml", pipeline.target().cache_key()));
+        .join(format!("{}.toml", pipeline.target.cache_key()));
     fs::write(
         manifest_path,
         format!(
@@ -254,7 +254,7 @@ fn malformed_current_manifest_is_rejected() {
         failure.kind(),
         acacia_import_protocol::ImportFailureKind::StoreRejected
     );
-    assert_eq!(failure.target(), reloaded.target());
+    assert_eq!(failure.target(), &reloaded.target);
     assert_eq!(
         failure.context(),
         &acacia_import_protocol::ImportFailureContext::Project {
@@ -302,7 +302,7 @@ importer_id = "unavailable"
         failure.kind(),
         acacia_import_protocol::ImportFailureKind::StoreRejected
     );
-    assert_eq!(failure.target(), pipeline.target());
+    assert_eq!(failure.target(), &pipeline.target);
     assert_eq!(
         failure.context(),
         &acacia_import_protocol::ImportFailureContext::Project {

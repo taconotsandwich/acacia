@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
 use acacia_graph::{GraphDocument, GraphSourceDocument, TransactionId};
+use acacia_import::ProjectImportService;
 
 use crate::graph_authoring::{GraphAuthoringError, GraphImportState};
 use crate::state::EditorState;
@@ -51,6 +52,7 @@ pub(crate) fn open_graph_asset_source(
 }
 
 pub(crate) fn commit_graph_edit_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: AssetId,
     expected_source_path: &std::path::Path,
@@ -87,7 +89,7 @@ pub(crate) fn commit_graph_edit_journaled(
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
     let import_state =
-        match import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true)) {
+        match import_project_file(service, &source_file, ProjectImportOptions::new(true)) {
             Ok(_) => GraphImportState::Imported,
             Err(error) => GraphImportState::Failed(error.to_string()),
         };
@@ -105,18 +107,19 @@ pub(crate) fn commit_graph_edit_journaled(
         }
     };
     let after_generation_sha256 = committed_generation(&store)?;
-    let assets = match asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast) {
-        Ok(assets) => assets,
-        Err(error) => {
-            rollback_graph_source(
-                &project_dir,
-                &source_file,
-                &current_bytes,
-                &before_generation_sha256,
-            )?;
-            return Err(error.into());
-        }
-    };
+    let assets =
+        match asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast) {
+            Ok(assets) => assets,
+            Err(error) => {
+                rollback_graph_source(
+                    &project_dir,
+                    &source_file,
+                    &current_bytes,
+                    &before_generation_sha256,
+                )?;
+                return Err(error.into());
+            }
+        };
     let editor_transaction = EditorTransactionId::from_uuid(transaction.uuid());
     state.record_asset_filesystem_edit_in_transaction(editor_transaction, label.clone(), assets);
     state.report_info(format!("{label}."), "graph");
@@ -155,6 +158,7 @@ fn rollback_graph_source(
 
 #[cfg(feature = "editor-package-acacia-render")]
 pub fn create_shader_graph_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
 ) -> Result<(String, AssetId), GraphAuthoringError> {
@@ -170,7 +174,7 @@ pub fn create_shader_graph_asset(
     }
     let source = default_unlit_shader_graph()?;
     write_project_file_atomically(&source_file, source.source_bytes())?;
-    let asset_id = match import_project_asset(state, &relative_path, false) {
+    let asset_id = match import_project_asset(service, state, &relative_path, false) {
         Ok(asset_id) => asset_id,
         Err(error) => {
             let _ = std::fs::remove_file(&source_file);

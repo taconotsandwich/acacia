@@ -85,21 +85,30 @@ impl EditorSession {
             }
         };
 
-        let normalized_path =
-            match project::write_existing_node_asset(&mut self.workspace.state, &path, &node_asset)
-            {
-                Ok(path) => path,
-                Err(err) => {
-                    let message = format!("Apply node asset write failed: {err}");
-                    self.workspace.state.report_error(&message, "assets");
-                    return EditorCommandResult::failed(
-                        message,
-                        "assets",
-                        EditorCommandErrorKind::Project,
-                        vec![EditorRefreshHint::Console, EditorRefreshHint::Assets],
-                    );
-                }
-            };
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Apply node asset write failed", "assets", error);
+            }
+        };
+        let normalized_path = match project::write_existing_node_asset(
+            &service,
+            &mut self.workspace.state,
+            &path,
+            &node_asset,
+        ) {
+            Ok(path) => path,
+            Err(err) => {
+                let message = format!("Apply node asset write failed: {err}");
+                self.workspace.state.report_error(&message, "assets");
+                return EditorCommandResult::failed(
+                    message,
+                    "assets",
+                    EditorCommandErrorKind::Project,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Assets],
+                );
+            }
+        };
 
         match self
             .workspace

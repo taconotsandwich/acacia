@@ -481,7 +481,8 @@ fn source_reconciliation_preserves_acaciadata_v1_type() {
     )
     .unwrap();
 
-    load_asset_registry(dir.path()).unwrap();
+    let service = project_import_service_for_project(dir.path()).unwrap();
+    load_asset_registry(&service, dir.path()).unwrap();
     let registry = read_test_registry(dir.path());
     assert_eq!(
         registry
@@ -499,7 +500,10 @@ fn source_reconciliation_rejects_untyped_acaciadata() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "value = 1\n").unwrap();
 
-    let error = load_asset_registry(dir.path()).unwrap_err().to_string();
+    let service = project_import_service_for_project(dir.path()).unwrap();
+    let error = load_asset_registry(&service, dir.path())
+        .unwrap_err()
+        .to_string();
 
     assert!(error.contains("assets/data/untyped.acaciadata"));
     assert!(error.contains("missing its v1 type header"));

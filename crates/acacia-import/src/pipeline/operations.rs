@@ -14,7 +14,7 @@ pub(super) enum PlannedImportReadiness {
 }
 
 impl ImportPipeline {
-    pub fn import_all(&mut self) -> Result<Vec<ImportOutcome>, ImportFailure> {
+    pub(crate) fn import_all(&mut self) -> Result<Vec<ImportOutcome>, ImportFailure> {
         self.ensure_write().map_err(|error| {
             project_failure(
                 &self.project_root,
@@ -36,15 +36,11 @@ impl ImportPipeline {
         result
     }
 
-    pub fn import_file(&mut self, path: &Path) -> Result<ImportOutcome, ImportFailure> {
+    pub(crate) fn import_file(&mut self, path: &Path) -> Result<ImportOutcome, ImportFailure> {
         self.import_file_with_options(path, ImportOptions::default())
     }
 
-    pub fn import_file_force(&mut self, path: &Path) -> Result<ImportOutcome, ImportFailure> {
-        self.import_file_with_options(path, ImportOptions { force: true })
-    }
-
-    pub fn import_file_with_options(
+    pub(crate) fn import_file_with_options(
         &mut self,
         path: &Path,
         options: ImportOptions,

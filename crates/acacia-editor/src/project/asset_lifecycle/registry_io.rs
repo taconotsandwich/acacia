@@ -2,42 +2,38 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
-#[cfg(not(test))]
-use acacia_import::project_importer_registry;
-#[cfg(test)]
-use acacia_import::project_importer_registry_with_worker;
-use acacia_import::{HostPluginRole, ImportFailure, ImporterRegistry};
+use acacia_import::{HostPluginRole, ImportFailure, ProjectImportService};
 
 use super::super::EditorProjectError;
 
-pub(crate) fn importer_registry_for_project(
+pub(crate) fn project_import_service_for_project(
     project_dir: &Path,
-) -> Result<ImporterRegistry, EditorProjectError> {
+) -> Result<ProjectImportService, EditorProjectError> {
     let target = ImportTarget::default();
-    Ok(importer_registry_for_project_target(
+    Ok(project_import_service_for_project_target(
         project_dir,
         HostPluginRole::Client,
         &target,
     )?)
 }
 
-pub(crate) fn importer_registry_for_project_target(
+pub(crate) fn project_import_service_for_project_target(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
-) -> Result<ImporterRegistry, ImportFailure> {
-    #[cfg(not(test))]
+) -> Result<ProjectImportService, ImportFailure> {
+    #[cfg(not(any(test, feature = "import-worker-fixtures")))]
     {
-        project_importer_registry(project_dir, role, target)
+        ProjectImportService::open(project_dir, role, target)
     }
-    #[cfg(test)]
+    #[cfg(any(test, feature = "import-worker-fixtures"))]
     {
         let executable = fixture_worker_executable();
-        project_importer_registry_with_worker(project_dir, role, target, &executable)
+        ProjectImportService::open_with_worker(project_dir, role, target, &executable)
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "import-worker-fixtures"))]
 pub(crate) fn fixture_worker_executable() -> std::path::PathBuf {
     let executable = std::path::PathBuf::from(
         std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
@@ -51,26 +47,25 @@ pub(crate) fn fixture_worker_executable() -> std::path::PathBuf {
 }
 
 pub(crate) fn register_project_source_asset(
-    project_dir: &Path,
+    service: &ProjectImportService,
     registry: &mut AssetRegistry,
     relative_path: &str,
     type_name: impl Into<String>,
 ) -> Result<AssetId, EditorProjectError> {
     let type_name = type_name.into();
-    let importers = importer_registry_for_project(project_dir)?;
-    let source_path = project_dir.join(relative_path);
-    if importers.has_importer_for_file(&source_path) {
-        Ok(importers.register_imported_source(registry, relative_path, type_name)?)
+    let source_path = Path::new(relative_path);
+    if service.has_importer_for_file(source_path)? {
+        Ok(service.register_imported_source(registry, relative_path, type_name)?)
     } else {
         Ok(registry.register_authored_source(relative_path, type_name)?)
     }
 }
 
 pub(crate) fn validate_asset_registry_for_project(
-    project_dir: &Path,
+    service: &ProjectImportService,
     registry: &AssetRegistry,
 ) -> Result<(), EditorProjectError> {
-    importer_registry_for_project(project_dir)?.validate_registry(registry)?;
+    service.validate_registry(registry)?;
     Ok(())
 }
 
@@ -110,9 +105,9 @@ pub(crate) fn committed_generation(
 }
 
 pub(crate) fn commit_project_asset_write(
-    project_dir: &Path,
+    service: &ProjectImportService,
     write: ProjectImportWrite,
 ) -> Result<ProjectImportStore, EditorProjectError> {
-    validate_asset_registry_for_project(project_dir, write.registry())?;
+    validate_asset_registry_for_project(service, write.registry())?;
     Ok(write.commit()?)
 }

@@ -25,16 +25,19 @@ mod gltf_importer;
 mod image_import_settings;
 #[cfg(all(feature = "acacia-render", any(test, feature = "import-worker")))]
 mod image_importer;
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+mod integration_tests;
 #[cfg(all(feature = "acacia-render3d", any(test, feature = "import-worker")))]
 mod mesh_importer;
 #[cfg(any(test, feature = "import-worker"))]
 mod node_importer;
 #[cfg(all(feature = "acacia-import-obj", any(test, feature = "import-worker")))]
 mod obj_importer;
-pub mod pipeline;
+mod pipeline;
 pub mod plugin;
-pub mod project_catalog;
-pub mod registry;
+mod project_catalog;
+mod project_service;
+mod registry;
 pub mod rename_detect;
 #[cfg(all(feature = "acacia-render", any(test, feature = "import-worker")))]
 mod shader_importer;
@@ -73,15 +76,16 @@ mod worker;
 #[cfg(feature = "import-worker")]
 pub use worker::{run_stdio as run_import_worker_stdio, WorkerProcessError};
 #[cfg(feature = "import-worker-fixtures")]
-pub use worker::{WorkerPoolConfig, WorkerPoolConfigError, WorkerStartupError};
+pub use worker::{WorkerPoolConfig, WorkerPoolConfigError};
 
 #[cfg(feature = "import-worker-fixtures")]
-pub fn start_import_worker_fixture(
+pub fn start_project_import_service_fixture(
+    project_root: impl AsRef<std::path::Path>,
     executable: &std::path::Path,
     initialization: &acacia_import_protocol::WorkerInitialization,
     config: WorkerPoolConfig,
-) -> Result<ImporterRegistry, WorkerStartupError> {
-    ImporterRegistry::start_worker_with_config(executable, initialization, config)
+) -> Result<ProjectImportService, ImportFailure> {
+    ProjectImportService::fixture(project_root, executable, initialization, config)
 }
 
 #[cfg(test)]
@@ -97,6 +101,33 @@ pub(crate) mod test_support {
         ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
     };
     use acacia_core::AssetId;
+
+    #[cfg(feature = "import-worker-fixtures")]
+    pub(crate) fn fixture_importer_registry(
+        target: ImportTarget,
+        engine_packages: &[&str],
+    ) -> crate::registry::ImporterRegistry {
+        let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
+        let packages = std::iter::once("acacia-core")
+            .chain(engine_packages.iter().copied())
+            .map(str::to_string)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let initialization = acacia_import_protocol::WorkerInitialization::new(
+            "acacia-test-engine",
+            target,
+            packages,
+            Vec::new(),
+        )
+        .expect("fixture worker initialization");
+        crate::registry::ImporterRegistry::start_worker(
+            std::path::Path::new(&executable),
+            &initialization,
+        )
+        .expect("start fixture importer registry")
+    }
 
     pub(crate) fn execute_request(
         asset_id: AssetId,
@@ -205,14 +236,10 @@ pub(crate) use acaciadata_importer::AcaciaDataImporter;
 pub(crate) use copy_importer::CopyImporter;
 pub use debounce::EventDebouncer;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
-pub use pipeline::{
-    ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline,
-};
+pub use pipeline::{ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome};
 pub use plugin::AssetWatcherPlugin;
-#[cfg(feature = "import-worker-fixtures")]
-pub use project_catalog::project_importer_registry_with_worker;
-pub use project_catalog::{project_importer_registry, HostPluginRole};
-pub use registry::{ImporterRegistry, ImporterResolutionError};
+pub use project_catalog::HostPluginRole;
+pub use project_service::{ProjectImportService, ProjectImportTransaction};
 pub use systems::poll_watcher_system;
 #[cfg(feature = "acacia-tilemap")]
 pub use tiled_map::{

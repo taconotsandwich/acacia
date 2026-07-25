@@ -4,7 +4,7 @@ use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 const EDITOR_DEPENDENCY_PACKAGE: &str = "acacia-test-import-editor-dependency";
 const EDITOR_LIFECYCLE_PACKAGE: &str = "acacia-test-import-editor-lifecycle";
 
-fn fixture_worker_registry(packages: &[&str]) -> ImporterRegistry {
+fn fixture_worker_service(project_root: &Path, packages: &[&str]) -> ProjectImportService {
     let executable = fixture_worker_executable();
     assert!(
         executable
@@ -22,7 +22,8 @@ fn fixture_worker_registry(packages: &[&str]) -> ImporterRegistry {
         Vec::new(),
     )
     .expect("construct fixture worker initialization");
-    acacia_import::start_import_worker_fixture(
+    acacia_import::start_project_import_service_fixture(
+        project_root,
         &executable,
         &initialization,
         acacia_import::WorkerPoolConfig::default(),
@@ -30,10 +31,10 @@ fn fixture_worker_registry(packages: &[&str]) -> ImporterRegistry {
     .expect("start importer fixture worker")
 }
 
-fn write_bound_sources(project_dir: &Path, importers: &ImporterRegistry, sources: &[&str]) {
+fn write_bound_sources(project_dir: &Path, service: &ProjectImportService, sources: &[&str]) {
     let mut assets = AssetRegistry::new();
     for source in sources {
-        importers
+        service
             .register_imported_source(
                 &mut assets,
                 source,
@@ -58,15 +59,14 @@ fn dependency_index_includes_missing_inputs_and_every_owner() {
     std::fs::write(assets_dir.join("first.watchmodel"), "first").expect("write first source");
     std::fs::write(assets_dir.join("second.watchmodel"), "second").expect("write second source");
 
-    let registry = fixture_worker_registry(&[EDITOR_DEPENDENCY_PACKAGE]);
+    let service = fixture_worker_service(&project_root, &[EDITOR_DEPENDENCY_PACKAGE]);
     write_bound_sources(
         &project_root,
-        &registry,
+        &service,
         &["assets/first.watchmodel", "assets/second.watchmodel"],
     );
 
-    let index = import_dependency_index_for_registry(&project_root, &registry)
-        .expect("build dependency index");
+    let index = service.dependency_index().expect("build dependency index");
 
     assert_eq!(
         index.get("assets/shared.bin"),
@@ -112,7 +112,9 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
     std::fs::write(assets_dir.join("music.WAV"), []).expect("write disabled-package source");
     std::fs::write(assets_dir.join("ignored.unknown"), []).expect("write unknown source");
 
-    load_asset_registry(project_dir.path()).expect("reconcile sources");
+    let service =
+        project_import_service_for_project(project_dir.path()).expect("open project service");
+    load_asset_registry(&service, project_dir.path()).expect("reconcile sources");
     let store = ProjectImportStore::open(project_dir.path()).expect("open project import store");
     let registry = store.registry();
 
@@ -137,15 +139,19 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
 fn project_importable_extensions_respect_enabled_packages() {
     let core_project = tempfile::tempdir().expect("create core project temp dir");
     write_manifest(core_project.path(), &[]);
+    let core_service =
+        project_import_service_for_project(core_project.path()).expect("open core service");
     let core_extensions =
-        project_importable_extensions(core_project.path()).expect("resolve core catalog");
+        project_importable_extensions(&core_service).expect("resolve core catalog");
     assert!(core_extensions.contains(&"acacia".to_string()));
     assert!(!core_extensions.contains(&"wav".to_string()));
 
     let audio_project = tempfile::tempdir().expect("create audio project temp dir");
     write_manifest(audio_project.path(), &["acacia-audio"]);
+    let audio_service =
+        project_import_service_for_project(audio_project.path()).expect("open audio service");
     let audio_extensions =
-        project_importable_extensions(audio_project.path()).expect("resolve audio catalog");
+        project_importable_extensions(&audio_service).expect("resolve audio catalog");
     assert!(audio_extensions.contains(&"wav".to_string()));
 }
 
@@ -167,14 +173,14 @@ fn full_lifecycle_scan_uses_one_supplied_worker_catalog_for_all_sources() {
         std::fs::write(source, source.to_string_lossy().as_bytes()).expect("write source");
     }
 
-    let import_registry = fixture_worker_registry(&[EDITOR_LIFECYCLE_PACKAGE]);
-    let mut pipeline = import_registry.into_pipeline(&project_root);
+    let service = fixture_worker_service(&project_root, &[EDITOR_LIFECYCLE_PACKAGE]);
+    let mut transaction = service.begin().expect("begin lifecycle imports");
     for source in &sources {
-        pipeline
+        transaction
             .import_file(source)
             .expect("import lifecycle source");
     }
-    pipeline.save_state().expect("save imported state");
+    transaction.commit().expect("save imported state");
 
     std::fs::write(
         sources[0].with_extension("lifecycletest.sidecar"),
@@ -182,14 +188,9 @@ fn full_lifecycle_scan_uses_one_supplied_worker_catalog_for_all_sources() {
     )
     .expect("write lifecycle sidecar");
     let store = ProjectImportStore::open(&project_root).expect("open imported state");
-    let scan_registry = fixture_worker_registry(&[EDITOR_LIFECYCLE_PACKAGE]);
-
-    let entries = asset_entries_from_store_with_context(
-        &project_root,
-        &store,
-        AssetLifecycleScanContext::Full(&scan_registry),
-    )
-    .expect("run full lifecycle scan");
+    let entries =
+        asset_entries_from_store(&service, &project_root, &store, AssetLifecycleScan::Full)
+            .expect("run full lifecycle scan");
 
     assert_eq!(entries.len(), 2);
     assert_eq!(

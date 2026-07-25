@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use acacia_asset::{ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
 
 use crate::state::EditorState;
 
@@ -18,6 +19,7 @@ use super::super::{
 };
 
 pub(in crate::project) struct TimelineFieldEdit<'a> {
+    pub(in crate::project) service: &'a ProjectImportService,
     pub(in crate::project) state: &'a mut EditorState,
     pub(in crate::project) project_dir: PathBuf,
     pub(in crate::project) write: ProjectImportWrite,
@@ -33,6 +35,7 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
     edit: TimelineFieldEdit<'_>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let TimelineFieldEdit {
+        service,
         state,
         project_dir,
         write,
@@ -95,7 +98,7 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit timeline {asset_id}.{field_key}"),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited timeline {asset_id}.{field_key}."), "assets");
 
@@ -226,6 +229,7 @@ pub(super) fn timeline_with_clip(
 /// for undo/redo exactly like the duration edit. A `mutate` that leaves the
 /// bytes unchanged yields a no-effect operation.
 pub(super) fn edit_timeline_document_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     label: String,
@@ -286,7 +290,7 @@ pub(super) fn edit_timeline_document_journaled(
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("{label}."), "timeline");
 

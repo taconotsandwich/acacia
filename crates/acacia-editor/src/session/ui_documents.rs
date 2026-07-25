@@ -13,7 +13,14 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("UI document edit failed", "ui", error);
+            }
+        };
         match project::edit_ui_document_element_field_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             element_id,
@@ -54,7 +61,14 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("UI stylesheet edit failed", "ui", error);
+            }
+        };
         match project::edit_ui_document_stylesheet_field_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             href,
@@ -95,7 +109,14 @@ impl EditorSession {
         property: &str,
         value: &str,
     ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("UI style edit failed", "ui", error);
+            }
+        };
         match project::set_ui_document_style_property_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             element_id,
@@ -140,7 +161,17 @@ impl EditorSession {
         parent_element_id: &str,
         template_key: &str,
     ) -> (EditorCommandResult, Option<String>) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("UI template insert failed", "ui", error),
+                    None,
+                );
+            }
+        };
         match project::insert_ui_document_element_template_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             parent_element_id,
@@ -192,7 +223,14 @@ impl EditorSession {
         target_id: &str,
         position: DropPosition,
     ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("UI element move failed", "ui", error);
+            }
+        };
         match project::move_ui_document_element_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             element_id,
@@ -228,7 +266,14 @@ impl EditorSession {
 
     /// Delete a UI document element (and its subtree) in one journaled command.
     pub fn delete_ui_element(&mut self, asset_id: &str, element_id: &str) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("UI element delete failed", "ui", error);
+            }
+        };
         match project::delete_ui_document_element_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             element_id,
@@ -268,7 +313,17 @@ impl EditorSession {
         asset_id: &str,
         element_id: &str,
     ) -> (EditorCommandResult, Option<String>) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("UI element duplicate failed", "ui", error),
+                    None,
+                );
+            }
+        };
         match project::duplicate_ui_document_element_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             element_id,
@@ -318,7 +373,14 @@ impl EditorSession {
         element_id: &str,
         new_html_id: &str,
     ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("UI element rename failed", "ui", error);
+            }
+        };
         match project::rename_ui_document_element_id_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             element_id,
@@ -356,7 +418,14 @@ impl EditorSession {
     /// fallback path: after this command, the normal parser/editor paths use the
     /// persisted ids.
     pub fn prepare_ui_document_authoring_ids(&mut self, asset_id: &str) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("UI authoring preparation failed", "ui", error);
+            }
+        };
         match project::prepare_ui_document_authoring_ids_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
         ) {
@@ -390,7 +459,16 @@ impl EditorSession {
     /// Create a UI document asset from the default template. Returns the command
     /// result plus the new path.
     pub fn create_ui_document(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
-        match project::create_ui_document_asset(&mut self.workspace.state, name) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Create UI document failed", "assets", error),
+                    None,
+                );
+            }
+        };
+        match project::create_ui_document_asset(&service, &mut self.workspace.state, name) {
             Ok(path) => (
                 EditorCommandResult::succeeded(
                     format!("Created UI document {path}."),

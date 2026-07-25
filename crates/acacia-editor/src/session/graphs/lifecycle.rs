@@ -158,7 +158,16 @@ impl EditorSession {
 
     #[cfg(feature = "editor-package-acacia-render")]
     pub fn create_shader_graph(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
-        match project::create_shader_graph_asset(&mut self.workspace.state, name) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Shader Graph create failed", "graph", error),
+                    None,
+                );
+            }
+        };
+        match project::create_shader_graph_asset(&service, &mut self.workspace.state, name) {
             Ok((path, asset_id)) => {
                 let asset_id = asset_id.to_string();
                 self.workspace.state.select_asset(&asset_id);

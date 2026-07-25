@@ -98,7 +98,10 @@ path = "ui/*.png"
 
     let asset_id = AssetId::new();
     let source_key = AssetKey::project("assets/buttons.spriteatlas").unwrap();
-    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render2d"]);
+    let registry = crate::test_support::fixture_importer_registry(
+        ImportTarget::default(),
+        &["acacia-render2d"],
+    );
     let settings = registry
         .resolve_by_id("sprite-atlas")
         .expect("sprite-atlas importer in worker catalog")
@@ -190,7 +193,7 @@ duration = 0.25
             ]),
         );
     });
-    let mut pipeline = registry.into_pipeline(&project);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project, registry);
     pipeline
         .configure_importer_settings(&sheet, settings)
         .expect("configure sprite settings");
@@ -313,11 +316,15 @@ value = 1.0
     )
     .expect("anim3d file");
 
-    let registry = support::importer_registry(ImportTarget::default(), &["acacia-animation"]);
-    let mut pipeline = registry.into_pipeline(
+    let registry = crate::test_support::fixture_importer_registry(
+        ImportTarget::default(),
+        &["acacia-animation"],
+    );
+    let mut pipeline = ImportPipeline::with_importer_registry(
         asset_dir
             .parent()
             .expect("asset directory has project root"),
+        registry,
     );
     pipeline.import_all().expect("pipeline import");
 

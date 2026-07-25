@@ -73,7 +73,17 @@ impl EditorSession {
             }
         };
 
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Graph edit failed", "graph", error),
+                    None,
+                );
+            }
+        };
         let committed = match project::commit_graph_edit_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             &source_path,

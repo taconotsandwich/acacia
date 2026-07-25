@@ -8,7 +8,7 @@ use acacia_asset::{
     ManifestOutput,
 };
 use acacia_core::AssetId;
-use acacia_import::ImportPipeline;
+use acacia_import::ProjectImportService;
 
 mod support;
 
@@ -22,20 +22,25 @@ fn make_temp_dir(label: &str) -> PathBuf {
     dir.canonicalize().expect("canonical temp dir")
 }
 
-fn test_pipeline(asset_dir: &Path) -> ImportPipeline {
+fn test_service(asset_dir: &Path) -> ProjectImportService {
     let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
-    support::importer_registry(target, &[]).into_pipeline(
+    support::import_service(
         asset_dir
             .parent()
             .expect("asset directory has project root"),
+        target,
+        &[],
     )
 }
 
-fn import_record<'a>(pipeline: &'a ImportPipeline, source_path: &str) -> &'a ImportRecord {
+fn import_record(service: &ProjectImportService, source_path: &str) -> ImportRecord {
     let source_key = AssetKey::project(source_path).expect("canonical project source key");
-    pipeline
+    service
+        .begin()
+        .expect("open import transaction")
         .manifest()
         .get(&source_key)
+        .cloned()
         .unwrap_or_else(|| panic!("manifest record for {source_path}"))
 }
 
@@ -47,11 +52,29 @@ fn primary_output(record: &ImportRecord, asset_id: AssetId) -> &ManifestOutput {
         .unwrap_or_else(|| panic!("primary manifest output for {asset_id}"))
 }
 
-fn resolved_output_path(pipeline: &ImportPipeline, asset_id: AssetId) -> PathBuf {
-    pipeline
+fn resolved_output_path(service: &ProjectImportService, asset_id: AssetId) -> PathBuf {
+    service
+        .begin()
+        .expect("open import transaction")
         .output_path(asset_id)
         .expect("resolve import output")
         .expect("import output exists")
+}
+
+fn registry_snapshot(service: &ProjectImportService) -> AssetRegistry {
+    service
+        .begin()
+        .expect("open import transaction")
+        .registry()
+        .clone()
+}
+
+fn manifest_snapshot(service: &ProjectImportService) -> ImportManifest {
+    service
+        .begin()
+        .expect("open import transaction")
+        .manifest()
+        .clone()
 }
 
 include!("integration/importing.rs");

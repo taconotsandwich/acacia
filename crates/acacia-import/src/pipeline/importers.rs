@@ -8,7 +8,7 @@ use super::failure::source_failure;
 use super::ImportPipeline;
 
 impl ImportPipeline {
-    pub fn configure_importer_settings(
+    pub(crate) fn configure_importer_settings(
         &mut self,
         path: &Path,
         settings: ImporterSettings,

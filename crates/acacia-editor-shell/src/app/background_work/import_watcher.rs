@@ -15,9 +15,9 @@
 //!   ([`ImportWatcher::in_flight`]). New quiescent batches stay in the debounce
 //!   map and are picked up once the slot frees — they queue, they never spawn a
 //!   second concurrent worker.
-//! - **Import lock.** The worker holds [`EditorSession::import_lock`] around each
-//!   import request, matching UI-thread manual imports. Publication itself is
-//!   serialized by the project import store's process-wide writer lock.
+//! - **Project service.** The watcher and UI thread share one
+//!   [`acacia_import::ProjectImportService`]. Each batch holds one transaction
+//!   and publishes one project-import generation.
 //! - **Filtering.** Registered source files and importer-declared inputs route
 //!   to the source assets that own them;
 //!   hidden files and editor temp/atomic-rename scratch are ignored. The project
@@ -27,7 +27,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -39,7 +39,7 @@ use acacia_editor::session::{
     EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint,
 };
 use acacia_editor::state::ConsoleEntry;
-use acacia_import::{AssetWatcher, WatchEvent};
+use acacia_import::{AssetWatcher, ProjectImportService, WatchEvent};
 
 use crate::thumbnails::ThumbnailCache;
 use crate::MainWindow;
@@ -75,7 +75,7 @@ pub(super) struct ImportWatcher {
     dependency_index: ImportDependencyIndex,
     deferred_dependency_events: DeferredDependencyEvents,
     debouncer: ImportDebouncer,
-    import_lock: Arc<Mutex<()>>,
+    import_service: ProjectImportService,
     tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
     rx: std::sync::mpsc::Receiver<ImportWorkerMessage>,
     in_flight: Option<ImportFlight>,
@@ -112,7 +112,7 @@ impl ImportWatcher {
         package_manifest_bytes: Vec<u8>,
         importable_exts: Vec<String>,
         dependency_index: ImportDependencyIndex,
-        import_lock: Arc<Mutex<()>>,
+        import_service: ProjectImportService,
     ) -> Result<Self, String> {
         let assets_dir = project_dir.join("assets");
         // Canonicalize so the paths the OS watch reports (already canonical on
@@ -129,7 +129,7 @@ impl ImportWatcher {
             dependency_index,
             deferred_dependency_events: DeferredDependencyEvents::default(),
             debouncer: ImportDebouncer::new(DEBOUNCE_WINDOW),
-            import_lock,
+            import_service,
             tx,
             rx,
             in_flight: None,
@@ -173,22 +173,25 @@ impl ImportWatcher {
     }
 
     fn refresh_package_importers(&mut self) {
-        if self.dependency_index_retry_in_flight {
+        if self.in_flight.is_some() || self.dependency_index_retry_in_flight {
             return;
         }
         let changed = match importable_extensions_if_packages_changed(
+            &self.import_service,
             &self.project_dir,
-            &self.package_manifest_bytes,
+            &mut self.package_manifest_bytes,
         ) {
             Ok(changed) => changed,
-            Err(_) => return,
+            Err(error) => {
+                eprintln!("acacia-editor-shell: auto-import importer reload failed: {error}");
+                return;
+            }
         };
-        let Some((manifest_bytes, importable_exts)) = changed else {
+        let Some(importable_exts) = changed else {
             return;
         };
-        self.package_manifest_bytes = manifest_bytes;
         self.importable_exts = importable_exts;
-        match project::project_import_dependency_index(&self.project_dir) {
+        match project::project_import_dependency_index(&self.import_service) {
             Ok(index) => self.dependency_index = index,
             Err(_) => {
                 self.dependency_index.clear();
@@ -269,8 +272,7 @@ impl ImportWatcher {
         let worker = spawn_import_worker(
             self.tx.clone(),
             job_id,
-            self.project_dir.clone(),
-            Arc::clone(&self.import_lock),
+            self.import_service.clone(),
             cancel,
             batch,
         );
@@ -501,7 +503,7 @@ impl ImportWatcher {
             return;
         }
         self.dependency_index_retry_in_flight = true;
-        let worker = spawn_dependency_index_refresh(self.tx.clone(), self.project_dir.clone());
+        let worker = spawn_dependency_index_refresh(self.tx.clone(), self.import_service.clone());
         self.worker_threads.push(worker);
     }
 
@@ -582,15 +584,21 @@ pub(super) fn build_import_watcher(
             return None;
         }
     };
-    let importable_exts = match project::project_importable_extensions(project_dir) {
+    let import_service = match session.borrow().project_import_service() {
+        Ok(service) => service,
+        Err(error) => {
+            eprintln!("acacia-editor-shell: auto-import watcher disabled: {error}");
+            return None;
+        }
+    };
+    let importable_exts = match project::project_importable_extensions(&import_service) {
         Ok(extensions) => extensions,
         Err(error) => {
             eprintln!("acacia-editor-shell: auto-import watcher disabled: {error}");
             return None;
         }
     };
-    let import_lock = session.borrow().import_lock();
-    let dependency_index = match project::project_import_dependency_index(project_dir) {
+    let dependency_index = match project::project_import_dependency_index(&import_service) {
         Ok(index) => index,
         Err(error) => {
             eprintln!("acacia-editor-shell: auto-import watcher disabled: {error}");
@@ -602,7 +610,7 @@ pub(super) fn build_import_watcher(
         package_manifest_bytes,
         importable_exts,
         dependency_index,
-        import_lock,
+        import_service,
     ) {
         Ok(watcher) => Some(watcher),
         Err(error) => {
@@ -612,5 +620,9 @@ pub(super) fn build_import_watcher(
     }
 }
 
+#[cfg(test)]
+mod package_reload_tests;
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;

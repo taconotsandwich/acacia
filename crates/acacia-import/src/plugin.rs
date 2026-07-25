@@ -2,35 +2,35 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::{hot_reload_system, AssetServer};
 
-use crate::pipeline::ImportPipeline;
 use crate::systems::poll_watcher_system;
 use crate::watcher::AssetWatcher;
+use crate::ProjectImportService;
 
 /// Schedules filesystem-driven asset hot reload.
 ///
 /// This plugin wires the otherwise-dormant [`AssetWatcher`] +
 /// [`poll_watcher_system`] machinery into a running app. On `build` it starts a
-/// recursive filesystem watcher over the [`ImportPipeline`]'s asset directory
+/// recursive filesystem watcher over the [`ProjectImportService`]'s asset directory
 /// and schedules the poll + hot-reload systems in [`Phase::EarlyUpdate`]. When a
 /// watched source file changes, `poll_watcher_system` re-imports it through the
-/// same pipeline and queues a reload; [`hot_reload_system`] applies it, which
+/// same service and queues a reload; [`hot_reload_system`] applies it, which
 /// makes the [`AssetServer`] emit `AssetEvent::Reloaded`. Downstream consumers
 /// (e.g. the UI `ui_canvas_sync_system`) rebuild their state from the reloaded
 /// content, so a running world picks up on-disk edits.
 ///
 /// # Gating
 ///
-/// The plugin is a no-op unless BOTH an [`ImportPipeline`] and an
-/// [`AssetServer`] resource are already present (insert the pipeline and add
+/// The plugin is a no-op unless BOTH a [`ProjectImportService`] and an
+/// [`AssetServer`] resource are already present (insert the service and add
 /// `AssetLoaderPlugin` before this plugin). This scopes hot reload to
-/// editor/dev contexts that run an import pipeline over on-disk source assets: a
-/// shipped game loads pre-baked packed assets and inserts no `ImportPipeline`,
+/// editor/dev contexts that run an import service over on-disk source assets: a
+/// shipped game loads pre-baked packed assets and inserts no `ProjectImportService`,
 /// so the watcher never starts. If the watcher itself cannot be created (e.g.
 /// the directory does not exist), the plugin logs a warning and skips
 /// scheduling rather than panicking at tick time on a missing resource.
 ///
-/// The pipeline is treated as the single source of truth for the watched
-/// directory: `poll_watcher_system` re-imports through this same pipeline, so
+/// The service is treated as the single source of truth for the watched
+/// directory: `poll_watcher_system` re-imports through this same service, so
 /// the asset ids it produces match the assets the `AssetServer` already loaded.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AssetWatcherPlugin;
@@ -39,11 +39,11 @@ impl Plugin for AssetWatcherPlugin {
     fn build(&self, app: &mut App) {
         let Some(watch_dir) = app
             .world
-            .get_resource::<ImportPipeline>()
-            .map(|pipeline| pipeline.asset_dir().to_path_buf())
+            .get_resource::<ProjectImportService>()
+            .map(|service| service.asset_dir().to_path_buf())
         else {
             tracing::warn!(
-                "AssetWatcherPlugin: no ImportPipeline resource present; asset hot reload disabled"
+                "AssetWatcherPlugin: no ProjectImportService resource present; asset hot reload disabled"
             );
             return;
         };
@@ -99,14 +99,19 @@ mod tests {
     use acacia_loader::{AssetEvent, AssetServer, TextAsset};
 
     #[cfg(feature = "import-worker-fixtures")]
-    use crate::pipeline::ImportPipeline;
+    use crate::{HostPluginRole, ProjectImportService};
 
     #[cfg(feature = "import-worker-fixtures")]
-    fn copy_pipeline(asset_dir: impl Into<std::path::PathBuf>) -> ImportPipeline {
+    fn copy_service(asset_dir: impl Into<std::path::PathBuf>) -> ProjectImportService {
         let asset_dir = asset_dir.into();
         let project_root = asset_dir
             .parent()
             .expect("asset directory has project root");
+        std::fs::write(
+            project_root.join("acacia.toml"),
+            "[project]\nname = \"watcher-test\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
+        )
+        .expect("write project manifest");
         let executable = std::path::PathBuf::from(
             std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
                 .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
@@ -119,21 +124,18 @@ mod tests {
             .canonicalize()
             .expect("fixture worker path must exist");
         assert!(executable.is_file(), "fixture worker path must name a file");
-        let initialization = acacia_import_protocol::WorkerInitialization::new(
-            "acacia-test-engine",
-            acacia_asset::ImportTarget::default(),
-            vec!["acacia-core".to_string()],
-            Vec::new(),
+        ProjectImportService::open_with_worker(
+            project_root,
+            HostPluginRole::Client,
+            &acacia_asset::ImportTarget::default(),
+            &executable,
         )
-        .expect("fixture worker initialization must be valid");
-        crate::ImporterRegistry::start_worker(&executable, &initialization)
-            .expect("fixture worker must start")
-            .into_pipeline(project_root)
+        .expect("fixture import service must start")
     }
 
     /// Create a canonicalized temp directory. Canonicalizing resolves macOS
     /// symlinks (e.g. `/var` -> `/private/var`) so the paths the OS watcher
-    /// reports strip cleanly against the pipeline's `asset_dir`, keeping the
+    /// reports strip cleanly against the service's `asset_dir`, keeping the
     /// re-imported asset id equal to the one loaded up front.
     #[cfg(feature = "import-worker-fixtures")]
     fn canonical_temp_dir(tag: &str) -> std::path::PathBuf {
@@ -173,13 +175,13 @@ mod tests {
     }
 
     #[test]
-    fn no_op_without_import_pipeline() {
+    fn no_op_without_import_service() {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AssetWatcherPlugin);
         assert!(
             app.world.get_resource::<AssetWatcher>().is_none(),
-            "watcher must not start without an ImportPipeline"
+            "watcher must not start without a ProjectImportService"
         );
     }
 
@@ -189,8 +191,8 @@ mod tests {
         let asset_dir = canonical_temp_dir("no-server");
 
         let mut app = App::new();
-        let pipeline = copy_pipeline(&asset_dir);
-        app.add_resource(pipeline);
+        let service = copy_service(&asset_dir);
+        app.add_resource(service);
         // No AssetLoaderPlugin -> no AssetServer.
         app.add_plugin(AssetWatcherPlugin);
 
@@ -209,13 +211,13 @@ mod tests {
 
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        let pipeline = copy_pipeline(&asset_dir);
-        app.add_resource(pipeline);
+        let service = copy_service(&asset_dir);
+        app.add_resource(service);
         app.add_plugin(AssetWatcherPlugin);
 
         assert!(
             app.world.get_resource::<AssetWatcher>().is_some(),
-            "watcher should start when ImportPipeline + AssetServer are present"
+            "watcher should start when ProjectImportService + AssetServer are present"
         );
 
         // A tick must run poll_watcher_system + hot_reload_system without
@@ -237,8 +239,8 @@ mod tests {
         let source = asset_dir.join("doc.txt");
         std::fs::write(&source, b"one").expect("write source");
 
-        let mut pipeline = copy_pipeline(&asset_dir);
-        let outcome = pipeline.import_file(&source).expect("import doc.txt");
+        let service = copy_service(&asset_dir);
+        let outcome = service.import_file(&source).expect("import doc.txt");
         let id = outcome.asset_id;
         let output_path = outcome
             .artifacts
@@ -250,7 +252,7 @@ mod tests {
 
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        // Load the asset via the AssetServer under the pipeline's id so the
+        // Load the asset via the AssetServer under the service's id so the
         // reload (which looks the handle up by id) finds it.
         let handle = app
             .world
@@ -259,7 +261,7 @@ mod tests {
             .load_from_bytes::<TextAsset>(id, &initial_bytes);
         assert_eq!(handle.get().unwrap().text, "one");
 
-        app.add_resource(pipeline);
+        app.add_resource(service);
         app.add_resource(ReloadLog::default());
         app.add_plugin(AssetWatcherPlugin);
         app.add_exclusive_system(Phase::LateUpdate, record_reloaded);

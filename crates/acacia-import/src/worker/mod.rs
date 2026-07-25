@@ -30,3 +30,6 @@ pub use process_error::WorkerStartupError;
 
 #[cfg(feature = "import-worker")]
 pub use runtime::{run_stdio, WorkerProcessError};
+
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+mod tests;

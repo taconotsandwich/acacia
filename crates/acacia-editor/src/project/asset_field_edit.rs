@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
 
 use crate::data_fields::{DataFieldDescriptor, DataTypeSchema};
 use crate::material_fields::{material_fields, MaterialFieldDescriptor};
@@ -32,6 +33,7 @@ pub(super) fn read_data_type_header(source_file: &Path) -> Option<String> {
 /// reimported afterwards.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn set_project_material_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     project_dir: PathBuf,
     write: ProjectImportWrite,
@@ -82,13 +84,13 @@ pub(super) fn set_project_material_field_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit material {asset_id}.{field_key}"),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited material {asset_id}.{field_key}."), "assets");
 
@@ -117,6 +119,7 @@ pub(super) fn set_project_material_field_journaled(
 /// build-time [`DataTypeSchema`]) and the error variants differ.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn set_project_data_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     project_dir: PathBuf,
     write: ProjectImportWrite,
@@ -162,13 +165,13 @@ pub(super) fn set_project_data_field_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit data {asset_id}.{field_key}"),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited data {asset_id}.{field_key}."), "assets");
 

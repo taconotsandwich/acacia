@@ -7,7 +7,14 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("CSS stylesheet edit failed", "assets", error);
+            }
+        };
         match project::edit_css_stylesheet_field_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             field,

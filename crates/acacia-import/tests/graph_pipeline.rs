@@ -91,7 +91,7 @@ fn shader_graph_source() -> GraphSourceDocument {
 }
 
 #[test]
-fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
+fn project_service_compiles_graph_source_into_runtime_shader() {
     let project = tempfile::tempdir().unwrap();
     let asset_dir = project.path().join("assets");
     std::fs::create_dir_all(&asset_dir).unwrap();
@@ -106,21 +106,22 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
         .collect::<Vec<_>>();
     std::fs::write(&source_path, source.source_bytes()).unwrap();
 
-    let mut pipeline = support::importer_registry(
+    let service = support::import_service(
+        project.path(),
         acacia_asset::ImportTarget::default(),
         &["acacia-graph", "acacia-render"],
-    )
-    .into_pipeline(project.path());
-    let asset_id = pipeline
+    );
+    let asset_id = service
         .import_file(&source_path)
         .expect("Graph imports")
         .asset_id;
-    let entry = pipeline
+    let transaction = service.begin().expect("inspect graph import");
+    let entry = transaction
         .registry()
         .lookup(asset_id)
         .expect("registry entry");
     let wgsl = std::fs::read_to_string(
-        pipeline
+        transaction
             .output_path(asset_id)
             .expect("resolve runtime artifact path")
             .expect("recorded runtime artifact path"),
@@ -131,13 +132,13 @@ fn builtin_pipeline_compiles_graph_source_into_runtime_shader() {
     assert!(wgsl.contains("fn fs_main"));
     assert!(!wgsl.contains("type = \"Graph\""));
 
-    let view_entry = pipeline
+    let view_entry = transaction
         .registry()
         .lookup_by_path("assets/lit.acaciadata#graph/view.acgv")
         .expect("baked immutable GraphView subasset");
     assert_eq!(view_entry.type_name(), "GraphView");
     let view_bytes = std::fs::read(
-        pipeline
+        transaction
             .output_path(view_entry.id())
             .expect("resolve GraphView artifact path")
             .expect("recorded GraphView artifact path"),
@@ -164,17 +165,19 @@ fn graph_route_remains_reserved_when_graph_package_is_disabled() {
     let source_path = asset_dir.join("lit.acaciadata");
     std::fs::write(&source_path, shader_graph_source().source_bytes()).unwrap();
 
-    let mut pipeline =
-        support::importer_registry(acacia_asset::ImportTarget::default(), &["acacia-render"])
-            .into_pipeline(project.path());
-    let error = pipeline
+    let service = support::import_service(
+        project.path(),
+        acacia_asset::ImportTarget::default(),
+        &["acacia-render"],
+    );
+    let error = service
         .import_file(&source_path)
         .expect_err("missing package compiler must be explicit");
 
     assert!(error
         .to_string()
         .contains("no Graph compiler is registered"));
-    assert!(pipeline.registry().all_entries().is_empty());
+    assert!(service.begin().unwrap().registry().all_entries().is_empty());
 }
 
 #[test]
@@ -185,15 +188,17 @@ fn graph_route_remains_reserved_when_domain_runtime_package_is_disabled() {
     let source_path = asset_dir.join("lit.acaciadata");
     std::fs::write(&source_path, shader_graph_source().source_bytes()).unwrap();
 
-    let mut pipeline =
-        support::importer_registry(acacia_asset::ImportTarget::default(), &["acacia-graph"])
-            .into_pipeline(project.path());
-    let error = pipeline
+    let service = support::import_service(
+        project.path(),
+        acacia_asset::ImportTarget::default(),
+        &["acacia-graph"],
+    );
+    let error = service
         .import_file(&source_path)
         .expect_err("missing domain runtime compiler must be explicit");
 
     assert!(error
         .to_string()
         .contains("no Graph compiler is registered"));
-    assert!(pipeline.registry().all_entries().is_empty());
+    assert!(service.begin().unwrap().registry().all_entries().is_empty());
 }

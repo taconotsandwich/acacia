@@ -91,7 +91,7 @@ path = "ui/buttons/*.png"
     .expect("descriptor");
 
     let registry = image_registry(ImportTarget::default());
-    let mut pipeline = registry.into_pipeline(&project_root);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(
@@ -113,7 +113,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
     let registry = image_registry(ImportTarget::default());
     let settings = sprite_settings(&registry, "single", |_| {});
-    let mut pipeline = registry.into_pipeline(&project_root);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
     pipeline
         .configure_importer_settings(&source, settings)
         .expect("configure sprite settings");
@@ -145,7 +145,7 @@ fn editing_registry_settings_triggers_reimport() {
             Value::Array(vec![Value::Integer(2), Value::Integer(2)]),
         );
     });
-    let mut pipeline = registry.into_pipeline(&project_root);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
     pipeline
         .configure_importer_settings(&source, single_settings)
         .expect("configure single sprite settings");
@@ -175,14 +175,18 @@ fn editing_registry_settings_triggers_reimport() {
 
 #[test]
 fn registry_routes_acaciadata_to_typed_data_importer() {
-    let registry = support::importer_registry(ImportTarget::default(), &[]);
+    let registry =
+        crate::test_support::fixture_importer_registry(ImportTarget::default(), &[]);
     let importer = registry.resolve(Path::new("walk.acaciadata")).unwrap();
     assert_eq!(importer.metadata().id, "acaciadata");
 }
 
 #[test]
 fn registry_routes_spriteatlas_to_atlas_importer() {
-    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render2d"]);
+    let registry = crate::test_support::fixture_importer_registry(
+        ImportTarget::default(),
+        &["acacia-render2d"],
+    );
     let importer = registry.resolve(Path::new("buttons.spriteatlas")).unwrap();
     assert!(importer
         .metadata()
@@ -199,8 +203,11 @@ fn import_pipeline_from_registry_runs_full_set() {
         .expect("asset directory has project root")
         .to_path_buf();
     write_solid_png(&asset_dir.join("plain.png"), 4, 4, [255, 0, 0, 255]);
-    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render"]);
-    let mut pipeline: ImportPipeline = registry.into_pipeline(&project_root);
+    let registry = crate::test_support::fixture_importer_registry(
+        ImportTarget::default(),
+        &["acacia-render"],
+    );
+    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
     pipeline.import_all().expect("pipeline runs");
 
     fs::remove_dir_all(&project_root).ok();

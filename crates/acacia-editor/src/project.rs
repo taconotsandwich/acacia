@@ -114,15 +114,14 @@ pub use asset_field_dispatch::set_project_asset_field_journaled;
 use asset_import::import_project_asset_sources;
 pub use asset_import::{
     apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
-    import_project_file_headless, reimport_project_asset, reimport_stale_project_assets,
-    ProjectImportOptions,
+    reimport_project_asset, reimport_stale_project_assets, ProjectImportOptions,
 };
 pub(super) use asset_lifecycle::{
     asset_entries_from_store, asset_entry_from_registry_entry, begin_journaled_asset_write,
-    commit_project_asset_write, committed_generation, import_project_file,
-    importer_registry_for_project_target, load_asset_registry, load_asset_registry_with_scan,
-    load_data_asset_manifest, refresh_data_asset_type_names, register_project_source_asset,
-    stale_source_paths_from_assets, validate_asset_registry_for_project, AssetLifecycleScan,
+    commit_project_asset_write, committed_generation, import_project_file, load_asset_registry,
+    load_asset_registry_with_scan, load_data_asset_manifest, project_import_service_for_project,
+    refresh_data_asset_type_names, register_project_source_asset, stale_source_paths_from_assets,
+    validate_asset_registry_for_project, AssetLifecycleScan,
 };
 pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};
 pub use build::{

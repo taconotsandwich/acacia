@@ -10,6 +10,7 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
     std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
     std::fs::write(&css_file, ".panel { color: white; }\n").unwrap();
     service.refresh_assets();
+    let import_service = service.project_import_service().unwrap();
     let asset_id = service
         .snapshot()
         .assets
@@ -20,6 +21,7 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
         .clone();
 
     let first = project::edit_css_stylesheet_field_journaled(
+        &import_service,
         &mut service.workspace.state,
         &asset_id,
         "decl:0:0",
@@ -27,6 +29,7 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
     )
     .unwrap();
     let second = project::edit_css_stylesheet_field_journaled(
+        &import_service,
         &mut service.workspace.state,
         &asset_id,
         "decl:0:0",

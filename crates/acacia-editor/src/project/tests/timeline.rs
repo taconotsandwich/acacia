@@ -169,10 +169,16 @@ fn apply_timeline_sample_skips_ambiguous_names() {
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_add_track_and_clip_round_trip() {
-    let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
 
-    let (op, track_id) =
-        timeline_add_track(&mut state, &asset_id, "Hero Move", "TransformPosition").unwrap();
+    let (op, track_id) = timeline_add_track(
+        &service,
+        &mut state,
+        &asset_id,
+        "Hero Move",
+        "TransformPosition",
+    )
+    .unwrap();
     assert!(op.has_effect());
     let (tracks, _) = read_timeline_tracks(&source_file);
     assert_eq!(tracks.len(), 1);
@@ -182,7 +188,8 @@ fn timeline_add_track_and_clip_round_trip() {
     assert!(!tracks[0].muted);
     assert!(!tracks[0].locked);
 
-    let (_op, clip_id) = timeline_add_clip(&mut state, &asset_id, &track_id, 2.0, 3.5).unwrap();
+    let (_op, clip_id) =
+        timeline_add_clip(&service, &mut state, &asset_id, &track_id, 2.0, 3.5).unwrap();
     let (tracks, clips) = read_timeline_tracks(&source_file);
     assert_eq!(tracks[0].clip_count, 1);
     assert_eq!(clips.len(), 1);
@@ -198,7 +205,10 @@ fn timeline_add_track_and_clip_round_trip() {
     let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     for key in ["bindings", "markers", "groups"] {
         assert!(
-            table.get(key).and_then(acacia_binary::Value::as_array).is_some(),
+            table
+                .get(key)
+                .and_then(acacia_binary::Value::as_array)
+                .is_some(),
             "root collection '{key}' must survive a track edit"
         );
     }
@@ -211,12 +221,12 @@ fn timeline_add_clip_rejects_non_transform_track_type() {
     // and the strict runtime loader would reject the whole asset. The editor
     // must refuse rather than emit an unloadable file. (The asset stays
     // untouched because the journaled edit only writes on `Ok`.)
-    let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&mut state, &asset_id, "Trigger", "Activation").unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "Trigger", "Activation").unwrap();
     let before = std::fs::read_to_string(&source_file).unwrap();
 
-    let result = timeline_add_clip(&mut state, &asset_id, &track_id, 0.0, 1.0);
+    let result = timeline_add_clip(&service, &mut state, &asset_id, &track_id, 0.0, 1.0);
     assert!(
         matches!(result, Err(EditorProjectError::InvalidTimelineEdit(_))),
         "adding a clip to an Activation track must be rejected, got {result:?}"
@@ -231,17 +241,21 @@ fn timeline_add_clip_rejects_non_transform_track_type() {
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_move_and_trim_clip_update_timing() {
-    let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&mut state, &asset_id, "Cam", "TransformPosition").unwrap();
-    let (_op, clip_id) = timeline_add_clip(&mut state, &asset_id, &track_id, 1.0, 2.0).unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "Cam", "TransformPosition").unwrap();
+    let (_op, clip_id) =
+        timeline_add_clip(&service, &mut state, &asset_id, &track_id, 1.0, 2.0).unwrap();
 
-    timeline_move_clip(&mut state, &asset_id, &track_id, &clip_id, 4.0).unwrap();
+    timeline_move_clip(&service, &mut state, &asset_id, &track_id, &clip_id, 4.0).unwrap();
     let (_t, clips) = read_timeline_tracks(&source_file);
     assert_eq!(clips[0].start, 4.0);
     assert_eq!(clips[0].duration, 2.0, "move leaves duration intact");
 
-    timeline_trim_clip(&mut state, &asset_id, &track_id, &clip_id, 4.5, 0.75).unwrap();
+    timeline_trim_clip(
+        &service, &mut state, &asset_id, &track_id, &clip_id, 4.5, 0.75,
+    )
+    .unwrap();
     let (_t, clips) = read_timeline_tracks(&source_file);
     assert_eq!(clips[0].start, 4.5);
     assert_eq!(clips[0].duration, 0.75);
@@ -250,18 +264,20 @@ fn timeline_move_and_trim_clip_update_timing() {
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_remove_clip_and_track() {
-    let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&mut state, &asset_id, "A", "TransformPosition").unwrap();
-    let (_op, clip_a) = timeline_add_clip(&mut state, &asset_id, &track_id, 0.0, 1.0).unwrap();
-    let (_op, clip_b) = timeline_add_clip(&mut state, &asset_id, &track_id, 2.0, 1.0).unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "A", "TransformPosition").unwrap();
+    let (_op, clip_a) =
+        timeline_add_clip(&service, &mut state, &asset_id, &track_id, 0.0, 1.0).unwrap();
+    let (_op, clip_b) =
+        timeline_add_clip(&service, &mut state, &asset_id, &track_id, 2.0, 1.0).unwrap();
 
-    timeline_remove_clip(&mut state, &asset_id, &track_id, &clip_a).unwrap();
+    timeline_remove_clip(&service, &mut state, &asset_id, &track_id, &clip_a).unwrap();
     let (_t, clips) = read_timeline_tracks(&source_file);
     assert_eq!(clips.len(), 1);
     assert_eq!(clips[0].id, clip_b, "removing clip_a leaves clip_b");
 
-    timeline_remove_track(&mut state, &asset_id, &track_id).unwrap();
+    timeline_remove_track(&service, &mut state, &asset_id, &track_id).unwrap();
     let (tracks, clips) = read_timeline_tracks(&source_file);
     assert!(tracks.is_empty());
     assert!(
@@ -273,8 +289,9 @@ fn timeline_remove_clip_and_track() {
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_add_and_remove_marker() {
-    let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
-    let (_op, marker_id) = timeline_add_marker(&mut state, &asset_id, "Beat", 3.0).unwrap();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
+    let (_op, marker_id) =
+        timeline_add_marker(&service, &mut state, &asset_id, "Beat", 3.0).unwrap();
 
     let text = std::fs::read_to_string(&source_file).unwrap();
     let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
@@ -288,29 +305,37 @@ fn timeline_add_and_remove_marker() {
         Some(marker_id.as_str())
     );
     assert_eq!(
-        markers[0].get("name").and_then(acacia_binary::Value::as_str),
+        markers[0]
+            .get("name")
+            .and_then(acacia_binary::Value::as_str),
         Some("Beat")
     );
 
-    timeline_remove_marker(&mut state, &asset_id, &marker_id).unwrap();
+    timeline_remove_marker(&service, &mut state, &asset_id, &marker_id).unwrap();
     let text = std::fs::read_to_string(&source_file).unwrap();
     let table = toml::from_str::<acacia_binary::Table>(&text).unwrap();
     // Removing the last marker empties the array-of-tables, which serializes
     // to nothing; an absent key is equivalent to an empty marker list.
-    let markers = table.get("markers").and_then(acacia_binary::Value::as_array);
-    assert!(markers.is_none_or(|markers| markers.is_empty()), "no markers remain");
+    let markers = table
+        .get("markers")
+        .and_then(acacia_binary::Value::as_array);
+    assert!(
+        markers.is_none_or(|markers| markers.is_empty()),
+        "no markers remain"
+    );
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_clip_edit_undo_and_redo_restore_bytes() {
-    let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&mut state, &asset_id, "A", "TransformPosition").unwrap();
-    let (_op, clip_id) = timeline_add_clip(&mut state, &asset_id, &track_id, 1.0, 2.0).unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "A", "TransformPosition").unwrap();
+    let (_op, clip_id) =
+        timeline_add_clip(&service, &mut state, &asset_id, &track_id, 1.0, 2.0).unwrap();
 
     let before = std::fs::read(&source_file).unwrap();
-    let op = timeline_move_clip(&mut state, &asset_id, &track_id, &clip_id, 5.0).unwrap();
+    let op = timeline_move_clip(&service, &mut state, &asset_id, &track_id, &clip_id, 5.0).unwrap();
     let after = std::fs::read(&source_file).unwrap();
     assert_ne!(before, after);
     assert!(op.has_effect());
@@ -336,7 +361,7 @@ fn timeline_add_track_preserves_existing_tracks_and_comments() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let relative_path = "assets/timelines/Hand.acaciadata";
     let source = project_dir.join(relative_path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
@@ -357,11 +382,11 @@ fn timeline_add_track_preserves_existing_tracks_and_comments() {
          duration = 1.0\n",
     )
     .unwrap();
-    let asset_id = import_project_asset(&mut state, relative_path, false)
+    let asset_id = import_project_asset(&service, &mut state, relative_path, false)
         .unwrap()
         .to_string();
 
-    timeline_add_track(&mut state, &asset_id, "Added", "Opacity").unwrap();
+    timeline_add_track(&service, &mut state, &asset_id, "Added", "Opacity").unwrap();
 
     let text = std::fs::read_to_string(&source).unwrap();
     assert!(text.contains("# keep this comment"), "comment preserved");
@@ -382,48 +407,60 @@ fn timeline_add_track_preserves_existing_tracks_and_comments() {
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_edits_reject_invalid_targets_and_values() {
-    let (_temp, mut state, asset_id, _source) = project_with_empty_timeline();
+    let (_temp, mut state, service, asset_id, _source) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&mut state, &asset_id, "A", "TransformPosition").unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "A", "TransformPosition").unwrap();
 
-    let err = timeline_add_clip(&mut state, &asset_id, "missing-track", 0.0, 1.0).unwrap_err();
+    let err =
+        timeline_add_clip(&service, &mut state, &asset_id, "missing-track", 0.0, 1.0).unwrap_err();
     assert!(matches!(
         err,
         EditorProjectError::TimelineTrackNotFound { .. }
     ));
 
-    let err =
-        timeline_move_clip(&mut state, &asset_id, &track_id, "missing-clip", 1.0).unwrap_err();
+    let err = timeline_move_clip(
+        &service,
+        &mut state,
+        &asset_id,
+        &track_id,
+        "missing-clip",
+        1.0,
+    )
+    .unwrap_err();
     assert!(matches!(
         err,
         EditorProjectError::TimelineClipNotFound { .. }
     ));
 
-    let (_op, clip_id) = timeline_add_clip(&mut state, &asset_id, &track_id, 0.0, 1.0).unwrap();
-    let err = timeline_move_clip(&mut state, &asset_id, &track_id, &clip_id, -1.0).unwrap_err();
+    let (_op, clip_id) =
+        timeline_add_clip(&service, &mut state, &asset_id, &track_id, 0.0, 1.0).unwrap();
+    let err =
+        timeline_move_clip(&service, &mut state, &asset_id, &track_id, &clip_id, -1.0).unwrap_err();
     assert!(matches!(err, EditorProjectError::InvalidTimelineEdit(_)));
 
-    let err = timeline_add_clip(&mut state, &asset_id, &track_id, 0.0, 0.0).unwrap_err();
+    let err = timeline_add_clip(&service, &mut state, &asset_id, &track_id, 0.0, 0.0).unwrap_err();
     assert!(matches!(err, EditorProjectError::InvalidTimelineEdit(_)));
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_edit_rejects_non_timeline_asset() {
-    let (_temp, mut state, asset_id, _source) = project_with_material();
-    let err = timeline_add_track(&mut state, &asset_id, "X", "TransformPosition").unwrap_err();
+    let (_temp, mut state, service, asset_id, _source) = project_with_material();
+    let err =
+        timeline_add_track(&service, &mut state, &asset_id, "X", "TransformPosition").unwrap_err();
     assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_move_clip_to_same_start_is_no_op() {
-    let (_temp, mut state, asset_id, _source) = project_with_empty_timeline();
+    let (_temp, mut state, service, asset_id, _source) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&mut state, &asset_id, "A", "TransformPosition").unwrap();
-    let (_op, clip_id) = timeline_add_clip(&mut state, &asset_id, &track_id, 2.0, 1.0).unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "A", "TransformPosition").unwrap();
+    let (_op, clip_id) =
+        timeline_add_clip(&service, &mut state, &asset_id, &track_id, 2.0, 1.0).unwrap();
 
-    let op = timeline_move_clip(&mut state, &asset_id, &track_id, &clip_id, 2.0).unwrap();
+    let op = timeline_move_clip(&service, &mut state, &asset_id, &track_id, &clip_id, 2.0).unwrap();
     assert!(
         !op.has_effect(),
         "moving a clip to its current start changes nothing"
@@ -433,12 +470,18 @@ fn timeline_move_clip_to_same_start_is_no_op() {
 #[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_rewrites_material_file() {
-    let (_temp, mut state, asset_id, source_file) = project_with_material();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_material();
     let before = std::fs::read_to_string(&source_file).unwrap();
     assert!(before.contains("type = \"acacia.material.unlit\""));
 
-    let op = set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "1, 0, 0, 1")
-        .unwrap();
+    let op = set_project_asset_field_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        "base_color",
+        "1, 0, 0, 1",
+    )
+    .unwrap();
     assert!(op.has_effect());
 
     let after = std::fs::read_to_string(&source_file).unwrap();
@@ -451,13 +494,13 @@ fn set_asset_field_rewrites_material_file() {
 #[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_can_set_absent_key() {
-    let (_temp, mut state, asset_id, source_file) = project_with_material();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_material();
     // `tiling` is absent from a freshly-created unlit material.
     assert!(!std::fs::read_to_string(&source_file)
         .unwrap()
         .contains("tiling"));
 
-    set_project_asset_field_journaled(&mut state, &asset_id, "tiling", "2, 3").unwrap();
+    set_project_asset_field_journaled(&service, &mut state, &asset_id, "tiling", "2, 3").unwrap();
 
     let after = std::fs::read_to_string(&source_file).unwrap();
     assert!(after.contains("tiling = [2.0, 3.0]"));
@@ -466,12 +509,17 @@ fn set_asset_field_can_set_absent_key() {
 #[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_undo_restores_exact_prior_bytes() {
-    let (_temp, mut state, asset_id, source_file) = project_with_material();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_material();
     let before = std::fs::read(&source_file).unwrap();
 
-    let op =
-        set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "0.2, 0.4, 0.6, 1")
-            .unwrap();
+    let op = set_project_asset_field_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        "base_color",
+        "0.2, 0.4, 0.6, 1",
+    )
+    .unwrap();
     let after_edit = std::fs::read(&source_file).unwrap();
     assert_ne!(after_edit, before);
 
@@ -485,12 +533,18 @@ fn set_asset_field_undo_restores_exact_prior_bytes() {
 #[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_rejects_invalid_value() {
-    let (_temp, mut state, asset_id, source_file) = project_with_material();
+    let (_temp, mut state, service, asset_id, source_file) = project_with_material();
     let before = std::fs::read(&source_file).unwrap();
 
     // base_color is a color (3 or 4 numeric components); a single token is invalid.
-    let err = set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "not-a-color")
-        .unwrap_err();
+    let err = set_project_asset_field_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        "base_color",
+        "not-a-color",
+    )
+    .unwrap_err();
     assert!(matches!(
         err,
         EditorProjectError::InvalidMaterialFieldValue { .. }
@@ -500,7 +554,8 @@ fn set_asset_field_rejects_invalid_value() {
 
     // An unknown field key is rejected too.
     let err =
-        set_project_asset_field_journaled(&mut state, &asset_id, "bogus_field", "1").unwrap_err();
+        set_project_asset_field_journaled(&service, &mut state, &asset_id, "bogus_field", "1")
+            .unwrap_err();
     assert!(matches!(
         err,
         EditorProjectError::UnknownMaterialField { .. }
@@ -510,13 +565,15 @@ fn set_asset_field_rejects_invalid_value() {
 #[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_rejects_invalid_alpha_mode() {
-    let (_temp, mut state, asset_id, _file) = project_with_material();
-    let err = set_project_asset_field_journaled(&mut state, &asset_id, "alpha_mode", "ghostly")
-        .unwrap_err();
+    let (_temp, mut state, service, asset_id, _file) = project_with_material();
+    let err =
+        set_project_asset_field_journaled(&service, &mut state, &asset_id, "alpha_mode", "ghostly")
+            .unwrap_err();
     assert!(matches!(
         err,
         EditorProjectError::InvalidMaterialFieldValue { .. }
     ));
     // A valid cutoff grammar is accepted.
-    set_project_asset_field_journaled(&mut state, &asset_id, "alpha_mode", "cutoff:0.5").unwrap();
+    set_project_asset_field_journaled(&service, &mut state, &asset_id, "alpha_mode", "cutoff:0.5")
+        .unwrap();
 }

@@ -633,3 +633,7 @@ fn random_session_token() -> SessionToken {
     bytes[16..].copy_from_slice(second.as_bytes());
     SessionToken::new(bytes)
 }
+
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "process/tests.rs"]
+mod tests;

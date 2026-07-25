@@ -11,6 +11,8 @@ use crate::registry::ImporterRegistry;
 
 #[path = "pipeline/action.rs"]
 mod action;
+#[path = "pipeline/dependency_index.rs"]
+mod dependency_index;
 #[path = "pipeline/discovery.rs"]
 mod discovery;
 #[path = "pipeline/execution.rs"]
@@ -33,7 +35,7 @@ mod stale;
 mod state;
 pub(crate) use action::{materialize_import_action, validate_action_request};
 
-pub struct ImportPipeline {
+pub(crate) struct ImportPipeline {
     registry: AssetRegistry,
     manifest: ImportManifest,
     importer_registry: Arc<ImporterRegistry>,
@@ -43,8 +45,6 @@ pub struct ImportPipeline {
     write: Option<ProjectImportWrite>,
     snapshot: Option<ProjectImportStore>,
 }
-
-impl acacia_ecs::Resource for ImportPipeline {}
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ImportOptions {
@@ -110,15 +110,7 @@ impl ImportPipeline {
         }
     }
 
-    pub fn asset_dir(&self) -> &std::path::Path {
-        &self.asset_dir
-    }
-
-    pub fn target(&self) -> &ImportTarget {
-        &self.target
-    }
-
-    pub fn output_path(&self, id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
+    pub(crate) fn output_path(&self, id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
         if let Some(write) = &self.write {
             let Some(output) = self.manifest.output(id) else {
                 return Ok(None);
@@ -131,12 +123,18 @@ impl ImportPipeline {
         }
     }
 
-    pub fn registry(&self) -> &AssetRegistry {
+    pub(crate) fn registry(&self) -> &AssetRegistry {
         &self.registry
     }
 
-    pub fn manifest(&self) -> &ImportManifest {
+    pub(crate) fn manifest(&self) -> &ImportManifest {
         &self.manifest
+    }
+
+    pub(crate) fn base_generation_sha256(&self) -> Option<&Sha256Digest> {
+        self.write
+            .as_ref()
+            .and_then(ProjectImportWrite::base_generation_sha256)
     }
 
     fn ensure_write(&mut self) -> Result<(), AssetRegistryError> {

@@ -53,8 +53,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_animation::{AnimationClip3D, MorphTargetData, Skeleton};
-use acacia_asset::{AssetKey, ImportExecuteRequest, ImportManifest, ImportResult, ImportTarget};
+use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
+use acacia_import::ArtifactChange;
 use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
 
@@ -96,49 +97,31 @@ struct Twin {
 }
 
 fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> Twin {
-    let cache = temp_dir("cache");
-    let source = fixtures_dir().join(file);
-    let asset_id = AssetId::new();
-    let source_key = AssetKey::project(format!("assets/{file}")).unwrap();
-    let registry =
-        support::importer_registry(ImportTarget::default(), &["acacia-animation", package]);
-    let settings = registry
-        .resolve_by_id(importer_id)
-        .expect("model importer in worker catalog")
-        .settings_schema()
-        .defaults();
-    let analyze_request = acacia_asset::ImportAnalyzeRequest::new(
-        asset_id,
-        source_key.clone(),
-        source.to_string_lossy(),
-        fixtures_dir().to_string_lossy(),
-        settings,
+    let project = temp_dir("project");
+    let asset_dir = project.join("assets");
+    fs::create_dir(&asset_dir).expect("create parity asset directory");
+    for fixture in ["parity.fbx", "parity.gltf", "parity_texture.png"] {
+        fs::copy(fixtures_dir().join(fixture), asset_dir.join(fixture))
+            .expect("copy parity fixture");
+    }
+    let source = asset_dir.join(file);
+    let service = support::import_service(
+        &project,
         ImportTarget::default(),
-        BTreeMap::from([(source_key, asset_id)]),
-    )
-    .unwrap();
-    let manifest = ImportManifest::new(analyze_request.target().clone());
-    let action = registry
-        .materialize_action(importer_id, &analyze_request, &manifest)
-        .expect("materialize model action");
-    let ctx = ImportExecuteRequest::new(
-        action,
-        analyze_request.source_path(),
-        cache.to_string_lossy(),
-        analyze_request.asset_root(),
-    )
-    .unwrap();
-    let result = registry
-        .execute(importer_id, &ctx)
+        &["acacia-animation", package],
+    );
+    let outcome = service
+        .import_file(&source)
         .unwrap_or_else(|err| panic!("{label} import of {file} failed: {err:?}"));
+    assert_eq!(outcome.importer_id, importer_id);
 
     let twin = Twin {
         label,
-        node_file: read_node_file(&result),
-        skeleton: bincode::deserialize(&read_typed(&result, "Skeleton"))
+        node_file: read_node_file(&outcome.artifacts),
+        skeleton: bincode::deserialize(&read_typed(&outcome.artifacts, "Skeleton"))
             .expect("deserialize skeleton"),
         clip_durations: {
-            let mut d: Vec<f32> = read_all_typed(&result, "AnimationClip3D")
+            let mut d: Vec<f32> = read_all_typed(&outcome.artifacts, "AnimationClip3D")
                 .iter()
                 .map(|bytes| {
                     bincode::deserialize::<AnimationClip3D>(bytes)
@@ -150,7 +133,7 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
             d
         },
         morph_names: {
-            let mut names: Vec<String> = read_all_typed(&result, "MorphTargetData")
+            let mut names: Vec<String> = read_all_typed(&outcome.artifacts, "MorphTargetData")
                 .iter()
                 .flat_map(|bytes| {
                     bincode::deserialize::<MorphTargetData>(bytes)
@@ -163,17 +146,16 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
             names.sort();
             names
         },
-        material_count: read_all_typed(&result, "PbrMaterial").len(),
-        base_color_key: base_color_key(&result),
+        material_count: read_all_typed(&outcome.artifacts, "PbrMaterial").len(),
+        base_color_key: base_color_key(&outcome.artifacts),
     };
 
-    fs::remove_dir_all(&cache).ok();
+    fs::remove_dir_all(&project).ok();
     twin
 }
 
-fn read_node_file(result: &ImportResult) -> NodeFile {
-    let output = result
-        .outputs
+fn read_node_file(artifacts: &[ArtifactChange]) -> NodeFile {
+    let output = artifacts
         .iter()
         .find(|output| output.type_name == "Node")
         .expect("a node file output");
@@ -185,18 +167,16 @@ fn read_node_file(result: &ImportResult) -> NodeFile {
     file
 }
 
-fn read_typed(result: &ImportResult, type_name: &str) -> Vec<u8> {
-    let output = result
-        .outputs
+fn read_typed(artifacts: &[ArtifactChange], type_name: &str) -> Vec<u8> {
+    let output = artifacts
         .iter()
         .find(|output| output.type_name == type_name)
         .unwrap_or_else(|| panic!("a {type_name} output"));
     fs::read(&output.output_path).expect("read output")
 }
 
-fn read_all_typed(result: &ImportResult, type_name: &str) -> Vec<Vec<u8>> {
-    result
-        .outputs
+fn read_all_typed(artifacts: &[ArtifactChange], type_name: &str) -> Vec<Vec<u8>> {
+    artifacts
         .iter()
         .filter(|output| output.type_name == type_name)
         .map(|output| fs::read(&output.output_path).expect("read output"))
@@ -204,8 +184,8 @@ fn read_all_typed(result: &ImportResult, type_name: &str) -> Vec<Vec<u8>> {
 }
 
 /// The base-color binding key on the single PBR material, if bound.
-fn base_color_key(result: &ImportResult) -> Option<String> {
-    let bytes = read_typed(result, "PbrMaterial");
+fn base_color_key(artifacts: &[ArtifactChange]) -> Option<String> {
+    let bytes = read_typed(artifacts, "PbrMaterial");
     let table: acacia_binary::Table = toml::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
     table
         .contains_key("albedo_texture")

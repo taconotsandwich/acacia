@@ -1,7 +1,7 @@
 fn fixture_worker_registry(
     target: acacia_asset::ImportTarget,
     fixture_packages: impl IntoIterator<Item = &'static str>,
-) -> crate::ImporterRegistry {
+) -> crate::registry::ImporterRegistry {
     fixture_worker_registry_with_config(
         target,
         fixture_packages,
@@ -13,7 +13,7 @@ fn fixture_worker_registry_with_config(
     target: acacia_asset::ImportTarget,
     fixture_packages: impl IntoIterator<Item = &'static str>,
     config: crate::worker::WorkerPoolConfig,
-) -> crate::ImporterRegistry {
+) -> crate::registry::ImporterRegistry {
     let executable = PathBuf::from(
         std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
             .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
@@ -43,7 +43,11 @@ fn fixture_worker_registry_with_config(
         Vec::new(),
     )
     .expect("fixture worker initialization must be valid");
-    crate::ImporterRegistry::start_worker_with_config(&executable, &initialization, config)
+    crate::registry::ImporterRegistry::start_worker_with_config(
+        &executable,
+        &initialization,
+        config,
+    )
         .expect("fixture worker must start")
 }
 
@@ -60,7 +64,10 @@ fn pipeline_with_packages(
         project_root.join("assets"),
         "test pipeline must use the project asset root"
     );
-    fixture_worker_registry(target, fixture_packages).into_pipeline(project_root)
+    ImportPipeline::with_importer_registry(
+        project_root,
+        fixture_worker_registry(target, fixture_packages),
+    )
 }
 
 fn pipeline_with_packages_and_config(
@@ -77,8 +84,10 @@ fn pipeline_with_packages_and_config(
         project_root.join("assets"),
         "test pipeline must use the project asset root"
     );
-    fixture_worker_registry_with_config(target, fixture_packages, config)
-        .into_pipeline(project_root)
+    ImportPipeline::with_importer_registry(
+        project_root,
+        fixture_worker_registry_with_config(target, fixture_packages, config),
+    )
 }
 
 fn pipeline_with_importer(

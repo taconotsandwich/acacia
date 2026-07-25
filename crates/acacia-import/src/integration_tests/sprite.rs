@@ -17,11 +17,11 @@ use acacia_asset::{
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_import::{ImportPipeline, ImporterRegistry};
 use acacia_render2d::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
-mod support;
+use crate::pipeline::ImportPipeline;
+use crate::registry::ImporterRegistry;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
@@ -161,7 +161,7 @@ fn texture_settings(
 }
 
 fn image_registry(target: ImportTarget) -> ImporterRegistry {
-    support::importer_registry(target, &["acacia-render", "acacia-render2d"])
+    crate::test_support::fixture_importer_registry(target, &["acacia-render", "acacia-render2d"])
 }
 
 fn frame(id: &str, name: &str, rect: [i64; 4]) -> Value {
@@ -523,5 +523,5 @@ fn stable_id_survives_name_rename() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-include!("sprite_integration/cases_b.rs");
-include!("sprite_integration/cases_c.rs");
+include!("sprite/cases_b.rs");
+include!("sprite/cases_c.rs");

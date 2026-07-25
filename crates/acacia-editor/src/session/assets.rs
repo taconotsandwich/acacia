@@ -20,7 +20,20 @@ impl EditorSession {
         EditorCommandResult,
         Option<project::ProjectAssetRefreshOutcome>,
     ) {
-        match project::refresh_project_assets_with_options(&mut self.workspace.state, options) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Asset refresh failed", "assets", error),
+                    None,
+                );
+            }
+        };
+        match project::refresh_project_assets_with_options(
+            &service,
+            &mut self.workspace.state,
+            options,
+        ) {
             Ok(outcome) => {
                 #[cfg(feature = "editor-package-acacia-graph")]
                 self.sync_graph_session_after_assets_changed();
@@ -59,7 +72,13 @@ impl EditorSession {
     }
 
     pub fn register_asset(&mut self, path: &str) -> EditorCommandResult {
-        let result = project::register_project_asset(&mut self.workspace.state, path);
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset register failed", "assets", error);
+            }
+        };
+        let result = project::register_project_asset(&service, &mut self.workspace.state, path);
         match result {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Registered asset {path}."),
@@ -76,14 +95,18 @@ impl EditorSession {
 
     pub fn import_asset_with_options(&mut self, path: &str, force: bool) -> EditorCommandResult {
         let options = project::ProjectImportOptions::new(force);
-        // Serialize the registry read-modify-write against the shell's
-        // background auto-import worker. Held only around the registry cycle,
-        // then dropped so the error path can re-borrow `self` mutably.
-        let import_gate = self.workspace.import_gate();
-        let result = {
-            let _import_guard = import_gate.lock().unwrap_or_else(|p| p.into_inner());
-            project::import_project_asset_with_options(&mut self.workspace.state, path, options)
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset import failed", "assets", error);
+            }
         };
+        let result = project::import_project_asset_with_options(
+            &service,
+            &mut self.workspace.state,
+            path,
+            options,
+        );
         match result {
             Ok(outcome) => EditorCommandResult::succeeded(
                 format!(
@@ -102,11 +125,13 @@ impl EditorSession {
     }
 
     pub fn reimport_asset(&mut self, asset_id: &str) -> EditorCommandResult {
-        let import_gate = self.workspace.import_gate();
-        let result = {
-            let _import_guard = import_gate.lock().unwrap_or_else(|p| p.into_inner());
-            project::reimport_project_asset(&mut self.workspace.state, asset_id)
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset reimport failed", "assets", error);
+            }
         };
+        let result = project::reimport_project_asset(&service, &mut self.workspace.state, asset_id);
         match result {
             Ok(_) => EditorCommandResult::succeeded(
                 format!("Reimported asset {asset_id}."),
@@ -122,11 +147,13 @@ impl EditorSession {
     }
 
     pub fn reimport_stale_assets(&mut self) -> EditorCommandResult {
-        let import_gate = self.workspace.import_gate();
-        let result = {
-            let _import_guard = import_gate.lock().unwrap_or_else(|p| p.into_inner());
-            project::reimport_stale_project_assets(&mut self.workspace.state)
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Stale asset reimport failed", "assets", error);
+            }
         };
+        let result = project::reimport_stale_project_assets(&service, &mut self.workspace.state);
         match result {
             Ok(imported) => {
                 let status = if imported.is_empty() {
@@ -162,7 +189,21 @@ impl EditorSession {
         &mut self,
         outcomes: &[acacia_import::ImportOutcome],
     ) -> EditorCommandResult {
-        match project::apply_background_import_outcome(&mut self.workspace.state, outcomes) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error(
+                    "Background auto-import apply failed",
+                    "assets",
+                    error,
+                );
+            }
+        };
+        match project::apply_background_import_outcome(
+            &service,
+            &mut self.workspace.state,
+            outcomes,
+        ) {
             Ok(()) => EditorCommandResult::succeeded(
                 "Applied background auto-import.",
                 "assets",
@@ -180,8 +221,18 @@ impl EditorSession {
     }
 
     pub fn rename_asset(&mut self, asset_id: &str, new_name: &str) -> EditorCommandResult {
-        match project::rename_project_asset_journaled(&mut self.workspace.state, asset_id, new_name)
-        {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset rename failed", "assets", error);
+            }
+        };
+        match project::rename_project_asset_journaled(
+            &service,
+            &mut self.workspace.state,
+            asset_id,
+            new_name,
+        ) {
             Ok(operation) => {
                 let refresh_hints = vec![
                     EditorRefreshHint::Assets,
@@ -211,7 +262,14 @@ impl EditorSession {
     }
 
     pub fn move_asset(&mut self, asset_id: &str, target_path: &str) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset move failed", "assets", error);
+            }
+        };
         match project::move_project_asset_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             target_path,
@@ -245,7 +303,14 @@ impl EditorSession {
     }
 
     pub fn delete_asset(&mut self, asset_id: &str) -> EditorCommandResult {
-        match project::delete_project_asset_journaled(&mut self.workspace.state, asset_id) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset delete failed", "assets", error);
+            }
+        };
+        match project::delete_project_asset_journaled(&service, &mut self.workspace.state, asset_id)
+        {
             Ok(operation) => {
                 if operation.has_effect() {
                     self.workspace.record_asset_operation(operation);
@@ -268,7 +333,18 @@ impl EditorSession {
     }
 
     pub fn set_asset_labels(&mut self, asset_id: &str, labels: Vec<String>) -> EditorCommandResult {
-        match project::set_project_asset_labels(&mut self.workspace.state, asset_id, labels) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset label update failed", "assets", error);
+            }
+        };
+        match project::set_project_asset_labels(
+            &service,
+            &mut self.workspace.state,
+            asset_id,
+            labels,
+        ) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Updated labels for asset {asset_id}."),
                 "assets",
@@ -294,7 +370,14 @@ impl EditorSession {
         field_key: &str,
         value: &str,
     ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset field edit failed", "assets", error);
+            }
+        };
         match project::set_project_asset_field_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             field_key,
@@ -355,7 +438,17 @@ impl EditorSession {
         shape: &str,
         name: &str,
     ) -> (EditorCommandResult, Option<String>) {
-        match project::create_primitive_mesh_asset(&mut self.workspace.state, shape, name) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Primitive create failed", "assets", error),
+                    None,
+                );
+            }
+        };
+        match project::create_primitive_mesh_asset(&service, &mut self.workspace.state, shape, name)
+        {
             Ok((path, id)) => (
                 EditorCommandResult::succeeded(
                     format!("Created {shape} mesh asset {path}."),
@@ -376,7 +469,17 @@ impl EditorSession {
         name: &str,
         base_color: [f32; 4],
     ) -> (EditorCommandResult, Option<String>) {
-        match project::create_material_asset(&mut self.workspace.state, name, base_color) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Material create failed", "assets", error),
+                    None,
+                );
+            }
+        };
+        match project::create_material_asset(&service, &mut self.workspace.state, name, base_color)
+        {
             Ok((path, id)) => (
                 EditorCommandResult::succeeded(
                     format!("Created material asset {path}."),
@@ -401,7 +504,16 @@ impl EditorSession {
         type_name: &str,
         name: &str,
     ) -> (EditorCommandResult, Option<String>) {
-        match project::create_data_asset(&mut self.workspace.state, type_name, name) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Data asset create failed", "assets", error),
+                    None,
+                );
+            }
+        };
+        match project::create_data_asset(&service, &mut self.workspace.state, type_name, name) {
             Ok((path, id)) => (
                 EditorCommandResult::succeeded(
                     format!("Created data asset {path}."),

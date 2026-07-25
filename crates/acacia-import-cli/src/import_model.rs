@@ -11,7 +11,7 @@ use acacia_asset::{
     AssetKey, AssetRegistryError, ImportTarget, ImporterSettingValue, ImporterSettings,
 };
 use acacia_core::AssetId;
-use acacia_import::{project_importer_registry, HostPluginRole, ImporterRegistry};
+use acacia_import::{HostPluginRole, ImportOptions, ProjectImportService};
 
 use crate::error::ImportCliError as CliError;
 
@@ -112,35 +112,53 @@ pub fn cmd_import_model(
 ) -> Result<ImportModelReport, CliError> {
     let staged = stage_external_model(project_dir, source_path)?;
     let target = ImportTarget::default();
-    let registry = project_importer_registry(project_dir, HostPluginRole::Client, &target)?;
-    import_staged_model(project_dir, staged, registry)
+    let import_service = ProjectImportService::open(project_dir, HostPluginRole::Client, &target)?;
+    validate_import_service(project_dir, &import_service)?;
+    import_staged_model(project_dir, staged, &import_service)
 }
 
 #[cfg(feature = "import-worker-fixtures")]
-pub fn cmd_import_model_with_registry(
+pub fn cmd_import_model_with_service(
     project_dir: &Path,
     source_path: &Path,
-    registry: ImporterRegistry,
+    import_service: &ProjectImportService,
 ) -> Result<ImportModelReport, CliError> {
+    validate_import_service(project_dir, import_service)?;
     let staged = stage_external_model(project_dir, source_path)?;
-    import_staged_model(project_dir, staged, registry)
+    import_staged_model(project_dir, staged, import_service)
+}
+
+fn validate_import_service(
+    project_dir: &Path,
+    import_service: &ProjectImportService,
+) -> Result<(), CliError> {
+    let project_root = project_dir.canonicalize()?;
+    if import_service.project_root() != project_root.as_path() {
+        return Err(CliError::Other(format!(
+            "import-model service project root '{}' does not match the required project root '{}'",
+            import_service.project_root().display(),
+            project_root.display()
+        )));
+    }
+    let target = ImportTarget::default();
+    if import_service.target() != &target {
+        return Err(CliError::Other(format!(
+            "import-model service target {:?} does not match the required target {:?}",
+            import_service.target(),
+            target
+        )));
+    }
+    Ok(())
 }
 
 fn import_staged_model(
     project_dir: &Path,
     staged: StagedModel,
-    registry: ImporterRegistry,
+    import_service: &ProjectImportService,
 ) -> Result<ImportModelReport, CliError> {
-    let target = ImportTarget::default();
-    if registry.target() != &target {
-        return Err(CliError::Other(format!(
-            "import-model registry target {:?} does not match the required target {:?}",
-            registry.target(),
-            target
-        )));
-    }
     let asset_dir = project_dir.join("assets");
-    let default_settings = registry
+    let catalog = import_service.catalog_snapshot()?;
+    let default_settings = catalog
         .default_binding_for_source(&staged.staged_path)?
         .settings()
         .clone();
@@ -149,25 +167,26 @@ fn import_staged_model(
         if dependency.kind != StagedDependencyKind::Texture {
             continue;
         }
-        let importer = registry.resolve(&dependency.staged_path).map_err(|error| {
-            CliError::Other(format!(
-                "model texture dependency '{}' has no registered image importer: {error}",
-                dependency.reference
-            ))
-        })?;
-        if importer.metadata().id != "image" {
+        let binding = catalog
+            .default_binding_for_source(&dependency.staged_path)
+            .map_err(|error| {
+                CliError::Other(format!(
+                    "model texture dependency '{}' has no registered image importer: {error}",
+                    dependency.reference
+                ))
+            })?;
+        if binding.importer_id() != "image" {
             return Err(CliError::Other(format!(
                 "model texture dependency '{}' is owned by importer '{}' instead of 'image'",
                 dependency.reference,
-                importer.metadata().id
+                binding.importer_id()
             )));
         }
         texture_references.insert(dependency.reference.clone());
     }
     let staged_model_key = staged_asset_key(&asset_dir, &staged.staged_path)?;
-    let mut pipeline = registry.into_pipeline(project_dir);
-    pipeline.load_state()?;
-    let base_settings = pipeline
+    let mut transaction = import_service.begin()?;
+    let base_settings = transaction
         .registry()
         .lookup_by_key(&staged_model_key)
         .and_then(|entry| entry.importer())
@@ -181,7 +200,8 @@ fn import_staged_model(
             continue;
         }
 
-        let outcome = pipeline.import_file_force(&dependency.staged_path)?;
+        let outcome = transaction
+            .import_file_with_options(&dependency.staged_path, ImportOptions { force: true })?;
         imported_texture_ids.push(outcome.asset_id);
         let staged_key = staged_asset_key(&asset_dir, &dependency.staged_path)?;
         if imported_textures
@@ -196,9 +216,11 @@ fn import_staged_model(
     }
 
     let settings = model_import_settings(&base_settings, &imported_textures)?;
-    pipeline.configure_importer_settings(&staged.staged_path, settings)?;
-    let asset_id = pipeline.import_file_force(&staged.staged_path)?.asset_id;
-    pipeline.save_state()?;
+    transaction.configure_importer_settings(&staged.staged_path, settings)?;
+    let asset_id = transaction
+        .import_file_with_options(&staged.staged_path, ImportOptions { force: true })?
+        .asset_id;
+    transaction.commit()?;
 
     Ok(ImportModelReport {
         source_path: staged.source_path,

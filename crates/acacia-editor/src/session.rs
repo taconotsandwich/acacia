@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use acacia_api_manifest::DescriptorManifest;
+use acacia_import::ProjectImportService;
 
 use crate::{
     project::{self, EditorProjectError},
@@ -313,12 +314,12 @@ impl EditorSession {
         )
     }
 
-    /// The shared handle to the asset-import serialization lock. The editor
-    /// shell hands a clone to its background auto-import worker so the worker's
-    /// off-thread registry cycle serializes against this session's UI-thread
-    /// manual imports through the workspace domain's import gate.
-    pub fn import_lock(&self) -> std::sync::Arc<std::sync::Mutex<()>> {
-        self.workspace.import_gate()
+    /// The one project-scoped import service shared by manual editor actions,
+    /// host routes, and the shell's background import worker.
+    pub fn project_import_service(&self) -> Result<ProjectImportService, EditorProjectError> {
+        self.workspace
+            .import_service()
+            .ok_or(EditorProjectError::NoOpenProject)
     }
 
     fn report_project_error(

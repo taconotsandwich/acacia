@@ -1,6 +1,7 @@
 use crate::state::EditorState;
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_asset::ProjectImportStore;
+use acacia_import::ProjectImportService;
 
 use super::paths::{
     is_ui_document_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
@@ -30,6 +31,7 @@ const DEFAULT_UI_DOCUMENT: &str = "<html>\n  <head>\n    <style>\n      #panel-r
 /// path. The runtime loads UI markup via the UIDocument loader; the editor only
 /// needs the file plus a registry record.
 pub fn create_ui_document_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
 ) -> Result<String, EditorProjectError> {
@@ -46,7 +48,7 @@ pub fn create_ui_document_asset(
         std::fs::create_dir_all(parent)?;
     }
     std::fs::write(&document_path, DEFAULT_UI_DOCUMENT)?;
-    state.set_assets(load_asset_registry(&project_dir)?);
+    state.set_assets(load_asset_registry(service, &project_dir)?);
     state.report_info(format!("Created UI document {stem}."), "assets");
     Ok(relative_path)
 }
@@ -55,6 +57,7 @@ pub fn create_ui_document_asset(
 /// for undo/redo. The element is identified only by `data-acacia-id`; missing ids
 /// or duplicate ids are hard errors rather than compatibility fallbacks.
 pub fn edit_ui_document_element_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
@@ -100,13 +103,13 @@ pub fn edit_ui_document_element_field_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited UI element {element_id}.{field}."), "ui");
 
@@ -132,6 +135,7 @@ pub fn edit_ui_document_element_field_journaled(
 /// the document body; otherwise the parent is resolved by required
 /// `data-acacia-id`.
 pub fn insert_ui_document_element_template_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     parent_element_id: &str,
@@ -179,13 +183,13 @@ pub fn insert_ui_document_element_template_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Inserted UI element {inserted_id}."), "ui");
 
@@ -213,6 +217,7 @@ pub fn insert_ui_document_element_template_journaled(
 /// rewrite for undo/redo. Moving an element into its own subtree is rejected and
 /// leaves the file untouched.
 pub fn move_ui_document_element_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
@@ -221,7 +226,7 @@ pub fn move_ui_document_element_journaled(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let label = format!("Move UI document {asset_id}.{element_id}");
     let report = format!("Moved UI element {element_id}.");
-    rewrite_ui_document_element_journaled(state, asset_id, label, report, |markup| {
+    rewrite_ui_document_element_journaled(service, state, asset_id, label, report, |markup| {
         Ok(crate::ui_document::move_ui_element(
             markup, element_id, target_id, position,
         )?)
@@ -231,13 +236,14 @@ pub fn move_ui_document_element_journaled(
 /// Delete a UIDocument element (and its subtree) and journal the rewrite for
 /// undo/redo.
 pub fn delete_ui_document_element_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let label = format!("Delete UI document {asset_id}.{element_id}");
     let report = format!("Deleted UI element {element_id}.");
-    rewrite_ui_document_element_journaled(state, asset_id, label, report, |markup| {
+    rewrite_ui_document_element_journaled(service, state, asset_id, label, report, |markup| {
         Ok(crate::ui_document::delete_ui_element(markup, element_id)?)
     })
 }
@@ -247,6 +253,7 @@ pub fn delete_ui_document_element_journaled(
 /// undo/redo. Returns the operation and the copied root's new id so the caller
 /// can select the copy.
 pub fn duplicate_ui_document_element_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
@@ -255,7 +262,7 @@ pub fn duplicate_ui_document_element_journaled(
     let report = format!("Duplicated UI element {element_id}.");
     let mut new_root_id = String::new();
     let operation =
-        rewrite_ui_document_element_journaled(state, asset_id, label, report, |markup| {
+        rewrite_ui_document_element_journaled(service, state, asset_id, label, report, |markup| {
             let (after, id) = crate::ui_document::duplicate_ui_element(markup, element_id)?;
             new_root_id = id;
             Ok(after)
@@ -267,6 +274,7 @@ pub fn duplicate_ui_document_element_journaled(
 /// a UIDocument element and journal the rewrite for undo/redo. This never
 /// touches the immutable `data-acacia-id` identity key.
 pub fn rename_ui_document_element_id_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
@@ -274,7 +282,7 @@ pub fn rename_ui_document_element_id_journaled(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let label = format!("Rename UI document {asset_id}.{element_id} id");
     let report = format!("Renamed UI element {element_id} id.");
-    rewrite_ui_document_element_journaled(state, asset_id, label, report, |markup| {
+    rewrite_ui_document_element_journaled(service, state, asset_id, label, report, |markup| {
         Ok(crate::ui_document::rename_ui_element_html_id(
             markup,
             element_id,
@@ -290,6 +298,7 @@ pub fn rename_ui_document_element_id_journaled(
 /// exactly like the other UI-authoring edits. An `edit` that returns unchanged
 /// markup yields an effect-free operation.
 fn rewrite_ui_document_element_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     label: String,
@@ -332,13 +341,13 @@ fn rewrite_ui_document_element_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(report, "ui");
 
@@ -364,6 +373,7 @@ fn rewrite_ui_document_element_journaled(
 /// source migration step for imported HTML; the parser and editor paths remain
 /// strict after the ids have been written.
 pub fn prepare_ui_document_authoring_ids_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
 ) -> Result<(AssetFilesystemOperation, usize), EditorProjectError> {
@@ -408,13 +418,13 @@ pub fn prepare_ui_document_authoring_ids_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Added {inserted_count} UI authoring ids."), "ui");
 

@@ -4,26 +4,32 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::ImportTarget;
 use acacia_import::{
-    project_importer_registry_with_worker, start_import_worker_fixture, HostPluginRole,
-    ImporterRegistry, WorkerPoolConfig,
+    start_project_import_service_fixture, HostPluginRole, ProjectImportService, WorkerPoolConfig,
 };
 use acacia_import_protocol::WorkerInitialization;
 
 const FIXTURE_WORKER_PATH_ENV: &str = "ACACIA_IMPORT_FIXTURE_WORKER_PATH";
 const TEST_ENGINE_IDENTITY: &str = "acacia-test-engine";
 
-pub(crate) fn importer_registry(
+pub(crate) fn import_service(
+    project_root: &Path,
     target: ImportTarget,
     engine_packages: &[&str],
-) -> ImporterRegistry {
-    importer_registry_with_config(target, engine_packages, WorkerPoolConfig::default())
+) -> ProjectImportService {
+    import_service_with_config(
+        project_root,
+        target,
+        engine_packages,
+        WorkerPoolConfig::default(),
+    )
 }
 
-pub(crate) fn importer_registry_with_config(
+pub(crate) fn import_service_with_config(
+    project_root: &Path,
     target: ImportTarget,
     engine_packages: &[&str],
     config: WorkerPoolConfig,
-) -> ImporterRegistry {
+) -> ProjectImportService {
     let executable = fixture_worker_path();
     let engine_packages = std::iter::once("acacia-core")
         .chain(engine_packages.iter().copied())
@@ -34,8 +40,8 @@ pub(crate) fn importer_registry_with_config(
     let initialization =
         WorkerInitialization::new(TEST_ENGINE_IDENTITY, target, engine_packages, Vec::new())
             .expect("valid fixture worker initialization");
-    start_import_worker_fixture(&executable, &initialization, config)
-        .expect("start fixture import worker")
+    start_project_import_service_fixture(project_root, &executable, &initialization, config)
+        .expect("start fixture project import service")
 }
 
 pub(crate) fn fixture_worker_path() -> PathBuf {
@@ -45,11 +51,11 @@ pub(crate) fn fixture_worker_path() -> PathBuf {
     Path::new(&executable).to_path_buf()
 }
 
-pub(crate) fn project_importer_registry(
+pub(crate) fn project_import_service(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
-) -> ImporterRegistry {
-    project_importer_registry_with_worker(project_dir, role, target, &fixture_worker_path())
-        .expect("start project fixture import worker")
+) -> ProjectImportService {
+    ProjectImportService::open_with_worker(project_dir, role, target, &fixture_worker_path())
+        .expect("start project fixture import service")
 }

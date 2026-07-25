@@ -1,4 +1,4 @@
-use acacia_asset::ImportManifest;
+use acacia_asset::{ImportManifest, Sha256Digest};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::failure::project_failure;
@@ -9,7 +9,7 @@ impl ImportPipeline {
     ///
     /// The writer lock remains held until `save_state` commits or the pipeline
     /// is dropped.
-    pub fn load_state(&mut self) -> Result<(), ImportFailure> {
+    pub(crate) fn load_state(&mut self) -> Result<(), ImportFailure> {
         self.ensure_write().map_err(|error| {
             project_failure(
                 &self.project_root,
@@ -22,7 +22,7 @@ impl ImportPipeline {
     }
 
     /// Commit registry, this target manifest, and artifacts as one generation.
-    pub fn save_state(&mut self) -> Result<(), ImportFailure> {
+    pub(crate) fn save_state(&mut self) -> Result<Sha256Digest, ImportFailure> {
         self.load_state()?;
         self.importer_registry
             .validate_registry(&self.registry)
@@ -50,12 +50,27 @@ impl ImportPipeline {
                 error,
             )
         })?;
+        let generation_sha256 = snapshot
+            .generation_sha256()
+            .cloned()
+            .expect("a committed project import store has an exact generation");
         self.registry = snapshot.registry().clone();
         self.manifest = snapshot
             .manifest(&self.target)
             .cloned()
             .unwrap_or_else(|| ImportManifest::new(self.target.clone()));
         self.snapshot = Some(snapshot);
-        Ok(())
+        Ok(generation_sha256)
+    }
+
+    pub(crate) fn abort_state(
+        &mut self,
+        baseline_registry: acacia_asset::AssetRegistry,
+        baseline_manifest: ImportManifest,
+    ) {
+        self.write.take();
+        self.registry = baseline_registry;
+        self.manifest = baseline_manifest;
+        self.snapshot = None;
     }
 }

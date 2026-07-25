@@ -1,6 +1,7 @@
 use crate::data_fields::builtin_engine_data_schema;
 use crate::material_fields::is_material_type;
 use crate::state::EditorState;
+use acacia_import::ProjectImportService;
 
 use super::asset_field_edit::{
     read_data_type_header, set_project_data_field_journaled, set_project_material_field_journaled,
@@ -25,6 +26,7 @@ use super::{
 /// the exact prior state, and the source asset is reimported so a running
 /// viewport observes the change.
 pub fn set_project_asset_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     field_key: &str,
@@ -57,6 +59,7 @@ pub fn set_project_asset_field_journaled(
             #[cfg(feature = "editor-package-acacia-timeline")]
             if is_timeline_type(&type_header) {
                 return set_project_timeline_field_journaled(TimelineFieldEdit {
+                    service,
                     state,
                     project_dir,
                     write,
@@ -76,6 +79,7 @@ pub fn set_project_asset_field_journaled(
                     .or_else(|| builtin_engine_data_schema(&type_header))
                 {
                     return set_project_data_field_journaled(
+                        service,
                         state,
                         project_dir,
                         write,
@@ -99,6 +103,7 @@ pub fn set_project_asset_field_journaled(
     }
 
     set_project_material_field_journaled(
+        service,
         state,
         project_dir,
         write,

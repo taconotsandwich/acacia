@@ -1,5 +1,6 @@
 use crate::state::EditorState;
 use acacia_asset::ProjectImportStore;
+use acacia_import::ProjectImportService;
 
 use super::paths::{
     is_css_stylesheet_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
@@ -14,6 +15,7 @@ use super::{
 /// Edit one selector or declaration value in a standalone CSS asset and journal
 /// the stylesheet rewrite for undo/redo.
 pub fn edit_css_stylesheet_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     field: &str,
@@ -57,13 +59,13 @@ pub fn edit_css_stylesheet_field_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(
         format!("Edited CSS stylesheet {asset_id}.{field}."),

@@ -3,14 +3,14 @@ fn set_asset_field_rejects_non_material_asset() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
         "node_asset",
     )
     .unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -20,8 +20,14 @@ fn set_asset_field_rejects_non_material_asset() {
         .id
         .clone();
 
-    let err = set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "1, 1, 1, 1")
-        .unwrap_err();
+    let err = set_project_asset_field_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        "base_color",
+        "1, 1, 1, 1",
+    )
+    .unwrap_err();
     assert!(matches!(err, EditorProjectError::NotEditableMaterial(_)));
 }
 
@@ -89,17 +95,23 @@ fn project_with_data_asset(
     manifest: Option<&str>,
     rel: &str,
     contents: &str,
-) -> (tempfile::TempDir, EditorState, String, PathBuf) {
+) -> (
+    tempfile::TempDir,
+    EditorState,
+    acacia_import::ProjectImportService,
+    String,
+    PathBuf,
+) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     write_data_manifest(&project_dir, manifest);
 
     let abs = project_dir.join(rel);
     std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
     std::fs::write(&abs, contents).unwrap();
-    register_project_asset(&mut state, rel).unwrap();
+    register_project_asset(&service, &mut state, rel).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -108,7 +120,7 @@ fn project_with_data_asset(
         .unwrap()
         .id
         .clone();
-    (temp, state, asset_id, abs)
+    (temp, state, service, asset_id, abs)
 }
 
 fn inspector_rows_for(state: &EditorState, asset_id: &str) -> Vec<InspectorField> {
@@ -141,7 +153,7 @@ fn data_kind_label_collapses_self_typed_registry_kind() {
 
 #[test]
 fn data_asset_entry_surfaces_data_type_name_and_kind_label() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
@@ -162,7 +174,7 @@ fn data_asset_entry_surfaces_data_type_name_and_kind_label() {
 
 #[test]
 fn non_data_asset_entry_has_no_data_type_and_plain_kind_label() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         // A `.acacia` node file is not a data asset: no data type, plain kind.
         "assets/worlds/level.acacia",
@@ -180,7 +192,7 @@ fn non_data_asset_entry_has_no_data_type_and_plain_kind_label() {
 
 #[test]
 fn data_asset_exposes_editable_typed_section() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
@@ -208,7 +220,7 @@ fn data_asset_exposes_editable_typed_section() {
 
 #[test]
 fn data_asset_missing_field_renders_empty_default() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/bare.acaciadata",
         // Only `kind` is set; `level`/`power` are absent from the file.
@@ -223,7 +235,7 @@ fn data_asset_missing_field_renders_empty_default() {
 
 #[test]
 fn data_asset_array_field_is_read_only() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/intro.acaciadata",
         "type = \"DialogData\"\n\nkind = \"intro\"\nlines = [\"hi\", \"bye\"]\n",
@@ -237,7 +249,7 @@ fn data_asset_array_field_is_read_only() {
 
 #[test]
 fn data_asset_without_manifest_shows_build_hint() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\n",
@@ -252,7 +264,7 @@ fn data_asset_without_manifest_shows_build_hint() {
 
 #[test]
 fn data_asset_unknown_type_shows_unknown_hint() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/mystery.acaciadata",
         "type = \"ArmorStatsData\"\n\nkind = \"plate\"\n",
@@ -268,7 +280,7 @@ fn data_asset_engine_type_shows_engine_hint_not_build_prompt() {
     // into the project's script manifest, so the "Build Scripts" advice would
     // never clear. It must show the engine-type hint instead, even when scripts
     // HAVE been built (a non-empty manifest that simply does not list it).
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/input.acaciadata",
         "type = \"Acacia.Engine.InputSettings\"\n",
@@ -288,7 +300,7 @@ fn data_asset_engine_type_shows_engine_hint_not_build_prompt() {
 fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
     // The engine-type hint wins regardless of whether scripts were ever built:
     // a build can never resolve an engine type, so it must not be advertised.
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/data/physics.acaciadata",
         "type = \"Acacia.Engine.Physics2DSettings\"\n",
@@ -301,7 +313,7 @@ fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
 
 #[test]
 fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/rendering/default_renderer.acaciadata",
         "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 2\nrender_scale = 1.0\nsample_count = 1\nfeature_assets = []\n",
@@ -328,7 +340,7 @@ fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
 
 #[test]
 fn renderer_feature_asset_uses_builtin_engine_schema_without_script_manifest() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/rendering/features/bloom.acaciadata",
         "type = \"AcaciaBloomFeature\"\norder = 7\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
@@ -351,27 +363,28 @@ fn renderer_feature_asset_uses_builtin_engine_schema_without_script_manifest() {
 
 #[test]
 fn renderer_feature_builtin_schema_field_is_editable() {
-    let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
         None,
         "assets/rendering/features/bloom.acaciadata",
         "type = \"AcaciaBloomFeature\"\norder = 7\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
     );
 
-    set_project_asset_field_journaled(&mut state, &asset_id, "threshold", "1.5").unwrap();
+    set_project_asset_field_journaled(&service, &mut state, &asset_id, "threshold", "1.5").unwrap();
     let text = std::fs::read_to_string(source_file).unwrap();
     assert!(text.contains("threshold = 1.5"));
 }
 
 #[test]
 fn set_data_field_rewrites_file_and_journals_undo_bytes() {
-    let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
     );
     let before = std::fs::read_to_string(&source_file).unwrap();
 
-    let op = set_project_asset_field_journaled(&mut state, &asset_id, "level", "9").unwrap();
+    let op =
+        set_project_asset_field_journaled(&service, &mut state, &asset_id, "level", "9").unwrap();
     assert!(op.has_effect());
 
     let after = std::fs::read_to_string(&source_file).unwrap();
@@ -392,7 +405,7 @@ fn set_data_field_rewrites_file_and_journals_undo_bytes() {
 
 #[test]
 fn set_data_field_can_set_absent_key() {
-    let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\n",
@@ -401,7 +414,7 @@ fn set_data_field_can_set_absent_key() {
         .unwrap()
         .contains("power"));
 
-    set_project_asset_field_journaled(&mut state, &asset_id, "power", "5").unwrap();
+    set_project_asset_field_journaled(&service, &mut state, &asset_id, "power", "5").unwrap();
     assert!(std::fs::read_to_string(&source_file)
         .unwrap()
         .contains("power = 5"));
@@ -409,13 +422,14 @@ fn set_data_field_can_set_absent_key() {
 
 #[test]
 fn set_data_field_rejects_unparseable_value() {
-    let (_temp, mut state, asset_id, _file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nlevel = 1\n",
     );
-    let err = set_project_asset_field_journaled(&mut state, &asset_id, "level", "not-an-int")
-        .unwrap_err();
+    let err =
+        set_project_asset_field_journaled(&service, &mut state, &asset_id, "level", "not-an-int")
+            .unwrap_err();
     assert!(matches!(
         err,
         EditorProjectError::InvalidDataFieldValue { .. }
@@ -424,24 +438,25 @@ fn set_data_field_rejects_unparseable_value() {
 
 #[test]
 fn set_data_field_rejects_unknown_field() {
-    let (_temp, mut state, asset_id, _file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nlevel = 1\n",
     );
-    let err = set_project_asset_field_journaled(&mut state, &asset_id, "bogus", "1").unwrap_err();
+    let err = set_project_asset_field_journaled(&service, &mut state, &asset_id, "bogus", "1")
+        .unwrap_err();
     assert!(matches!(err, EditorProjectError::UnknownDataField { .. }));
 }
 
 #[test]
 fn set_data_field_rejects_array_field() {
-    let (_temp, mut state, asset_id, _file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/intro.acaciadata",
         "type = \"DialogData\"\n\nlines = [\"hi\"]\n",
     );
-    let err =
-        set_project_asset_field_journaled(&mut state, &asset_id, "lines", "a, b").unwrap_err();
+    let err = set_project_asset_field_journaled(&service, &mut state, &asset_id, "lines", "a, b")
+        .unwrap_err();
     assert!(matches!(
         err,
         EditorProjectError::InvalidDataFieldValue { .. }
@@ -450,13 +465,14 @@ fn set_data_field_rejects_array_field() {
 
 #[test]
 fn set_data_asset_ref_field_stores_uuid() {
-    let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\n",
     );
     // A picked reference stores the asset's UUID string verbatim.
     set_project_asset_field_journaled(
+        &service,
         &mut state,
         &asset_id,
         "icon",
@@ -470,14 +486,14 @@ fn set_data_asset_ref_field_stores_uuid() {
 
 #[test]
 fn clearing_data_asset_ref_field_removes_key() {
-    let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nicon = \"11111111-2222-3333-4444-555555555555\"\n",
     );
     // An empty committed value unsets the reference: the key is removed from
     // the document rather than persisting as an empty string.
-    set_project_asset_field_journaled(&mut state, &asset_id, "icon", "").unwrap();
+    set_project_asset_field_journaled(&service, &mut state, &asset_id, "icon", "").unwrap();
     let after = std::fs::read_to_string(&source_file).unwrap();
     assert!(
         !after.contains("icon"),
@@ -487,7 +503,7 @@ fn clearing_data_asset_ref_field_removes_key() {
 
 #[test]
 fn data_asset_ref_inspector_row_is_asset_kind_with_asset_type() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nicon = \"11111111-2222-3333-4444-555555555555\"\n",
@@ -506,7 +522,7 @@ fn data_asset_ref_inspector_row_is_asset_kind_with_asset_type() {
 
 #[test]
 fn absent_data_asset_ref_field_displays_empty_without_error() {
-    let (_temp, state, asset_id, _file) = project_with_data_asset(
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
         // No `icon` key in the file: the row must still render, with an empty
         // value (an unset reference), not an error.
@@ -525,12 +541,13 @@ fn absent_data_asset_ref_field_displays_empty_without_error() {
 
 #[test]
 fn data_asset_with_unbuilt_schema_is_not_editable() {
-    let (_temp, mut state, asset_id, _file) = project_with_data_asset(
+    let (_temp, mut state, service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/data/sword.acaciadata",
         "type = \"WeaponStatsData\"\n\nlevel = 1\n",
     );
-    let err = set_project_asset_field_journaled(&mut state, &asset_id, "level", "2").unwrap_err();
+    let err = set_project_asset_field_journaled(&service, &mut state, &asset_id, "level", "2")
+        .unwrap_err();
     assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
 }
 
@@ -553,10 +570,10 @@ fn material_header_wins_over_data_dispatch() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     write_data_manifest(&project_dir, Some(manifest));
     let (relative_path, asset_id) =
-        create_material_asset(&mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
+        create_material_asset(&service, &mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
     let source_file = project_dir.join(&relative_path);
     let asset_id = asset_id.to_string();
 
@@ -567,45 +584,9 @@ fn material_header_wins_over_data_dispatch() {
 
     // Edit: routes through the material path (Color parsing), not data
     // (which would reject "1, 0, 0, 1" as a string-keyed write).
-    set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "1, 0, 0, 1").unwrap();
+    set_project_asset_field_journaled(&service, &mut state, &asset_id, "base_color", "1, 0, 0, 1")
+        .unwrap();
     assert!(std::fs::read_to_string(&source_file)
         .unwrap()
         .contains("base_color = [1.0, 0.0, 0.0, 1.0]"));
 }
-
-// ---- New Data Asset creation ----
-
-/// A manifest exercising every default-bearing field kind the creation flow can
-/// emit: scalars (string/int/float/bool), a fixed-arity vector, an enum, and an
-/// array. The short name `LootData` is what the created file's header carries.
-const CREATE_MANIFEST_FIXTURE: &str = r#"{
-    "schemaVersion": 1,
-    "types": [{
-        "fullName": "Game.Scripts.LootData",
-        "name": "LootData",
-        "typeId": 99,
-        "fields": [
-            { "name": "label", "tomlKey": "label", "type": { "kind": "string" } },
-            { "name": "value", "tomlKey": "value", "type": { "kind": "i32" } },
-            { "name": "weight", "tomlKey": "weight", "type": { "kind": "f32" } },
-            { "name": "unique", "tomlKey": "unique", "type": { "kind": "bool" } },
-            { "name": "offset", "tomlKey": "offset", "type": { "kind": "vec3" } },
-            { "name": "rarity", "tomlKey": "rarity", "type": { "kind": "enum", "variants": ["Common", "Rare", "Epic"] } },
-            { "name": "tags", "tomlKey": "tags", "type": { "kind": "array", "element": { "kind": "string" } } }
-        ]
-    }]
-}"#;
-
-/// Create a project and write a data manifest fixture (or skip it for a
-/// never-built project), returning the project dir and state ready for a create.
-fn project_for_create(manifest: Option<&str>) -> (tempfile::TempDir, EditorState) {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    write_data_manifest(&project_dir, manifest);
-    // Refresh so the cached type-name list (used by the snapshot) is populated.
-    refresh_project_assets(&mut state).unwrap();
-    (temp, state)
-}
-

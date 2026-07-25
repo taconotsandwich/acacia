@@ -1,5 +1,6 @@
 use crate::state::EditorState;
 use acacia_asset::ProjectImportStore;
+use acacia_import::ProjectImportService;
 
 use super::asset_field_edit::read_data_type_header;
 use super::paths::{
@@ -24,6 +25,7 @@ pub(crate) use view::selected_animation_view;
 /// as an animation-clip context rather than a timeline asset.
 #[cfg(feature = "editor-package-acacia-animation")]
 pub fn create_animation_clip_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     duration: f32,
@@ -51,7 +53,7 @@ pub fn create_animation_clip_asset(
         sample_rate.max(1.0)
     );
     std::fs::write(&clip_path, source)?;
-    state.set_assets(load_asset_registry(&project_dir)?);
+    state.set_assets(load_asset_registry(service, &project_dir)?);
     state.report_info(format!("Created animation clip {stem}."), "assets");
     Ok(relative_path)
 }
@@ -85,6 +87,7 @@ fn animation_clip2d_frames_mut(
 }
 
 fn edit_animation_clip_document_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     expected_type: &str,
@@ -145,21 +148,20 @@ fn edit_animation_clip_document_journaled(
     drop(write);
     if validate_reimport {
         if let Err(err) =
-            import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true))
+            import_project_file(service, &source_file, ProjectImportOptions::new(true))
         {
             write_project_file_atomically(&source_file, &before_bytes)?;
-            let _ =
-                import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+            let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
             return Err(err.into());
         }
     } else {
-        let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+        let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     }
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("{label}."), "animation");
 
@@ -181,6 +183,7 @@ fn edit_animation_clip_document_journaled(
 }
 
 pub(crate) fn animation_clip2d_set_sample_rate(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     sample_rate: &str,
@@ -188,6 +191,7 @@ pub(crate) fn animation_clip2d_set_sample_rate(
     let sample_rate = animation_positive_value(sample_rate, "sample rate")?;
     let frame_duration = 1.0 / sample_rate;
     edit_animation_clip_document_journaled(
+        service,
         state,
         asset_id,
         ANIMATION_CLIP_2D_DATA_TYPE,
@@ -203,12 +207,14 @@ pub(crate) fn animation_clip2d_set_sample_rate(
 }
 
 pub(crate) fn animation_clip3d_set_sample_rate(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     sample_rate: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let sample_rate = animation_positive_value(sample_rate, "sample rate")?;
     edit_animation_clip_document_journaled(
+        service,
         state,
         asset_id,
         ANIMATION_CLIP_3D_DATA_TYPE,
@@ -222,6 +228,7 @@ pub(crate) fn animation_clip3d_set_sample_rate(
 }
 
 pub(crate) fn animation_clip2d_set_key_duration(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     key_index: usize,
@@ -229,6 +236,7 @@ pub(crate) fn animation_clip2d_set_key_duration(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let duration = animation_positive_value(duration, "key duration")?;
     edit_animation_clip_document_journaled(
+        service,
         state,
         asset_id,
         ANIMATION_CLIP_2D_DATA_TYPE,

@@ -1,23 +1,16 @@
-/// Test 2: After importing a file and then deleting it, stale_assets() returns an error
-/// because it cannot hash the now-missing source file. This verifies that stale detection
-/// correctly surfaces I/O failures for deleted assets.
 #[test]
-fn handle_invalidation_on_delete_causes_stale_error() {
+fn stale_query_leaves_missing_sources_to_lifecycle_classification() {
     let asset_dir = make_temp_dir("invalidate");
 
     let source = asset_dir.join("transient.txt");
     fs::write(&source, b"content to delete").expect("write transient.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir);
-    pipeline.import_all().expect("import");
+    let service = test_service(&asset_dir);
+    service.import_all().expect("import");
 
     fs::remove_file(&source).expect("delete source");
 
-    let stale_result = pipeline.stale_assets();
-    assert!(
-        stale_result.is_err(),
-        "stale_assets must return Err when a registered source file is missing"
-    );
+    assert!(service.stale_assets().expect("query stale assets").is_empty());
 
     fs::remove_dir_all(&asset_dir).ok();
 }
@@ -25,20 +18,20 @@ fn handle_invalidation_on_delete_causes_stale_error() {
 /// Test 3: Import a file, verify its artifact exists and its content hash
 /// recorded in the manifest matches what hash_bytes produces for the source content.
 #[test]
-fn import_pipeline_verifies_artifact() {
+fn project_service_verifies_imported_artifact() {
     let asset_dir = make_temp_dir("verify-artifact");
 
     let content = b"artifact verification payload";
     fs::write(asset_dir.join("payload.txt"), content).expect("write payload.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir);
-    let imported = pipeline.import_all().expect("import_all");
+    let service = test_service(&asset_dir);
+    let imported = service.import_all().expect("import_all");
     assert_eq!(imported.len(), 1, "one file should be imported");
 
     let id = imported[0].asset_id;
-    let entry = import_record(&pipeline, "assets/payload.txt");
-    let output = primary_output(entry, id);
-    let artifact = resolved_output_path(&pipeline, id);
+    let entry = import_record(&service, "assets/payload.txt");
+    let output = primary_output(&entry, id);
+    let artifact = resolved_output_path(&service, id);
     assert!(artifact.exists(), "artifact must exist after import");
 
     let artifact_content = fs::read(&artifact).expect("read artifact");
@@ -65,17 +58,16 @@ fn rename_source_tracking_distinct_ids_per_path() {
     fs::write(asset_dir.join("a.txt"), content).expect("write a.txt");
     fs::write(asset_dir.join("b.txt"), content).expect("write b.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir);
-    pipeline.import_all().expect("import_all");
+    let service = test_service(&asset_dir);
+    service.import_all().expect("import_all");
 
-    let id_a = pipeline
-        .registry()
+    let registry = registry_snapshot(&service);
+    let id_a = registry
         .lookup_by_path("assets/a.txt")
         .expect("registry entry for a.txt")
         .id();
 
-    let id_b = pipeline
-        .registry()
+    let id_b = registry
         .lookup_by_path("assets/b.txt")
         .expect("registry entry for b.txt")
         .id();
@@ -85,27 +77,25 @@ fn rename_source_tracking_distinct_ids_per_path() {
         "two distinct paths must produce distinct AssetIds even with identical content"
     );
     assert_eq!(
-        primary_output(import_record(&pipeline, "assets/a.txt"), id_a).object_sha256,
-        primary_output(import_record(&pipeline, "assets/b.txt"), id_b).object_sha256,
+        primary_output(&import_record(&service, "assets/a.txt"), id_a).object_sha256,
+        primary_output(&import_record(&service, "assets/b.txt"), id_b).object_sha256,
         "identical imported bytes must share one object digest"
     );
     assert_eq!(
-        resolved_output_path(&pipeline, id_a),
-        resolved_output_path(&pipeline, id_b),
+        resolved_output_path(&service, id_a),
+        resolved_output_path(&service, id_b),
         "identical imported bytes must resolve to the same immutable object"
     );
 
     assert_eq!(
-        pipeline
-            .registry()
+        registry
             .lookup(id_a)
             .expect("lookup id_a")
             .path(),
         "assets/a.txt"
     );
     assert_eq!(
-        pipeline
-            .registry()
+        registry
             .lookup(id_b)
             .expect("lookup id_b")
             .path(),
@@ -126,18 +116,19 @@ fn import_manifest_snapshot() {
     fs::write(asset_dir.join("texture.json"), b"{\"w\":256,\"h\":256}")
         .expect("write texture.json");
 
-    let mut pipeline = test_pipeline(&asset_dir);
-    pipeline.import_all().expect("import_all");
+    let service = test_service(&asset_dir);
+    service.import_all().expect("import_all");
 
-    let manifest_toml = pipeline.manifest().to_toml().expect("manifest to_toml");
+    let manifest_toml = manifest_snapshot(&service)
+        .to_toml()
+        .expect("manifest to_toml");
 
-    let id_mesh = pipeline
-        .registry()
+    let registry = registry_snapshot(&service);
+    let id_mesh = registry
         .lookup_by_path("assets/mesh.txt")
         .expect("mesh registry entry")
         .id();
-    let id_texture = pipeline
-        .registry()
+    let id_texture = registry
         .lookup_by_path("assets/texture.json")
         .expect("texture registry entry")
         .id();
@@ -180,8 +171,8 @@ fn corrupt_file_import_error() {
     let corrupt_path = asset_dir.join("corrupt.glb");
     fs::write(&corrupt_path, &garbage).expect("write corrupt.glb");
 
-    let mut pipeline = test_pipeline(&asset_dir);
-    let result = pipeline.import_file(&corrupt_path);
+    let service = test_service(&asset_dir);
+    let result = service.import_file(&corrupt_path);
     assert!(
         result.is_err(),
         "import of a file with unsupported extension must return Err"
@@ -205,14 +196,14 @@ fn large_file_import_succeeds() {
     let large_content: Vec<u8> = (0u8..=255).cycle().take(1024 * 1024).collect();
     fs::write(asset_dir.join("large.txt"), &large_content).expect("write large.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir);
-    let imported = pipeline.import_all().expect("import large file");
+    let service = test_service(&asset_dir);
+    let imported = service.import_all().expect("import large file");
     assert_eq!(imported.len(), 1, "one file must be imported");
 
     let id = imported[0].asset_id;
-    let entry = import_record(&pipeline, "assets/large.txt");
-    let output = primary_output(entry, id);
-    let artifact = resolved_output_path(&pipeline, id);
+    let entry = import_record(&service, "assets/large.txt");
+    let output = primary_output(&entry, id);
+    let artifact = resolved_output_path(&service, id);
     assert!(artifact.exists(), "artifact for large asset must exist");
 
     let imported = fs::read(&artifact).expect("read large artifact");
@@ -227,20 +218,17 @@ fn large_file_import_succeeds() {
     fs::remove_dir_all(&asset_dir).ok();
 }
 
-/// Test 8: After importing a file and deleting the source, stale_assets() must return
-/// Err rather than silently ignoring the missing file. This confirms I/O errors are
-/// propagated from stale detection.
 #[test]
-fn delete_source_stale_detection() {
+fn delete_source_is_not_reported_as_stale() {
     let asset_dir = make_temp_dir("stale-detect");
 
     let source = asset_dir.join("item.txt");
     fs::write(&source, b"some content").expect("write item.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir);
-    pipeline.import_all().expect("import");
+    let service = test_service(&asset_dir);
+    service.import_all().expect("import");
 
-    let stale_before = pipeline.stale_assets().expect("stale before delete");
+    let stale_before = service.stale_assets().expect("stale before delete");
     assert!(
         stale_before.is_empty(),
         "nothing should be stale right after import"
@@ -248,11 +236,7 @@ fn delete_source_stale_detection() {
 
     fs::remove_file(&source).expect("delete source");
 
-    let stale_result = pipeline.stale_assets();
-    assert!(
-        stale_result.is_err(),
-        "stale_assets must return Err when a registered asset file is missing on disk"
-    );
+    assert!(service.stale_assets().expect("stale after delete").is_empty());
 
     fs::remove_dir_all(&asset_dir).ok();
 }
@@ -267,28 +251,27 @@ fn delete_source_manifest_cleanup() {
     fs::write(asset_dir.join("keep.txt"), b"keep this").expect("write keep.txt");
     fs::write(asset_dir.join("delete_me.txt"), b"delete this").expect("write delete_me.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir);
-    pipeline.import_all().expect("initial import");
+    let service = test_service(&asset_dir);
+    service.import_all().expect("initial import");
 
-    let id_deleted = pipeline
-        .registry()
+    let id_deleted = registry_snapshot(&service)
         .lookup_by_path("assets/delete_me.txt")
         .expect("registry entry for delete_me.txt")
         .id();
-    let deleted_output =
-        primary_output(import_record(&pipeline, "assets/delete_me.txt"), id_deleted);
+    let deleted_record = import_record(&service, "assets/delete_me.txt");
+    let deleted_output = primary_output(&deleted_record, id_deleted);
     assert_eq!(deleted_output.asset_id, id_deleted);
-    assert!(resolved_output_path(&pipeline, id_deleted).is_file());
+    assert!(resolved_output_path(&service, id_deleted).is_file());
     let deleted_key = AssetKey::project("assets/delete_me.txt").unwrap();
     assert!(
-        pipeline.manifest().get(&deleted_key).is_some(),
+        manifest_snapshot(&service).get(&deleted_key).is_some(),
         "manifest must have an entry for the file before deletion"
     );
 
     fs::remove_file(asset_dir.join("delete_me.txt")).expect("delete source");
 
     assert!(
-        pipeline.manifest().get(&deleted_key).is_some(),
+        manifest_snapshot(&service).get(&deleted_key).is_some(),
         "manifest must still contain the entry for the deleted file (no automatic cleanup)"
     );
 

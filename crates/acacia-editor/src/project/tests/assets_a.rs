@@ -46,48 +46,19 @@ fn player_build_args_maps_options_to_cli_flags() {
 }
 
 fn import_action_for_source(
-    project_dir: &Path,
+    service: &acacia_import::ProjectImportService,
     source_file: &Path,
     asset_id: AssetId,
 ) -> acacia_asset::ImportActionIdentity {
     let target = ImportTarget::default();
-    let importers = asset_lifecycle::importer_registry_for_project(project_dir).unwrap();
-    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
-    let canonical_source_file = source_file.canonicalize().unwrap();
-    let canonical_asset_root = project_dir.join("assets").canonicalize().unwrap();
-    let relative = source_file
-        .strip_prefix(project_dir)
-        .unwrap()
-        .to_string_lossy()
-        .replace('\\', "/");
-    let source_key = acacia_asset::AssetKey::project(relative).unwrap();
-    let entry = store
-        .registry()
-        .lookup_by_key(&source_key)
-        .expect("registered import source");
-    assert_eq!(entry.id(), asset_id);
-    let binding = entry.importer().expect("source importer binding");
-    let asset_ids_by_key = store
-        .registry()
-        .all_entries()
-        .iter()
-        .map(|entry| (entry.key().clone(), entry.id()))
-        .collect();
-    let request = acacia_asset::ImportAnalyzeRequest::new(
-        asset_id,
-        source_key,
-        canonical_source_file.to_string_lossy(),
-        canonical_asset_root.to_string_lossy(),
-        binding.settings().clone(),
-        target.clone(),
-        asset_ids_by_key,
-    )
-    .unwrap();
-    let empty_manifest = acacia_asset::ImportManifest::new(target.clone());
-    let manifest = store.manifest(&target).unwrap_or(&empty_manifest);
-    importers
-        .materialize_action(binding.importer_id(), &request, manifest)
-        .unwrap()
+    let outcome = service.import_file(source_file).unwrap();
+    assert_eq!(outcome.asset_id, asset_id);
+    let store = acacia_asset::ProjectImportStore::open(service.project_root()).unwrap();
+    store
+        .manifest(&target)
+        .and_then(|manifest| manifest.record_for_output(asset_id))
+        .map(|record| record.action.clone())
+        .expect("imported source action")
 }
 
 #[cfg(feature = "editor-package-acacia-video")]
@@ -136,7 +107,7 @@ fn open_accepts_manifest_path() {
     .unwrap();
     let mut state = EditorState::default();
 
-    let info = open_project_into_state(&mut state, project_dir.join("acacia.toml")).unwrap();
+    let (info, _) = open_project_into_state(&mut state, project_dir.join("acacia.toml")).unwrap();
 
     assert_eq!(state.snapshot().project_name, "sample-project");
     assert_eq!(info.project_dir, project_dir);

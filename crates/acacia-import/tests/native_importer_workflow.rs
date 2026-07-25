@@ -2,13 +2,13 @@
 
 use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation};
 use acacia_import::{
-    ArtifactChangeKind, HostPluginRole, ImportFailureKind, ImportFailurePhase, ImporterRegistry,
+    ArtifactChangeKind, HostPluginRole, ImportFailureKind, ImportFailurePhase, ProjectImportService,
 };
 
 mod support;
 
 #[test]
-fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
+fn project_native_importer_runs_through_the_project_service() {
     let project = tempfile::tempdir().unwrap();
     let project_root = project.path().canonicalize().unwrap();
     let asset_dir = project_root.join("assets");
@@ -22,12 +22,10 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
     write_project_manifest(&project_root);
     let target = ImportTarget::default();
 
-    let registry =
-        support::project_importer_registry(&project_root, HostPluginRole::Client, &target);
-    assert_native_workflow_is_the_extension_owner(&registry, &source);
+    let service = support::project_import_service(&project_root, HostPluginRole::Client, &target);
+    assert_native_workflow_is_the_extension_owner(&service, &source);
 
-    let mut pipeline = registry.into_pipeline(&project_root);
-    let first = pipeline.import_file(&source).unwrap();
+    let first = service.import_file(&source).unwrap();
     assert!(first.executed);
     assert_eq!(first.importer_id, "test.native-workflow");
     assert_eq!(first.artifacts.len(), 1);
@@ -38,7 +36,13 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
     );
 
     let source_key = AssetKey::project("sample.nwf").unwrap();
-    let record = pipeline.manifest().get(&source_key).unwrap();
+    let record = service
+        .begin()
+        .unwrap()
+        .manifest()
+        .get(&source_key)
+        .cloned()
+        .unwrap();
     assert_eq!(
         record.action.importer().importer_id(),
         "test.native-workflow"
@@ -73,7 +77,7 @@ fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
         .iter()
         .all(|input| input.content_sha256().is_some()));
 
-    let second = pipeline.import_file(&source).unwrap();
+    let second = service.import_file(&source).unwrap();
     assert!(second.is_skipped());
     assert_eq!(second.importer_id, "test.native-workflow");
     assert_eq!(second.artifacts.len(), 1);
@@ -95,18 +99,18 @@ fn native_importer_abort_terminates_the_worker_without_a_retry() {
     write_project_manifest(&project_root);
 
     let target = ImportTarget::default();
-    let registry =
-        support::project_importer_registry(&project_root, HostPluginRole::Client, &target);
-    let mut pipeline = registry.into_pipeline(&project_root);
-    let failure = pipeline.import_file(&source).unwrap_err();
+    let service = support::project_import_service(&project_root, HostPluginRole::Client, &target);
+    let failure = service.import_file(&source).unwrap_err();
     assert_eq!(failure.phase(), ImportFailurePhase::Execution);
     assert_eq!(failure.kind(), ImportFailureKind::ImporterUnavailable);
-    assert!(pipeline
+    assert!(service
+        .begin()
+        .unwrap()
         .manifest()
         .get(&AssetKey::project("abort.nwf").unwrap())
         .is_none());
 
-    let replacement = pipeline.import_file(&healthy).unwrap();
+    let replacement = service.import_file(&healthy).unwrap();
     assert!(replacement.executed);
     assert_eq!(
         std::fs::read(&replacement.artifacts[0].output_path).unwrap(),
@@ -130,9 +134,10 @@ fn write_project_manifest(project_root: &std::path::Path) {
 }
 
 fn assert_native_workflow_is_the_extension_owner(
-    registry: &ImporterRegistry,
+    service: &ProjectImportService,
     source: &std::path::Path,
 ) {
-    let importer = registry.resolve(source).unwrap();
-    assert_eq!(importer.metadata().id, "test.native-workflow");
+    let catalog = service.catalog_snapshot().unwrap();
+    let binding = catalog.default_binding_for_source(source).unwrap();
+    assert_eq!(binding.importer_id(), "test.native-workflow");
 }

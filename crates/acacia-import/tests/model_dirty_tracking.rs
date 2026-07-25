@@ -3,7 +3,7 @@
 //! A model import reads more than its source file: the `.mtl` an `.obj` names,
 //! its texture images, and glTF buffers. Each must be declared in the action
 //! identity so editing it re-imports. These tests drive the real
-//! [`ImportPipeline`] over an on-disk OBJ + MTL and assert the pipeline's own
+//! [`ProjectImportService`] over an on-disk OBJ + MTL and assert the service's
 //! staleness detection fires on external dependency edits, and that the
 //! importer logic version participates in the action.
 
@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use acacia_core::AssetId;
 #[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
 use acacia_import::ImportOptions;
-use acacia_import::ImportPipeline;
+use acacia_import::ProjectImportService;
 
 mod support;
 
@@ -30,12 +30,15 @@ fn make_temp_project(label: &str) -> PathBuf {
     project_root.canonicalize().expect("canonical temp project")
 }
 
-fn pipeline_with_packages(
-    project_root: impl Into<PathBuf>,
+fn service_with_packages(
+    project_root: &std::path::Path,
     engine_packages: &[&str],
-) -> ImportPipeline {
-    support::importer_registry(acacia_asset::ImportTarget::default(), engine_packages)
-        .into_pipeline(project_root)
+) -> ProjectImportService {
+    support::import_service(
+        project_root,
+        acacia_asset::ImportTarget::default(),
+        engine_packages,
+    )
 }
 
 // A minimal single-triangle OBJ that names its material library, plus a
@@ -45,7 +48,7 @@ const CUBE_OBJ: &str = "mtllib tri.mtl\no Tri\nusemtl Mat\nv 0 0 0\nv 1 0 0\nv 0
 #[cfg(feature = "acacia-import-obj")]
 const CUBE_MTL: &str = "newmtl Mat\nKd 0.8 0.1 0.1\n";
 
-/// Editing the `.mtl` an OBJ reads invalidates the stored import: the pipeline
+/// Editing the `.mtl` an OBJ reads invalidates the stored import: the service
 /// reports the asset stale and a re-import produces a different action.
 #[test]
 #[cfg(feature = "acacia-import-obj")]
@@ -57,24 +60,26 @@ fn obj_mtl_edits_trigger_reimport() {
     fs::write(&obj, CUBE_OBJ).expect("write obj");
     fs::write(&mtl, CUBE_MTL).expect("write mtl");
 
-    let mut pipeline = pipeline_with_packages(&project_root, &["acacia-import-obj"]);
+    let service = service_with_packages(&project_root, &["acacia-import-obj"]);
 
-    pipeline.import_all().expect("first import");
-    let id = pipeline
+    service.import_all().expect("first import");
+    let transaction = service.begin().expect("inspect first import");
+    let id = transaction
         .registry()
         .lookup_by_path("assets/tri.obj")
         .expect("registry entry for tri.obj")
         .id();
     let source_key = acacia_asset::AssetKey::project("tri.obj").unwrap();
-    let action_initial = pipeline
+    let action_initial = transaction
         .manifest()
         .get(&source_key)
         .expect("manifest entry after first import")
         .action
         .clone();
+    drop(transaction);
 
     assert!(
-        pipeline.stale_assets().expect("stale check").is_empty(),
+        service.stale_assets().expect("stale check").is_empty(),
         "nothing should be stale immediately after a fresh import"
     );
 
@@ -82,14 +87,16 @@ fn obj_mtl_edits_trigger_reimport() {
     // its import must be considered stale even though the `.obj` is untouched.
     fs::write(&mtl, "newmtl Mat\nKd 0.1 0.2 0.9\n").expect("edit mtl");
     assert!(
-        pipeline
+        service
             .stale_assets()
             .expect("stale after mtl edit")
             .contains(&id),
         "editing the .mtl must mark the model stale"
     );
-    pipeline.import_all().expect("reimport after mtl edit");
-    let action_after_mtl = pipeline
+    service.import_all().expect("reimport after mtl edit");
+    let action_after_mtl = service
+        .begin()
+        .expect("inspect reimport")
         .manifest()
         .get(&source_key)
         .expect("manifest entry after mtl edit")
@@ -111,7 +118,9 @@ fn obj_mtl_edits_trigger_reimport() {
     feature = "acacia-import-obj"
 ))]
 fn importer_modes_participate_in_import_identity() {
-    let static_registry = support::importer_registry(
+    let static_project = tempfile::tempdir().unwrap();
+    let static_service = support::import_service(
+        static_project.path(),
         acacia_asset::ImportTarget::default(),
         &[
             "acacia-import-fbx",
@@ -120,8 +129,7 @@ fn importer_modes_participate_in_import_identity() {
         ],
     );
     assert_eq!(
-        static_registry
-            .resolve_by_id("fbx")
+        catalog_entry(&static_service, "fbx")
             .unwrap()
             .metadata()
             .algorithm_version,
@@ -129,8 +137,7 @@ fn importer_modes_participate_in_import_identity() {
         "FBX must expose its active V1 asset shape"
     );
     assert_eq!(
-        static_registry
-            .resolve_by_id("gltf")
+        catalog_entry(&static_service, "gltf")
             .unwrap()
             .metadata()
             .algorithm_version,
@@ -138,8 +145,7 @@ fn importer_modes_participate_in_import_identity() {
         "glTF must expose its active V1 asset shape"
     );
     assert_eq!(
-        static_registry
-            .resolve_by_id("obj")
+        catalog_entry(&static_service, "obj")
             .unwrap()
             .metadata()
             .algorithm_version,
@@ -147,13 +153,14 @@ fn importer_modes_participate_in_import_identity() {
         "OBJ must expose its V1 asset shape"
     );
 
-    let static_mode = static_registry
-        .resolve_by_id("gltf")
+    let static_mode = catalog_entry(&static_service, "gltf")
         .unwrap()
         .metadata()
         .algorithm_version
         .clone();
-    let animated_registry = support::importer_registry(
+    let animated_project = tempfile::tempdir().unwrap();
+    let animated_service = support::import_service(
+        animated_project.path(),
         acacia_asset::ImportTarget::default(),
         &[
             "acacia-animation",
@@ -162,8 +169,7 @@ fn importer_modes_participate_in_import_identity() {
             "acacia-import-obj",
         ],
     );
-    let animated_mode = animated_registry
-        .resolve_by_id("gltf")
+    let animated_mode = catalog_entry(&animated_service, "gltf")
         .unwrap()
         .metadata()
         .algorithm_version
@@ -195,36 +201,38 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         "MorphTargetData",
     ];
 
-    let mut static_pipeline = pipeline_with_packages(&project_root, &["acacia-import-gltf"]);
-    static_pipeline.import_file(&source).expect("static import");
-    assert!(static_pipeline
+    let static_service = service_with_packages(&project_root, &["acacia-import-gltf"]);
+    static_service.import_file(&source).expect("static import");
+    assert!(static_service
+        .begin()
+        .unwrap()
         .registry()
         .all_entries()
         .iter()
         .all(|entry| !animation_types.contains(&entry.type_name())));
-    static_pipeline.save_state().expect("save static state");
 
-    let mut animated_pipeline =
-        pipeline_with_packages(&project_root, &["acacia-animation", "acacia-import-gltf"]);
-    animated_pipeline.load_state().expect("load static state");
-    let animated = animated_pipeline
+    let animated_service =
+        service_with_packages(&project_root, &["acacia-animation", "acacia-import-gltf"]);
+    let animated = animated_service
         .import_file_with_options(&source, ImportOptions::default())
         .expect("animated import");
     assert!(!animated.is_skipped());
-    assert!(animated_pipeline
+    assert!(animated_service
+        .begin()
+        .unwrap()
         .registry()
         .all_entries()
         .iter()
         .all(|entry| !animation_types.contains(&entry.type_name())));
-    animated_pipeline.save_state().expect("save animated state");
 
-    let mut static_again = pipeline_with_packages(&project_root, &["acacia-import-gltf"]);
-    static_again.load_state().expect("load animated state");
+    let static_again = service_with_packages(&project_root, &["acacia-import-gltf"]);
     let static_outcome = static_again
         .import_file_with_options(&source, ImportOptions::default())
         .expect("static reimport");
     assert!(!static_outcome.is_skipped());
     assert!(static_again
+        .begin()
+        .unwrap()
         .registry()
         .all_entries()
         .iter()
@@ -232,4 +240,17 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
 
     drop(static_again);
     fs::remove_dir_all(&project_root).ok();
+}
+
+fn catalog_entry(
+    service: &ProjectImportService,
+    importer_id: &str,
+) -> Option<acacia_asset::ImporterCatalogEntry> {
+    service
+        .catalog_snapshot()
+        .expect("catalog snapshot")
+        .importers()
+        .iter()
+        .find(|entry| entry.metadata().id == importer_id)
+        .cloned()
 }

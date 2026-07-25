@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use acacia_asset::Importer;
 use acacia_import_cli::cmd_import_model;
 #[cfg(feature = "import-worker-fixtures")]
-use acacia_import_cli::cmd_import_model_with_registry;
+use acacia_import_cli::cmd_import_model_with_service;
 use acacia_import_cli::import_model::stage_external_model;
 
 /// A project directory with every model importer enabled.
@@ -101,9 +101,9 @@ fn fixture_worker_path() -> PathBuf {
 }
 
 #[cfg(feature = "import-worker-fixtures")]
-fn importer_registry(project: &Path) -> acacia_import::ImporterRegistry {
+fn fixture_import_service(project: &Path) -> acacia_import::ProjectImportService {
     let target = acacia_asset::ImportTarget::default();
-    acacia_import::project_importer_registry_with_worker(
+    acacia_import::ProjectImportService::open_with_worker(
         project,
         acacia_import::HostPluginRole::Client,
         &target,
@@ -117,7 +117,8 @@ fn import_model(
     project: &Path,
     source: &Path,
 ) -> Result<acacia_import_cli::ImportModelReport, acacia_import_cli::ImportCliError> {
-    cmd_import_model_with_registry(project, source, importer_registry(project))
+    let import_service = fixture_import_service(project);
+    cmd_import_model_with_service(project, source, &import_service)
 }
 
 #[cfg(feature = "import-worker-fixtures")]
@@ -128,13 +129,12 @@ fn configure_model_scale(project: &Path, staged_path: &Path, registry_path: &str
         acacia_asset::ImporterSettingValue::Float(scale),
     );
     let settings = acacia_asset::ImporterSettings::new(values).expect("updated model settings");
-    let registry = importer_registry(project);
-    let mut pipeline = registry.into_pipeline(project);
-    pipeline.load_state().expect("load import state");
-    pipeline
+    let import_service = fixture_import_service(project);
+    let mut transaction = import_service.begin().expect("begin import transaction");
+    transaction
         .configure_importer_settings(staged_path, settings)
         .expect("configure model scale");
-    pipeline.save_state().expect("save import state");
+    transaction.commit().expect("commit model scale");
 }
 
 #[test]

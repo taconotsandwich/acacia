@@ -13,11 +13,11 @@ mod tests {
     }
 
     #[cfg(feature = "import-worker-fixtures")]
-    fn fixture_importer_registry(project: &Path) -> acacia_import::ImporterRegistry {
+    fn fixture_import_service(project: &Path) -> ProjectImportService {
         let worker = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
             .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
         let target = ImportTarget::default();
-        acacia_import::project_importer_registry_with_worker(
+        ProjectImportService::open_with_worker(
             project,
             HostPluginRole::Client,
             &target,
@@ -210,6 +210,28 @@ mod tests {
 
     #[test]
     #[cfg(feature = "import-worker-fixtures")]
+    fn import_model_rejects_a_service_for_another_project() {
+        let external = tempfile::tempdir().expect("external tempdir");
+        let service_project = tempfile::tempdir().expect("service project tempdir");
+        let requested_project = tempfile::tempdir().expect("requested project tempdir");
+        std::fs::write(
+            service_project.path().join("acacia.toml"),
+            "[project]\nname = \"service-project\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
+        )
+        .expect("write project manifest");
+        let source = external.path().join("tri.glb");
+        std::fs::write(&source, triangle_glb()).expect("write glb");
+        let import_service = fixture_import_service(service_project.path());
+
+        let error =
+            cmd_import_model_with_service(requested_project.path(), &source, &import_service)
+                .expect_err("a service for another project must be rejected");
+
+        assert!(error.to_string().contains("service project root"));
+    }
+
+    #[test]
+    #[cfg(feature = "import-worker-fixtures")]
     fn import_model_publishes_fragments_to_the_project_import_store() {
         let external = tempfile::tempdir().expect("external tempdir");
         let project = tempfile::tempdir().expect("project tempdir");
@@ -221,10 +243,11 @@ mod tests {
         let source = external.path().join("tri.glb");
         std::fs::write(&source, triangle_glb()).expect("write glb");
 
-        let report = cmd_import_model_with_registry(
+        let import_service = fixture_import_service(project.path());
+        let report = cmd_import_model_with_service(
             project.path(),
             &source,
-            fixture_importer_registry(project.path()),
+            &import_service,
         )
         .expect("import triangle glb");
         assert!(report.staged_path.exists());
@@ -267,10 +290,11 @@ mod tests {
         )
         .expect("write project manifest");
 
-        let report = cmd_import_model_with_registry(
+        let import_service = fixture_import_service(project.path());
+        let report = cmd_import_model_with_service(
             project.path(),
             Path::new(&source),
-            fixture_importer_registry(project.path()),
+            &import_service,
         )
         .expect("import external fbx");
 

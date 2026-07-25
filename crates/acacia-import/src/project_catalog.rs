@@ -11,10 +11,10 @@ use acacia_project::{
 };
 
 use crate::pipeline::failure::project_failure;
+use crate::registry::ImporterRegistry;
 #[cfg(feature = "import-worker-fixtures")]
 use crate::worker::validate_worker_executable;
 use crate::worker::{resolve_worker_executable, WorkerStartupError};
-use crate::ImporterRegistry;
 
 pub use acacia_project::native_plugins::HostPluginRole;
 
@@ -53,7 +53,7 @@ enum ProjectImporterCatalogError {
     StartWorker(#[from] WorkerStartupError),
 }
 
-pub fn project_importer_registry(
+pub(crate) fn project_importer_registry(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,
@@ -66,7 +66,7 @@ pub fn project_importer_registry(
 }
 
 #[cfg(feature = "import-worker-fixtures")]
-pub fn project_importer_registry_with_worker(
+pub(crate) fn project_importer_registry_with_worker(
     project_dir: &Path,
     role: HostPluginRole,
     target: &ImportTarget,

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_import::ProjectImportService;
 use acacia_node::{read_node_file, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
@@ -8,9 +9,9 @@ use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 use super::{
     canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
     load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
-    merge_native_behaviors, refresh_data_asset_type_names, report_descriptor_manifest_status,
-    resolve_engine_paths, script_manifest_console_level, writable_project_relative_file,
-    EditorProjectError,
+    merge_native_behaviors, project_import_service_for_project, refresh_data_asset_type_names,
+    report_descriptor_manifest_status, resolve_engine_paths, script_manifest_console_level,
+    writable_project_relative_file, EditorProjectError,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -22,12 +23,13 @@ pub struct LoadedProjectInfo {
 pub fn open_project_into_state(
     state: &mut EditorState,
     path: impl AsRef<Path>,
-) -> Result<LoadedProjectInfo, EditorProjectError> {
+) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
     let project_dir = normalize_project_dir(path.as_ref())?;
     let manifest = ProjectManifest::load(&project_dir)?;
+    let import_service = project_import_service_for_project(&project_dir)?;
     let project_name = manifest.project.name.clone();
     let loaded_world = load_startup_world(&project_dir, &manifest)?;
-    let assets = load_asset_registry(&project_dir)?;
+    let assets = load_asset_registry(&import_service, &project_dir)?;
     let script_behaviors =
         load_script_behavior_manifest(&project_dir).and_then(|(behaviors, descriptor_status)| {
             load_reference_editor_metadata(&project_dir)
@@ -107,10 +109,13 @@ pub fn open_project_into_state(
             }
         }
     }
-    Ok(LoadedProjectInfo {
-        name: project_name,
-        project_dir,
-    })
+    Ok((
+        LoadedProjectInfo {
+            name: project_name,
+            project_dir,
+        },
+        import_service,
+    ))
 }
 
 pub fn save_project_world_from_state(state: &mut EditorState) -> Result<(), EditorProjectError> {
@@ -134,7 +139,7 @@ pub fn create_project_into_state(
     state: &mut EditorState,
     path: impl AsRef<Path>,
     template_id: Option<String>,
-) -> Result<LoadedProjectInfo, EditorProjectError> {
+) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
     let project_dir = project_dir_from_create_path(path.as_ref())?;
     let name = project_dir
         .file_name()

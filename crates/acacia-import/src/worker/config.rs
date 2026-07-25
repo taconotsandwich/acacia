@@ -1,5 +1,7 @@
 use std::num::NonZeroUsize;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(any(test, feature = "import-worker-fixtures"))]
+use std::time::Instant;
 
 const DEFAULT_STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const DEFAULT_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
@@ -16,6 +18,7 @@ pub struct WorkerPoolConfig {
 }
 
 impl WorkerPoolConfig {
+    #[cfg(any(test, feature = "import-worker-fixtures"))]
     pub fn new(
         max_workers: NonZeroUsize,
         startup_timeout: Duration,
@@ -78,6 +81,7 @@ impl Default for WorkerPoolConfig {
     }
 }
 
+#[cfg(any(test, feature = "import-worker-fixtures"))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum WorkerPoolConfigError {
     #[error("worker pool `{field}` must be greater than zero")]

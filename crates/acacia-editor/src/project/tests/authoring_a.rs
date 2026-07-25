@@ -4,14 +4,14 @@ fn delete_project_asset_removes_file_when_present() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
         "node_asset",
     )
     .unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -21,11 +21,11 @@ fn delete_project_asset_removes_file_when_present() {
         .id
         .clone();
 
-    delete_project_asset(&mut state, &asset_id).unwrap();
+    delete_project_asset(&service, &mut state, &asset_id).unwrap();
 
     assert!(!project_dir.join("assets/custom/player.node_asset").exists());
     assert!(
-        get_project_asset_by_path(&state, "assets/custom/player.node_asset")
+        get_project_asset_by_path(&service, &state, "assets/custom/player.node_asset")
             .unwrap()
             .is_none()
     );
@@ -37,7 +37,7 @@ fn delete_project_asset_removes_same_source_subassets() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
@@ -50,9 +50,10 @@ fn delete_project_asset_removes_same_source_subassets() {
         .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
         .unwrap();
     write_test_registry(&project_dir, &registry);
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
 
-    let operation = delete_project_asset_journaled(&mut state, &primary_id.to_string()).unwrap();
+    let operation =
+        delete_project_asset_journaled(&service, &mut state, &primary_id.to_string()).unwrap();
 
     assert!(!asset_path.exists());
     assert!(!state
@@ -84,8 +85,8 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    create_project_script_asset(&mut state, "PlayerController").unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
     let script_path = project_dir.join("assets/scripts/PlayerController.cs");
 
     assert!(script_path.exists());
@@ -106,8 +107,8 @@ fn create_project_script_asset_rejects_invalid_name() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let result = create_project_script_asset(&mut state, "bad/name");
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let result = create_project_script_asset(&service, &mut state, "bad/name");
 
     assert!(matches!(
         result,
@@ -121,8 +122,8 @@ fn create_project_script_asset_rejects_repeated_extension() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let result = create_project_script_asset(&mut state, "Player.cs.cs");
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let result = create_project_script_asset(&service, &mut state, "Player.cs.cs");
 
     assert!(matches!(
         result,
@@ -137,8 +138,8 @@ fn create_project_script_asset_rejects_csharp_keywords() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let result = create_project_script_asset(&mut state, "class");
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let result = create_project_script_asset(&service, &mut state, "class");
 
     assert!(matches!(
         result,
@@ -154,24 +155,30 @@ fn script_namespace_from_project_name_is_csharp_valid() {
 }
 
 /// Create a project plus a single unlit material, returning the project dir,
-/// state, the material's asset id, and the absolute material source file.
+/// state, project service, material asset id, and absolute material source file.
 #[cfg(feature = "editor-package-acacia-render")]
-fn project_with_material() -> (tempfile::TempDir, EditorState, String, PathBuf) {
+fn project_with_material() -> (
+    tempfile::TempDir,
+    EditorState,
+    acacia_import::ProjectImportService,
+    String,
+    PathBuf,
+) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let (relative_path, asset_id) =
-        create_material_asset(&mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
+        create_material_asset(&service, &mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
     let source_file = project_dir.join(&relative_path);
     assert!(source_file.exists());
-    (temp, state, asset_id.to_string(), source_file)
+    (temp, state, service, asset_id.to_string(), source_file)
 }
 
 #[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn material_asset_exposes_editable_material_section() {
-    let (_temp, state, asset_id, _file) = project_with_material();
+    let (_temp, state, _service, asset_id, _file) = project_with_material();
     let asset = state
         .snapshot()
         .assets
@@ -208,9 +215,9 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let relative_path = create_timeline_asset(&mut state, "Opening", 8.5).unwrap();
+    let relative_path = create_timeline_asset(&service, &mut state, "Opening", 8.5).unwrap();
     assert_eq!(relative_path, "assets/timelines/Opening.acaciadata");
     let source = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
     assert!(source.contains("type = \"Timeline\""));
@@ -353,8 +360,8 @@ fn set_timeline_duration_rewrites_timeline_file() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let relative_path = create_timeline_asset(&mut state, "Opening", 2.0).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let relative_path = create_timeline_asset(&service, &mut state, "Opening", 2.0).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -364,7 +371,8 @@ fn set_timeline_duration_rewrites_timeline_file() {
         .id
         .clone();
 
-    set_project_asset_field_journaled(&mut state, &asset_id, "duration", "12.25").unwrap();
+    set_project_asset_field_journaled(&service, &mut state, &asset_id, "duration", "12.25")
+        .unwrap();
 
     let source = std::fs::read_to_string(project_dir.join(relative_path)).unwrap();
     assert!(source.contains("duration = 12.25"));
@@ -388,7 +396,7 @@ fn selected_timeline_view_parses_tracks_and_clips() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     // No asset selected -> the Timeline panel shows its empty state.
     assert!(selected_timeline_view(&state).is_none());
@@ -418,7 +426,7 @@ fn selected_timeline_view_parses_tracks_and_clips() {
          duration = 1.0\n",
     )
     .unwrap();
-    let asset_id = import_project_asset(&mut state, relative_path, false).unwrap();
+    let asset_id = import_project_asset(&service, &mut state, relative_path, false).unwrap();
     state.select_asset(&asset_id.to_string());
 
     let view = selected_timeline_view(&state).expect("selected timeline view");
@@ -450,10 +458,11 @@ fn selected_timeline_view_ignores_animation_clip3d() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let relative_path = create_animation_clip_asset(&mut state, "Idle", 2.5, 24.0).unwrap();
-    let asset_id = get_project_asset_by_path(&state, &relative_path)
+    let relative_path =
+        create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
+    let asset_id = get_project_asset_by_path(&service, &state, &relative_path)
         .expect("asset lookup succeeds")
         .expect("registered animation clip asset")
         .id;
@@ -470,10 +479,11 @@ fn selected_animation_view_opens_empty_animation_clip3d() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let relative_path = create_animation_clip_asset(&mut state, "Idle", 2.5, 24.0).unwrap();
-    let asset_id = get_project_asset_by_path(&state, &relative_path)
+    let relative_path =
+        create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
+    let asset_id = get_project_asset_by_path(&service, &state, &relative_path)
         .expect("asset lookup succeeds")
         .expect("registered animation clip asset")
         .id;
@@ -500,7 +510,7 @@ fn selected_animation_view_opens_animation_clip3d_curve_keys() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-animation");
 
     let relative_path = "assets/animations/Move.acaciadata";
@@ -551,7 +561,7 @@ fn selected_animation_view_opens_animation_clip3d_curve_keys() {
          value = 1.0\n",
     )
     .unwrap();
-    let asset_id = import_project_asset(&mut state, relative_path, false).unwrap();
+    let asset_id = import_project_asset(&service, &mut state, relative_path, false).unwrap();
     state.select_asset(&asset_id.to_string());
 
     let view = selected_animation_view(&state).expect("animation clip view");

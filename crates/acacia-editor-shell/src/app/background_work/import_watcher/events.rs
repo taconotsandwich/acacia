@@ -5,27 +5,29 @@ use std::time::{Duration, Instant};
 use acacia_core::AssetId;
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::AssetEntry;
-use acacia_import::{ArtifactChangeKind, ImportFailure, ImportOutcome};
+use acacia_import::{ArtifactChangeKind, ImportFailure, ImportOutcome, ProjectImportService};
 
-pub(super) type ImportDependencyIndex = HashMap<String, Vec<String>>;
-
-/// New manifest bytes plus the importable extensions they declare.
-pub(super) type ManifestChange = (Vec<u8>, HashSet<String>);
+pub(super) type ImportDependencyIndex = BTreeMap<String, Vec<String>>;
 
 pub(super) fn importable_extensions_if_packages_changed(
+    service: &ProjectImportService,
     project_dir: &Path,
-    previous_manifest_bytes: &[u8],
-) -> Result<Option<ManifestChange>, String> {
+    observed_manifest_bytes: &mut Vec<u8>,
+) -> Result<Option<HashSet<String>>, String> {
     let manifest_bytes =
         std::fs::read(project_dir.join("acacia.toml")).map_err(|error| error.to_string())?;
-    if manifest_bytes == previous_manifest_bytes {
+    if manifest_bytes == *observed_manifest_bytes {
         return Ok(None);
     }
-    let extensions = acacia_editor::project::project_importable_extensions(project_dir)
+    *observed_manifest_bytes = manifest_bytes;
+    service
+        .reload_importers()
+        .map_err(|error| error.to_string())?;
+    let extensions = acacia_editor::project::project_importable_extensions(service)
         .map_err(|error| error.to_string())?
         .into_iter()
         .collect();
-    Ok(Some((manifest_bytes, extensions)))
+    Ok(Some(extensions))
 }
 
 /// A terminal outcome of the background worker, sent back to the UI thread and

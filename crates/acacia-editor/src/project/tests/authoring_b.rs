@@ -3,7 +3,7 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, _service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -61,7 +61,7 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -87,11 +87,11 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
-    state.set_assets(load_asset_registry(&project_dir).unwrap());
+    state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
     state.select_asset(&asset_id);
 
-    let operation =
-        animation_clip2d_set_sample_rate(&mut state, &asset_id, "10").expect("edit clip fps");
+    let operation = animation_clip2d_set_sample_rate(&service, &mut state, &asset_id, "10")
+        .expect("edit clip fps");
 
     assert!(operation.has_effect());
     let text = std::fs::read_to_string(&source).unwrap();
@@ -107,18 +107,19 @@ fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-animation");
 
-    let relative_path = create_animation_clip_asset(&mut state, "Idle", 2.5, 24.0).unwrap();
-    let asset_id = get_project_asset_by_path(&state, &relative_path)
+    let relative_path =
+        create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
+    let asset_id = get_project_asset_by_path(&service, &state, &relative_path)
         .expect("asset lookup succeeds")
         .expect("registered animation clip asset")
         .id;
     state.select_asset(&asset_id);
 
-    let operation =
-        animation_clip3d_set_sample_rate(&mut state, &asset_id, "60").expect("edit clip hz");
+    let operation = animation_clip3d_set_sample_rate(&service, &mut state, &asset_id, "60")
+        .expect("edit clip hz");
 
     assert!(operation.has_effect());
     let text = std::fs::read_to_string(project_dir.join(relative_path)).unwrap();
@@ -132,7 +133,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/animations/broken.acaciadata";
     let source = project_dir.join(relative_path);
@@ -159,9 +160,9 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
-    state.set_assets(load_asset_registry(&project_dir).unwrap());
+    state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
 
-    let err = animation_clip3d_set_sample_rate(&mut state, &asset_id, "60").unwrap_err();
+    let err = animation_clip3d_set_sample_rate(&service, &mut state, &asset_id, "60").unwrap_err();
 
     let EditorProjectError::Import(failure) = err else {
         panic!("reimport failure must preserve the structured import failure");
@@ -175,11 +176,15 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
         acacia_import::ImportFailureKind::ImporterRejected
     );
     let canonical_source = source.canonicalize().unwrap();
-    assert!(matches!(
-        failure.context(),
-        acacia_import::ImportFailureContext::Action { source_path, .. }
-            if source_path == &canonical_source.to_string_lossy()
-    ), "unexpected import failure context: {:?}", failure.context());
+    assert!(
+        matches!(
+            failure.context(),
+            acacia_import::ImportFailureContext::Action { source_path, .. }
+                if source_path == &canonical_source.to_string_lossy()
+        ),
+        "unexpected import failure context: {:?}",
+        failure.context()
+    );
     let text = std::fs::read_to_string(&source).unwrap();
     assert!(text.contains("sample_rate = 24.0"));
     assert!(!text.contains("sample_rate = 60.0"));
@@ -190,7 +195,7 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -216,10 +221,10 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
-    state.set_assets(load_asset_registry(&project_dir).unwrap());
+    state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
     state.select_asset(&asset_id);
 
-    let operation = animation_clip2d_set_key_duration(&mut state, &asset_id, 1, "0.25")
+    let operation = animation_clip2d_set_key_duration(&service, &mut state, &asset_id, 1, "0.25")
         .expect("edit key duration");
 
     assert!(operation.has_effect());
@@ -235,7 +240,7 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -258,20 +263,22 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
-    state.set_assets(load_asset_registry(&project_dir).unwrap());
+    state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
 
-    let fps_err = animation_clip2d_set_sample_rate(&mut state, &asset_id, "0").unwrap_err();
+    let fps_err =
+        animation_clip2d_set_sample_rate(&service, &mut state, &asset_id, "0").unwrap_err();
     assert!(matches!(
         fps_err,
         EditorProjectError::InvalidAnimationClipEdit(_)
     ));
-    let key_err = animation_clip2d_set_key_duration(&mut state, &asset_id, 4, "0.1").unwrap_err();
+    let key_err =
+        animation_clip2d_set_key_duration(&service, &mut state, &asset_id, 4, "0.1").unwrap_err();
     assert!(matches!(
         key_err,
         EditorProjectError::InvalidAnimationClipEdit(_)
     ));
     let duration_err =
-        animation_clip2d_set_key_duration(&mut state, &asset_id, 0, "-1").unwrap_err();
+        animation_clip2d_set_key_duration(&service, &mut state, &asset_id, 0, "-1").unwrap_err();
     assert!(matches!(
         duration_err,
         EditorProjectError::InvalidAnimationClipEdit(_)
@@ -283,7 +290,7 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, _service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/goblin__idle_down.acaciadata";
     let source = project_dir.join(relative_path);
@@ -317,8 +324,10 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
         acacia_binary::Value::String("idle-clip".to_string()),
     );
     let mut node = Node::new_with_dimension("goblin-node", "goblin_24153", NodeDimension::D2);
-    node.components
-        .insert("Animator2D".to_string(), acacia_binary::Value::Table(animator));
+    node.components.insert(
+        "Animator2D".to_string(),
+        acacia_binary::Value::Table(animator),
+    );
     state.set_nodes(vec![node]);
     state.select_node("goblin-node");
 
@@ -343,7 +352,7 @@ fn selected_animation_view_reports_missing_animator2d_clip_asset() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, _service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let mut animator = acacia_binary::Table::new();
     animator.insert(
@@ -351,8 +360,10 @@ fn selected_animation_view_reports_missing_animator2d_clip_asset() {
         acacia_binary::Value::String("missing-clip".to_string()),
     );
     let mut node = Node::new_with_dimension("goblin-node", "goblin_24153", NodeDimension::D2);
-    node.components
-        .insert("Animator2D".to_string(), acacia_binary::Value::Table(animator));
+    node.components.insert(
+        "Animator2D".to_string(),
+        acacia_binary::Value::Table(animator),
+    );
     state.set_nodes(vec![node]);
     state.select_node("goblin-node");
 
@@ -372,10 +383,12 @@ fn parse_timeline_tracks_clip_count_matches_surfaced_clips() {
     // A hand-edited document may put non-table junk into a `clips` array. The
     // per-track badge must count only the clips actually surfaced, so the
     // gutter count never disagrees with the clip list or inspector total.
-    let table = toml::from_str::<acacia_binary::Table>("duration = 1.0\n\
+    let table = toml::from_str::<acacia_binary::Table>(
+        "duration = 1.0\n\
          [[tracks]]\n\
          id = \"t0\"\n\
-         clips = [ { id = \"c0\", start = 0.0, duration = 0.5 }, 7, \"junk\" ]\n")
+         clips = [ { id = \"c0\", start = 0.0, duration = 0.5 }, 7, \"junk\" ]\n",
+    )
     .unwrap();
 
     let (tracks, clips) = parse_timeline_tracks(&table);
@@ -398,13 +411,13 @@ fn timeline_inspector_duration_preserves_authored_precision() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/timelines/Precise.acaciadata";
     let source = project_dir.join(relative_path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, "type = \"Timeline\"\nduration = 1234.5678\n").unwrap();
-    import_project_asset(&mut state, relative_path, false).unwrap();
+    import_project_asset(&service, &mut state, relative_path, false).unwrap();
 
     let asset = state
         .snapshot()
@@ -420,15 +433,21 @@ fn timeline_inspector_duration_preserves_authored_precision() {
     assert_eq!(duration.value, "1234.5678");
 }
 
-/// Create a project plus an empty timeline asset, returning its asset id and
-/// the absolute source path for the structural-edit tests.
+/// Create a project plus an empty timeline asset, returning its service, asset
+/// id, and absolute source path for the structural-edit tests.
 #[cfg(feature = "editor-package-acacia-timeline")]
-fn project_with_empty_timeline() -> (tempfile::TempDir, EditorState, String, PathBuf) {
+fn project_with_empty_timeline() -> (
+    tempfile::TempDir,
+    EditorState,
+    acacia_import::ProjectImportService,
+    String,
+    PathBuf,
+) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let relative_path = create_timeline_asset(&mut state, "Edit", 10.0).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let relative_path = create_timeline_asset(&service, &mut state, "Edit", 10.0).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -438,7 +457,7 @@ fn project_with_empty_timeline() -> (tempfile::TempDir, EditorState, String, Pat
         .id
         .clone();
     let source_file = project_dir.join(&relative_path);
-    (temp, state, asset_id, source_file)
+    (temp, state, service, asset_id, source_file)
 }
 
 /// Re-read a timeline source file and parse its tracks/clips, the same view

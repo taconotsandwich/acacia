@@ -1,11 +1,13 @@
 use super::*;
 
-use std::collections::HashMap;
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 use acacia_editor::state::AssetEntry;
 use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportOutcome};
+
+use super::test_support::fixture_project_import_service;
 
 fn exts(list: &[&str]) -> HashSet<String> {
     list.iter().map(|e| e.to_string()).collect()
@@ -49,6 +51,123 @@ fn cancellation_stops_before_the_next_batch_item() {
 
     assert!(cancelled);
     assert_eq!(visited, vec![1]);
+}
+
+fn published_generation_count(project_dir: &Path) -> usize {
+    let generations = acacia_asset::ProjectImportStore::open(project_dir)
+        .expect("open project import store")
+        .root()
+        .join("generations");
+    std::fs::read_dir(generations).map_or(0, |entries| {
+        entries
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .count()
+    })
+}
+
+#[test]
+fn changed_file_batch_publishes_once_and_keeps_per_file_results() {
+    let project = tempfile::tempdir().expect("create project temp dir");
+    let project_dir = project.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"watcher-batch\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
+    )
+    .expect("write project manifest");
+    let assets = project_dir.join("assets");
+    std::fs::create_dir_all(&assets).expect("create assets directory");
+    std::fs::write(assets.join("first.txt"), "first").expect("write first source");
+    std::fs::write(assets.join("unsupported.binpack"), "unsupported")
+        .expect("write unsupported source");
+    std::fs::write(assets.join("second.txt"), "second").expect("write second source");
+    std::fs::write(assets.join("query-only.txt"), "query-only")
+        .expect("write unbatched query source");
+
+    let service = fixture_project_import_service(project_dir);
+    let before_generations = published_generation_count(project_dir);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let job_id = EditorJobId::from_u64(45);
+    let worker = spawn_import_worker(
+        tx,
+        job_id,
+        service.clone(),
+        Arc::new(AtomicBool::new(false)),
+        vec![
+            "assets/first.txt".to_string(),
+            "assets/unsupported.binpack".to_string(),
+            "assets/second.txt".to_string(),
+        ],
+    );
+
+    match rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("receive worker start")
+    {
+        ImportWorkerMessage::Started {
+            job_id: started_job,
+            count,
+        } => {
+            assert_eq!(started_job, job_id);
+            assert_eq!(count, 3);
+        }
+        _ => panic!("worker must report its start before completion"),
+    }
+    let (outcomes, failures, dependency_index, cancelled) = match rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("receive worker completion")
+    {
+        ImportWorkerMessage::Completed {
+            job_id: completed_job,
+            outcomes,
+            failures,
+            dependency_index,
+            cancelled,
+        } => {
+            assert_eq!(completed_job, job_id);
+            (outcomes, failures, dependency_index, cancelled)
+        }
+        ImportWorkerMessage::Failed { error, .. } => panic!("batch failed: {error}"),
+        _ => panic!("worker must finish with one terminal batch message"),
+    };
+    worker.join().expect("join import worker");
+
+    assert!(!cancelled);
+    assert!(dependency_index.is_ok());
+    assert_eq!(
+        outcomes
+            .iter()
+            .map(|outcome| outcome.source_path.as_str())
+            .collect::<Vec<_>>(),
+        ["first.txt", "second.txt"]
+    );
+    assert_eq!(failures.len(), 1);
+    assert!(failures[0]
+        .to_string()
+        .contains("assets/unsupported.binpack"));
+    assert_eq!(
+        published_generation_count(project_dir),
+        before_generations + 1
+    );
+
+    let store =
+        acacia_asset::ProjectImportStore::open(project_dir).expect("open published generation");
+    assert!(store
+        .registry()
+        .lookup_by_path("assets/first.txt")
+        .is_some());
+    assert!(store
+        .registry()
+        .lookup_by_path("assets/second.txt")
+        .is_some());
+    assert!(store
+        .registry()
+        .lookup_by_path("assets/unsupported.binpack")
+        .is_none());
+    assert!(store
+        .registry()
+        .lookup_by_path("assets/query-only.txt")
+        .is_none());
 }
 
 #[test]
@@ -161,7 +280,7 @@ fn deferred_dependency_events_replay_only_unhandled_owners() {
         [path.clone()],
         &BTreeSet::from(["assets/a.gltf".to_string()]),
     );
-    let refreshed = HashMap::from([(
+    let refreshed = BTreeMap::from([(
         path,
         vec!["assets/a.gltf".to_string(), "assets/b.gltf".to_string()],
     )]);
@@ -180,7 +299,7 @@ fn later_direct_import_covers_an_earlier_deferred_event() {
     let mut deferred = DeferredDependencyEvents::default();
     deferred.defer_paths([path.clone()], &BTreeSet::new());
     deferred.note_later_targets(&BTreeSet::from([owner.clone()]));
-    let refreshed = HashMap::from([(path, vec![owner])]);
+    let refreshed = BTreeMap::from([(path, vec![owner])]);
 
     assert!(deferred.resolve_after_refresh(&refreshed).is_empty());
 }
@@ -191,7 +310,7 @@ fn deferred_dependency_events_remain_until_a_successful_refresh() {
     let owner = "assets/model.gltf".to_string();
     let mut deferred = DeferredDependencyEvents::default();
     deferred.defer_paths([path.clone()], &BTreeSet::new());
-    let mut current = HashMap::new();
+    let mut current = BTreeMap::new();
 
     assert_eq!(
         apply_dependency_index_refresh(
@@ -202,7 +321,7 @@ fn deferred_dependency_events_remain_until_a_successful_refresh() {
         Err("temporary refresh failure".to_string())
     );
 
-    let refreshed = HashMap::from([(path, vec![owner.clone()])]);
+    let refreshed = BTreeMap::from([(path, vec![owner.clone()])]);
     assert_eq!(
         apply_dependency_index_refresh(&mut current, &mut deferred, Ok(refreshed)),
         Ok(vec![owner])
@@ -230,7 +349,7 @@ fn classify_fires_for_importable_extensions() {
 #[test]
 fn external_input_events_reimport_every_owner() {
     let importable = exts(&["gltf", "obj"]);
-    let dependency_index = HashMap::from([(
+    let dependency_index = BTreeMap::from([(
         "assets/models/shared.bin".to_string(),
         vec![
             "assets/models/hero.gltf".to_string(),
@@ -265,7 +384,7 @@ fn external_input_events_reimport_every_owner() {
 #[test]
 fn importable_external_input_reimports_itself_and_owners() {
     let importable = exts(&["gltf", "png"]);
-    let dependency_index = HashMap::from([(
+    let dependency_index = BTreeMap::from([(
         "assets/textures/hero.png".to_string(),
         vec!["assets/models/hero.gltf".to_string()],
     )]);
@@ -292,23 +411,24 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
     let manifest = project_dir.path().join("acacia.toml");
     std::fs::write(
         &manifest,
-        "[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
     )
     .expect("write initial project manifest");
-    let initial = std::fs::read(&manifest).expect("read initial manifest");
+    let service = fixture_project_import_service(project_dir.path());
+    let mut observed = std::fs::read(&manifest).expect("read initial manifest");
     assert!(
-        importable_extensions_if_packages_changed(project_dir.path(), &initial)
+        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
             .expect("unchanged package manifest")
             .is_none()
     );
 
     std::fs::write(
         &manifest,
-        "[engine.packages]\nenabled = [\"acacia-import-aseprite\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-import-aseprite\"]\n",
     )
     .expect("enable Aseprite package");
-    let (enabled_manifest, extensions) =
-        importable_extensions_if_packages_changed(project_dir.path(), &initial)
+    let extensions =
+        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
             .expect("refresh package import extensions")
             .expect("package manifest changed");
     assert!(extensions.contains("ase"));
@@ -316,11 +436,11 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
 
     std::fs::write(
         &manifest,
-        "[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
     )
     .expect("disable Aseprite package");
-    let (_, extensions) =
-        importable_extensions_if_packages_changed(project_dir.path(), &enabled_manifest)
+    let extensions =
+        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
             .expect("refresh package import extensions")
             .expect("package manifest changed");
     assert!(!extensions.contains("ase"));
@@ -335,7 +455,7 @@ fn removed_primary_source_is_not_queued_for_import() {
         "assets/hero.gltf",
         EventState::Removed,
         &importable,
-        &HashMap::new(),
+        &BTreeMap::new(),
     )
     .is_empty());
 }

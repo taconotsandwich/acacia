@@ -4,7 +4,7 @@ use acacia_asset::{
     ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
     ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
 };
-use acacia_import::{ImporterCatalogError, ImporterResolutionError};
+use acacia_import::ImporterCatalogError;
 
 mod support;
 
@@ -23,20 +23,20 @@ fn catalog_entry(id: &str, extension: &str) -> ImporterCatalogEntry {
 
 #[test]
 fn public_catalog_is_case_normalized_strict_and_atomic() {
-    let registry = support::importer_registry(ImportTarget::default(), &[]);
+    let project = tempfile::tempdir().unwrap();
+    let service = support::import_service(project.path(), ImportTarget::default(), &[]);
+    let catalog = service.catalog_snapshot().unwrap();
 
     assert_eq!(
-        registry
-            .resolve(std::path::Path::new("assets/example.TXT"))
+        catalog
+            .default_binding_for_source(std::path::Path::new("assets/example.TXT"))
             .unwrap()
-            .metadata()
-            .id,
+            .importer_id(),
         "copy"
     );
-    assert!(matches!(
-        registry.resolve(std::path::Path::new("assets/example.unknown")),
-        Err(ImporterResolutionError::UnknownExtension { .. })
-    ));
+    assert!(catalog
+        .default_binding_for_source(std::path::Path::new("assets/example.unknown"))
+        .is_err());
 
     assert!(matches!(
         ImporterCatalog::new(vec![
@@ -52,16 +52,15 @@ fn public_catalog_is_case_normalized_strict_and_atomic() {
 }
 
 #[test]
-fn public_pipeline_reimports_when_an_exact_output_disappears() {
+fn project_service_reimports_when_an_exact_output_disappears() {
     let project = tempfile::tempdir().unwrap();
     let assets = project.path().join("assets");
     std::fs::create_dir_all(&assets).unwrap();
     let source = assets.join("example.TXT");
     std::fs::write(&source, b"compiled content").unwrap();
 
-    let importer_registry = support::importer_registry(ImportTarget::default(), &[]);
-    let mut pipeline = importer_registry.into_pipeline(project.path());
-    let first = pipeline.import_file(&source).unwrap();
+    let service = support::import_service(project.path(), ImportTarget::default(), &[]);
+    let first = service.import_file(&source).unwrap();
     assert!(first.executed);
     assert_eq!(first.importer_id, "copy");
     assert_eq!(first.artifacts.len(), 1);
@@ -72,13 +71,15 @@ fn public_pipeline_reimports_when_an_exact_output_disappears() {
     );
     assert_eq!(std::fs::read(&output_path).unwrap(), b"compiled content");
 
-    let skipped = pipeline.import_file(&source).unwrap();
+    let skipped = service.import_file(&source).unwrap();
     assert!(skipped.is_skipped());
 
     std::fs::remove_file(&output_path).unwrap();
-    let restored = pipeline.import_file(&source).unwrap();
+    let restored = service.import_file(&source).unwrap();
     assert!(restored.executed);
-    let restored_path = pipeline
+    let restored_path = service
+        .begin()
+        .unwrap()
         .output_path(restored.asset_id)
         .unwrap()
         .expect("restored output");

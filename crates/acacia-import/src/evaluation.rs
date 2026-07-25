@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use crate::pipeline::failure::action_failure;
-use crate::ImporterRegistry;
+use crate::registry::ImporterRegistry;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ImportEvaluationStatus {

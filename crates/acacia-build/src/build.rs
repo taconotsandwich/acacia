@@ -82,8 +82,8 @@ mod web_bundle;
 mod web_managed;
 pub use acacia_asset::ImportRole;
 use assets::{
-    reset_build_data_dir, step_generate_project_audio_buses, step_import,
-    step_merge_package_assets, step_pack_nodes,
+    project_import_service_for_build, reset_build_data_dir, step_generate_project_audio_buses,
+    step_import, step_merge_package_assets, step_pack_nodes,
 };
 #[cfg(test)]
 use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
@@ -204,8 +204,9 @@ pub fn cmd_build_with_options(
 
     step_resolve_packages(&mut ctx)?;
     reset_build_data_dir(&ctx)?;
-    step_import(&ctx)?;
-    step_merge_package_assets(&ctx)?;
+    let import_service = project_import_service_for_build(&ctx)?;
+    step_import(&ctx, &import_service)?;
+    step_merge_package_assets(&ctx, &import_service)?;
     step_generate_project_audio_buses(&ctx)?;
     let scripts_dir = step_compile_csharp(&ctx)?;
     let shaders = step_build_shader_library(&ctx)?;
@@ -213,7 +214,8 @@ pub fn cmd_build_with_options(
     step_write_runtime_manifest(&ctx)?;
     step_copy_project_settings(&ctx)?;
     let runtime_dir = step_compile_runtime(&mut ctx, shaders.library_path.as_deref())?;
-    step_pack_nodes(&ctx)?;
+    step_pack_nodes(&ctx, &import_service)?;
+    drop(import_service);
     step_pack_content_groups(&ctx, &shaders.project_assets)?;
     step_generate_catalog(&ctx)?;
     let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;

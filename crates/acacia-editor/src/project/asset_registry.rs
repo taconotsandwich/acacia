@@ -3,6 +3,7 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistry, ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
 
 use crate::state::{AssetEntry, EditorState};
 
@@ -61,17 +62,19 @@ pub struct ProjectAssetRefreshOutcome {
 }
 
 pub fn refresh_project_assets(
+    service: &ProjectImportService,
     state: &mut EditorState,
 ) -> Result<ProjectAssetRefreshOutcome, EditorProjectError> {
-    refresh_project_assets_with_options(state, ProjectAssetRefreshOptions::scan_only())
+    refresh_project_assets_with_options(service, state, ProjectAssetRefreshOptions::scan_only())
 }
 
 pub fn refresh_project_assets_with_options(
+    service: &ProjectImportService,
     state: &mut EditorState,
     options: ProjectAssetRefreshOptions,
 ) -> Result<ProjectAssetRefreshOutcome, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let assets = load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?;
+    let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Full)?;
     let stale_source_paths = stale_source_paths_from_assets(&assets);
     let stale_count = stale_source_paths.len();
     state.set_assets(assets);
@@ -80,7 +83,7 @@ pub fn refresh_project_assets_with_options(
     let imported_count = match options.mode {
         ProjectAssetRefreshMode::ScanOnly => 0,
         ProjectAssetRefreshMode::ImportStale => {
-            import_project_asset_sources(state, stale_source_paths)?.len()
+            import_project_asset_sources(service, state, stale_source_paths)?.len()
         }
     };
     let asset_count = state.snapshot().assets.len();
@@ -115,16 +118,18 @@ pub fn refresh_project_assets_with_options(
 /// the harvested data-asset schema; checking imported dependencies here makes
 /// large Tiled projects block the editor even though no import was requested.
 pub fn refresh_project_assets_after_script_build(
+    service: &ProjectImportService,
     state: &mut EditorState,
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let assets = load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Fast)?;
+    let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Fast)?;
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);
     Ok(())
 }
 
 pub fn register_project_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     path: &str,
 ) -> Result<(), EditorProjectError> {
@@ -132,13 +137,14 @@ pub fn register_project_asset(
     let relative_path = normalize_asset_path(path)?;
     let mut write = ProjectImportStore::begin_write(&project_dir)?;
     super::asset_lifecycle::register_project_source_asset(
-        &project_dir,
+        service,
         write.registry_mut(),
         &relative_path,
         acacia_asset::asset_type_for_path(&relative_path),
     )?;
-    let store = commit_project_asset_write(&project_dir, write)?;
+    let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
+        service,
         &project_dir,
         &store,
         AssetLifecycleScan::Fast,
@@ -148,6 +154,7 @@ pub fn register_project_asset(
 }
 
 pub fn get_project_asset_by_path(
+    service: &ProjectImportService,
     state: &EditorState,
     path: &str,
 ) -> Result<Option<AssetEntry>, EditorProjectError> {
@@ -161,6 +168,7 @@ pub fn get_project_asset_by_path(
         .cloned()
         .map(|entry| {
             asset_entry_from_registry_entry(
+                service,
                 &project_dir,
                 &store,
                 &entry,
@@ -172,6 +180,7 @@ pub fn get_project_asset_by_path(
 }
 
 pub fn rename_project_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     new_name: &str,
@@ -180,10 +189,11 @@ pub fn rename_project_asset(
     let write = ProjectImportStore::begin_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
     let target_path = renamed_asset_target(write.registry(), id, asset_id, new_name)?;
-    move_project_asset_with_write(state, &project_dir, write, id, &target_path)
+    move_project_asset_with_write(service, state, &project_dir, write, id, &target_path)
 }
 
 pub fn rename_project_asset_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     new_name: &str,
@@ -193,6 +203,7 @@ pub fn rename_project_asset_journaled(
     let id = parse_asset_id(asset_id)?;
     let target_path = renamed_asset_target(write.registry(), id, asset_id, new_name)?;
     move_project_asset_journaled_with_write(
+        service,
         state,
         &project_dir,
         write,
@@ -203,6 +214,7 @@ pub fn rename_project_asset_journaled(
 }
 
 pub fn move_project_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     target_path: &str,
@@ -211,10 +223,11 @@ pub fn move_project_asset(
     let write = ProjectImportStore::begin_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
     let target_path = normalize_asset_path(target_path)?;
-    move_project_asset_with_write(state, &project_dir, write, id, &target_path)
+    move_project_asset_with_write(service, state, &project_dir, write, id, &target_path)
 }
 
 fn move_project_asset_with_write(
+    service: &ProjectImportService,
     state: &mut EditorState,
     project_dir: &Path,
     mut write: ProjectImportWrite,
@@ -234,7 +247,7 @@ fn move_project_asset_with_write(
     }
 
     retarget_project_source(registry, id, target_path)?;
-    validate_asset_registry_for_project(project_dir, registry)?;
+    validate_asset_registry_for_project(service, registry)?;
     let (_, source_file) = existing_project_relative_file(project_dir, &source_file_path)?;
     let (_, target_file) = writable_project_relative_file(project_dir, target_path)?;
     if target_file.exists() {
@@ -255,8 +268,9 @@ fn move_project_asset_with_write(
         write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
     }
 
-    let store = commit_project_asset_write(project_dir, write)?;
+    let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
+        service,
         project_dir,
         &store,
         AssetLifecycleScan::Fast,
@@ -270,6 +284,7 @@ fn move_project_asset_with_write(
 }
 
 pub fn move_project_asset_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     target_path: &str,
@@ -279,6 +294,7 @@ pub fn move_project_asset_journaled(
     let id = parse_asset_id(asset_id)?;
     let target_path = normalize_asset_path(target_path)?;
     move_project_asset_journaled_with_write(
+        service,
         state,
         &project_dir,
         write,
@@ -289,6 +305,7 @@ pub fn move_project_asset_journaled(
 }
 
 fn move_project_asset_journaled_with_write(
+    service: &ProjectImportService,
     state: &mut EditorState,
     project_dir: &Path,
     mut write: ProjectImportWrite,
@@ -317,7 +334,7 @@ fn move_project_asset_journaled_with_write(
     }
 
     retarget_project_source(registry, id, target_path)?;
-    validate_asset_registry_for_project(project_dir, registry)?;
+    validate_asset_registry_for_project(service, registry)?;
     let (_, source_file) = existing_project_relative_file(project_dir, &source_file_path)?;
     let (_, target_file) = writable_project_relative_file(project_dir, target_path)?;
     if target_file.exists() {
@@ -339,11 +356,11 @@ fn move_project_asset_journaled_with_write(
         write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
     }
 
-    let store = commit_project_asset_write(project_dir, write)?;
+    let store = commit_project_asset_write(service, write)?;
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Move asset {source_file_path}"),
-        asset_entries_from_store(project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Moved asset to {target_path}"), "assets");
     report_script_rename_outcome(state, &script_rename);
@@ -395,6 +412,7 @@ fn retarget_project_source(
 }
 
 pub fn set_project_asset_labels(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     labels: Vec<String>,
@@ -407,16 +425,17 @@ pub fn set_project_asset_labels(
         return Err(EditorProjectError::AssetNotFound(asset_id.to_string()));
     }
     registry.replace_labels(id, normalize_asset_labels(labels))?;
-    let store = commit_project_asset_write(&project_dir, write)?;
+    let store = commit_project_asset_write(service, write)?;
     let _ = state.replace_assets_undoable(
         format!("Set labels for asset {asset_id}"),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Updated labels for asset {asset_id}"), "assets");
     Ok(())
 }
 
 pub fn delete_project_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
 ) -> Result<(), EditorProjectError> {
@@ -438,8 +457,9 @@ pub fn delete_project_asset(
         }
     }
 
-    let store = commit_project_asset_write(&project_dir, write)?;
+    let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
+        service,
         &project_dir,
         &store,
         AssetLifecycleScan::Fast,
@@ -449,6 +469,7 @@ pub fn delete_project_asset(
 }
 
 pub fn delete_project_asset_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
@@ -476,11 +497,11 @@ pub fn delete_project_asset_journaled(
     }
     apply_asset_file_moves(moves.clone())?;
 
-    let store = commit_project_asset_write(&project_dir, write)?;
+    let store = commit_project_asset_write(service, write)?;
     let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Delete asset {asset_id}"),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Removed asset {asset_id}"), "assets");
 

@@ -1,5 +1,3 @@
-#![cfg(feature = "import-worker-fixtures")]
-
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc};
@@ -10,12 +8,13 @@ use acacia_asset::{
     ImportResult, ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
 };
 use acacia_core::AssetId;
-use acacia_import::{ImporterRegistry, WorkerPoolConfig};
 use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
+    WorkerInitialization,
 };
 
-mod support;
+use crate::registry::ImporterRegistry;
+use crate::worker::{WorkerPoolConfig, WorkerStartupError};
 
 const IMPORTER_ID: &str = "test-supervisor-probe";
 const PACKAGE_ID: &str = "acacia-test-import-supervisor-probe";
@@ -166,15 +165,12 @@ fn startup_timeout_kills_the_silent_process_tree() {
     .unwrap();
 
     let failure =
-        match acacia_import::start_import_worker_fixture(&executable, &initialization, config) {
+        match ImporterRegistry::start_worker_with_config(&executable, &initialization, config) {
             Ok(_) => panic!("silent worker must exceed its startup deadline"),
             Err(failure) => failure,
         };
 
-    assert!(matches!(
-        failure,
-        acacia_import::WorkerStartupError::TimedOut { .. }
-    ));
+    assert!(matches!(failure, WorkerStartupError::TimedOut { .. }));
     wait_for_file(&pids_path);
     let pids = std::fs::read_to_string(pids_path)
         .unwrap()
@@ -193,7 +189,15 @@ struct ProbeRequest {
 }
 
 fn probe_registry(config: WorkerPoolConfig) -> ImporterRegistry {
-    support::importer_registry_with_config(ImportTarget::default(), &[PACKAGE_ID], config)
+    let initialization = WorkerInitialization::new(
+        ENGINE_IDENTITY,
+        ImportTarget::default(),
+        vec!["acacia-core".to_string(), PACKAGE_ID.to_string()],
+        Vec::new(),
+    )
+    .expect("supervisor fixture initialization");
+    ImporterRegistry::start_worker_with_config(&fixture_worker_path(), &initialization, config)
+        .expect("start supervisor fixture worker")
 }
 
 fn pool_config(
@@ -277,6 +281,12 @@ fn wait_for_file(path: &Path) {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+fn fixture_worker_path() -> PathBuf {
+    let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
+    Path::new(&executable).to_path_buf()
 }
 
 fn wait_for_pid(path: &Path) -> u32 {

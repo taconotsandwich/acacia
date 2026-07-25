@@ -1,4 +1,5 @@
 use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
 
 use crate::data_fields::DataTypeSchema;
 use crate::state::EditorState;
@@ -12,13 +13,14 @@ use super::{
 /// the given base color and import it so it loads at runtime. Returns the new
 /// asset's project-relative path and id.
 pub fn create_material_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     base_color: [f32; 4],
 ) -> Result<(String, AssetId), EditorProjectError> {
     #[cfg(not(feature = "editor-package-acacia-render"))]
     {
-        let _ = (state, name, base_color);
+        let _ = (service, state, name, base_color);
         return Err(EditorProjectError::EnginePackageDisabled("acacia-render"));
     }
 
@@ -41,7 +43,7 @@ pub fn create_material_asset(
             "type = \"acacia.material.unlit\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
         );
         std::fs::write(&material_path, content)?;
-        let asset_id = match import_project_asset(state, &relative_path, false) {
+        let asset_id = match import_project_asset(service, state, &relative_path, false) {
             Ok(id) => id,
             Err(err) => {
                 let _ = std::fs::remove_file(&material_path);
@@ -59,6 +61,7 @@ pub fn create_material_asset(
 /// the schema's short name followed by one line per schema field seeded with a
 /// zero/default value that round-trips through the inspector's parser.
 pub fn create_data_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     type_name: &str,
     name: &str,
@@ -81,7 +84,7 @@ pub fn create_data_asset(
         std::fs::create_dir_all(parent)?;
     }
     std::fs::write(&data_path, default_data_asset_document(&schema))?;
-    let asset_id = match import_project_asset(state, &relative_path, false) {
+    let asset_id = match import_project_asset(service, state, &relative_path, false) {
         Ok(id) => id,
         Err(err) => {
             let _ = std::fs::remove_file(&data_path);
@@ -101,13 +104,14 @@ pub fn create_data_asset(
 /// asset's project-relative path and id. This lets the editor create geometry
 /// without an external modeling tool.
 pub fn create_primitive_mesh_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     shape: &str,
     name: &str,
 ) -> Result<(String, AssetId), EditorProjectError> {
     #[cfg(not(feature = "editor-package-acacia-render3d"))]
     {
-        let _ = (state, shape, name);
+        let _ = (service, state, shape, name);
         return Err(EditorProjectError::EnginePackageDisabled("acacia-render3d"));
     }
 
@@ -133,7 +137,7 @@ pub fn create_primitive_mesh_asset(
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(&mesh_path, acacia_mesh::encode_mesh(&mesh))?;
-        let asset_id = match import_project_asset(state, &relative_path, false) {
+        let asset_id = match import_project_asset(service, state, &relative_path, false) {
             Ok(id) => id,
             Err(err) => {
                 let _ = std::fs::remove_file(&mesh_path);

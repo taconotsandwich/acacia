@@ -2,6 +2,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::ProjectImportStore;
+use acacia_import::ProjectImportService;
 
 use crate::state::EditorState;
 
@@ -19,6 +20,7 @@ use super::super::{
 /// UIDocument and journal the stylesheet rewrite for undo/redo. The stylesheet
 /// remains a separate file; this does not inline it into the HTML.
 pub fn edit_ui_document_stylesheet_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     href: &str,
@@ -69,13 +71,13 @@ pub fn edit_ui_document_stylesheet_field_journaled(
 
     write_project_file_atomically(&stylesheet_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited UI stylesheet {href}.{field}."), "ui");
 
@@ -103,6 +105,7 @@ pub fn edit_ui_document_stylesheet_field_journaled(
 /// HTML source, and missing declarations create an explicit `#id` rule in the
 /// last editable stylesheet source.
 pub fn set_ui_document_style_property_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
@@ -271,11 +274,11 @@ pub fn set_ui_document_style_property_journaled(
         )
     } else {
         drop(write);
-        let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+        let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
         let store = ProjectImportStore::open(&project_dir)?;
         let transaction_id = state.record_asset_filesystem_edit(
             label.clone(),
-            asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+            asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
         );
         state.report_info(
             format!("Set UI style {element_id}.{property} in {edited_source_label}."),

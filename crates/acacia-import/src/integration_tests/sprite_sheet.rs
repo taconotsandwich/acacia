@@ -1,21 +1,15 @@
 #![cfg(all(feature = "acacia-render2d", feature = "import-worker-fixtures"))]
 
-//! Integration tests for the `.spritesheet` (TexturePacker / ShoeBox JSON)
-//! importer. Fixtures are generated at test time — no committed binaries.
-
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{
-    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportTarget,
-};
+use acacia_asset::{AssetKey, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
-use acacia_import::ImporterRegistry;
 use acacia_render2d::sprite_asset::{StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
-mod support;
+use crate::{ImportOutcome, ProjectImportService};
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
@@ -26,80 +20,51 @@ fn temp_dir(label: &str) -> PathBuf {
     path.canonicalize().expect("canonical temp dir")
 }
 
-fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
-    let pixels: Vec<u8> = (0..w * h).flat_map(|_| color).collect();
-    let mut buf = Vec::new();
-    image::codecs::png::PngEncoder::new(&mut buf)
-        .write_image(&pixels, w, h, image::ExtendedColorType::Rgba8)
+fn write_solid_png(path: &Path, width: u32, height: u32, color: [u8; 4]) {
+    let pixels: Vec<u8> = (0..width * height).flat_map(|_| color).collect();
+    let mut buffer = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut buffer)
+        .write_image(&pixels, width, height, image::ExtendedColorType::Rgba8)
         .expect("encode png");
-    fs::write(path, &buf).expect("write png");
+    fs::write(path, &buffer).expect("write png");
 }
 
-fn run(asset_dir: &Path, descriptor: &Path) -> acacia_asset::ImportResult {
-    let cache_dir = temp_dir("cache");
-    let asset_id = AssetId::new();
-    let source_path = descriptor
-        .strip_prefix(asset_dir)
-        .expect("descriptor must be below asset root")
-        .to_str()
-        .expect("descriptor path must be UTF-8");
-    let source_key = AssetKey::project(source_path).unwrap();
-    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render2d"]);
-    let settings = registry
-        .resolve_by_id("sprite-sheet")
-        .expect("sprite-sheet importer in worker catalog")
-        .settings_schema()
-        .defaults();
-    let analyze_request = ImportAnalyzeRequest::new(
-        asset_id,
-        source_key.clone(),
-        descriptor.to_string_lossy(),
-        asset_dir.to_string_lossy(),
-        settings,
+fn import_service(asset_dir: &Path, packages: &[&str]) -> ProjectImportService {
+    super::fixture_import_service(
+        asset_dir
+            .parent()
+            .expect("asset directory has project root"),
         ImportTarget::default(),
-        BTreeMap::from([(source_key, asset_id)]),
+        packages,
     )
-    .unwrap();
-    let ctx = materialized_request(&registry, &analyze_request, &cache_dir);
-    let result = registry
-        .execute("sprite-sheet", &ctx)
-        .expect("spritesheet import should succeed");
-    let _ = cache_dir;
-    result
 }
 
-fn materialized_request(
-    registry: &ImporterRegistry,
-    analyze_request: &ImportAnalyzeRequest,
-    output_dir: &Path,
-) -> ImportExecuteRequest {
-    let manifest = ImportManifest::new(analyze_request.target().clone());
-    let action = registry
-        .materialize_action("sprite-sheet", analyze_request, &manifest)
-        .expect("materialize spritesheet action");
-    ImportExecuteRequest::new(
-        action,
-        analyze_request.source_path(),
-        output_dir.to_string_lossy(),
-        analyze_request.asset_root(),
-    )
-    .unwrap()
+fn run(asset_dir: &Path, descriptor: &Path) -> ImportOutcome {
+    import_service(asset_dir, &["acacia-render2d"])
+        .import_file(descriptor)
+        .expect("spritesheet import should succeed")
 }
 
-fn read_atlas(path: &str) -> StoredTextureAtlas {
-    let bytes = fs::read(path).expect("read atlas cache");
+fn read_atlas(path: &Path) -> StoredTextureAtlas {
+    let bytes = fs::read(path).expect("read atlas object");
     acacia_binary::from_value(
         acacia_binary::binary_value::decode(&bytes).expect("decode atlas AVAL"),
     )
     .expect("parse atlas value")
 }
 
-fn read_sprite(path: &str) -> StoredSprite {
-    let bytes = fs::read(path).expect("read sprite cache");
+fn read_sprite(path: &Path) -> StoredSprite {
+    let bytes = fs::read(path).expect("read sprite object");
     acacia_binary::from_value(
         acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"),
     )
     .expect("parse sprite value")
+}
+
+fn remove_project(asset_dir: &Path) {
+    if let Some(project_root) = asset_dir.parent() {
+        fs::remove_dir_all(project_root).ok();
+    }
 }
 
 #[test]
@@ -144,22 +109,20 @@ metadata = "sheet.json"
     )
     .expect("write descriptor");
 
-    let result = run(&asset_dir, &descriptor);
+    let outcome = run(&asset_dir, &descriptor);
+    assert_eq!(outcome.artifacts.len(), 4, "{:#?}", outcome.artifacts);
 
-    // 1 texture + 2 sprites + 1 atlas = 4 outputs.
-    assert_eq!(result.outputs.len(), 4, "{:#?}", result.outputs);
-
-    let atlas_output = result
-        .outputs
+    let atlas_output = outcome
+        .artifacts
         .iter()
-        .find(|o| o.type_name == "TextureAtlas")
+        .find(|output| output.type_name == "TextureAtlas")
         .expect("atlas output");
     let atlas = read_atlas(&atlas_output.output_path);
     assert_eq!(atlas.sprites.len(), 2);
     assert_eq!(atlas.width, 32);
     assert_eq!(atlas.height, 16);
 
-    fs::remove_dir_all(&asset_dir).ok();
+    remove_project(&asset_dir);
 }
 
 #[test]
@@ -195,18 +158,18 @@ format = "auto"
     )
     .expect("write descriptor");
 
-    let result = run(&asset_dir, &descriptor);
+    let outcome = run(&asset_dir, &descriptor);
     let atlas = read_atlas(
-        &result
-            .outputs
+        &outcome
+            .artifacts
             .iter()
-            .find(|o| o.type_name == "TextureAtlas")
+            .find(|output| output.type_name == "TextureAtlas")
             .expect("atlas output")
             .output_path,
     );
     assert_eq!(atlas.sprites.len(), 2);
 
-    fs::remove_dir_all(&asset_dir).ok();
+    remove_project(&asset_dir);
 }
 
 #[test]
@@ -243,11 +206,11 @@ metadata = "sheet.json"
     )
     .expect("write descriptor");
 
-    let result = run(&asset_dir, &descriptor);
-    let sprite_output = result
-        .outputs
+    let outcome = run(&asset_dir, &descriptor);
+    let sprite_output = outcome
+        .artifacts
         .iter()
-        .find(|o| o.type_name == "Sprite")
+        .find(|output| output.type_name == "Sprite")
         .expect("sprite output");
     let sprite = read_sprite(&sprite_output.output_path);
     let trim = sprite.trim_rect.expect("trim_rect must be set");
@@ -256,13 +219,12 @@ metadata = "sheet.json"
     assert!((trim.max.x - 12.0).abs() < 1e-6);
     assert!((trim.max.y - 8.0).abs() < 1e-6);
 
-    fs::remove_dir_all(&asset_dir).ok();
+    remove_project(&asset_dir);
 }
 
 #[test]
 fn no_op_reimport_is_silent_when_nothing_changed() {
     let asset_dir = temp_dir("noop");
-    let cache_dir = temp_dir("noop-cache");
     let image_path = asset_dir.join("sheet.png");
     write_solid_png(&image_path, 32, 16, [128, 128, 128, 255]);
     fs::write(
@@ -278,25 +240,17 @@ metadata = "sheet.json"
 "#,
     )
     .expect("descriptor");
+    let import_service = import_service(&asset_dir, &["acacia-render", "acacia-render2d"]);
 
-    let registry = support::importer_registry(
-        ImportTarget::default(),
-        &["acacia-render", "acacia-render2d"],
-    );
-    let mut pipeline = registry.into_pipeline(
-        asset_dir
-            .parent()
-            .expect("asset directory has project root"),
-    );
-    pipeline.import_all().expect("first run");
-    let stale = pipeline.stale_assets().expect("stale check");
+    import_service.import_all().expect("first run");
+    let stale = import_service.stale_assets().expect("stale check");
     assert!(
         stale.is_empty(),
         ".spritesheet should not be stale after a no-op reimport: {stale:?}"
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    drop(import_service);
+    remove_project(&asset_dir);
 }
 
 #[test]
@@ -319,47 +273,38 @@ metadata = "sheet.json"
 "#,
     )
     .expect("write descriptor");
+    let target = ImportTarget::default();
+    let import_service = import_service(&asset_dir, &["acacia-render2d"]);
 
-    let cache_dir = temp_dir("inputs-cache");
-    let asset_id = AssetId::new();
-    let source_key = AssetKey::project("assets/sheet.spritesheet").unwrap();
-    let registry = support::importer_registry(ImportTarget::default(), &["acacia-render2d"]);
-    let settings = registry
-        .resolve_by_id("sprite-sheet")
-        .expect("sprite-sheet importer in worker catalog")
-        .settings_schema()
-        .defaults();
-    let analyze_request = ImportAnalyzeRequest::new(
-        asset_id,
-        source_key.clone(),
-        descriptor.to_string_lossy(),
-        asset_dir.to_string_lossy(),
-        settings,
-        ImportTarget::default(),
-        BTreeMap::from([(source_key, asset_id)]),
-    )
-    .unwrap();
-    let analysis = registry
-        .analyze("sprite-sheet", &analyze_request)
-        .expect("analyze spritesheet");
-    let ctx = materialized_request(&registry, &analyze_request, &cache_dir);
-    let _ = registry
-        .execute("sprite-sheet", &ctx)
+    import_service
+        .import_file(&descriptor)
         .expect("import should succeed");
 
-    // Both image and metadata files must be recorded so editing them forces
-    // reimport.
-    assert!(
-        analysis.source_inputs().iter().any(|p| p == &image_path),
-        "image path missing from source_inputs: {:?}",
-        analysis.source_inputs()
-    );
-    assert!(
-        analysis.source_inputs().iter().any(|p| p == &json_path),
-        "metadata path missing from source_inputs: {:?}",
-        analysis.source_inputs()
+    let project_root = asset_dir
+        .parent()
+        .expect("asset directory has project root");
+    let store = ProjectImportStore::open(project_root).expect("open project import store");
+    let manifest = store
+        .manifest(&target)
+        .expect("spritesheet target manifest");
+    let source_key = AssetKey::project("assets/sheet.spritesheet").unwrap();
+    let record = manifest
+        .get(&source_key)
+        .expect("spritesheet import record");
+    let inputs = record
+        .action
+        .source_inputs()
+        .iter()
+        .map(|input| input.source_key().to_string())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        inputs,
+        BTreeSet::from([
+            "project://assets/sheet.json".to_string(),
+            "project://assets/sheet.png".to_string(),
+        ])
     );
 
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
+    drop(import_service);
+    remove_project(&asset_dir);
 }

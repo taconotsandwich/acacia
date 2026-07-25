@@ -1,8 +1,6 @@
-use std::path::Path;
-
 use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
-use acacia_import::ImportOutcome;
+use acacia_import::{ImportOptions, ImportOutcome, ProjectImportService};
 
 use crate::state::EditorState;
 
@@ -28,15 +26,17 @@ impl ProjectImportOptions {
 }
 
 pub fn import_project_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     path: &str,
     force: bool,
 ) -> Result<AssetId, EditorProjectError> {
-    import_project_asset_with_options(state, path, ProjectImportOptions::new(force))
+    import_project_asset_with_options(service, state, path, ProjectImportOptions::new(force))
         .map(|outcome| outcome.asset_id)
 }
 
 pub fn import_project_asset_with_options(
+    service: &ProjectImportService,
     state: &mut EditorState,
     path: &str,
     options: ProjectImportOptions,
@@ -46,8 +46,8 @@ pub fn import_project_asset_with_options(
     let source_file = resolve_asset_source_file(&project_dir, &relative_path)?
         .ok_or_else(|| EditorProjectError::InvalidAssetPath(relative_path.clone()))?;
 
-    let outcome = import_project_file(&project_dir, &source_file, options)?;
-    state.set_assets(load_asset_registry(&project_dir)?);
+    let outcome = import_project_file(service, &source_file, options)?;
+    state.set_assets(load_asset_registry(service, &project_dir)?);
     state.report_info(
         format!(
             "Imported asset {relative_path} with importer {}.",
@@ -58,22 +58,8 @@ pub fn import_project_asset_with_options(
     Ok(outcome)
 }
 
-/// Run a single-file import off the UI thread, with no [`EditorState`]: the
-/// entry point the editor shell's background auto-import worker calls. Publishes
-/// one project-import generation exactly like the manual path
-/// ([`import_project_asset_with_options`]); the shell then folds the outcome
-/// back on the UI thread via [`apply_background_import_outcome`]. The caller
-/// holds the import gate around this so the import cycle serializes against the
-/// session's manual imports.
-pub fn import_project_file_headless(
-    project_dir: &Path,
-    source_file: &Path,
-    options: ProjectImportOptions,
-) -> Result<ImportOutcome, acacia_import::ImportFailure> {
-    import_project_file(project_dir, source_file, options)
-}
-
 pub fn reimport_project_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
 ) -> Result<AssetId, EditorProjectError> {
@@ -89,8 +75,8 @@ pub fn reimport_project_asset(
         .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
     drop(write);
 
-    let outcome = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true))?;
-    state.set_assets(load_asset_registry(&project_dir)?);
+    let outcome = import_project_file(service, &source_file, ProjectImportOptions::new(true))?;
+    state.set_assets(load_asset_registry(service, &project_dir)?);
     state.report_info(
         format!(
             "Reimported asset {source_path} with importer {}.",
@@ -118,11 +104,12 @@ pub fn reimport_project_asset(
 /// so this only refreshes the editor's view of it. `outcomes` is the batch the debounced
 /// worker reimported in one cycle; it is used only to phrase the console line.
 pub fn apply_background_import_outcome(
+    service: &ProjectImportService,
     state: &mut EditorState,
     outcomes: &[ImportOutcome],
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    state.set_assets_preserving_history(load_asset_registry(&project_dir)?);
+    state.set_assets_preserving_history(load_asset_registry(service, &project_dir)?);
     match outcomes {
         [] => {}
         [outcome] => state.report_info(
@@ -141,14 +128,15 @@ pub fn apply_background_import_outcome(
 }
 
 pub fn reimport_stale_project_assets(
+    service: &ProjectImportService,
     state: &mut EditorState,
 ) -> Result<Vec<AssetId>, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let assets = load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?;
+    let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Full)?;
     let stale_source_paths = stale_source_paths_from_assets(&assets);
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);
-    let imported = import_project_asset_sources(state, stale_source_paths)?;
+    let imported = import_project_asset_sources(service, state, stale_source_paths)?;
 
     if imported.is_empty() {
         state.report_info("No stale assets to reimport.", "assets");
@@ -162,12 +150,27 @@ pub fn reimport_stale_project_assets(
 }
 
 pub(super) fn import_project_asset_sources(
+    service: &ProjectImportService,
     state: &mut EditorState,
     source_paths: Vec<String>,
 ) -> Result<Vec<AssetId>, EditorProjectError> {
+    if source_paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let project_dir = open_project_dir_from_state(state)?;
+    let mut transaction = service.begin()?;
     let mut imported = Vec::new();
     for source_path in source_paths {
-        imported.push(import_project_asset(state, &source_path, true)?);
+        let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+            .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
+        imported.push(
+            transaction
+                .import_file_with_options(&source_file, ImportOptions { force: true })?
+                .asset_id,
+        );
     }
+    transaction.commit()?;
+    state.set_assets(load_asset_registry(service, &project_dir)?);
+    refresh_data_asset_type_names(state, &project_dir);
     Ok(imported)
 }

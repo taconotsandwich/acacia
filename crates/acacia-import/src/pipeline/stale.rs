@@ -6,7 +6,7 @@ use super::paths::source_path_from_registry_path;
 use super::ImportPipeline;
 
 impl ImportPipeline {
-    pub fn stale_assets(&self) -> Result<Vec<AssetId>, ImportFailure> {
+    pub(crate) fn stale_assets(&self) -> Result<Vec<AssetId>, ImportFailure> {
         let mut stale = Vec::new();
 
         for entry in self.registry.all_entries() {
@@ -17,6 +17,22 @@ impl ImportPipeline {
                 continue;
             };
             let full_path = self.asset_dir.join(source_path);
+            match full_path.symlink_metadata() {
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => {
+                    return Err(source_failure(
+                        &full_path,
+                        &self.target,
+                        Some(entry.key()),
+                        Some(entry.id()),
+                        entry.importer().map(|binding| binding.importer_id()),
+                        ImportFailurePhase::Preparation,
+                        ImportFailureKind::Io,
+                        error.into(),
+                    ));
+                }
+            }
             self.importer_registry
                 .validate_registry_entry(entry)
                 .map_err(|error| {

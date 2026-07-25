@@ -1,4 +1,5 @@
 use acacia_asset::ProjectImportStore;
+use acacia_import::ProjectImportService;
 use acacia_node::{to_toml_string, write_node_file, NodeFile};
 
 use crate::state::{EditorState, Node};
@@ -19,6 +20,7 @@ use super::{
 /// The selected node comes from the Asset Structure panel; edits rewrite the
 /// `.acacia` source in place and are journaled for undo/redo.
 pub fn edit_node_asset_node_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     node_id: &str,
@@ -111,13 +113,13 @@ pub fn edit_node_asset_node_field_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     drop(write);
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
     let store = ProjectImportStore::open(&project_dir)?;
     let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_store(&project_dir, &store, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(
         format!("Edited Node asset node {node_id}.{field}."),
@@ -147,6 +149,7 @@ pub fn edit_node_asset_node_field_journaled(
 /// instantiated, so it needs only the file and a registry record, not an
 /// import-cache entry.
 pub fn write_node_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     node_asset: &NodeFile,
@@ -167,9 +170,10 @@ pub fn write_node_asset(
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    register_project_source_asset(&project_dir, write.registry_mut(), &relative_path, "Node")?;
-    let store = commit_project_asset_write(&project_dir, write)?;
+    register_project_source_asset(service, write.registry_mut(), &relative_path, "Node")?;
+    let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
+        service,
         &project_dir,
         &store,
         AssetLifecycleScan::Fast,
@@ -179,6 +183,7 @@ pub fn write_node_asset(
 }
 
 pub fn write_existing_node_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     relative_path: &str,
     node_asset: &NodeFile,
@@ -194,9 +199,10 @@ pub fn write_existing_node_asset(
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    register_project_source_asset(&project_dir, write.registry_mut(), &normalized, "Node")?;
-    let store = commit_project_asset_write(&project_dir, write)?;
+    register_project_source_asset(service, write.registry_mut(), &normalized, "Node")?;
+    let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
+        service,
         &project_dir,
         &store,
         AssetLifecycleScan::Fast,

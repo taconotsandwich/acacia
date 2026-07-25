@@ -5,12 +5,12 @@ fn import_project_asset_rejects_symlink_source_outside_project() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let outside = temp.path().join("outside.txt");
     std::fs::write(&outside, "outside").unwrap();
     std::os::unix::fs::symlink(&outside, project_dir.join("assets/outside-link.txt")).unwrap();
 
-    let result = import_project_asset(&mut state, "assets/outside-link.txt", false);
+    let result = import_project_asset(&service, &mut state, "assets/outside-link.txt", false);
 
     assert!(matches!(
         result,
@@ -24,7 +24,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "v1").unwrap();
@@ -65,9 +65,9 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
         },
         &[("primary.bin", b"old-primary"), ("child.bin", b"old-child")],
     );
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
 
-    let imported = reimport_stale_project_assets(&mut state).unwrap();
+    let imported = reimport_stale_project_assets(&service, &mut state).unwrap();
 
     assert_eq!(imported.len(), 1);
 }
@@ -78,11 +78,11 @@ fn project_assets_reject_unprefixed_paths() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::write(project_dir.join("assets/player.node_asset"), "node_asset").unwrap();
 
     assert!(matches!(
-        register_project_asset(&mut state, "player.node_asset"),
+        register_project_asset(&service, &mut state, "player.node_asset"),
         Err(EditorProjectError::InvalidAssetPath(_))
     ));
 }
@@ -93,12 +93,13 @@ fn import_project_asset_uses_registry_catalog_owner() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/forced.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "forced").unwrap();
 
     let outcome = import_project_asset_with_options(
+        &service,
         &mut state,
         "assets/custom/forced.txt",
         ProjectImportOptions::new(false),
@@ -120,13 +121,14 @@ fn apply_background_import_outcome_preserves_undo_history() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/model.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "v1").unwrap();
 
     // A manual, user-invoked import registers the asset and clears history.
     let outcome = import_project_asset_with_options(
+        &service,
         &mut state,
         "assets/custom/model.txt",
         ProjectImportOptions::new(false),
@@ -152,7 +154,7 @@ fn apply_background_import_outcome_preserves_undo_history() {
     // A background reimport completes; the shell tick applies the outcome. The
     // list is refreshed from the registry (the phantom is gone) but the undo
     // history survives.
-    apply_background_import_outcome(&mut state, std::slice::from_ref(&outcome)).unwrap();
+    apply_background_import_outcome(&service, &mut state, std::slice::from_ref(&outcome)).unwrap();
 
     let snapshot = state.snapshot();
     assert!(
@@ -182,12 +184,17 @@ fn import_project_asset_rejects_unsupported_extension_without_registry_entry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/unsupported.binpack");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "unsupported").unwrap();
 
-    let result = import_project_asset(&mut state, "assets/custom/unsupported.binpack", false);
+    let result = import_project_asset(
+        &service,
+        &mut state,
+        "assets/custom/unsupported.binpack",
+        false,
+    );
 
     let Err(EditorProjectError::Import(failure)) = result else {
         panic!("unsupported extension must return a structured import failure");
@@ -225,14 +232,14 @@ fn move_project_asset_moves_file_and_updates_registry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
         "node_asset",
     )
     .unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -242,7 +249,13 @@ fn move_project_asset_moves_file_and_updates_registry() {
         .id
         .clone();
 
-    move_project_asset(&mut state, &asset_id, "assets/custom/enemy.node_asset").unwrap();
+    move_project_asset(
+        &service,
+        &mut state,
+        &asset_id,
+        "assets/custom/enemy.node_asset",
+    )
+    .unwrap();
 
     assert!(!project_dir.join("assets/custom/player.node_asset").exists());
     assert_eq!(
@@ -270,7 +283,7 @@ fn move_project_asset_updates_same_source_subassets() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
@@ -283,9 +296,10 @@ fn move_project_asset_updates_same_source_subassets() {
         .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
         .unwrap();
     write_test_registry(&project_dir, &registry);
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
 
     move_project_asset_journaled(
+        &service,
         &mut state,
         &primary_id.to_string(),
         "assets/custom/renamed.txt",
@@ -320,14 +334,14 @@ fn move_project_asset_creates_missing_target_folders() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
         "node_asset",
     )
     .unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -337,7 +351,13 @@ fn move_project_asset_creates_missing_target_folders() {
         .id
         .clone();
 
-    move_project_asset(&mut state, &asset_id, "assets/new-folder/enemy.node_asset").unwrap();
+    move_project_asset(
+        &service,
+        &mut state,
+        &asset_id,
+        "assets/new-folder/enemy.node_asset",
+    )
+    .unwrap();
 
     assert!(!project_dir.join("assets/custom/player.node_asset").exists());
     assert_eq!(
@@ -357,7 +377,7 @@ fn move_project_asset_rejects_duplicate_target() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
@@ -365,8 +385,8 @@ fn move_project_asset_rejects_duplicate_target() {
     )
     .unwrap();
     std::fs::write(project_dir.join("assets/custom/enemy.node_asset"), "enemy").unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
-    register_project_asset(&mut state, "assets/custom/enemy.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/enemy.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -376,7 +396,12 @@ fn move_project_asset_rejects_duplicate_target() {
         .id
         .clone();
 
-    let result = move_project_asset(&mut state, &asset_id, "assets/custom/enemy.node_asset");
+    let result = move_project_asset(
+        &service,
+        &mut state,
+        &asset_id,
+        "assets/custom/enemy.node_asset",
+    );
 
     assert!(matches!(
         result,
@@ -426,14 +451,14 @@ fn rename_project_asset_keeps_parent_folder() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
         "node_asset",
     )
     .unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -443,7 +468,7 @@ fn rename_project_asset_keeps_parent_folder() {
         .id
         .clone();
 
-    rename_project_asset(&mut state, &asset_id, "hero.node_asset").unwrap();
+    rename_project_asset(&service, &mut state, &asset_id, "hero.node_asset").unwrap();
 
     assert!(project_dir.join("assets/custom/hero.node_asset").exists());
     assert!(state

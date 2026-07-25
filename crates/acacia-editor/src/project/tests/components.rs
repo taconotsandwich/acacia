@@ -1,13 +1,50 @@
+/// A manifest exercising every default-bearing field kind the creation flow can
+/// emit: scalars (string/int/float/bool), a fixed-arity vector, an enum, and an
+/// array. The short name `LootData` is what the created file's header carries.
+const CREATE_MANIFEST_FIXTURE: &str = r#"{
+    "schemaVersion": 1,
+    "types": [{
+        "fullName": "Game.Scripts.LootData",
+        "name": "LootData",
+        "typeId": 99,
+        "fields": [
+            { "name": "label", "tomlKey": "label", "type": { "kind": "string" } },
+            { "name": "value", "tomlKey": "value", "type": { "kind": "i32" } },
+            { "name": "weight", "tomlKey": "weight", "type": { "kind": "f32" } },
+            { "name": "unique", "tomlKey": "unique", "type": { "kind": "bool" } },
+            { "name": "offset", "tomlKey": "offset", "type": { "kind": "vec3" } },
+            { "name": "rarity", "tomlKey": "rarity", "type": { "kind": "enum", "variants": ["Common", "Rare", "Epic"] } },
+            { "name": "tags", "tomlKey": "tags", "type": { "kind": "array", "element": { "kind": "string" } } }
+        ]
+    }]
+}"#;
+
+fn project_for_create(
+    manifest: Option<&str>,
+) -> (
+    tempfile::TempDir,
+    EditorState,
+    acacia_import::ProjectImportService,
+) {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    write_data_manifest(&project_dir, manifest);
+    refresh_project_assets(&service, &mut state).unwrap();
+    (temp, state, service)
+}
+
 #[cfg(feature = "editor-package-acacia-render3d")]
 #[test]
 fn create_primitive_mesh_asset_writes_mesh_and_imports() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let (relative_path, asset_id) =
-        create_primitive_mesh_asset(&mut state, "cube", "Block").unwrap();
+        create_primitive_mesh_asset(&service, &mut state, "cube", "Block").unwrap();
 
     assert_eq!(relative_path, "assets/meshes/Block.mesh");
     assert!(!std::fs::read(project_dir.join(&relative_path))
@@ -27,10 +64,11 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
 ))]
 #[test]
 fn create_data_asset_writes_typed_defaults_and_imports() {
-    let (temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
     let project_dir = temp.path().join("sample-project");
 
-    let (relative_path, asset_id) = create_data_asset(&mut state, "LootData", "Sword").unwrap();
+    let (relative_path, asset_id) =
+        create_data_asset(&service, &mut state, "LootData", "Sword").unwrap();
     assert_eq!(relative_path, "assets/data/Sword.acaciadata");
 
     let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
@@ -64,25 +102,25 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
 ))]
 #[test]
 fn create_data_asset_accepts_fully_qualified_type_name() {
-    let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
     // The long name resolves to the same schema; the file header is still short.
     let (relative_path, _id) =
-        create_data_asset(&mut state, "Game.Scripts.LootData", "Chest").unwrap();
+        create_data_asset(&service, &mut state, "Game.Scripts.LootData", "Chest").unwrap();
     assert_eq!(relative_path, "assets/data/Chest.acaciadata");
 }
 
 #[test]
 fn create_data_asset_rejects_unknown_type() {
-    let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
-    let err = create_data_asset(&mut state, "ArmorData", "Plate").unwrap_err();
+    let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let err = create_data_asset(&service, &mut state, "ArmorData", "Plate").unwrap_err();
     assert!(matches!(err, EditorProjectError::UnknownDataType(_)));
 }
 
 #[test]
 fn create_data_asset_rejects_when_no_manifest() {
     // A never-built project has no schema, so every type is unknown.
-    let (_temp, mut state) = project_for_create(None);
-    let err = create_data_asset(&mut state, "LootData", "Sword").unwrap_err();
+    let (_temp, mut state, service) = project_for_create(None);
+    let err = create_data_asset(&service, &mut state, "LootData", "Sword").unwrap_err();
     assert!(matches!(err, EditorProjectError::UnknownDataType(_)));
 }
 
@@ -92,24 +130,24 @@ fn create_data_asset_rejects_when_no_manifest() {
 ))]
 #[test]
 fn create_data_asset_rejects_name_collision() {
-    let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
-    create_data_asset(&mut state, "LootData", "Sword").unwrap();
+    let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    create_data_asset(&service, &mut state, "LootData", "Sword").unwrap();
     // A second create at the same stem reports the existing path, matching the
     // material creation flow.
-    let err = create_data_asset(&mut state, "LootData", "Sword").unwrap_err();
+    let err = create_data_asset(&service, &mut state, "LootData", "Sword").unwrap_err();
     assert!(matches!(err, EditorProjectError::AssetPathExists(_)));
 }
 
 #[test]
 fn create_data_asset_rejects_invalid_name() {
-    let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
-    let err = create_data_asset(&mut state, "LootData", "bad/name").unwrap_err();
+    let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let err = create_data_asset(&service, &mut state, "LootData", "bad/name").unwrap_err();
     assert!(matches!(err, EditorProjectError::InvalidAssetName(_)));
 }
 
 #[test]
 fn refresh_populates_cached_data_asset_type_names() {
-    let (_temp, state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+    let (_temp, state, _service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
     assert_eq!(
         state.snapshot().data_asset_types,
         vec!["LootData".to_string()]
@@ -126,9 +164,10 @@ fn empty_field_set_writes_header_only() {
         "schemaVersion": 1,
         "types": [{ "fullName": "G.MarkerData", "name": "MarkerData", "typeId": 1, "fields": [] }]
     }"#;
-    let (temp, mut state) = project_for_create(Some(manifest));
+    let (temp, mut state, service) = project_for_create(Some(manifest));
     let project_dir = temp.path().join("sample-project");
-    let (relative_path, _id) = create_data_asset(&mut state, "MarkerData", "Spawn").unwrap();
+    let (relative_path, _id) =
+        create_data_asset(&service, &mut state, "MarkerData", "Spawn").unwrap();
     let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
     assert_eq!(body, "type = \"MarkerData\"\n");
 }
@@ -140,16 +179,23 @@ fn empty_field_set_writes_header_only() {
 fn project_with_source(
     rel: &str,
     bytes: &[u8],
-) -> (tempfile::TempDir, EditorState, String, PathBuf) {
+) -> (
+    tempfile::TempDir,
+    EditorState,
+    acacia_import::ProjectImportService,
+    String,
+    PathBuf,
+) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     // The default scaffold enables only `acacia-render3d`; a wav source needs
     // the audio package so the strict importer catalog owns the extension and
     // the edit path can reimport it.
     if rel.ends_with(".wav") {
         enable_test_engine_package(&project_dir, "acacia-audio");
+        service.reload_importers().unwrap();
     }
     let abs = project_dir.join("assets").join(rel);
     std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
@@ -159,7 +205,7 @@ fn project_with_source(
         _ => bytes.to_vec(),
     };
     std::fs::write(&abs, source_bytes).unwrap();
-    register_project_asset(&mut state, &format!("assets/{rel}")).unwrap();
+    register_project_asset(&service, &mut state, &format!("assets/{rel}")).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -168,7 +214,7 @@ fn project_with_source(
         .unwrap()
         .id
         .clone();
-    (temp, state, asset_id, abs)
+    (temp, state, service, asset_id, abs)
 }
 
 fn valid_test_png_bytes() -> Vec<u8> {
@@ -188,12 +234,17 @@ fn valid_test_wav_bytes() -> Vec<u8> {
     ]
 }
 
-fn assert_catalog_default_binding(project_dir: &Path, asset_id: &str, source_file: &Path) {
+fn assert_catalog_default_binding(
+    service: &acacia_import::ProjectImportService,
+    project_dir: &Path,
+    asset_id: &str,
+    source_file: &Path,
+) {
     let registry = read_test_registry(project_dir);
     let entry = registry
         .lookup(asset_id.parse::<AssetId>().unwrap())
         .unwrap();
-    let importers = asset_lifecycle::importer_registry_for_project(project_dir).unwrap();
+    let importers = service.catalog_snapshot().unwrap();
     let expected = importers.default_binding_for_source(source_file).unwrap();
     assert_eq!(entry.importer(), Some(&expected));
 }
@@ -225,15 +276,27 @@ fn video_clip_asset_exposes_read_only_preview_metadata() {
 
 #[test]
 fn image_registration_persists_catalog_default_settings() {
-    let (temp, _state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
-    assert_catalog_default_binding(&temp.path().join("sample-project"), &asset_id, &source_file);
+    let (temp, _state, service, asset_id, source_file) =
+        project_with_source("sprites/hero.png", b"png");
+    assert_catalog_default_binding(
+        &service,
+        &temp.path().join("sample-project"),
+        &asset_id,
+        &source_file,
+    );
 }
 
 #[cfg(feature = "editor-package-acacia-audio")]
 #[test]
 fn audio_registration_persists_catalog_default_settings() {
-    let (temp, _state, asset_id, source_file) = project_with_source("audio/music.wav", b"wav");
-    assert_catalog_default_binding(&temp.path().join("sample-project"), &asset_id, &source_file);
+    let (temp, _state, service, asset_id, source_file) =
+        project_with_source("audio/music.wav", b"wav");
+    assert_catalog_default_binding(
+        &service,
+        &temp.path().join("sample-project"),
+        &asset_id,
+        &source_file,
+    );
 }
 
 // -- Project-settings write path --------------------------------------

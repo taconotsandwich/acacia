@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     normalize_importer_extension, AssetRegistry, AssetRegistryError, ImportActionIdentity,
     ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportResult,
-    ImportTarget, ImportValidateSettingsRequest, ImporterBinding, ImporterCatalog,
-    ImporterCatalogEntry, ImporterRequest, ImporterResponse, ImporterSettings, RegistryEntry,
+    ImportTarget, ImportValidateSettingsRequest, ImporterCatalog, ImporterCatalogEntry,
+    ImporterRequest, ImporterResponse, ImporterSettings, RegistryEntry,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{
@@ -29,7 +29,6 @@ pub enum ImporterResolutionError {
 }
 
 pub struct ImporterRegistry {
-    engine_identity: String,
     target: ImportTarget,
     catalog: ImporterCatalog,
     worker: WorkerSupervisor,
@@ -50,14 +49,17 @@ impl ImporterRegistry {
     ) -> Result<Self, WorkerStartupError> {
         let (worker, catalog) = WorkerSupervisor::start(executable, initialization, config)?;
         Ok(Self {
-            engine_identity: initialization.engine_identity().to_string(),
             target: initialization.target().clone(),
             catalog,
             worker,
         })
     }
 
-    pub fn resolve(&self, path: &Path) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
+    #[cfg(test)]
+    pub(crate) fn resolve(
+        &self,
+        path: &Path,
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
         self.catalog_entry_for_source(path)
     }
 
@@ -79,13 +81,6 @@ impl ImporterRegistry {
         self.catalog_entry_for_extension(extension)
     }
 
-    pub fn resolve_extension(
-        &self,
-        extension: &str,
-    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
-        self.catalog_entry_for_extension(extension)
-    }
-
     fn catalog_entry_for_extension(
         &self,
         extension: &str,
@@ -104,7 +99,8 @@ impl ImporterRegistry {
             })
     }
 
-    pub fn resolve_by_id(
+    #[cfg(test)]
+    pub(crate) fn resolve_by_id(
         &self,
         id: &str,
     ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
@@ -166,13 +162,6 @@ impl ImporterRegistry {
 
     pub(crate) fn worker_capacity(&self) -> usize {
         self.worker.capacity()
-    }
-
-    pub fn default_binding_for_source(
-        &self,
-        path: &Path,
-    ) -> Result<ImporterBinding, AssetRegistryError> {
-        self.catalog.default_binding_for_source(path)
     }
 
     pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), AssetRegistryError> {
@@ -318,17 +307,6 @@ impl ImporterRegistry {
             .register_imported_source(registry, path, type_name)
     }
 
-    pub fn configure_imported_source(
-        &self,
-        registry: &mut AssetRegistry,
-        path: &str,
-        type_name: impl Into<String>,
-        settings: ImporterSettings,
-    ) -> Result<AssetId, AssetRegistryError> {
-        self.catalog
-            .configure_imported_source(registry, path, type_name, settings)
-    }
-
     pub fn has_importer_for_file(&self, path: &Path) -> bool {
         self.catalog_entry_for_source(path).is_ok()
     }
@@ -337,19 +315,8 @@ impl ImporterRegistry {
         &self.catalog
     }
 
-    pub fn engine_identity(&self) -> &str {
-        &self.engine_identity
-    }
-
     pub fn target(&self) -> &ImportTarget {
         &self.target
-    }
-
-    pub fn into_pipeline(
-        self,
-        project_root: impl Into<PathBuf>,
-    ) -> crate::pipeline::ImportPipeline {
-        crate::pipeline::ImportPipeline::with_importer_registry(project_root, self)
     }
 }
 

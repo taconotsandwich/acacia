@@ -1,0 +1,257 @@
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Barrier};
+
+use acacia_asset::{ImportTarget, ProjectImportStore};
+use acacia_import_protocol::WorkerInitialization;
+
+use super::ProjectImportService;
+use crate::project_catalog::HostPluginRole;
+use crate::worker::WorkerPoolConfig;
+
+#[test]
+fn concurrent_service_clones_publish_complete_persistent_generations() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project
+        .path()
+        .canonicalize()
+        .expect("canonical project root");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create asset directory");
+    let first_source = asset_dir.join("first.txt");
+    let second_source = asset_dir.join("second.txt");
+    std::fs::write(&first_source, b"first").expect("write first source");
+    std::fs::write(&second_source, b"second").expect("write second source");
+
+    let target = ImportTarget::default();
+    let initialization = WorkerInitialization::new(
+        "acacia-test-engine",
+        target.clone(),
+        vec!["acacia-core".to_string()],
+        Vec::new(),
+    )
+    .expect("fixture initialization");
+    let service = ProjectImportService::fixture(
+        &project_root,
+        &fixture_worker_path(),
+        &initialization,
+        WorkerPoolConfig::default(),
+    )
+    .expect("start project import service");
+
+    let barrier = Arc::new(Barrier::new(3));
+    let first = spawn_import(service.clone(), first_source, Arc::clone(&barrier));
+    let second = spawn_import(service.clone(), second_source, Arc::clone(&barrier));
+    barrier.wait();
+    let first_id = first.join().expect("first import thread");
+    let second_id = second.join().expect("second import thread");
+
+    let snapshot = ProjectImportStore::open(&project_root).expect("open committed import store");
+    assert_eq!(
+        snapshot
+            .registry()
+            .lookup_by_path("assets/first.txt")
+            .map(|entry| entry.id()),
+        Some(first_id)
+    );
+    assert_eq!(
+        snapshot
+            .registry()
+            .lookup_by_path("assets/second.txt")
+            .map(|entry| entry.id()),
+        Some(second_id)
+    );
+    let manifest = snapshot
+        .manifest(&target)
+        .expect("committed target manifest");
+    assert!(manifest.output(first_id).is_some());
+    assert!(manifest.output(second_id).is_some());
+
+    let transaction = service
+        .begin()
+        .expect("writer lease released after imports");
+    assert!(transaction.output_path(first_id).unwrap().is_some());
+    assert!(transaction.output_path(second_id).unwrap().is_some());
+}
+
+#[test]
+fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project
+        .path()
+        .canonicalize()
+        .expect("canonical project root");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create asset directory");
+    let source = asset_dir.join("reload.txt");
+    std::fs::write(&source, b"before").expect("write source");
+    write_project_manifest(&project_root, &[]);
+
+    let target = ImportTarget::default();
+    let service = ProjectImportService::open_with_worker(
+        &project_root,
+        HostPluginRole::Client,
+        &target,
+        &fixture_worker_path(),
+    )
+    .expect("start manifest-backed import service");
+    let first = service.import_file(&source).expect("initial import");
+    assert_eq!(
+        std::fs::read(&first.artifacts[0].output_path).unwrap(),
+        b"before"
+    );
+
+    std::fs::write(&source, b"after").expect("modify source");
+    std::fs::write(project_root.join("acacia.toml"), "[project").expect("corrupt project manifest");
+    let reload_failure = service.reload_importers().unwrap_err();
+    assert_eq!(
+        reload_failure.kind(),
+        acacia_import_protocol::ImportFailureKind::ImporterUnavailable
+    );
+    let blocked = service.import_file(&source).unwrap_err();
+    assert_eq!(
+        blocked.kind(),
+        acacia_import_protocol::ImportFailureKind::ImporterUnavailable
+    );
+    assert_eq!(
+        ProjectImportStore::open(&project_root)
+            .unwrap()
+            .read_output(&target, first.asset_id)
+            .unwrap()
+            .unwrap(),
+        b"before"
+    );
+
+    write_project_manifest(&project_root, &[]);
+    service
+        .reload_importers()
+        .expect("recover importer catalog");
+    let recovered = service.import_file(&source).expect("import after recovery");
+    assert!(recovered.executed);
+    assert_eq!(
+        std::fs::read(&recovered.artifacts[0].output_path).unwrap(),
+        b"after"
+    );
+}
+
+#[test]
+fn reload_rejects_a_catalog_that_invalidates_the_persisted_registry() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project
+        .path()
+        .canonicalize()
+        .expect("canonical project root");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create asset directory");
+    let source = asset_dir.join("image.png");
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-fbx/tests/fixtures/red_diffuse.png"),
+        &source,
+    )
+    .expect("copy image fixture");
+    write_project_manifest(&project_root, &["acacia-render"]);
+
+    let target = ImportTarget::default();
+    let service = ProjectImportService::open_with_worker(
+        &project_root,
+        HostPluginRole::Client,
+        &target,
+        &fixture_worker_path(),
+    )
+    .expect("start manifest-backed import service");
+    service.import_file(&source).expect("import image");
+
+    write_project_manifest(&project_root, &[]);
+    let failure = service.reload_importers().unwrap_err();
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::StoreRejected
+    );
+    assert_eq!(
+        service.import_file(&source).unwrap_err().kind(),
+        acacia_import_protocol::ImportFailureKind::StoreRejected
+    );
+
+    write_project_manifest(&project_root, &["acacia-render"]);
+    service.reload_importers().expect("restore image catalog");
+}
+
+#[test]
+fn dependency_query_preserves_the_published_registry() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    let project_root = project
+        .path()
+        .canonicalize()
+        .expect("canonical project root");
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir(&asset_dir).expect("create asset directory");
+    std::fs::write(asset_dir.join("query-only.txt"), b"source").expect("write source");
+
+    let target = ImportTarget::default();
+    let initialization = WorkerInitialization::new(
+        "acacia-test-engine",
+        target,
+        vec!["acacia-core".to_string()],
+        Vec::new(),
+    )
+    .expect("fixture initialization");
+    let service = ProjectImportService::fixture(
+        &project_root,
+        &fixture_worker_path(),
+        &initialization,
+        WorkerPoolConfig::default(),
+    )
+    .expect("start project import service");
+
+    let mut transaction = service.begin().expect("begin import transaction");
+    assert!(transaction.base_generation_sha256().is_none());
+    transaction
+        .dependency_index()
+        .expect("build dependency index");
+    let committed = transaction.commit().expect("commit unchanged transaction");
+
+    let snapshot = ProjectImportStore::open(&project_root).expect("open import store");
+    assert_eq!(snapshot.generation_sha256(), Some(&committed));
+    assert!(snapshot
+        .registry()
+        .lookup_by_path("assets/query-only.txt")
+        .is_none());
+}
+
+fn spawn_import(
+    service: ProjectImportService,
+    source: PathBuf,
+    barrier: Arc<Barrier>,
+) -> std::thread::JoinHandle<acacia_core::AssetId> {
+    std::thread::spawn(move || {
+        barrier.wait();
+        service
+            .import_file(&source)
+            .expect("concurrent import")
+            .asset_id
+    })
+}
+
+fn fixture_worker_path() -> PathBuf {
+    let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
+    let executable = Path::new(&executable);
+    assert!(executable.is_absolute());
+    executable
+        .canonicalize()
+        .expect("fixture worker path must exist")
+}
+
+fn write_project_manifest(project_root: &Path, packages: &[&str]) {
+    let packages = packages
+        .iter()
+        .map(|package| format!("\"{package}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    std::fs::write(
+        project_root.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"service-reload\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"
+        ),
+    )
+    .expect("write project manifest");
+}

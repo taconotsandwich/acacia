@@ -9,7 +9,17 @@ impl EditorSession {
         duration: f32,
         sample_rate: f32,
     ) -> (EditorCommandResult, Option<String>) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Create animation clip failed", "assets", error),
+                    None,
+                );
+            }
+        };
         match project::create_animation_clip_asset(
+            &service,
             &mut self.workspace.state,
             name,
             duration,
@@ -67,11 +77,14 @@ impl EditorSession {
         asset_id: &str,
         sample_rate: &str,
     ) -> EditorCommandResult {
-        let outcome = project::animation_clip2d_set_sample_rate(
-            &mut self.workspace.state,
-            asset_id,
-            sample_rate,
-        );
+        let outcome = self.project_import_service().and_then(|service| {
+            project::animation_clip2d_set_sample_rate(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                sample_rate,
+            )
+        });
         self.commit_animation_edit(outcome, "Set animation sample rate failed")
     }
 
@@ -80,11 +93,14 @@ impl EditorSession {
         asset_id: &str,
         sample_rate: &str,
     ) -> EditorCommandResult {
-        let outcome = project::animation_clip3d_set_sample_rate(
-            &mut self.workspace.state,
-            asset_id,
-            sample_rate,
-        );
+        let outcome = self.project_import_service().and_then(|service| {
+            project::animation_clip3d_set_sample_rate(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                sample_rate,
+            )
+        });
         self.commit_animation_edit(outcome, "Set animation sample rate failed")
     }
 
@@ -94,12 +110,15 @@ impl EditorSession {
         key_index: usize,
         duration: &str,
     ) -> EditorCommandResult {
-        let outcome = project::animation_clip2d_set_key_duration(
-            &mut self.workspace.state,
-            asset_id,
-            key_index,
-            duration,
-        );
+        let outcome = self.project_import_service().and_then(|service| {
+            project::animation_clip2d_set_key_duration(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                key_index,
+                duration,
+            )
+        });
         self.commit_animation_edit(outcome, "Set animation key duration failed")
     }
 }

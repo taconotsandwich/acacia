@@ -29,9 +29,9 @@ fn fixture_import_worker_path() -> PathBuf {
 }
 
 fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
-    let registry =
-        assets::importer_registry_for_build_with_worker(ctx, &fixture_import_worker_path())?;
-    assets::step_import_with_registry(ctx, registry)
+    let service =
+        assets::project_import_service_for_build_with_worker(ctx, &fixture_import_worker_path())?;
+    assets::step_import(ctx, &service)
 }
 
 fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {

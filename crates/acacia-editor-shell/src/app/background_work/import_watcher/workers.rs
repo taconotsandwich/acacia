@@ -1,18 +1,27 @@
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use acacia_editor::project::{self, ProjectImportOptions};
 use acacia_editor::session::EditorJobId;
+use acacia_import::{ImportOptions, ProjectImportService};
 
-use super::events::ImportWorkerMessage;
+use super::events::{ImportDependencyIndex, ImportWorkerMessage};
+
+fn dependency_index_result(
+    import_service: &ProjectImportService,
+) -> Result<ImportDependencyIndex, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        import_service
+            .dependency_index()
+            .map_err(|error| error.to_string())
+    }))
+    .unwrap_or_else(|_| Err("dependency tracking refresh panicked".to_string()))
+}
 
 pub(super) fn spawn_import_worker(
     tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
     job_id: EditorJobId,
-    project_dir: PathBuf,
-    import_lock: Arc<Mutex<()>>,
+    import_service: ProjectImportService,
     cancel: Arc<AtomicBool>,
     batch: Vec<String>,
 ) -> JoinHandle<()> {
@@ -22,34 +31,27 @@ pub(super) fn spawn_import_worker(
             count: batch.len(),
         });
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut transaction = import_service.begin()?;
             let mut outcomes = Vec::new();
             let mut failures = Vec::new();
             let cancelled = visit_until_cancelled(&batch, &cancel, |rel| {
-                let source_file = project_dir.join(rel);
+                let source_file = import_service.project_root().join(rel);
                 if !source_file.is_file() {
                     return;
                 }
-                let outcome = {
-                    let _guard = import_lock
-                        .lock()
-                        .unwrap_or_else(|poison| poison.into_inner());
-                    project::import_project_file_headless(
-                        &project_dir,
-                        &source_file,
-                        ProjectImportOptions::new(true),
-                    )
-                };
+                let outcome = transaction
+                    .import_file_with_options(&source_file, ImportOptions { force: true });
                 match outcome {
                     Ok(outcome) => outcomes.push(outcome),
                     Err(failure) => failures.push(failure),
                 }
             });
-            let dependency_index = project::project_import_dependency_index(&project_dir)
-                .map_err(|error| error.to_string());
-            (outcomes, failures, dependency_index, cancelled)
+            transaction.commit()?;
+            let dependency_index = dependency_index_result(&import_service);
+            Ok::<_, acacia_import::ImportFailure>((outcomes, failures, dependency_index, cancelled))
         }));
         let message = match result {
-            Ok((outcomes, failures, dependency_index, cancelled)) => {
+            Ok(Ok((outcomes, failures, dependency_index, cancelled))) => {
                 ImportWorkerMessage::Completed {
                     job_id,
                     outcomes,
@@ -58,6 +60,10 @@ pub(super) fn spawn_import_worker(
                     cancelled,
                 }
             }
+            Ok(Err(error)) => ImportWorkerMessage::Failed {
+                job_id,
+                error: error.to_string(),
+            },
             Err(_) => ImportWorkerMessage::Failed {
                 job_id,
                 error: "the auto-import worker thread panicked".to_string(),
@@ -83,14 +89,10 @@ pub(super) fn visit_until_cancelled<T>(
 
 pub(super) fn spawn_dependency_index_refresh(
     tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
-    project_dir: PathBuf,
+    import_service: ProjectImportService,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
-        let dependency_index = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            project::project_import_dependency_index(&project_dir)
-                .map_err(|error| error.to_string())
-        }))
-        .unwrap_or_else(|_| Err("dependency tracking refresh panicked".to_string()));
+        let dependency_index = dependency_index_result(&import_service);
         let _ = tx.send(ImportWorkerMessage::DependencyIndexRefreshed { dependency_index });
     })
 }
