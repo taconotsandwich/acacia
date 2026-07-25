@@ -47,7 +47,7 @@ pub(crate) enum VerifyTier {
 }
 
 impl VerifyTier {
-    pub(super) const ALL: &'static [Self] = &[
+    pub(crate) const ALL: &'static [Self] = &[
         Self::Fast,
         Self::Editor,
         Self::Replay,

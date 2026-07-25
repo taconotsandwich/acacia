@@ -6,6 +6,7 @@ use crate::workspace_root;
 
 use super::{
     cache::{toolchain_version, FingerprintMemo, StepCache, StepCacheEntry},
+    inputs::step_pathspecs,
     options::{
         default_log_dir, filter_steps, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier,
     },
@@ -150,20 +151,21 @@ pub(crate) fn run_or_reuse_step(
 }
 
 // A None fingerprint (any git failure) leaves that step uncached without
-// aborting the run. Every step shares one pathspec set today, so the memo pays
-// for the scoped git scan once and each step only rehashes its own salt.
+// aborting the run. Steps sharing a pathspec set share one memoized git scan,
+// so a tier of same-closure steps still costs a single scoped scan.
 fn step_fingerprints(root: &Path, steps: &[Step], enabled: bool) -> Vec<Option<String>> {
     if !enabled {
         return vec![None; steps.len()];
     }
-    let pathspecs = vec![String::from(".")];
+    let pathspecs = step_pathspecs(root, steps);
     let toolchain = toolchain_version();
     let mut memo = FingerprintMemo::default();
     steps
         .iter()
-        .map(|step| {
+        .zip(&pathspecs)
+        .map(|(step, pathspecs)| {
             let salt = format!("{}\n{toolchain}", step.command_words().join("\n"));
-            memo.fingerprint(root, &pathspecs, &salt)
+            memo.fingerprint(root, pathspecs, &salt)
         })
         .collect()
 }

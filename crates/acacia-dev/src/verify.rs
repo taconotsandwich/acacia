@@ -1,4 +1,5 @@
 mod cache;
+mod inputs;
 mod options;
 mod prewarm;
 mod report;
@@ -20,6 +21,7 @@ pub(super) use self::{
 #[cfg(test)]
 pub(super) use self::{
     cache::{FingerprintMemo, StepCache, StepCacheEntry},
+    inputs::{cargo_scoped_packages, step_pathspecs, STEP_EXTRA_INPUTS},
     prewarm::{prewarm_commands, PrewarmCommand},
     report::{format_step_report, format_summary},
     runner::{

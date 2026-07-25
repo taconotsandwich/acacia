@@ -11,6 +11,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-shader = { path = "../acacia-shader", default-features = false }
+cargo_metadata = { workspace = true }
 serde.workspace = true
 serde_json.workspace = true
 syn = { version = "=2.0.118", features = ["full", "visit"] }
@@ -23,7 +24,6 @@ libc = "=0.2.186"
 
 [dev-dependencies]
 acacia-editor = { path = "../acacia-editor" }
-cargo_metadata = { workspace = true }
 
 [[bin]]
 name = "acacia-dev"
