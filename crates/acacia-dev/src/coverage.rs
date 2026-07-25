@@ -1,4 +1,9 @@
-use std::{fs, io::Write, path::Path, process::Command};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use crate::{exit_status_label, require_tool_in_path, run_status, workspace_root};
 
@@ -136,51 +141,11 @@ fn run_rust_coverage(
     println!("==> Rust coverage (cargo-llvm-cov)");
     let rust_out = coverage_dir.join("rust");
     fs::create_dir_all(&rust_out).map_err(|err| format!("create {}: {err}", rust_out.display()))?;
-    run_status(
-        root,
-        "cargo",
-        &["llvm-cov".into(), "clean".into(), "--workspace".into()],
-    )?;
-    let mut scope = if let Some(package) = &options.rust_package {
-        vec!["--package".to_string(), package.clone()]
-    } else {
-        vec!["--workspace".to_string()]
-    };
-    // Coverage is a measurement tool, not a test gate: the verify tiers own the test
-    // gates, and the workspace carries known-red suites tracked as debt. Without
-    // --ignore-run-fail, cargo-llvm-cov aborts on the first failing suite and never
-    // reports, so measurement would die before producing a number.
-    let mut no_report = vec![
-        "llvm-cov".to_string(),
-        "--no-report".to_string(),
-        "--ignore-run-fail".to_string(),
-    ];
-    no_report.append(&mut scope);
-    run_status(root, "cargo", &no_report)?;
-    run_status(
-        root,
-        "cargo",
-        &[
-            "llvm-cov".into(),
-            "report".into(),
-            "--ignore-filename-regex".into(),
-            COVERAGE_IGNORE_REGEX.into(),
-            "--lcov".into(),
-            "--output-path".into(),
-            rust_out.join("lcov.info").display().to_string(),
-        ],
-    )?;
-    let summary = run_capture(
-        root,
-        "cargo",
-        &[
-            "llvm-cov".into(),
-            "report".into(),
-            "--ignore-filename-regex".into(),
-            COVERAGE_IGNORE_REGEX.into(),
-            "--summary-only".into(),
-        ],
-    )?;
+    let plan = RustCoveragePlan::new(root, &rust_out, options);
+    plan.status(root, &plan.clean)?;
+    plan.status(root, &plan.measure)?;
+    plan.status(root, &plan.lcov)?;
+    let summary = plan.capture(root, &plan.summary)?;
     std::io::stdout()
         .write_all(&summary)
         .map_err(|err| format!("write coverage summary to stdout: {err}"))?;
@@ -194,26 +159,130 @@ fn run_rust_coverage(
             "==> Coverage floor OK: line coverage {measured:.2}% >= floor {COVERAGE_FLOOR_PCT}%"
         );
     }
-    if options.emit_html {
-        run_status(
-            root,
-            "cargo",
-            &[
-                "llvm-cov".into(),
-                "report".into(),
-                "--ignore-filename-regex".into(),
-                COVERAGE_IGNORE_REGEX.into(),
-                "--html".into(),
-                "--output-dir".into(),
-                rust_out.join("html").display().to_string(),
-            ],
-        )?;
+    if let Some(html) = &plan.html {
+        plan.status(root, html)?;
         println!(
             "HTML report: {}",
             rust_out.join("html/index.html").display()
         );
     }
     Ok(())
+}
+
+// The ordered `cargo llvm-cov` invocations for the Rust coverage path, built as
+// data so the target-dir isolation is testable before anything spawns. Every
+// command runs with CARGO_TARGET_DIR pinned to a dedicated `target/coverage`, so
+// the instrumented builds and `llvm-cov clean` here can never wipe or chill the
+// shared `./target` caches the verify gate keeps warm.
+struct RustCoveragePlan {
+    target_dir: PathBuf,
+    clean: Vec<String>,
+    measure: Vec<String>,
+    lcov: Vec<String>,
+    summary: Vec<String>,
+    html: Option<Vec<String>>,
+}
+
+impl RustCoveragePlan {
+    fn new(root: &Path, rust_out: &Path, options: &CoverageOptions) -> Self {
+        let scope = match &options.rust_package {
+            Some(package) => vec!["--package".to_string(), package.clone()],
+            None => vec!["--workspace".to_string()],
+        };
+        // Coverage is a measurement tool, not a test gate: the verify tiers own the
+        // test gates, and the workspace carries known-red suites tracked as debt.
+        // Without --ignore-run-fail, cargo-llvm-cov aborts on the first failing suite
+        // and never reports, so measurement would die before producing a number.
+        let mut measure = vec![
+            "llvm-cov".to_string(),
+            "--no-report".to_string(),
+            "--ignore-run-fail".to_string(),
+        ];
+        measure.extend(scope);
+        let html = options
+            .emit_html
+            .then(|| report_args(&["--html", "--output-dir"], &rust_out.join("html")));
+        Self {
+            // target/coverage sits inside the gitignored, `cargo clean`-swept target
+            // tree, yet apart from the shared `./target` the gate keeps warm.
+            target_dir: root.join("target").join("coverage"),
+            clean: vec![
+                "llvm-cov".to_string(),
+                "clean".to_string(),
+                "--workspace".to_string(),
+            ],
+            measure,
+            lcov: report_args(&["--lcov", "--output-path"], &rust_out.join("lcov.info")),
+            summary: report_args(&["--summary-only"], Path::new("")),
+            html,
+        }
+    }
+
+    // Build a `cargo` invocation for this plan, pinned to the isolated coverage
+    // target dir so cargo-llvm-cov keeps its instrumented artifacts and profraw
+    // data out of `./target`.
+    fn cargo(&self, root: &Path, args: &[String]) -> Command {
+        let mut command = Command::new("cargo");
+        command
+            .current_dir(root)
+            .env("CARGO_TARGET_DIR", &self.target_dir)
+            .args(args);
+        command
+    }
+
+    fn status(&self, root: &Path, args: &[String]) -> Result<(), String> {
+        let status = self
+            .cargo(root, args)
+            .status()
+            .map_err(|err| format!("failed to start cargo: {err}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "cargo {} failed with {}",
+                args.join(" "),
+                exit_status_label(status)
+            ))
+        }
+    }
+
+    fn capture(&self, root: &Path, args: &[String]) -> Result<Vec<u8>, String> {
+        let output = self
+            .cargo(root, args)
+            .output()
+            .map_err(|err| format!("failed to start cargo: {err}"))?;
+        if output.status.success() {
+            Ok(output.stdout)
+        } else {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            Err(format!(
+                "cargo {} failed with {}{}{}",
+                args.join(" "),
+                exit_status_label(output.status),
+                if stderr.trim().is_empty() { "" } else { ": " },
+                stderr.trim()
+            ))
+        }
+    }
+}
+
+// Build a `cargo llvm-cov report` argument vector sharing the ignore-filename
+// filter, then append `tail` flags. A flag paired with an output path takes the
+// non-empty `path` as its value; `--summary-only` passes an empty `path`.
+fn report_args(tail: &[&str], path: &Path) -> Vec<String> {
+    let mut args = vec![
+        "llvm-cov".to_string(),
+        "report".to_string(),
+        "--ignore-filename-regex".to_string(),
+        COVERAGE_IGNORE_REGEX.to_string(),
+    ];
+    for flag in tail {
+        args.push((*flag).to_string());
+    }
+    if !path.as_os_str().is_empty() {
+        args.push(path.display().to_string());
+    }
+    args
 }
 
 const COVERAGE_IGNORE_REGEX: &str = "(bindings/output/|crates/acacia-bindgen/|-derive/|/tests?/)";
@@ -313,26 +382,6 @@ fn run_dotnet_coverage(root: &Path, coverage_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn run_capture(root: &Path, program: &str, args: &[String]) -> Result<Vec<u8>, String> {
-    let output = Command::new(program)
-        .current_dir(root)
-        .args(args)
-        .output()
-        .map_err(|err| format!("failed to start {program}: {err}"))?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        Err(format!(
-            "{program} {} failed with {}{}{}",
-            args.join(" "),
-            exit_status_label(output.status),
-            if stderr.trim().is_empty() { "" } else { ": " },
-            stderr.trim()
-        ))
-    }
-}
-
 fn open_path_best_effort(path: &Path) {
     let opener = if cfg!(target_os = "macos") {
         "open"
@@ -345,6 +394,96 @@ fn open_path_best_effort(path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn cargo_target_dir_env(command: &Command) -> Option<PathBuf> {
+        command
+            .get_envs()
+            .find(|(key, _)| key.to_str() == Some("CARGO_TARGET_DIR"))
+            .and_then(|(_, value)| value.map(PathBuf::from))
+    }
+
+    #[test]
+    fn rust_coverage_plan_isolates_the_target_dir() {
+        let plan = RustCoveragePlan::new(
+            Path::new("/ws"),
+            Path::new("/ws/coverage/rust"),
+            &CoverageOptions::default(),
+        );
+
+        assert_eq!(plan.target_dir, Path::new("/ws/target/coverage"));
+    }
+
+    #[test]
+    fn every_rust_coverage_command_carries_the_isolated_target_dir() {
+        let root = Path::new("/ws");
+        let plan = RustCoveragePlan::new(
+            root,
+            Path::new("/ws/coverage/rust"),
+            &CoverageOptions {
+                emit_html: true,
+                ..CoverageOptions::default()
+            },
+        );
+        let expected = root.join("target").join("coverage");
+
+        for args in [
+            &plan.clean,
+            &plan.measure,
+            &plan.lcov,
+            &plan.summary,
+            plan.html.as_ref().expect("html command present"),
+        ] {
+            let command = plan.cargo(root, args);
+            assert_eq!(command.get_program().to_str(), Some("cargo"));
+            assert_eq!(
+                cargo_target_dir_env(&command).as_deref(),
+                Some(expected.as_path())
+            );
+        }
+    }
+
+    #[test]
+    fn rust_coverage_commands_use_llvm_cov_subcommands() {
+        let plan = RustCoveragePlan::new(
+            Path::new("/ws"),
+            Path::new("/ws/coverage/rust"),
+            &CoverageOptions::default(),
+        );
+
+        let clean: Vec<&str> = plan.clean.iter().map(String::as_str).collect();
+        assert_eq!(clean, ["llvm-cov", "clean", "--workspace"]);
+        let measure: Vec<&str> = plan.measure.iter().map(String::as_str).collect();
+        assert_eq!(
+            measure,
+            [
+                "llvm-cov",
+                "--no-report",
+                "--ignore-run-fail",
+                "--workspace"
+            ]
+        );
+        assert!(plan.lcov.iter().any(|arg| arg == "--lcov"));
+        assert!(plan.summary.iter().any(|arg| arg == "--summary-only"));
+        assert!(plan.html.is_none());
+    }
+
+    #[test]
+    fn rust_coverage_scopes_measure_to_a_single_package() {
+        let plan = RustCoveragePlan::new(
+            Path::new("/ws"),
+            Path::new("/ws/coverage/rust"),
+            &CoverageOptions {
+                rust_package: Some("acacia-node".to_string()),
+                ..CoverageOptions::default()
+            },
+        );
+
+        assert!(plan
+            .measure
+            .windows(2)
+            .any(|pair| pair == ["--package".to_string(), "acacia-node".to_string()]));
+        assert!(plan.measure.iter().all(|arg| arg != "--workspace"));
+    }
 
     #[test]
     fn parses_coverage_options() {
