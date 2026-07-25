@@ -24,9 +24,27 @@ fn samples_dir() -> PathBuf {
         .join("samples")
 }
 
+/// This crate's own `tests/fixtures/` directory, holding purpose-built authored
+/// projects (e.g. the falling-body physics fixture) that live beside the tests
+/// rather than in the shared `samples/`.
+fn fixtures_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+}
+
+/// Resolve a fixture project by `name`, preferring this crate's own
+/// `tests/fixtures/<name>` when it carries a manifest and otherwise falling back
+/// to the shared `samples/<name>`.
+fn resolve_project_root(name: &str) -> PathBuf {
+    let local = fixtures_dir().join(name);
+    if local.join("acacia.toml").is_file() {
+        return local;
+    }
+    samples_dir().join(name)
+}
+
 #[given(expr = "the fixture project {word}")]
 fn fixture_project(world: &mut AcceptanceWorld, name: String) {
-    let project_root = samples_dir().join(&name);
+    let project_root = resolve_project_root(&name);
     assert!(
         project_root.join("acacia.toml").is_file(),
         "fixture project {name} not found at {}",

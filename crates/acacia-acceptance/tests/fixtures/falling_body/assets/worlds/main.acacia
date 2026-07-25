@@ -1,0 +1,27 @@
+[node_file]
+id = "730b7d2e-7476-470a-87f5-525f75d12bcf"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "4e50313c-a565-4536-a796-30effac61c0d"
+name = "FallingBody"
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 10.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.Rigidbody3D]
+body_type = "Dynamic"
+gravity_scale = 1.0
+linear_damping = 0.0
+angular_damping = 0.05
+freeze_rotation = [false, false, false]
+freeze_position = [false, false, false]
+ccd_enabled = false
+
+[node.components.Collider3D]
+type = "Sphere"
+radius = 0.5
