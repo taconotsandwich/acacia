@@ -1,4 +1,4 @@
-use acacia_asset::{AssetRegistryError, ImporterCatalog, RegistryEntry};
+use acacia_asset::AssetRegistryError;
 
 use crate::state::InspectorField;
 
@@ -13,15 +13,15 @@ mod render;
 #[path = "import_settings/value.rs"]
 mod value;
 
+pub(in crate::project) use binding::{resolve_binding, ResolvedImporterBinding};
 pub(super) use edit::set_project_importer_setting_journaled;
 
 pub(super) fn inspector_fields(
-    catalog: &ImporterCatalog,
-    entry: &RegistryEntry,
+    binding: Option<&ResolvedImporterBinding<'_>>,
 ) -> Result<Vec<InspectorField>, EditorProjectError> {
-    let Some(binding) = binding::resolve_binding(catalog, entry)? else {
+    let Some(binding) = binding else {
         return Ok(Vec::new());
     };
-    render::render_import_settings(&binding)
+    render::render_import_settings(&binding.import_settings())
         .map_err(|message| AssetRegistryError::Import(message).into())
 }

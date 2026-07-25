@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
-    ImportManifest, ImportTarget, ImporterCatalog, ProjectImportStore,
+    ImportManifest, ImporterCatalog, ProjectImportStore,
 };
 use acacia_import::{
     ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction,
@@ -259,10 +259,8 @@ pub(crate) fn asset_entries_from_store(
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let catalog = service.catalog_snapshot()?;
     catalog.validate_registry(store.registry())?;
-    let empty_manifest = ImportManifest::new(ImportTarget::default());
-    let import_manifest = store
-        .manifest(&ImportTarget::default())
-        .unwrap_or(&empty_manifest);
+    let empty_manifest = ImportManifest::new(service.target().clone());
+    let import_manifest = store.manifest(service.target()).unwrap_or(&empty_manifest);
     let stale_assets = match scan {
         AssetLifecycleScan::Fast => None,
         AssetLifecycleScan::Full => Some(service.stale_assets()?.into_iter().collect()),
@@ -359,10 +357,8 @@ pub(crate) fn asset_entry_from_registry_entry(
     let catalog = service.catalog_snapshot()?;
     catalog.validate_registry(store.registry())?;
     let registry = store.registry();
-    let empty_manifest = ImportManifest::new(ImportTarget::default());
-    let import_manifest = store
-        .manifest(&ImportTarget::default())
-        .unwrap_or(&empty_manifest);
+    let empty_manifest = ImportManifest::new(service.target().clone());
+    let import_manifest = store.manifest(service.target()).unwrap_or(&empty_manifest);
     let stale_assets = match scan {
         AssetLifecycleScan::Fast => None,
         AssetLifecycleScan::Full => Some(service.stale_assets()?.into_iter().collect()),
@@ -395,10 +391,10 @@ fn asset_entry_from_registry_entry_with_context(
     let path = entry.path().to_owned();
     let kind = entry.type_name().to_owned();
     let key = entry.key().to_string();
-    let lifecycle_state =
-        asset_lifecycle_state(project_dir, registry, entry, import_manifest, scan)?;
-    let import_action_sha256 = import_manifest
-        .record_for_output(entry.id())
+    let import_record = import_manifest.record_for_output(entry.id());
+    let import_binding = super::import_settings::resolve_binding(catalog, entry)?;
+    let lifecycle_state = asset_lifecycle_state(project_dir, registry, entry, import_record, scan)?;
+    let import_action_sha256 = import_record
         .map(|record| record.action.sha256().to_string())
         .unwrap_or_default();
     // A data asset's concrete type (its `.acaciadata` `type` header) is the
@@ -416,7 +412,15 @@ fn asset_entry_from_registry_entry_with_context(
         InspectorField::new("Asset", "Labels", entry.labels().join(", ")),
         InspectorField::new("Import", "State", lifecycle_state.label()),
     ];
-    inspector_fields.extend(super::import_settings::inspector_fields(catalog, entry)?);
+    inspector_fields.extend(super::import_settings::inspector_fields(
+        import_binding.as_ref(),
+    )?);
+    inspector_fields.extend(super::import_inspection::inspector_fields(
+        import_manifest.target(),
+        import_binding.as_ref(),
+        entry.id(),
+        import_record,
+    ));
     inspector_fields.extend(material_inspector_fields(project_dir, entry.path()));
     #[cfg(feature = "editor-package-acacia-animation")]
     inspector_fields.extend(animation_clip_inspector_fields(project_dir, entry.path()));
@@ -449,7 +453,7 @@ fn asset_lifecycle_state(
     project_dir: &Path,
     registry: &AssetRegistry,
     entry: &RegistryEntry,
-    import_manifest: &ImportManifest,
+    import_record: Option<&acacia_asset::ImportRecord>,
     scan: AssetLifecycleScanContext<'_>,
 ) -> Result<AssetLifecycleState, EditorProjectError> {
     let source_path = source_path_from_registry_path(entry.path());
@@ -457,7 +461,7 @@ fn asset_lifecycle_state(
         return Ok(AssetLifecycleState::SourceMissing);
     }
 
-    if import_manifest.record_for_output(entry.id()).is_none() {
+    if import_record.is_none() {
         return Ok(AssetLifecycleState::Registered);
     }
 
