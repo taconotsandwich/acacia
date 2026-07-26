@@ -5,7 +5,10 @@ use std::time::{Duration, Instant};
 use crate::workspace_root;
 
 use super::{
-    cache::{toolchain_version, FingerprintMemo, StepCache, StepCacheEntry},
+    cache::{
+        inherited_environment_identity, qualification_implementation_identity, FingerprintMemo,
+        StepCache, StepCacheEntry, ToolIdentityMemo,
+    },
     inputs::step_pathspecs,
     options::{
         default_log_dir, filter_steps, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier,
@@ -46,6 +49,7 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     }
 
     let steps = filter_steps(options.tier.steps(), &options.only, &options.skip)?;
+    validate_steps(&steps)?;
     if options.json {
         println!("{}", verify_plan_json(options.tier, &steps, &options));
     } else if let Some(plan) = format_plan_if_requested(options.tier, &steps, &options) {
@@ -134,13 +138,26 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     }
 }
 
+fn validate_steps(steps: &[Step]) -> Result<(), String> {
+    let mut ids = BTreeSet::new();
+    for step in steps {
+        if !ids.insert(step.id.as_str()) {
+            return Err(format!("duplicate verifier step ID `{}`", step.id.as_str()));
+        }
+        if let Some(reason) = step.configuration_error() {
+            return Err(format!("{} ({}): {reason}", step.name, step.id.as_str()));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn run_or_reuse_step(
     step: &Step,
     root: &Path,
     config: &StepRunConfig<'_>,
     cache: Option<StepCacheEntry<'_>>,
 ) -> Result<StepReport, String> {
-    if step.unavailable_reason().is_some() {
+    if step.configuration_error().is_some() || step.unavailable_reason().is_some() {
         return step.run(root, config);
     }
     let cache_eligible = step.cache_eligible();
@@ -149,7 +166,8 @@ pub(crate) fn run_or_reuse_step(
             if entry.reuse {
                 if let Some(artifact_digests) = step.cache_artifact_digests(root) {
                     if entry.cache.contains_with_artifacts(
-                        step.name,
+                        step.id.as_str(),
+                        &step.evidence_policy.descriptor(),
                         entry.fingerprint,
                         &artifact_digests,
                     ) {
@@ -164,9 +182,12 @@ pub(crate) fn run_or_reuse_step(
     if cache_eligible && report.outcome == StepOutcome::Passed {
         if let Some(entry) = cache {
             if let Some(artifact_digests) = step.cache_artifact_digests(root) {
-                entry
-                    .cache
-                    .record_with_artifacts(step.name, entry.fingerprint, artifact_digests);
+                entry.cache.record_with_artifacts(
+                    step.id.as_str(),
+                    &step.evidence_policy.descriptor(),
+                    entry.fingerprint,
+                    artifact_digests,
+                );
                 entry.cache.save();
             }
         }
@@ -182,13 +203,28 @@ fn step_fingerprints(root: &Path, steps: &[Step], enabled: bool) -> Vec<Option<S
         return vec![None; steps.len()];
     }
     let pathspecs = step_pathspecs(root, steps);
-    let toolchain = toolchain_version();
+    let Some(qualification_implementation) = qualification_implementation_identity(root) else {
+        return vec![None; steps.len()];
+    };
     let mut memo = FingerprintMemo::default();
+    let mut tools = ToolIdentityMemo::default();
     steps
         .iter()
         .zip(&pathspecs)
         .map(|(step, pathspecs)| {
-            let salt = format!("{}\n{toolchain}", step.fingerprint_salt());
+            let overridden = step
+                .env
+                .iter()
+                .map(|(key, _)| *key)
+                .chain(step.workspace_env.iter().map(|(key, _)| *key))
+                .collect::<Vec<_>>();
+            let salt = format!(
+                "{}\nqualification-implementation={}\n{}\n{}",
+                step.fingerprint_salt(),
+                qualification_implementation,
+                tools.identity(step.program),
+                inherited_environment_identity(step.program, &overridden)
+            );
             memo.fingerprint(root, pathspecs, &salt)
         })
         .collect()
@@ -210,7 +246,10 @@ pub(crate) fn reusable_step_names<'a>(
         .iter()
         .zip(fingerprints)
         .filter(|(step, fingerprint)| {
-            if !step.cache_eligible() || step.unavailable_reason().is_some() {
+            if !step.cache_eligible()
+                || step.configuration_error().is_some()
+                || step.unavailable_reason().is_some()
+            {
                 return false;
             }
             let Some(fingerprint) = fingerprint.as_deref() else {
@@ -218,7 +257,12 @@ pub(crate) fn reusable_step_names<'a>(
             };
             step.cache_artifact_digests(root)
                 .is_some_and(|artifact_digests| {
-                    cache.contains_with_artifacts(step.name, fingerprint, &artifact_digests)
+                    cache.contains_with_artifacts(
+                        step.id.as_str(),
+                        &step.evidence_policy.descriptor(),
+                        fingerprint,
+                        &artifact_digests,
+                    )
                 })
         })
         .map(|(step, _)| step.name)
@@ -227,8 +271,13 @@ pub(crate) fn reusable_step_names<'a>(
 
 fn cached_report(step: &Step) -> StepReport {
     StepReport {
+        id: step.id.as_str().to_string(),
         name: step.name.to_string(),
         command: step.command_words(),
+        evidence_policy: step.evidence_policy.descriptor(),
+        // Cache entries bind the step identity and policy, but do not preserve
+        // captured output. Do not present a cache hit as freshly parsed evidence.
+        evidence: None,
         duration: Duration::ZERO,
         outcome: StepOutcome::Cached,
         stdout_log: None,
@@ -290,7 +339,8 @@ fn format_tier_plan(tier: VerifyTier, steps: &[Step], options: &VerifyOptions) -
     let mut output = format!("{} ({} {noun}):\n", tier.name(), steps.len());
     for step in steps {
         output.push_str(&format!(
-            "  - {}\n",
+            "  - {}: {}\n",
+            step.id.as_str(),
             step.display_with_timeout(options.effective_timeout(step))
         ));
     }

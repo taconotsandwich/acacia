@@ -2,7 +2,7 @@ use std::{
     collections::BTreeMap,
     ffi::OsStr,
     fs::File,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
@@ -15,21 +15,14 @@ use crate::{
 };
 
 use super::{
+    artifact::{
+        clear_produced_artifacts, required_artifacts_unchanged, resolve_workspace_path,
+        snapshot_artifact_digests, validate_artifact, ArtifactKind, WorkspaceArtifact,
+    },
     cache::file_digest,
+    evidence::{EvidencePolicy, StepId},
     report::{StepOutcome, StepReport},
 };
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ArtifactKind {
-    File,
-    Executable,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct WorkspaceArtifact {
-    pub(crate) path: &'static str,
-    pub(crate) kind: ArtifactKind,
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum StepKind {
@@ -51,6 +44,7 @@ pub(crate) enum UiPlatform {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Step {
+    pub(crate) id: StepId,
     pub(crate) name: &'static str,
     pub(crate) program: &'static str,
     pub(crate) args: Vec<&'static str>,
@@ -59,6 +53,7 @@ pub(crate) struct Step {
     pub(crate) produced_artifacts: Vec<WorkspaceArtifact>,
     pub(crate) required_artifacts: Vec<WorkspaceArtifact>,
     pub(crate) kind: StepKind,
+    pub(crate) evidence_policy: EvidencePolicy,
     pub(crate) timeout: Duration,
     // Steps that depend on a GPU adapter or a live window must re-run every time;
     // same-tree caching would wrongly skip them.
@@ -67,11 +62,13 @@ pub(crate) struct Step {
 
 impl Step {
     pub(crate) fn command(
+        id: &'static str,
         name: &'static str,
         program: &'static str,
         args: Vec<&'static str>,
     ) -> Self {
         Self {
+            id: StepId::new(id),
             name,
             program,
             args,
@@ -80,18 +77,21 @@ impl Step {
             produced_artifacts: Vec::new(),
             required_artifacts: Vec::new(),
             kind: StepKind::Command,
+            evidence_policy: EvidencePolicy::MaintenanceCommand,
             timeout: Duration::from_secs(120),
             no_cache: false,
         }
     }
 
     pub(super) fn ui(
+        id: &'static str,
         name: &'static str,
         platform: UiPlatform,
         program: &'static str,
         args: Vec<&'static str>,
     ) -> Self {
         Self {
+            id: StepId::new(id),
             name,
             program,
             args,
@@ -100,6 +100,7 @@ impl Step {
             produced_artifacts: Vec::new(),
             required_artifacts: Vec::new(),
             kind: StepKind::UiSessionRequired(platform),
+            evidence_policy: EvidencePolicy::MaintenanceCommand,
             timeout: Duration::from_secs(120),
             no_cache: true,
         }
@@ -112,6 +113,11 @@ impl Step {
 
     pub(crate) fn no_cache(mut self) -> Self {
         self.no_cache = true;
+        self
+    }
+
+    pub(crate) fn with_evidence(mut self, evidence_policy: EvidencePolicy) -> Self {
+        self.evidence_policy = evidence_policy;
         self
     }
 
@@ -189,8 +195,10 @@ impl Step {
         words
     }
 
-    pub(super) fn fingerprint_salt(&self) -> String {
+    pub(crate) fn fingerprint_salt(&self) -> String {
         let mut fields = self.command_words();
+        fields.push(format!("step_id={}", self.id.as_str()));
+        fields.push(format!("evidence={}", self.evidence_policy.descriptor()));
         fields.extend(
             self.produced_artifacts.iter().map(|artifact| {
                 format!("produces:{:?}=<workspace>/{}", artifact.kind, artifact.path)
@@ -259,38 +267,71 @@ impl Step {
         }
     }
 
+    pub(crate) fn configuration_error(&self) -> Option<String> {
+        if !self.id.is_valid() {
+            return Some(format!(
+                "invalid step ID {:?}; expected lowercase machine-safe text",
+                self.id.as_str()
+            ));
+        }
+        if self.evidence_policy.required_capability() == Some("gpu-adapter")
+            && !self.env.contains(&("ACACIA_REQUIRE_GPU", "1"))
+        {
+            return Some(
+                "gpu-adapter evidence requires ACACIA_REQUIRE_GPU=1 so unavailability fails"
+                    .to_string(),
+            );
+        }
+        self.evidence_policy
+            .configuration_error(
+                self.program,
+                &self.args,
+                self.produced_artifacts.len(),
+                self.required_artifacts.len(),
+            )
+            .map(|reason| format!("invalid evidence policy: {reason}"))
+    }
+
     pub(crate) fn run(
         &self,
         root: &Path,
         config: &StepRunConfig<'_>,
     ) -> Result<StepReport, String> {
         let started = Instant::now();
+        if let Some(reason) = self.configuration_error() {
+            return Ok(self.report(
+                started.elapsed(),
+                StepOutcome::Failed(reason),
+                None,
+                None,
+                None,
+            ));
+        }
         if let Some(message) = self.unavailable_reason() {
-            return Ok(StepReport {
-                name: self.name.to_string(),
-                command: self.command_words(),
-                duration: started.elapsed(),
-                outcome: StepOutcome::Unavailable(message),
-                stdout_log: None,
-                stderr_log: None,
-            });
+            return Ok(self.report(
+                started.elapsed(),
+                StepOutcome::Unavailable(message),
+                None,
+                None,
+                None,
+            ));
         }
-        for artifact in &self.required_artifacts {
-            if let Err(reason) = validate_artifact(root, artifact) {
-                return Ok(StepReport {
-                    name: self.name.to_string(),
-                    command: self.command_words(),
-                    duration: started.elapsed(),
-                    outcome: StepOutcome::Failed(format!("required artifact is invalid: {reason}")),
-                    stdout_log: None,
-                    stderr_log: None,
-                });
+        let required_before = match snapshot_artifact_digests(root, &self.required_artifacts) {
+            Ok(digests) => digests,
+            Err(reason) => {
+                return Ok(self.report(
+                    started.elapsed(),
+                    StepOutcome::Failed(format!("required artifact is invalid: {reason}")),
+                    None,
+                    None,
+                    None,
+                ))
             }
-        }
+        };
         clear_produced_artifacts(root, &self.produced_artifacts)?;
         let log_paths = config
             .log_dir
-            .map(|log_dir| step_log_paths(log_dir, config.index, self.name));
+            .map(|log_dir| step_log_paths(log_dir, config.index, self.id.as_str()));
         let mut command = Command::new(self.program);
         command.current_dir(root);
         command.args(self.args.iter().map(OsStr::new));
@@ -325,135 +366,105 @@ impl Step {
             Ok(Some(status)) => status,
             Ok(None) => {
                 terminate_process_group(&mut child);
-                return Ok(StepReport {
-                    name: self.name.to_string(),
-                    command: self.command_words(),
-                    duration: started.elapsed(),
-                    outcome: StepOutcome::TimedOut(config.timeout),
-                    stdout_log: log_paths.as_ref().map(|(stdout, _)| stdout.clone()),
-                    stderr_log: log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
-                });
+                return Ok(self.report(
+                    started.elapsed(),
+                    StepOutcome::TimedOut(config.timeout),
+                    log_paths.as_ref().map(|(stdout, _)| stdout.clone()),
+                    log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
+                    None,
+                ));
             }
         };
-        let outcome = if status.success() {
+        let (outcome, evidence) = if status.success() {
+            if let Err(reason) =
+                required_artifacts_unchanged(root, &self.required_artifacts, &required_before)
+            {
+                return Ok(self.report(
+                    started.elapsed(),
+                    StepOutcome::Failed(reason),
+                    log_paths.as_ref().map(|(stdout, _)| stdout.clone()),
+                    log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
+                    None,
+                ));
+            }
             let invalid = self
                 .produced_artifacts
                 .iter()
                 .find_map(|artifact| validate_artifact(root, artifact).err());
             if let Some(reason) = invalid {
-                StepOutcome::Failed(format!("declared artifact was not produced: {reason}"))
+                (
+                    StepOutcome::Failed(format!("declared artifact was not produced: {reason}")),
+                    None,
+                )
             } else {
-                StepOutcome::Passed
+                let logs = read_log(log_paths.as_ref().map(|(path, _)| path.as_path())).and_then(
+                    |stdout| {
+                        read_log(log_paths.as_ref().map(|(_, path)| path.as_path()))
+                            .map(|stderr| (stdout, stderr))
+                    },
+                );
+                match logs {
+                    Err(reason) => (
+                        StepOutcome::Failed(format!("evidence logs could not be read: {reason}")),
+                        None,
+                    ),
+                    Ok((stdout, stderr)) => match self.evidence_policy.qualify(
+                        stdout.as_deref(),
+                        stderr.as_deref(),
+                        self.produced_artifacts.len(),
+                        self.required_artifacts.len(),
+                    ) {
+                        Ok(detail) => (StepOutcome::Passed, Some(detail)),
+                        Err(reason) => (
+                            StepOutcome::Failed(format!("evidence did not qualify: {reason}")),
+                            None,
+                        ),
+                    },
+                }
             }
         } else {
             let label = exit_status_label(status);
             terminate_process_group(&mut child);
-            StepOutcome::Failed(label)
+            (StepOutcome::Failed(label), None)
         };
-        Ok(StepReport {
-            name: self.name.to_string(),
-            command: self.command_words(),
-            duration: started.elapsed(),
+        Ok(self.report(
+            started.elapsed(),
             outcome,
-            stdout_log: log_paths.as_ref().map(|(stdout, _)| stdout.clone()),
-            stderr_log: log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
-        })
-    }
-}
-
-pub(super) fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
-    let relative = Path::new(relative_path);
-    if relative.is_absolute()
-        || relative.components().any(|component| {
-            matches!(
-                component,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        })
-    {
-        return Err(format!(
-            "workspace artifact path must stay beneath the workspace: {relative_path}"
-        ));
-    }
-    let resolved = root.join(relative);
-    ensure_existing_ancestor_within_root(root, &resolved)?;
-    Ok(resolved)
-}
-
-fn ensure_existing_ancestor_within_root(root: &Path, path: &Path) -> Result<(), String> {
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|error| format!("canonicalize workspace {}: {error}", root.display()))?;
-    let mut ancestor = path;
-    while !ancestor.exists() {
-        ancestor = ancestor.parent().ok_or_else(|| {
-            format!(
-                "workspace artifact has no existing ancestor: {}",
-                path.display()
-            )
-        })?;
-    }
-    let canonical_ancestor = ancestor.canonicalize().map_err(|error| {
-        format!(
-            "canonicalize artifact ancestor {}: {error}",
-            ancestor.display()
-        )
-    })?;
-    if canonical_ancestor.starts_with(&canonical_root) {
-        Ok(())
-    } else {
-        Err(format!(
-            "workspace artifact escapes through a symlink: {}",
-            path.display()
+            log_paths.as_ref().map(|(stdout, _)| stdout.clone()),
+            log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
+            evidence,
         ))
     }
+
+    fn report(
+        &self,
+        duration: Duration,
+        outcome: StepOutcome,
+        stdout_log: Option<PathBuf>,
+        stderr_log: Option<PathBuf>,
+        evidence: Option<String>,
+    ) -> StepReport {
+        StepReport {
+            id: self.id.as_str().to_string(),
+            name: self.name.to_string(),
+            command: self.command_words(),
+            evidence_policy: self.evidence_policy.descriptor(),
+            evidence,
+            duration,
+            outcome,
+            stdout_log,
+            stderr_log,
+        }
+    }
 }
 
-fn validate_artifact(root: &Path, artifact: &WorkspaceArtifact) -> Result<PathBuf, String> {
-    let path = resolve_workspace_path(root, artifact.path)?;
-    let metadata = path
-        .metadata()
-        .map_err(|error| format!("{}: {error}", path.display()))?;
-    if !metadata.is_file() {
-        return Err(format!("{} is not a file", path.display()));
-    }
-    if artifact.kind == ArtifactKind::Executable {
-        if metadata.len() == 0 {
-            return Err(format!("{} is empty", path.display()));
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if metadata.permissions().mode() & 0o111 == 0 {
-                return Err(format!("{} is not executable", path.display()));
-            }
-        }
-    }
-    Ok(path)
-}
-
-fn clear_produced_artifacts(root: &Path, artifacts: &[WorkspaceArtifact]) -> Result<(), String> {
-    for artifact in artifacts {
-        let path = resolve_workspace_path(root, artifact.path)?;
-        match std::fs::symlink_metadata(&path) {
-            Ok(metadata) if metadata.is_file() || metadata.file_type().is_symlink() => {
-                std::fs::remove_file(&path).map_err(|error| {
-                    format!("remove stale artifact {}: {error}", path.display())
-                })?;
-            }
-            Ok(_) => {
-                return Err(format!(
-                    "declared artifact path is not a file: {}",
-                    path.display()
-                ));
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => {
-                return Err(format!("inspect artifact {}: {error}", path.display()));
-            }
-        }
-    }
-    Ok(())
+fn read_log(path: Option<&Path>) -> Result<Option<String>, String> {
+    path.map(|path| {
+        std::fs::read(path)
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+            .map_err(|error| format!("read verifier log {}: {error}", path.display()))
+    })
+    .transpose()
 }
 
 pub(super) fn isolate_process_group(command: &mut Command) {

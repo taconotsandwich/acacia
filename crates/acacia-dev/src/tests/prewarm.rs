@@ -8,7 +8,7 @@ fn args_of(command: &PrewarmCommand) -> Vec<&str> {
 
 #[test]
 fn prewarm_test_step_strips_positional_filter_and_appends_no_run() {
-    let commands = derive_all(vec![Step::command(
+    let commands = derive_all(vec![test_step(
         "tilemap visible range tests",
         "cargo",
         vec!["test", "-p", "acacia-tilemap", "visible_range"],
@@ -23,7 +23,7 @@ fn prewarm_test_step_strips_positional_filter_and_appends_no_run() {
 
 #[test]
 fn prewarm_test_step_keeps_value_taking_flags() {
-    let commands = derive_all(vec![Step::command(
+    let commands = derive_all(vec![test_step(
         "tilemap end-to-end viewport tests",
         "cargo",
         vec!["test", "-p", "acacia-tilemap", "--test", "end_to_end"],
@@ -37,7 +37,7 @@ fn prewarm_test_step_keeps_value_taking_flags() {
 
 #[test]
 fn prewarm_test_step_drops_the_tail_after_the_separator() {
-    let commands = derive_all(vec![Step::command(
+    let commands = derive_all(vec![test_step(
         "acceptance scenarios",
         "cargo",
         vec![
@@ -60,7 +60,7 @@ fn prewarm_test_step_drops_the_tail_after_the_separator() {
 
 #[test]
 fn prewarm_test_step_does_not_duplicate_existing_no_run() {
-    let commands = derive_all(vec![Step::command(
+    let commands = derive_all(vec![test_step(
         "CoreCLR scripted play compile",
         "cargo",
         vec![
@@ -88,7 +88,7 @@ fn prewarm_test_step_does_not_duplicate_existing_no_run() {
 
 #[test]
 fn prewarm_run_step_becomes_a_package_build() {
-    let commands = derive_all(vec![Step::command(
+    let commands = derive_all(vec![test_step(
         "source line cap check",
         "cargo",
         vec!["run", "-q", "-p", "acacia-dev", "--", "line-cap"],
@@ -100,12 +100,12 @@ fn prewarm_run_step_becomes_a_package_build() {
 #[test]
 fn prewarm_build_and_check_steps_pass_through_unchanged() {
     let commands = derive_all(vec![
-        Step::command(
+        test_step(
             "a build",
             "cargo",
             vec!["build", "-p", "acacia-dev", "--locked"],
         ),
-        Step::command(
+        test_step(
             "a check",
             "cargo",
             vec!["check", "-p", "acacia-dev", "--all-targets"],
@@ -123,14 +123,14 @@ fn prewarm_build_and_check_steps_pass_through_unchanged() {
 #[test]
 fn prewarm_ignores_steps_with_nothing_to_compile() {
     let commands = derive_all(vec![
-        Step::command(
+        test_step(
             "editor baseline clippy",
             "cargo",
             vec!["clippy", "-p", "acacia-editor"],
         ),
-        Step::command("rustfmt check", "cargo", vec!["fmt", "--all", "--check"]),
-        Step::command("C# Engine tests", "dotnet", vec!["test", "dotnet/Acacia"]),
-        Step::command("scratch cleanup", "rm", vec!["-rf", "target/tmp"]),
+        test_step("rustfmt check", "cargo", vec!["fmt", "--all", "--check"]),
+        test_step("C# Engine tests", "dotnet", vec!["test", "dotnet/Acacia"]),
+        test_step("scratch cleanup", "rm", vec!["-rf", "target/tmp"]),
     ]);
 
     assert!(commands.is_empty());
@@ -139,12 +139,12 @@ fn prewarm_ignores_steps_with_nothing_to_compile() {
 #[test]
 fn prewarm_deduplicates_commands_that_collapse_to_the_same_compile() {
     let commands = derive_all(vec![
-        Step::command(
+        test_step(
             "tilemap visible range tests",
             "cargo",
             vec!["test", "-p", "acacia-tilemap", "visible_range"],
         ),
-        Step::command(
+        test_step(
             "tilemap frame prep tests",
             "cargo",
             vec!["test", "-p", "acacia-tilemap", "frame_prep"],
@@ -161,8 +161,8 @@ fn prewarm_deduplicates_commands_that_collapse_to_the_same_compile() {
 #[test]
 fn prewarm_honors_the_skip_closure() {
     let steps = vec![
-        Step::command("keep me", "cargo", vec!["test", "-p", "acacia-dev"]),
-        Step::command("drop me", "cargo", vec!["test", "-p", "acacia-editor"]),
+        test_step("keep me", "cargo", vec!["test", "-p", "acacia-dev"]),
+        test_step("drop me", "cargo", vec!["test", "-p", "acacia-editor"]),
     ];
 
     let commands = prewarm_commands(&steps, |step| step.name == "drop me");
@@ -173,7 +173,7 @@ fn prewarm_honors_the_skip_closure() {
 
 #[test]
 fn prewarm_preserves_workspace_environment_declarations() {
-    let commands = derive_all(vec![Step::command(
+    let commands = derive_all(vec![test_step(
         "fixture-backed tests",
         "cargo",
         vec!["test", "-p", "acacia-editor", "--test", "workflows"],

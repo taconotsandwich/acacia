@@ -1,8 +1,11 @@
 use super::*;
 use acacia_engine_packages::feature_sync::resolve_editor_build_plan;
 
+include!("tests/support.rs");
 include!("tests/cli.rs");
 include!("tests/runner.rs");
+include!("tests/evidence.rs");
+include!("tests/artifacts.rs");
 include!("tests/cache.rs");
 include!("tests/inputs.rs");
 include!("tests/prewarm.rs");

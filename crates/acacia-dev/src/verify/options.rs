@@ -377,7 +377,8 @@ pub(crate) fn filter_steps(
 
 fn step_matches(step: &Step, filter: &str) -> bool {
     let filter = filter.to_ascii_lowercase();
-    step.name.to_ascii_lowercase().contains(&filter)
+    step.id.as_str().contains(&filter)
+        || step.name.to_ascii_lowercase().contains(&filter)
         || step.program.to_ascii_lowercase().contains(&filter)
         || step
             .args
@@ -406,8 +407,10 @@ pub(crate) fn verify_plan_json(tier: VerifyTier, steps: &[Step], options: &Verif
         "skip": &options.skip,
         "steps": steps.iter().map(|step| {
             json!({
+                "id": step.id.as_str(),
                 "name": step.name,
                 "command": step.command_words(),
+                "evidencePolicy": step.evidence_policy.to_json(),
                 "display": step.display_with_timeout(options.effective_timeout(step)),
                 "timeoutSeconds": options.effective_timeout(step).as_secs(),
                 "requires": step.required_environment(),

@@ -127,7 +127,7 @@ pub(crate) fn format_summary(summary: &VerifySummary) -> String {
         };
         let _ = writeln!(
             output,
-            "{cached} of {} {noun} cached (inputs unchanged since their last pass); use --all to re-run everything",
+            "{cached} of {} {noun} cached (matching step, policy, inputs, and artifacts from their last pass; evidence not re-evaluated); use --all to re-run everything",
             summary.reports.len()
         );
     }
@@ -142,8 +142,11 @@ pub(super) fn print_summary(summary: &VerifySummary) {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct StepReport {
+    pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) command: Vec<String>,
+    pub(crate) evidence_policy: String,
+    pub(crate) evidence: Option<String>,
     pub(crate) duration: Duration,
     pub(crate) outcome: StepOutcome,
     pub(crate) stdout_log: Option<PathBuf>,
@@ -153,8 +156,11 @@ pub(crate) struct StepReport {
 impl StepReport {
     fn to_json(&self) -> Value {
         json!({
+            "id": &self.id,
             "name": &self.name,
             "command": &self.command,
+            "evidencePolicy": &self.evidence_policy,
+            "evidence": &self.evidence,
             "status": self.outcome.label(),
             "detail": self.outcome.detail(),
             "durationMs": self.duration.as_millis(),

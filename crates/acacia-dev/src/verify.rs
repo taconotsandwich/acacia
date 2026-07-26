@@ -1,4 +1,6 @@
+mod artifact;
 mod cache;
+mod evidence;
 mod inputs;
 mod options;
 mod prewarm;
@@ -11,16 +13,21 @@ mod verify_steps;
 
 #[allow(unused_imports)]
 pub(super) use self::{
+    artifact::ArtifactKind,
+    evidence::{CargoTestTarget, EvidencePolicy, StepId},
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
     report::{StepOutcome, StepReport, VerifySummary},
     runner::{check, plan, tiers},
-    step::{ArtifactKind, HostPlatform, Step, StepKind, StepRunConfig, UiPlatform},
+    step::{HostPlatform, Step, StepKind, StepRunConfig, UiPlatform},
     verify_steps::*,
 };
 
 #[cfg(test)]
 pub(super) use self::{
-    cache::{FingerprintMemo, StepCache, StepCacheEntry},
+    cache::{
+        inherited_environment_identity_from, qualification_implementation_identity,
+        tool_identity_with, FingerprintMemo, StepCache, StepCacheEntry,
+    },
     inputs::{cargo_scoped_packages, step_pathspecs, STEP_EXTRA_INPUTS},
     prewarm::{prewarm_commands, PrewarmCommand},
     report::{format_step_report, format_summary},

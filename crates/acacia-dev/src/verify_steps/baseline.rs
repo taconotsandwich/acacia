@@ -47,15 +47,17 @@ pub(crate) fn android_steps() -> Vec<Step> {
 
 pub(crate) fn fast_steps() -> Vec<Step> {
     vec![
-        Step::command("rustfmt check", "cargo", vec!["fmt", "--check"])
+        Step::command("fast.rustfmt", "rustfmt check", "cargo", vec!["fmt", "--check"])
             .with_timeout(Duration::from_secs(120)),
         Step::command(
+            "fast.line-cap",
             "source line cap check",
             "cargo",
             vec!["run", "-p", "acacia-dev", "--", "line-cap"],
         )
         .with_timeout(Duration::from_secs(120)),
         Step::command(
+            "fast.editor-clippy",
             "editor baseline clippy",
             "cargo",
             vec![
@@ -75,27 +77,36 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             ],
         )
         .with_timeout(Duration::from_secs(600)),
-        Step::command(
+        libtest_step(
+            "fast.dev-tests",
             "dev runner unit tests",
-            "cargo",
             vec!["test", "-p", "acacia-dev"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(90)),
         import_fixture_worker_step(),
-        Step::command(
+        libtest_step(
+            "fast.import-format-contracts",
             "default-feature import format contracts",
-            "cargo",
             vec![
                 "test",
                 "-p",
                 "acacia-import-cli",
                 "--no-default-features",
             ],
+            None,
+            vec![
+                "import_model::tests::stage_external_model_rejects_unsupported_extension",
+                "rejects_unsupported_extension",
+            ],
+            2,
         )
         .with_timeout(Duration::from_secs(180)),
-        Step::command(
+        libtest_step(
+            "fast.sprite-atlas-option-rejection",
             "sprite atlas option rejection contract",
-            "cargo",
             vec![
                 "test",
                 "-p",
@@ -105,9 +116,17 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--",
                 "--exact",
             ],
+            Some(
+                "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
+            ),
+            vec![
+                "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
+            ],
+            1,
         )
         .with_timeout(Duration::from_secs(180)),
         fixture_backed_editor_test(
+            "fast.editor-tests",
             "editor crate unit and integration tests",
             vec![
                 "test",
@@ -116,18 +135,23 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--features",
                 "import-worker-fixtures",
             ],
+            None,
+            vec![],
+            1,
             Duration::from_secs(240),
-        )
-        ,
-        Step::command(
+        ),
+        libtest_step(
+            "fast.editor-runtime-tests",
             "editor runtime ordinary tests",
-            "cargo",
             vec!["test", "-p", "acacia-editor-runtime"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(240)),
-        Step::command(
+        libtest_step(
+            "fast.runtime-pending-script-diagnostics",
             "runtime pending-script diagnostic contract",
-            "cargo",
             vec![
                 "test",
                 "-p",
@@ -138,11 +162,20 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--lib",
                 "pending_script_diagnostics::tests::",
             ],
+            Some("pending_script_diagnostics::tests::"),
+            vec![
+                "pending_script_diagnostics::tests::stable_unroutable_pending_script_reports_exactly_one_error_over_three_frames",
+                "pending_script_diagnostics::tests::unrelated_error_does_not_match_the_pending_script_diagnostic_contract",
+                "pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry",
+                "pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems",
+                "pending_script_diagnostics::tests::changed_or_cleared_diagnostic_reports_again",
+            ],
+            5,
         )
         .with_timeout(Duration::from_secs(240)),
-        Step::command(
+        libtest_step(
+            "fast.editor-shell-tests",
             "editor shell unit tests",
-            "cargo",
             vec![
                 "test",
                 "-p",
@@ -152,17 +185,24 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--",
                 "--test-threads=1",
             ],
+            None,
+            vec![],
+            1,
         )
         .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(600)),
         editor_cli_test_step(),
-        Step::command(
+        libtest_step(
+            "fast.editor-mcp-tests",
             "MCP protocol tests",
-            "cargo",
             vec!["test", "-p", "acacia-editor-mcp"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(180)),
         Step::command(
+            "fast.dotnet-engine-tests",
             "C# Engine tests",
             "dotnet",
             vec![
@@ -171,8 +211,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--nologo",
             ],
         )
+        .with_evidence(EvidencePolicy::custom_harness(
+            "Passed!", "Passed:", 1,
+        ))
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.dotnet-browser-network-tests",
             "C# Engine browser network contract tests",
             "dotnet",
             vec![
@@ -188,8 +232,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:SkipCargoBuildForTests=true",
             ],
         )
+        .with_evidence(EvidencePolicy::custom_harness(
+            "Passed!", "Passed:", 1,
+        ))
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.dotnet-input-package-build",
             "C# Engine input-only package build",
             "dotnet",
             vec![
@@ -201,11 +249,13 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT",
             ],
         )
+        .with_evidence(EvidencePolicy::ArtifactInspection)
         .producing_workspace_artifact(
             "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.dotnet-render-package-build",
             "C# Engine render-only package build",
             "dotnet",
             vec![
@@ -217,11 +267,13 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER",
             ],
         )
+        .with_evidence(EvidencePolicy::ArtifactInspection)
         .producing_workspace_artifact(
             "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.dotnet-window-package-build",
             "C# Engine window package build",
             "dotnet",
             vec![
@@ -233,11 +285,13 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW",
             ],
         )
+        .with_evidence(EvidencePolicy::ArtifactInspection)
         .producing_workspace_artifact(
             "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.dotnet-package-surface",
             "C# Engine package surface verification",
             "dotnet",
             vec![
@@ -250,6 +304,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
             ],
         )
+        .with_evidence(EvidencePolicy::ArtifactInspection)
         .requiring_workspace_artifact(
             "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
@@ -261,6 +316,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.dotnet-editor-tests",
             "C# Editor tests",
             "dotnet",
             vec![
@@ -269,8 +325,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--nologo",
             ],
         )
+        .with_evidence(EvidencePolicy::custom_harness(
+            "Passed!", "Passed:", 1,
+        ))
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.dotnet-weaver-tests",
             "C# Weaver tests",
             "dotnet",
             vec![
@@ -279,14 +339,19 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--nologo",
             ],
         )
+        .with_evidence(EvidencePolicy::custom_harness(
+            "Passed!", "Passed:", 1,
+        ))
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.bindgen-consistency",
             "generated FFI binding consistency",
             "cargo",
             vec!["run", "-p", "acacia-dev", "--", "check-bindgen"],
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.engine-package-sync",
             "engine package catalog consistency",
             "cargo",
             vec![
@@ -304,38 +369,50 @@ pub(crate) fn fast_steps() -> Vec<Step> {
 
 pub(crate) fn tilemap_steps() -> Vec<Step> {
     vec![
-        Step::command(
+        libtest_step(
+            "tilemap.visible-range",
             "tilemap visible range tests",
-            "cargo",
             vec!["test", "-p", "acacia-tilemap", "visible_range"],
+            Some("visible_range"),
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(180)),
-        Step::command(
+        libtest_step(
+            "tilemap.frame-prep",
             "tilemap frame prep tests",
-            "cargo",
             vec!["test", "-p", "acacia-tilemap", "frame_prep"],
+            Some("frame_prep"),
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(180)),
-        Step::command(
+        libtest_step(
+            "tilemap.isometric-picking",
             "tilemap isometric picking tests",
-            "cargo",
             vec![
                 "test",
                 "-p",
                 "acacia-tilemap",
                 "isometric_cell_from_local_picks_the_containing_diamond",
             ],
+            Some("isometric_cell_from_local_picks_the_containing_diamond"),
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(180)),
-        Step::command(
+        libtest_step(
+            "tilemap.viewport-end-to-end",
             "tilemap end-to-end viewport tests",
-            "cargo",
             vec!["test", "-p", "acacia-tilemap", "--test", "end_to_end"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(240)),
-        Step::command(
+        libtest_step(
+            "tilemap.collision-integration",
             "tilemap collision integration tests",
-            "cargo",
             vec![
                 "test",
                 "-p",
@@ -345,11 +422,14 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 "--features",
                 "physics-2d",
             ],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(240)),
-        Step::command(
+        libtest_step(
+            "tilemap.shader-parse",
             "tilemap shader parse tests",
-            "cargo",
             vec![
                 "test",
                 "-p",
@@ -359,6 +439,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 "--features",
                 "shader-authoring",
             ],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(180)),
     ]
@@ -366,60 +449,109 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
 
 pub(crate) fn physics_steps() -> Vec<Step> {
     vec![
-        Step::command(
+        libtest_step(
+            "physics.3d-api",
             "physics 3D API tests",
-            "cargo",
             vec!["test", "-p", "acacia-physics3d"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(240)),
-        Step::command(
+        libtest_step(
+            "physics.2d-api",
             "physics 2D API tests",
-            "cargo",
             vec!["test", "-p", "acacia-physics2d"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(240)),
-        Step::command(
+        libtest_step(
+            "physics.3d-rapier",
             "physics 3D rapier backend phase-gate tests",
-            "cargo",
             vec!["test", "-p", "acacia-physics3d-rapier"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(300)),
-        Step::command(
+        libtest_step(
+            "physics.2d-rapier",
             "physics 2D rapier backend phase-gate tests",
-            "cargo",
             vec!["test", "-p", "acacia-physics2d-rapier"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(300)),
     ]
 }
 
 pub(crate) fn acceptance_steps() -> Vec<Step> {
-    vec![Step::command(
-        "acceptance scenarios",
-        "cargo",
-        vec![
-            "test",
-            "-p",
-            "acacia-acceptance",
-            "--test",
-            "acceptance",
-            "--",
-            "--tags",
-            "@deterministic and not @gpu and not @wallclock",
-        ],
-    )
-    .with_timeout(Duration::from_secs(600))]
+    vec![
+        libtest_step(
+            "acceptance.feature-contract",
+            "acceptance feature contract tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-acceptance",
+                "--test",
+                "feature_contract",
+            ],
+            None,
+            vec![
+                "checked_in_features_have_qualified_metadata_and_exact_step_matches",
+                "deterministic_dev_filter_selects_the_exact_checked_in_scenarios",
+            ],
+            2,
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "acceptance.deterministic-scenarios",
+            "acceptance scenarios",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-acceptance",
+                "--test",
+                "acceptance",
+                "--",
+                "--tags",
+                "@deterministic and not @gpu and not @wallclock",
+            ],
+        )
+        .with_evidence(EvidencePolicy::custom_harness(
+            "ACACIA_ACCEPTANCE_FINAL_V1 selected=4 passed=4 failed=0 skipped=0",
+            "selected=",
+            4,
+        ))
+        .with_workspace_env(
+            "ACACIA_ACCEPTANCE_FEATURES",
+            "crates/acacia-acceptance/tests/features",
+        )
+        .with_workspace_env(
+            "ACACIA_ACCEPTANCE_EVIDENCE",
+            "target/acacia-dev/evidence/acceptance.tsv",
+        )
+        .producing_workspace_artifact("target/acacia-dev/evidence/acceptance.tsv")
+        .with_timeout(Duration::from_secs(600)),
+    ]
 }
 
 pub(crate) fn coreclr_steps() -> Vec<Step> {
     let mut steps = coreclr_no_run_steps();
     steps.extend([
         isolated_coreclr_step(
+            "coreclr.scripted-play",
             "CoreCLR scripted play",
             "scripted_play",
             "coreclr_script_executes_and_mutates_transform",
         ),
         isolated_coreclr_step(
+            "coreclr.input-injection",
             "CoreCLR input injection",
             "input_injection",
             "injected_keys_reach_a_script_via_the_keyboard_api",
@@ -430,13 +562,26 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
 
 pub(crate) fn coreclr_no_run_steps() -> Vec<Step> {
     vec![
-        coreclr_no_run_step("CoreCLR scripted play compile", "scripted_play"),
-        coreclr_no_run_step("CoreCLR input injection compile", "input_injection"),
+        coreclr_no_run_step(
+            "coreclr.scripted-play-compile",
+            "CoreCLR scripted play compile",
+            "scripted_play",
+        ),
+        coreclr_no_run_step(
+            "coreclr.input-injection-compile",
+            "CoreCLR input injection compile",
+            "input_injection",
+        ),
     ]
 }
 
-pub(crate) fn coreclr_no_run_step(name: &'static str, test_file: &'static str) -> Step {
+pub(crate) fn coreclr_no_run_step(
+    id: &'static str,
+    name: &'static str,
+    test_file: &'static str,
+) -> Step {
     Step::command(
+        id,
         name,
         "cargo",
         vec![
@@ -448,17 +593,19 @@ pub(crate) fn coreclr_no_run_step(name: &'static str, test_file: &'static str) -
             "--no-run",
         ],
     )
+    .with_evidence(EvidencePolicy::CompileOnly)
     .with_timeout(Duration::from_secs(180))
 }
 
 pub(crate) fn isolated_coreclr_step(
+    id: &'static str,
     name: &'static str,
     test_file: &'static str,
     test_name: &'static str,
 ) -> Step {
-    Step::command(
+    libtest_step(
+        id,
         name,
-        "cargo",
         vec![
             "test",
             "-p",
@@ -471,6 +618,9 @@ pub(crate) fn isolated_coreclr_step(
             "--exact",
             "--test-threads=1",
         ],
+        Some(test_name),
+        vec![test_name],
+        1,
     )
     .with_env("RUST_TEST_THREADS", "1")
     .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")

@@ -1,24 +1,32 @@
 pub(crate) fn feature_isolation_steps() -> Vec<Step> {
     vec![
-        Step::command(
+        libtest_step(
+            "isolation.node-featureless-tests",
             "node scripting-off tests",
-            "cargo",
             vec!["test", "-p", "acacia-node", "--no-default-features"],
+            None,
+            vec![],
+            1,
         )
         .with_timeout(Duration::from_secs(180)),
         Step::command(
+            "isolation.vfx-featureless-build",
             "vfx no-default-features build",
             "cargo",
             vec!["build", "-p", "acacia-vfx", "--no-default-features"],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.terrain-featureless-build",
             "terrain no-default-features build",
             "cargo",
             vec!["build", "-p", "acacia-terrain", "--no-default-features"],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.terrain-runtime-build",
             "terrain runtime-only build",
             "cargo",
             vec![
@@ -30,8 +38,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "runtime",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.cloth-runtime-build",
             "cloth runtime-only build",
             "cargo",
             vec![
@@ -43,32 +53,42 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "runtime",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.gltf-featureless-build",
             "gltf no-default-features build",
             "cargo",
             vec!["build", "-p", "acacia-gltf", "--no-default-features"],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.fbx-featureless-build",
             "fbx no-default-features build",
             "cargo",
             vec!["build", "-p", "acacia-fbx", "--no-default-features"],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.obj-featureless-build",
             "obj no-default-features build",
             "cargo",
             vec!["build", "-p", "acacia-obj", "--no-default-features"],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.runtime-featureless-build",
             "runtime no-default-features build",
             "cargo",
             vec!["build", "-p", "acacia-runtime", "--no-default-features"],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.tween-ffi-test-compile",
             "tween FFI test compile",
             "cargo",
             vec![
@@ -80,8 +100,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--no-run",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(180)),
         Step::command(
+            "isolation.scripting-ffi-2d-build",
             "scripting-ffi 2D-only physics build",
             "cargo",
             vec![
@@ -93,8 +115,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-physics2d",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.scripting-ffi-3d-build",
             "scripting-ffi 3D-only physics build",
             "cargo",
             vec![
@@ -106,8 +130,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-physics3d",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.editor-runtime-2d-check",
             "editor-runtime 2D-only physics check",
             "cargo",
             vec![
@@ -119,8 +145,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "editor-package-acacia-editor,editor-package-acacia-physics2d",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.editor-runtime-3d-check",
             "editor-runtime 3D-only physics check",
             "cargo",
             vec![
@@ -132,8 +160,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "editor-package-acacia-editor,editor-package-acacia-physics3d",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.editor-runtime-render-check",
             "editor-runtime render-only check",
             "cargo",
             vec![
@@ -145,8 +175,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "editor-package-acacia-editor,editor-package-acacia-render",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.editor-shell-render-check",
             "editor-shell render-only check",
             "cargo",
             vec![
@@ -158,8 +190,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "editor-package-acacia-editor,editor-package-acacia-render",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.runtime-wasm-featureless-check",
             "runtime wasm32 featureless check",
             "cargo",
             vec![
@@ -171,8 +205,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "wasm32-unknown-unknown",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
         Step::command(
+            "isolation.runtime-wasm-window-check",
             "runtime wasm32 render-neutral check",
             "cargo",
             vec![
@@ -186,8 +222,10 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-window",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
         Step::command(
+            "isolation.runtime-wasm-render-check",
             "runtime wasm32 combined render check",
             "cargo",
             vec![
@@ -201,6 +239,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-render2d,acacia-render3d,acacia-window",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
         // Full builds (not `--lib`): besides producing the cdylib the tripwire
         // greps, they link the wasm32 `[[bin]]` stub, which guards the
@@ -211,8 +250,12 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         // regressed host cfg is false either way). Each build is preceded by an artifact
         // reset so its tripwire cannot pass against stale bytes from an
         // earlier build under `--keep-going`.
-        runtime_wasm32_artifact_reset_step("runtime wasm32 web-entry artifact reset"),
+        runtime_wasm32_artifact_reset_step(
+            "isolation.runtime-wasm-web-reset",
+            "runtime wasm32 web-entry artifact reset",
+        ),
         Step::command(
+            "isolation.runtime-wasm-web-build",
             "runtime wasm32 web-entry build",
             "cargo",
             vec![
@@ -226,10 +269,19 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-render2d,acacia-window",
             ],
         )
+        .with_evidence(EvidencePolicy::ArtifactInspection)
+        .producing_workspace_artifact(RUNTIME_WASM32_CDYLIB)
         .with_timeout(Duration::from_secs(600)),
-        runtime_wasm32_export_tripwire_step("runtime wasm32 web-entry export tripwire"),
-        runtime_wasm32_artifact_reset_step("runtime wasm32 scaffold web artifact reset"),
+        runtime_wasm32_export_tripwire_step(
+            "isolation.runtime-wasm-web-tripwire",
+            "runtime wasm32 web-entry export tripwire",
+        ),
+        runtime_wasm32_artifact_reset_step(
+            "isolation.runtime-wasm-scaffold-reset",
+            "runtime wasm32 scaffold web artifact reset",
+        ),
         Step::command(
+            "isolation.runtime-wasm-scaffold-build",
             "runtime wasm32 scaffold web build",
             "cargo",
             vec![
@@ -243,9 +295,15 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-render3d,acacia-window",
             ],
         )
+        .with_evidence(EvidencePolicy::ArtifactInspection)
+        .producing_workspace_artifact(RUNTIME_WASM32_CDYLIB)
         .with_timeout(Duration::from_secs(600)),
-        runtime_wasm32_export_tripwire_step("runtime wasm32 scaffold web export tripwire"),
+        runtime_wasm32_export_tripwire_step(
+            "isolation.runtime-wasm-scaffold-tripwire",
+            "runtime wasm32 scaffold web export tripwire",
+        ),
         Step::command(
+            "isolation.runtime-render3d-build",
             "runtime render3d-without-animation link",
             "cargo",
             vec![
@@ -257,6 +315,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-render3d",
             ],
         )
+        .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
     ]
 }
@@ -269,8 +328,8 @@ const RUNTIME_WASM32_CDYLIB: &str = "target/wasm32-unknown-unknown/debug/acacia_
 // artifact first makes each tripwire attest its own build: after a failed
 // build the file is absent and `grep` exits nonzero (missing file), so the
 // tripwire fails loudly even under `--keep-going`.
-fn runtime_wasm32_artifact_reset_step(name: &'static str) -> Step {
-    Step::command(name, "rm", vec!["-f", RUNTIME_WASM32_CDYLIB])
+fn runtime_wasm32_artifact_reset_step(id: &'static str, name: &'static str) -> Step {
+    Step::command(id, name, "rm", vec!["-f", RUNTIME_WASM32_CDYLIB])
         .with_timeout(Duration::from_secs(30))
 }
 
@@ -282,11 +341,14 @@ fn runtime_wasm32_artifact_reset_step(name: &'static str) -> Step {
 // on the .wasm). This asserts the one load-bearing export name
 // (`acacia_runtime_run_web`); the paired bridge alloc/free exports live in
 // the same cfg-gated module, so their presence is all-or-nothing with it.
-fn runtime_wasm32_export_tripwire_step(name: &'static str) -> Step {
+fn runtime_wasm32_export_tripwire_step(id: &'static str, name: &'static str) -> Step {
     Step::command(
+        id,
         name,
         "grep",
         vec!["-q", "-a", "acacia_runtime_run_web", RUNTIME_WASM32_CDYLIB],
     )
+    .with_evidence(EvidencePolicy::ArtifactInspection)
+    .requiring_workspace_artifact(RUNTIME_WASM32_CDYLIB)
     .with_timeout(Duration::from_secs(30))
 }

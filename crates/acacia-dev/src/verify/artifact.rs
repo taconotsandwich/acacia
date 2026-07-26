@@ -1,0 +1,178 @@
+use std::{
+    collections::BTreeMap,
+    path::{Component, Path, PathBuf},
+};
+
+use super::cache::file_digest;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ArtifactKind {
+    File,
+    Executable,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct WorkspaceArtifact {
+    pub(crate) path: &'static str,
+    pub(crate) kind: ArtifactKind,
+}
+
+pub(crate) fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(relative_path);
+    if relative.is_absolute()
+        || relative.components().any(|component| {
+            matches!(
+                component,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
+    {
+        return Err(format!(
+            "workspace artifact path must stay beneath the workspace: {relative_path}"
+        ));
+    }
+    let resolved = root.join(relative);
+    ensure_existing_ancestor_within_root(root, &resolved)?;
+    ensure_no_symlink_components(root, relative)?;
+    Ok(resolved)
+}
+
+fn ensure_no_symlink_components(root: &Path, relative: &Path) -> Result<(), String> {
+    let mut current = root.to_path_buf();
+    for component in relative.components() {
+        if component == Component::CurDir {
+            continue;
+        }
+        let Component::Normal(name) = component else {
+            continue;
+        };
+        current.push(name);
+        match std::fs::symlink_metadata(&current) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "workspace path contains a symbolic link: {}",
+                    current.display()
+                ))
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+            Err(error) => {
+                return Err(format!(
+                    "inspect workspace path component {}: {error}",
+                    current.display()
+                ))
+            }
+        }
+    }
+    Ok(())
+}
+
+fn ensure_existing_ancestor_within_root(root: &Path, path: &Path) -> Result<(), String> {
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|error| format!("canonicalize workspace {}: {error}", root.display()))?;
+    let mut ancestor = path;
+    while !ancestor.exists() {
+        ancestor = ancestor.parent().ok_or_else(|| {
+            format!(
+                "workspace artifact has no existing ancestor: {}",
+                path.display()
+            )
+        })?;
+    }
+    let canonical_ancestor = ancestor.canonicalize().map_err(|error| {
+        format!(
+            "canonicalize artifact ancestor {}: {error}",
+            ancestor.display()
+        )
+    })?;
+    if canonical_ancestor.starts_with(&canonical_root) {
+        Ok(())
+    } else {
+        Err(format!(
+            "workspace artifact escapes through a symlink: {}",
+            path.display()
+        ))
+    }
+}
+
+pub(crate) fn validate_artifact(
+    root: &Path,
+    artifact: &WorkspaceArtifact,
+) -> Result<PathBuf, String> {
+    let path = resolve_workspace_path(root, artifact.path)?;
+    let metadata = path
+        .metadata()
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    if !metadata.is_file() {
+        return Err(format!("{} is not a file", path.display()));
+    }
+    if artifact.kind == ArtifactKind::Executable {
+        if metadata.len() == 0 {
+            return Err(format!("{} is empty", path.display()));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o111 == 0 {
+                return Err(format!("{} is not executable", path.display()));
+            }
+        }
+    }
+    Ok(path)
+}
+
+pub(crate) fn snapshot_artifact_digests(
+    root: &Path,
+    artifacts: &[WorkspaceArtifact],
+) -> Result<BTreeMap<String, String>, String> {
+    let mut digests = BTreeMap::new();
+    for artifact in artifacts {
+        let path = validate_artifact(root, artifact)?;
+        let digest = file_digest(root, &path)
+            .ok_or_else(|| format!("could not digest {}", path.display()))?;
+        digests.insert(format!("{:?}:{}", artifact.kind, artifact.path), digest);
+    }
+    Ok(digests)
+}
+
+pub(crate) fn required_artifacts_unchanged(
+    root: &Path,
+    artifacts: &[WorkspaceArtifact],
+    before: &BTreeMap<String, String>,
+) -> Result<(), String> {
+    let after = snapshot_artifact_digests(root, artifacts)
+        .map_err(|reason| format!("required artifact changed during execution: {reason}"))?;
+    if after == *before {
+        Ok(())
+    } else {
+        Err("required artifact changed during execution".to_owned())
+    }
+}
+
+pub(crate) fn clear_produced_artifacts(
+    root: &Path,
+    artifacts: &[WorkspaceArtifact],
+) -> Result<(), String> {
+    for artifact in artifacts {
+        let path = resolve_workspace_path(root, artifact.path)?;
+        match std::fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_file() || metadata.file_type().is_symlink() => {
+                std::fs::remove_file(&path).map_err(|error| {
+                    format!("remove stale artifact {}: {error}", path.display())
+                })?;
+            }
+            Ok(_) => {
+                return Err(format!(
+                    "declared artifact path is not a file: {}",
+                    path.display()
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(format!("inspect artifact {}: {error}", path.display()));
+            }
+        }
+    }
+    Ok(())
+}

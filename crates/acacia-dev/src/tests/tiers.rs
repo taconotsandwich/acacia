@@ -49,8 +49,25 @@ fn physics_tier_gates_all_four_backend_crates() {
 #[test]
 fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
     let steps = acceptance_steps();
-    assert_eq!(steps.len(), 1);
-    let step = &steps[0];
+    assert_eq!(steps.len(), 2);
+    let contract = steps
+        .iter()
+        .find(|step| step.id.as_str() == "acceptance.feature-contract")
+        .expect("acceptance tier must lint its Gherkin contract");
+    assert_eq!(
+        contract.args,
+        vec![
+            "test",
+            "-p",
+            "acacia-acceptance",
+            "--test",
+            "feature_contract",
+        ]
+    );
+    let step = steps
+        .iter()
+        .find(|step| step.id.as_str() == "acceptance.deterministic-scenarios")
+        .expect("acceptance tier must execute deterministic scenarios");
     assert_eq!(step.program, "cargo");
     assert_eq!(
         step.args,
@@ -64,6 +81,32 @@ fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
             "--tags",
             "@deterministic and not @gpu and not @wallclock",
         ]
+    );
+    let EvidencePolicy::CustomHarness(harness) = &step.evidence_policy else {
+        panic!("acceptance scenarios must have custom-harness evidence");
+    };
+    assert_eq!(
+        harness.success_marker,
+        "ACACIA_ACCEPTANCE_FINAL_V1 selected=4 passed=4 failed=0 skipped=0"
+    );
+    assert_eq!(harness.count_prefix, "selected=");
+    assert_eq!(harness.minimum_count, 4);
+    assert!(step
+        .workspace_env
+        .contains(&(
+            "ACACIA_ACCEPTANCE_FEATURES",
+            "crates/acacia-acceptance/tests/features"
+        )));
+    assert!(step
+        .workspace_env
+        .contains(&(
+            "ACACIA_ACCEPTANCE_EVIDENCE",
+            "target/acacia-dev/evidence/acceptance.tsv"
+        )));
+    assert_eq!(step.produced_artifacts.len(), 1);
+    assert_eq!(
+        step.produced_artifacts[0].path,
+        "target/acacia-dev/evidence/acceptance.tsv"
     );
     assert_eq!(step.timeout, Duration::from_secs(600));
     assert_eq!(VerifyTier::Acceptance.steps(), acceptance_steps());
@@ -83,6 +126,25 @@ fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
             "{tier:?} aggregate should inherit the acceptance step"
         );
     }
+}
+
+#[test]
+fn acceptance_gate_cannot_inherit_an_external_feature_directory() {
+    let step = acceptance_steps()
+        .into_iter()
+        .find(|step| step.id.as_str() == "acceptance.deterministic-scenarios")
+        .unwrap();
+
+    assert_eq!(
+        step.workspace_env
+            .iter()
+            .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_FEATURES"),
+        Some(&(
+            "ACACIA_ACCEPTANCE_FEATURES",
+            "crates/acacia-acceptance/tests/features"
+        )),
+        "the command environment must replace any inherited feature override"
+    );
 }
 
 #[test]
@@ -214,8 +276,11 @@ fn platform_aggregate_tiers_keep_native_requirements_scoped() {
 #[test]
 fn aggregate_platform_tiers_tolerate_unavailable_requirements() {
     let report = StepReport {
+        id: "test.missing-platform".to_string(),
         name: "missing platform".to_string(),
         command: vec!["probe".to_string()],
+        evidence_policy: "required-capability".to_string(),
+        evidence: None,
         duration: Duration::from_millis(1),
         outcome: StepOutcome::Unavailable("not on this host".to_string()),
         stdout_log: None,
@@ -244,8 +309,11 @@ fn aggregate_platform_tiers_tolerate_unavailable_requirements() {
 #[test]
 fn focused_dogfood_and_all_strict_require_every_host_requirement() {
     let report = StepReport {
+        id: "test.missing-platform".to_string(),
         name: "missing platform".to_string(),
         command: vec!["probe".to_string()],
+        evidence_policy: "required-capability".to_string(),
+        evidence: None,
         duration: Duration::from_millis(1),
         outcome: StepOutcome::Unavailable("not on this host".to_string()),
         stdout_log: None,

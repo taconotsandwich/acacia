@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    ffi::{OsStr, OsString},
     io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -87,16 +88,148 @@ fn scoped_args<'a>(args: &[&'a str], pathspecs: &'a [String]) -> Vec<&'a str> {
     scoped
 }
 
-pub(crate) fn toolchain_version() -> String {
-    let output = Command::new("rustc")
-        .arg("-vV")
-        .stderr(Stdio::null())
-        .output();
-    match output {
-        Ok(output) if output.status.success() => {
-            String::from_utf8_lossy(&output.stdout).trim().to_string()
+#[derive(Debug, Default)]
+pub(crate) struct ToolIdentityMemo {
+    identities: BTreeMap<String, String>,
+}
+
+impl ToolIdentityMemo {
+    pub(crate) fn identity(&mut self, program: &str) -> String {
+        self.identities
+            .entry(program.to_string())
+            .or_insert_with(|| tool_identity(program))
+            .clone()
+    }
+}
+
+pub(crate) fn qualification_implementation_identity(root: &Path) -> Option<String> {
+    const SOURCES: [(&str, &str); 6] = [
+        ("artifact", include_str!("artifact.rs")),
+        ("cache", include_str!("cache.rs")),
+        ("evidence", include_str!("evidence.rs")),
+        ("libtest", include_str!("evidence/libtest.rs")),
+        ("runner", include_str!("runner.rs")),
+        ("step", include_str!("step.rs")),
+    ];
+    let mut bytes = Vec::new();
+    for (name, source) in SOURCES {
+        bytes.extend_from_slice(&(name.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(name.as_bytes());
+        bytes.extend_from_slice(&(source.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(source.as_bytes());
+    }
+    git_hash_object_stdin(root, &bytes)
+}
+
+fn tool_identity(program: &str) -> String {
+    let rustc = std::env::var_os("RUSTC");
+    tool_identity_with(program, rustc.as_deref(), probe_version)
+}
+
+pub(crate) fn tool_identity_with(
+    program: &str,
+    rustc_override: Option<&OsStr>,
+    mut probe: impl FnMut(&OsStr, &[&str]) -> String,
+) -> String {
+    let mut fields = vec![format!("invoked-program={program:?}")];
+    match program {
+        "cargo" => {
+            fields.push(format!("cargo={}", probe(OsStr::new(program), &["-Vv"])));
+            fields.push(format!(
+                "rustc={}",
+                probe(
+                    rustc_override.unwrap_or_else(|| OsStr::new("rustc")),
+                    &["-vV"]
+                )
+            ));
         }
-        _ => String::from("rustc unknown"),
+        "dotnet" => fields.push(format!(
+            "dotnet={}",
+            probe(OsStr::new(program), &["--info"])
+        )),
+        _ => fields.push(format!(
+            "program={}",
+            probe(OsStr::new(program), &["--version"])
+        )),
+    }
+    fields.join("\n")
+}
+
+fn probe_version(program: &OsStr, args: &[&str]) -> String {
+    let output = Command::new(program).args(args).output();
+    match output {
+        Ok(output) => format!(
+            "executable={program:?};args={args:?};status={:?};stdout={:?};stderr={:?}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stdout).trim(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ),
+        Err(error) => {
+            format!("executable={program:?};args={args:?};spawn-error={error}")
+        }
+    }
+}
+
+pub(crate) fn inherited_environment_identity(program: &str, overridden: &[&str]) -> String {
+    inherited_environment_identity_from(program, overridden, std::env::vars_os())
+}
+
+pub(crate) fn inherited_environment_identity_from(
+    program: &str,
+    overridden: &[&str],
+    variables: impl IntoIterator<Item = (OsString, OsString)>,
+) -> String {
+    let mut fields = variables
+        .into_iter()
+        .filter_map(|(key, value)| {
+            let name = key.to_str()?;
+            (!overridden.contains(&name) && is_behavior_environment(program, name))
+                .then(|| format!("{name}={value:?}"))
+        })
+        .collect::<Vec<_>>();
+    fields.sort();
+    if fields.is_empty() {
+        "inherited-environment=<empty>".to_string()
+    } else {
+        format!("inherited-environment={}", fields.join("\n"))
+    }
+}
+
+fn is_behavior_environment(program: &str, name: &str) -> bool {
+    const COMMON: &[&str] = &[
+        "CI",
+        "HOME",
+        "USERPROFILE",
+        "PATH",
+        "TMPDIR",
+        "LANG",
+        "LC_ALL",
+        "TZ",
+        "LD_LIBRARY_PATH",
+        "DYLD_LIBRARY_PATH",
+        "SDKROOT",
+        "MACOSX_DEPLOYMENT_TARGET",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XDG_RUNTIME_DIR",
+        "XDG_SESSION_TYPE",
+    ];
+    if COMMON.contains(&name) || name.starts_with("ACACIA_") {
+        return true;
+    }
+    match program {
+        "cargo" => {
+            name.starts_with("CARGO_")
+                || name.starts_with("RUST")
+                || matches!(
+                    name,
+                    "CC" | "CXX" | "AR" | "CFLAGS" | "CXXFLAGS" | "LLVM_CONFIG_PATH"
+                )
+        }
+        "dotnet" => {
+            name.starts_with("DOTNET_") || name.starts_with("NUGET_") || name.starts_with("MSBUILD")
+        }
+        _ => false,
     }
 }
 
@@ -145,6 +278,8 @@ pub(crate) struct StepCacheEntry<'a> {
 
 #[derive(Debug, Serialize, Deserialize)]
 struct CachedStep {
+    step_id: String,
+    evidence_policy: String,
     fingerprint: String,
     artifact_digests: BTreeMap<String, String>,
 }
@@ -175,35 +310,47 @@ impl StepCache {
     }
 
     #[cfg(test)]
-    pub(crate) fn contains(&self, name: &str, fingerprint: &str) -> bool {
-        self.contains_with_artifacts(name, fingerprint, &BTreeMap::new())
+    pub(crate) fn contains(&self, step_id: &str, fingerprint: &str) -> bool {
+        self.contains_with_artifacts(
+            step_id,
+            "maintenance-command",
+            fingerprint,
+            &BTreeMap::new(),
+        )
     }
 
     pub(crate) fn contains_with_artifacts(
         &self,
-        name: &str,
+        step_id: &str,
+        evidence_policy: &str,
         fingerprint: &str,
         artifact_digests: &BTreeMap<String, String>,
     ) -> bool {
-        self.passed.get(name).is_some_and(|passed| {
-            passed.fingerprint == fingerprint && passed.artifact_digests == *artifact_digests
+        self.passed.get(step_id).is_some_and(|passed| {
+            passed.step_id == step_id
+                && passed.evidence_policy == evidence_policy
+                && passed.fingerprint == fingerprint
+                && passed.artifact_digests == *artifact_digests
         })
     }
 
     #[cfg(test)]
-    pub(crate) fn record(&mut self, name: &str, fingerprint: &str) {
-        self.record_with_artifacts(name, fingerprint, BTreeMap::new());
+    pub(crate) fn record(&mut self, step_id: &str, fingerprint: &str) {
+        self.record_with_artifacts(step_id, "maintenance-command", fingerprint, BTreeMap::new());
     }
 
     pub(crate) fn record_with_artifacts(
         &mut self,
-        name: &str,
+        step_id: &str,
+        evidence_policy: &str,
         fingerprint: &str,
         artifact_digests: BTreeMap<String, String>,
     ) {
         self.passed.insert(
-            name.to_string(),
+            step_id.to_string(),
             CachedStep {
+                step_id: step_id.to_string(),
+                evidence_policy: evidence_policy.to_string(),
                 fingerprint: fingerprint.to_string(),
                 artifact_digests,
             },

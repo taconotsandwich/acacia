@@ -189,10 +189,10 @@ fn cache_record_save_reload_round_trips() {
 fn seeded_cache_reports_cached_without_executing() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
-    cache.record("would fail if run", "fp");
+    cache.record("test.fixture", "fp");
 
     // "false" exits nonzero; a Cached outcome proves the step was never spawned.
-    let step = Step::command("would fail if run", "false", vec![]);
+    let step = test_step("would fail if run", "false", vec![]);
     let report = run_or_reuse_step(
         &step,
         temp.path(),
@@ -210,15 +210,21 @@ fn seeded_cache_reports_cached_without_executing() {
     .unwrap();
 
     assert_eq!(report.outcome, StepOutcome::Cached);
+    assert!(
+        report.evidence.is_none(),
+        "a cache hit must not claim freshly parsed evidence"
+    );
+    assert!(report.stdout_log.is_none());
+    assert!(report.stderr_log.is_none());
 }
 
 #[test]
 fn step_runs_when_its_recorded_fingerprint_is_stale() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
-    cache.record("changed inputs", "fp-old");
+    cache.record("test.fixture", "fp-old");
 
-    let step = Step::command("changed inputs", "false", vec![]);
+    let step = test_step("changed inputs", "false", vec![]);
     let report = run_or_reuse_step(
         &step,
         temp.path(),
@@ -246,9 +252,9 @@ fn step_runs_when_its_recorded_fingerprint_is_stale() {
 fn no_cache_step_runs_even_when_seeded() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
-    cache.record("gpu readback", "fp");
+    cache.record("test.fixture", "fp");
 
-    let step = Step::command("gpu readback", "false", vec![]).no_cache();
+    let step = test_step("gpu readback", "false", vec![]).no_cache();
     let report = run_or_reuse_step(
         &step,
         temp.path(),
@@ -277,7 +283,7 @@ fn passing_step_is_recorded_into_the_cache_file() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
 
-    let step = Step::command("cache me", "true", vec![]);
+    let step = test_step("cache me", "true", vec![]);
     let report = run_or_reuse_step(
         &step,
         temp.path(),
@@ -295,11 +301,11 @@ fn passing_step_is_recorded_into_the_cache_file() {
     .unwrap();
 
     assert_eq!(report.outcome, StepOutcome::Passed);
-    assert!(cache.contains("cache me", "fp"));
+    assert!(cache.contains("test.fixture", "fp"));
 
     let reloaded = StepCache::load(temp.path());
     assert!(
-        reloaded.contains("cache me", "fp"),
+        reloaded.contains("test.fixture", "fp"),
         "pass must be written through"
     );
 }
@@ -309,9 +315,9 @@ fn all_ignores_the_recorded_pass_and_records_the_fresh_one() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
     // Seeded in memory only, so the cache file exists afterwards only if this run wrote it.
-    cache.record("re-run me", "fp");
+    cache.record("test.fixture", "fp");
 
-    let step = Step::command("re-run me", "true", vec![]);
+    let step = test_step("re-run me", "true", vec![]);
     let report = run_or_reuse_step(
         &step,
         temp.path(),
@@ -335,7 +341,7 @@ fn all_ignores_the_recorded_pass_and_records_the_fresh_one() {
     );
     let reloaded = StepCache::load(temp.path());
     assert!(
-        reloaded.contains("re-run me", "fp"),
+        reloaded.contains("test.fixture", "fp"),
         "--all must record the fresh pass"
     );
 }
@@ -344,8 +350,8 @@ fn all_ignores_the_recorded_pass_and_records_the_fresh_one() {
 fn all_leaves_no_step_reusable_for_the_prewarm() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
-    cache.record("warm step", "fp");
-    let steps = vec![Step::command("warm step", "cargo", vec!["check"])];
+    cache.record("test.fixture", "fp");
+    let steps = vec![test_step("warm step", "cargo", vec!["check"])];
     let fingerprints = vec![Some("fp".to_string())];
 
     assert_eq!(
@@ -364,7 +370,7 @@ fn all_leaves_no_step_reusable_for_the_prewarm() {
 fn cached_artifact_producer_reexecutes_when_its_output_is_missing() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
-    let step = Step::command(
+    let step = test_step(
         "fixture worker",
         "sh",
         vec![
@@ -419,7 +425,7 @@ fn cached_artifact_producer_reexecutes_when_its_output_is_missing() {
 fn cached_artifact_producer_is_reused_while_its_output_exists() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
-    let step = Step::command(
+    let step = test_step(
         "fixture worker",
         "sh",
         vec![
@@ -469,7 +475,7 @@ fn cached_artifact_producer_is_reused_while_its_output_exists() {
 fn changed_producer_artifact_digest_forces_fresh_execution() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
-    let step = Step::command(
+    let step = test_step(
         "fixture worker",
         "sh",
         vec![
@@ -527,7 +533,7 @@ fn artifact_consumer_cache_tracks_required_artifact_digest() {
     std::fs::create_dir_all(artifact.parent().unwrap()).unwrap();
     std::fs::write(&artifact, b"worker-a").unwrap();
     let mut cache = StepCache::load(temp.path());
-    let step = Step::command("worker consumer", "true", vec![])
+    let step = test_step("worker consumer", "true", vec![])
         .requiring_workspace_artifact("target/fixture-worker");
 
     let first = run_or_reuse_step(
@@ -586,4 +592,13 @@ fn artifact_consumer_cache_tracks_required_artifact_digest() {
         StepOutcome::Passed,
         "a changed required artifact must invalidate the consumer pass"
     );
+}
+#[test]
+fn cache_identity_binds_the_qualification_implementation() {
+    let root = workspace_root().unwrap();
+    let identity = qualification_implementation_identity(&root)
+        .expect("qualification sources must have a content identity");
+
+    assert_eq!(identity.len(), 40);
+    assert!(identity.bytes().all(|byte| byte.is_ascii_hexdigit()));
 }

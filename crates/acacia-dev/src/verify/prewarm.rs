@@ -10,7 +10,10 @@ use wait_timeout::ChildExt;
 
 use crate::process_helpers::prewarm_log_paths;
 
-use super::step::{isolate_process_group, resolve_workspace_path, terminate_process_group, Step};
+use super::{
+    artifact::resolve_workspace_path,
+    step::{isolate_process_group, terminate_process_group, Step},
+};
 
 // A compile on a cold cache can run for many minutes; keep the cap generous so
 // prewarm only ever aborts on a genuinely stuck build, never on a slow compile.

@@ -1,5 +1,5 @@
 fn probe_step(program: &'static str, args: Vec<&'static str>) -> Step {
-    Step::command("probe", program, args)
+    test_step("probe", program, args)
 }
 
 fn all_tier_steps() -> Vec<Step> {
