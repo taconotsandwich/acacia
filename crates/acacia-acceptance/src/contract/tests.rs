@@ -1,3 +1,4 @@
+use acacia_validation::{OracleIndependence, RequirementCriticality};
 use cucumber::{
     gherkin::{Feature, GherkinEnv},
     given, then, World,
@@ -7,7 +8,9 @@ use super::*;
 
 const VALID_TAGS: &str = "@scenario:runtime-smoke-001 \
     @requirement:runtime.play-mode.snapshot \
+    @criticality:required \
     @oracle:state-transition \
+    @independence:independently-derived \
     @environment:headless \
     @deterministic";
 
@@ -24,11 +27,13 @@ fn exact_step(_: &mut RegistryWorld) {}
 fn observed(_: &mut RegistryWorld) {}
 
 fn parse(tags: &str, steps: &str) -> Feature {
-    Feature::parse(
+    let mut feature = Feature::parse(
         format!("Feature: Contract fixture\n\n  {tags}\n  Scenario: Contract scenario\n{steps}\n"),
         GherkinEnv::default(),
     )
-    .expect("synthetic feature must parse")
+    .expect("synthetic feature must parse");
+    feature.path = Some(PathBuf::from("contract-fixture.feature"));
+    feature
 }
 
 fn valid_feature() -> Feature {
@@ -43,12 +48,22 @@ fn valid_metadata_is_typed() {
     let metadata = validate_feature_metadata(&[valid_feature()])
         .expect("complete qualified metadata must pass");
     assert_eq!(metadata.len(), 1);
+    assert_eq!(
+        metadata[0].source_path,
+        PathBuf::from("contract-fixture.feature")
+    );
+    assert_eq!(metadata[0].source_line, 4);
     assert_eq!(metadata[0].scenario_id, "runtime-smoke-001");
     assert_eq!(
         metadata[0].requirement_id,
         RequirementId::parse("runtime.play-mode.snapshot").unwrap()
     );
+    assert_eq!(metadata[0].criticality, RequirementCriticality::Required);
     assert_eq!(metadata[0].oracle_class, OracleClass::StateTransition);
+    assert_eq!(
+        metadata[0].oracle_independence,
+        OracleIndependence::IndependentlyDerived
+    );
     assert_eq!(metadata[0].environment, AcceptanceEnvironment::Headless);
     assert_eq!(metadata[0].execution_class, ExecutionClass::Deterministic);
 }
@@ -58,7 +73,9 @@ fn each_metadata_field_is_required() {
     let fields = [
         "@scenario:runtime-smoke-001",
         "@requirement:runtime.play-mode.snapshot",
+        "@criticality:required",
         "@oracle:state-transition",
+        "@independence:independently-derived",
         "@environment:headless",
     ];
     for missing in fields {
@@ -84,7 +101,9 @@ fn duplicate_and_malformed_metadata_is_rejected() {
     let duplicate_fields = [
         "@scenario:runtime-smoke-002",
         "@requirement:runtime.play-mode.second-snapshot",
+        "@criticality:advisory",
         "@oracle:property",
+        "@independence:implementation-coupled",
         "@environment:editor",
     ];
     for duplicate in duplicate_fields {
@@ -100,7 +119,9 @@ fn duplicate_and_malformed_metadata_is_rejected() {
     let malformed = [
         "@scenario:Runtime_Smoke",
         "@requirement:runtime",
+        "@criticality:mandatory",
         "@oracle:self-confirming",
+        "@independence:self-confirming",
         "@environment:anywhere",
         "@deterministic",
     ]
@@ -110,7 +131,9 @@ fn duplicate_and_malformed_metadata_is_rejected() {
     let display = error.to_string();
     assert!(display.contains("malformed scenario ID"));
     assert!(display.contains("malformed requirement ID"));
+    assert!(display.contains("unknown requirement criticality"));
     assert!(display.contains("unknown oracle class"));
+    assert!(display.contains("unknown oracle independence"));
     assert!(display.contains("unknown acceptance environment"));
 }
 
@@ -165,7 +188,7 @@ fn allow_skipped_is_forbidden_at_feature_and_scenario_scope() {
 
 #[test]
 fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
-    let rule = Feature::parse(
+    let mut rule = Feature::parse(
         format!(
             "Feature: Rule fixture\n\n  @allow.skipped.because\n  Rule: Qualified rule\n\n    \
              {VALID_TAGS}\n    Scenario: Contract scenario\n      Then an outcome\n"
@@ -173,10 +196,11 @@ fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
         GherkinEnv::default(),
     )
     .expect("synthetic rule must parse");
+    rule.path = Some(PathBuf::from("rule-fixture.feature"));
     let error = validate_feature_metadata(&[rule]).expect_err("rule skip escape must fail");
     assert!(error.to_string().contains("@allow.skipped.because"));
 
-    let examples = Feature::parse(
+    let mut examples = Feature::parse(
         format!(
             "Feature: Outline fixture\n\n  {VALID_TAGS}\n  Scenario Outline: Contract scenario\n    \
              Then <outcome>\n\n    @allow_skipped\n    Examples:\n      | outcome |\n      | observed |\n"
@@ -184,6 +208,7 @@ fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
         GherkinEnv::default(),
     )
     .expect("synthetic outline must parse");
+    examples.path = Some(PathBuf::from("outline-fixture.feature"));
     let error = validate_feature_metadata(&[examples]).expect_err("examples skip escape must fail");
     assert!(error.to_string().contains("@allow_skipped"));
 }
@@ -246,4 +271,15 @@ fn an_empty_suite_is_not_a_passing_suite() {
     let error =
         validate_feature_metadata(&[]).expect_err("zero scenarios must not pass validation");
     assert!(error.to_string().contains("contains no scenarios"));
+}
+
+#[test]
+fn in_memory_scenarios_cannot_claim_file_provenance() {
+    let mut feature = valid_feature();
+    feature.path = None;
+
+    let error = validate_feature_metadata(&[feature])
+        .expect_err("a scenario without a parsed source path must fail");
+
+    assert!(error.to_string().contains("source path is unavailable"));
 }

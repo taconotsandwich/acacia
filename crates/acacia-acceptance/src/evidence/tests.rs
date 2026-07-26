@@ -5,7 +5,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_validation::{OracleClass, RequirementId, ValidationOutcome};
+use acacia_validation::{
+    OracleClass, OracleIndependence, RequirementCriticality, RequirementId, ValidationOutcome,
+};
 
 use super::*;
 use crate::{AcceptanceEnvironment, ExecutionClass};
@@ -14,11 +16,15 @@ static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 fn metadata(scenario_id: &str) -> ScenarioMetadata {
     ScenarioMetadata {
+        source_path: PathBuf::from("evidence-fixture.feature"),
+        source_line: 1,
         feature: "Evidence fixture".to_owned(),
         scenario: "Evidence scenario".to_owned(),
         scenario_id: scenario_id.to_owned(),
         requirement_id: RequirementId::parse("runtime.evidence.test").unwrap(),
+        criticality: RequirementCriticality::Required,
         oracle_class: OracleClass::StateTransition,
+        oracle_independence: OracleIndependence::IndependentlyDerived,
         environment: AcceptanceEnvironment::Headless,
         execution_class: ExecutionClass::Deterministic,
     }
@@ -28,7 +34,9 @@ fn tags(scenario_id: &str) -> Vec<String> {
     vec![
         format!("scenario:{scenario_id}"),
         "requirement:runtime.evidence.test".to_owned(),
+        "criticality:required".to_owned(),
         "oracle:state-transition".to_owned(),
+        "independence:independently-derived".to_owned(),
         "environment:headless".to_owned(),
         "deterministic".to_owned(),
     ]
@@ -38,7 +46,9 @@ fn completed_report(scenario_id: &str, outcome: ValidationOutcome, reason: &str)
     EvidenceReport::new(vec![ScenarioEvidence {
         scenario_id: scenario_id.to_owned(),
         requirement_id: RequirementId::parse("runtime.evidence.test").unwrap(),
+        criticality: RequirementCriticality::Required,
         oracle_class: OracleClass::StateTransition,
+        oracle_independence: OracleIndependence::IndependentlyDerived,
         environment: AcceptanceEnvironment::Headless,
         execution_class: ExecutionClass::Deterministic,
         outcome,
@@ -98,6 +108,26 @@ fn evidence_parser_rejects_noncanonical_percent_encoding() {
     assert!(EvidenceReport::parse(&over_encoded)
         .unwrap_err()
         .contains("canonical percent encoding"));
+}
+
+#[test]
+fn evidence_parser_rejects_unknown_qualification_values() {
+    let report = completed_report(
+        "runtime-evidence-001",
+        ValidationOutcome::Passed,
+        "completed",
+    );
+    let encoded = report.encode();
+    let unknown_criticality = encoded.replacen("\trequired\t", "\tmandatory\t", 1);
+    let unknown_independence =
+        encoded.replacen("\tindependently-derived\t", "\tself-confirming\t", 1);
+
+    assert!(EvidenceReport::parse(&unknown_criticality)
+        .unwrap_err()
+        .contains("invalid requirement criticality"));
+    assert!(EvidenceReport::parse(&unknown_independence)
+        .unwrap_err()
+        .contains("invalid oracle independence"));
 }
 
 #[test]

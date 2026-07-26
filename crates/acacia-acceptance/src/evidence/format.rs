@@ -1,8 +1,15 @@
 use std::{fmt::Write as _, str::FromStr as _};
 
-use acacia_validation::{OracleClass, RequirementId, ValidationOutcome};
+use acacia_validation::{
+    OracleClass, OracleIndependence, RequirementCriticality, RequirementId, ValidationOutcome,
+};
 
-use crate::{contract::valid_kebab_id, AcceptanceEnvironment, ExecutionClass};
+use crate::{
+    contract::{
+        criticality_tag, independence_tag, parse_criticality, parse_independence, valid_kebab_id,
+    },
+    AcceptanceEnvironment, ExecutionClass,
+};
 
 const HEADER: &str = "acacia-acceptance-evidence\t1";
 pub const FINAL_MARKER: &str = "ACACIA_ACCEPTANCE_FINAL_V1";
@@ -11,7 +18,9 @@ pub const FINAL_MARKER: &str = "ACACIA_ACCEPTANCE_FINAL_V1";
 pub struct ScenarioEvidence {
     pub scenario_id: String,
     pub requirement_id: RequirementId,
+    pub criticality: RequirementCriticality,
     pub oracle_class: OracleClass,
+    pub oracle_independence: OracleIndependence,
     pub environment: AcceptanceEnvironment,
     pub execution_class: ExecutionClass,
     pub outcome: ValidationOutcome,
@@ -113,10 +122,12 @@ impl EvidenceReport {
         for scenario in &self.scenarios {
             writeln!(
                 output,
-                "scenario\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                "scenario\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
                 encode_field(&scenario.scenario_id),
                 encode_field(scenario.requirement_id.as_str()),
+                criticality_tag(scenario.criticality),
                 scenario.oracle_class.as_str(),
+                independence_tag(scenario.oracle_independence),
                 scenario.environment.as_str(),
                 scenario.execution_class.tag(),
                 scenario.outcome.as_str(),
@@ -186,10 +197,10 @@ impl EvidenceReport {
 
 fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
     let fields = fields.split('\t').collect::<Vec<_>>();
-    let [scenario_id, requirement_id, oracle, environment, execution, outcome, duration, reason] =
+    let [scenario_id, requirement_id, criticality, oracle, independence, environment, execution, outcome, duration, reason] =
         fields.as_slice()
     else {
-        return Err("scenario evidence must contain exactly eight fields".to_owned());
+        return Err("scenario evidence must contain exactly ten fields".to_owned());
     };
 
     let scenario_id = decode_field(scenario_id)?;
@@ -198,8 +209,12 @@ fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
     }
     let requirement_id = RequirementId::parse(decode_field(requirement_id)?)
         .map_err(|error| format!("invalid requirement ID in evidence: {error}"))?;
+    let criticality = parse_criticality(criticality)
+        .ok_or_else(|| format!("invalid requirement criticality `{criticality}` in evidence"))?;
     let oracle_class = OracleClass::from_str(oracle)
         .map_err(|error| format!("invalid oracle class in evidence: {error}"))?;
+    let oracle_independence = parse_independence(independence)
+        .ok_or_else(|| format!("invalid oracle independence `{independence}` in evidence"))?;
     let environment = AcceptanceEnvironment::parse(environment)
         .ok_or_else(|| format!("invalid environment `{environment}` in evidence"))?;
     let execution_class = ExecutionClass::parse_tag(execution)
@@ -221,7 +236,9 @@ fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
     Ok(ScenarioEvidence {
         scenario_id,
         requirement_id,
+        criticality,
         oracle_class,
+        oracle_independence,
         environment,
         execution_class,
         outcome,

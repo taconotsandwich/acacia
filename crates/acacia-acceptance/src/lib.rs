@@ -4,6 +4,7 @@
 mod contract;
 mod evidence;
 mod fixture;
+mod qualification;
 
 use std::path::{Path, PathBuf};
 
@@ -11,7 +12,9 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 use cucumber::World;
 
-pub use acacia_validation::{OracleClass, RequirementId, ValidationOutcome};
+pub use acacia_validation::{
+    OracleClass, OracleIndependence, RequirementCriticality, RequirementId, ValidationOutcome,
+};
 pub use contract::{
     load_features, validate_feature_metadata, validate_feature_suite, validate_step_definitions,
     AcceptanceEnvironment, ExecutionClass, FeatureContractError, ScenarioMetadata,
@@ -21,6 +24,9 @@ pub use evidence::{
     ScenarioEvidenceCollector, EVIDENCE_ENV, FINAL_MARKER,
 };
 pub use fixture::{resolve_fixture_source, FixtureIsolationError, FixtureWorkspace};
+pub use qualification::{
+    qualify_acceptance_report, AcceptanceQualification, AcceptanceQualificationError,
+};
 
 /// State threaded through the steps of one scenario.
 #[derive(Debug, Default, World)]

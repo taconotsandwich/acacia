@@ -31,7 +31,9 @@ pub const EVIDENCE_ENV: &str = "ACACIA_ACCEPTANCE_EVIDENCE";
 #[derive(Clone, Debug)]
 struct EvidenceSeed {
     requirement_id: acacia_validation::RequirementId,
+    criticality: acacia_validation::RequirementCriticality,
     oracle_class: acacia_validation::OracleClass,
+    oracle_independence: acacia_validation::OracleIndependence,
     environment: crate::AcceptanceEnvironment,
     execution_class: crate::ExecutionClass,
 }
@@ -60,7 +62,9 @@ impl EvidenceAccumulator {
         for scenario in metadata {
             let seed = EvidenceSeed {
                 requirement_id: scenario.requirement_id,
+                criticality: scenario.criticality,
                 oracle_class: scenario.oracle_class,
+                oracle_independence: scenario.oracle_independence,
                 environment: scenario.environment,
                 execution_class: scenario.execution_class,
             };
@@ -171,7 +175,9 @@ impl EvidenceAccumulator {
         let evidence = ScenarioEvidence {
             scenario_id: scenario_id.clone(),
             requirement_id: running.seed.requirement_id,
+            criticality: running.seed.criticality,
             oracle_class: running.seed.oracle_class,
+            oracle_independence: running.seed.oracle_independence,
             environment: running.seed.environment,
             execution_class: running.seed.execution_class,
             outcome,
@@ -339,9 +345,23 @@ fn validate_runtime_tags(
     validate_runtime_metadata_tag(
         tags,
         scenario_id,
+        "criticality",
+        "criticality:",
+        crate::contract::criticality_tag(seed.criticality),
+    )?;
+    validate_runtime_metadata_tag(
+        tags,
+        scenario_id,
         "oracle",
         "oracle:",
         seed.oracle_class.as_str(),
+    )?;
+    validate_runtime_metadata_tag(
+        tags,
+        scenario_id,
+        "oracle independence",
+        "independence:",
+        crate::contract::independence_tag(seed.oracle_independence),
     )?;
     validate_runtime_metadata_tag(
         tags,

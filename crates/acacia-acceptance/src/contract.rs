@@ -1,3 +1,5 @@
+mod metadata;
+
 use std::{
     collections::HashMap,
     ffi::OsStr,
@@ -12,9 +14,16 @@ use cucumber::{
     step::Collection,
 };
 
+pub(crate) use metadata::{
+    criticality_tag, independence_tag, parse_criticality, parse_independence,
+};
+pub use metadata::{AcceptanceEnvironment, ExecutionClass, ScenarioMetadata};
+
 const SCENARIO_TAG: &str = "scenario:";
 const REQUIREMENT_TAG: &str = "requirement:";
+const CRITICALITY_TAG: &str = "criticality:";
 const ORACLE_TAG: &str = "oracle:";
+const INDEPENDENCE_TAG: &str = "independence:";
 const ENVIRONMENT_TAG: &str = "environment:";
 const EXECUTION_TAGS: [(&str, ExecutionClass); 4] = [
     ("deterministic", ExecutionClass::Deterministic),
@@ -22,88 +31,14 @@ const EXECUTION_TAGS: [(&str, ExecutionClass); 4] = [
     ("wallclock", ExecutionClass::Wallclock),
     ("manual", ExecutionClass::Manual),
 ];
-const METADATA_TAGS: [(&str, &str); 4] = [
+const METADATA_TAGS: [(&str, &str); 6] = [
     ("scenario ID", SCENARIO_TAG),
     ("requirement ID", REQUIREMENT_TAG),
+    ("requirement criticality", CRITICALITY_TAG),
     ("oracle class", ORACLE_TAG),
+    ("oracle independence", INDEPENDENCE_TAG),
     ("environment", ENVIRONMENT_TAG),
 ];
-
-/// Execution class controlling where and how a scenario may run.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ExecutionClass {
-    Deterministic,
-    Gpu,
-    Wallclock,
-    Manual,
-}
-
-impl ExecutionClass {
-    #[must_use]
-    pub fn tag(self) -> &'static str {
-        match self {
-            Self::Deterministic => "deterministic",
-            Self::Gpu => "gpu",
-            Self::Wallclock => "wallclock",
-            Self::Manual => "manual",
-        }
-    }
-
-    pub(crate) fn parse_tag(value: &str) -> Option<Self> {
-        EXECUTION_TAGS
-            .iter()
-            .find_map(|(tag, class)| (*tag == value).then_some(*class))
-    }
-}
-
-/// Primary execution environment required by a scenario.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AcceptanceEnvironment {
-    Headless,
-    Editor,
-    Gpu,
-    Managed,
-    Network,
-    Platform,
-}
-
-impl AcceptanceEnvironment {
-    pub(crate) fn parse(value: &str) -> Option<Self> {
-        match value {
-            "headless" => Some(Self::Headless),
-            "editor" => Some(Self::Editor),
-            "gpu" => Some(Self::Gpu),
-            "managed" => Some(Self::Managed),
-            "network" => Some(Self::Network),
-            "platform" => Some(Self::Platform),
-            _ => None,
-        }
-    }
-
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Headless => "headless",
-            Self::Editor => "editor",
-            Self::Gpu => "gpu",
-            Self::Managed => "managed",
-            Self::Network => "network",
-            Self::Platform => "platform",
-        }
-    }
-}
-
-/// Validated identity and qualification fields for one logical scenario.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ScenarioMetadata {
-    pub feature: String,
-    pub scenario: String,
-    pub scenario_id: String,
-    pub requirement_id: RequirementId,
-    pub oracle_class: OracleClass,
-    pub environment: AcceptanceEnvironment,
-    pub execution_class: ExecutionClass,
-}
 
 /// All violations found in one feature-suite preflight.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -195,7 +130,7 @@ fn collect_feature_paths(path: &Path, paths: &mut Vec<PathBuf>) -> Result<(), St
     Ok(())
 }
 
-/// Validate scenario-local identity, requirement, oracle, and environment tags.
+/// Validate scenario-local identity, qualification, oracle, and execution tags.
 pub fn validate_feature_metadata(
     features: &[Feature],
 ) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
@@ -250,6 +185,18 @@ fn validate_scenario(
     violations: &mut Vec<String>,
 ) {
     let location = scenario_location(feature, scenario);
+    let source_path = feature.path.clone().or_else(|| {
+        violations.push(format!(
+            "{location}: scenario source path is unavailable; load features from files"
+        ));
+        None
+    });
+    let source_line = if scenario.position.line == 0 {
+        violations.push(format!("{location}: scenario source line is unavailable"));
+        None
+    } else {
+        Some(scenario.position.line)
+    };
     validate_allow_skipped(&location, &scenario.tags, violations);
     for examples in &scenario.examples {
         validate_non_scenario_tags(feature, "examples", &examples.tags, violations);
@@ -275,10 +222,24 @@ fn validate_scenario(
         &location,
         violations,
     );
+    let criticality = metadata_value(
+        &scenario.tags,
+        "requirement criticality",
+        CRITICALITY_TAG,
+        &location,
+        violations,
+    );
     let oracle = metadata_value(
         &scenario.tags,
         "oracle class",
         ORACLE_TAG,
+        &location,
+        violations,
+    );
+    let independence = metadata_value(
+        &scenario.tags,
+        "oracle independence",
+        INDEPENDENCE_TAG,
         &location,
         violations,
     );
@@ -310,12 +271,28 @@ fn validate_scenario(
             None
         }
     });
+    let criticality = criticality.and_then(|value| {
+        let parsed = parse_criticality(value);
+        if parsed.is_none() {
+            violations.push(format!(
+                "{location}: unknown requirement criticality `{value}`"
+            ));
+        }
+        parsed
+    });
     let oracle_class = oracle.and_then(|value| match value.parse::<OracleClass>() {
         Ok(class) => Some(class),
         Err(error) => {
             violations.push(format!("{location}: {error}"));
             None
         }
+    });
+    let oracle_independence = independence.and_then(|value| {
+        let parsed = parse_independence(value);
+        if parsed.is_none() {
+            violations.push(format!("{location}: unknown oracle independence `{value}`"));
+        }
+        parsed
     });
     let environment = environment.and_then(|value| {
         let parsed = AcceptanceEnvironment::parse(value);
@@ -340,22 +317,34 @@ fn validate_scenario(
     if let (
         Some(scenario_id),
         Some(requirement_id),
+        Some(criticality),
         Some(oracle_class),
+        Some(oracle_independence),
         Some(environment),
         Some(execution_class),
+        Some(source_path),
+        Some(source_line),
     ) = (
         scenario_id,
         requirement_id,
+        criticality,
         oracle_class,
+        oracle_independence,
         environment,
         execution_class,
+        source_path,
+        source_line,
     ) {
         metadata.push(ScenarioMetadata {
+            source_path,
+            source_line,
             feature: feature.name.clone(),
             scenario: scenario.name.clone(),
             scenario_id,
             requirement_id,
+            criticality,
             oracle_class,
+            oracle_independence,
             environment,
             execution_class,
         });
