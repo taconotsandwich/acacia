@@ -48,6 +48,12 @@ impl ExecutionClass {
             Self::Manual => "manual",
         }
     }
+
+    pub(crate) fn parse_tag(value: &str) -> Option<Self> {
+        EXECUTION_TAGS
+            .iter()
+            .find_map(|(tag, class)| (*tag == value).then_some(*class))
+    }
 }
 
 /// Primary execution environment required by a scenario.
@@ -62,7 +68,7 @@ pub enum AcceptanceEnvironment {
 }
 
 impl AcceptanceEnvironment {
-    fn parse(value: &str) -> Option<Self> {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "headless" => Some(Self::Headless),
             "editor" => Some(Self::Editor),
@@ -71,6 +77,18 @@ impl AcceptanceEnvironment {
             "network" => Some(Self::Network),
             "platform" => Some(Self::Platform),
             _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Headless => "headless",
+            Self::Editor => "editor",
+            Self::Gpu => "gpu",
+            Self::Managed => "managed",
+            Self::Network => "network",
+            Self::Platform => "platform",
         }
     }
 }
@@ -442,7 +460,7 @@ fn validate_allow_skipped(location: &str, tags: &[String], violations: &mut Vec<
     }
 }
 
-fn valid_kebab_id(value: &str) -> bool {
+pub(crate) fn valid_kebab_id(value: &str) -> bool {
     value.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
         && value.split('-').all(|part| {
             !part.is_empty()

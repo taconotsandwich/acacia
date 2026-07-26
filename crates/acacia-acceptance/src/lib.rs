@@ -2,6 +2,7 @@
 //! suite.
 
 mod contract;
+mod evidence;
 
 use std::path::{Path, PathBuf};
 
@@ -9,10 +10,14 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 use cucumber::World;
 
-pub use acacia_validation::{OracleClass, RequirementId};
+pub use acacia_validation::{OracleClass, RequirementId, ValidationOutcome};
 pub use contract::{
     load_features, validate_feature_metadata, validate_feature_suite, validate_step_definitions,
     AcceptanceEnvironment, ExecutionClass, FeatureContractError, ScenarioMetadata,
+};
+pub use evidence::{
+    EvidenceAggregationError, EvidenceOutput, EvidenceReport, EvidenceSummary, ScenarioEvidence,
+    ScenarioEvidenceCollector, EVIDENCE_ENV, FINAL_MARKER,
 };
 
 /// State threaded through the steps of one scenario.
