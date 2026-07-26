@@ -11,8 +11,6 @@ use crate::registry::ImporterRegistry;
 
 #[path = "pipeline/action.rs"]
 mod action;
-#[path = "pipeline/dependency_index.rs"]
-mod dependency_index;
 #[path = "pipeline/discovery.rs"]
 mod discovery;
 #[path = "pipeline/execution.rs"]
@@ -27,13 +25,25 @@ mod operations;
 mod paths;
 #[path = "pipeline/planning.rs"]
 mod planning;
+#[path = "pipeline/progress.rs"]
+mod progress;
+#[path = "pipeline/published_graph.rs"]
+mod published_graph;
 #[path = "pipeline/scheduler.rs"]
 mod scheduler;
+#[path = "pipeline/selection.rs"]
+mod selection;
 #[path = "pipeline/stale.rs"]
 mod stale;
 #[path = "pipeline/state.rs"]
 mod state;
 pub(crate) use action::{materialize_import_action, validate_action_request};
+pub use progress::{
+    ImportBatchAction, ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion,
+    ImportBatchProgress,
+};
+pub(crate) use progress::{ImportBatchProgressReporter, ImportBatchRun};
+pub(crate) use published_graph::PublishedImportGraph;
 
 pub(crate) struct ImportPipeline {
     registry: AssetRegistry,

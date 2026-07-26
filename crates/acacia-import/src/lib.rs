@@ -236,7 +236,11 @@ pub(crate) use acaciadata_importer::AcaciaDataImporter;
 pub(crate) use copy_importer::CopyImporter;
 pub use debounce::EventDebouncer;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
-pub use pipeline::{ArtifactChange, ArtifactChangeKind, ImportOptions, ImportOutcome};
+pub use pipeline::{
+    ArtifactChange, ArtifactChangeKind, ImportBatchAction, ImportBatchActionCompletion,
+    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
+    ImportOutcome,
+};
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::HostPluginRole;
 pub use project_service::{

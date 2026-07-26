@@ -90,8 +90,11 @@ duration = 1.0
         ["acacia-render", "acacia-render2d", "acacia-animation"],
     );
     pipeline.load_state().expect("load import state");
+    let cancellation = ImportBatchCancellation::new();
+    let mut ignore = |_| {};
+    let mut reporter = ImportBatchProgressReporter::new(&cancellation, &mut ignore);
     let planned = pipeline
-        .plan_import_batch()
+        .plan_import_batch(&mut reporter)
         .expect("plan dependency-ordered imports")
         .into_dependency_order();
     let image_position = planned

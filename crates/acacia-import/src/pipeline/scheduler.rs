@@ -9,10 +9,14 @@ use acacia_import_protocol::ImportFailure;
 use super::execution::ExecutedImport;
 use super::operations::PlannedImportReadiness;
 use super::planning::ImportBatchPlan;
-use super::{ImportOptions, ImportOutcome, ImportPipeline};
+use super::{
+    ImportBatchAction, ImportBatchActionCompletion, ImportBatchProgress,
+    ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,
+};
 
 struct ExecutionCompletion {
     node: usize,
+    action: ImportBatchAction,
     result: Result<ExecutedImport, ImportFailure>,
 }
 
@@ -20,7 +24,9 @@ impl ImportPipeline {
     pub(super) fn execute_import_batch(
         &mut self,
         plan: ImportBatchPlan,
-    ) -> Result<Vec<ImportOutcome>, ImportFailure> {
+        options: ImportOptions,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchRun, ImportFailure> {
         let (mut actions, graph) = plan.into_schedule_parts();
         let order = graph
             .topological_order()
@@ -40,28 +46,50 @@ impl ImportPipeline {
         let capacity = self.importer_registry.worker_capacity();
         let (sender, receiver) = mpsc::channel::<ExecutionCompletion>();
         let mut failures = Vec::<(usize, ImportFailure)>::new();
+        let mut cancelled = false;
 
         std::thread::scope(|scope| loop {
-            while failures.is_empty() && active < capacity {
+            if failures.is_empty() && reporter.is_cancelled() {
+                cancelled = true;
+            }
+            while failures.is_empty() && !cancelled && active < capacity {
                 let Some(Reverse(node)) = ready.pop() else {
                     break;
                 };
                 let planned = actions[node]
                     .take()
                     .expect("each ready import action is admitted once");
-                match self.prepare_planned_import(planned, ImportOptions::default()) {
+                let action = planned.progress_action(node);
+                reporter.emit(ImportBatchProgress::ActionStarted {
+                    action: action.clone(),
+                });
+                if reporter.is_cancelled() {
+                    cancelled = true;
+                    continue;
+                }
+                match self.prepare_planned_import(planned, options.clone()) {
                     Ok(PlannedImportReadiness::Complete(outcome)) => {
+                        if reporter.is_cancelled() {
+                            cancelled = true;
+                            continue;
+                        }
                         mark_completed(
                             node,
+                            action,
                             outcome,
                             &graph,
                             &mut remaining,
                             &mut ready,
                             &mut outcomes,
+                            &mut completed,
+                            reporter,
                         );
-                        completed += 1;
                     }
                     Ok(PlannedImportReadiness::Execute(pending)) => {
+                        if reporter.is_cancelled() {
+                            cancelled = true;
+                            continue;
+                        }
                         let importer_registry = self.importer_registry.clone();
                         let sender = sender.clone();
                         let panic_failure = pending.task_panic_failure();
@@ -69,7 +97,11 @@ impl ImportPipeline {
                             let result =
                                 catch_unwind(AssertUnwindSafe(|| pending.run(&importer_registry)))
                                     .unwrap_or(Err(panic_failure));
-                            let _ = sender.send(ExecutionCompletion { node, result });
+                            let _ = sender.send(ExecutionCompletion {
+                                node,
+                                action,
+                                result,
+                            });
                         });
                         active += 1;
                     }
@@ -79,7 +111,7 @@ impl ImportPipeline {
                 }
             }
 
-            if completed == graph.len() || (!failures.is_empty() && active == 0) {
+            if completed == graph.len() || ((!failures.is_empty() || cancelled) && active == 0) {
                 break;
             }
             assert!(
@@ -91,26 +123,33 @@ impl ImportPipeline {
                 .recv()
                 .expect("every active import execution task reports completion");
             active -= 1;
-            if failures.is_empty() {
+            if failures.is_empty() && !cancelled && reporter.is_cancelled() {
+                cancelled = true;
+            }
+            if failures.is_empty() && !cancelled {
                 match completion.result {
                     Ok(executed) => match self.publish_executed_import(executed) {
                         Ok(outcome) => {
                             mark_completed(
                                 completion.node,
+                                completion.action,
                                 outcome,
                                 &graph,
                                 &mut remaining,
                                 &mut ready,
                                 &mut outcomes,
+                                &mut completed,
+                                reporter,
                             );
-                            completed += 1;
                         }
                         Err(error) => failures.push((completion.node, error)),
                     },
                     Err(error) => failures.push((completion.node, error)),
                 }
-            } else if let Err(error) = completion.result {
-                failures.push((completion.node, error));
+            } else if !cancelled {
+                if let Err(error) = completion.result {
+                    failures.push((completion.node, error));
+                }
             }
         });
 
@@ -121,26 +160,39 @@ impl ImportPipeline {
                 .expect("nonempty failures have a first entry")
                 .1);
         }
+        if cancelled {
+            return Ok(ImportBatchRun::Cancelled);
+        }
 
-        Ok(order
-            .into_iter()
-            .map(|node| {
-                outcomes[node]
-                    .take()
-                    .expect("every scheduled import produces one outcome")
-            })
-            .collect())
+        Ok(ImportBatchRun::Completed(
+            order
+                .into_iter()
+                .map(|node| {
+                    outcomes[node]
+                        .take()
+                        .expect("every scheduled import produces one outcome")
+                })
+                .collect(),
+        ))
     }
 }
 
 fn mark_completed(
     node: usize,
+    action: ImportBatchAction,
     outcome: ImportOutcome,
     graph: &DependencyGraph,
     remaining: &mut [usize],
     ready: &mut BinaryHeap<Reverse<usize>>,
     outcomes: &mut [Option<ImportOutcome>],
+    completed: &mut usize,
+    reporter: &mut ImportBatchProgressReporter<'_>,
 ) {
+    let completion = if outcome.executed {
+        ImportBatchActionCompletion::Executed
+    } else {
+        ImportBatchActionCompletion::Skipped
+    };
     assert!(outcomes[node].replace(outcome).is_none());
     for &dependent in graph.dependents(node) {
         remaining[dependent] = remaining[dependent]
@@ -150,4 +202,11 @@ fn mark_completed(
             ready.push(Reverse(dependent));
         }
     }
+    *completed += 1;
+    reporter.emit(ImportBatchProgress::ActionCompleted {
+        action,
+        completed: *completed,
+        total: graph.len(),
+        completion,
+    });
 }

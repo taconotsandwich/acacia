@@ -1,11 +1,40 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use acacia_editor::session::EditorJobId;
-use acacia_import::{ImportOptions, ProjectImportService};
+use acacia_import::{
+    ImportBatchCancellation, ImportBatchCompletion, ImportOptions, ProjectImportService,
+};
 
 use super::events::{ImportDependencyIndex, ImportWorkerMessage};
+use super::ImportFlight;
+
+pub(super) fn reap_finished_threads(worker_threads: &mut Vec<JoinHandle<()>>) -> usize {
+    let mut reaped = 0;
+    let mut active = Vec::with_capacity(worker_threads.len());
+    for worker in worker_threads.drain(..) {
+        if worker.is_finished() {
+            let _ = worker.join();
+            reaped += 1;
+        } else {
+            active.push(worker);
+        }
+    }
+    *worker_threads = active;
+    reaped
+}
+
+pub(super) fn cancel_and_join_threads(
+    in_flight: &mut Option<ImportFlight>,
+    worker_threads: &mut Vec<JoinHandle<()>>,
+) {
+    if let Some(flight) = in_flight.as_ref() {
+        flight.request_cancel(flight.job_id);
+    }
+    for worker in worker_threads.drain(..) {
+        let _ = worker.join();
+    }
+    *in_flight = None;
+}
 
 fn dependency_index_result(
     import_service: &ProjectImportService,
@@ -18,11 +47,23 @@ fn dependency_index_result(
     .unwrap_or_else(|_| Err("dependency tracking refresh panicked".to_string()))
 }
 
+fn generation_dependency_index_result(
+    import_service: &ProjectImportService,
+    generation_sha256: &acacia_asset::Sha256Digest,
+) -> Result<ImportDependencyIndex, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        import_service
+            .dependency_index_for_generation(generation_sha256)
+            .map_err(|error| error.to_string())
+    }))
+    .unwrap_or_else(|_| Err("dependency tracking refresh panicked".to_string()))
+}
+
 pub(super) fn spawn_import_worker(
     tx: std::sync::mpsc::Sender<ImportWorkerMessage>,
     job_id: EditorJobId,
     import_service: ProjectImportService,
-    cancel: Arc<AtomicBool>,
+    cancel: ImportBatchCancellation,
     batch: Vec<String>,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
@@ -31,35 +72,35 @@ pub(super) fn spawn_import_worker(
             count: batch.len(),
         });
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut transaction = import_service.begin()?;
-            let mut outcomes = Vec::new();
-            let mut failures = Vec::new();
-            let cancelled = visit_until_cancelled(&batch, &cancel, |rel| {
-                let source_file = import_service.project_root().join(rel);
-                if !source_file.is_file() {
-                    return;
-                }
-                let outcome = transaction
-                    .import_file_with_options(&source_file, ImportOptions { force: true });
-                match outcome {
-                    Ok(outcome) => outcomes.push(outcome),
-                    Err(failure) => failures.push(failure),
-                }
-            });
-            transaction.commit()?;
-            let dependency_index = dependency_index_result(&import_service);
-            Ok::<_, acacia_import::ImportFailure>((outcomes, failures, dependency_index, cancelled))
+            let paths = batch
+                .iter()
+                .map(|relative| import_service.project_root().join(relative))
+                .collect::<Vec<_>>();
+            let completion = import_service.import_files_with_progress(
+                &paths,
+                ImportOptions::default(),
+                &cancel,
+                |progress| {
+                    let _ = tx.send(ImportWorkerMessage::Progress { job_id, progress });
+                },
+            )?;
+            let dependency_index = match &completion {
+                ImportBatchCompletion::Published {
+                    generation_sha256, ..
+                } => Some(generation_dependency_index_result(
+                    &import_service,
+                    generation_sha256,
+                )),
+                ImportBatchCompletion::Cancelled => None,
+            };
+            Ok::<_, acacia_import::ImportFailure>((completion, dependency_index))
         }));
         let message = match result {
-            Ok(Ok((outcomes, failures, dependency_index, cancelled))) => {
-                ImportWorkerMessage::Completed {
-                    job_id,
-                    outcomes,
-                    failures,
-                    dependency_index,
-                    cancelled,
-                }
-            }
+            Ok(Ok((completion, dependency_index))) => ImportWorkerMessage::Completed {
+                job_id,
+                completion,
+                dependency_index,
+            },
             Ok(Err(error)) => ImportWorkerMessage::Failed {
                 job_id,
                 error: error.to_string(),
@@ -71,20 +112,6 @@ pub(super) fn spawn_import_worker(
         };
         let _ = tx.send(message);
     })
-}
-
-pub(super) fn visit_until_cancelled<T>(
-    items: &[T],
-    cancel: &AtomicBool,
-    mut visit: impl FnMut(&T),
-) -> bool {
-    for item in items {
-        if cancel.load(Ordering::SeqCst) {
-            return true;
-        }
-        visit(item);
-    }
-    cancel.load(Ordering::SeqCst)
 }
 
 pub(super) fn spawn_dependency_index_refresh(

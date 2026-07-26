@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Barrier};
+use std::sync::{Arc, Barrier, Mutex};
+use std::time::{Duration, Instant};
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
@@ -8,6 +9,10 @@ use acacia_import_protocol::{ImportFailureKind, ImportFailurePhase, WorkerInitia
 use super::ProjectImportService;
 use crate::project_catalog::HostPluginRole;
 use crate::worker::WorkerPoolConfig;
+use crate::{
+    ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion,
+    ImportBatchProgress, ImportOptions,
+};
 
 #[test]
 fn concurrent_service_clones_publish_complete_persistent_generations() {
@@ -177,7 +182,7 @@ fn reload_rejects_a_catalog_that_invalidates_the_persisted_registry() {
 }
 
 #[test]
-fn dependency_query_preserves_the_published_registry() {
+fn dependency_query_reads_only_the_published_registry() {
     let project = tempfile::tempdir().expect("project tempdir");
     let project_root = project
         .path()
@@ -203,15 +208,13 @@ fn dependency_query_preserves_the_published_registry() {
     )
     .expect("start project import service");
 
-    let mut transaction = service.begin().expect("begin import transaction");
-    assert!(transaction.base_generation_sha256().is_none());
-    transaction
+    assert!(service
         .dependency_index()
-        .expect("build dependency index");
-    let committed = transaction.commit().expect("commit unchanged transaction");
+        .expect("read published dependency index")
+        .is_empty());
 
     let snapshot = ProjectImportStore::open(&project_root).expect("open import store");
-    assert_eq!(snapshot.generation_sha256(), Some(&committed));
+    assert!(snapshot.generation_sha256().is_none());
     assert!(snapshot
         .registry()
         .lookup_by_path("assets/query-only.txt")
@@ -337,6 +340,9 @@ fn generation_activation_rejects_catalog_incompatible_candidate_without_changing
         Some(&current_generation)
     );
 }
+
+include!("batch_tests.rs");
+include!("selected_batch_tests.rs");
 
 struct ActivationFixture {
     _project: tempfile::TempDir,

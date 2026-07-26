@@ -1,12 +1,16 @@
-use acacia_asset::ProjectImportStore;
+use acacia_asset::{AssetKey, ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
-use acacia_import::{ImportOptions, ImportOutcome, ProjectImportService};
+use acacia_import::{
+    ImportBatchCancellation, ImportBatchCompletion, ImportOptions, ImportOutcome,
+    ProjectImportService,
+};
 
 use crate::state::EditorState;
 
 use super::asset_lifecycle::{
-    import_project_file, load_asset_registry, load_asset_registry_with_scan,
-    refresh_data_asset_type_names, stale_source_paths_from_assets, AssetLifecycleScan,
+    asset_entries_from_store, import_project_file, load_asset_registry,
+    load_asset_registry_with_scan, refresh_data_asset_type_names, stale_source_paths_from_assets,
+    AssetLifecycleScan,
 };
 use super::paths::{
     normalize_asset_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
@@ -99,17 +103,24 @@ pub fn reimport_project_asset(
 /// user-invoked imports keep clearing history (today's accepted behavior); only
 /// this background path preserves it.
 ///
-/// The store reload happens here on the main thread with a `Fast` scan,
-/// exactly like the manual path — the worker already published the generation,
-/// so this only refreshes the editor's view of it. `outcomes` is the batch the debounced
-/// worker reimported in one cycle; it is used only to phrase the console line.
+/// The store reload happens here on the main thread with a `Fast` scan pinned to
+/// the generation published by the worker. `outcomes` is the batch the
+/// debounced worker reimported in one cycle; it is used only to phrase the
+/// console line.
 pub fn apply_background_import_outcome(
     service: &ProjectImportService,
     state: &mut EditorState,
     outcomes: &[ImportOutcome],
+    generation_sha256: &Sha256Digest,
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    state.set_assets_preserving_history(load_asset_registry(service, &project_dir)?);
+    let store = ProjectImportStore::open_generation(&project_dir, generation_sha256)?;
+    state.set_assets_preserving_history(asset_entries_from_store(
+        service,
+        &project_dir,
+        &store,
+        AssetLifecycleScan::Fast,
+    )?);
     match outcomes {
         [] => {}
         [outcome] => state.report_info(
@@ -158,19 +169,74 @@ pub(super) fn import_project_asset_sources(
         return Ok(Vec::new());
     }
     let project_dir = open_project_dir_from_state(state)?;
-    let mut transaction = service.begin()?;
-    let mut imported = Vec::new();
-    for source_path in source_paths {
-        let source_file = resolve_asset_source_file(&project_dir, &source_path)?
-            .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
-        imported.push(
-            transaction
-                .import_file_with_options(&source_file, ImportOptions { force: true })?
-                .asset_id,
-        );
-    }
-    transaction.commit()?;
-    state.set_assets(load_asset_registry(service, &project_dir)?);
+    let selected = source_paths
+        .into_iter()
+        .map(|source_path| {
+            let source_path = normalize_asset_path(&source_path)?;
+            let relative_path = source_path
+                .strip_prefix("assets/")
+                .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?
+                .to_string();
+            let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+                .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
+            Ok::<_, EditorProjectError>((relative_path, source_file))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_files = selected
+        .iter()
+        .map(|(_, source_file)| source_file.clone())
+        .collect::<Vec<_>>();
+    let cancellation = ImportBatchCancellation::new();
+    let completion = service.import_files_with_progress(
+        &source_files,
+        ImportOptions { force: true },
+        &cancellation,
+        |_| {},
+    )?;
+    let generation_sha256 = match completion {
+        ImportBatchCompletion::Published {
+            generation_sha256, ..
+        } => generation_sha256,
+        ImportBatchCompletion::Cancelled => {
+            unreachable!("a fresh selected import cancellation token cannot be cancelled")
+        }
+    };
+    let store = ProjectImportStore::open_generation(&project_dir, &generation_sha256)?;
+    state.set_assets(asset_entries_from_store(
+        service,
+        &project_dir,
+        &store,
+        AssetLifecycleScan::Fast,
+    )?);
     refresh_data_asset_type_names(state, &project_dir);
+    let imported = selected
+        .iter()
+        .filter_map(|(selected_path, _)| {
+            published_selected_asset_id(&store, service.target(), selected_path)
+        })
+        .collect();
     Ok(imported)
+}
+
+fn published_selected_asset_id(
+    store: &ProjectImportStore,
+    target: &ImportTarget,
+    selected_path: &str,
+) -> Option<AssetId> {
+    let registry_path = format!("assets/{selected_path}");
+    if let Some(entry) = store.registry().lookup_by_path(&registry_path) {
+        return Some(entry.id());
+    }
+    let selected_key = AssetKey::project(registry_path).ok()?;
+    store
+        .manifest(target)?
+        .all_records()
+        .find(|record| {
+            record
+                .action
+                .source_inputs()
+                .iter()
+                .any(|input| input.is_claimed() && input.source_key() == &selected_key)
+        })
+        .map(|record| record.action.primary().asset_id())
 }

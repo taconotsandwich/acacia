@@ -1,0 +1,126 @@
+use std::path::{Path, PathBuf};
+use std::sync::MutexGuard;
+
+use acacia_asset::{
+    AssetRegistry, AssetRegistryError, ImportManifest, ImporterSettings, Sha256Digest,
+};
+use acacia_core::AssetId;
+use acacia_import_protocol::ImportFailure;
+
+use crate::pipeline::{
+    ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,
+};
+
+pub struct ProjectImportTransaction<'a> {
+    pub(super) pipeline: MutexGuard<'a, Option<ImportPipeline>>,
+    pub(super) baseline_registry: Option<AssetRegistry>,
+    pub(super) baseline_manifest: Option<ImportManifest>,
+    pub(super) finished: bool,
+}
+
+impl ProjectImportTransaction<'_> {
+    pub fn base_generation_sha256(&self) -> Option<&Sha256Digest> {
+        self.coordinator().base_generation_sha256()
+    }
+
+    pub fn registry(&self) -> &AssetRegistry {
+        self.coordinator().registry()
+    }
+
+    pub fn manifest(&self) -> &ImportManifest {
+        self.coordinator().manifest()
+    }
+
+    pub fn output_path(&self, id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
+        self.coordinator().output_path(id)
+    }
+
+    pub fn import_all(&mut self) -> Result<Vec<ImportOutcome>, ImportFailure> {
+        self.coordinator_mut().import_all()
+    }
+
+    pub fn import_file(&mut self, path: &Path) -> Result<ImportOutcome, ImportFailure> {
+        self.coordinator_mut().import_file(path)
+    }
+
+    pub fn import_file_with_options(
+        &mut self,
+        path: &Path,
+        options: ImportOptions,
+    ) -> Result<ImportOutcome, ImportFailure> {
+        self.coordinator_mut()
+            .import_file_with_options(path, options)
+    }
+
+    pub fn configure_importer_settings(
+        &mut self,
+        path: &Path,
+        settings: ImporterSettings,
+    ) -> Result<AssetId, ImportFailure> {
+        self.coordinator_mut()
+            .configure_importer_settings(path, settings)
+    }
+
+    pub fn stale_assets(&mut self) -> Result<Vec<AssetId>, ImportFailure> {
+        self.coordinator_mut().stale_assets()
+    }
+
+    pub fn commit(mut self) -> Result<Sha256Digest, ImportFailure> {
+        let result = self.coordinator_mut().save_state();
+        if result.is_ok() {
+            self.finished = true;
+        }
+        result
+    }
+
+    pub(crate) fn registry_asset_path(&self, path: &Path) -> Result<String, AssetRegistryError> {
+        self.coordinator().registry_asset_path(path)
+    }
+
+    pub(super) fn import_all_with_progress(
+        &mut self,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchRun, ImportFailure> {
+        self.coordinator_mut().import_all_with_progress(reporter)
+    }
+
+    pub(super) fn import_files_with_progress(
+        &mut self,
+        paths: &[PathBuf],
+        options: ImportOptions,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchRun, ImportFailure> {
+        self.coordinator_mut()
+            .import_files_with_progress(paths, options, reporter)
+    }
+
+    fn coordinator(&self) -> &ImportPipeline {
+        self.pipeline
+            .as_ref()
+            .expect("an import transaction retains its coordinator")
+    }
+
+    fn coordinator_mut(&mut self) -> &mut ImportPipeline {
+        self.pipeline
+            .as_mut()
+            .expect("an import transaction retains its coordinator")
+    }
+}
+
+impl Drop for ProjectImportTransaction<'_> {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+        let registry = self
+            .baseline_registry
+            .take()
+            .expect("unfinished transaction retains baseline registry");
+        let manifest = self
+            .baseline_manifest
+            .take()
+            .expect("unfinished transaction retains baseline manifest");
+        self.coordinator_mut().abort_state(registry, manifest);
+        self.finished = true;
+    }
+}

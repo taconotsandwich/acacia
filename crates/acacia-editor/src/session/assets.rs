@@ -188,6 +188,7 @@ impl EditorSession {
     pub fn apply_background_import(
         &mut self,
         outcomes: &[acacia_import::ImportOutcome],
+        generation_sha256: &acacia_asset::Sha256Digest,
     ) -> EditorCommandResult {
         let service = match self.project_import_service() {
             Ok(service) => service,
@@ -203,6 +204,7 @@ impl EditorSession {
             &service,
             &mut self.workspace.state,
             outcomes,
+            generation_sha256,
         ) {
             Ok(()) => EditorCommandResult::succeeded(
                 "Applied background auto-import.",

@@ -4,14 +4,20 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
 };
-use acacia_core::{AssetId, DependencyGraph, DependencyGraphError};
+use acacia_core::{AssetId, DependencyGraph};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::failure::{action_failure, project_failure, source_failure};
-use super::ImportPipeline;
+use super::selection::expanded_source_paths;
+use super::{
+    ImportBatchAction, ImportBatchProgress, ImportBatchProgressReporter, ImportPipeline,
+    PublishedImportGraph,
+};
 
+mod batch_graph;
 mod claims;
 
+use batch_graph::build_batch_plan;
 use claims::retained_claim_roots;
 
 pub(super) struct PlannedImport {
@@ -29,16 +35,45 @@ impl PlannedImport {
     pub(super) fn source_key(&self) -> &AssetKey {
         self.analyze_request.source_key()
     }
+
+    pub(super) fn progress_action(&self, index: usize) -> ImportBatchAction {
+        ImportBatchAction {
+            index,
+            asset_id: self.asset_id,
+            importer_id: self.importer_id.clone(),
+            source_path: self.source_key().path_without_scheme().to_string(),
+        }
+    }
 }
 
 pub(super) struct ImportBatchPlan {
-    actions: Vec<Option<PlannedImport>>,
-    graph: DependencyGraph,
+    pub(super) actions: Vec<Option<PlannedImport>>,
+    pub(super) graph: DependencyGraph,
+    pub(super) registered_asset_ids: Vec<Vec<AssetId>>,
+    pub(super) claimed_source_keys: Vec<Vec<AssetKey>>,
 }
 
 impl ImportBatchPlan {
     pub(super) fn into_schedule_parts(self) -> (Vec<Option<PlannedImport>>, DependencyGraph) {
         (self.actions, self.graph)
+    }
+
+    pub(super) fn progress_actions(&self) -> Vec<ImportBatchAction> {
+        self.actions
+            .iter()
+            .enumerate()
+            .filter_map(|(index, action)| {
+                action.as_ref().map(|action| action.progress_action(index))
+            })
+            .collect()
+    }
+
+    pub(super) fn registered_asset_ids(&self) -> impl Iterator<Item = AssetId> + '_ {
+        self.registered_asset_ids.iter().flatten().copied()
+    }
+
+    pub(super) fn claimed_source_keys(&self) -> impl Iterator<Item = &AssetKey> {
+        self.claimed_source_keys.iter().flatten()
     }
 
     #[cfg(test)]
@@ -71,10 +106,13 @@ struct RegisteredImport {
 }
 
 impl ImportPipeline {
-    pub(super) fn plan_import_batch(&mut self) -> Result<ImportBatchPlan, ImportFailure> {
+    pub(super) fn plan_import_batch(
+        &mut self,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchPlan, ImportFailure> {
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let result = self.plan_import_batch_transaction();
+        let result = self.plan_import_batch_transaction(reporter);
         if result.is_err() {
             self.registry = before_registry;
             self.manifest = before_manifest;
@@ -82,17 +120,88 @@ impl ImportPipeline {
         result
     }
 
-    fn plan_import_batch_transaction(&mut self) -> Result<ImportBatchPlan, ImportFailure> {
+    pub(super) fn plan_selected_import_batch(
+        &mut self,
+        selected: &BTreeSet<PathBuf>,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchPlan, ImportFailure> {
+        let before_registry = self.registry.clone();
+        let before_manifest = self.manifest.clone();
+        let result = self.plan_selected_import_batch_transaction(selected, reporter);
+        if result.is_err() {
+            self.registry = before_registry;
+            self.manifest = before_manifest;
+        }
+        result
+    }
+
+    fn plan_import_batch_transaction(
+        &mut self,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchPlan, ImportFailure> {
         let files = self.discover_importable_files()?;
+        let source_keys = files
+            .iter()
+            .map(|path| {
+                let registry_path = self
+                    .registry_asset_path(path)
+                    .expect("discovered import sources are canonical asset paths");
+                AssetKey::project(&registry_path)
+                    .expect("discovered import sources form canonical project keys")
+            })
+            .collect::<BTreeSet<_>>();
+        reporter.emit(ImportBatchProgress::PlanExpanded {
+            source_paths: expanded_source_paths(&source_keys),
+        });
+        let candidates = self.analyze_import_files(&files)?;
+        self.finish_import_candidates(candidates)
+    }
+
+    fn plan_selected_import_batch_transaction(
+        &mut self,
+        selected: &BTreeSet<PathBuf>,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchPlan, ImportFailure> {
+        let mut source_keys = self.authoritative_selected_source_keys(selected)?;
+        reporter.emit(ImportBatchProgress::PlanExpanded {
+            source_paths: expanded_source_paths(&source_keys),
+        });
+        loop {
+            let files = source_keys
+                .iter()
+                .map(|source| self.project_root.join(source.path_without_scheme()))
+                .collect::<Vec<_>>();
+            let candidates = self.analyze_import_files(&files)?;
+            let prerequisites = self.current_prerequisite_sources(&candidates);
+            let additions = prerequisites
+                .difference(&source_keys)
+                .cloned()
+                .collect::<Vec<_>>();
+            if additions.is_empty() {
+                return self.finish_import_candidates(candidates);
+            }
+            source_keys.extend(additions);
+            reporter.emit(ImportBatchProgress::PlanExpanded {
+                source_paths: expanded_source_paths(&source_keys),
+            });
+        }
+    }
+
+    fn analyze_import_files(&mut self, files: &[PathBuf]) -> Result<Vec<Candidate>, ImportFailure> {
         let registered = files
             .iter()
             .map(|path| self.register_import(path))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut candidates = registered
+        registered
             .into_iter()
             .map(|source| self.analyze_registered_import(source))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect()
+    }
 
+    fn finish_import_candidates(
+        &mut self,
+        mut candidates: Vec<Candidate>,
+    ) -> Result<ImportBatchPlan, ImportFailure> {
         candidates.sort_by(|left, right| left.planned.source_key().cmp(right.planned.source_key()));
         validate_unique_candidates(&candidates, &self.project_root, &self.target)?;
 
@@ -115,6 +224,20 @@ impl ImportPipeline {
             .collect::<Vec<_>>();
         let retained =
             retained_claim_roots(&source_keys, &claims, &self.project_root, &self.target)?;
+        let mut claimed_owner_by_source = BTreeMap::new();
+        for (index, retained) in retained.iter().copied().enumerate() {
+            if !retained {
+                continue;
+            }
+            for claimed in &claims[index] {
+                let previous =
+                    claimed_owner_by_source.insert(claimed.clone(), source_keys[index].clone());
+                assert!(
+                    previous.is_none(),
+                    "validated retained claim roots assign one owner per claimed source"
+                );
+            }
+        }
         let mut claimed_candidates = BTreeMap::new();
         let mut retained_candidates = Vec::new();
         for (index, candidate) in candidates.into_iter().enumerate() {
@@ -132,6 +255,7 @@ impl ImportPipeline {
         build_batch_plan(
             retained_candidates,
             &claimed_candidates,
+            &claimed_owner_by_source,
             &self.registry,
             &self.manifest,
             &self.project_root,
@@ -139,13 +263,113 @@ impl ImportPipeline {
         )
     }
 
-    pub(super) fn prepare_single_import(
-        &mut self,
-        path: &Path,
-    ) -> Result<PlannedImport, ImportFailure> {
-        let registered = self.register_import(path)?;
-        self.analyze_registered_import(registered)
-            .map(|candidate| candidate.planned)
+    fn current_prerequisite_sources(&self, candidates: &[Candidate]) -> BTreeSet<AssetKey> {
+        let published_graph = PublishedImportGraph::from_manifest(&self.manifest);
+        let candidate_sources_by_id = candidates
+            .iter()
+            .map(|candidate| {
+                (
+                    candidate.planned.asset_id,
+                    candidate.planned.source_key().clone(),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        let candidate_sources = candidate_sources_by_id
+            .values()
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let current_claim_owners = candidates
+            .iter()
+            .flat_map(|candidate| {
+                candidate
+                    .planned
+                    .planning_action
+                    .source_inputs()
+                    .iter()
+                    .filter(|input| input.is_claimed())
+                    .map(|input| {
+                        (
+                            input.source_key().clone(),
+                            candidate.planned.source_key().clone(),
+                        )
+                    })
+            })
+            .fold(
+                BTreeMap::<AssetKey, BTreeSet<AssetKey>>::new(),
+                |mut owners, (source, owner)| {
+                    owners.entry(source).or_default().insert(owner);
+                    owners
+                },
+            );
+        let mut prerequisites = BTreeSet::new();
+        for candidate in candidates {
+            for dependency in candidate.planned.planning_action.asset_dependencies() {
+                if let Some(source) = candidate_sources_by_id.get(&dependency.asset_id()) {
+                    retain_prerequisite_source(
+                        source.clone(),
+                        &candidate_sources,
+                        &current_claim_owners,
+                        &published_graph,
+                        &mut prerequisites,
+                    );
+                }
+                if let Some(record) = self.manifest.record_for_output(dependency.asset_id()) {
+                    retain_prerequisite_source(
+                        record.action.primary().source_key().clone(),
+                        &candidate_sources,
+                        &current_claim_owners,
+                        &published_graph,
+                        &mut prerequisites,
+                    );
+                }
+                if let Some(entry) = self.registry.lookup(dependency.asset_id()) {
+                    if let Some(source) = project_source_key(entry.key().as_str()) {
+                        if candidate_sources.contains(&source)
+                            || self.manifest.get(&source).is_some()
+                            || !published_graph
+                                .claimed_owners_for_source(&source)
+                                .is_empty()
+                            || self
+                                .registry
+                                .lookup_by_key(&source)
+                                .is_some_and(|entry| entry.importer().is_some())
+                        {
+                            retain_prerequisite_source(
+                                source,
+                                &candidate_sources,
+                                &current_claim_owners,
+                                &published_graph,
+                                &mut prerequisites,
+                            );
+                        }
+                    }
+                }
+                for reference in dependency.references() {
+                    let Some(source) = project_source_key(reference) else {
+                        continue;
+                    };
+                    if candidate_sources.contains(&source)
+                        || self.manifest.get(&source).is_some()
+                        || !published_graph
+                            .claimed_owners_for_source(&source)
+                            .is_empty()
+                        || self
+                            .registry
+                            .lookup_by_key(&source)
+                            .is_some_and(|entry| entry.importer().is_some())
+                    {
+                        retain_prerequisite_source(
+                            source,
+                            &candidate_sources,
+                            &current_claim_owners,
+                            &published_graph,
+                            &mut prerequisites,
+                        );
+                    }
+                }
+            }
+        }
+        prerequisites
     }
 
     fn register_import(&mut self, path: &Path) -> Result<RegisteredImport, ImportFailure> {
@@ -294,6 +518,28 @@ impl ImportPipeline {
     }
 }
 
+fn retain_prerequisite_source(
+    source: AssetKey,
+    candidate_sources: &BTreeSet<AssetKey>,
+    current_claim_owners: &BTreeMap<AssetKey, BTreeSet<AssetKey>>,
+    published_graph: &PublishedImportGraph,
+    prerequisites: &mut BTreeSet<AssetKey>,
+) {
+    let published_owners = published_graph.claimed_owners_for_source(&source);
+    if published_owners
+        .iter()
+        .any(|owner| !candidate_sources.contains(owner))
+    {
+        prerequisites.extend(published_owners);
+        return;
+    }
+    if let Some(current_owners) = current_claim_owners.get(&source) {
+        prerequisites.extend(current_owners.iter().cloned());
+        return;
+    }
+    prerequisites.insert(source);
+}
+
 fn validate_no_same_source_dependencies(
     path: &Path,
     action: &ImportActionIdentity,
@@ -362,230 +608,6 @@ fn validate_unique_candidates(
     Ok(())
 }
 
-fn build_batch_plan(
-    mut candidates: Vec<Candidate>,
-    claimed_candidates: &BTreeMap<AssetKey, AssetId>,
-    registry: &acacia_asset::AssetRegistry,
-    manifest: &acacia_asset::ImportManifest,
-    project_root: &Path,
-    target: &acacia_asset::ImportTarget,
-) -> Result<ImportBatchPlan, ImportFailure> {
-    let index_by_source = candidates
-        .iter()
-        .enumerate()
-        .map(|(index, candidate)| (candidate.planned.source_key().clone(), index))
-        .collect::<BTreeMap<_, _>>();
-    let index_by_primary = candidates
-        .iter()
-        .enumerate()
-        .map(|(index, candidate)| (candidate.planned.asset_id, index))
-        .collect::<HashMap<_, _>>();
-    let claimed_source_by_id = claimed_candidates
-        .iter()
-        .map(|(source, asset_id)| (*asset_id, source.clone()))
-        .collect::<HashMap<_, _>>();
-    let mut edges = BTreeSet::new();
-
-    for consumer in 0..candidates.len() {
-        let dependencies = candidates[consumer]
-            .planned
-            .planning_action
-            .asset_dependencies()
-            .to_vec();
-        for dependency in dependencies {
-            let owner = resolve_dependency_owner(
-                dependency.asset_id(),
-                dependency.references(),
-                &index_by_source,
-                &index_by_primary,
-                claimed_candidates,
-                &claimed_source_by_id,
-                registry,
-                manifest,
-                project_root,
-                target,
-            )?;
-            let Some(producer) = owner else {
-                continue;
-            };
-            if producer == consumer {
-                return Err(planning_failure(
-                    project_root,
-                    target,
-                    format!(
-                        "import source `{}` depends on its own output {}",
-                        candidates[consumer].planned.source_key(),
-                        dependency.asset_id()
-                    ),
-                ));
-            }
-            edges.insert((producer, consumer));
-            candidates[consumer]
-                .planned
-                .internal_dependencies
-                .push(dependency.asset_id());
-        }
-        candidates[consumer]
-            .planned
-            .internal_dependencies
-            .sort_by_key(AssetId::uuid);
-        candidates[consumer].planned.internal_dependencies.dedup();
-    }
-
-    let graph = DependencyGraph::try_from_edges(candidates.len(), edges).map_err(|error| {
-        planning_failure(
-            project_root,
-            target,
-            format!("import batch dependency graph is invalid: {error}"),
-        )
-    })?;
-    if let Err(DependencyGraphError::Cycle { blocked }) = graph.topological_order() {
-        let sources = blocked
-            .into_iter()
-            .map(|index| candidates[index].planned.source_key().to_string())
-            .collect::<Vec<_>>();
-        return Err(planning_failure(
-            project_root,
-            target,
-            format!(
-                "import batch cannot order cyclic dependencies blocking [{}]",
-                sources.join(", ")
-            ),
-        ));
-    }
-
-    Ok(ImportBatchPlan {
-        actions: candidates
-            .into_iter()
-            .map(|candidate| Some(candidate.planned))
-            .collect(),
-        graph,
-    })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn resolve_dependency_owner(
-    dependency: AssetId,
-    references: &[String],
-    index_by_source: &BTreeMap<AssetKey, usize>,
-    index_by_primary: &HashMap<AssetId, usize>,
-    claimed_candidates: &BTreeMap<AssetKey, AssetId>,
-    claimed_source_by_id: &HashMap<AssetId, AssetKey>,
-    registry: &acacia_asset::AssetRegistry,
-    manifest: &acacia_asset::ImportManifest,
-    project_root: &Path,
-    target: &acacia_asset::ImportTarget,
-) -> Result<Option<usize>, ImportFailure> {
-    let mut owners = BTreeSet::new();
-    let mut missing_imported_source = claimed_source_by_id.get(&dependency).cloned();
-
-    if let Some(index) = index_by_primary.get(&dependency) {
-        owners.insert(*index);
-    }
-    for reference in references {
-        if let Some(source) = project_source_key(reference) {
-            collect_source_owner(
-                &source,
-                index_by_source,
-                claimed_candidates,
-                &mut owners,
-                &mut missing_imported_source,
-            );
-            if registry
-                .lookup_by_key(&source)
-                .is_some_and(|entry| entry.importer().is_some())
-                && !index_by_source.contains_key(&source)
-            {
-                missing_imported_source.get_or_insert(source);
-            }
-        }
-    }
-    if let Some(entry) = registry.lookup(dependency) {
-        if let Some(source) = project_source_key(entry.key().as_str()) {
-            collect_source_owner(
-                &source,
-                index_by_source,
-                claimed_candidates,
-                &mut owners,
-                &mut missing_imported_source,
-            );
-            let source_entry = registry.lookup_by_key(&source).unwrap_or(entry);
-            if source_entry.importer().is_some() && !index_by_source.contains_key(&source) {
-                missing_imported_source.get_or_insert(source);
-            }
-        }
-    }
-    if let Some(record) = manifest.record_for_output(dependency) {
-        let source = record.action.primary().source_key().clone();
-        collect_source_owner(
-            &source,
-            index_by_source,
-            claimed_candidates,
-            &mut owners,
-            &mut missing_imported_source,
-        );
-        if !index_by_source.contains_key(&source) {
-            missing_imported_source.get_or_insert(source);
-        }
-    }
-
-    if owners.len() > 1 {
-        let sources = owners
-            .iter()
-            .map(|index| {
-                index_by_source
-                    .iter()
-                    .find(|(_, candidate)| *candidate == index)
-                    .unwrap()
-                    .0
-            })
-            .map(ToString::to_string)
-            .collect::<Vec<_>>();
-        return Err(planning_failure(
-            project_root,
-            target,
-            format!(
-                "asset dependency {dependency} resolves to conflicting import sources [{}]",
-                sources.join(", ")
-            ),
-        ));
-    }
-    if let Some(owner) = owners.into_iter().next() {
-        return Ok(Some(owner));
-    }
-    if let Some(source) = missing_imported_source {
-        return Err(planning_failure(
-            project_root,
-            target,
-            format!(
-                "asset dependency {dependency} requires importer-managed source `{source}` outside the batch"
-            ),
-        ));
-    }
-    Ok(None)
-}
-
-fn collect_source_owner(
-    source: &AssetKey,
-    index_by_source: &BTreeMap<AssetKey, usize>,
-    claimed_candidates: &BTreeMap<AssetKey, AssetId>,
-    owners: &mut BTreeSet<usize>,
-    missing_imported_source: &mut Option<AssetKey>,
-) {
-    if let Some(index) = index_by_source.get(source) {
-        owners.insert(*index);
-    } else if claimed_candidates.contains_key(source) {
-        missing_imported_source.get_or_insert_with(|| source.clone());
-    }
-}
-
-fn project_source_key(reference: &str) -> Option<AssetKey> {
-    let key = AssetKey::parse(reference.to_owned()).ok()?;
-    (key.scheme() == "project")
-        .then(|| AssetKey::project(key.path_without_scheme()).ok())
-        .flatten()
-}
-
 fn planning_failure(
     project_root: &Path,
     target: &acacia_asset::ImportTarget,
@@ -598,4 +620,11 @@ fn planning_failure(
         ImportFailureKind::InvalidAction,
         AssetRegistryError::Import(message.into()),
     )
+}
+
+fn project_source_key(reference: &str) -> Option<AssetKey> {
+    let key = AssetKey::parse(reference.to_owned()).ok()?;
+    (key.scheme() == "project")
+        .then(|| AssetKey::project(key.path_without_scheme()).ok())
+        .flatten()
 }

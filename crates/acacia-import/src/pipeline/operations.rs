@@ -1,12 +1,16 @@
-use std::path::Path;
+use std::collections::{BTreeSet, HashSet};
+use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetRegistryError, ImportRecord};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::execution::{artifact_change, ImportExecution, PendingImportExecution};
-use super::failure::{action_failure, inputs_changed_failure, project_failure};
+use super::failure::{action_failure, inputs_changed_failure, project_failure, source_failure};
 use super::planning::PlannedImport;
-use super::{ArtifactChangeKind, ImportOptions, ImportOutcome, ImportPipeline};
+use super::{
+    ArtifactChangeKind, ImportBatchCancellation, ImportBatchProgress, ImportBatchProgressReporter,
+    ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,
+};
 
 pub(super) enum PlannedImportReadiness {
     Complete(ImportOutcome),
@@ -15,6 +19,57 @@ pub(super) enum PlannedImportReadiness {
 
 impl ImportPipeline {
     pub(crate) fn import_all(&mut self) -> Result<Vec<ImportOutcome>, ImportFailure> {
+        let cancellation = ImportBatchCancellation::new();
+        let mut ignore = |_| {};
+        let mut reporter = ImportBatchProgressReporter::new(&cancellation, &mut ignore);
+        match self.import_all_with_progress(&mut reporter)? {
+            ImportBatchRun::Completed(outcomes) => Ok(outcomes),
+            ImportBatchRun::Cancelled => {
+                unreachable!("a fresh import-all cancellation token cannot be cancelled")
+            }
+        }
+    }
+
+    pub(crate) fn import_all_with_progress(
+        &mut self,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchRun, ImportFailure> {
+        self.import_batch_with_progress(None, ImportOptions::default(), reporter)
+    }
+
+    pub(crate) fn import_files_with_progress(
+        &mut self,
+        paths: &[PathBuf],
+        options: ImportOptions,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchRun, ImportFailure> {
+        reporter.emit(ImportBatchProgress::Planning);
+        if reporter.is_cancelled() {
+            return Ok(ImportBatchRun::Cancelled);
+        }
+        let selected = self.canonical_selected_sources(paths)?;
+        self.import_batch_after_planning_started(Some(&selected), options, reporter)
+    }
+
+    fn import_batch_with_progress(
+        &mut self,
+        selected: Option<&BTreeSet<PathBuf>>,
+        options: ImportOptions,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchRun, ImportFailure> {
+        reporter.emit(ImportBatchProgress::Planning);
+        if reporter.is_cancelled() {
+            return Ok(ImportBatchRun::Cancelled);
+        }
+        self.import_batch_after_planning_started(selected, options, reporter)
+    }
+
+    fn import_batch_after_planning_started(
+        &mut self,
+        selected: Option<&BTreeSet<PathBuf>>,
+        options: ImportOptions,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchRun, ImportFailure> {
         self.ensure_write().map_err(|error| {
             project_failure(
                 &self.project_root,
@@ -26,14 +81,88 @@ impl ImportPipeline {
         })?;
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let result = self
-            .plan_import_batch()
-            .and_then(|plan| self.execute_import_batch(plan));
-        if result.is_err() {
+        let plan = match selected {
+            Some(selected) => self.plan_selected_import_batch(selected, reporter),
+            None => self.plan_import_batch(reporter),
+        };
+        let result = plan.and_then(|plan| {
+            if selected.is_some() {
+                self.retain_selected_planning_state(&before_registry, &before_manifest, &plan);
+            }
+            reporter.emit(ImportBatchProgress::Planned {
+                actions: plan.progress_actions(),
+            });
+            if reporter.is_cancelled() {
+                return Ok(ImportBatchRun::Cancelled);
+            }
+            self.execute_import_batch(plan, options, reporter)
+        });
+        if !matches!(result, Ok(ImportBatchRun::Completed(_))) {
             self.registry = before_registry;
             self.manifest = before_manifest;
         }
         result
+    }
+
+    fn retain_selected_planning_state(
+        &mut self,
+        baseline_registry: &acacia_asset::AssetRegistry,
+        baseline_manifest: &acacia_asset::ImportManifest,
+        plan: &super::planning::ImportBatchPlan,
+    ) {
+        let baseline_ids = baseline_registry
+            .all_entries()
+            .iter()
+            .map(acacia_asset::RegistryEntry::id)
+            .collect::<HashSet<_>>();
+        let retained_ids = plan.registered_asset_ids().collect::<HashSet<_>>();
+        let remove = self
+            .registry
+            .all_entries()
+            .iter()
+            .map(acacia_asset::RegistryEntry::id)
+            .filter(|id| !baseline_ids.contains(id) && !retained_ids.contains(id))
+            .collect::<Vec<_>>();
+        for id in remove {
+            self.registry.remove(id);
+        }
+
+        self.manifest = baseline_manifest.clone();
+        for source_key in plan.claimed_source_keys() {
+            self.manifest.remove_source(source_key);
+        }
+    }
+
+    fn canonical_selected_sources(
+        &self,
+        paths: &[PathBuf],
+    ) -> Result<BTreeSet<PathBuf>, ImportFailure> {
+        paths
+            .iter()
+            .map(|path| {
+                self.canonical_import_source(path).map_err(|error| {
+                    let kind = match &error {
+                        AssetRegistryError::Io(error)
+                            if error.kind() == std::io::ErrorKind::NotFound =>
+                        {
+                            ImportFailureKind::SourceNotFound
+                        }
+                        AssetRegistryError::Io(_) => ImportFailureKind::Io,
+                        _ => ImportFailureKind::InvalidInput,
+                    };
+                    source_failure(
+                        path,
+                        &self.target,
+                        None,
+                        None,
+                        None,
+                        ImportFailurePhase::Preparation,
+                        kind,
+                        error,
+                    )
+                })
+            })
+            .collect()
     }
 
     pub(crate) fn import_file(&mut self, path: &Path) -> Result<ImportOutcome, ImportFailure> {
@@ -54,40 +183,96 @@ impl ImportPipeline {
                 error,
             )
         })?;
+        let selected = self.canonical_selected_sources(&[path.to_path_buf()])?;
+        let canonical_path = selected
+            .first()
+            .expect("one selected import path canonicalizes to one path");
+        let requested_source_path = self.relative_asset_path(canonical_path).map_err(|error| {
+            source_failure(
+                path,
+                &self.target,
+                None,
+                None,
+                None,
+                ImportFailurePhase::Preparation,
+                ImportFailureKind::InvalidInput,
+                error,
+            )
+        })?;
+        let requested_registry_path =
+            self.registry_asset_path(canonical_path).map_err(|error| {
+                source_failure(
+                    path,
+                    &self.target,
+                    None,
+                    None,
+                    None,
+                    ImportFailurePhase::Preparation,
+                    ImportFailureKind::InvalidInput,
+                    error,
+                )
+            })?;
+        let requested_source_key = acacia_asset::AssetKey::project(&requested_registry_path)
+            .map_err(|error| {
+                source_failure(
+                    path,
+                    &self.target,
+                    None,
+                    None,
+                    None,
+                    ImportFailurePhase::Preparation,
+                    ImportFailureKind::InvalidInput,
+                    AssetRegistryError::InvalidAssetKey(error.to_string()),
+                )
+            })?;
+        if !self
+            .authoritative_selected_source_keys(&selected)?
+            .contains(&requested_source_key)
+        {
+            return Err(source_failure(
+                path,
+                &self.target,
+                Some(&requested_source_key),
+                None,
+                None,
+                ImportFailurePhase::Preparation,
+                ImportFailureKind::InvalidInput,
+                AssetRegistryError::Import(format!(
+                    "selected source `{}` is owned by another import action",
+                    path.display()
+                )),
+            ));
+        }
+        let cancellation = ImportBatchCancellation::new();
+        let mut ignore = |_| {};
+        let mut reporter = ImportBatchProgressReporter::new(&cancellation, &mut ignore);
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let result = self
-            .prepare_single_import(path)
-            .and_then(|planned| self.import_planned_with_options(planned, options));
-        if result.is_err() {
-            self.registry = before_registry;
-            self.manifest = before_manifest;
+        let run = self.import_batch_with_progress(Some(&selected), options, &mut reporter)?;
+        let ImportBatchRun::Completed(outcomes) = run else {
+            unreachable!("a fresh single-file cancellation token cannot be cancelled");
+        };
+        if let Some(outcome) = outcomes
+            .into_iter()
+            .find(|outcome| outcome.source_path == requested_source_path)
+        {
+            return Ok(outcome);
         }
-        result
-    }
-
-    fn import_planned_with_options(
-        &mut self,
-        planned: PlannedImport,
-        options: ImportOptions,
-    ) -> Result<ImportOutcome, ImportFailure> {
-        let before_registry = self.registry.clone();
-        let before_manifest = self.manifest.clone();
-        let result = self
-            .prepare_planned_import(planned, options)
-            .and_then(|readiness| match readiness {
-                PlannedImportReadiness::Complete(outcome) => Ok(outcome),
-                PlannedImportReadiness::Execute(pending) => {
-                    let importer_registry = self.importer_registry.clone();
-                    let executed = pending.run(&importer_registry)?;
-                    self.publish_executed_import(executed)
-                }
-            });
-        if result.is_err() {
-            self.registry = before_registry;
-            self.manifest = before_manifest;
-        }
-        result
+        self.registry = before_registry;
+        self.manifest = before_manifest;
+        Err(source_failure(
+            path,
+            &self.target,
+            None,
+            None,
+            None,
+            ImportFailurePhase::Evaluation,
+            ImportFailureKind::InvalidAction,
+            AssetRegistryError::Import(format!(
+                "selected source `{}` is not a primary import action",
+                path.display()
+            )),
+        ))
     }
 
     pub(super) fn prepare_planned_import(

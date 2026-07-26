@@ -5,7 +5,10 @@ use std::time::{Duration, Instant};
 use acacia_core::AssetId;
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::AssetEntry;
-use acacia_import::{ArtifactChangeKind, ImportFailure, ImportOutcome, ProjectImportService};
+use acacia_import::{
+    ArtifactChangeKind, ImportBatchCompletion, ImportBatchProgress, ImportOutcome,
+    ProjectImportService,
+};
 
 pub(super) type ImportDependencyIndex = BTreeMap<String, Vec<String>>;
 
@@ -35,13 +38,15 @@ pub(super) fn importable_extensions_if_packages_changed(
 pub(super) enum ImportWorkerMessage {
     /// The worker began the batch. Flips the (queued) job to running.
     Started { job_id: EditorJobId, count: usize },
-    /// The worker finished the batch: `outcomes` imported, `failures` did not.
+    Progress {
+        job_id: EditorJobId,
+        progress: ImportBatchProgress,
+    },
+    /// The worker finished the atomic batch.
     Completed {
         job_id: EditorJobId,
-        outcomes: Vec<ImportOutcome>,
-        failures: Vec<ImportFailure>,
-        dependency_index: Result<ImportDependencyIndex, String>,
-        cancelled: bool,
+        completion: ImportBatchCompletion,
+        dependency_index: Option<Result<ImportDependencyIndex, String>>,
     },
     DependencyIndexRefreshed {
         dependency_index: Result<ImportDependencyIndex, String>,
@@ -214,6 +219,15 @@ impl ImportDebouncer {
         self.pending.insert(path, at);
     }
 
+    pub(super) fn forget(&mut self, path: &str) {
+        self.pending
+            .retain(|queued, _| !import_path_matches(queued, path));
+    }
+
+    pub(super) fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {
+        self.pending.retain(|path, _| keep(path));
+    }
+
     /// Remove and return the paths that have been quiescent (no event within the
     /// window) as of `now`, in deterministic (sorted) order.
     pub(super) fn take_quiescent(&mut self, now: Instant) -> Vec<String> {
@@ -249,6 +263,97 @@ impl ImportDebouncer {
     pub(super) fn pending_paths(&self) -> BTreeSet<String> {
         self.pending.keys().cloned().collect()
     }
+}
+
+#[derive(Default)]
+pub(super) struct HeldImportRetries {
+    batches: Vec<HeldImportRetry>,
+}
+
+struct HeldImportRetry {
+    paths: BTreeSet<String>,
+    unavailable: BTreeSet<String>,
+}
+
+impl HeldImportRetries {
+    #[cfg(test)]
+    pub(super) fn hold(&mut self, paths: impl IntoIterator<Item = String>) {
+        self.hold_with_unavailable(paths, std::iter::empty());
+    }
+
+    pub(super) fn hold_with_unavailable(
+        &mut self,
+        paths: impl IntoIterator<Item = String>,
+        unavailable: impl IntoIterator<Item = String>,
+    ) {
+        let mut held = HeldImportRetry {
+            paths: paths.into_iter().collect(),
+            unavailable: unavailable.into_iter().collect(),
+        };
+        held.unavailable.retain(|path| held.paths.contains(path));
+        if held.paths.is_empty() {
+            return;
+        }
+        self.batches.retain(|batch| {
+            if batch.paths.is_disjoint(&held.paths) {
+                true
+            } else {
+                held.paths.extend(batch.paths.iter().cloned());
+                held.unavailable.extend(batch.unavailable.iter().cloned());
+                false
+            }
+        });
+        self.batches.push(held);
+    }
+
+    pub(super) fn merge_if_intersects(&mut self, batch: Vec<String>) -> Vec<String> {
+        let mut ready = batch.into_iter().collect::<BTreeSet<_>>();
+        self.batches.retain(|held| {
+            if held.paths.is_disjoint(&ready) {
+                true
+            } else if held.unavailable.is_empty() {
+                ready.extend(held.paths.iter().cloned());
+                false
+            } else {
+                ready.retain(|path| !held.unavailable.contains(path));
+                true
+            }
+        });
+        ready.into_iter().collect()
+    }
+
+    pub(super) fn mark_unavailable(&mut self, path: &str) {
+        for batch in &mut self.batches {
+            batch.unavailable.extend(
+                batch
+                    .paths
+                    .iter()
+                    .filter(|queued| import_path_matches(queued, path))
+                    .cloned(),
+            );
+        }
+    }
+
+    pub(super) fn mark_available(&mut self, path: &str) {
+        for batch in &mut self.batches {
+            batch.unavailable.remove(path);
+        }
+    }
+
+    pub(super) fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {
+        for batch in &mut self.batches {
+            batch.paths.retain(|path| keep(path));
+            batch.unavailable.retain(|path| batch.paths.contains(path));
+        }
+        self.batches.retain(|batch| !batch.paths.is_empty());
+    }
+}
+
+pub(super) fn import_path_matches(candidate: &str, path: &str) -> bool {
+    candidate == path
+        || candidate
+            .strip_prefix(path)
+            .is_some_and(|suffix| suffix.starts_with('/'))
 }
 
 #[derive(Default)]

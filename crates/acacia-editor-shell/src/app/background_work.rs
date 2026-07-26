@@ -182,21 +182,12 @@ impl BackgroundWorkCoordinator {
                 .as_mut()
                 .is_some_and(|watcher| watcher.request_cancel(job_id))
             {
-                session.borrow_mut().cancel_job(job_id);
                 push_console_info(
                     window,
                     session,
                     ui.floating_windows(),
-                    "Auto-import cancellation requested; the current file will finish.".to_string(),
+                    "Auto-import cancellation requested; waiting for the import service's terminal result.".to_string(),
                     "assets",
-                );
-                let snapshot = session.borrow().snapshot();
-                sync_hints_surfaces(
-                    window,
-                    &snapshot,
-                    &[EditorRefreshHint::Jobs],
-                    ui.floating_windows(),
-                    ui.thumbnails(),
                 );
                 return;
             }

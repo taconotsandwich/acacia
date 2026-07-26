@@ -111,13 +111,14 @@ fn dependency_index_includes_missing_inputs_and_every_owner() {
     std::fs::write(assets_dir.join("second.watchmodel"), "second").expect("write second source");
 
     let service = fixture_worker_service(&project_root, &[EDITOR_DEPENDENCY_PACKAGE]);
-    write_bound_sources(
-        &project_root,
-        &service,
-        &["assets/first.watchmodel", "assets/second.watchmodel"],
-    );
-
-    let index = service.dependency_index().expect("build dependency index");
+    service.import_all().expect("publish dependency graph");
+    let store = ProjectImportStore::open(&project_root).expect("open published dependency graph");
+    let generation_sha256 = store
+        .generation_sha256()
+        .expect("dependency graph generation");
+    let index = service
+        .dependency_index_for_generation(generation_sha256)
+        .expect("read exact published dependency index");
 
     assert_eq!(
         index.get("assets/shared.bin"),

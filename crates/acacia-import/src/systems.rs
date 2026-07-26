@@ -1,10 +1,16 @@
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
 use acacia_asset::AssetKey;
 use acacia_ecs::Res;
 use acacia_loader::AssetServer;
 
-use crate::pipeline::{ArtifactChangeKind, ImportOutcome};
+use crate::pipeline::{
+    ArtifactChangeKind, ImportBatchCancellation, ImportBatchCompletion, ImportOptions,
+    ImportOutcome,
+};
 use crate::watcher::{AssetWatcher, WatchEvent};
-use crate::ProjectImportService;
+use crate::{ImportFailure, ProjectImportService};
 
 /// System that polls the `AssetWatcher` for filesystem events and triggers
 /// reloads for any modified or created assets tracked by the `ProjectImportService`.
@@ -20,70 +26,81 @@ pub fn poll_watcher_system(
     if events.is_empty() {
         return;
     }
-    let attempted_import = events
-        .iter()
-        .any(|event| matches!(event, WatchEvent::Modified(_) | WatchEvent::Created(_)));
-    let mut transaction = match service.begin() {
-        Ok(transaction) => transaction,
-        Err(error) => {
-            tracing::error!(%error, "asset watcher could not begin import batch");
-            return;
-        }
-    };
-    let mut outcomes = Vec::new();
+    let mut changed = BTreeSet::new();
+    let mut removed = Vec::new();
     for event in events {
-        match &event {
+        match event {
             WatchEvent::Modified(path) | WatchEvent::Created(path) => {
-                let outcome = match transaction.import_file(path) {
-                    Ok(outcome) => outcome,
-                    Err(error) => {
-                        tracing::error!(
-                            source_path = %path.display(),
-                            %error,
-                            "asset watcher import failed"
-                        );
-                        continue;
-                    }
-                };
-                outcomes.push(outcome);
+                changed.insert(path);
             }
-            WatchEvent::Removed(path) => {
-                let registry_path = match transaction.registry_asset_path(path) {
-                    Ok(path) => path,
-                    Err(error) => {
-                        tracing::error!(
-                            source_path = %path.display(),
-                            %error,
-                            "asset watcher removal path is invalid"
-                        );
-                        continue;
-                    }
-                };
-
-                let source_key = AssetKey::project(&registry_path).ok();
-                if let Some(record) = source_key
-                    .as_ref()
-                    .and_then(|source_key| transaction.manifest().get(source_key))
-                {
-                    for output in &record.outputs {
-                        server.mark_missing(output.asset_id);
-                    }
-                } else if let Some(entry) = transaction.registry().lookup_by_path(&registry_path) {
-                    server.mark_missing(entry.id());
-                }
-            }
+            WatchEvent::Removed(path) => removed.push(path),
         }
     }
-    if attempted_import {
-        if let Err(error) = transaction.commit() {
-            tracing::error!(%error, "asset watcher failed to publish import state");
-            return;
-        }
+
+    let outcomes = if changed.is_empty() {
+        Vec::new()
     } else {
-        drop(transaction);
+        match import_changed_paths(&service, changed.into_iter().collect()) {
+            Ok(outcomes) => outcomes,
+            Err(error) => {
+                tracing::error!(%error, "asset watcher import batch failed");
+                return;
+            }
+        }
+    };
+    if !removed.is_empty() {
+        let transaction = match service.begin() {
+            Ok(transaction) => transaction,
+            Err(error) => {
+                tracing::error!(%error, "asset watcher could not inspect removed assets");
+                return;
+            }
+        };
+        for path in removed {
+            let registry_path = match transaction.registry_asset_path(&path) {
+                Ok(path) => path,
+                Err(error) => {
+                    tracing::error!(
+                        source_path = %path.display(),
+                        %error,
+                        "asset watcher removal path is invalid"
+                    );
+                    continue;
+                }
+            };
+            let source_key = AssetKey::project(&registry_path).ok();
+            if let Some(record) = source_key
+                .as_ref()
+                .and_then(|source_key| transaction.manifest().get(source_key))
+            {
+                for output in &record.outputs {
+                    server.mark_missing(output.asset_id);
+                }
+            } else if let Some(entry) = transaction.registry().lookup_by_path(&registry_path) {
+                server.mark_missing(entry.id());
+            }
+        }
     }
     for outcome in outcomes {
         apply_import_outcome(&server, outcome);
+    }
+}
+
+fn import_changed_paths(
+    service: &ProjectImportService,
+    paths: Vec<PathBuf>,
+) -> Result<Vec<ImportOutcome>, ImportFailure> {
+    let cancellation = ImportBatchCancellation::new();
+    match service.import_files_with_progress(
+        &paths,
+        ImportOptions::default(),
+        &cancellation,
+        |_| {},
+    )? {
+        ImportBatchCompletion::Published { outcomes, .. } => Ok(outcomes),
+        ImportBatchCompletion::Cancelled => {
+            unreachable!("a fresh watcher import cancellation token cannot be cancelled")
+        }
     }
 }
 
@@ -115,10 +132,11 @@ fn apply_import_outcome(server: &AssetServer, outcome: ImportOutcome) {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
-    use acacia_asset::hash_bytes;
+    use acacia_asset::{hash_bytes, ImportTarget, ProjectImportStore};
     use acacia_core::AssetId;
+    use acacia_import_protocol::WorkerInitialization;
     use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader};
 
     use super::*;
@@ -179,6 +197,43 @@ mod tests {
         std::fs::remove_dir_all(test_dir).ok();
     }
 
+    #[cfg(feature = "import-worker-fixtures")]
+    #[test]
+    fn changed_paths_import_as_one_atomic_selected_batch() {
+        let project = tempfile::tempdir().expect("project tempdir");
+        let project_root = project.path().canonicalize().expect("canonical project");
+        let asset_dir = project_root.join("assets");
+        std::fs::create_dir(&asset_dir).expect("create assets");
+        let valid = asset_dir.join("valid.txt");
+        let failing = asset_dir.join("failing.fail");
+        std::fs::write(&valid, b"valid").expect("write valid source");
+        std::fs::write(&failing, b"failing").expect("write failing source");
+        let initialization = WorkerInitialization::new(
+            "acacia-test-engine",
+            ImportTarget::default(),
+            vec![
+                "acacia-core".to_string(),
+                crate::worker::test_importers::PACKAGE_FAILING_AFTER_WRITE.to_string(),
+            ],
+            Vec::new(),
+        )
+        .expect("fixture initialization");
+        let service = ProjectImportService::fixture(
+            &project_root,
+            &fixture_worker_path(),
+            &initialization,
+            crate::worker::WorkerPoolConfig::default(),
+        )
+        .expect("start fixture project service");
+
+        import_changed_paths(&service, vec![valid, failing])
+            .expect_err("one failed action rejects the whole selected batch");
+
+        let snapshot = ProjectImportStore::open(&project_root).expect("open unchanged project");
+        assert!(snapshot.generation_sha256().is_none());
+        assert!(snapshot.registry().all_entries().is_empty());
+    }
+
     fn change(kind: ArtifactChangeKind, asset_id: AssetId, output_path: PathBuf) -> ArtifactChange {
         ArtifactChange {
             kind,
@@ -189,5 +244,16 @@ mod tests {
             object_sha256: hash_bytes(b"test artifact"),
             dependencies: Vec::new(),
         }
+    }
+
+    #[cfg(feature = "import-worker-fixtures")]
+    fn fixture_worker_path() -> PathBuf {
+        let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
+        let executable = Path::new(&executable);
+        assert!(executable.is_absolute());
+        executable
+            .canonicalize()
+            .expect("fixture worker path must exist")
     }
 }

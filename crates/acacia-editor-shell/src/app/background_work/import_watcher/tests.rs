@@ -1,11 +1,11 @@
 use super::*;
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 use acacia_core::AssetId;
 use acacia_editor::state::AssetEntry;
-use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportOutcome};
+use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportBatchCancellation, ImportOutcome};
 
 use super::test_support::fixture_project_import_service;
 
@@ -40,165 +40,66 @@ fn worker_reaping_joins_only_finished_threads() {
 }
 
 #[test]
-fn cancellation_stops_before_the_next_batch_item() {
-    let cancel = AtomicBool::new(false);
-    let mut visited = Vec::new();
-
-    let cancelled = visit_until_cancelled(&[1, 2, 3], &cancel, |item| {
-        visited.push(*item);
-        cancel.store(true, Ordering::SeqCst);
-    });
-
-    assert!(cancelled);
-    assert_eq!(visited, vec![1]);
-}
-
-fn published_generation_count(project_dir: &Path) -> usize {
-    let generations = acacia_asset::ProjectImportStore::open(project_dir)
-        .expect("open project import store")
-        .root()
-        .join("generations");
-    std::fs::read_dir(generations).map_or(0, |entries| {
-        entries
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-            .count()
-    })
-}
-
-#[test]
-fn changed_file_batch_publishes_once_and_keeps_per_file_results() {
-    let project = tempfile::tempdir().expect("create project temp dir");
-    let project_dir = project.path();
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"watcher-batch\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
-    )
-    .expect("write project manifest");
-    let assets = project_dir.join("assets");
-    std::fs::create_dir_all(&assets).expect("create assets directory");
-    std::fs::write(assets.join("first.txt"), "first").expect("write first source");
-    std::fs::write(assets.join("unsupported.binpack"), "unsupported")
-        .expect("write unsupported source");
-    std::fs::write(assets.join("second.txt"), "second").expect("write second source");
-    std::fs::write(assets.join("query-only.txt"), "query-only")
-        .expect("write unbatched query source");
-
-    let service = fixture_project_import_service(project_dir);
-    let before_generations = published_generation_count(project_dir);
-    let (tx, rx) = std::sync::mpsc::channel();
-    let job_id = EditorJobId::from_u64(45);
-    let worker = spawn_import_worker(
-        tx,
-        job_id,
-        service.clone(),
-        Arc::new(AtomicBool::new(false)),
-        vec![
-            "assets/first.txt".to_string(),
-            "assets/unsupported.binpack".to_string(),
-            "assets/second.txt".to_string(),
-        ],
-    );
-
-    match rx
-        .recv_timeout(Duration::from_secs(5))
-        .expect("receive worker start")
-    {
-        ImportWorkerMessage::Started {
-            job_id: started_job,
-            count,
-        } => {
-            assert_eq!(started_job, job_id);
-            assert_eq!(count, 3);
-        }
-        _ => panic!("worker must report its start before completion"),
-    }
-    let (outcomes, failures, dependency_index, cancelled) = match rx
-        .recv_timeout(Duration::from_secs(5))
-        .expect("receive worker completion")
-    {
-        ImportWorkerMessage::Completed {
-            job_id: completed_job,
-            outcomes,
-            failures,
-            dependency_index,
-            cancelled,
-        } => {
-            assert_eq!(completed_job, job_id);
-            (outcomes, failures, dependency_index, cancelled)
-        }
-        ImportWorkerMessage::Failed { error, .. } => panic!("batch failed: {error}"),
-        _ => panic!("worker must finish with one terminal batch message"),
-    };
-    worker.join().expect("join import worker");
-
-    assert!(!cancelled);
-    assert!(dependency_index.is_ok());
-    assert_eq!(
-        outcomes
-            .iter()
-            .map(|outcome| outcome.source_path.as_str())
-            .collect::<Vec<_>>(),
-        ["first.txt", "second.txt"]
-    );
-    assert_eq!(failures.len(), 1);
-    assert!(failures[0]
-        .to_string()
-        .contains("assets/unsupported.binpack"));
-    assert_eq!(
-        published_generation_count(project_dir),
-        before_generations + 1
-    );
-
-    let store =
-        acacia_asset::ProjectImportStore::open(project_dir).expect("open published generation");
-    assert!(store
-        .registry()
-        .lookup_by_path("assets/first.txt")
-        .is_some());
-    assert!(store
-        .registry()
-        .lookup_by_path("assets/second.txt")
-        .is_some());
-    assert!(store
-        .registry()
-        .lookup_by_path("assets/unsupported.binpack")
-        .is_none());
-    assert!(store
-        .registry()
-        .lookup_by_path("assets/query-only.txt")
-        .is_none());
-}
-
-#[test]
 fn cancellation_retains_the_import_flight_until_terminal_delivery() {
-    let job_id = EditorJobId::from_u64(42);
+    let mut session = EditorSession::new();
+    let job_id = session.enqueue_job(EditorJobKind::ImportAssets, "Auto-import two assets");
+    session.start_job(job_id);
     let other = EditorJobId::from_u64(43);
-    let flight = ImportFlight {
-        job_id,
-        cancel: Arc::new(AtomicBool::new(false)),
-    };
-    let in_flight = Some(flight);
+    let batch = vec![
+        "assets/hero.gltf".to_string(),
+        "assets/hero.png".to_string(),
+    ];
+    let flight = ImportFlight::new(job_id, ImportBatchCancellation::new(), batch.clone());
+    let mut in_flight = Some(flight);
 
     assert!(!in_flight.as_ref().expect("flight").request_cancel(other));
     assert!(in_flight.as_ref().expect("flight").request_cancel(job_id));
+    in_flight
+        .as_mut()
+        .expect("flight")
+        .retain_expanded_sources(&[
+            "assets/dependent.scene".to_string(),
+            "assets/prerequisite.texture".to_string(),
+        ]);
     assert!(in_flight.as_ref().expect("flight").is_cancelled());
     assert_eq!(in_flight.as_ref().expect("flight").job_id, job_id);
+    assert_eq!(
+        in_flight.as_ref().expect("flight").batch,
+        vec![
+            "assets/dependent.scene".to_string(),
+            "assets/hero.gltf".to_string(),
+            "assets/hero.png".to_string(),
+            "assets/prerequisite.texture".to_string(),
+        ]
+    );
+    assert_eq!(
+        session
+            .jobs()
+            .iter()
+            .find(|job| job.id == job_id)
+            .expect("auto-import job")
+            .status,
+        EditorJobStatus::Running
+    );
 }
 
 #[test]
 fn shutdown_cancels_and_joins_live_import_threads() {
     let job_id = EditorJobId::from_u64(44);
-    let cancel = Arc::new(AtomicBool::new(false));
-    let worker_cancel = Arc::clone(&cancel);
+    let cancel = ImportBatchCancellation::new();
+    let worker_cancel = cancel.clone();
     let (settled_tx, settled_rx) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
-        while !worker_cancel.load(Ordering::SeqCst) {
+        while !worker_cancel.is_cancelled() {
             std::thread::yield_now();
         }
         settled_tx.send(()).expect("report settled worker");
     });
-    let mut in_flight = Some(ImportFlight { job_id, cancel });
+    let mut in_flight = Some(ImportFlight::new(
+        job_id,
+        cancel,
+        vec!["assets/hero.gltf".to_string()],
+    ));
     let mut workers = vec![worker];
 
     cancel_and_join_threads(&mut in_flight, &mut workers);

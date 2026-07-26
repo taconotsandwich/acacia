@@ -69,7 +69,83 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
 
     let imported = reimport_stale_project_assets(&service, &mut state).unwrap();
 
-    assert_eq!(imported.len(), 1);
+    assert_eq!(imported, vec![primary_id]);
+}
+
+#[test]
+fn atomic_source_batch_resolves_suppressed_claimed_selection_from_published_registry() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+    let (_, project_service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    drop(project_service);
+    let worker = PathBuf::from(
+        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("fixture worker path must be configured"),
+    );
+    let target = ImportTarget::default();
+    let initialization = acacia_import_protocol::WorkerInitialization::new(
+        "acacia-test-engine",
+        target.clone(),
+        vec![
+            "acacia-core".to_string(),
+            "acacia-test-import-selection-graph".to_string(),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let service = acacia_import::start_project_import_service_fixture(
+        &project_dir,
+        &worker,
+        &initialization,
+        acacia_import::WorkerPoolConfig::default(),
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/owner.selectowner"),
+        b"claim shared",
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/consumer.selectconsumer"),
+        b"consume shared",
+    )
+    .unwrap();
+    let shared_path = project_dir.join("assets/shared.txt");
+    std::fs::write(&shared_path, b"shared").unwrap();
+    service.import_all().unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
+    let baseline = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    let shared_id = baseline
+        .registry()
+        .lookup_by_path("assets/shared.txt")
+        .expect("claimed candidate remains registered")
+        .id();
+    let shared_key = acacia_asset::AssetKey::project("assets/shared.txt").unwrap();
+    assert!(baseline
+        .manifest(&target)
+        .expect("published target manifest")
+        .get(&shared_key)
+        .is_none());
+
+    let mut edited = state.snapshot().assets;
+    edited.push(AssetEntry::new(
+        "phantom",
+        "phantom.txt",
+        "TextAsset",
+        "assets/phantom.txt",
+    ));
+    state.set_assets_dirty(edited);
+    std::fs::write(&shared_path, b"changed shared").unwrap();
+
+    let imported =
+        import_project_asset_sources(&service, &mut state, vec!["assets/shared.txt".to_string()])
+            .unwrap();
+
+    assert_eq!(imported, vec![shared_id]);
+    let snapshot = state.snapshot();
+    assert!(!snapshot.assets.iter().any(|asset| asset.id == "phantom"));
+    assert!(snapshot.assets.iter().any(|asset| asset.id == shared_id.to_string()));
 }
 
 #[test]
@@ -116,7 +192,7 @@ fn import_project_asset_uses_registry_catalog_owner() {
 }
 
 #[test]
-fn apply_background_import_outcome_preserves_undo_history() {
+fn apply_background_import_outcome_loads_exact_generation_and_preserves_undo_history() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -134,10 +210,36 @@ fn apply_background_import_outcome_preserves_undo_history() {
         ProjectImportOptions::new(false),
     )
     .unwrap();
+    let generation_one = acacia_asset::ProjectImportStore::open(&project_dir)
+        .unwrap()
+        .generation_sha256()
+        .cloned()
+        .expect("first import publishes a generation");
     assert!(
         !state.snapshot().can_undo,
         "manual import clears the undo history"
     );
+
+    let second_path = project_dir.join("assets/custom/second.txt");
+    std::fs::write(&second_path, "v2").unwrap();
+    import_project_asset_with_options(
+        &service,
+        &mut state,
+        "assets/custom/second.txt",
+        ProjectImportOptions::new(false),
+    )
+    .unwrap();
+    let generation_two = acacia_asset::ProjectImportStore::open(&project_dir)
+        .unwrap()
+        .generation_sha256()
+        .cloned()
+        .expect("second import publishes a generation");
+    assert_ne!(generation_one, generation_two);
+    assert!(state
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/second.txt"));
 
     // Build a non-empty undo history with an in-memory-only asset edit that adds
     // a phantom entry the on-disk registry does not know about.
@@ -151,10 +253,16 @@ fn apply_background_import_outcome_preserves_undo_history() {
     state.set_assets_dirty(edited);
     assert!(state.snapshot().can_undo, "the asset edit is undoable");
 
-    // A background reimport completes; the shell tick applies the outcome. The
-    // list is refreshed from the registry (the phantom is gone) but the undo
-    // history survives.
-    apply_background_import_outcome(&service, &mut state, std::slice::from_ref(&outcome)).unwrap();
+    // A delayed shell tick applies generation one after generation two already
+    // became HEAD. The list is refreshed from generation one's registry (the
+    // second asset and phantom are gone) but the undo history survives.
+    apply_background_import_outcome(
+        &service,
+        &mut state,
+        std::slice::from_ref(&outcome),
+        &generation_one,
+    )
+    .unwrap();
 
     let snapshot = state.snapshot();
     assert!(
@@ -169,6 +277,20 @@ fn apply_background_import_outcome_preserves_undo_history() {
         .assets
         .iter()
         .any(|asset| asset.path == "assets/custom/model.txt"));
+    assert!(
+        !snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/second.txt"),
+        "applying generation one must not load generation two's registry"
+    );
+    assert_eq!(
+        acacia_asset::ProjectImportStore::open(&project_dir)
+            .unwrap()
+            .generation_sha256(),
+        Some(&generation_two),
+        "reading generation one must not repoint project HEAD"
+    );
     assert!(
         snapshot
             .console_entries

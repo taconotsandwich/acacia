@@ -3,14 +3,17 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 use acacia_asset::{
-    AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ImporterCatalog,
-    ImporterSettings, ProjectImportStore, Sha256Digest,
+    AssetRegistry, ImportTarget, ImporterCatalog, ImporterSettings, ProjectImportStore,
+    Sha256Digest,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use crate::pipeline::failure::project_failure;
-use crate::pipeline::{ImportOptions, ImportOutcome, ImportPipeline};
+use crate::pipeline::{
+    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
+    ImportOutcome, ImportPipeline, PublishedImportGraph,
+};
 #[cfg(feature = "import-worker-fixtures")]
 use crate::project_catalog::project_importer_registry_with_worker;
 use crate::project_catalog::{project_importer_registry, HostPluginRole};
@@ -20,6 +23,11 @@ use crate::worker::WorkerPoolConfig;
 
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_import_protocol::WorkerInitialization;
+
+mod progress;
+use progress::ProjectImportBatch;
+mod transaction;
+pub use transaction::ProjectImportTransaction;
 
 #[derive(Clone)]
 pub struct ProjectImportService {
@@ -246,10 +254,35 @@ impl ProjectImportService {
     }
 
     pub fn import_all(&self) -> Result<Vec<ImportOutcome>, ImportFailure> {
-        let mut transaction = self.begin()?;
-        let outcomes = transaction.import_all()?;
-        transaction.commit()?;
-        Ok(outcomes)
+        let cancellation = ImportBatchCancellation::new();
+        match self.import_all_with_progress(&cancellation, |_| {})? {
+            ImportBatchCompletion::Published { outcomes, .. } => Ok(outcomes),
+            ImportBatchCompletion::Cancelled => {
+                unreachable!("a fresh import-all cancellation token cannot be cancelled")
+            }
+        }
+    }
+
+    pub fn import_all_with_progress(
+        &self,
+        cancellation: &ImportBatchCancellation,
+        mut progress: impl FnMut(ImportBatchProgress),
+    ) -> Result<ImportBatchCompletion, ImportFailure> {
+        self.import_batch_with_progress(ProjectImportBatch::All, cancellation, &mut progress)
+    }
+
+    pub fn import_files_with_progress(
+        &self,
+        paths: &[PathBuf],
+        options: ImportOptions,
+        cancellation: &ImportBatchCancellation,
+        mut progress: impl FnMut(ImportBatchProgress),
+    ) -> Result<ImportBatchCompletion, ImportFailure> {
+        self.import_batch_with_progress(
+            ProjectImportBatch::Files { paths, options },
+            cancellation,
+            &mut progress,
+        )
     }
 
     pub fn import_file(&self, path: &Path) -> Result<ImportOutcome, ImportFailure> {
@@ -279,8 +312,27 @@ impl ProjectImportService {
     }
 
     pub fn dependency_index(&self) -> Result<BTreeMap<String, Vec<String>>, ImportFailure> {
-        let mut transaction = self.begin()?;
-        transaction.dependency_index()
+        let generation = ProjectImportStore::open(&self.inner.project_root)
+            .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;
+        Ok(generation
+            .manifest(&self.inner.target)
+            .map(dependency_index_from_manifest)
+            .unwrap_or_default())
+    }
+
+    pub fn dependency_index_for_generation(
+        &self,
+        generation_sha256: &Sha256Digest,
+    ) -> Result<BTreeMap<String, Vec<String>>, ImportFailure> {
+        let generation =
+            ProjectImportStore::open_generation(&self.inner.project_root, generation_sha256)
+                .map_err(|error| {
+                    self.publication_failure(ImportFailureKind::StoreRejected, error)
+                })?;
+        Ok(generation
+            .manifest(&self.inner.target)
+            .map(dependency_index_from_manifest)
+            .unwrap_or_default())
     }
 
     pub fn stale_assets(&self) -> Result<Vec<AssetId>, ImportFailure> {
@@ -430,6 +482,12 @@ impl ProjectImportService {
     }
 }
 
+fn dependency_index_from_manifest(
+    manifest: &acacia_asset::ImportManifest,
+) -> BTreeMap<String, Vec<String>> {
+    PublishedImportGraph::from_manifest(manifest).dependency_index()
+}
+
 impl acacia_ecs::Resource for ProjectImportService {}
 
 pub struct ProjectGenerationActivation<'a> {
@@ -473,107 +531,6 @@ impl ProjectGenerationActivation<'_> {
             .generation_sha256()
             .cloned()
             .expect("an activated project import store has an exact generation"))
-    }
-}
-
-pub struct ProjectImportTransaction<'a> {
-    pipeline: MutexGuard<'a, Option<ImportPipeline>>,
-    baseline_registry: Option<AssetRegistry>,
-    baseline_manifest: Option<ImportManifest>,
-    finished: bool,
-}
-
-impl ProjectImportTransaction<'_> {
-    pub fn base_generation_sha256(&self) -> Option<&Sha256Digest> {
-        self.coordinator().base_generation_sha256()
-    }
-
-    pub fn registry(&self) -> &AssetRegistry {
-        self.coordinator().registry()
-    }
-
-    pub fn manifest(&self) -> &ImportManifest {
-        self.coordinator().manifest()
-    }
-
-    pub fn output_path(&self, id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
-        self.coordinator().output_path(id)
-    }
-
-    pub fn import_all(&mut self) -> Result<Vec<ImportOutcome>, ImportFailure> {
-        self.coordinator_mut().import_all()
-    }
-
-    pub fn import_file(&mut self, path: &Path) -> Result<ImportOutcome, ImportFailure> {
-        self.coordinator_mut().import_file(path)
-    }
-
-    pub fn import_file_with_options(
-        &mut self,
-        path: &Path,
-        options: ImportOptions,
-    ) -> Result<ImportOutcome, ImportFailure> {
-        self.coordinator_mut()
-            .import_file_with_options(path, options)
-    }
-
-    pub fn configure_importer_settings(
-        &mut self,
-        path: &Path,
-        settings: ImporterSettings,
-    ) -> Result<AssetId, ImportFailure> {
-        self.coordinator_mut()
-            .configure_importer_settings(path, settings)
-    }
-
-    pub fn dependency_index(&mut self) -> Result<BTreeMap<String, Vec<String>>, ImportFailure> {
-        self.coordinator_mut().dependency_index()
-    }
-
-    pub fn stale_assets(&mut self) -> Result<Vec<AssetId>, ImportFailure> {
-        self.coordinator_mut().stale_assets()
-    }
-
-    pub fn commit(mut self) -> Result<Sha256Digest, ImportFailure> {
-        let result = self.coordinator_mut().save_state();
-        if result.is_ok() {
-            self.finished = true;
-        }
-        result
-    }
-
-    pub(crate) fn registry_asset_path(&self, path: &Path) -> Result<String, AssetRegistryError> {
-        self.coordinator().registry_asset_path(path)
-    }
-
-    fn coordinator(&self) -> &ImportPipeline {
-        self.pipeline
-            .as_ref()
-            .expect("an import transaction retains its coordinator")
-    }
-
-    fn coordinator_mut(&mut self) -> &mut ImportPipeline {
-        self.pipeline
-            .as_mut()
-            .expect("an import transaction retains its coordinator")
-    }
-}
-
-impl Drop for ProjectImportTransaction<'_> {
-    fn drop(&mut self) {
-        if self.finished {
-            return;
-        }
-        let registry = self
-            .baseline_registry
-            .take()
-            .expect("unfinished transaction retains baseline registry");
-        let manifest = self
-            .baseline_manifest
-            .take()
-            .expect("unfinished transaction retains baseline manifest");
-        self.coordinator_mut().abort_state(registry, manifest);
-        self.finished = true;
     }
 }
 
