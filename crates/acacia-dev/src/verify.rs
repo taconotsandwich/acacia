@@ -14,7 +14,7 @@ pub(super) use self::{
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
     report::{StepOutcome, StepReport, VerifySummary},
     runner::{check, plan, tiers},
-    step::{HostPlatform, Step, StepKind, StepRunConfig, UiPlatform},
+    step::{ArtifactKind, HostPlatform, Step, StepKind, StepRunConfig, UiPlatform},
     verify_steps::*,
 };
 

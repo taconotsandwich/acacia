@@ -10,7 +10,7 @@ use wait_timeout::ChildExt;
 
 use crate::process_helpers::prewarm_log_paths;
 
-use super::step::{isolate_process_group, terminate_process_group, Step};
+use super::step::{isolate_process_group, resolve_workspace_path, terminate_process_group, Step};
 
 // A compile on a cold cache can run for many minutes; keep the cap generous so
 // prewarm only ever aborts on a genuinely stuck build, never on a slow compile.
@@ -34,6 +34,7 @@ const VALUE_FLAGS: &[&str] = &[
 pub(crate) struct PrewarmCommand {
     pub(crate) args: Vec<String>,
     pub(crate) env: Vec<(&'static str, &'static str)>,
+    pub(crate) workspace_env: Vec<(&'static str, &'static str)>,
 }
 
 impl PrewarmCommand {
@@ -66,6 +67,7 @@ pub(crate) fn prewarm_commands(
         let command = PrewarmCommand {
             args,
             env: step.env.clone(),
+            workspace_env: step.workspace_env.clone(),
         };
         if !commands.contains(&command) {
             commands.push(command);
@@ -180,6 +182,16 @@ fn run_one(
     process.args(command.args.iter().map(OsStr::new));
     for (key, value) in &command.env {
         process.env(key, value);
+    }
+    for (key, relative_path) in &command.workspace_env {
+        let path = match resolve_workspace_path(root, relative_path) {
+            Ok(path) => path,
+            Err(error) => {
+                eprintln!("prewarm: skipping {line}: invalid workspace environment: {error}");
+                return;
+            }
+        };
+        process.env(key, path);
     }
     process.stdout(Stdio::from(stdout));
     process.stderr(Stdio::from(stderr));

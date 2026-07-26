@@ -89,7 +89,7 @@ fn scoped_args<'a>(args: &[&'a str], pathspecs: &'a [String]) -> Vec<&'a str> {
 
 pub(crate) fn toolchain_version() -> String {
     let output = Command::new("rustc")
-        .arg("--version")
+        .arg("-vV")
         .stderr(Stdio::null())
         .output();
     match output {
@@ -144,8 +144,14 @@ pub(crate) struct StepCacheEntry<'a> {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+struct CachedStep {
+    fingerprint: String,
+    artifact_digests: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct StepCache {
-    passed: BTreeMap<String, String>,
+    passed: BTreeMap<String, CachedStep>,
     #[serde(skip)]
     path: PathBuf,
 }
@@ -168,15 +174,40 @@ impl StepCache {
         serde_json::from_str(&text).ok()
     }
 
+    #[cfg(test)]
     pub(crate) fn contains(&self, name: &str, fingerprint: &str) -> bool {
-        self.passed
-            .get(name)
-            .is_some_and(|passed| passed == fingerprint)
+        self.contains_with_artifacts(name, fingerprint, &BTreeMap::new())
     }
 
+    pub(crate) fn contains_with_artifacts(
+        &self,
+        name: &str,
+        fingerprint: &str,
+        artifact_digests: &BTreeMap<String, String>,
+    ) -> bool {
+        self.passed.get(name).is_some_and(|passed| {
+            passed.fingerprint == fingerprint && passed.artifact_digests == *artifact_digests
+        })
+    }
+
+    #[cfg(test)]
     pub(crate) fn record(&mut self, name: &str, fingerprint: &str) {
-        self.passed
-            .insert(name.to_string(), fingerprint.to_string());
+        self.record_with_artifacts(name, fingerprint, BTreeMap::new());
+    }
+
+    pub(crate) fn record_with_artifacts(
+        &mut self,
+        name: &str,
+        fingerprint: &str,
+        artifact_digests: BTreeMap<String, String>,
+    ) {
+        self.passed.insert(
+            name.to_string(),
+            CachedStep {
+                fingerprint: fingerprint.to_string(),
+                artifact_digests,
+            },
+        );
     }
 
     pub(crate) fn save(&self) {
@@ -199,6 +230,21 @@ impl StepCache {
         std::fs::rename(&temp, &self.path)?;
         Ok(())
     }
+}
+
+pub(super) fn file_digest(root: &Path, path: &Path) -> Option<String> {
+    let output = Command::new("git")
+        .current_dir(root)
+        .args(["hash-object", "--no-filters"])
+        .arg(path)
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let digest = std::str::from_utf8(&output.stdout).ok()?.trim().to_string();
+    (!digest.is_empty()).then_some(digest)
 }
 
 fn cache_path(root: &Path) -> PathBuf {

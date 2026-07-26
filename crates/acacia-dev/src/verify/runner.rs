@@ -72,7 +72,8 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
     // Compile the tier's binaries untimed up front so each step's timeout only
     // ever measures execution, never a cold-cache compile.
     if !options.no_prewarm {
-        let reusable = reusable_step_names(&steps, &fingerprints, cache.as_ref(), reuse_recorded);
+        let reusable =
+            reusable_step_names(&root, &steps, &fingerprints, cache.as_ref(), reuse_recorded);
         let commands = prewarm_commands(&steps, |step| {
             reusable.contains(step.name) || step.unavailable_reason().is_some()
         });
@@ -139,11 +140,22 @@ pub(crate) fn run_or_reuse_step(
     config: &StepRunConfig<'_>,
     cache: Option<StepCacheEntry<'_>>,
 ) -> Result<StepReport, String> {
-    let cache_eligible = !step.no_cache;
+    if step.unavailable_reason().is_some() {
+        return step.run(root, config);
+    }
+    let cache_eligible = step.cache_eligible();
     if cache_eligible {
         if let Some(entry) = &cache {
-            if entry.reuse && entry.cache.contains(step.name, entry.fingerprint) {
-                return Ok(cached_report(step));
+            if entry.reuse {
+                if let Some(artifact_digests) = step.cache_artifact_digests(root) {
+                    if entry.cache.contains_with_artifacts(
+                        step.name,
+                        entry.fingerprint,
+                        &artifact_digests,
+                    ) {
+                        return Ok(cached_report(step));
+                    }
+                }
             }
         }
     }
@@ -151,8 +163,12 @@ pub(crate) fn run_or_reuse_step(
     // Write through after each pass so an aborted run keeps its progress.
     if cache_eligible && report.outcome == StepOutcome::Passed {
         if let Some(entry) = cache {
-            entry.cache.record(step.name, entry.fingerprint);
-            entry.cache.save();
+            if let Some(artifact_digests) = step.cache_artifact_digests(root) {
+                entry
+                    .cache
+                    .record_with_artifacts(step.name, entry.fingerprint, artifact_digests);
+                entry.cache.save();
+            }
         }
     }
     Ok(report)
@@ -172,7 +188,7 @@ fn step_fingerprints(root: &Path, steps: &[Step], enabled: bool) -> Vec<Option<S
         .iter()
         .zip(&pathspecs)
         .map(|(step, pathspecs)| {
-            let salt = format!("{}\n{toolchain}", step.command_words().join("\n"));
+            let salt = format!("{}\n{toolchain}", step.fingerprint_salt());
             memo.fingerprint(root, pathspecs, &salt)
         })
         .collect()
@@ -181,6 +197,7 @@ fn step_fingerprints(root: &Path, steps: &[Step], enabled: bool) -> Vec<Option<S
 // Under --all every step runs, so none may count as reusable: each one still
 // needs its prewarm compile kept out of its own timeout.
 pub(crate) fn reusable_step_names<'a>(
+    root: &Path,
     steps: &'a [Step],
     fingerprints: &[Option<String>],
     cache: Option<&StepCache>,
@@ -193,10 +210,16 @@ pub(crate) fn reusable_step_names<'a>(
         .iter()
         .zip(fingerprints)
         .filter(|(step, fingerprint)| {
-            !step.no_cache
-                && fingerprint
-                    .as_deref()
-                    .is_some_and(|fingerprint| cache.contains(step.name, fingerprint))
+            if !step.cache_eligible() || step.unavailable_reason().is_some() {
+                return false;
+            }
+            let Some(fingerprint) = fingerprint.as_deref() else {
+                return false;
+            };
+            step.cache_artifact_digests(root)
+                .is_some_and(|artifact_digests| {
+                    cache.contains_with_artifacts(step.name, fingerprint, &artifact_digests)
+                })
         })
         .map(|(step, _)| step.name)
         .collect()

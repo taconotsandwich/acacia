@@ -411,6 +411,8 @@ pub(crate) fn verify_plan_json(tier: VerifyTier, steps: &[Step], options: &Verif
                 "display": step.display_with_timeout(options.effective_timeout(step)),
                 "timeoutSeconds": options.effective_timeout(step).as_secs(),
                 "requires": step.required_environment(),
+                "producedArtifacts": step.produced_artifact_words(),
+                "requiredArtifacts": step.required_artifact_words(),
             })
         }).collect::<Vec<_>>(),
     })

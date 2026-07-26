@@ -170,3 +170,18 @@ fn prewarm_honors_the_skip_closure() {
     assert_eq!(commands.len(), 1);
     assert_eq!(args_of(&commands[0]), ["test", "-p", "acacia-dev", "--no-run"]);
 }
+
+#[test]
+fn prewarm_preserves_workspace_environment_declarations() {
+    let commands = derive_all(vec![Step::command(
+        "fixture-backed tests",
+        "cargo",
+        vec!["test", "-p", "acacia-editor", "--test", "workflows"],
+    )
+    .with_workspace_env("WORKER", "target/fixture-worker")]);
+
+    assert_eq!(
+        commands[0].workspace_env,
+        vec![("WORKER", "target/fixture-worker")]
+    );
+}

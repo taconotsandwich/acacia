@@ -14,7 +14,10 @@ fn parses_actions_options() {
 fn rejects_command_alias_flags() {
     for flag in ["--list", "--dry-run", "--tiers", "--actions"] {
         assert!(VerifyOptions::parse(vec![flag.into()]).is_err(), "{flag}");
-        assert!(VerifyOptions::parse_plan(vec![flag.into()]).is_err(), "{flag}");
+        assert!(
+            VerifyOptions::parse_plan(vec![flag.into()]).is_err(),
+            "{flag}"
+        );
     }
     assert!(VerifyOptions::parse(vec!["help".into()]).is_err());
     assert!(VerifyOptions::parse_plan(vec!["help".into()]).is_err());
@@ -32,12 +35,8 @@ fn plan_rejects_check_only_options() {
 
 #[test]
 fn verify_options_accept_the_just_argument_separator() {
-    let options = VerifyOptions::parse(vec![
-        "mac".into(),
-        "--".into(),
-        "--keep-going".into(),
-    ])
-    .unwrap();
+    let options =
+        VerifyOptions::parse(vec!["mac".into(), "--".into(), "--keep-going".into()]).unwrap();
 
     assert_eq!(options.tier, VerifyTier::Mac);
     assert!(options.keep_going);
@@ -255,12 +254,9 @@ fn filters_verify_steps_by_name_command_and_args() {
 
 #[test]
 fn verify_plan_json_describes_selected_steps() {
-    let options = VerifyOptions::parse_plan(vec![
-        "gpu".into(),
-        "--json".into(),
-        "--timeout=12".into(),
-    ])
-    .unwrap();
+    let options =
+        VerifyOptions::parse_plan(vec!["gpu".into(), "--json".into(), "--timeout=12".into()])
+            .unwrap();
     let steps = filter_steps(options.tier.steps(), &["readback".into()], &[]).unwrap();
     let plan = verify_plan_json(options.tier, &steps, &options);
 
@@ -296,6 +292,260 @@ fn step_run_writes_stdout_and_stderr_logs() {
     let stderr = std::fs::read_to_string(report.stderr_log.unwrap()).unwrap();
     assert_eq!(stdout, "stdout-line");
     assert_eq!(stderr, "stderr-line");
+}
+
+#[test]
+fn workspace_environment_paths_are_resolved_absolutely() {
+    let temp = tempfile::tempdir().unwrap();
+    let artifact = temp.path().join("target/fixture-worker");
+    std::fs::create_dir_all(artifact.parent().unwrap()).unwrap();
+    std::fs::write(&artifact, b"worker").unwrap();
+    let step = Step::command(
+        "absolute worker environment",
+        "sh",
+        vec!["-c", "printf %s \"$WORKER\""],
+    )
+    .with_workspace_env("WORKER", "target/fixture-worker")
+    .requiring_workspace_artifact("target/fixture-worker");
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    assert_eq!(report.outcome, StepOutcome::Passed);
+    let resolved = std::fs::read_to_string(report.stdout_log.unwrap()).unwrap();
+    assert!(std::path::Path::new(&resolved).is_absolute());
+    assert_eq!(std::path::Path::new(&resolved), artifact);
+    assert!(report
+        .command
+        .contains(&"WORKER=<workspace>/target/fixture-worker".to_string()));
+}
+
+#[test]
+fn successful_process_without_declared_artifact_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let step = Step::command("missing artifact", "true", vec![])
+        .producing_workspace_artifact("target/missing");
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    let StepOutcome::Failed(message) = report.outcome else {
+        panic!("missing output must fail");
+    };
+    assert!(message.contains("declared artifact was not produced"));
+    assert!(message.contains(&temp.path().join("target/missing").display().to_string()));
+}
+
+#[test]
+fn stale_preexisting_artifact_does_not_satisfy_a_noop_producer() {
+    let temp = tempfile::tempdir().unwrap();
+    let artifact = temp.path().join("target/stale");
+    std::fs::create_dir_all(artifact.parent().unwrap()).unwrap();
+    std::fs::write(&artifact, b"old").unwrap();
+    let step =
+        Step::command("noop producer", "true", vec![]).producing_workspace_artifact("target/stale");
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    assert!(matches!(report.outcome, StepOutcome::Failed(_)));
+    assert!(!artifact.exists(), "the stale artifact must be removed");
+}
+
+#[cfg(unix)]
+#[test]
+fn declared_executable_must_be_nonempty_and_executable() {
+    let temp = tempfile::tempdir().unwrap();
+    let empty = Step::command(
+        "empty executable",
+        "sh",
+        vec!["-c", "mkdir -p target; : > target/worker"],
+    )
+    .producing_workspace_executable("target/worker");
+    let report = empty
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+    let StepOutcome::Failed(message) = report.outcome else {
+        panic!("an empty executable artifact must fail");
+    };
+    assert!(message.contains("is empty"), "{message}");
+
+    let not_executable = Step::command(
+        "non-executable file",
+        "sh",
+        vec!["-c", "printf worker > target/worker"],
+    )
+    .producing_workspace_executable("target/worker");
+    let report = not_executable
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 1,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+    let StepOutcome::Failed(message) = report.outcome else {
+        panic!("a non-executable artifact must fail");
+    };
+    assert!(message.contains("is not executable"), "{message}");
+}
+
+#[cfg(unix)]
+#[test]
+fn executable_requirement_accepts_only_a_valid_worker() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let artifact = temp.path().join("target/worker");
+    std::fs::create_dir_all(artifact.parent().unwrap()).unwrap();
+    std::fs::write(&artifact, b"worker").unwrap();
+    std::fs::set_permissions(&artifact, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let step = Step::command("valid executable", "true", vec![])
+        .requiring_workspace_executable("target/worker");
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    assert_eq!(report.outcome, StepOutcome::Passed);
+}
+
+#[test]
+fn missing_required_artifact_fails_before_starting_the_process() {
+    let temp = tempfile::tempdir().unwrap();
+    let step = Step::command("requires worker", "false", vec![])
+        .requiring_workspace_artifact("target/missing");
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    let StepOutcome::Failed(message) = report.outcome else {
+        panic!("missing requirement must fail");
+    };
+    assert!(message.contains("required artifact is invalid"));
+    assert!(message.contains(&temp.path().join("target/missing").display().to_string()));
+}
+
+#[test]
+fn workspace_artifact_paths_cannot_escape_the_workspace() {
+    let temp = tempfile::tempdir().unwrap();
+    let step =
+        Step::command("escaping artifact", "true", vec![]).requiring_workspace_artifact("../tool");
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    let StepOutcome::Failed(message) = report.outcome else {
+        panic!("escaping artifact path must fail");
+    };
+    assert!(
+        message.contains("must stay beneath the workspace"),
+        "{message}"
+    );
+}
+
+#[test]
+fn workspace_environment_paths_cannot_escape_the_workspace() {
+    let temp = tempfile::tempdir().unwrap();
+    let step = Step::command("escaping environment", "true", vec![])
+        .with_workspace_env("WORKER", "../worker");
+
+    let error = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap_err();
+
+    assert!(error.contains("must stay beneath the workspace"), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+fn workspace_artifact_paths_cannot_escape_through_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    symlink(outside.path(), temp.path().join("linked")).unwrap();
+    let step =
+        Step::command("symlink escape", "true", vec![]).requiring_workspace_artifact("linked/tool");
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    let StepOutcome::Failed(message) = report.outcome else {
+        panic!("symlink escape must fail");
+    };
+    assert!(message.contains("escapes through a symlink"), "{message}");
 }
 
 #[test]

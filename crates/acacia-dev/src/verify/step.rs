@@ -1,7 +1,8 @@
 use std::{
+    collections::BTreeMap,
     ffi::OsStr,
     fs::File,
-    path::Path,
+    path::{Component, Path, PathBuf},
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
@@ -13,7 +14,22 @@ use crate::{
     ui_session::ui_session_unavailable,
 };
 
-use super::report::{StepOutcome, StepReport};
+use super::{
+    cache::file_digest,
+    report::{StepOutcome, StepReport},
+};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ArtifactKind {
+    File,
+    Executable,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct WorkspaceArtifact {
+    pub(crate) path: &'static str,
+    pub(crate) kind: ArtifactKind,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum StepKind {
@@ -39,6 +55,9 @@ pub(crate) struct Step {
     pub(crate) program: &'static str,
     pub(crate) args: Vec<&'static str>,
     pub(crate) env: Vec<(&'static str, &'static str)>,
+    pub(crate) workspace_env: Vec<(&'static str, &'static str)>,
+    pub(crate) produced_artifacts: Vec<WorkspaceArtifact>,
+    pub(crate) required_artifacts: Vec<WorkspaceArtifact>,
     pub(crate) kind: StepKind,
     pub(crate) timeout: Duration,
     // Steps that depend on a GPU adapter or a live window must re-run every time;
@@ -57,6 +76,9 @@ impl Step {
             program,
             args,
             env: Vec::new(),
+            workspace_env: Vec::new(),
+            produced_artifacts: Vec::new(),
+            required_artifacts: Vec::new(),
             kind: StepKind::Command,
             timeout: Duration::from_secs(120),
             no_cache: false,
@@ -74,9 +96,12 @@ impl Step {
             program,
             args,
             env: Vec::new(),
+            workspace_env: Vec::new(),
+            produced_artifacts: Vec::new(),
+            required_artifacts: Vec::new(),
             kind: StepKind::UiSessionRequired(platform),
             timeout: Duration::from_secs(120),
-            no_cache: false,
+            no_cache: true,
         }
     }
 
@@ -92,6 +117,47 @@ impl Step {
 
     pub(super) fn with_env(mut self, key: &'static str, value: &'static str) -> Self {
         self.env.push((key, value));
+        self
+    }
+
+    pub(crate) fn with_workspace_env(
+        mut self,
+        key: &'static str,
+        relative_path: &'static str,
+    ) -> Self {
+        self.workspace_env.push((key, relative_path));
+        self
+    }
+
+    pub(crate) fn producing_workspace_artifact(mut self, relative_path: &'static str) -> Self {
+        self.produced_artifacts.push(WorkspaceArtifact {
+            path: relative_path,
+            kind: ArtifactKind::File,
+        });
+        self
+    }
+
+    pub(crate) fn producing_workspace_executable(mut self, relative_path: &'static str) -> Self {
+        self.produced_artifacts.push(WorkspaceArtifact {
+            path: relative_path,
+            kind: ArtifactKind::Executable,
+        });
+        self
+    }
+
+    pub(crate) fn requiring_workspace_artifact(mut self, relative_path: &'static str) -> Self {
+        self.required_artifacts.push(WorkspaceArtifact {
+            path: relative_path,
+            kind: ArtifactKind::File,
+        });
+        self
+    }
+
+    pub(crate) fn requiring_workspace_executable(mut self, relative_path: &'static str) -> Self {
+        self.required_artifacts.push(WorkspaceArtifact {
+            path: relative_path,
+            kind: ArtifactKind::Executable,
+        });
         self
     }
 
@@ -115,9 +181,65 @@ impl Step {
         for (key, value) in &self.env {
             words.push(format!("{key}={value}"));
         }
+        for (key, relative_path) in &self.workspace_env {
+            words.push(format!("{key}=<workspace>/{relative_path}"));
+        }
         words.push(self.program.to_string());
         words.extend(self.args.iter().map(|arg| (*arg).to_string()));
         words
+    }
+
+    pub(super) fn fingerprint_salt(&self) -> String {
+        let mut fields = self.command_words();
+        fields.extend(
+            self.produced_artifacts.iter().map(|artifact| {
+                format!("produces:{:?}=<workspace>/{}", artifact.kind, artifact.path)
+            }),
+        );
+        fields.extend(
+            self.required_artifacts.iter().map(|artifact| {
+                format!("requires:{:?}=<workspace>/{}", artifact.kind, artifact.path)
+            }),
+        );
+        fields.push(format!("environment={}", self.required_environment()));
+        fields.push(format!("no_cache={}", self.no_cache));
+        fields.join("\n")
+    }
+
+    pub(super) fn cache_artifact_digests(&self, root: &Path) -> Option<BTreeMap<String, String>> {
+        let mut digests = BTreeMap::new();
+        for (role, artifacts) in [
+            ("produced", self.produced_artifacts.as_slice()),
+            ("required", self.required_artifacts.as_slice()),
+        ] {
+            for artifact in artifacts {
+                let path = validate_artifact(root, artifact).ok()?;
+                let digest = file_digest(root, &path)?;
+                digests.insert(
+                    format!("{role}:{:?}:{}", artifact.kind, artifact.path),
+                    digest,
+                );
+            }
+        }
+        Some(digests)
+    }
+
+    pub(super) fn cache_eligible(&self) -> bool {
+        !self.no_cache
+    }
+
+    pub(super) fn produced_artifact_words(&self) -> Vec<String> {
+        self.produced_artifacts
+            .iter()
+            .map(|artifact| format!("<workspace>/{}", artifact.path))
+            .collect()
+    }
+
+    pub(super) fn required_artifact_words(&self) -> Vec<String> {
+        self.required_artifacts
+            .iter()
+            .map(|artifact| format!("<workspace>/{}", artifact.path))
+            .collect()
     }
 
     pub(super) fn required_environment(&self) -> &'static str {
@@ -153,6 +275,19 @@ impl Step {
                 stderr_log: None,
             });
         }
+        for artifact in &self.required_artifacts {
+            if let Err(reason) = validate_artifact(root, artifact) {
+                return Ok(StepReport {
+                    name: self.name.to_string(),
+                    command: self.command_words(),
+                    duration: started.elapsed(),
+                    outcome: StepOutcome::Failed(format!("required artifact is invalid: {reason}")),
+                    stdout_log: None,
+                    stderr_log: None,
+                });
+            }
+        }
+        clear_produced_artifacts(root, &self.produced_artifacts)?;
         let log_paths = config
             .log_dir
             .map(|log_dir| step_log_paths(log_dir, config.index, self.name));
@@ -161,6 +296,9 @@ impl Step {
         command.args(self.args.iter().map(OsStr::new));
         for (key, value) in &self.env {
             command.env(key, value);
+        }
+        for (key, relative_path) in &self.workspace_env {
+            command.env(key, resolve_workspace_path(root, relative_path)?);
         }
         if let Some((stdout_log, stderr_log)) = &log_paths {
             let stdout = File::create(stdout_log)
@@ -198,7 +336,15 @@ impl Step {
             }
         };
         let outcome = if status.success() {
-            StepOutcome::Passed
+            let invalid = self
+                .produced_artifacts
+                .iter()
+                .find_map(|artifact| validate_artifact(root, artifact).err());
+            if let Some(reason) = invalid {
+                StepOutcome::Failed(format!("declared artifact was not produced: {reason}"))
+            } else {
+                StepOutcome::Passed
+            }
         } else {
             let label = exit_status_label(status);
             terminate_process_group(&mut child);
@@ -213,6 +359,101 @@ impl Step {
             stderr_log: log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
         })
     }
+}
+
+pub(super) fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(relative_path);
+    if relative.is_absolute()
+        || relative.components().any(|component| {
+            matches!(
+                component,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
+    {
+        return Err(format!(
+            "workspace artifact path must stay beneath the workspace: {relative_path}"
+        ));
+    }
+    let resolved = root.join(relative);
+    ensure_existing_ancestor_within_root(root, &resolved)?;
+    Ok(resolved)
+}
+
+fn ensure_existing_ancestor_within_root(root: &Path, path: &Path) -> Result<(), String> {
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|error| format!("canonicalize workspace {}: {error}", root.display()))?;
+    let mut ancestor = path;
+    while !ancestor.exists() {
+        ancestor = ancestor.parent().ok_or_else(|| {
+            format!(
+                "workspace artifact has no existing ancestor: {}",
+                path.display()
+            )
+        })?;
+    }
+    let canonical_ancestor = ancestor.canonicalize().map_err(|error| {
+        format!(
+            "canonicalize artifact ancestor {}: {error}",
+            ancestor.display()
+        )
+    })?;
+    if canonical_ancestor.starts_with(&canonical_root) {
+        Ok(())
+    } else {
+        Err(format!(
+            "workspace artifact escapes through a symlink: {}",
+            path.display()
+        ))
+    }
+}
+
+fn validate_artifact(root: &Path, artifact: &WorkspaceArtifact) -> Result<PathBuf, String> {
+    let path = resolve_workspace_path(root, artifact.path)?;
+    let metadata = path
+        .metadata()
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    if !metadata.is_file() {
+        return Err(format!("{} is not a file", path.display()));
+    }
+    if artifact.kind == ArtifactKind::Executable {
+        if metadata.len() == 0 {
+            return Err(format!("{} is empty", path.display()));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o111 == 0 {
+                return Err(format!("{} is not executable", path.display()));
+            }
+        }
+    }
+    Ok(path)
+}
+
+fn clear_produced_artifacts(root: &Path, artifacts: &[WorkspaceArtifact]) -> Result<(), String> {
+    for artifact in artifacts {
+        let path = resolve_workspace_path(root, artifact.path)?;
+        match std::fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_file() || metadata.file_type().is_symlink() => {
+                std::fs::remove_file(&path).map_err(|error| {
+                    format!("remove stale artifact {}: {error}", path.display())
+                })?;
+            }
+            Ok(_) => {
+                return Err(format!(
+                    "declared artifact path is not a file: {}",
+                    path.display()
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(format!("inspect artifact {}: {error}", path.display()));
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn isolate_process_group(command: &mut Command) {

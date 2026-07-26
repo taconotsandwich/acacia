@@ -349,13 +349,241 @@ fn all_leaves_no_step_reusable_for_the_prewarm() {
     let fingerprints = vec![Some("fp".to_string())];
 
     assert_eq!(
-        reusable_step_names(&steps, &fingerprints, Some(&cache), true)
+        reusable_step_names(temp.path(), &steps, &fingerprints, Some(&cache), true)
             .into_iter()
             .collect::<Vec<_>>(),
         vec!["warm step"]
     );
     assert!(
-        reusable_step_names(&steps, &fingerprints, Some(&cache), false).is_empty(),
+        reusable_step_names(temp.path(), &steps, &fingerprints, Some(&cache), false).is_empty(),
         "--all must prewarm every step"
+    );
+}
+
+#[test]
+fn cached_artifact_producer_reexecutes_when_its_output_is_missing() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut cache = StepCache::load(temp.path());
+    let step = Step::command(
+        "fixture worker",
+        "sh",
+        vec![
+            "-c",
+            "mkdir -p target; printf worker > target/fixture-worker",
+        ],
+    )
+    .producing_workspace_artifact("target/fixture-worker");
+
+    let first = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 0,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+    assert_eq!(first.outcome, StepOutcome::Passed);
+    std::fs::remove_file(temp.path().join("target/fixture-worker")).unwrap();
+
+    let second = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 1,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+
+    assert_eq!(
+        second.outcome,
+        StepOutcome::Passed,
+        "a missing producer artifact must force fresh execution"
+    );
+}
+
+#[test]
+fn cached_artifact_producer_is_reused_while_its_output_exists() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut cache = StepCache::load(temp.path());
+    let step = Step::command(
+        "fixture worker",
+        "sh",
+        vec![
+            "-c",
+            "mkdir -p target; printf worker > target/fixture-worker",
+        ],
+    )
+    .producing_workspace_artifact("target/fixture-worker");
+
+    let first = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 0,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+    assert_eq!(first.outcome, StepOutcome::Passed);
+
+    let second = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 1,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+
+    assert_eq!(second.outcome, StepOutcome::Cached);
+}
+
+#[test]
+fn changed_producer_artifact_digest_forces_fresh_execution() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut cache = StepCache::load(temp.path());
+    let step = Step::command(
+        "fixture worker",
+        "sh",
+        vec![
+            "-c",
+            "mkdir -p target; printf worker > target/fixture-worker",
+        ],
+    )
+    .producing_workspace_artifact("target/fixture-worker");
+
+    let first = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 0,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+    assert_eq!(first.outcome, StepOutcome::Passed);
+    std::fs::write(temp.path().join("target/fixture-worker"), b"tampered").unwrap();
+
+    let second = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 1,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+
+    assert_eq!(
+        second.outcome,
+        StepOutcome::Passed,
+        "a changed artifact digest must force fresh execution"
+    );
+}
+
+#[test]
+fn artifact_consumer_cache_tracks_required_artifact_digest() {
+    let temp = tempfile::tempdir().unwrap();
+    let artifact = temp.path().join("target/fixture-worker");
+    std::fs::create_dir_all(artifact.parent().unwrap()).unwrap();
+    std::fs::write(&artifact, b"worker-a").unwrap();
+    let mut cache = StepCache::load(temp.path());
+    let step = Step::command("worker consumer", "true", vec![])
+        .requiring_workspace_artifact("target/fixture-worker");
+
+    let first = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 0,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+    assert_eq!(first.outcome, StepOutcome::Passed);
+
+    let unchanged = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 1,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+    assert_eq!(unchanged.outcome, StepOutcome::Cached);
+
+    std::fs::write(&artifact, b"worker-b").unwrap();
+    let changed = run_or_reuse_step(
+        &step,
+        temp.path(),
+        &StepRunConfig {
+            index: 2,
+            timeout: Duration::from_secs(5),
+            log_dir: Some(temp.path()),
+        },
+        Some(StepCacheEntry {
+            cache: &mut cache,
+            fingerprint: "fp",
+            reuse: true,
+        }),
+    )
+    .unwrap();
+
+    assert_eq!(
+        changed.outcome,
+        StepOutcome::Passed,
+        "a changed required artifact must invalidate the consumer pass"
     );
 }
