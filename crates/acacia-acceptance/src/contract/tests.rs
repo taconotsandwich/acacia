@@ -15,8 +15,7 @@ const VALID_TAGS: &str = "@scenario:runtime-smoke-001 \
     @independence:independently-derived \
     @environment:headless \
     @deterministic";
-const VALID_STEPS: &str =
-    "    Given a setup step\n    When an action\n    Then observed";
+const VALID_STEPS: &str = "    Given a setup step\n    When an action\n    Then observed";
 
 #[derive(Debug, Default, World)]
 struct RegistryWorld;

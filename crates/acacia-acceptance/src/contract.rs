@@ -24,11 +24,11 @@ use execution::{
     validate_allow_skipped, validate_execution_environment, validate_execution_oracle,
     validate_retry_tags,
 };
-use steps::validate_scenario_step_phases;
 pub(crate) use metadata::{
     criticality_tag, independence_tag, parse_criticality, parse_independence,
 };
 pub use metadata::{AcceptanceEnvironment, ScenarioMetadata};
+use steps::validate_scenario_step_phases;
 
 const SCENARIO_TAG: &str = "scenario:";
 const REQUIREMENT_TAG: &str = "requirement:";
