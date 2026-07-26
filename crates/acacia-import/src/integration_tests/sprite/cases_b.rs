@@ -193,7 +193,7 @@ duration = 0.25
             ]),
         );
     });
-    let mut pipeline = ImportPipeline::with_importer_registry(&project, registry);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project, registry, None);
     pipeline
         .configure_importer_settings(&sheet, settings)
         .expect("configure sprite settings");
@@ -325,6 +325,7 @@ value = 1.0
             .parent()
             .expect("asset directory has project root"),
         registry,
+        None,
     );
     pipeline.import_all().expect("pipeline import");
 

@@ -67,6 +67,7 @@ fn pipeline_with_packages(
     ImportPipeline::with_importer_registry(
         project_root,
         fixture_worker_registry(target, fixture_packages),
+        None,
     )
 }
 
@@ -87,6 +88,7 @@ fn pipeline_with_packages_and_config(
     ImportPipeline::with_importer_registry(
         project_root,
         fixture_worker_registry_with_config(target, fixture_packages, config),
+        None,
     )
 }
 

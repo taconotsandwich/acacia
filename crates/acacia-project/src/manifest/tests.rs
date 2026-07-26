@@ -568,5 +568,6 @@ fn rendering_2d_angle_set_to_45_matches_legacy_proportional() {
     );
 }
 
+mod action_cache;
 mod build;
 mod graphics;

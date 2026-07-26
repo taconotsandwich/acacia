@@ -91,7 +91,7 @@ path = "ui/buttons/*.png"
     .expect("descriptor");
 
     let registry = image_registry(ImportTarget::default());
-    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry, None);
     pipeline.import_all().expect("first run");
     let stale = pipeline.stale_assets().expect("stale check");
     assert!(
@@ -113,7 +113,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     write_solid_png(&source, 4, 4, [255, 255, 255, 255]);
     let registry = image_registry(ImportTarget::default());
     let settings = sprite_settings(&registry, "single", |_| {});
-    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry, None);
     pipeline
         .configure_importer_settings(&source, settings)
         .expect("configure sprite settings");
@@ -145,7 +145,7 @@ fn editing_registry_settings_triggers_reimport() {
             Value::Array(vec![Value::Integer(2), Value::Integer(2)]),
         );
     });
-    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry, None);
     pipeline
         .configure_importer_settings(&source, single_settings)
         .expect("configure single sprite settings");
@@ -207,7 +207,7 @@ fn import_pipeline_from_registry_runs_full_set() {
         ImportTarget::default(),
         &["acacia-render"],
     );
-    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
+    let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry, None);
     pipeline.import_all().expect("pipeline runs");
 
     fs::remove_dir_all(&project_root).ok();

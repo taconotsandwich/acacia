@@ -6,9 +6,9 @@ use std::sync::mpsc;
 use acacia_core::DependencyGraph;
 use acacia_import_protocol::ImportFailure;
 
-use super::execution::ExecutedImport;
 use super::operations::PlannedImportReadiness;
 use super::planning::ImportBatchPlan;
+use super::resolution::ResolvedImport;
 use super::{
     ImportBatchAction, ImportBatchActionCompletion, ImportBatchProgress,
     ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,
@@ -17,7 +17,7 @@ use super::{
 struct ExecutionCompletion {
     node: usize,
     action: ImportBatchAction,
-    result: Result<ExecutedImport, ImportFailure>,
+    result: Result<ResolvedImport, ImportFailure>,
 }
 
 impl ImportPipeline {
@@ -128,7 +128,7 @@ impl ImportPipeline {
             }
             if failures.is_empty() && !cancelled {
                 match completion.result {
-                    Ok(executed) => match self.publish_executed_import(executed) {
+                    Ok(resolved) => match self.publish_resolved_import(resolved) {
                         Ok(outcome) => {
                             mark_completed(
                                 completion.node,

@@ -7,6 +7,7 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
+use crate::action_cache::ActionCacheTransport;
 use crate::registry::ImporterRegistry;
 
 #[path = "pipeline/action.rs"]
@@ -27,8 +28,12 @@ mod paths;
 mod planning;
 #[path = "pipeline/progress.rs"]
 mod progress;
+#[path = "pipeline/publication.rs"]
+mod publication;
 #[path = "pipeline/published_graph.rs"]
 mod published_graph;
+#[path = "pipeline/resolution.rs"]
+mod resolution;
 #[path = "pipeline/scheduler.rs"]
 mod scheduler;
 #[path = "pipeline/selection.rs"]
@@ -52,6 +57,7 @@ pub(crate) struct ImportPipeline {
     project_root: PathBuf,
     asset_dir: PathBuf,
     target: ImportTarget,
+    action_cache: Option<Arc<dyn ActionCacheTransport>>,
     write: Option<ProjectImportWrite>,
     snapshot: Option<ProjectImportStore>,
 }
@@ -105,6 +111,7 @@ impl ImportPipeline {
     pub(crate) fn with_importer_registry(
         project_root: impl Into<PathBuf>,
         importer_registry: ImporterRegistry,
+        action_cache: Option<Arc<dyn ActionCacheTransport>>,
     ) -> Self {
         let project_root = project_root.into();
         let target = importer_registry.target().clone();
@@ -115,6 +122,7 @@ impl ImportPipeline {
             asset_dir: project_root.join("assets"),
             project_root,
             target,
+            action_cache,
             write: None,
             snapshot: None,
         }

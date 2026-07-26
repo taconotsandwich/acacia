@@ -278,7 +278,7 @@ fn pipeline_canonicalizes_a_relative_project_root_before_import() {
         .expect("relative project path");
 
     let registry = fixture_worker_registry(acacia_asset::ImportTarget::default(), ["acacia-core"]);
-    let mut pipeline = ImportPipeline::with_importer_registry(relative_root, registry);
+    let mut pipeline = ImportPipeline::with_importer_registry(relative_root, registry, None);
     assert!(
         pipeline
             .import_file(&source)
@@ -319,7 +319,7 @@ fn pipeline_rejects_a_symlinked_project_asset_root() {
         .expect("create symlinked asset root");
 
     let registry = fixture_worker_registry(acacia_asset::ImportTarget::default(), ["acacia-core"]);
-    let mut pipeline = ImportPipeline::with_importer_registry(project.path(), registry);
+    let mut pipeline = ImportPipeline::with_importer_registry(project.path(), registry, None);
     let error = pipeline
         .import_all()
         .expect_err("project asset root symlink must be rejected");

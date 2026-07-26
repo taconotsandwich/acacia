@@ -9,6 +9,7 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
+use crate::action_cache::ActionCacheTransport;
 use crate::pipeline::failure::project_failure;
 use crate::pipeline::{
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
@@ -26,6 +27,8 @@ use acacia_import_protocol::WorkerInitialization;
 
 mod progress;
 use progress::ProjectImportBatch;
+mod action_cache;
+use action_cache::resolve_project_action_cache;
 mod transaction;
 pub use transaction::ProjectImportTransaction;
 
@@ -134,9 +137,11 @@ impl ProjectImportService {
         factory: ImporterRegistryFactory,
     ) -> Result<Self, ImportFailure> {
         let project_root = canonical_project_root(project_root, &target)?;
+        let action_cache = factory.action_cache(&project_root, &target)?;
         let registry = factory.create(&project_root, role, &target)?;
         let catalog = registry.catalog().clone();
-        let pipeline = ImportPipeline::with_importer_registry(&project_root, registry);
+        let pipeline =
+            ImportPipeline::with_importer_registry(&project_root, registry, action_cache);
         Ok(Self {
             inner: Arc::new(ProjectImportServiceInner {
                 asset_dir: project_root.join("assets"),
@@ -350,6 +355,17 @@ impl ProjectImportService {
             ImportFailureKind::ImporterUnavailable,
             "project importer catalog is reloading",
         ));
+        let action_cache = match self
+            .inner
+            .factory
+            .action_cache(&self.inner.project_root, &self.inner.target)
+        {
+            Ok(action_cache) => action_cache,
+            Err(error) => {
+                self.make_unavailable(error.clone());
+                return Err(error);
+            }
+        };
         let registry = match self.inner.factory.create(
             &self.inner.project_root,
             self.inner.role,
@@ -377,7 +393,11 @@ impl ProjectImportService {
         }
         drop(store);
         let catalog = registry.catalog().clone();
-        let pipeline = ImportPipeline::with_importer_registry(&self.inner.project_root, registry);
+        let pipeline = ImportPipeline::with_importer_registry(
+            &self.inner.project_root,
+            registry,
+            action_cache,
+        );
         let mut coordinator = self.recover_pipeline_for_reload();
         let mut state = self.recover_catalog_for_reload();
         *coordinator = Some(pipeline);
@@ -535,6 +555,20 @@ impl ProjectGenerationActivation<'_> {
 }
 
 impl ImporterRegistryFactory {
+    fn action_cache(
+        &self,
+        project_root: &Path,
+        target: &ImportTarget,
+    ) -> Result<Option<Arc<dyn ActionCacheTransport>>, ImportFailure> {
+        match self {
+            Self::Project => resolve_project_action_cache(project_root, target),
+            #[cfg(feature = "import-worker-fixtures")]
+            Self::ProjectWithWorker(_) => resolve_project_action_cache(project_root, target),
+            #[cfg(feature = "import-worker-fixtures")]
+            Self::Fixture { .. } => Ok(None),
+        }
+    }
+
     fn create(
         &self,
         project_root: &Path,

@@ -2,6 +2,7 @@
 mod acaciadata_graph;
 #[cfg(any(test, feature = "import-worker"))]
 mod acaciadata_importer;
+pub(crate) mod action_cache;
 #[cfg(all(
     any(
         feature = "acacia-import-gltf",

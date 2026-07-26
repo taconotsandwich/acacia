@@ -903,10 +903,12 @@ dependencies = [
  "quick-xml",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "tracing",
+ "ureq",
  "uuid",
  "zstd",
 ]

@@ -4,9 +4,11 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{AssetRegistryError, ImportRecord};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::execution::{artifact_change, ImportExecution, PendingImportExecution};
+use super::execution::ImportExecution;
 use super::failure::{action_failure, inputs_changed_failure, project_failure, source_failure};
 use super::planning::PlannedImport;
+use super::publication::artifact_change;
+use super::resolution::PendingImportExecution;
 use super::{
     ArtifactChangeKind, ImportBatchCancellation, ImportBatchProgress, ImportBatchProgressReporter,
     ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,
@@ -325,8 +327,8 @@ impl ImportPipeline {
             .manifest
             .get(evaluation.action().primary().source_key())
             .cloned();
-        let skip_candidate = !options.force && evaluation.is_current();
-        if skip_candidate {
+        let mut local_current = false;
+        if !options.force && evaluation.is_current() {
             let revalidated_analysis = self
                 .importer_registry
                 .analyze_action(&importer_id, &analyze_request)?;
@@ -359,26 +361,32 @@ impl ImportPipeline {
                 |record| self.recorded_outputs_are_valid(record),
             )?;
             if revalidated.is_current() && revalidated.action() == &action {
-                let record = previous_record.expect("skip requires an existing import record");
-                let write = self
-                    .write
-                    .as_ref()
-                    .expect("import state is loaded before artifact resolution");
-                let artifacts = record
-                    .outputs
-                    .iter()
-                    .map(|output| artifact_change(ArtifactChangeKind::Unchanged, output, write))
-                    .collect::<Vec<_>>();
-                return Ok(PlannedImportReadiness::Complete(ImportOutcome {
-                    asset_id,
-                    importer_id,
-                    source_path: relative_path,
-                    executed: false,
-                    artifacts,
-                }));
+                if self.action_cache.is_none() {
+                    let record = previous_record
+                        .as_ref()
+                        .expect("skip requires an existing import record");
+                    let write = self
+                        .write
+                        .as_ref()
+                        .expect("import state is loaded before artifact resolution");
+                    let artifacts = record
+                        .outputs
+                        .iter()
+                        .map(|output| artifact_change(ArtifactChangeKind::Unchanged, output, write))
+                        .collect::<Vec<_>>();
+                    return Ok(PlannedImportReadiness::Complete(ImportOutcome {
+                        asset_id,
+                        importer_id,
+                        source_path: relative_path,
+                        executed: false,
+                        artifacts,
+                    }));
+                }
+                local_current = true;
+            } else {
+                analysis = revalidated_analysis;
+                action = revalidated.into_action();
             }
-            analysis = revalidated_analysis;
-            action = revalidated.into_action();
         }
 
         let pending = self.prepare_import_execution(
@@ -391,7 +399,9 @@ impl ImportPipeline {
                 analysis,
                 action,
                 previous_record,
+                local_current,
             },
+            options.force,
         )?;
         Ok(PlannedImportReadiness::Execute(pending))
     }
