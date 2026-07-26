@@ -331,6 +331,14 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         ))
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "fast.dotnet-tool-restore",
+            "pinned dotnet tool restore",
+            "dotnet",
+            vec!["tool", "restore"],
+        )
+        .no_cache()
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "fast.dotnet-weaver-tests",
             "C# Weaver tests",
             "dotnet",
@@ -343,6 +351,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .with_evidence(EvidencePolicy::custom_harness(
             "Passed!", "Passed:", 1,
         ))
+        .with_env("ACACIA_REQUIRE_ILVERIFY", "1")
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "fast.bindgen-consistency",

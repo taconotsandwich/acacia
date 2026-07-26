@@ -18,7 +18,7 @@ public sealed partial class WeaverTests
     [Fact]
     public void SchemaV1_real_compiler_aggregate_root_is_ilverify_clean()
     {
-        string? ilverify = FindIlVerify();
+        IlVerifyInvocation? ilverify = FindIlVerify();
         if (ilverify is null)
         {
             return;
@@ -204,7 +204,7 @@ public sealed partial class WeaverTests
     [Fact]
     public void SchemaV1_struct_private_ctor_and_inherited_aggregate_roots_are_ilverify_clean()
     {
-        string? ilverify = FindIlVerify();
+        IlVerifyInvocation? ilverify = FindIlVerify();
         if (ilverify is null)
         {
             return;

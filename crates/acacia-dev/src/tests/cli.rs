@@ -304,7 +304,20 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .iter()
         .any(|step| step.name == "C# Engine package surface verification"));
     assert!(steps.iter().any(|step| step.name == "C# Editor tests"));
-    assert!(steps.iter().any(|step| step.name == "C# Weaver tests"));
+    let tool_restore = steps
+        .iter()
+        .position(|step| step.name == "pinned dotnet tool restore")
+        .expect("fast verification must restore pinned dotnet tools");
+    let managed_weaver = steps
+        .iter()
+        .position(|step| step.name == "C# Weaver tests")
+        .expect("fast verification must exercise managed weaver tests");
+    assert!(tool_restore < managed_weaver);
+    assert!(steps[tool_restore].no_cache);
+    assert_eq!(steps[tool_restore].args, vec!["tool", "restore"]);
+    assert!(steps[managed_weaver]
+        .env
+        .contains(&("ACACIA_REQUIRE_ILVERIFY", "1")));
     assert!(steps
         .iter()
         .any(|step| step.name == "generated FFI binding consistency"));

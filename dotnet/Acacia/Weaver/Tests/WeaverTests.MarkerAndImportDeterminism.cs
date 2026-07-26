@@ -1,9 +1,7 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Acacia.Weaver;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
@@ -14,60 +12,6 @@ namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
-    private static string? FindIlVerify()
-    {
-        var candidates = new List<string>();
-        var home = Environment.GetEnvironmentVariable("HOME");
-        if (!string.IsNullOrEmpty(home))
-        {
-            candidates.Add(Path.Combine(home, ".dotnet", "tools", "ilverify"));
-        }
-
-        var pathVar = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-        foreach (var dir in pathVar.Split(Path.PathSeparator))
-        {
-            if (!string.IsNullOrEmpty(dir))
-            {
-                candidates.Add(Path.Combine(dir, "ilverify"));
-            }
-        }
-
-        return candidates.FirstOrDefault(File.Exists);
-    }
-
-    private static ISet<string> RunIlVerify(string ilverify, string assembly)
-    {
-        var runtimeDir = RuntimeEnvironment.GetRuntimeDirectory();
-        var assemblyDir = Path.GetDirectoryName(assembly)!;
-        var startInfo = new ProcessStartInfo(ilverify)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        startInfo.ArgumentList.Add(assembly);
-        startInfo.ArgumentList.Add("-r");
-        startInfo.ArgumentList.Add(Path.Combine(runtimeDir, "*.dll"));
-        startInfo.ArgumentList.Add("-r");
-        startInfo.ArgumentList.Add(Path.Combine(assemblyDir, "*.dll"));
-
-        using var process = Process.Start(startInfo)!;
-        var stdout = process.StandardOutput.ReadToEnd();
-        var stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-
-        // Collect the distinct error kinds (the [Kind] token after "Error"),
-        // ignoring the assembly path so a temp-name difference is not a diff.
-        var kinds = new HashSet<string>();
-        foreach (Match match in Regex.Matches(stdout + "\n" + stderr, @"Error \[([^\]]+)\]"))
-        {
-            kinds.Add(match.Groups[1].Value);
-        }
-
-        return kinds;
-    }
-
     // ------------------------------------------------------------------
     // Self-defined marker (engine weaving itself)
     // ------------------------------------------------------------------
