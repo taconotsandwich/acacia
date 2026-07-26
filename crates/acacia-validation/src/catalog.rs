@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, fmt};
 
 use crate::{
     CatalogCompleteness, OracleIndependence, Requirement, RequirementCriticality, RequirementId,
-    SourceAuthority,
+    SourceAuthority, SourceUse,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,9 +25,10 @@ impl ValidationCatalog {
         validate_completeness(&self.completeness, &self.requirements, &mut issues);
 
         let mut id_counts = BTreeMap::<&RequirementId, usize>::new();
+        let complete = self.completeness.is_complete();
         for requirement in &self.requirements {
             *id_counts.entry(&requirement.id).or_default() += 1;
-            validate_requirement(requirement, &mut issues);
+            validate_requirement(requirement, complete, &mut issues);
         }
         for (id, count) in id_counts {
             if count > 1 {
@@ -83,6 +84,7 @@ pub enum CatalogIssue {
         field: &'static str,
     },
     UntrustedCompleteInventory,
+    CompleteInventoryIsNotNormative,
     DuplicateInventoryRequirementId {
         id: RequirementId,
     },
@@ -105,6 +107,13 @@ pub enum CatalogIssue {
         id: RequirementId,
         source_index: usize,
         field: &'static str,
+    },
+    UntrustedNormativeRequirementSource {
+        id: RequirementId,
+        source_index: usize,
+    },
+    CompleteRequirementLacksTrustedNormativeSource {
+        id: RequirementId,
     },
     MissingOracle {
         id: RequirementId,
@@ -163,6 +172,9 @@ fn validate_completeness(
             if inventory.provenance.authority == SourceAuthority::UntrustedCandidate {
                 issues.push(CatalogIssue::UntrustedCompleteInventory);
             }
+            if inventory.provenance.source_use != SourceUse::Normative {
+                issues.push(CatalogIssue::CompleteInventoryIsNotNormative);
+            }
             if inventory.expected_requirement_ids.is_empty() {
                 issues.push(CatalogIssue::EmptyCompleteInventory);
             }
@@ -200,7 +212,11 @@ fn validate_completeness(
     }
 }
 
-fn validate_requirement(requirement: &Requirement, issues: &mut Vec<CatalogIssue>) {
+fn validate_requirement(
+    requirement: &Requirement,
+    complete_catalog: bool,
+    issues: &mut Vec<CatalogIssue>,
+) {
     if requirement.statement.trim().is_empty() {
         issues.push(CatalogIssue::MissingRequirementStatement {
             id: requirement.id.clone(),
@@ -227,6 +243,26 @@ fn validate_requirement(requirement: &Requirement, issues: &mut Vec<CatalogIssue
                 });
             }
         }
+        if complete_catalog
+            && source.source_use == SourceUse::Normative
+            && !source.authority.is_trusted()
+        {
+            issues.push(CatalogIssue::UntrustedNormativeRequirementSource {
+                id: requirement.id.clone(),
+                source_index,
+            });
+        }
+    }
+    if complete_catalog
+        && !requirement.sources.iter().any(|source| {
+            source.source_use == SourceUse::Normative && source.authority.is_trusted()
+        })
+    {
+        issues.push(
+            CatalogIssue::CompleteRequirementLacksTrustedNormativeSource {
+                id: requirement.id.clone(),
+            },
+        );
     }
 
     if requirement.oracles.is_empty() {

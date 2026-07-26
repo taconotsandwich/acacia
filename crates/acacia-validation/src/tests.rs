@@ -1,8 +1,9 @@
 use crate::{
-    representative_catalog, CatalogCompleteness, CatalogIssue, EvidenceMapping, NegativeControl,
-    NegativeControlEvidence, NegativeControlOutcome, Oracle, OracleClass, OracleIndependence,
-    Requirement, RequirementCriticality, RequirementId, RequirementIdError, RequirementInventory,
-    SourceAuthority, SourceProvenance, ValidationCatalog, ValidationOutcome,
+    representative_catalog, CatalogCompleteness, CatalogIssue, EvidenceArtifact, EvidenceBundle,
+    EvidenceDigest, EvidenceMapping, NegativeControl, NegativeControlOutcome, Oracle, OracleClass,
+    OracleIndependence, Requirement, RequirementCriticality, RequirementId, RequirementIdError,
+    RequirementInventory, RunIdentity, SourceAuthority, SourceProvenance, SourceUse,
+    TargetCardinality, ValidationCatalog, ValidationOutcome,
 };
 
 #[test]
@@ -123,17 +124,29 @@ fn contradictory_and_unknown_evidence_mappings_are_disputed() {
     let requirement = representative_requirement("test.mapping.known-requirement");
     let catalog = complete_catalog(requirement);
     catalog.validate().unwrap();
+    let run = evidence_run("contradictory");
 
     let contradictory = catalog
-        .assess(&[
-            passed_mapping("test.mapping.known-requirement", "independent-model"),
-            EvidenceMapping {
-                requirement_id: requirement_id("test.mapping.known-requirement"),
-                oracle_id: "independent-model".to_owned(),
-                outcome: ValidationOutcome::Failed,
-                negative_control: None,
-            },
-        ])
+        .assess(
+            &EvidenceBundle::new(
+                run.clone(),
+                vec![
+                    mapping(
+                        &run,
+                        "test.mapping.known-requirement",
+                        "independent-model",
+                        ValidationOutcome::Passed,
+                    ),
+                    mapping(
+                        &run,
+                        "test.mapping.known-requirement",
+                        "independent-model",
+                        ValidationOutcome::Failed,
+                    ),
+                ],
+            )
+            .unwrap(),
+        )
         .unwrap();
     assert_eq!(
         contradictory.requirements[0].outcome,
@@ -141,10 +154,18 @@ fn contradictory_and_unknown_evidence_mappings_are_disputed() {
     );
 
     let unknown_requirement = catalog
-        .assess(&[passed_mapping(
-            "test.mapping.unknown-requirement",
-            "independent-model",
-        )])
+        .assess(
+            &EvidenceBundle::new(
+                run.clone(),
+                vec![mapping(
+                    &run,
+                    "test.mapping.unknown-requirement",
+                    "independent-model",
+                    ValidationOutcome::Passed,
+                )],
+            )
+            .unwrap(),
+        )
         .unwrap();
     let unknown_assessment = unknown_requirement
         .requirements
@@ -154,10 +175,18 @@ fn contradictory_and_unknown_evidence_mappings_are_disputed() {
     assert_eq!(unknown_assessment.outcome, ValidationOutcome::Disputed);
 
     let unknown_oracle = catalog
-        .assess(&[passed_mapping(
-            "test.mapping.known-requirement",
-            "undeclared-oracle",
-        )])
+        .assess(
+            &EvidenceBundle::new(
+                run.clone(),
+                vec![mapping(
+                    &run,
+                    "test.mapping.known-requirement",
+                    "undeclared-oracle",
+                    ValidationOutcome::Passed,
+                )],
+            )
+            .unwrap(),
+        )
         .unwrap();
     assert_eq!(
         unknown_oracle.requirements[0].outcome,
@@ -185,33 +214,106 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
     });
     let catalog = complete_catalog(requirement);
     catalog.validate().unwrap();
+    let run = evidence_run("critical-qualification");
 
+    let coupled_mapping = mapping(
+        &run,
+        "test.mapping.critical-qualification",
+        "coupled-observation",
+        ValidationOutcome::Passed,
+    )
+    .with_negative_control(
+        "known-bad-input",
+        NegativeControlOutcome::Detected,
+        artifact("coupled-control"),
+        targets(),
+    )
+    .unwrap();
     let coupled_only = catalog
-        .assess(&[EvidenceMapping {
-            requirement_id: requirement_id("test.mapping.critical-qualification"),
-            oracle_id: "coupled-observation".to_owned(),
-            outcome: ValidationOutcome::Passed,
-            negative_control: Some(NegativeControlEvidence {
-                id: "known-bad-input".to_owned(),
-                outcome: NegativeControlOutcome::Detected,
-            }),
-        }])
+        .assess(&EvidenceBundle::new(run.clone(), vec![coupled_mapping]).unwrap())
         .unwrap();
     assert_eq!(
         coupled_only.requirements[0].outcome,
         ValidationOutcome::Disputed
     );
 
+    let independent_without_control = mapping(
+        &run,
+        "test.mapping.critical-qualification",
+        "independent-model",
+        ValidationOutcome::Passed,
+    );
+    let coupled_with_control = mapping(
+        &run,
+        "test.mapping.critical-qualification",
+        "coupled-observation",
+        ValidationOutcome::Passed,
+    )
+    .with_negative_control(
+        "known-bad-input",
+        NegativeControlOutcome::Detected,
+        artifact("separate-coupled-control"),
+        targets(),
+    )
+    .unwrap();
+    let split_oracle_attack = catalog
+        .assess(
+            &EvidenceBundle::new(
+                run.clone(),
+                vec![independent_without_control, coupled_with_control],
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    assert_eq!(
+        split_oracle_attack.requirements[0].outcome,
+        ValidationOutcome::Disputed
+    );
+
+    let assess_independent_control = |control_outcome| {
+        let mapping = mapping(
+            &run,
+            "test.mapping.critical-qualification",
+            "independent-model",
+            ValidationOutcome::Passed,
+        )
+        .with_negative_control(
+            "known-bad-input",
+            control_outcome,
+            artifact(control_outcome.as_str()),
+            targets(),
+        )
+        .unwrap();
+        catalog
+            .assess(&EvidenceBundle::new(run.clone(), vec![mapping]).unwrap())
+            .unwrap()
+            .requirements[0]
+            .outcome
+    };
+    assert_eq!(
+        assess_independent_control(NegativeControlOutcome::Detected),
+        ValidationOutcome::Passed
+    );
+    assert_eq!(
+        assess_independent_control(NegativeControlOutcome::NotRun),
+        ValidationOutcome::Disputed
+    );
+
+    let missed_mapping = mapping(
+        &run,
+        "test.mapping.critical-qualification",
+        "independent-model",
+        ValidationOutcome::Passed,
+    )
+    .with_negative_control(
+        "known-bad-input",
+        NegativeControlOutcome::Missed,
+        artifact("missed-control"),
+        targets(),
+    )
+    .unwrap();
     let missed_control = catalog
-        .assess(&[EvidenceMapping {
-            requirement_id: requirement_id("test.mapping.critical-qualification"),
-            oracle_id: "independent-model".to_owned(),
-            outcome: ValidationOutcome::Passed,
-            negative_control: Some(NegativeControlEvidence {
-                id: "known-bad-input".to_owned(),
-                outcome: NegativeControlOutcome::Missed,
-            }),
-        }])
+        .assess(&EvidenceBundle::new(run, vec![missed_mapping]).unwrap())
         .unwrap();
     assert_eq!(
         missed_control.requirements[0].outcome,
@@ -248,6 +350,7 @@ fn representative_seed_is_valid_but_cannot_claim_complete_scope() {
             .all(|source| source.authority == SourceAuthority::UntrustedCandidate)
     }));
 
+    let run = evidence_run("representative-seed");
     let evidence = catalog
         .requirements
         .iter()
@@ -257,19 +360,30 @@ fn representative_seed_is_valid_but_cannot_claim_complete_scope() {
                 .iter()
                 .find(|oracle| oracle.independence.is_independent())
                 .unwrap();
-            EvidenceMapping {
-                requirement_id: requirement.id.clone(),
-                oracle_id: independent_oracle.id.clone(),
-                outcome: ValidationOutcome::Passed,
-                negative_control: requirement.negative_control.as_ref().map(|control| {
-                    NegativeControlEvidence {
-                        id: control.id.clone(),
-                        outcome: NegativeControlOutcome::Detected,
-                    }
-                }),
+            let mapping = EvidenceMapping::new(
+                &run,
+                requirement.id.clone(),
+                independent_oracle.id.clone(),
+                ValidationOutcome::Passed,
+                artifact(requirement.id.as_str()),
+                targets(),
+            )
+            .unwrap();
+            if let Some(control) = &requirement.negative_control {
+                mapping
+                    .with_negative_control(
+                        control.id.clone(),
+                        NegativeControlOutcome::Detected,
+                        artifact(&control.id),
+                        targets(),
+                    )
+                    .unwrap()
+            } else {
+                mapping
             }
         })
         .collect::<Vec<_>>();
+    let evidence = EvidenceBundle::new(run, evidence).unwrap();
     let assessment = catalog.assess(&evidence).unwrap();
 
     assert!(assessment
@@ -327,10 +441,89 @@ fn complete_catalog_requires_an_exact_trusted_inventory_before_assessment() {
         CatalogIssue::CatalogRequirementMissingFromInventory { id }
             if id.as_str() == "test.catalog.inventory-member"
     )));
+    let empty_evidence = EvidenceBundle::new(evidence_run("invalid-catalog"), Vec::new()).unwrap();
     assert!(
-        catalog.assess(&[]).is_err(),
+        catalog.assess(&empty_evidence).is_err(),
         "invalid completeness metadata must not yield a qualifying assessment"
     );
+}
+
+#[test]
+fn complete_catalog_rejects_candidate_only_normative_claims() {
+    let mut requirement = representative_requirement("test.catalog.candidate-only");
+    requirement.sources[0].authority = SourceAuthority::UntrustedCandidate;
+    let catalog = complete_catalog(requirement);
+
+    let error = catalog.validate().unwrap_err();
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::UntrustedNormativeRequirementSource {
+            id,
+            source_index: 0,
+        } if id.as_str() == "test.catalog.candidate-only"
+    )));
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::CompleteRequirementLacksTrustedNormativeSource { id }
+            if id.as_str() == "test.catalog.candidate-only"
+    )));
+}
+
+#[test]
+fn complete_catalog_allows_candidate_context_beside_a_trusted_normative_source() {
+    let mut requirement = representative_requirement("test.catalog.trusted-with-context");
+    requirement.sources.push(SourceProvenance {
+        origin: "outdated candidate".to_owned(),
+        revision: "unreconciled".to_owned(),
+        document: "candidate.md".to_owned(),
+        locator: "context only".to_owned(),
+        authority: SourceAuthority::UntrustedCandidate,
+        source_use: SourceUse::Contextual,
+    });
+    let catalog = complete_catalog(requirement);
+    catalog.validate().unwrap();
+
+    let run = evidence_run("trusted-with-context");
+    let evidence = EvidenceBundle::new(
+        run.clone(),
+        vec![mapping(
+            &run,
+            "test.catalog.trusted-with-context",
+            "independent-model",
+            ValidationOutcome::Passed,
+        )],
+    )
+    .unwrap();
+    assert!(catalog.assess(&evidence).unwrap().qualifies_scope());
+}
+
+#[test]
+fn complete_catalog_requires_normative_not_merely_trusted_context() {
+    let mut requirement = representative_requirement("test.catalog.trusted-context-only");
+    requirement.sources[0].source_use = SourceUse::Contextual;
+    let catalog = complete_catalog(requirement);
+
+    let error = catalog.validate().unwrap_err();
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::CompleteRequirementLacksTrustedNormativeSource { id }
+            if id.as_str() == "test.catalog.trusted-context-only"
+    )));
+}
+
+#[test]
+fn complete_inventory_must_be_a_trusted_normative_source() {
+    let requirement = representative_requirement("test.catalog.contextual-inventory");
+    let mut catalog = complete_catalog(requirement);
+    let CatalogCompleteness::Complete { inventory } = &mut catalog.completeness else {
+        unreachable!("fixture constructs complete metadata");
+    };
+    inventory.provenance.source_use = SourceUse::Contextual;
+
+    let error = catalog.validate().unwrap_err();
+    assert!(error
+        .issues()
+        .contains(&CatalogIssue::CompleteInventoryIsNotNormative));
 }
 
 fn complete_catalog(requirement: Requirement) -> ValidationCatalog {
@@ -342,6 +535,10 @@ fn complete_catalog(requirement: Requirement) -> ValidationCatalog {
     }
 }
 
+pub(crate) fn complete_catalog_for_evidence_tests() -> ValidationCatalog {
+    complete_catalog(representative_requirement("test.evidence.digest-binding"))
+}
+
 fn complete_completeness(expected_requirement_ids: Vec<RequirementId>) -> CatalogCompleteness {
     CatalogCompleteness::Complete {
         inventory: RequirementInventory {
@@ -351,6 +548,7 @@ fn complete_completeness(expected_requirement_ids: Vec<RequirementId>) -> Catalo
                 document: "crates/acacia-validation/src/tests.rs".to_owned(),
                 locator: "complete_completeness".to_owned(),
                 authority: SourceAuthority::RepositoryContract,
+                source_use: SourceUse::Normative,
             },
             expected_requirement_ids,
         },
@@ -368,6 +566,7 @@ fn representative_requirement(id: &str) -> Requirement {
             document: "crates/acacia-validation/src/tests.rs".to_owned(),
             locator: id.to_owned(),
             authority: SourceAuthority::RepositoryContract,
+            source_use: SourceUse::Normative,
         }],
         oracles: vec![Oracle {
             id: "independent-model".to_owned(),
@@ -379,13 +578,44 @@ fn representative_requirement(id: &str) -> Requirement {
     }
 }
 
-fn passed_mapping(requirement: &str, oracle_id: &str) -> EvidenceMapping {
-    EvidenceMapping {
-        requirement_id: requirement_id(requirement),
-        oracle_id: oracle_id.to_owned(),
-        outcome: ValidationOutcome::Passed,
-        negative_control: None,
-    }
+fn evidence_run(invocation: &str) -> RunIdentity {
+    RunIdentity::new(
+        invocation,
+        EvidenceDigest::from_bytes(b"test source tree"),
+        "acacia-validation-tests",
+        "unit-test",
+    )
+    .unwrap()
+}
+
+fn artifact(label: &str) -> EvidenceArtifact {
+    EvidenceArtifact::new(
+        format!("memory://{label}"),
+        "application/vnd.acacia.test-evidence",
+        label.as_bytes().to_vec(),
+    )
+    .unwrap()
+}
+
+fn targets() -> TargetCardinality {
+    TargetCardinality::new("test-case", 1, vec!["fixture-001".to_owned()]).unwrap()
+}
+
+fn mapping(
+    run: &RunIdentity,
+    requirement: &str,
+    oracle_id: &str,
+    outcome: ValidationOutcome,
+) -> EvidenceMapping {
+    EvidenceMapping::new(
+        run,
+        requirement_id(requirement),
+        oracle_id,
+        outcome,
+        artifact(&format!("{requirement}-{oracle_id}-{}", outcome.as_str())),
+        targets(),
+    )
+    .unwrap()
 }
 
 fn requirement_id(value: &str) -> RequirementId {

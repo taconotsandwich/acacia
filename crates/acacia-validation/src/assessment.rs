@@ -1,30 +1,13 @@
-use std::collections::{BTreeMap, BTreeSet};
-
-use crate::{
-    CatalogCompleteness, CatalogValidationError, Requirement, RequirementCriticality,
-    RequirementId, ValidationCatalog, ValidationOutcome,
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NegativeControlOutcome {
-    Detected,
-    Missed,
-    NotRun,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NegativeControlEvidence {
-    pub id: String,
-    pub outcome: NegativeControlOutcome,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceMapping {
-    pub requirement_id: RequirementId,
-    pub oracle_id: String,
-    pub outcome: ValidationOutcome,
-    pub negative_control: Option<NegativeControlEvidence>,
-}
+use crate::{
+    CatalogCompleteness, CatalogValidationError, EvidenceBundle, EvidenceDigest, EvidenceMapping,
+    EvidenceValidationError, NegativeControlOutcome, Requirement, RequirementCriticality,
+    RequirementId, ValidationCatalog, ValidationOutcome,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RequirementAssessment {
@@ -35,6 +18,7 @@ pub struct RequirementAssessment {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogAssessment {
+    pub run_id: EvidenceDigest,
     pub completeness: CatalogCompleteness,
     pub requirements: Vec<RequirementAssessment>,
 }
@@ -87,16 +71,50 @@ impl CatalogAssessment {
     }
 }
 
+#[derive(Debug)]
+pub enum AssessmentError {
+    Catalog(CatalogValidationError),
+    Evidence(EvidenceValidationError),
+}
+
+impl fmt::Display for AssessmentError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Catalog(error) => error.fmt(formatter),
+            Self::Evidence(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for AssessmentError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Catalog(error) => Some(error),
+            Self::Evidence(error) => Some(error),
+        }
+    }
+}
+
+impl From<CatalogValidationError> for AssessmentError {
+    fn from(error: CatalogValidationError) -> Self {
+        Self::Catalog(error)
+    }
+}
+
+impl From<EvidenceValidationError> for AssessmentError {
+    fn from(error: EvidenceValidationError) -> Self {
+        Self::Evidence(error)
+    }
+}
+
 impl ValidationCatalog {
-    pub fn assess(
-        &self,
-        evidence: &[EvidenceMapping],
-    ) -> Result<CatalogAssessment, CatalogValidationError> {
+    pub fn assess(&self, evidence: &EvidenceBundle) -> Result<CatalogAssessment, AssessmentError> {
         self.validate()?;
+        evidence.validate()?;
         let mut mappings = BTreeMap::<&RequirementId, Vec<&EvidenceMapping>>::new();
-        for mapping in evidence {
+        for mapping in evidence.mappings() {
             mappings
-                .entry(&mapping.requirement_id)
+                .entry(mapping.requirement_id())
                 .or_default()
                 .push(mapping);
         }
@@ -122,6 +140,7 @@ impl ValidationCatalog {
         }
 
         Ok(CatalogAssessment {
+            run_id: evidence.run().id().clone(),
             completeness: self.completeness.clone(),
             requirements: assessments,
         })
@@ -147,7 +166,7 @@ fn assess_requirement(
         .collect::<BTreeMap<_, _>>();
     if evidence
         .iter()
-        .any(|mapping| !oracle_by_id.contains_key(mapping.oracle_id.as_str()))
+        .any(|mapping| !oracle_by_id.contains_key(mapping.oracle_id()))
     {
         return assessment(
             requirement,
@@ -158,7 +177,7 @@ fn assess_requirement(
 
     let outcomes = evidence
         .iter()
-        .map(|mapping| mapping.outcome)
+        .map(|mapping| mapping.outcome())
         .collect::<BTreeSet<_>>();
     if outcomes.len() != 1 {
         return assessment(
@@ -178,10 +197,78 @@ fn assess_requirement(
         );
     }
 
-    if requirement.criticality == RequirementCriticality::Critical
+    if requirement.negative_control.is_none()
+        && evidence
+            .iter()
+            .any(|mapping| mapping.negative_control().is_some())
+    {
+        return assessment(
+            requirement,
+            ValidationOutcome::Disputed,
+            "evidence supplies a negative control not declared by the requirement",
+        );
+    }
+
+    if let Some(control) = &requirement.negative_control {
+        let control_evidence = evidence
+            .iter()
+            .filter_map(|mapping| {
+                mapping
+                    .negative_control()
+                    .map(|control_evidence| (*mapping, control_evidence))
+            })
+            .collect::<Vec<_>>();
+        if control_evidence
+            .iter()
+            .any(|(_, mapped)| mapped.id() != control.id)
+        {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                "negative-control evidence references an undeclared control",
+            );
+        }
+        if control_evidence
+            .iter()
+            .any(|(_, mapped)| mapped.outcome() == NegativeControlOutcome::Missed)
+        {
+            return assessment(
+                requirement,
+                ValidationOutcome::Failed,
+                "the declared negative control was not detected",
+            );
+        }
+
+        let detected = |mapping: &&EvidenceMapping| {
+            mapping.negative_control().is_some_and(|mapped| {
+                mapped.id() == control.id && mapped.outcome() == NegativeControlOutcome::Detected
+            })
+        };
+        if requirement.criticality == RequirementCriticality::Critical {
+            let independently_detected = evidence.iter().any(|mapping| {
+                oracle_by_id
+                    .get(mapping.oracle_id())
+                    .is_some_and(|oracle| oracle.independence.is_independent())
+                    && detected(mapping)
+            });
+            if !independently_detected {
+                return assessment(
+                    requirement,
+                    ValidationOutcome::Disputed,
+                    "no single independent oracle mapping both passes and detects the declared negative control",
+                );
+            }
+        } else if !evidence.iter().any(detected) {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                "passing evidence does not demonstrate the declared negative control",
+            );
+        }
+    } else if requirement.criticality == RequirementCriticality::Critical
         && !evidence.iter().any(|mapping| {
             oracle_by_id
-                .get(mapping.oracle_id.as_str())
+                .get(mapping.oracle_id())
                 .is_some_and(|oracle| oracle.independence.is_independent())
         })
     {
@@ -192,47 +279,10 @@ fn assess_requirement(
         );
     }
 
-    if let Some(control) = &requirement.negative_control {
-        let control_evidence = evidence
-            .iter()
-            .filter_map(|mapping| mapping.negative_control.as_ref())
-            .collect::<Vec<_>>();
-        if control_evidence
-            .iter()
-            .any(|mapped| mapped.id != control.id)
-        {
-            return assessment(
-                requirement,
-                ValidationOutcome::Disputed,
-                "negative-control evidence references an undeclared control",
-            );
-        }
-        if control_evidence
-            .iter()
-            .any(|mapped| mapped.outcome == NegativeControlOutcome::Missed)
-        {
-            return assessment(
-                requirement,
-                ValidationOutcome::Failed,
-                "the declared negative control was not detected",
-            );
-        }
-        if !control_evidence
-            .iter()
-            .any(|mapped| mapped.outcome == NegativeControlOutcome::Detected)
-        {
-            return assessment(
-                requirement,
-                ValidationOutcome::Disputed,
-                "passing evidence does not demonstrate the declared negative control",
-            );
-        }
-    }
-
     assessment(
         requirement,
         ValidationOutcome::Passed,
-        "mapped evidence satisfies the declared oracle policy",
+        "digest-validated evidence satisfies the declared oracle policy",
     )
 }
 

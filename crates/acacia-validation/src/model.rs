@@ -100,6 +100,18 @@ pub enum SourceAuthority {
     UntrustedCandidate,
 }
 
+impl SourceAuthority {
+    pub fn is_trusted(self) -> bool {
+        matches!(self, Self::RepositoryContract | Self::ExternalStandard)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceUse {
+    Normative,
+    Contextual,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceProvenance {
     pub origin: String,
@@ -107,6 +119,7 @@ pub struct SourceProvenance {
     pub document: String,
     pub locator: String,
     pub authority: SourceAuthority,
+    pub source_use: SourceUse,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

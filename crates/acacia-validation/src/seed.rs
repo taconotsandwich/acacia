@@ -1,6 +1,7 @@
 use crate::{
     CatalogCompleteness, NegativeControl, Oracle, OracleClass, OracleIndependence, Requirement,
-    RequirementCriticality, RequirementId, SourceAuthority, SourceProvenance, ValidationCatalog,
+    RequirementCriticality, RequirementId, SourceAuthority, SourceProvenance, SourceUse,
+    ValidationCatalog,
 };
 
 const SPEC_REVISION: &str = "ed1216a3a9865626cec33f6ef5888456c6ec005e+dirty";
@@ -114,6 +115,7 @@ fn candidate_spec_source(document: &str, locator: &str) -> SourceProvenance {
         document: document.to_owned(),
         locator: locator.to_owned(),
         authority: SourceAuthority::UntrustedCandidate,
+        source_use: SourceUse::Normative,
     }
 }
 
