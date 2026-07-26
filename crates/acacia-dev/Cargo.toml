@@ -23,6 +23,7 @@ wait-timeout = "=0.2.1"
 libc = "=0.2.186"
 
 [dev-dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-editor = { path = "../acacia-editor" }
 
 [[bin]]

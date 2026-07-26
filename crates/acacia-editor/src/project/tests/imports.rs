@@ -1,80 +1,3 @@
-#[test]
-fn project_assets_ignore_noncanonical_manifest_path() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let mut state = EditorState::default();
-
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
-    let asset_path = project_dir.join("assets/custom/player.txt");
-    std::fs::write(&asset_path, "node_asset-v1").unwrap();
-    register_project_asset(&mut state, "assets/custom/player.txt").unwrap();
-    let registered = get_project_asset_by_path(&state, "assets/custom/player.txt")
-        .unwrap()
-        .unwrap();
-
-    let asset_id: AssetId = registered.id.parse().unwrap();
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
-    let output_path = project_dir
-        .join(".acacia-cache/imports")
-        .join(&target_key)
-        .join(asset_id.to_string())
-        .to_string_lossy()
-        .to_string();
-    let output = |output_hash: &str| ManifestOutput {
-        asset_id,
-        subasset: None,
-        type_name: "TextAsset".to_string(),
-        output_path: output_path.clone(),
-        output_hash: output_hash.to_string(),
-        dependencies: Vec::new(),
-    };
-    let mut noncanonical_manifest = ImportManifest::new();
-    noncanonical_manifest
-        .upsert(ImportRecord {
-            source_path: "assets/custom/player.txt".to_string(),
-            profile_name: target_key.clone(),
-            importer_id: "copy".to_string(),
-            algorithm_version: "v1".to_string(),
-            input_fingerprint: "stale-fingerprint".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![output("noncanonical-output")],
-        })
-        .unwrap();
-    let mut imports_manifest = ImportManifest::new();
-    imports_manifest
-        .upsert(ImportRecord {
-            source_path: "assets/custom/player.txt".to_string(),
-            profile_name: target_key,
-            importer_id: "copy".to_string(),
-            algorithm_version: "v1".to_string(),
-            input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![output("canonical-output")],
-        })
-        .unwrap();
-    std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/import.manifest"),
-        noncanonical_manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/imports/import.manifest"),
-        imports_manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-
-    refresh_project_assets(&mut state).unwrap();
-    let asset = get_project_asset_by_path(&state, "assets/custom/player.txt")
-        .unwrap()
-        .unwrap();
-
-    assert_eq!(asset.lifecycle_state, AssetLifecycleState::Imported);
-}
-
 #[cfg(unix)]
 #[test]
 fn import_project_asset_rejects_symlink_source_outside_project() {
@@ -82,12 +5,12 @@ fn import_project_asset_rejects_symlink_source_outside_project() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let outside = temp.path().join("outside.txt");
     std::fs::write(&outside, "outside").unwrap();
     std::os::unix::fs::symlink(&outside, project_dir.join("assets/outside-link.txt")).unwrap();
 
-    let result = import_project_asset(&mut state, "assets/outside-link.txt", false);
+    let result = import_project_asset(&service, &mut state, "assets/outside-link.txt", false);
 
     assert!(matches!(
         result,
@@ -101,42 +24,31 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "v1").unwrap();
-    let primary_id = AssetId::new();
-    let subasset_id = AssetId::new();
-    let registry = registry_from_entries(vec![
-        RegistryEntry {
-            id: primary_id,
-            path: "assets/custom/multi.txt".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt").ok(),
-            type_name: Some("TextAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-        RegistryEntry {
-            id: subasset_id,
-            path: "assets/custom/multi.txt#child".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt#child").ok(),
-            type_name: Some("SubAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-    ])
-    .unwrap();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
-    let mut manifest = ImportManifest::new();
-    manifest
-        .upsert(ImportRecord {
-            source_path: "assets/custom/multi.txt".to_string(),
-            profile_name: acacia_asset::ImportTarget::default().cache_key(),
-            importer_id: "copy".to_string(),
-            algorithm_version: "v1".to_string(),
-            input_fingerprint: "stale-fingerprint".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
+    let mut registry = AssetRegistry::new();
+    let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
+    let primary_id = catalog
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
+        .unwrap();
+    let subasset_id = registry
+        .register_generated_subasset(primary_id, "child", "SubAsset")
+        .unwrap();
+    write_test_registry(&project_dir, &registry);
+    let target = acacia_asset::ImportTarget::default();
+    publish_test_import_record(
+        &project_dir,
+        &target,
+        ImportRecord {
+            action: test_import_action(
+                primary_id,
+                "assets/custom/multi.txt",
+                acacia_asset::hash_bytes(b"stale-action"),
+                target.clone(),
+                Vec::new(),
+            ),
             outputs: [
                 (primary_id, None, "TextAsset"),
                 (subasset_id, Some("child".to_string()), "SubAsset"),
@@ -146,29 +58,94 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
                 asset_id,
                 subasset,
                 type_name: type_name.to_string(),
-                output_path: project_dir
-                    .join(".acacia-cache/imports")
-                    .join(acacia_asset::ImportTarget::default().cache_key())
-                    .join(asset_id.to_string())
-                    .to_string_lossy()
-                    .to_string(),
-                output_hash: "old-output".to_string(),
+                object_sha256: acacia_asset::hash_bytes(b"unprepared-test-output"),
                 dependencies: Vec::new(),
             })
             .collect(),
-        })
-        .unwrap();
-    std::fs::create_dir_all(project_dir.join(".acacia-cache/imports")).unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/imports/import.manifest"),
-        manifest.to_toml().unwrap(),
+        },
+        &[("primary.bin", b"old-primary"), ("child.bin", b"old-child")],
+    );
+    refresh_project_assets(&service, &mut state).unwrap();
+
+    let imported = reimport_stale_project_assets(&service, &mut state).unwrap();
+
+    assert_eq!(imported, vec![primary_id]);
+}
+
+#[test]
+fn atomic_source_batch_resolves_suppressed_claimed_selection_from_published_registry() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+    let (_, project_service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    drop(project_service);
+    let worker = PathBuf::from(
+        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("fixture worker path must be configured"),
+    );
+    let target = ImportTarget::default();
+    let initialization = acacia_import_protocol::WorkerInitialization::new(
+        "acacia-test-engine",
+        target.clone(),
+        vec![
+            "acacia-core".to_string(),
+            "acacia-test-import-selection-graph".to_string(),
+        ],
+        Vec::new(),
     )
     .unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    let service = acacia_import::start_project_import_service_fixture(
+        &project_dir,
+        &worker,
+        &initialization,
+        acacia_import::WorkerPoolConfig::default(),
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/owner.selectowner"),
+        b"claim shared",
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/consumer.selectconsumer"),
+        b"consume shared",
+    )
+    .unwrap();
+    let shared_path = project_dir.join("assets/shared.txt");
+    std::fs::write(&shared_path, b"shared").unwrap();
+    service.import_all().unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
+    let baseline = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    let shared_id = baseline
+        .registry()
+        .lookup_by_path("assets/shared.txt")
+        .expect("claimed candidate remains registered")
+        .id();
+    let shared_key = acacia_asset::AssetKey::project("assets/shared.txt").unwrap();
+    assert!(baseline
+        .manifest(&target)
+        .expect("published target manifest")
+        .get(&shared_key)
+        .is_none());
 
-    let imported = reimport_stale_project_assets(&mut state).unwrap();
+    let mut edited = state.snapshot().assets;
+    edited.push(AssetEntry::new(
+        "phantom",
+        "phantom.txt",
+        "TextAsset",
+        "assets/phantom.txt",
+    ));
+    state.set_assets_dirty(edited);
+    std::fs::write(&shared_path, b"changed shared").unwrap();
 
-    assert_eq!(imported.len(), 1);
+    let imported =
+        import_project_asset_sources(&service, &mut state, vec!["assets/shared.txt".to_string()])
+            .unwrap();
+
+    assert_eq!(imported, vec![shared_id]);
+    let snapshot = state.snapshot();
+    assert!(!snapshot.assets.iter().any(|asset| asset.id == "phantom"));
+    assert!(snapshot.assets.iter().any(|asset| asset.id == shared_id.to_string()));
 }
 
 #[test]
@@ -177,30 +154,31 @@ fn project_assets_reject_unprefixed_paths() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::write(project_dir.join("assets/player.node_asset"), "node_asset").unwrap();
 
     assert!(matches!(
-        register_project_asset(&mut state, "player.node_asset"),
+        register_project_asset(&service, &mut state, "player.node_asset"),
         Err(EditorProjectError::InvalidAssetPath(_))
     ));
 }
 
 #[test]
-fn import_project_asset_supports_forced_importer_selection() {
+fn import_project_asset_uses_registry_catalog_owner() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/forced.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "forced").unwrap();
 
     let outcome = import_project_asset_with_options(
+        &service,
         &mut state,
         "assets/custom/forced.txt",
-        ProjectImportOptions::new(false).with_importer("copy"),
+        ProjectImportOptions::new(false),
     )
     .unwrap();
 
@@ -214,27 +192,54 @@ fn import_project_asset_supports_forced_importer_selection() {
 }
 
 #[test]
-fn apply_background_import_outcome_preserves_undo_history() {
+fn apply_background_import_outcome_loads_exact_generation_and_preserves_undo_history() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/model.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "v1").unwrap();
 
     // A manual, user-invoked import registers the asset and clears history.
     let outcome = import_project_asset_with_options(
+        &service,
         &mut state,
         "assets/custom/model.txt",
-        ProjectImportOptions::new(false).with_importer("copy"),
+        ProjectImportOptions::new(false),
     )
     .unwrap();
+    let generation_one = acacia_asset::ProjectImportStore::open(&project_dir)
+        .unwrap()
+        .generation_sha256()
+        .cloned()
+        .expect("first import publishes a generation");
     assert!(
         !state.snapshot().can_undo,
         "manual import clears the undo history"
     );
+
+    let second_path = project_dir.join("assets/custom/second.txt");
+    std::fs::write(&second_path, "v2").unwrap();
+    import_project_asset_with_options(
+        &service,
+        &mut state,
+        "assets/custom/second.txt",
+        ProjectImportOptions::new(false),
+    )
+    .unwrap();
+    let generation_two = acacia_asset::ProjectImportStore::open(&project_dir)
+        .unwrap()
+        .generation_sha256()
+        .cloned()
+        .expect("second import publishes a generation");
+    assert_ne!(generation_one, generation_two);
+    assert!(state
+        .snapshot()
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/custom/second.txt"));
 
     // Build a non-empty undo history with an in-memory-only asset edit that adds
     // a phantom entry the on-disk registry does not know about.
@@ -248,10 +253,16 @@ fn apply_background_import_outcome_preserves_undo_history() {
     state.set_assets_dirty(edited);
     assert!(state.snapshot().can_undo, "the asset edit is undoable");
 
-    // A background reimport completes; the shell tick applies the outcome. The
-    // list is refreshed from the registry (the phantom is gone) but the undo
-    // history survives.
-    apply_background_import_outcome(&mut state, std::slice::from_ref(&outcome)).unwrap();
+    // A delayed shell tick applies generation one after generation two already
+    // became HEAD. The list is refreshed from generation one's registry (the
+    // second asset and phantom are gone) but the undo history survives.
+    apply_background_import_outcome(
+        &service,
+        &mut state,
+        std::slice::from_ref(&outcome),
+        &generation_one,
+    )
+    .unwrap();
 
     let snapshot = state.snapshot();
     assert!(
@@ -267,6 +278,20 @@ fn apply_background_import_outcome_preserves_undo_history() {
         .iter()
         .any(|asset| asset.path == "assets/custom/model.txt"));
     assert!(
+        !snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/second.txt"),
+        "applying generation one must not load generation two's registry"
+    );
+    assert_eq!(
+        acacia_asset::ProjectImportStore::open(&project_dir)
+            .unwrap()
+            .generation_sha256(),
+        Some(&generation_two),
+        "reading generation one must not repoint project HEAD"
+    );
+    assert!(
         snapshot
             .console_entries
             .iter()
@@ -281,45 +306,46 @@ fn import_project_asset_rejects_unsupported_extension_without_registry_entry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/unsupported.binpack");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "unsupported").unwrap();
 
-    let result = import_project_asset(&mut state, "assets/custom/unsupported.binpack", false);
+    let result = import_project_asset(
+        &service,
+        &mut state,
+        "assets/custom/unsupported.binpack",
+        false,
+    );
 
-    assert!(matches!(
-        result,
-        Err(EditorProjectError::AssetRegistry(
-            acacia_asset::AssetRegistryError::Import(_)
-        ))
-    ));
-    let registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+    let Err(EditorProjectError::Import(failure)) = result else {
+        panic!("unsupported extension must return a structured import failure");
+    };
+    assert_eq!(
+        failure.phase(),
+        acacia_import::ImportFailurePhase::Preparation
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import::ImportFailureKind::InvalidInput
+    );
+    let acacia_import::ImportFailureContext::Source {
+        source_key,
+        importer_id,
+        ..
+    } = failure.context()
+    else {
+        panic!("single-file import failure must retain source context");
+    };
+    assert_eq!(
+        source_key.as_ref().map(ToString::to_string),
+        Some("project://assets/custom/unsupported.binpack".to_string())
+    );
+    assert!(importer_id.is_none());
+    let registry = read_test_registry(&project_dir);
     assert!(registry
         .lookup_by_path("assets/custom/unsupported.binpack")
         .is_none());
-}
-
-#[test]
-fn project_open_ignores_malformed_noncanonical_manifest_path() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    scaffold::create_project(
-        &project_dir,
-        "sample-project",
-        scaffold::ScaffoldOptions::default(),
-    )
-    .unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/import.manifest"),
-        "not = [toml",
-    )
-    .unwrap();
-    let mut state = EditorState::default();
-
-    open_project_into_state(&mut state, &project_dir).unwrap();
-
-    assert_eq!(state.snapshot().project_name, "sample-project");
 }
 
 #[test]
@@ -328,14 +354,14 @@ fn move_project_asset_moves_file_and_updates_registry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
         "node_asset",
     )
     .unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -345,7 +371,13 @@ fn move_project_asset_moves_file_and_updates_registry() {
         .id
         .clone();
 
-    move_project_asset(&mut state, &asset_id, "assets/custom/enemy.node_asset").unwrap();
+    move_project_asset(
+        &service,
+        &mut state,
+        &asset_id,
+        "assets/custom/enemy.node_asset",
+    )
+    .unwrap();
 
     assert!(!project_dir.join("assets/custom/player.node_asset").exists());
     assert_eq!(
@@ -373,35 +405,23 @@ fn move_project_asset_updates_same_source_subassets() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
-    let primary_id = AssetId::new();
-    let subasset_id = AssetId::new();
-    let registry = registry_from_entries(vec![
-        RegistryEntry {
-            id: primary_id,
-            path: "assets/custom/multi.txt".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt").ok(),
-            type_name: Some("TextAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-        RegistryEntry {
-            id: subasset_id,
-            path: "assets/custom/multi.txt#child".to_string(),
-            key: AssetKey::project("assets/custom/multi.txt#child").ok(),
-            type_name: Some("GeneratedTextAsset".to_string()),
-            labels: Vec::new(),
-            file_id: None,
-        },
-    ])
-    .unwrap();
-    write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    let mut registry = AssetRegistry::new();
+    let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
+    let primary_id = catalog
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
+        .unwrap();
+    registry
+        .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
+        .unwrap();
+    write_test_registry(&project_dir, &registry);
+    refresh_project_assets(&service, &mut state).unwrap();
 
     move_project_asset_journaled(
+        &service,
         &mut state,
         &primary_id.to_string(),
         "assets/custom/renamed.txt",
@@ -436,14 +456,14 @@ fn move_project_asset_creates_missing_target_folders() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
         "node_asset",
     )
     .unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -453,7 +473,13 @@ fn move_project_asset_creates_missing_target_folders() {
         .id
         .clone();
 
-    move_project_asset(&mut state, &asset_id, "assets/new-folder/enemy.node_asset").unwrap();
+    move_project_asset(
+        &service,
+        &mut state,
+        &asset_id,
+        "assets/new-folder/enemy.node_asset",
+    )
+    .unwrap();
 
     assert!(!project_dir.join("assets/custom/player.node_asset").exists());
     assert_eq!(
@@ -473,7 +499,7 @@ fn move_project_asset_rejects_duplicate_target() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
@@ -481,8 +507,8 @@ fn move_project_asset_rejects_duplicate_target() {
     )
     .unwrap();
     std::fs::write(project_dir.join("assets/custom/enemy.node_asset"), "enemy").unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
-    register_project_asset(&mut state, "assets/custom/enemy.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/enemy.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -492,7 +518,12 @@ fn move_project_asset_rejects_duplicate_target() {
         .id
         .clone();
 
-    let result = move_project_asset(&mut state, &asset_id, "assets/custom/enemy.node_asset");
+    let result = move_project_asset(
+        &service,
+        &mut state,
+        &asset_id,
+        "assets/custom/enemy.node_asset",
+    );
 
     assert!(matches!(
         result,
@@ -542,14 +573,14 @@ fn rename_project_asset_keeps_parent_folder() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
         "node_asset",
     )
     .unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -559,7 +590,7 @@ fn rename_project_asset_keeps_parent_folder() {
         .id
         .clone();
 
-    rename_project_asset(&mut state, &asset_id, "hero.node_asset").unwrap();
+    rename_project_asset(&service, &mut state, &asset_id, "hero.node_asset").unwrap();
 
     assert!(project_dir.join("assets/custom/hero.node_asset").exists());
     assert!(state

@@ -3,12 +3,7 @@ use std::path::Path;
 
 use acacia_api_desc::DescriptorId;
 use acacia_api_manifest::DescriptorManifest;
-use acacia_asset::ImportTarget;
-use acacia_asset::{
-    project_import_cache_dir, resolve_node_instance_source, NodeInstanceAsset,
-    ResolvedNodeInstanceSource,
-};
-use acacia_core::AssetId;
+use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{
     expand_instance, normalize_node_data_script_fields, normalize_node_file_script_fields,
@@ -16,7 +11,7 @@ use acacia_node::{
 };
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 
-use super::{AssetEntry, EditorStateError, Node, NODE_FILE_FORMAT};
+use super::{EditorStateError, Node, NODE_FILE_FORMAT};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by
@@ -72,9 +67,7 @@ pub(super) fn node_instance_name(node_asset_path: &str) -> String {
 /// fragment paths parse only the exact packed output recorded in the desktop
 /// import manifest.
 struct EditorResolver<'a> {
-    project_path: &'a str,
-    /// The editor's asset entries map imported source paths to their output ids.
-    assets: &'a [AssetEntry],
+    source_resolver: Option<&'a ProjectNodeInstanceSourceResolver>,
     cache: &'a mut HashMap<String, NodeFile>,
     field_map: Option<&'a FieldMapResource>,
 }
@@ -82,13 +75,12 @@ struct EditorResolver<'a> {
 pub(super) fn resolve_node_asset(
     project_path: &str,
     cache: &mut HashMap<String, NodeFile>,
-    assets: &[AssetEntry],
     source_path: &str,
 ) -> Result<NodeFile, NodeError> {
     let field_map = load_editor_field_map(project_path)?;
+    let source_resolver = open_editor_source_resolver(project_path)?;
     let mut resolver = EditorResolver {
-        project_path,
-        assets,
+        source_resolver: source_resolver.as_ref(),
         cache,
         field_map: field_map.as_ref(),
     };
@@ -99,36 +91,17 @@ impl NodeInstanceResolver for EditorResolver<'_> {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
         let mut node_file = if let Some(existing) = self.cache.get(source_path) {
             existing.clone()
-        } else if self.project_path.is_empty() {
+        } else if self.source_resolver.is_none() {
             return Err(NodeError::Io(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 format!("no open project to resolve node asset '{source_path}'"),
             )));
         } else {
-            let entries: Vec<NodeInstanceAsset> = self
-                .assets
-                .iter()
-                .filter_map(|entry| {
-                    entry
-                        .id
-                        .parse::<AssetId>()
-                        .ok()
-                        .map(|id| NodeInstanceAsset {
-                            id,
-                            path: entry.path.as_str(),
-                        })
-                })
-                .collect();
-            let cache_dir = project_import_cache_dir(Path::new(self.project_path));
-            let target_key = ImportTarget::default().cache_key();
-            let source = resolve_node_instance_source(
-                Path::new(self.project_path),
-                &cache_dir,
-                &target_key,
-                &entries,
-                source_path,
-            )
-            .map_err(NodeError::Io)?;
+            let source = self
+                .source_resolver
+                .expect("checked project source resolver")
+                .resolve(source_path)
+                .map_err(NodeError::Io)?;
             match source {
                 ResolvedNodeInstanceSource::AuthoredToml(source) => {
                     acacia_node::parse_node_file(&source)?
@@ -145,6 +118,17 @@ impl NodeInstanceResolver for EditorResolver<'_> {
             .insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }
+}
+
+fn open_editor_source_resolver(
+    project_path: &str,
+) -> Result<Option<ProjectNodeInstanceSourceResolver>, NodeError> {
+    if project_path.is_empty() {
+        return Ok(None);
+    }
+    ProjectNodeInstanceSourceResolver::open(project_path, ImportTarget::default())
+        .map(Some)
+        .map_err(NodeError::Io)
 }
 
 fn load_editor_field_map(project_path: &str) -> Result<Option<FieldMapResource>, NodeError> {
@@ -248,7 +232,6 @@ fn decode_canonical_components(
 pub(super) fn build_expansion(
     authored: &[Node],
     project_path: &str,
-    assets: &[AssetEntry],
     cache: &mut HashMap<String, NodeFile>,
     manifest: Option<&DescriptorManifest>,
 ) -> Result<(Vec<Node>, HashMap<String, ExpansionMeta>), NodeError> {
@@ -256,6 +239,7 @@ pub(super) fn build_expansion(
         return Ok((authored.to_vec(), HashMap::new()));
     }
     let field_map = load_editor_field_map(project_path)?;
+    let source_resolver = open_editor_source_resolver(project_path)?;
 
     let mut expanded = Vec::with_capacity(authored.len());
     let mut expansion = HashMap::new();
@@ -280,8 +264,7 @@ pub(super) fn build_expansion(
         }
         let node_asset = {
             let mut resolver = EditorResolver {
-                project_path,
-                assets,
+                source_resolver: source_resolver.as_ref(),
                 cache: &mut *cache,
                 field_map: field_map.as_ref(),
             };
@@ -298,8 +281,7 @@ pub(super) fn build_expansion(
         let node_asset_version = node_asset.header.format_version;
         let mut subtree = {
             let mut resolver = EditorResolver {
-                project_path,
-                assets,
+                source_resolver: source_resolver.as_ref(),
                 cache: &mut *cache,
                 field_map: field_map.as_ref(),
             };

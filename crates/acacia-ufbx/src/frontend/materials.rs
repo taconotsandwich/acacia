@@ -32,7 +32,7 @@ impl<'a> Builder<'a> {
         } else {
             1.0
         };
-        if let Some(color) = over.as_ref().and_then(|o| o.base_color) {
+        if let Some(color) = over.as_ref().map(|o| o.base_color) {
             base_color = color;
         }
 
@@ -43,7 +43,7 @@ impl<'a> Builder<'a> {
         };
         let alpha_mode = over
             .as_ref()
-            .and_then(|o| o.alpha_mode.clone())
+            .map(|o| o.alpha_mode.clone())
             .unwrap_or_else(|| default_alpha_mode.to_string());
         let uv_slots = [
             ("base_color", &pbr.base_color),
@@ -72,24 +72,24 @@ impl<'a> Builder<'a> {
             .unwrap_or(("base_color", MaterialUvTransform::default()));
         let tiling = over
             .as_ref()
-            .and_then(|o| o.tiling)
+            .map(|o| o.tiling)
             .unwrap_or(base_uv.tiling);
         let offset = over
             .as_ref()
-            .and_then(|o| o.offset)
+            .map(|o| o.offset)
             .unwrap_or(base_uv.offset);
         self.diagnose_uv_transform_divergence(&name, shared_uv_slot, base_uv, &uv_transforms);
 
         let core = match settings.pipeline {
             MaterialPipeline::Pbr => {
-                let metallic = over.as_ref().and_then(|o| o.metallic).unwrap_or_else(|| {
+                let metallic = over.as_ref().map(|o| o.metallic).unwrap_or_else(|| {
                     if pbr.metalness.has_value {
                         (pbr.metalness.value_vec4.x as f32).clamp(0.0, 1.0)
                     } else {
                         0.0
                     }
                 });
-                let roughness = over.as_ref().and_then(|o| o.roughness).unwrap_or_else(|| {
+                let roughness = over.as_ref().map(|o| o.roughness).unwrap_or_else(|| {
                     if pbr.roughness.has_value {
                         (pbr.roughness.value_vec4.x as f32).clamp(0.04, 1.0)
                     } else {
@@ -98,7 +98,7 @@ impl<'a> Builder<'a> {
                 });
                 let emissive_color =
                     over.as_ref()
-                        .and_then(|o| o.emissive_color)
+                        .map(|o| o.emissive_color)
                         .unwrap_or_else(|| {
                             if pbr.emission_color.has_value {
                                 let c = pbr.emission_color.value_vec4;
@@ -118,21 +118,21 @@ impl<'a> Builder<'a> {
                 let o = over.as_ref();
                 MaterialCore::Stylized {
                     shade_color: o
-                        .and_then(|o| o.shade_color)
+                        .map(|o| o.shade_color)
                         .unwrap_or([0.72, 0.68, 0.82, 1.0]),
                     rim_color: o
-                        .and_then(|o| o.rim_color)
+                        .map(|o| o.rim_color)
                         .unwrap_or([0.85, 0.78, 1.0, 1.0]),
                     outline_color: o
-                        .and_then(|o| o.outline_color)
+                        .map(|o| o.outline_color)
                         .unwrap_or([0.025, 0.023, 0.032, 1.0]),
-                    shadow_strength: o.and_then(|o| o.shadow_strength).unwrap_or(0.45),
-                    shadow_threshold: o.and_then(|o| o.shadow_threshold).unwrap_or(0.55),
-                    shadow_softness: o.and_then(|o| o.shadow_softness).unwrap_or(0.08),
-                    matcap_strength: o.and_then(|o| o.matcap_strength).unwrap_or(0.0),
-                    rim_strength: o.and_then(|o| o.rim_strength).unwrap_or(0.08),
-                    rim_width: o.and_then(|o| o.rim_width).unwrap_or(1.8),
-                    outline_width: o.and_then(|o| o.outline_width).unwrap_or(0.0),
+                    shadow_strength: o.map(|o| o.shadow_strength).unwrap_or(0.45),
+                    shadow_threshold: o.map(|o| o.shadow_threshold).unwrap_or(0.55),
+                    shadow_softness: o.map(|o| o.shadow_softness).unwrap_or(0.08),
+                    matcap_strength: o.map(|o| o.matcap_strength).unwrap_or(0.0),
+                    rim_strength: o.map(|o| o.rim_strength).unwrap_or(0.08),
+                    rim_width: o.map(|o| o.rim_width).unwrap_or(1.8),
+                    outline_width: o.map(|o| o.outline_width).unwrap_or(0.0),
                 }
             }
         };
@@ -220,8 +220,10 @@ impl<'a> Builder<'a> {
             ext.uv_rotation = Some(base_uv.rotation);
         }
         ext.double_sided = match settings.pipeline {
-            MaterialPipeline::Stylized => over.as_ref().and_then(|o| o.double_sided).or(Some(true)),
-            _ => over.as_ref().and_then(|o| o.double_sided).or(material
+            MaterialPipeline::Stylized => {
+                Some(over.as_ref().map_or(true, |o| o.double_sided))
+            }
+            _ => over.as_ref().map(|o| o.double_sided).or(material
                 .features
                 .double_sided
                 .enabled
@@ -233,7 +235,7 @@ impl<'a> Builder<'a> {
             // importer which wrote the key unconditionally.
             ext.emissive_strength = Some(
                 over.as_ref()
-                    .and_then(|o| o.emissive_strength)
+                    .map(|o| o.emissive_strength)
                     .unwrap_or_else(|| {
                         if pbr.emission_factor.has_value {
                             (pbr.emission_factor.value_vec4.x as f32).max(0.0)

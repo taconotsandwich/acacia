@@ -21,7 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_bytes, hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
     ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
@@ -32,18 +32,17 @@ use crate::tiled_tileset_emit::{
 };
 use crate::tileset_settings::{
     merge_with_defaults, GridParams, SlicingMode, TilesetColorSpace, TilesetFilter,
-    TilesetFormatOverride, TilesetImportSettings, TilesetTextureSettings, TilesetWrap,
+    TilesetFormatOverride, TilesetTextureSettings, TilesetWrap,
 };
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
 use acacia_asset::TextureFormatOverride;
 use acacia_import_support::compression::{
-    compress_mip, premultiply_srgb_bytes, resolve_texture_format, InputColorSpace, ATEX_MAGIC,
-    ATEX_V1,
+    compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
 };
 use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const TILESET_IMPORTER_FINGERPRINT: &str = "binary-value";
+pub const TILESET_IMPORTER_ALGORITHM: &str = "binary-value";
 
 /// Source image extensions searched in order when resolving the sibling image.
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp"];
@@ -54,7 +53,7 @@ impl Importer for TilesetImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "tileset",
-            TILESET_IMPORTER_FINGERPRINT,
+            TILESET_IMPORTER_ALGORITHM,
             "acacia-render2d",
             ["tilesetimport"],
             ImportStage::Aggregate,
@@ -67,28 +66,20 @@ impl Importer for TilesetImporter {
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let metadata_inputs = tiled_metadata_inputs(source);
-        let fingerprint_inputs = if metadata_inputs.is_empty() {
-            find_sibling_image(source).into_iter().collect()
-        } else {
-            metadata_inputs
-        };
-        Ok(ImportAnalysis {
-            fingerprint_inputs,
-            claimed_sources: Vec::new(),
-        })
+        let source = Path::new(request.source_path());
+        let source_inputs = tileset_source_inputs(source, request.target().platform())?;
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_source_inputs(source_inputs)?)
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source_path = PathBuf::from(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source_path = PathBuf::from(ctx.source_path());
 
         // Step 1: parse the descriptor TOML.
         let text = fs::read_to_string(&source_path)?;
-        let settings = merge_with_defaults(&text, ctx.target.platform()).map_err(|err| {
+        let settings = merge_with_defaults(&text, ctx.target().platform()).map_err(|err| {
             AssetRegistryError::Import(format!(
                 "failed to parse tileset descriptor '{}': {err}",
                 source_path.display()
@@ -112,7 +103,6 @@ impl Importer for TilesetImporter {
                 source_path.display()
             ))
         })?;
-        ctx.add_fingerprint_input(img_path.clone());
 
         // Step 3: decode source image to RGBA8.
         let img_bytes = fs::read(&img_path)?;
@@ -200,13 +190,13 @@ impl Importer for TilesetImporter {
             .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
-        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id());
         let cache_bin_path = Path::new(&cache_bin);
         let cache_parent = cache_bin_path.parent().ok_or_else(|| {
             AssetRegistryError::Import("tileset cache path has no parent".to_string())
         })?;
         fs::create_dir_all(cache_parent)?;
-        let tex_output_path = cache_parent.join(format!("{}.tex", ctx.asset_id));
+        let tex_output_path = cache_parent.join(format!("{}.tex", ctx.asset_id()));
 
         let mut tex_data: Vec<u8> = Vec::new();
         tex_data.extend_from_slice(ATEX_MAGIC);
@@ -219,14 +209,12 @@ impl Importer for TilesetImporter {
         tex_data.extend_from_slice(&mip_len.to_le_bytes());
         tex_data.extend_from_slice(&mip.data);
         fs::write(&tex_output_path, &tex_data)?;
-        let tex_hash = hash_file(&tex_output_path)?;
 
         let primary = ImportOutput {
-            asset_id: ctx.asset_id,
+            asset_id: ctx.asset_id(),
             subasset: None,
             type_name: "Texture".to_string(),
             output_path: tex_output_path.to_string_lossy().to_string(),
-            output_hash: tex_hash.clone(),
             dependencies: Vec::new(),
         };
 
@@ -264,7 +252,7 @@ impl Importer for TilesetImporter {
 
         let mut sub_outputs = emit_sprite_outputs(
             ctx,
-            ctx.asset_id,
+            ctx.asset_id(),
             "atlas.atlas",
             img_w,
             img_h,
@@ -273,8 +261,8 @@ impl Importer for TilesetImporter {
         )?;
 
         // Step 8 & 9: build StoredTileset and write its cache file.
-        let atlas_subasset_id = ctx.subasset_id("atlas.atlas");
-        let tileset_subasset_id = ctx.subasset_id("tileset.tileset");
+        let atlas_subasset_id = ctx.subasset_id("atlas.atlas")?;
+        let tileset_subasset_id = ctx.subasset_id("tileset.tileset")?;
 
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
         let tileset_bytes = encode_stored(&stored_tileset).map_err(|err| {
@@ -282,14 +270,12 @@ impl Importer for TilesetImporter {
         })?;
         let tileset_cache_path = cache_parent.join(format!("{}.tileset", tileset_subasset_id));
         fs::write(&tileset_cache_path, &tileset_bytes)?;
-        let tileset_hash = hash_bytes(&tileset_bytes);
 
         let tileset_output = ImportOutput {
             asset_id: tileset_subasset_id,
             subasset: Some("tileset.tileset".to_string()),
             type_name: "Tileset".to_string(),
             output_path: tileset_cache_path.to_string_lossy().to_string(),
-            output_hash: tileset_hash,
             dependencies: vec![atlas_subasset_id],
         };
 
@@ -308,14 +294,13 @@ impl Importer for TilesetImporter {
 // ---------------------------------------------------------------------------
 
 fn import_tiled_metadata(
-    ctx: &mut ImportContext,
+    ctx: &ImportExecuteRequest,
     descriptor_path: &Path,
     metadata_source: &str,
     texture_settings: &TilesetTextureSettings,
 ) -> Result<ImportResult, AssetRegistryError> {
     let descriptor_dir = descriptor_path.parent().unwrap_or(Path::new("."));
     let metadata_path = descriptor_dir.join(metadata_source);
-    ctx.add_fingerprint_input(metadata_path.clone());
 
     let metadata_text = fs::read_to_string(&metadata_path).map_err(|error| {
         AssetRegistryError::Import(format!(
@@ -361,55 +346,49 @@ fn import_tiled_metadata(
     })
 }
 
-fn tiled_metadata_inputs(descriptor_path: &Path) -> Vec<PathBuf> {
-    let Ok(descriptor_text) = fs::read_to_string(descriptor_path) else {
-        return Vec::new();
-    };
-    let Ok(settings) = toml::from_str::<TilesetImportSettings>(&descriptor_text) else {
-        return Vec::new();
-    };
-
-    let mut sources = Vec::new();
-    push_tiled_metadata_source(&settings.tileset.mode, &mut sources);
-    for platform in settings.platform.values() {
-        push_tiled_metadata_source(&platform.tileset.mode, &mut sources);
-    }
-
-    let descriptor_dir = descriptor_path.parent().unwrap_or(Path::new("."));
-    let mut inputs = Vec::new();
-    for source in sources {
-        let metadata_path = descriptor_dir.join(source);
-        if !inputs.contains(&metadata_path) {
-            inputs.push(metadata_path.clone());
+fn tileset_source_inputs(
+    descriptor_path: &Path,
+    platform: &str,
+) -> Result<Vec<PathBuf>, AssetRegistryError> {
+    let descriptor_text = fs::read_to_string(descriptor_path)?;
+    let settings = merge_with_defaults(&descriptor_text, platform).map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to parse tileset descriptor '{}': {error}",
+            descriptor_path.display()
+        ))
+    })?;
+    match settings.tileset.mode {
+        Some(SlicingMode::TiledJson { source }) => {
+            Ok(tiled_metadata_inputs(descriptor_path, source.as_str()))
         }
-        let Ok(metadata_text) = fs::read_to_string(&metadata_path) else {
-            continue;
-        };
-        let Ok(tileset) = crate::tiled_tileset::from_str(&metadata_text) else {
-            continue;
-        };
-        let image_path = metadata_path
+        Some(SlicingMode::Grid { .. } | SlicingMode::Explicit { .. }) => {
+            Ok(find_sibling_image(descriptor_path).into_iter().collect())
+        }
+        None => Ok(Vec::new()),
+    }
+}
+
+fn tiled_metadata_inputs(descriptor_path: &Path, source: &str) -> Vec<PathBuf> {
+    let descriptor_dir = descriptor_path.parent().unwrap_or(Path::new("."));
+    let metadata_path = descriptor_dir.join(source);
+    let mut inputs = vec![metadata_path.clone()];
+    let Ok(metadata_text) = fs::read_to_string(&metadata_path) else {
+        return inputs;
+    };
+    let Ok(tileset) = crate::tiled_tileset::from_str(&metadata_text) else {
+        return inputs;
+    };
+    inputs.push(
+        metadata_path
             .parent()
             .unwrap_or(Path::new("."))
-            .join(tileset.image.source);
-        if !inputs.contains(&image_path) {
-            inputs.push(image_path);
-        }
-    }
+            .join(tileset.image.source),
+    );
     inputs
 }
 
-fn push_tiled_metadata_source(mode: &Option<SlicingMode>, sources: &mut Vec<String>) {
-    let Some(SlicingMode::TiledJson { source }) = mode else {
-        return;
-    };
-    if !sources.contains(source) {
-        sources.push(source.clone());
-    }
-}
-
 fn resolve_tileset_texture_format(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     settings: &TilesetTextureSettings,
 ) -> TextureFormatOverride {
     match settings.format {
@@ -417,10 +396,7 @@ fn resolve_tileset_texture_format(
         Some(TilesetFormatOverride::Bc) => TextureFormatOverride::Bc,
         Some(TilesetFormatOverride::Astc) => TextureFormatOverride::Astc,
         Some(TilesetFormatOverride::Etc2) => TextureFormatOverride::Etc2,
-        None => {
-            let target_default = ctx.target.texture_format();
-            resolve_texture_format(target_default, target_default, None)
-        }
+        None => ctx.target().texture_format(),
     }
 }
 

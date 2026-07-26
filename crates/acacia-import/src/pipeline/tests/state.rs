@@ -1,38 +1,38 @@
 #[test]
 fn import_all_discovers_uppercase_extension_through_catalog() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("asset.TXT");
     fs::write(&source_path, b"some content").expect("write");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let imported = pipeline.import_all().expect("import all");
     assert_eq!(imported.len(), 1);
     let id = imported[0].asset_id;
 
     let entry = pipeline.registry().lookup(id).expect("registry entry");
-    assert_eq!(entry.id, id);
-    assert_eq!(entry.path, "assets/asset.TXT");
+    assert_eq!(entry.id(), id);
+    assert_eq!(entry.path(), "assets/asset.TXT");
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
-fn pipeline_registration_rejects_duplicate_extension_ownership() {
-    let mut pipeline = ImportPipeline::new("assets", "cache");
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+fn registry_construction_rejects_duplicate_extension_ownership() {
+    let copy = acacia_asset::ImporterCatalogEntry::from_importer(
+        &crate::CopyImporter,
+        acacia_asset::ImporterImplementation::BuiltIn,
+        "acacia-test-engine",
+    )
+    .expect("copy declaration");
+    let conflicting = conflicting_text_catalog_entry();
 
     assert_eq!(
-        pipeline.register_importer(ConflictingTextImporter),
-        Err(crate::ImporterRegistrationError::DuplicateExtensionOwner {
+        acacia_asset::ImporterCatalog::new(vec![copy, conflicting]),
+        Err(crate::ImporterCatalogError::DuplicateExtensionOwner {
             extension: "txt".to_string(),
             owner_id: "copy".to_string(),
             contender_id: "conflicting-text".to_string(),
@@ -43,15 +43,12 @@ fn pipeline_registration_rejects_duplicate_extension_ownership() {
 #[test]
 fn import_file_unknown_extension_returns_error() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("model.glb");
     fs::write(&source_path, b"glb data").expect("write");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let result = pipeline.import_file(&source_path);
     assert!(result.is_err(), "should fail with no matching importer");
@@ -70,24 +67,15 @@ fn import_file_unknown_extension_returns_error() {
 #[test]
 fn import_file_with_options_reports_importer_and_skips_unchanged() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("data.txt");
     fs::write(&source_path, b"stable").expect("write");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
     let first = pipeline
-        .import_file_with_options(
-            &source_path,
-            ImportOptions {
-                force: false,
-                importer_id: Some("copy".to_string()),
-            },
-        )
+        .import_file_with_options(&source_path, ImportOptions { force: false })
         .expect("first import");
     let second = pipeline
         .import_file_with_options(&source_path, ImportOptions::default())
@@ -104,112 +92,71 @@ fn import_file_with_options_reports_importer_and_skips_unchanged() {
 }
 
 #[test]
-fn forced_importer_must_exist_and_support_extension() {
-    let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
-
-    let source_path = asset_dir.join("image.png");
-    fs::write(&source_path, b"image").expect("write");
-
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
-    pipeline
-        .register_importer(StubTextureImporter)
-        .expect("register texture importer");
-
-    let missing = pipeline.import_file_with_options(
-        &source_path,
-        ImportOptions {
-            force: false,
-            importer_id: Some("missing".to_string()),
-        },
-    );
-    assert!(missing.is_err());
-
-    let unsupported = pipeline.import_file_with_options(
-        &source_path,
-        ImportOptions {
-            force: false,
-            importer_id: Some("copy".to_string()),
-        },
-    );
-    assert!(unsupported.is_err());
-    assert!(
-        pipeline
-            .registry()
-            .lookup_by_path("assets/image.png")
-            .is_none(),
-        "failed forced imports should not register the source path"
-    );
-
-    let imported = pipeline
-        .import_file_with_options(
-            &source_path,
-            ImportOptions {
-                force: false,
-                importer_id: Some("test-stub-texture".to_string()),
-            },
-        )
-        .expect("forced stub importer");
-    assert_eq!(imported.source_path, "image.png");
-
-    fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
-}
-
-#[test]
 fn failed_import_restores_registry_manifest_and_cache_outputs() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     let source_path = asset_dir.join("broken.fail");
     fs::write(&source_path, b"broken").expect("write");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(FailingAfterWriteImporter)
-        .expect("register failing importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, FailingAfterWriteImporter);
 
-    let result = pipeline.import_file(&source_path);
+    let failure = pipeline
+        .import_file(&source_path)
+        .expect_err("failing importer must return a structured failure");
 
-    assert!(result.is_err());
+    assert_eq!(
+        failure.phase(),
+        acacia_import_protocol::ImportFailurePhase::Execution
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::ImporterRejected
+    );
+    assert_eq!(failure.target(), &pipeline.target);
+    let acacia_import_protocol::ImportFailureContext::Action {
+        source_path: failed_path,
+        action,
+    } = failure.context()
+    else {
+        panic!("execution failure must preserve its complete action");
+    };
+    assert_eq!(failed_path, source_path.to_str().unwrap());
+    assert_eq!(
+        action.primary().source_key().as_str(),
+        "project://assets/broken.fail"
+    );
+    assert_eq!(action.importer().importer_id(), "failing-after-write");
+    assert!(failure.message().contains("forced failure"));
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
-    assert!(
-        !cache_dir.exists()
-            || fs::read_dir(&cache_dir)
-                .expect("cache dir read")
-                .next()
-                .is_none(),
-        "failed import should remove files created in the cache dir"
-    );
+    assert!(acacia_asset::ProjectImportStore::open(&cache_dir)
+        .expect("open store after failure")
+        .generation_sha256()
+        .is_none());
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
-fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
+fn failed_reimport_keeps_last_published_object_unchanged() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
     let source_path = asset_dir.join("hero.shrink");
     fs::write(&source_path, "with-child").expect("write valid source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(ShrinkingOutputImporter)
-        .expect("register shrinking importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, ShrinkingOutputImporter);
     let primary_id = pipeline
         .import_file(&source_path)
         .expect("first import")
         .asset_id;
-    let primary_cache = pipeline
+    let primary_object = pipeline
         .output_path(primary_id)
+        .expect("resolve primary output")
         .expect("primary output path");
     assert_eq!(
-        fs::read(&primary_cache).expect("read initial cache artifact"),
+        fs::read(&primary_object).expect("read initial object"),
         b"with-child"
     );
 
@@ -217,9 +164,9 @@ fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
     assert!(pipeline.import_file(&source_path).is_err());
 
     assert_eq!(
-        fs::read(&primary_cache).expect("read restored cache artifact"),
+        fs::read(&primary_object).expect("read last published object"),
         b"with-child",
-        "failed reimport must leave the last successful cache bytes intact"
+        "failed reimport must leave the last published object intact"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -230,17 +177,12 @@ fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
 fn load_save_state_round_trip() {
     let project_dir = make_temp_dir();
     let asset_dir = project_dir.join("assets");
-    let cache_dir = project_import_cache_dir(&project_dir);
     fs::create_dir_all(&asset_dir).expect("create asset dir");
-    fs::create_dir_all(&cache_dir).expect("create cache dir");
 
     let source_path = asset_dir.join("round_trip.txt");
     fs::write(&source_path, b"round trip data").expect("write source");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_dir, crate::CopyImporter);
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1);
@@ -248,134 +190,152 @@ fn load_save_state_round_trip() {
 
     pipeline.save_state().expect("save_state");
 
-    let mut pipeline2 = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline2
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let mut pipeline2 = pipeline_with_importer(&asset_dir, &project_dir, crate::CopyImporter);
     pipeline2.load_state().expect("load_state");
 
     let entry = pipeline2
         .registry()
         .lookup(id)
         .expect("registry lookup after load");
-    assert_eq!(entry.path, "assets/round_trip.txt");
+    assert_eq!(entry.path(), "assets/round_trip.txt");
 
+    let source_key = acacia_asset::AssetKey::project("round_trip.txt").unwrap();
     let manifest_entry = pipeline2
         .manifest()
-        .get_for_profile("assets/round_trip.txt", &default_target_cache_key())
+        .get(&source_key)
         .expect("manifest record after load");
-    assert!(!manifest_entry.input_fingerprint.is_empty());
+    assert_eq!(manifest_entry.action.sha256().as_str().len(), 64);
 
     assert!(
-        !pipeline2
-            .manifest()
-            .needs_reimport(
-                "assets/round_trip.txt",
-                &default_target_cache_key(),
-                "copy",
-                "v1",
-                &manifest_entry.input_fingerprint,
-            ),
-        "should not need reimport after loading persisted state"
+        pipeline2
+            .stale_assets()
+            .expect("evaluate loaded action")
+            .is_empty(),
+        "the persisted complete action should remain current after loading state"
     );
 
     fs::remove_dir_all(&project_dir).ok();
 }
 
 #[test]
-fn load_state_missing_files() {
-    let project_dir = make_temp_dir();
-    let asset_dir = project_dir.join("assets");
-    let cache_dir = project_import_cache_dir(&project_dir);
-    fs::create_dir_all(&asset_dir).expect("create asset dir");
+fn malformed_current_manifest_is_rejected() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    pipeline.load_state().expect("load fresh state");
+    pipeline.save_state().expect("commit target manifest");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
-
-    pipeline
-        .load_state()
-        .expect("load_state should succeed with missing files");
-    assert!(pipeline.registry().all_entries().is_empty());
-
-    fs::remove_dir_all(&project_dir).ok();
-}
-
-#[test]
-fn load_state_resets_schema_one_manifest_and_cache_but_preserves_registry_identity() {
-    let project_dir = make_temp_dir();
-    let asset_dir = project_dir.join("assets");
-    let cache_dir = project_import_cache_dir(&project_dir);
-    let registry_path = project_dir.join("assets.registry");
-    let manifest_path = cache_dir.join("import.manifest");
-    let generated_artifact = cache_dir
-        .join(default_target_cache_key())
-        .join("stale.bin");
-    let unrelated_cache_file = cache_dir.join("unrelated.keep");
-    fs::create_dir_all(&asset_dir).expect("create asset dir");
-    fs::create_dir_all(generated_artifact.parent().expect("artifact parent"))
-        .expect("create generated cache dir");
-
-    let mut registry = acacia_asset::AssetRegistry::new();
-    let preserved_id = registry
-        .register_with_type("assets/preserved.txt", "Text")
-        .expect("register preserved asset identity");
-    let registry_contents = registry.to_toml().expect("serialize registry");
-    fs::write(&registry_path, &registry_contents).expect("write registry");
+    let store = acacia_asset::ProjectImportStore::open(&project_root).expect("open store");
+    let generation = store.generation_sha256().expect("generation");
+    let manifest_path = store
+        .root()
+        .join("generations")
+        .join(generation.as_str())
+        .join("manifests")
+        .join(format!("{}.toml", pipeline.target.cache_key()));
     fs::write(
-        &manifest_path,
-        "schema = 1\n\n[[entries]]\nsource_path = \"assets/preserved.txt\"\n",
+        manifest_path,
+        format!(
+            "schema = {}\nrecords = [",
+            acacia_asset::IMPORT_MANIFEST_SCHEMA
+        ),
     )
-    .expect("write schema-one import manifest");
-    fs::write(&generated_artifact, b"stale generated bytes").expect("write stale artifact");
-    fs::write(&unrelated_cache_file, b"unrelated cache bytes").expect("write unrelated cache");
+    .expect("corrupt manifest");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline.load_state().expect("reset stale generated state");
-
-    let loaded = pipeline
-        .registry()
-        .lookup(preserved_id)
-        .expect("preserved registry identity");
-    assert_eq!(loaded.path, "assets/preserved.txt");
-    assert!(pipeline.manifest().is_empty());
-    assert!(!manifest_path.exists());
-    assert!(!generated_artifact.exists());
-    assert!(unrelated_cache_file.exists());
+    let mut reloaded = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    let failure = reloaded
+        .load_state()
+        .expect_err("malformed state must fail preparation");
     assert_eq!(
-        fs::read_to_string(&registry_path).expect("read preserved registry"),
-        registry_contents
+        failure.phase(),
+        acacia_import_protocol::ImportFailurePhase::Preparation
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::StoreRejected
+    );
+    assert_eq!(failure.target(), &reloaded.target);
+    assert_eq!(
+        failure.context(),
+        &acacia_import_protocol::ImportFailureContext::Project {
+            project_root: project_root.to_string_lossy().into_owned(),
+        }
     );
 
-    fs::remove_dir_all(&project_dir).ok();
+    fs::remove_dir_all(project_root).ok();
 }
 
 #[test]
-fn load_state_rejects_corrupt_toml_state() {
-    let project_dir = make_temp_dir();
-    let asset_dir = project_dir.join("assets");
-    let cache_dir = project_import_cache_dir(&project_dir);
-    fs::create_dir_all(&asset_dir).expect("create asset dir");
-    fs::create_dir_all(&cache_dir).expect("create cache dir");
-    fs::write(project_dir.join("assets.registry"), "[[asset]\nid =").expect("write registry");
-    fs::write(cache_dir.join("import.manifest"), "[[entry]\nasset_id =").expect("write manifest");
+fn save_state_classifies_registry_rejection_as_project_publication_failure() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    pipeline.load_state().expect("load fresh state");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::CopyImporter)
-        .expect("register copy importer");
+    let source_id = AssetId::new();
+    pipeline.registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"
+schema = 2
 
-    assert!(pipeline.load_state().is_err());
+[[assets]]
+id = "{source_id}"
+path = "assets/unowned.txt"
+key = "project://assets/unowned.txt"
+type_name = "Text"
 
-    fs::remove_dir_all(&project_dir).ok();
+[assets.importer]
+importer_id = "unavailable"
+
+[assets.importer.settings]
+"#
+    ))
+    .expect("construct registry with a catalog-unowned importer");
+
+    let failure = pipeline
+        .save_state()
+        .expect_err("invalid registry must fail publication");
+    assert_eq!(
+        failure.phase(),
+        acacia_import_protocol::ImportFailurePhase::Publication
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::StoreRejected
+    );
+    assert_eq!(failure.target(), &pipeline.target);
+    assert_eq!(
+        failure.context(),
+        &acacia_import_protocol::ImportFailureContext::Project {
+            project_root: project_root.to_string_lossy().into_owned(),
+        }
+    );
+    assert!(failure.message().contains("unavailable"));
+
+    fs::remove_dir_all(project_root).ok();
+}
+
+#[test]
+fn stale_assets_returns_sources_with_changed_primary_inputs() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let source = asset_dir.join("item.txt");
+    fs::write(&source, b"initial").expect("write source");
+
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, crate::CopyImporter);
+    pipeline.import_all().expect("initial import");
+    assert!(pipeline.stale_assets().expect("fresh actions").is_empty());
+
+    fs::write(&source, b"changed content").expect("change source");
+    assert_eq!(pipeline.stale_assets().expect("changed action").len(), 1);
+
+    fs::remove_dir_all(project_root).ok();
 }
 
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 #[test]
 fn acacia_material_imported() {
     let asset_dir = make_temp_dir();
-    let cache_dir = make_temp_dir();
+    let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
     // Material files use the unified `.acaciadata` envelope with a
     // canonical `type = "..."` header.
@@ -390,18 +350,14 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     let source_path = asset_dir.join("red.acaciadata");
     fs::write(&source_path, mat_content).expect("write material");
 
-    let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(crate::AcaciaDataImporter::default())
-        .expect("register acaciadata importer");
+    let mut pipeline =
+        pipeline_with_importer(&asset_dir, &cache_dir, crate::AcaciaDataImporter::default());
 
     let imported = pipeline.import_all().expect("import_all");
     assert_eq!(imported.len(), 1);
 
     let id = imported[0].asset_id;
-    let cache_file = cache_dir
-        .join(default_target_cache_key())
-        .join(format!("{}.bin", id));
+    let cache_file = resolved_output_path(&pipeline, id);
     assert!(cache_file.exists(), "material cache file should exist");
 
     let cached = fs::read(&cache_file).expect("read cache");

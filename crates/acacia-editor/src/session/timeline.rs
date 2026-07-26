@@ -8,7 +8,16 @@ impl EditorSession {
         name: &str,
         duration: f32,
     ) -> (EditorCommandResult, Option<String>) {
-        match project::create_timeline_asset(&mut self.workspace.state, name, duration) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Create timeline failed", "assets", error),
+                    None,
+                );
+            }
+        };
+        match project::create_timeline_asset(&service, &mut self.workspace.state, name, duration) {
             Ok(path) => (
                 EditorCommandResult::succeeded(
                     format!("Created timeline {path}."),
@@ -91,15 +100,24 @@ impl EditorSession {
         name: &str,
         type_name: &str,
     ) -> EditorCommandResult {
-        let outcome =
-            project::timeline_add_track(&mut self.workspace.state, asset_id, name, type_name)
-                .map(|(op, _)| op);
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_add_track(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                name,
+                type_name,
+            )
+            .map(|(op, _)| op)
+        });
         self.commit_timeline_edit(outcome, "Add timeline track failed")
     }
 
     /// Remove a track lane (and its clips) from the timeline asset.
     pub fn timeline_remove_track(&mut self, asset_id: &str, track_id: &str) -> EditorCommandResult {
-        let outcome = project::timeline_remove_track(&mut self.workspace.state, asset_id, track_id);
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_remove_track(&service, &mut self.workspace.state, asset_id, track_id)
+        });
         self.commit_timeline_edit(outcome, "Remove timeline track failed")
     }
 
@@ -111,14 +129,17 @@ impl EditorSession {
         start: f64,
         duration: f64,
     ) -> EditorCommandResult {
-        let outcome = project::timeline_add_clip(
-            &mut self.workspace.state,
-            asset_id,
-            track_id,
-            start,
-            duration,
-        )
-        .map(|(op, _)| op);
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_add_clip(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                track_id,
+                start,
+                duration,
+            )
+            .map(|(op, _)| op)
+        });
         self.commit_timeline_edit(outcome, "Add timeline clip failed")
     }
 
@@ -129,8 +150,15 @@ impl EditorSession {
         track_id: &str,
         clip_id: &str,
     ) -> EditorCommandResult {
-        let outcome =
-            project::timeline_remove_clip(&mut self.workspace.state, asset_id, track_id, clip_id);
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_remove_clip(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                track_id,
+                clip_id,
+            )
+        });
         self.commit_timeline_edit(outcome, "Remove timeline clip failed")
     }
 
@@ -142,13 +170,16 @@ impl EditorSession {
         clip_id: &str,
         new_start: f64,
     ) -> EditorCommandResult {
-        let outcome = project::timeline_move_clip(
-            &mut self.workspace.state,
-            asset_id,
-            track_id,
-            clip_id,
-            new_start,
-        );
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_move_clip(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                track_id,
+                clip_id,
+                new_start,
+            )
+        });
         self.commit_timeline_edit(outcome, "Move timeline clip failed")
     }
 
@@ -161,14 +192,17 @@ impl EditorSession {
         new_start: f64,
         new_duration: f64,
     ) -> EditorCommandResult {
-        let outcome = project::timeline_trim_clip(
-            &mut self.workspace.state,
-            asset_id,
-            track_id,
-            clip_id,
-            new_start,
-            new_duration,
-        );
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_trim_clip(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                track_id,
+                clip_id,
+                new_start,
+                new_duration,
+            )
+        });
         self.commit_timeline_edit(outcome, "Trim timeline clip failed")
     }
 
@@ -179,8 +213,10 @@ impl EditorSession {
         name: &str,
         time: f64,
     ) -> EditorCommandResult {
-        let outcome = project::timeline_add_marker(&mut self.workspace.state, asset_id, name, time)
-            .map(|(op, _)| op);
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_add_marker(&service, &mut self.workspace.state, asset_id, name, time)
+                .map(|(op, _)| op)
+        });
         self.commit_timeline_edit(outcome, "Add timeline marker failed")
     }
 
@@ -190,8 +226,14 @@ impl EditorSession {
         asset_id: &str,
         marker_id: &str,
     ) -> EditorCommandResult {
-        let outcome =
-            project::timeline_remove_marker(&mut self.workspace.state, asset_id, marker_id);
+        let outcome = self.project_import_service().and_then(|service| {
+            project::timeline_remove_marker(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                marker_id,
+            )
+        });
         self.commit_timeline_edit(outcome, "Remove timeline marker failed")
     }
 }

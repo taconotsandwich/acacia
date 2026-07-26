@@ -370,18 +370,30 @@ mod tests {
     #[test]
     fn inspection_project_does_not_alias_canonical_sample() {
         let source = acacia_project::scaffold::sample_project_path("core").unwrap();
-        let source_registry = std::fs::read(source.join("assets.registry")).unwrap();
+        let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
+        let source_generation = source_store.generation_sha256().unwrap().to_owned();
+        let source_registry = source_store.registry().to_toml().unwrap();
         let (_staging, project) = stage_inspection_project("core").unwrap();
 
         assert_ne!(
             std::fs::canonicalize(&source).unwrap(),
             std::fs::canonicalize(&project).unwrap()
         );
-        std::fs::write(project.join("assets.registry"), b"staged mutation\n").unwrap();
+        let mut write = acacia_asset::ProjectImportStore::begin_write(&project).unwrap();
+        let asset_id = write.registry().all_entries().first().unwrap().id();
+        write
+            .registry_mut()
+            .replace_labels(asset_id, vec!["staged".to_owned()])
+            .unwrap();
+        let staged_store = write.commit().unwrap();
         assert_eq!(
-            std::fs::read(source.join("assets.registry")).unwrap(),
-            source_registry
+            staged_store.registry().lookup(asset_id).unwrap().labels(),
+            ["staged"]
         );
+
+        let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
+        assert_eq!(source_store.generation_sha256(), Some(&source_generation));
+        assert_eq!(source_store.registry().to_toml().unwrap(), source_registry);
     }
 
     #[cfg(target_os = "linux")]

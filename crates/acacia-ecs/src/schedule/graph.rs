@@ -34,6 +34,11 @@ impl SystemGraph {
         exclusive: &[bool],
         extra_edges: &[(usize, usize)],
     ) -> Self {
+        assert_eq!(
+            accesses.len(),
+            exclusive.len(),
+            "system access and exclusivity declarations must have equal lengths"
+        );
         let n = accesses.len();
         let mut edges = Vec::new();
 
@@ -44,17 +49,14 @@ impl SystemGraph {
                 }
             }
         }
+        edges.extend_from_slice(extra_edges);
 
-        for &(from, to) in extra_edges {
-            if from < n && to < n && from != to {
-                edges.push((from, to));
-            }
-        }
-
-        Self {
-            graph: DependencyGraph::new(n, edges)
-                .expect("system graph only constructs edges between known systems"),
-        }
+        let graph = DependencyGraph::new(n, edges)
+            .expect("system dependency edges must reference registered systems");
+        graph
+            .topological_order()
+            .expect("system dependency graph must be acyclic before execution");
+        Self { graph }
     }
 
     /// Returns the list of system indices that must complete before `index` runs.

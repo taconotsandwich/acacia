@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_file, AssetRegistry};
+use acacia_asset::{hash_file, AssetRegistry, Sha256Digest};
 use acacia_core::AssetId;
 
 /// Detects file renames and moves by comparing content hashes.
@@ -10,14 +10,12 @@ use acacia_core::AssetId;
 /// same content hash appears at a new path, we consider this a rename/move
 /// and update the registry entry rather than treating it as a delete + add.
 ///
-/// Note: Step 1 replaced the manifest's `source_hash` field with a composite
-/// `input_fingerprint`, so the detector no longer reads the hash from the
-/// manifest. Instead it tracks paths that disappear and lazily probes any new
-/// file's hash to find matches. This requires a previous snapshot of source
-/// hashes — see [`Self::with_known_hashes`].
+/// The complete import action includes the exact source key, so it is not a
+/// rename index. Callers provide a source-content snapshot captured before a
+/// path disappears; new files are then probed against that snapshot.
 pub struct RenameDetector {
     /// Maps content hash -> (asset_id, old_path) for assets whose files are missing.
-    missing: HashMap<String, (AssetId, String)>,
+    missing: HashMap<Sha256Digest, (AssetId, String)>,
 }
 
 impl RenameDetector {
@@ -27,17 +25,17 @@ impl RenameDetector {
     pub fn with_known_hashes(
         registry: &AssetRegistry,
         asset_dir: &Path,
-        known_hashes: &HashMap<String, String>,
+        known_hashes: &HashMap<String, Sha256Digest>,
     ) -> Self {
         let mut missing = HashMap::new();
         for entry in registry.all_entries() {
-            let Some(source_path) = source_path_from_registry_path(&entry.path) else {
+            let Some(source_path) = source_path_from_registry_path(entry.path()) else {
                 continue;
             };
             let full_path = asset_dir.join(source_path);
             if !full_path.exists() {
-                if let Some(hash) = known_hashes.get(&entry.path) {
-                    missing.insert(hash.clone(), (entry.id, entry.path.clone()));
+                if let Some(hash) = known_hashes.get(entry.path()) {
+                    missing.insert(hash.clone(), (entry.id(), entry.path().to_owned()));
                 }
             }
         }
@@ -136,7 +134,7 @@ mod tests {
         // Register original path.
         let mut registry = AssetRegistry::new();
         let id = registry
-            .register_with_type("assets/original.txt", "TextAsset")
+            .register_authored_source("assets/original.txt", "TextAsset")
             .unwrap();
 
         // Record the known hash for the source file.
@@ -169,7 +167,7 @@ mod tests {
 
         let mut registry = AssetRegistry::new();
         let _id = registry
-            .register_with_type("assets/stable.txt", "TextAsset")
+            .register_authored_source("assets/stable.txt", "TextAsset")
             .unwrap();
 
         // File exists at original path.

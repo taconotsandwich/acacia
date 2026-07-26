@@ -12,12 +12,13 @@ mesh = ["acacia-model-import/mesh"]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-model-import = { path = "../acacia-model-import" }
 acacia-ufbx = { path = "../acacia-ufbx" }
-toml = { workspace = true }
 ufbx = { workspace = true }
 
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
+acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 tempfile = { workspace = true }
+toml = { workspace = true }

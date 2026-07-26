@@ -7,6 +7,7 @@ fn baked_atex_uses_the_sole_v1_contract() {
         1,
         1,
         1,
+        true,
         TextureFormatOverride::Original,
         false,
         InputColorSpace::Srgb,

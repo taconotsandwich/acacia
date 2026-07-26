@@ -8,11 +8,11 @@ fn import_preserves_preassigned_asset_ids() {
 
     std::fs::create_dir_all(project_dir.join("assets/data")).unwrap();
     std::fs::write(project_dir.join("assets/data/payload.txt"), b"payload").unwrap();
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        format!(
+    write_project_registry(
+        project_dir,
+        &format!(
             r#"
-schema = 1
+schema = 2
 
 [[assets]]
 id = "{fixed_id}"
@@ -20,10 +20,14 @@ path = "assets/data/payload.txt"
 key = "project://assets/data/payload.txt"
 type_name = "TextAsset"
 labels = []
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
 "#
         ),
-    )
-    .unwrap();
+    );
     std::fs::write(
         project_dir.join("acacia.toml"),
         r#"
@@ -41,35 +45,48 @@ enabled = []
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
 
-    let import_manifest = acacia_asset::ImportManifest::from_toml(
-        &std::fs::read_to_string(ctx.cache_dir.join("import.manifest")).unwrap(),
-    )
-    .unwrap();
-    let target_key = ctx.target.import_target(ctx.role).cache_key();
+    let target = ctx.target.import_target(ctx.role);
+    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    let import_manifest = store.manifest(&target).unwrap();
     let output = import_manifest
-        .output_for_profile(fixed_id, &target_key)
+        .output(fixed_id)
         .expect("import manifest records the preassigned asset output");
-    assert!(Path::new(&output.output_path).is_file());
-    let registry_source = std::fs::read_to_string(project_dir.join("assets.registry")).unwrap();
-    let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
-    assert!(registry.lookup(fixed_id).is_some());
+    assert_eq!(output.asset_id, fixed_id);
+    assert!(
+        store
+            .output_path(&target, fixed_id)
+            .unwrap()
+            .expect("verified output path")
+            .is_file()
+    );
+    assert!(store.registry().lookup(fixed_id).is_some());
 }
 
 #[test]
-fn import_output_index_uses_only_the_target_profile_record() {
+fn import_output_index_reads_the_selected_target_manifest() {
     let dir = tempfile::tempdir().unwrap();
-    let cache_dir = dir.path().join(".acacia-cache");
     let id = AssetId::new();
+    let web_target = TargetPlatform::Web.import_target(ImportRole::Client);
+    let linux_target = TargetPlatform::Linux.import_target(ImportRole::Client);
 
-    let web_path = write_import_output(&cache_dir, "web", id, "web-texture.ktx2", b"web");
-    write_import_output(&cache_dir, "desktop", id, "desktop-texture.dds", b"desktop");
-
-    let index = ImportOutputIndex::load(&cache_dir, "web").unwrap();
-    let web_path = std::fs::canonicalize(web_path).unwrap();
-    assert_eq!(
-        index.lookup(id).unwrap().as_deref(),
-        Some(web_path.as_path())
+    let web_path = write_import_output(
+        dir.path(),
+        &web_target,
+        id,
+        "web-texture.ktx2",
+        b"web",
     );
+    write_import_output(
+        dir.path(),
+        &linux_target,
+        id,
+        "linux-texture.dds",
+        b"linux",
+    );
+
+    let index = ImportOutputIndex::load(dir.path(), &web_target).unwrap();
+    assert_eq!(index.read(id).unwrap().as_deref(), Some(b"web".as_slice()));
+    assert_eq!(std::fs::read(web_path).unwrap(), b"web");
 }
 
 #[test]
@@ -123,17 +140,16 @@ fn scaffold_project_registry_and_world_refs_are_valid() {
     let fixture = acacia_project::scaffold::sample_project_path("3d-minimal").unwrap();
     copy_dir_recursive(&fixture, &project_dir).unwrap();
 
-    let registry_path = project_dir.join("assets.registry");
-    let registry_source = std::fs::read_to_string(&registry_path).unwrap();
-    let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
+    let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    let registry = store.registry();
 
     for entry in registry.all_entries() {
-        let asset_path = project_dir.join(&entry.path);
+        let asset_path = project_dir.join(entry.path());
         assert!(
             asset_path.exists(),
             "missing scaffold project asset {} for {}",
             asset_path.display(),
-            entry.id
+            entry.id()
         );
     }
 

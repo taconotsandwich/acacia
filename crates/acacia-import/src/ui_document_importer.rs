@@ -15,8 +15,7 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
 pub const UI_DOCUMENT_IMPORTER_V1: &str = "v1";
@@ -38,24 +37,33 @@ impl Importer for UIDocumentImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn analyze(
+        &self,
+        _request: &acacia_asset::ImportAnalyzeRequest,
+    ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
+        Ok(acacia_asset::ImportAnalysis::new(
+            self.metadata().algorithm_version,
+        )?)
+    }
 
-        let output_path_str = ctx.cache_path(ctx.asset_id);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
+
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         fs::copy(source, &output_path)?;
 
-        let output_hash = hash_file(&output_path)?;
-
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "UIDocument",
             output_path.to_string_lossy().to_string(),
-            output_hash,
-            std::mem::take(&mut ctx.dependencies),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }
@@ -63,23 +71,16 @@ impl Importer for UIDocumentImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportContext;
+    use acacia_asset::ImportExecuteRequest;
     use acacia_core::AssetId;
-    use std::collections::HashMap;
 
-    fn make_ctx(cache_dir: &Path, source: &Path) -> ImportContext {
-        ImportContext {
-            asset_id: AssetId::new(),
-            source_path: source.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: HashMap::new(),
-            fingerprint_inputs: Vec::new(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: Default::default(),
-        }
+    fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
+        crate::test_support::execute_request(
+            AssetId::new(),
+            source.to_string_lossy(),
+            cache_dir.to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+        )
     }
 
     fn temp() -> std::path::PathBuf {
@@ -99,8 +100,8 @@ mod tests {
         let html = b"<html><body><div id=\"root\">hi</div></body></html>";
         fs::write(&source, html).expect("write source");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = match UIDocumentImporter.import(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = match UIDocumentImporter.execute(&ctx) {
             Ok(r) => r,
             Err(err) => panic!("import failed: {err}"),
         };

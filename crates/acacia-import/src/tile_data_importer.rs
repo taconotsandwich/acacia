@@ -14,8 +14,7 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
 pub struct TileDataImporter;
@@ -35,8 +34,17 @@ impl Importer for TileDataImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn analyze(
+        &self,
+        _request: &acacia_asset::ImportAnalyzeRequest,
+    ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
+        Ok(acacia_asset::ImportAnalysis::new(
+            self.metadata().algorithm_version,
+        )?)
+    }
+
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
         let source_bytes = fs::read(source)?;
         acacia_tilemap::TileData::from_bytes(&source_bytes).map_err(|error| {
             AssetRegistryError::Import(format!(
@@ -45,21 +53,21 @@ impl Importer for TileDataImporter {
             ))
         })?;
 
-        let output_path_str = ctx.cache_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         fs::copy(source, &output_path)?;
 
-        let output_hash = hash_file(&output_path)?;
-
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "TileData",
             output_path.to_string_lossy().to_string(),
-            output_hash,
-            std::mem::take(&mut ctx.dependencies),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }
@@ -67,23 +75,16 @@ impl Importer for TileDataImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportContext;
+    use acacia_asset::ImportExecuteRequest;
     use acacia_core::AssetId;
-    use std::collections::HashMap;
 
-    fn make_ctx(cache_dir: &Path, source: &Path) -> ImportContext {
-        ImportContext {
-            asset_id: AssetId::new(),
-            source_path: source.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: HashMap::new(),
-            fingerprint_inputs: Vec::new(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: Default::default(),
-        }
+    fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
+        crate::test_support::execute_request(
+            AssetId::new(),
+            source.to_string_lossy(),
+            cache_dir.to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+        )
     }
 
     fn temp() -> std::path::PathBuf {
@@ -108,8 +109,8 @@ mod tests {
         .to_bytes();
         fs::write(&source, &bytes).expect("write source");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = match TileDataImporter.import(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = match TileDataImporter.execute(&ctx) {
             Ok(r) => r,
             Err(err) => panic!("import failed: {err}"),
         };
@@ -130,8 +131,8 @@ mod tests {
         let source = asset_dir.join("grid.tile-data");
         fs::write(&source, [1u8, 0]).expect("write two-byte payload");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let err = match TileDataImporter.import(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let err = match TileDataImporter.execute(&ctx) {
             Ok(_) => panic!("two-byte payload should fail"),
             Err(err) => err,
         };

@@ -16,7 +16,6 @@ use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutput
 use super::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::GraphicsBackend;
-use acacia_asset::AssetRegistry;
 use acacia_core::AssetId;
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
@@ -159,45 +158,35 @@ struct ProjectShaderInputs {
 }
 
 fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInputs, CliError> {
-    let registry_path = ctx.project_dir.join("assets.registry");
-    let registry = if registry_path.exists() {
-        AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)
-            .map_err(|error| CliError::Other(format!("failed to load asset registry: {error}")))?
-    } else {
-        AssetRegistry::new()
-    };
-    let profile = ctx.target.import_target(ctx.role);
-    let output_index = ImportOutputIndex::load(&ctx.cache_dir, &profile.cache_key())?;
+    let target = ctx.target.import_target(ctx.role);
+    let output_index = ImportOutputIndex::load(&ctx.project_dir, &target)?;
+    let registry = output_index.registry();
     let excluded = editor_only_graph_view_asset_ids(&registry, &output_index)?;
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
     let mut content_variants = Vec::new();
     for entry in registry.all_entries() {
-        if excluded.contains(&entry.id) {
+        if excluded.contains(&entry.id()) {
             continue;
         }
-        let Some(cache_file) = output_index.lookup(entry.id)? else {
+        let Some(source) = output_index.read(entry.id())? else {
             continue;
         };
-        let type_name = entry.type_name.as_deref();
-        if type_name != Some(SHADER_TYPE_NAME) && type_name != Some(PARTICLE_EFFECT_TYPE_NAME) {
+        let type_name = entry.type_name();
+        if type_name != SHADER_TYPE_NAME && type_name != PARTICLE_EFFECT_TYPE_NAME {
             continue;
         }
-        let key = entry.key.as_ref().ok_or_else(|| {
-            CliError::Other(format!(
-                "shader-relevant asset {} has no canonical asset key",
-                entry.id
-            ))
-        })?;
-        let source = std::fs::read_to_string(&cache_file).map_err(|error| {
+        let key = entry.key();
+        let source = String::from_utf8(source).map_err(|error| {
             CliError::Other(format!(
                 "shader-relevant asset '{}' ({}) is not valid UTF-8: {error}",
-                key, entry.id
+                key,
+                entry.id()
             ))
         })?;
-        if type_name == Some(SHADER_TYPE_NAME) {
-            let library_key = format!("project://{}", entry.id);
-            source_ids.insert(library_key.clone(), entry.id);
+        if type_name == SHADER_TYPE_NAME {
+            let library_key = format!("project://{}", entry.id());
+            source_ids.insert(library_key.clone(), entry.id());
             sources.push(acacia_shader_aot::ProjectShaderSource {
                 library_key,
                 virtual_path: virtual_path(key.as_str()),
@@ -209,7 +198,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
                     CliError::Other(format!(
                         "particle effect '{}' ({}) failed build-time shader composition: {error}",
                         virtual_path(key.as_str()),
-                        entry.id
+                        entry.id()
                     ))
                 })?;
             content_variants.push(variant);

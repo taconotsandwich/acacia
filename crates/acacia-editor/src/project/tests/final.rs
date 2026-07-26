@@ -1,8 +1,9 @@
 #[test]
 fn edit_node_asset_node_field_journaled_rewrites_node_file() {
     let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let node_id = Uuid::from_u128(0x2222);
     let node_file = NodeFile {
         header: NodeHeader {
@@ -26,7 +27,7 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
             overrides: None,
         }],
     };
-    let path = write_node_asset(&mut state, "card", &node_file).unwrap();
+    let path = write_node_asset(&service, &mut state, "card", &node_file).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -35,9 +36,10 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
         .unwrap()
         .id
         .clone();
-    let file = temp.path().join(&path);
+    let file = project_dir.join(&path);
 
     let operation = edit_node_asset_node_field_journaled(
+        &service,
         &mut state,
         &asset_id,
         &node_id.to_string(),
@@ -50,12 +52,12 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
     let edited = std::fs::read_to_string(&file).unwrap();
     assert!(edited.contains("name = \"Renamed Card\""));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains("name = \"Card\""));
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains("name = \"Renamed Card\""));
@@ -64,8 +66,9 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
 #[test]
 fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
     let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let node_id = Uuid::from_u128(0x2222);
     let node_file = NodeFile {
         header: NodeHeader {
@@ -90,16 +93,17 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
         }],
     };
     let relative_path = "assets/node-assets/card.acacia";
-    let node_path = temp.path().join(relative_path);
+    let node_path = project_dir.join(relative_path);
     std::fs::create_dir_all(node_path.parent().unwrap()).unwrap();
     write_node_file(&node_path, &node_file).unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = registry
-        .register_with_type(relative_path, "UIDocument")
+    let asset_id = test_importer_catalog("node", "acacia", ImportStage::Source)
+        .register_imported_source(&mut registry, relative_path, "UIDocument")
         .unwrap();
-    write_asset_registry(&temp.path().join("assets.registry"), &registry).unwrap();
+    write_test_registry(&project_dir, &registry);
 
     let result = edit_node_asset_node_field_journaled(
+        &service,
         &mut state,
         &asset_id.to_string(),
         &node_id.to_string(),
@@ -122,7 +126,8 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
     write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
-    let path = create_ui_document_asset(&mut state, "hud").unwrap();
+    let service = project_import_service_for_project(temp.path()).unwrap();
+    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -133,21 +138,22 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
         .clone();
     let file = temp.path().join(&path);
 
-    let operation =
-        edit_ui_document_element_field_journaled(&mut state, &asset_id, "button", "text", "Play")
-            .unwrap();
+    let operation = edit_ui_document_element_field_journaled(
+        &service, &mut state, &asset_id, "button", "text", "Play",
+    )
+    .unwrap();
 
     assert!(operation.has_effect());
     let edited = std::fs::read_to_string(&file).unwrap();
     assert!(edited.contains(">Play</button>"));
     assert!(edited.contains("data-acacia-id=\"button\""));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains(">Click</button>"));
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains(">Play</button>"));
@@ -158,15 +164,22 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
 /// keep every byte outside their own splice identical.
 const UI_ELEMENT_FIXTURE: &str = "<!doctype html>\n<!-- hud authoring fixture -->\n<html>\n  <head>\n    <style>\n      #panel-root { padding: 12px; }\n      .row { display: flex; }\n    </style>\n  </head>\n  <body>\n    <panel data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label data-acacia-id=\"title\" class=\"row\">Title</label>\n      <button data-acacia-id=\"start\">Start</button>\n      <button data-acacia-id=\"quit\">Quit</button>\n    </panel>\n  </body>\n</html>\n";
 
-fn project_with_ui_fixture() -> (tempfile::TempDir, EditorState, String, PathBuf) {
+fn project_with_ui_fixture() -> (
+    tempfile::TempDir,
+    EditorState,
+    acacia_import::ProjectImportService,
+    String,
+    PathBuf,
+) {
     let temp = tempfile::tempdir().unwrap();
     write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
-    let path = create_ui_document_asset(&mut state, "hud").unwrap();
+    let service = project_import_service_for_project(temp.path()).unwrap();
+    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     std::fs::write(&file, UI_ELEMENT_FIXTURE).unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -175,15 +188,16 @@ fn project_with_ui_fixture() -> (tempfile::TempDir, EditorState, String, PathBuf
         .unwrap()
         .id
         .clone();
-    (temp, state, asset_id, file)
+    (temp, state, service, asset_id, file)
 }
 
 #[test]
 fn move_ui_document_element_journaled_reorders_and_restores_exact_bytes() {
-    let (_temp, mut state, asset_id, file) = project_with_ui_fixture();
+    let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read(&file).unwrap();
 
     let operation = move_ui_document_element_journaled(
+        &service,
         &mut state,
         &asset_id,
         "quit",
@@ -201,18 +215,19 @@ fn move_ui_document_element_journaled_reorders_and_restores_exact_bytes() {
     assert!(after.starts_with("<!doctype html>\n<!-- hud authoring fixture -->"));
     assert!(after.contains("#panel-root { padding: 12px; }"));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), before);
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), after);
 }
 
 #[test]
 fn move_ui_document_element_into_own_subtree_is_rejected() {
-    let (_temp, mut state, asset_id, file) = project_with_ui_fixture();
+    let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read(&file).unwrap();
 
     let error = move_ui_document_element_journaled(
+        &service,
         &mut state,
         &asset_id,
         "panel-root",
@@ -227,29 +242,30 @@ fn move_ui_document_element_into_own_subtree_is_rejected() {
 
 #[test]
 fn delete_ui_document_element_journaled_removes_only_its_line() {
-    let (_temp, mut state, asset_id, file) = project_with_ui_fixture();
+    let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read_to_string(&file).unwrap();
 
-    let operation = delete_ui_document_element_journaled(&mut state, &asset_id, "start").unwrap();
+    let operation =
+        delete_ui_document_element_journaled(&service, &mut state, &asset_id, "start").unwrap();
     assert!(operation.has_effect());
 
     let after = std::fs::read_to_string(&file).unwrap();
     let deleted_line = "      <button data-acacia-id=\"start\">Start</button>\n";
     assert_eq!(before.replace(deleted_line, ""), after);
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), after);
 }
 
 #[test]
 fn duplicate_ui_document_element_journaled_inserts_copy_with_fresh_id() {
-    let (_temp, mut state, asset_id, file) = project_with_ui_fixture();
+    let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read_to_string(&file).unwrap();
 
     let (operation, new_id) =
-        duplicate_ui_document_element_journaled(&mut state, &asset_id, "start").unwrap();
+        duplicate_ui_document_element_journaled(&service, &mut state, &asset_id, "start").unwrap();
     assert!(operation.has_effect());
     assert_eq!(new_id, "start-copy");
 
@@ -262,20 +278,25 @@ fn duplicate_ui_document_element_journaled_inserts_copy_with_fresh_id() {
     assert_eq!(after.matches("data-acacia-id=\"start\"").count(), 1);
     assert_eq!(after.matches("data-acacia-id=\"start-copy\"").count(), 1);
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), after);
 }
 
 #[test]
 fn rename_ui_document_element_id_journaled_touches_only_the_id_attribute() {
-    let (_temp, mut state, asset_id, file) = project_with_ui_fixture();
+    let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
     let before = std::fs::read_to_string(&file).unwrap();
 
-    let operation =
-        rename_ui_document_element_id_journaled(&mut state, &asset_id, "panel-root", "hud")
-            .unwrap();
+    let operation = rename_ui_document_element_id_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        "panel-root",
+        "hud",
+    )
+    .unwrap();
     assert!(operation.has_effect());
 
     let after = std::fs::read_to_string(&file).unwrap();
@@ -285,16 +306,17 @@ fn rename_ui_document_element_id_journaled_touches_only_the_id_attribute() {
     assert_eq!(before.replace(" id=\"panel-root\"", " id=\"hud\""), after);
     assert!(after.contains("data-acacia-id=\"panel-root\" id=\"hud\" class=\"root\""));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
 }
 
 #[test]
 fn rename_ui_document_element_id_journaled_removes_id_on_empty_value() {
-    let (_temp, mut state, asset_id, file) = project_with_ui_fixture();
+    let (_temp, mut state, service, asset_id, file) = project_with_ui_fixture();
 
     let operation =
-        rename_ui_document_element_id_journaled(&mut state, &asset_id, "panel-root", "").unwrap();
+        rename_ui_document_element_id_journaled(&service, &mut state, &asset_id, "panel-root", "")
+            .unwrap();
     assert!(operation.has_effect());
 
     let after = std::fs::read_to_string(&file).unwrap();

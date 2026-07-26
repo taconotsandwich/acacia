@@ -5,14 +5,14 @@ fn importer_rejects_untyped_acaciadata() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("untyped.acaciadata");
     fs::write(&source, "value = 1\n").unwrap();
-    let mut context = ImportContext::new(
+    let context = crate::test_support::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
 
-    let error = match AcaciaDataImporter::default().import(&mut context) {
+    let error = match AcaciaDataImporter::default().execute(&context) {
         Err(error) => error,
         Ok(_) => panic!("untyped .acaciadata must be rejected"),
     };
@@ -32,7 +32,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
     ] {
         let source = dir.path().join(format!("{type_name}.acaciadata"));
         fs::write(&source, format!("type = \"{type_name}\"\n")).unwrap();
-        let mut context = ImportContext::new(
+        let context = crate::test_support::execute_request(
             AssetId::new(),
             source.to_string_lossy().to_string(),
             dir.path().join("cache").to_string_lossy().to_string(),
@@ -40,7 +40,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
         );
 
         let error = importer
-            .import(&mut context)
+            .execute(&context)
             .err()
             .expect("disabled clip packages must reject the import");
         assert!(error.to_string().contains(package), "{error}");
@@ -53,7 +53,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
     let source = dir.path().join("material.acaciadata");
     let contents = "type = \"MaterialAsset\"\n";
     fs::write(&source, contents).unwrap();
-    let mut context = ImportContext::new(
+    let context = crate::test_support::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
@@ -61,7 +61,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
     );
 
     let result = AcaciaDataImporter::for_packages(false, false)
-        .import(&mut context)
+        .execute(&context)
         .expect("generic typed data must not require an optional package");
 
     assert_eq!(result.outputs.len(), 1);
@@ -143,7 +143,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
          duration = 0.1\n",
     )
     .unwrap();
-    let mut context = ImportContext::new(
+    let context = crate::test_support::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
@@ -151,7 +151,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
     );
 
     let error = AcaciaDataImporter::for_packages(true, false)
-        .import(&mut context)
+        .execute(&context)
         .err()
         .expect("noncanonical schema identity must be rejected");
 
@@ -169,7 +169,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("graph.acaciadata");
     fs::write(&source, b"type = \"Graph\"\nschema = \"acacia.graph.v1\"\n").unwrap();
-    let mut context = ImportContext::new(
+    let context = crate::test_support::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
@@ -177,7 +177,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
     );
 
     let error = AcaciaDataImporter::default()
-        .import(&mut context)
+        .execute(&context)
         .err()
         .expect("Graph source must never copy through")
         .to_string();
@@ -185,5 +185,5 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
         error.contains("requires engine package acacia-graph"),
         "{error}"
     );
-    assert!(!Path::new(&context.cache_path(context.asset_id)).exists());
+    assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }

@@ -29,6 +29,7 @@ impl EditorState {
         self.saved_nodes.clear();
         self.assets.clear();
         self.saved_assets.clear();
+        self.clear_all_asset_import_diagnostics();
         self.script_behaviors.clear();
         self.reference_type_defaults.clear();
         self.reference_owner_layouts.clear();
@@ -310,6 +311,7 @@ impl EditorState {
 
     pub fn set_assets(&mut self, assets: Vec<AssetEntry>) {
         self.assets = assets;
+        self.prune_asset_import_diagnostics();
         self.saved_assets = self.assets.clone();
         self.node_asset_sources.clear();
         self.rebuild_expanded();
@@ -343,6 +345,7 @@ impl EditorState {
     /// disk-corrupting) case exists, so no special handling is needed here.
     pub fn set_assets_preserving_history(&mut self, assets: Vec<AssetEntry>) {
         self.assets = assets;
+        self.prune_asset_import_diagnostics();
         self.saved_assets = self.assets.clone();
         self.node_asset_sources.clear();
         self.rebuild_expanded();

@@ -220,11 +220,13 @@ fn build_bundle_with_options(
         &root,
         options.release,
         &plan.cargo_features,
+        &plan.import_features,
         &plan.artifacts,
     )?;
 
     let profile_dir = cargo_target_dir(&root).join(profile);
     let cli_bin = profile_dir.join(binary_name("acacia"));
+    let import_worker_bin = profile_dir.join(binary_name("acacia-import-worker"));
     remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
     let staged = if headed {
         let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
@@ -234,6 +236,7 @@ fn build_bundle_with_options(
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             cli_bin: &cli_bin,
+            import_worker_bin: &import_worker_bin,
             dotnet_config,
             manifest_path: &plan.manifest_path,
             artifacts: &plan.artifacts,
@@ -252,6 +255,7 @@ fn build_bundle_with_options(
                         (launcher_bin.as_path(), "dev.acacia"),
                         (editor_bin.as_path(), "dev.acacia.editor-shell"),
                         (cli_bin.as_path(), "dev.acacia.cli"),
+                        (import_worker_bin.as_path(), "dev.acacia.import-worker"),
                     ],
                 )?;
                 StagedBundle::MacosApp(app_dir)
@@ -265,11 +269,24 @@ fn build_bundle_with_options(
         }
     } else {
         let bundle_dir = target_bundle_dir(&root, target);
-        stage_cli_bundle(&root, &bundle_dir, &cli_bin, dotnet_config, &plan.artifacts)?;
+        stage_cli_bundle(
+            &root,
+            &bundle_dir,
+            &cli_bin,
+            &import_worker_bin,
+            dotnet_config,
+            &plan.artifacts,
+        )?;
         if target == DesktopTargetPlatform::MacOs {
             // Same stable-identity signing for the headless macOS CLI bundle so
             // its TCC grants survive rebuilds.
-            sign_dev_binaries(&root, &[(cli_bin.as_path(), "dev.acacia.cli")])?;
+            sign_dev_binaries(
+                &root,
+                &[
+                    (cli_bin.as_path(), "dev.acacia.cli"),
+                    (import_worker_bin.as_path(), "dev.acacia.import-worker"),
+                ],
+            )?;
         }
         StagedBundle::Tree(bundle_dir)
     };
@@ -370,6 +387,10 @@ fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static st
     }
     if artifacts.contains(&BundleArtifact::Cli) {
         packages.push("acacia-cli");
+    }
+    if artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorShell)
+    {
+        packages.push("acacia-import");
     }
     packages
 }

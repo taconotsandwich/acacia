@@ -14,7 +14,7 @@ use acacia_node::{NodeError, NodeInstanceResolver};
 use acacia_node::{NodeFile, NODE_FILE_FORMAT};
 #[cfg(test)]
 use acacia_node::{NodeHeader, NodeSettings, Transform3DData};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 const MAX_NODE_NAME_LEN: usize = 256;
 const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
@@ -51,6 +51,8 @@ mod field_kinds;
 mod field_path;
 #[path = "state/field_values.rs"]
 mod field_values;
+#[path = "state/import_diagnostics.rs"]
+mod import_diagnostics;
 #[path = "state/inspector.rs"]
 mod inspector;
 #[path = "state/inspector_commands.rs"]
@@ -105,6 +107,9 @@ mod selection;
 mod settings_inspector_state;
 #[path = "state/snapshot.rs"]
 mod snapshot;
+#[cfg(test)]
+#[path = "state/test_project_import.rs"]
+mod test_project_import;
 #[path = "state/tool.rs"]
 mod tool;
 #[path = "state/value_format.rs"]
@@ -189,6 +194,7 @@ pub struct EditorState {
     project_settings_dirty: bool,
     scripts_dirty: bool,
     console_entries: Vec<ConsoleEntry>,
+    asset_import_diagnostics: BTreeMap<String, EditorDiagnostic>,
     selected_node_id: String,
     /// The full multi-selection set (the active `selected_node_id` is its
     /// primary). Collapses to the active on any single-selection change.
@@ -243,6 +249,7 @@ impl Default for EditorState {
             project_settings_dirty: false,
             scripts_dirty: false,
             console_entries: Vec::new(),
+            asset_import_diagnostics: BTreeMap::new(),
             selected_node_id: String::new(),
             selected_node_ids: Vec::new(),
             selected_asset_id: String::new(),

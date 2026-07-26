@@ -238,6 +238,9 @@ pub struct AssetSection {
     pub memory: AssetMemoryConfig,
 
     #[serde(default)]
+    pub action_cache: Option<ActionCacheConfig>,
+
+    #[serde(default)]
     pub keys: HashMap<String, AssetId>,
 
     #[serde(default)]
@@ -245,6 +248,15 @@ pub struct AssetSection {
 
     #[serde(default)]
     pub content_groups: HashMap<String, ContentGroupConfig>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActionCacheConfig {
+    pub endpoint: String,
+
+    #[serde(default)]
+    pub bearer_token_env: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

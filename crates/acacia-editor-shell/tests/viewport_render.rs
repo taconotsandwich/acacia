@@ -251,7 +251,7 @@ fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
     latest
 }
 
-fn write_ui_fixture(project: &std::path::Path) -> std::path::PathBuf {
+fn write_ui_fixture(project: &std::path::Path) {
     let ui_dir = project.join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
     let hud_html = r##"
@@ -272,68 +272,72 @@ fn write_ui_fixture(project: &std::path::Path) -> std::path::PathBuf {
         </html>
         "##;
     std::fs::write(ui_dir.join("hud.html"), hud_html).expect("write UI document");
-    std::fs::write(
-        project.join("assets.registry"),
-        format!(
-            r#"schema = 1
+    let asset_id = UI_DOCUMENT_ID.parse().expect("valid UI document id");
+    let target = acacia_asset::ImportTarget::default();
+    let mut write =
+        acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
+    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"schema = 2
 
 [[assets]]
 id = "{UI_DOCUMENT_ID}"
 path = "assets/ui/hud.html"
 key = "project://assets/ui/hud.html"
 type_name = "UIDocument"
-"#
-        ),
-    )
-    .expect("write registry");
-    // The viewport hydrates UI documents from the project import cache (not the
-    // raw source), so author the imported artifact the renderer reads back and
-    // return the exact-target import directory the test points the viewport at.
-    author_ui_import_cache(project, UI_DOCUMENT_ID, hud_html)
-}
 
-// Author the imported UI-document artifact the viewport reads from the project
-// import cache: the exact output bytes under the default target profile plus the
-// manifest entry that validates and locates them. Returns the exact-target import
-// directory (`cache_root/<profile>`) for `set_mesh_cache_dir`.
-fn author_ui_import_cache(
-    project_root: &std::path::Path,
-    asset_id: &str,
-    html: &str,
-) -> std::path::PathBuf {
-    use acacia_asset::{ImportManifest, ImportRecord, ImportTarget, ManifestOutput};
-    let cache_root = acacia_asset::project_import_cache_dir(project_root);
-    let profile = ImportTarget::default().cache_key();
-    let profile_dir = cache_root.join(&profile);
-    std::fs::create_dir_all(&profile_dir).expect("create import profile dir");
-    let output_path = profile_dir.join(format!("{asset_id}.uidoc"));
-    std::fs::write(&output_path, html.as_bytes()).expect("write imported UI document");
-    let mut manifest = ImportManifest::new();
-    manifest
-        .upsert(ImportRecord {
-            source_path: "assets/ui/hud.html".to_string(),
-            profile_name: profile,
-            importer_id: "test.viewport_render".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: format!("input-{asset_id}"),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![ManifestOutput {
-                asset_id: asset_id.parse().expect("valid asset id"),
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+"#
+    ))
+    .expect("parse registry");
+    let savepoint = write.begin_savepoint().expect("begin savepoint");
+    let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
+    std::fs::copy(ui_dir.join("hud.html"), &staged).expect("stage UI document");
+    let prepared = savepoint
+        .prepare(std::slice::from_ref(&staged))
+        .expect("prepare UI document");
+    let output = prepared.outputs().next().unwrap();
+    let object_sha256 = output.object_sha256().clone();
+    write
+        .manifest_mut(&target)
+        .upsert(acacia_asset::ImportRecord {
+            action: acacia_asset::ImportActionIdentity::new(
+                acacia_asset::ImportPrimaryInput::new(
+                    asset_id,
+                    acacia_asset::AssetKey::project("assets/ui/hud.html").unwrap(),
+                    acacia_asset::hash_file(&ui_dir.join("hud.html")).unwrap(),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                acacia_asset::ImporterSettings::empty(),
+                target.clone(),
+                acacia_asset::ImporterActionIdentity::new(
+                    "ui-document",
+                    "1",
+                    "test",
+                    "acacia-ui",
+                    "acacia-test-engine",
+                    acacia_asset::ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+            outputs: vec![acacia_asset::ManifestOutput {
+                asset_id,
                 subasset: None,
                 type_name: "UIDocument".to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(&output_path).expect("hash output"),
+                object_sha256,
                 dependencies: Vec::new(),
             }],
         })
-        .expect("record import output");
-    std::fs::write(
-        cache_root.join("import.manifest"),
-        manifest.to_toml().expect("manifest toml"),
-    )
-    .expect("write import manifest");
-    profile_dir
+        .expect("record UI import");
+    write
+        .publish_savepoint(prepared)
+        .expect("publish UI document");
+    write.commit().expect("commit project import generation");
 }
 
 #[test]
@@ -345,10 +349,15 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    let cache_dir = write_ui_fixture(project.path());
+    write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_mesh_cache_dir(cache_dir);
+    renderer
+        .set_project_import_store(
+            project.path().to_path_buf(),
+            acacia_asset::ImportTarget::default(),
+        )
+        .expect("open project import store");
     renderer.set_world(&ui_world()).expect("load UI world");
 
     let bytes = render_ready(&mut renderer);
@@ -369,10 +378,15 @@ fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    let cache_dir = write_ui_fixture(project.path());
+    write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_mesh_cache_dir(cache_dir);
+    renderer
+        .set_project_import_store(
+            project.path().to_path_buf(),
+            acacia_asset::ImportTarget::default(),
+        )
+        .expect("open project import store");
     renderer
         .set_world(&camera_ui_world())
         .expect("load screen-space camera UI world");
@@ -395,10 +409,15 @@ fn editor_viewport_renders_world_space_ui_pixels() {
     }
 
     let project = tempfile::tempdir().expect("create temp project");
-    let cache_dir = write_ui_fixture(project.path());
+    write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_mesh_cache_dir(cache_dir);
+    renderer
+        .set_project_import_store(
+            project.path().to_path_buf(),
+            acacia_asset::ImportTarget::default(),
+        )
+        .expect("open project import store");
     renderer
         .set_world(&world_ui_world())
         .expect("load world-space UI world");
@@ -555,114 +574,5 @@ fn reload_world_preserves_editor_camera() {
     );
 }
 
-#[test]
-fn play_snapshot_overlay_preserves_geometry() {
-    use acacia_editor::play::PlayModeBackend;
-    use acacia_editor::session::overlay_live_transforms;
-    use acacia_editor_runtime::RuntimePlayBackend;
-
-    // Run the real play runtime, snapshot its live world (the physics tier drops
-    // render components, so the snapshot has no meshes), then overlay those live
-    // transforms onto the authored world. The authored render components must
-    // remain in the base node file; the overlay must only patch live transforms.
-    let mut backend = RuntimePlayBackend::new();
-    backend
-        .enter(&cube_world(), std::path::Path::new("."))
-        .expect("enter play");
-    backend.step(5).expect("step play");
-    let live = backend.snapshot().expect("snapshot play world");
-
-    let mut base = cube_world();
-    overlay_live_transforms(&mut base, &live);
-
-    let box_node = base
-        .nodes
-        .iter()
-        .find(|node| node.name == "Box")
-        .expect("box node remains authored");
-    assert!(
-        box_node.components.contains_key("MeshFilter3D"),
-        "overlay must preserve the authored mesh component"
-    );
-    assert!(
-        box_node.components.contains_key("MeshRenderer3D"),
-        "overlay must preserve the authored renderer component"
-    );
-}
-
-#[test]
-fn play_overlay_applies_live_transform() {
-    use acacia_editor::session::overlay_live_transforms;
-
-    // A live snapshot that moved the Box: overlaying its transform onto the
-    // authoring world (which keeps authored components) must move only the node
-    // transform in the base node file.
-    let mut live = cube_world();
-    if let Some(box_node) = live.nodes.iter_mut().find(|node| node.name == "Box") {
-        box_node.transform_3d.as_mut().unwrap().position = [1.5, 0.0, 0.0];
-    }
-    let mut base = cube_world();
-    overlay_live_transforms(&mut base, &live);
-
-    let box_node = base
-        .nodes
-        .iter()
-        .find(|node| node.name == "Box")
-        .expect("box node remains authored");
-    assert_eq!(
-        box_node.transform_3d.as_ref().unwrap().position,
-        [1.5, 0.0, 0.0]
-    );
-    assert!(
-        box_node.components.contains_key("MeshFilter3D"),
-        "overlaying live transform must not drop authored render components"
-    );
-}
-
-#[test]
-fn execute_command_runs_builtins_on_preview_world() {
-    // GPU-independent: the console registry runs against the world regardless of
-    // an adapter, so this exercises the command path even in headless CI.
-    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
-
-    // A builtin that produces output.
-    match renderer.execute_command("help") {
-        acacia_console::CommandResult::Ok(_) => {}
-        other => panic!("`help` should succeed, got {other:?}"),
-    }
-    // A world-mutating builtin actually reaches the preview world.
-    match renderer.execute_command("spawn-empty") {
-        acacia_console::CommandResult::Ok(_) => {}
-        other => panic!("`spawn-empty` should succeed, got {other:?}"),
-    }
-    // Unknown commands surface an error instead of panicking.
-    assert!(matches!(
-        renderer.execute_command("definitely-not-a-command"),
-        acacia_console::CommandResult::Error(_)
-    ));
-}
-
-#[test]
-fn resize_changes_readback_dimensions() {
-    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
-    if !renderer.gpu_ready() {
-        eprintln!("skipping viewport resize test: no GPU adapter available");
-        return;
-    }
-
-    let _ = render_ready(&mut renderer);
-    renderer.resize(200, 150);
-    assert_eq!(renderer.width(), 200);
-    assert_eq!(renderer.height(), 150);
-
-    let bytes = render_ready(&mut renderer);
-    assert_eq!(
-        bytes.len(),
-        (200 * 150 * 4) as usize,
-        "readback length must follow the resized dimensions"
-    );
-    assert!(
-        bytes.iter().any(|&b| b != 0),
-        "resized frame must not be blank"
-    );
-}
+#[path = "viewport_render/play_overlay.rs"]
+mod play_overlay;

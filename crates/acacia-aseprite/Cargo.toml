@@ -18,8 +18,8 @@ glam = { workspace = true }
 moxcms = "=0.8.1"
 serde = { workspace = true }
 thiserror = { workspace = true }
-toml = { workspace = true, features = ["parse", "display"] }
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-import-test-support = { path = "../acacia-import-test-support" }
 tempfile = { workspace = true }

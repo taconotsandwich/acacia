@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_api_desc::FieldDescriptor;
 use acacia_api_manifest::DescriptorManifest;
+use acacia_import::ProjectImportService;
 use acacia_node::{node_instance::OverrideDelta, normalize_node_file_script_fields, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
@@ -90,6 +91,7 @@ pub(super) fn canonicalize_node_file_script_fields(
 }
 
 pub fn create_project_script_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     script_name: &str,
 ) -> Result<(), EditorProjectError> {
@@ -109,7 +111,9 @@ pub fn create_project_script_asset(
     }
 
     std::fs::write(&script_path, script_template(&namespace, &class_name))?;
-    if let Err(err) = register_project_asset(state, &format!("assets/scripts/{class_name}.cs")) {
+    if let Err(err) =
+        register_project_asset(service, state, &format!("assets/scripts/{class_name}.cs"))
+    {
         let _ = std::fs::remove_file(&script_path);
         return Err(err);
     }

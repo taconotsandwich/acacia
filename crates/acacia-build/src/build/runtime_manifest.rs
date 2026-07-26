@@ -1,7 +1,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use acacia_app::{SettingsProvider, SettingsScope};
-use acacia_asset::AssetRegistry;
+use acacia_asset::{AssetRegistry, ProjectImportStore};
 use acacia_audio::AudioConfig;
 use acacia_binary::Table;
 use acacia_core::AssetId;
@@ -112,10 +112,10 @@ fn compile_project_renderer_payload(ctx: &BuildContext) -> Result<Option<Vec<u8>
         return Ok(None);
     }
 
-    let registry = load_project_registry(&ctx.project_dir)?;
-    let renderer_table = resolve_asset_table(&registry, &ctx.project_dir, renderer_ref)?;
+    let store = load_project_import_store(ctx)?;
+    let renderer_table = resolve_asset_table(store.registry(), &ctx.project_dir, renderer_ref)?;
     let config = compile_authored_renderer(&renderer_table, |feature_ref| {
-        resolve_asset_table(&registry, &ctx.project_dir, feature_ref)
+        resolve_asset_table(store.registry(), &ctx.project_dir, feature_ref)
             .map_err(|error| error.to_string())
     })
     .map_err(|error| {
@@ -172,14 +172,18 @@ fn build_is_2d_only(ctx: &BuildContext) -> bool {
     has("acacia-render2d") && !has("acacia-render3d")
 }
 
-fn load_project_registry(project_dir: &Path) -> Result<AssetRegistry, CliError> {
-    let registry_path = project_dir.join("assets.registry");
-    if !registry_path.exists() {
-        return Ok(AssetRegistry::new());
+fn load_project_import_store(ctx: &BuildContext) -> Result<ProjectImportStore, CliError> {
+    let store = ProjectImportStore::open(&ctx.project_dir).map_err(|error| {
+        CliError::Other(format!("failed to load project import store: {error}"))
+    })?;
+    let target = ctx.target.import_target(ctx.role);
+    if store.manifest(&target).is_none() {
+        return Err(CliError::Other(format!(
+            "project import store has no manifest for target '{}'",
+            target.cache_key()
+        )));
     }
-    let contents = std::fs::read_to_string(&registry_path)?;
-    AssetRegistry::from_toml(&contents)
-        .map_err(|error| CliError::Other(format!("failed to load asset registry: {error}")))
+    Ok(store)
 }
 
 /// Resolve an asset reference (an asset-id string) through the project registry
@@ -197,10 +201,10 @@ fn resolve_asset_table(
     })?;
     let entry = registry.lookup(id).ok_or_else(|| {
         CliError::Other(format!(
-            "renderer asset '{reference}' is not registered in assets.registry"
+            "renderer asset '{reference}' is not registered in the project import registry"
         ))
     })?;
-    read_data_table(&project_dir.join(&entry.path))
+    read_data_table(&project_dir.join(entry.path()))
 }
 
 fn read_data_table(path: &Path) -> Result<Table, CliError> {

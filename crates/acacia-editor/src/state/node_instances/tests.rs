@@ -1,10 +1,8 @@
 use super::*;
-use acacia_asset::{
-    hash_file, target_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
-    ImportRecord, ManifestOutput,
-};
 use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
 use uuid::Uuid;
+
+use crate::state::test_project_import::publish_node_artifact;
 
 fn test_node_file(root_name: &str) -> NodeFile {
     NodeFile {
@@ -39,48 +37,6 @@ fn packed_node_bytes(root_name: &str) -> Vec<u8> {
     acacia_node::binary::write_binary(&test_node_file(root_name)).expect("pack node file")
 }
 
-fn node_entry(id: &AssetId, path: &str) -> AssetEntry {
-    AssetEntry::new(id.to_string(), "node", "Node", path)
-}
-
-fn write_manifest_output(
-    cache_dir: &Path,
-    id: AssetId,
-    subasset: Option<&str>,
-    output_path: &Path,
-) {
-    let mut manifest = ImportManifest::new();
-    manifest
-        .upsert(ImportRecord {
-            source_path: "assets/hero.fbx".to_string(),
-            profile_name: ImportTarget::default().cache_key(),
-            importer_id: "test.model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: "test-fingerprint".to_string(),
-            fingerprint_inputs: Vec::<FingerprintInput>::new(),
-            dependency_snapshots: Vec::<DependencySnapshot>::new(),
-            outputs: vec![ManifestOutput {
-                asset_id: id,
-                subasset: subasset.map(str::to_string),
-                type_name: "Node".to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: if output_path.is_file() {
-                    hash_file(output_path).unwrap()
-                } else {
-                    "missing-output".to_string()
-                },
-                dependencies: Vec::new(),
-            }],
-        })
-        .unwrap();
-    std::fs::create_dir_all(cache_dir).unwrap();
-    std::fs::write(
-        cache_dir.join("import.manifest"),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-}
-
 #[test]
 fn resolves_literal_project_relative_path() {
     let project = tempfile::tempdir().unwrap();
@@ -92,7 +48,6 @@ fn resolves_literal_project_relative_path() {
     let resolved = resolve_node_asset(
         &project.path().to_string_lossy(),
         &mut cache,
-        &[],
         "world/hero.acacia",
     )
     .expect("literal path resolves");
@@ -103,19 +58,17 @@ fn resolves_literal_project_relative_path() {
 #[test]
 fn resolves_registered_imported_primary_as_packed_node() {
     let project = tempfile::tempdir().unwrap();
-    let id = AssetId::new();
-    let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
-    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
-    std::fs::write(&cache_path, packed_node_bytes("ImportedPrimary")).unwrap();
-    write_manifest_output(&cache_dir, id, None, &cache_path);
+    publish_node_artifact(
+        project.path(),
+        "assets/hero.fbx",
+        None,
+        &packed_node_bytes("ImportedPrimary"),
+    );
 
-    let assets = vec![node_entry(&id, "assets/hero.fbx")];
     let mut cache = HashMap::new();
     let resolved = resolve_node_asset(
         &project.path().to_string_lossy(),
         &mut cache,
-        &assets,
         "assets/hero.fbx",
     )
     .expect("registered imported primary resolves from packed output");
@@ -125,19 +78,17 @@ fn resolves_registered_imported_primary_as_packed_node() {
 #[test]
 fn imported_toml_bytes_are_not_retried_as_authored_source() {
     let project = tempfile::tempdir().unwrap();
-    let id = AssetId::new();
-    let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
-    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
-    std::fs::write(&cache_path, authored_node_toml("WrongFormat")).unwrap();
-    write_manifest_output(&cache_dir, id, None, &cache_path);
+    publish_node_artifact(
+        project.path(),
+        "assets/wrong-format.fbx",
+        None,
+        authored_node_toml("WrongFormat").as_bytes(),
+    );
 
-    let assets = vec![node_entry(&id, "assets/wrong-format.fbx")];
     let mut cache = HashMap::new();
     let error = resolve_node_asset(
         &project.path().to_string_lossy(),
         &mut cache,
-        &assets,
         "assets/wrong-format.fbx",
     )
     .expect_err("imported TOML must not be reparsed as authored source");
@@ -145,21 +96,19 @@ fn imported_toml_bytes_are_not_retried_as_authored_source() {
 }
 
 #[test]
-fn resolves_fragment_path_from_import_cache() {
+fn resolves_fragment_path_from_project_import_store() {
     let project = tempfile::tempdir().unwrap();
-    let id = AssetId::new();
-    let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
-    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
-    std::fs::write(&cache_path, packed_node_bytes("ImportedHero")).unwrap();
-    write_manifest_output(&cache_dir, id, Some("node.acacia"), &cache_path);
+    publish_node_artifact(
+        project.path(),
+        "assets/hero.fbx",
+        Some("node.acacia"),
+        &packed_node_bytes("ImportedHero"),
+    );
 
-    let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
     let mut cache = HashMap::new();
     let resolved = resolve_node_asset(
         &project.path().to_string_lossy(),
         &mut cache,
-        &assets,
         "assets/hero.fbx#node.acacia",
     )
     .expect("fragment path resolves from cache");
@@ -170,14 +119,13 @@ fn resolves_fragment_path_from_import_cache() {
 #[test]
 fn fragment_path_requires_exact_registry_spelling() {
     let project = tempfile::tempdir().unwrap();
-    let id = AssetId::new();
-    let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
-    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
-    std::fs::write(&cache_path, packed_node_bytes("Hero")).unwrap();
-    write_manifest_output(&cache_dir, id, Some("node.acacia"), &cache_path);
+    publish_node_artifact(
+        project.path(),
+        "assets/hero.fbx",
+        Some("node.acacia"),
+        &packed_node_bytes("Hero"),
+    );
 
-    let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
     let mut cache = HashMap::new();
     for alternate in [
         "hero.fbx#node.acacia",
@@ -185,36 +133,32 @@ fn fragment_path_requires_exact_registry_spelling() {
         "project:///assets/hero.fbx#node.acacia",
         "other://assets/hero.fbx#node.acacia",
     ] {
-        let error = resolve_node_asset(
-            &project.path().to_string_lossy(),
-            &mut cache,
-            &assets,
-            alternate,
-        )
-        .expect_err("alternate registry spelling must be rejected");
+        let error = resolve_node_asset(&project.path().to_string_lossy(), &mut cache, alternate)
+            .expect_err("alternate registry spelling must be rejected");
         assert!(matches!(error, NodeError::Io(_)));
     }
 }
 
 #[test]
-fn fragment_path_missing_cache_file_errors_without_panic() {
+fn fragment_path_missing_artifact_errors_without_panic() {
     let project = tempfile::tempdir().unwrap();
-    let id = AssetId::new();
-    let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), id);
-    write_manifest_output(&cache_dir, id, Some("node.acacia"), &cache_path);
-    let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
+    let (_, output_path) = publish_node_artifact(
+        project.path(),
+        "assets/hero.fbx",
+        Some("node.acacia"),
+        &packed_node_bytes("Hero"),
+    );
+    std::fs::remove_file(output_path).unwrap();
     let mut cache = HashMap::new();
     let err = resolve_node_asset(
         &project.path().to_string_lossy(),
         &mut cache,
-        &assets,
         "assets/hero.fbx#node.acacia",
     )
-    .expect_err("missing cache file must error");
+    .expect_err("missing artifact must error");
     assert!(
-        err.to_string().contains("manifest output"),
-        "error should name the missing recorded output: {err}"
+        err.to_string().contains("project import store"),
+        "error should identify the authoritative store read: {err}"
     );
 }
 
@@ -225,7 +169,6 @@ fn fragment_path_unknown_subasset_errors() {
     let err = resolve_node_asset(
         &project.path().to_string_lossy(),
         &mut cache,
-        &[],
         "assets/ghost.fbx#node.acacia",
     )
     .expect_err("unknown sub-asset must error");

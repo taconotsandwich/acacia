@@ -97,7 +97,14 @@ impl EditorSession {
     }
 
     pub fn create_script_asset(&mut self, script_name: &str) -> EditorCommandResult {
-        let result = project::create_project_script_asset(&mut self.workspace.state, script_name);
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Script create failed", "scripting", error);
+            }
+        };
+        let result =
+            project::create_project_script_asset(&service, &mut self.workspace.state, script_name);
         match result {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Created C# script {script_name}."),
@@ -163,10 +170,15 @@ impl EditorSession {
                 // their inspector rows. Best-effort: a refresh failure must not mask
                 // the successful build, but it is reported so the user can act.
                 let mut hints = vec![EditorRefreshHint::Console];
-                if project::refresh_project_assets_after_script_build(&mut self.workspace.state)
+                if let Ok(service) = self.project_import_service() {
+                    if project::refresh_project_assets_after_script_build(
+                        &service,
+                        &mut self.workspace.state,
+                    )
                     .is_ok()
-                {
-                    hints.push(EditorRefreshHint::Assets);
+                    {
+                        hints.push(EditorRefreshHint::Assets);
+                    }
                 }
                 EditorCommandResult::succeeded("C# scripts built.", "scripting", hints)
             }

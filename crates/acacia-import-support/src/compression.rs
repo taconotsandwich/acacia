@@ -1,4 +1,4 @@
-use crate::sprite_settings::SidecarCompression;
+use crate::sprite_settings::TextureCompression;
 use acacia_asset::{ImportTarget, TextureFormatOverride};
 use ctt::encoders::Encoder;
 use ctt::{
@@ -360,49 +360,21 @@ pub fn compression_block_size(format: u32) -> Option<(u32, u32, u32)> {
     }
 }
 
-/// Resolve the effective texture format: the per-image `.spriteimport` sidecar
-/// `[texture].compression` wins when present (`none` forces uncompressed RGBA8,
-/// `auto` defers to the profile/importer default, explicit codecs are honored),
-/// otherwise the importer's own override wins over the profile default.
-///
-/// This is the single source of truth shared by every importer that bakes a
-/// texture (image, tileset, embedded Tiled tilesets) so that an artist's
-/// `compression = "none"` is honored consistently — uncompressed pixel-art
-/// avoids the block-encoder speckle that BC7/ASTC produce on sharp,
-/// transparent sprite sheets.
+/// Resolve the complete importer compression setting against the exact target.
 pub fn resolve_texture_format(
-    importer_override: TextureFormatOverride,
-    profile_default: TextureFormatOverride,
-    sidecar: Option<SidecarCompression>,
+    target_default: TextureFormatOverride,
+    compression: TextureCompression,
 ) -> TextureFormatOverride {
-    if let Some(value) = sidecar {
-        return match value {
-            SidecarCompression::None => TextureFormatOverride::Original,
-            SidecarCompression::Auto => {
-                if matches!(profile_default, TextureFormatOverride::Original) {
-                    importer_override
-                } else {
-                    profile_default
-                }
-            }
-            SidecarCompression::Bc7 => TextureFormatOverride::Bc,
-            SidecarCompression::Astc4x4 => TextureFormatOverride::Astc,
-            SidecarCompression::Etc2 => TextureFormatOverride::Etc2,
-        };
-    }
-    if matches!(importer_override, TextureFormatOverride::Original) {
-        profile_default
-    } else {
-        importer_override
+    match compression {
+        TextureCompression::None => TextureFormatOverride::Original,
+        TextureCompression::Auto => target_default,
+        TextureCompression::Bc7 => TextureFormatOverride::Bc,
+        TextureCompression::Astc4x4 => TextureFormatOverride::Astc,
+        TextureCompression::Etc2 => TextureFormatOverride::Etc2,
     }
 }
 
-/// The GPU texture format a standalone image import resolves to for `profile`
-/// when the source carries no per-image `.spriteimport` override. Mirrors the
-/// render-importer registration: an `Original` profile falls back to the
-/// profile's default codec (`format_for_profile`), otherwise the explicit
-/// profile format wins. Shared so a model's embedded texture compresses to the
-/// same format a loose image file would under the same profile.
+/// The GPU texture format an importer resolves from the exact target.
 pub fn target_texture_format(target: &ImportTarget) -> TextureFormatOverride {
     target.texture_format()
 }
@@ -429,6 +401,7 @@ pub fn bake_atex_texture(
     mut width: u32,
     mut height: u32,
     max_size: u32,
+    generate_mips: bool,
     format: TextureFormatOverride,
     premultiply: bool,
     input_space: InputColorSpace,
@@ -480,14 +453,16 @@ pub fn bake_atex_texture(
     let mut current_linear = linear;
     let mut current_w = width;
     let mut current_h = height;
-    while mip_w > 1 || mip_h > 1 {
-        mip_w = (mip_w / 2).max(1);
-        mip_h = (mip_h / 2).max(1);
-        let next = resize_linear_rgba(&current_linear, current_w, current_h, mip_w, mip_h);
-        raw_mips.push((encode_byte(&next), mip_w, mip_h));
-        current_linear = next;
-        current_w = mip_w;
-        current_h = mip_h;
+    if generate_mips {
+        while mip_w > 1 || mip_h > 1 {
+            mip_w = (mip_w / 2).max(1);
+            mip_h = (mip_h / 2).max(1);
+            let next = resize_linear_rgba(&current_linear, current_w, current_h, mip_w, mip_h);
+            raw_mips.push((encode_byte(&next), mip_w, mip_h));
+            current_linear = next;
+            current_w = mip_w;
+            current_h = mip_h;
+        }
     }
 
     let compressed_mips: Vec<_> = raw_mips

@@ -27,14 +27,49 @@
 
 use std::path::Path;
 
+use acacia_import_support::terrain_settings::validate_terrain_image_settings;
+pub use acacia_import_support::terrain_settings::{
+    TerrainImageFormat, TerrainImageImportSettings, TerrainImageSettingsError,
+};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
     is_power_of_two_plus_one_resolution, HeightmapFormat, HoleMask, HoleMaskOutOfBounds,
-    TerrainTileData, TileBlobError, MAX_RESOLUTION,
+    TerrainTileData, TileBlobError, MAX_GRID_AXIS, MAX_RESOLUTION,
 };
 use glam::UVec2;
 use image::{DynamicImage, GenericImageView};
 use thiserror::Error;
+
+#[allow(clippy::too_many_arguments)]
+pub fn terrain_image_import_settings(
+    resolution: u32,
+    tile_world_size: f32,
+    height_range: [f32; 2],
+    format: TerrainImageFormat,
+    r32_height_range: [f32; 2],
+    tile_coordinates: [u32; 2],
+    splatmaps: Vec<String>,
+    holes: String,
+    hole_threshold: u8,
+    detail_density: String,
+    split: u32,
+) -> Result<TerrainImageImportSettings, TerrainImageSettingsError> {
+    let settings = TerrainImageImportSettings {
+        resolution,
+        tile_world_size,
+        height_range,
+        format,
+        r32_height_range,
+        tile_coordinates,
+        splatmaps,
+        holes,
+        hole_threshold,
+        detail_density,
+        split,
+    };
+    validate_terrain_image_settings(&settings)?;
+    Ok(settings)
+}
 
 /// CLI / library error surface.
 #[derive(Debug, Error)]
@@ -72,6 +107,12 @@ pub enum ImportError {
     HoleMaskBounds(#[from] HoleMaskOutOfBounds),
     #[error("--split must be at least 1")]
     SplitZero,
+    #[error("--split {split} exceeds the maximum {maximum}")]
+    SplitTooLarge { split: u32, maximum: u32 },
+    #[error("split arithmetic overflow for --split {split} and --resolution {tile_resolution}")]
+    SplitArithmeticOverflow { split: u32, tile_resolution: u32 },
+    #[error("failed to reserve {tile_count} split tiles: {message}")]
+    SplitAllocation { tile_count: usize, message: String },
     #[error(
         "master image dimensions {actual_width}x{actual_height} do not match expected \
          {expected}x{expected} for --split {split} --resolution {tile_resolution} \
@@ -207,15 +248,7 @@ pub fn encode_detail_density_image(
 /// grid; the runtime uses it to place the tile in world space.
 pub fn import_tile(input: TileImportInput) -> Result<Vec<u8>, ImportError> {
     let resolution = input.resolution;
-    if resolution == 0 || resolution < 2 {
-        return Err(ImportError::ResolutionTooSmall(resolution));
-    }
-    if resolution > MAX_RESOLUTION {
-        return Err(ImportError::ResolutionTooLarge(resolution));
-    }
-    if !is_power_of_two_plus_one_resolution(resolution) {
-        return Err(ImportError::ResolutionNotPowerOfTwoPlusOne(resolution));
-    }
+    validate_resolution(resolution)?;
 
     let heightmap = encode_heightmap_image_with_r32_range(
         &input.heightmap,
@@ -310,10 +343,26 @@ pub fn split_master_image(
     if split == 0 {
         return Err(ImportError::SplitZero);
     }
-    if tile_resolution < 2 {
-        return Err(ImportError::ResolutionTooSmall(tile_resolution));
+    if split > MAX_GRID_AXIS {
+        return Err(ImportError::SplitTooLarge {
+            split,
+            maximum: MAX_GRID_AXIS,
+        });
     }
-    let expected = 1 + split * (tile_resolution - 1);
+    validate_resolution(tile_resolution)?;
+    let step = tile_resolution
+        .checked_sub(1)
+        .ok_or(ImportError::SplitArithmeticOverflow {
+            split,
+            tile_resolution,
+        })?;
+    let expected = split
+        .checked_mul(step)
+        .and_then(|dimension| dimension.checked_add(1))
+        .ok_or(ImportError::SplitArithmeticOverflow {
+            split,
+            tile_resolution,
+        })?;
     let (w, h) = master.dimensions();
     if w != expected || h != expected {
         return Err(ImportError::SplitDimensionMismatch {
@@ -324,11 +373,34 @@ pub fn split_master_image(
             tile_resolution,
         });
     }
-    let step = tile_resolution - 1;
-    let mut out = Vec::with_capacity((split * split) as usize);
+    let tile_count = split
+        .checked_mul(split)
+        .and_then(|count| usize::try_from(count).ok())
+        .ok_or(ImportError::SplitArithmeticOverflow {
+            split,
+            tile_resolution,
+        })?;
+    let mut out = Vec::new();
+    out.try_reserve_exact(tile_count)
+        .map_err(|error| ImportError::SplitAllocation {
+            tile_count,
+            message: error.to_string(),
+        })?;
     for y in 0..split {
         for x in 0..split {
-            let cropped = master.crop_imm(x * step, y * step, tile_resolution, tile_resolution);
+            let origin_x = x
+                .checked_mul(step)
+                .ok_or(ImportError::SplitArithmeticOverflow {
+                    split,
+                    tile_resolution,
+                })?;
+            let origin_y = y
+                .checked_mul(step)
+                .ok_or(ImportError::SplitArithmeticOverflow {
+                    split,
+                    tile_resolution,
+                })?;
+            let cropped = master.crop_imm(origin_x, origin_y, tile_resolution, tile_resolution);
             out.push(cropped);
         }
     }
@@ -352,6 +424,19 @@ fn check_resolution(
     Ok(())
 }
 
+fn validate_resolution(resolution: u32) -> Result<(), ImportError> {
+    if resolution < 2 {
+        return Err(ImportError::ResolutionTooSmall(resolution));
+    }
+    if resolution > MAX_RESOLUTION {
+        return Err(ImportError::ResolutionTooLarge(resolution));
+    }
+    if !is_power_of_two_plus_one_resolution(resolution) {
+        return Err(ImportError::ResolutionNotPowerOfTwoPlusOne(resolution));
+    }
+    Ok(())
+}
+
 fn validate_r32_height_range(range: Option<(f32, f32)>) -> Result<(), ImportError> {
     let Some((min, max)) = range else {
         return Ok(());
@@ -362,16 +447,13 @@ fn validate_r32_height_range(range: Option<(f32, f32)>) -> Result<(), ImportErro
     Ok(())
 }
 
-/// Resolve the `r32_min_height` / `r32_max_height` pair — the CLI's
-/// `--r32-min-height` / `--r32-max-height` flags and the `.terrainimport`
-/// sidecar's fields of the same name share this shape — into a single
+/// Resolve the CLI's `r32_min_height` / `r32_max_height` pair into a single
 /// [`TileImportInput::r32_height_range`]. The two fields are all-or-nothing:
 /// neither set yields `None`; both set is validated for finiteness and
 /// `max >= min`; exactly one set is always an error, regardless of the
 /// target [`HeightmapFormat`] (the pairing requirement isn't format-gated,
 /// so a stray single field is rejected up front rather than silently
-/// dropped). Shared by the CLI and the `acacia-import` sidecar-driven
-/// importer so the two stay in lockstep.
+/// dropped).
 pub fn resolve_r32_height_range(
     min: Option<f32>,
     max: Option<f32>,

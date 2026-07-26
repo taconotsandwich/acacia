@@ -1,8 +1,56 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportContext;
+    use acacia_asset::{
+        hash_bytes, ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest,
+        ImportPrimaryInput, ImporterActionIdentity, ImporterImplementation,
+    };
     use acacia_model_import::{ModelImportSettings, SamplerFilter};
+
+    fn execute_request(source: &str) -> ImportExecuteRequest {
+        let asset_id = AssetId::new();
+        let source_key =
+            acacia_asset::AssetKey::project(format!("assets/{source}")).unwrap();
+        let request = ImportAnalyzeRequest::new(
+            asset_id,
+            source_key.clone(),
+            source,
+            std::env::temp_dir().to_string_lossy().into_owned(),
+            acacia_asset::ImporterSettings::empty(),
+            acacia_asset::ImportTarget::default(),
+            [(source_key, asset_id)].into_iter().collect(),
+        )
+        .unwrap();
+        let identity = ImportActionIdentity::new(
+            ImportPrimaryInput::new(
+                request.asset_id(),
+                request.source_key().clone(),
+                hash_bytes(source.as_bytes()),
+            )
+            .unwrap(),
+            Vec::new(),
+            Vec::new(),
+            request.settings().clone(),
+            request.target().clone(),
+            ImporterActionIdentity::new(
+                "ufbx-test",
+                "test",
+                "test",
+                "acacia-ufbx",
+                "acacia-test-engine",
+                ImporterImplementation::BuiltIn,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        ImportExecuteRequest::new(
+            identity,
+            request.source_path(),
+            std::env::temp_dir().to_string_lossy(),
+            request.asset_root(),
+        )
+        .unwrap()
+    }
 
     #[test]
     fn ufbx_wrap_modes_map_to_model_sampler_with_linear_filtering() {
@@ -96,13 +144,9 @@ mod tests {
             },
         )
         .expect("load textured fixture");
-        let ctx = ImportContext::new(
-            AssetId::new(),
-            "textured.fbx".to_string(),
-            std::env::temp_dir().to_string_lossy().into_owned(),
-            acacia_asset::ImporterSettings::empty(),
-        );
-        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+        let ctx = execute_request("textured.fbx");
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
             .expect("resolve settings");
         let mut external = ExternalTextures::new();
         let texture_id = scene
@@ -120,7 +164,8 @@ mod tests {
             },
         );
 
-        let document = build_document(&scene, &settings, "fbx-test", &external);
+        let document =
+            build_document(&scene, &settings, "fbx-test", &external).unwrap();
         let texture_sampler = document.textures[0].sampler.expect("texture sampler");
         let material = &document.materials[0];
         let material_sampler = material
@@ -168,13 +213,9 @@ mod tests {
             },
         )
         .expect("load normal-only textured fixture");
-        let ctx = ImportContext::new(
-            AssetId::new(),
-            "normal-textured.fbx".to_string(),
-            std::env::temp_dir().to_string_lossy().into_owned(),
-            acacia_asset::ImporterSettings::empty(),
-        );
-        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+        let ctx = execute_request("normal-textured.fbx");
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
             .expect("resolve settings");
         let mut external = ExternalTextures::new();
         let texture_id = scene
@@ -192,7 +233,8 @@ mod tests {
             },
         );
 
-        let document = build_document(&scene, &settings, "fbx-test", &external);
+        let document =
+            build_document(&scene, &settings, "fbx-test", &external).unwrap();
         let material = &document.materials[0];
 
         assert!(material.textures.albedo.is_none());
@@ -237,13 +279,9 @@ Connections:  {"#,
             },
         )
         .expect("load distinct-specular fixture");
-        let ctx = ImportContext::new(
-            AssetId::new(),
-            "distinct-specular.fbx".to_string(),
-            std::env::temp_dir().to_string_lossy().into_owned(),
-            acacia_asset::ImporterSettings::empty(),
-        );
-        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+        let ctx = execute_request("distinct-specular.fbx");
+        let settings =
+            ResolvedModelImportSettings::resolve(&ModelImportSettings::default(), &ctx)
             .expect("resolve settings");
         let mut external = ExternalTextures::new();
         for texture in &scene.textures {
@@ -256,7 +294,8 @@ Connections:  {"#,
             );
         }
 
-        let document = build_document(&scene, &settings, "fbx-test", &external);
+        let document =
+            build_document(&scene, &settings, "fbx-test", &external).unwrap();
 
         assert!(document.diagnostics.iter().any(|line| {
             line.contains("CubeTextured")

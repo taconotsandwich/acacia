@@ -1,11 +1,10 @@
-#![cfg(feature = "acacia-render2d")]
+#![cfg(all(feature = "acacia-render2d", feature = "import-worker-fixtures"))]
 
 //! End-to-end pipeline test for the Tiled (`.tmj` / `.tmx`) importer.
 //!
 //! Per-commit tests already cover the parser, the importer's individual
 //! emissions, and a `TileDataLoader` byte round-trip. This file goes one step
-//! further: drive a Tiled map through the public
-//! `ImporterRegistry::with_defaults() -> into_pipeline -> import_file` surface
+//! further: drive a Tiled map through the public worker-backed import pipeline
 //! that downstream callers (the editor, `acacia build`) actually use, then
 //! decode the emitted packed Node cache file through `acacia_node::NodeFile` to
 //! confirm the importer's output is loadable by the runtime's node-file path.
@@ -15,9 +14,10 @@ use std::path::PathBuf;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_core::AssetId;
-use acacia_import::ImporterRegistry;
 use acacia_node::NodeFile;
 use image::RgbaImage;
+
+mod support;
 
 const TMJ_MAP_WITH_OBJECTS: &str = r#"{
     "version": "1.10", "tiledversion": "1.10.0",
@@ -137,26 +137,33 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     let map_path = asset_dir.join("level.tmj");
     fs::write(&map_path, TMJ_MAP_WITH_OBJECTS).expect("write tmj fixture");
 
-    // Drive the public surface: registry -> pipeline -> import_file.
-    let registry = ImporterRegistry::with_defaults();
-    let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
-    let asset_id = pipeline
+    let service = support::import_service(
+        asset_dir
+            .parent()
+            .expect("asset directory has project root"),
+        acacia_asset::ImportTarget::default(),
+        &["acacia-render2d", "acacia-tilemap"],
+    );
+    let asset_id = service
         .import_file(&map_path)
         .expect("Tiled map import succeeds end-to-end")
         .asset_id;
 
     // The registry now knows about the .tmj asset.
-    let registry_entry = pipeline
+    let transaction = service.begin().expect("inspect tiled map import");
+    let registry_entry = transaction
         .registry()
         .lookup(asset_id)
         .expect("registry entry for the imported tmj");
     assert_eq!(
-        registry_entry.path, "assets/level.tmj",
+        registry_entry.path(),
+        "assets/level.tmj",
         "registry should store the canonical project asset path"
     );
 
-    let node_path = pipeline
+    let node_path = transaction
         .output_path(asset_id)
+        .expect("resolve primary node output")
         .expect("manifest records the primary node output");
     assert!(
         node_path.exists(),
@@ -259,9 +266,10 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     // The .bin tile-data cache file should exist on disk under the same
     // target directory so the runtime loader can read it.
-    let tile_data_path = cache_dir
-        .join(pipeline.target().cache_key())
-        .join(format!("{tile_data_id}.bin"));
+    let tile_data_path = transaction
+        .output_path(tile_data_id)
+        .expect("resolve tile data output")
+        .expect("manifest records tile data output");
     assert!(
         tile_data_path.exists(),
         "tile data .bin should exist at {}",

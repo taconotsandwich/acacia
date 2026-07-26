@@ -48,8 +48,7 @@ public sealed record AssetDependencyInfo(
     IReadOnlyList<AssetId> ReferencedBy);
 
 public readonly record struct AssetImportOptions(
-    bool Force = false,
-    string? ImporterId = null);
+    bool Force = false);
 
 public enum AssetRefreshMode
 {

@@ -2,7 +2,10 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportContext;
+    use acacia_asset::{
+        hash_bytes, ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest,
+        ImportPrimaryInput, ImporterActionIdentity, ImporterImplementation,
+    };
     use acacia_model_import::ModelImportSettings;
 
     fn document(json: &str) -> Document {
@@ -11,14 +14,49 @@ mod tests {
             .document
     }
 
-    fn resolved(raw: ModelImportSettings) -> ResolvedSettings {
-        let ctx = ImportContext::new(
-            AssetId::new(),
-            "model.gltf".to_string(),
+    fn resolved(raw: ModelImportSettings) -> ResolvedModelImportSettings {
+        let asset_id = AssetId::new();
+        let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
+        let request = ImportAnalyzeRequest::new(
+            asset_id,
+            source_key.clone(),
+            "model.gltf",
             std::env::temp_dir().to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
-        );
-        ResolvedSettings::resolve(&raw, &ctx).expect("resolve settings")
+            acacia_asset::ImportTarget::default(),
+            [(source_key, asset_id)].into_iter().collect(),
+        )
+        .unwrap();
+        let identity = ImportActionIdentity::new(
+            ImportPrimaryInput::new(
+                request.asset_id(),
+                request.source_key().clone(),
+                hash_bytes(b"test glTF"),
+            )
+            .unwrap(),
+            Vec::new(),
+            Vec::new(),
+            request.settings().clone(),
+            request.target().clone(),
+            ImporterActionIdentity::new(
+                "test",
+                "test",
+                "test",
+                "test-package",
+                "acacia-test-engine",
+                ImporterImplementation::BuiltIn,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let ctx = ImportExecuteRequest::new(
+            identity,
+            request.source_path(),
+            std::env::temp_dir().to_string_lossy(),
+            request.asset_root(),
+        )
+        .unwrap();
+        ResolvedModelImportSettings::resolve(&raw, &ctx).expect("resolve settings")
     }
 
     fn embedded_image() -> ResolvedImage {
@@ -26,7 +64,6 @@ mod tests {
             reference: String::new(),
             bytes: vec![0x89, 0x50, 0x4E, 0x47],
             suggested_name: Some("texture.png".to_string()),
-            resolved: true,
         }
     }
 
@@ -55,29 +92,6 @@ mod tests {
         assert_eq!(camera.far, 200.0);
     }
 
-    // A cubic-spline rotation channel with two keys: identity at t=0 and a
-    // 90-degree yaw at t=1. In/out tangents are zero. Layout per key is
-    // [in-tangent, value, out-tangent].
-    fn cubic_rotation() -> RawQuat {
-        RawQuat {
-            times: vec![0.0, 1.0],
-            values: vec![
-                [0.0, 0.0, 0.0, 0.0],
-                [0.0, 0.0, 0.0, 1.0],
-                [0.0, 0.0, 0.0, 0.0],
-                [0.0, 0.0, 0.0, 0.0],
-                [
-                    0.0,
-                    std::f32::consts::FRAC_1_SQRT_2,
-                    0.0,
-                    std::f32::consts::FRAC_1_SQRT_2,
-                ],
-                [0.0, 0.0, 0.0, 0.0],
-            ],
-            interp: Interp::Cubic,
-        }
-    }
-
     #[test]
     fn multi_scene_places_all_nodes_default_scene_first() {
         let doc = document(
@@ -89,7 +103,7 @@ mod tests {
             }"#,
         );
         let settings = resolved(ModelImportSettings::default());
-        let model = build_document(&doc, &[], &[], &settings);
+        let model = build_document(&doc, &[], &[], &settings).unwrap();
 
         assert_eq!(model.nodes.len(), 2);
         // The default scene (index 1 -> node "B") is walked first.
@@ -111,7 +125,7 @@ mod tests {
             }"#,
         );
         let settings = resolved(ModelImportSettings::default());
-        let model = build_document(&doc, &[], &[], &settings);
+        let model = build_document(&doc, &[], &[], &settings).unwrap();
 
         assert!(
             model
@@ -153,7 +167,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         assert_eq!(model.materials.len(), 1);
         // The single per-material transform comes from the base-color slot.
@@ -194,7 +208,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         let material = &model.materials[0];
         assert_eq!(material.tiling, [2.0, 3.0]);
@@ -226,7 +240,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         assert_eq!(model.materials[0].tiling, [1.0, 1.0]);
         assert_eq!(model.materials[0].offset, [0.0, 0.0]);
@@ -257,7 +271,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         assert_eq!(model.materials[0].tiling, [1.0, 1.0]);
         assert!(model.diagnostics.iter().any(|line| {
@@ -289,7 +303,8 @@ mod tests {
             &[],
             &[embedded_image(), embedded_image()],
             &settings,
-        );
+        )
+        .unwrap();
         assert!(distinct_model.diagnostics.iter().any(|line| {
             line.contains("Distinct")
                 && line.contains("distinct source textures")
@@ -311,7 +326,8 @@ mod tests {
                 }]
             }"#,
         );
-        let combined_model = build_document(&combined, &[], &[embedded_image()], &settings);
+        let combined_model =
+            build_document(&combined, &[], &[embedded_image()], &settings).unwrap();
         let ext = &combined_model.materials[0].ext;
         assert_eq!(ext.specular_texture, ext.specular_color_texture);
         assert_eq!(combined_model.textures[0].color_space, ColorSpace::Srgb);
@@ -356,7 +372,9 @@ mod tests {
             }"#,
         );
         let settings = resolved(ModelImportSettings::default());
-        let model = build_document(&doc, &[], &[embedded_image(), embedded_image()], &settings);
+        let model =
+            build_document(&doc, &[], &[embedded_image(), embedded_image()], &settings)
+                .unwrap();
 
         assert!(model.diagnostics.iter().any(|line| {
             line.contains("KHR_materials_clearcoat.clearcoatTexture")
@@ -389,7 +407,7 @@ mod tests {
             }"#,
         );
         let settings = resolved(ModelImportSettings::default());
-        let model = build_document(&doc, &[], &[], &settings);
+        let model = build_document(&doc, &[], &[], &settings).unwrap();
 
         let ext = &model.materials[0].ext;
         assert_eq!(ext.clearcoat, Some(0.7));
@@ -442,7 +460,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = (0..5).map(|_| embedded_image()).collect::<Vec<_>>();
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         let samplers = &model.materials[0].ext.samplers;
         let clearcoat = samplers.clearcoat.expect("clearcoat sampler");
@@ -511,7 +529,7 @@ mod tests {
         );
         let settings = resolved(ModelImportSettings::default());
         let images = vec![embedded_image(), embedded_image()];
-        let model = build_document(&doc, &[], &images, &settings);
+        let model = build_document(&doc, &[], &images, &settings).unwrap();
 
         let ext = &model.materials[0].ext;
         assert_eq!(ext.anisotropy_strength, Some(0.0));
@@ -537,66 +555,5 @@ mod tests {
         );
     }
 
-    #[test]
-    fn cubic_spline_resamples_to_dense_linear_keys() {
-        let accum = BoneAccum {
-            rotation: Some(cubic_rotation()),
-            ..Default::default()
-        };
-        let track = finalize_bone_track(0, accum, 30.0, CubicSplineMode::Resample);
-
-        assert_eq!(track.interpolation, ModelInterpolation::Linear);
-        assert!(
-            track.rotations.len() >= 10,
-            "expected a dense resample, got {} keys",
-            track.rotations.len()
-        );
-        let first = track.rotations.first().unwrap().value;
-        let last = track.rotations.last().unwrap().value;
-        assert!((first.w - 1.0).abs() < 1e-3, "first key should be identity");
-        assert!(
-            (last.y - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-3,
-            "last key should reach the 90-degree yaw"
-        );
-    }
-
-    #[test]
-    fn cubic_spline_keyframes_mode_keeps_value_keys() {
-        let accum = BoneAccum {
-            rotation: Some(cubic_rotation()),
-            ..Default::default()
-        };
-        let track = finalize_bone_track(0, accum, 30.0, CubicSplineMode::Keyframes);
-
-        // Native keyframe count is preserved; tangents are dropped and the
-        // interpolation collapses to linear.
-        assert_eq!(track.rotations.len(), 2);
-        assert_eq!(track.interpolation, ModelInterpolation::Linear);
-        assert!((track.rotations[0].value.w - 1.0).abs() < 1e-3);
-        assert!((track.rotations[1].value.y - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-3);
-    }
-
-    #[test]
-    fn linear_rotation_passes_through_natively() {
-        let accum = BoneAccum {
-            rotation: Some(RawQuat {
-                times: vec![0.0, 1.0],
-                values: vec![
-                    [0.0, 0.0, 0.0, 1.0],
-                    [
-                        0.0,
-                        std::f32::consts::FRAC_1_SQRT_2,
-                        0.0,
-                        std::f32::consts::FRAC_1_SQRT_2,
-                    ],
-                ],
-                interp: Interp::Linear,
-            }),
-            ..Default::default()
-        };
-        let track = finalize_bone_track(0, accum, 30.0, CubicSplineMode::Resample);
-
-        assert_eq!(track.interpolation, ModelInterpolation::Linear);
-        assert_eq!(track.rotations.len(), 2);
-    }
+    include!("tests/animation.rs");
 }

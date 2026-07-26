@@ -26,12 +26,8 @@
 //!   equal by name with no special-casing. Neither format introduces an
 //!   intermediate armature node here (the FBX joints are plain `LimbNode`s and
 //!   the glTF joints are plain nodes), so the trees are structurally identical.
-//! * **Base-color binding key.** glTF embeds the external image it resolves, so
-//!   its material writes `albedo_texture` (a texture asset id). FBX leaves the
-//!   unresolved external reference as a path, so its material writes
-//!   `albedo_source`. Both mean "base color is textured"; the test asserts the
-//!   binding is present in each and pins which key each frontend uses. This is an
-//!   established, intentional frontend difference, not a parity defect.
+//! * **Base-color binding key.** Both frontends load their external image and
+//!   write `albedo_texture` with the emitted texture asset id.
 //! * **Clip / animation names.** glTF names animations from the file; FBX names
 //!   them from the take. Names are format-specific, so only clip count and
 //!   duration are compared.
@@ -48,7 +44,8 @@
 #![cfg(all(
     feature = "acacia-import-gltf",
     feature = "acacia-import-fbx",
-    feature = "acacia-animation"
+    feature = "acacia-animation",
+    feature = "import-worker-fixtures"
 ))]
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -56,11 +53,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_animation::{AnimationClip3D, MorphTargetData, Skeleton};
-use acacia_asset::{ImportContext, ImportResult, Importer};
+use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
-use acacia_import::{FbxImporter, GltfImporter};
+use acacia_import::ArtifactChange;
 use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
+
+mod support;
 
 /// Position/scale agreement tolerance. Local transforms are copied through both
 /// frontends verbatim, so they match to well within this.
@@ -93,31 +92,36 @@ struct Twin {
     morph_names: Vec<String>,
     /// Number of emitted PBR material slots.
     material_count: usize,
-    /// The base-color binding key present on the (single) material, if any:
-    /// `"albedo_texture"` or `"albedo_source"`.
+    /// The base-color binding key present on the single material, if any.
     base_color_key: Option<String>,
 }
 
-fn import(label: &'static str, importer: &dyn Importer, file: &str) -> Twin {
-    let cache = temp_dir("cache");
-    let source = fixtures_dir().join(file);
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        source.to_string_lossy().into_owned(),
-        cache.to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
+fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> Twin {
+    let project = temp_dir("project");
+    let asset_dir = project.join("assets");
+    fs::create_dir(&asset_dir).expect("create parity asset directory");
+    for fixture in ["parity.fbx", "parity.gltf", "parity_texture.png"] {
+        fs::copy(fixtures_dir().join(fixture), asset_dir.join(fixture))
+            .expect("copy parity fixture");
+    }
+    let source = asset_dir.join(file);
+    let service = support::import_service(
+        &project,
+        ImportTarget::default(),
+        &["acacia-animation", package],
     );
-    let result = importer
-        .import(&mut ctx)
+    let outcome = service
+        .import_file(&source)
         .unwrap_or_else(|err| panic!("{label} import of {file} failed: {err:?}"));
+    assert_eq!(outcome.importer_id, importer_id);
 
     let twin = Twin {
         label,
-        node_file: read_node_file(&result),
-        skeleton: bincode::deserialize(&read_typed(&result, "Skeleton"))
+        node_file: read_node_file(&outcome.artifacts),
+        skeleton: bincode::deserialize(&read_typed(&outcome.artifacts, "Skeleton"))
             .expect("deserialize skeleton"),
         clip_durations: {
-            let mut d: Vec<f32> = read_all_typed(&result, "AnimationClip3D")
+            let mut d: Vec<f32> = read_all_typed(&outcome.artifacts, "AnimationClip3D")
                 .iter()
                 .map(|bytes| {
                     bincode::deserialize::<AnimationClip3D>(bytes)
@@ -129,7 +133,7 @@ fn import(label: &'static str, importer: &dyn Importer, file: &str) -> Twin {
             d
         },
         morph_names: {
-            let mut names: Vec<String> = read_all_typed(&result, "MorphTargetData")
+            let mut names: Vec<String> = read_all_typed(&outcome.artifacts, "MorphTargetData")
                 .iter()
                 .flat_map(|bytes| {
                     bincode::deserialize::<MorphTargetData>(bytes)
@@ -142,17 +146,16 @@ fn import(label: &'static str, importer: &dyn Importer, file: &str) -> Twin {
             names.sort();
             names
         },
-        material_count: read_all_typed(&result, "PbrMaterial").len(),
-        base_color_key: base_color_key(&result),
+        material_count: read_all_typed(&outcome.artifacts, "PbrMaterial").len(),
+        base_color_key: base_color_key(&outcome.artifacts),
     };
 
-    fs::remove_dir_all(&cache).ok();
+    fs::remove_dir_all(&project).ok();
     twin
 }
 
-fn read_node_file(result: &ImportResult) -> NodeFile {
-    let output = result
-        .outputs
+fn read_node_file(artifacts: &[ArtifactChange]) -> NodeFile {
+    let output = artifacts
         .iter()
         .find(|output| output.type_name == "Node")
         .expect("a node file output");
@@ -164,18 +167,16 @@ fn read_node_file(result: &ImportResult) -> NodeFile {
     file
 }
 
-fn read_typed(result: &ImportResult, type_name: &str) -> Vec<u8> {
-    let output = result
-        .outputs
+fn read_typed(artifacts: &[ArtifactChange], type_name: &str) -> Vec<u8> {
+    let output = artifacts
         .iter()
         .find(|output| output.type_name == type_name)
         .unwrap_or_else(|| panic!("a {type_name} output"));
     fs::read(&output.output_path).expect("read output")
 }
 
-fn read_all_typed(result: &ImportResult, type_name: &str) -> Vec<Vec<u8>> {
-    result
-        .outputs
+fn read_all_typed(artifacts: &[ArtifactChange], type_name: &str) -> Vec<Vec<u8>> {
+    artifacts
         .iter()
         .filter(|output| output.type_name == type_name)
         .map(|output| fs::read(&output.output_path).expect("read output"))
@@ -183,15 +184,12 @@ fn read_all_typed(result: &ImportResult, type_name: &str) -> Vec<Vec<u8>> {
 }
 
 /// The base-color binding key on the single PBR material, if bound.
-fn base_color_key(result: &ImportResult) -> Option<String> {
-    let bytes = read_typed(result, "PbrMaterial");
+fn base_color_key(artifacts: &[ArtifactChange]) -> Option<String> {
+    let bytes = read_typed(artifacts, "PbrMaterial");
     let table: acacia_binary::Table = toml::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
-    for key in ["albedo_texture", "albedo_source"] {
-        if table.contains_key(key) {
-            return Some(key.to_string());
-        }
-    }
-    None
+    table
+        .contains_key("albedo_texture")
+        .then(|| "albedo_texture".to_string())
 }
 
 // -- node-tree helpers -------------------------------------------------------
@@ -241,10 +239,8 @@ fn quat_close(a: [f32; 4], b: [f32; 4]) -> bool {
 }
 
 fn load_twins() -> (Twin, Twin) {
-    let fbx_importer = FbxImporter::default();
-    let gltf_importer = GltfImporter::default();
-    let fbx = import("fbx", &fbx_importer, "parity.fbx");
-    let gltf = import("gltf", &gltf_importer, "parity.gltf");
+    let fbx = import("fbx", "fbx", "acacia-import-fbx", "parity.fbx");
+    let gltf = import("gltf", "gltf", "acacia-import-gltf", "parity.gltf");
     (fbx, gltf)
 }
 
@@ -434,10 +430,6 @@ fn morph_target_names_match() {
 }
 
 /// Both frontends emit a single material slot with a bound base-color texture.
-/// The binding KEY differs by design (documented at the module level): glTF
-/// embeds its resolved external image (`albedo_texture`), FBX keeps the
-/// unresolved reference as a path (`albedo_source`). Both mean "base color is
-/// textured".
 #[test]
 fn material_slot_count_and_base_color_binding_match() {
     let (fbx, gltf) = load_twins();
@@ -454,9 +446,7 @@ fn material_slot_count_and_base_color_binding_match() {
         "gltf material must bind a base-color texture"
     );
 
-    // Pin the intentional, documented key difference so a future change that
-    // silently converges (or diverges further) is caught and re-examined.
-    assert_eq!(fbx.base_color_key.as_deref(), Some("albedo_source"));
+    assert_eq!(fbx.base_color_key.as_deref(), Some("albedo_texture"));
     assert_eq!(gltf.base_color_key.as_deref(), Some("albedo_texture"));
 
     // Silence unused-field warnings on the label without asserting on it.

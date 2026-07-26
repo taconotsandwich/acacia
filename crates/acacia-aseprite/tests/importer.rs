@@ -1,37 +1,43 @@
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{ImportContext, ImportRole, ImportTarget, Importer, TextureFormatOverride};
+use acacia_asset::{
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
+    ImporterSettingValue, ImporterSettings, TextureFormatOverride,
+};
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
+use acacia_import_test_support::test_execute_request;
 use acacia_node::file::{NodeData, COMPONENT_FIELDS_FIELD};
-use acacia_render2d::sprite_asset::{PlaybackDirection, StoredAnimationClip2D};
+use acacia_render2d::sprite_asset::{
+    AlphaMode, ColorSpace, FilterMode, PlaybackDirection, SpriteFilter, SpriteWrap,
+    StoredAnimationClip2D, StoredSprite, StoredTextureAtlas,
+};
 use acacia_tilemap::{StoredTilemapAnimationClip, TileData};
-use flate2::write::ZlibEncoder;
-use flate2::Compression;
 use tempfile::TempDir;
 
 use acacia_aseprite::AsepriteImporter;
 
 #[path = "importer/assertions.rs"]
 mod assertions;
+#[path = "importer/fixtures.rs"]
+mod fixtures;
 use assertions::assert_canonical_output_suffixes;
+use fixtures::{sparse_tilemap_fixture, tilemap_fixture, two_frame_fixture};
 
 #[test]
 fn importer_emits_one_primary_node_and_stable_native_subassets() {
     let fixture = two_frame_fixture();
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("hero.aseprite");
     fs::write(&source, fixture).unwrap();
-    let mut context = context(&source, project.path(), cache.path());
-    let result = AsepriteImporter.import(&mut context).unwrap();
+    let (_output, context) = context(&source, project.path());
+    let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
     assert_eq!(result.outputs[0].type_name, "Node");
-    assert_eq!(result.outputs[0].asset_id, context.asset_id);
+    assert_eq!(result.outputs[0].asset_id, context.asset_id());
     assert!(result.outputs[0].subasset.is_none());
     assert_eq!(
         result
@@ -45,9 +51,10 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         .outputs
         .iter()
         .all(|output| output.type_name != "BinaryAsset"));
-    assert!(result.outputs.iter().all(|output| {
-        Path::new(&output.output_path).starts_with(cache.path().join(context.target.cache_key()))
-    }));
+    assert!(result
+        .outputs
+        .iter()
+        .all(|output| Path::new(&output.output_path).starts_with(context.output_dir())));
 
     let fragments = result
         .outputs
@@ -91,33 +98,80 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
 }
 
 #[test]
-fn analyzer_claims_only_the_exact_sidecar() {
+fn analyzer_accepts_complete_settings() {
     let project = TempDir::new().unwrap();
     let source = project.path().join("hero.ase");
     fs::write(&source, two_frame_fixture()).unwrap();
-    let analysis = AsepriteImporter
-        .analyze(
-            &source,
-            project.path(),
-            &acacia_asset::ImporterSettings::empty(),
-        )
-        .unwrap();
-    let sidecar = project.path().join("hero.ase.asepriteimport");
-    assert_eq!(
-        analysis.claimed_sources.as_slice(),
-        std::slice::from_ref(&sidecar)
+    let request = analyze_request(
+        &source,
+        project.path(),
+        ImportTarget::default(),
+        aseprite_settings(64.0, 2, "linear", "mirror", true, true, "srgb"),
     );
-    assert_eq!(analysis.fingerprint_inputs, [sidecar]);
+    let analysis = AsepriteImporter.analyze(&request).unwrap();
+    assert_eq!(
+        analysis.action_variant(),
+        acacia_aseprite::ASEPRITE_IMPORTER_ALGORITHM
+    );
+}
+
+#[test]
+fn execution_applies_complete_sprite_settings() {
+    let fixture = two_frame_fixture();
+    let project = TempDir::new().unwrap();
+    let source = project.path().join("hero.aseprite");
+    fs::write(&source, fixture).unwrap();
+    let (_output, context) = context_with_target_and_settings(
+        &source,
+        project.path(),
+        ImportTarget::default(),
+        aseprite_settings(48.0, 3, "linear", "repeat", false, false, "linear"),
+    );
+
+    let result = AsepriteImporter.execute(&context).unwrap();
+    let sprite: StoredSprite = read_stored(
+        result
+            .outputs
+            .iter()
+            .find(|output| output.type_name == "Sprite")
+            .expect("sprite output"),
+    );
+
+    assert_eq!(sprite.pixels_per_unit, 48.0);
+    assert_eq!(sprite.filter, SpriteFilter::Linear);
+    assert_eq!(sprite.wrap, SpriteWrap::Repeat);
+    assert_eq!(sprite.color_space, ColorSpace::Linear);
+    assert!(!sprite.premultiplied);
+
+    let atlas: StoredTextureAtlas = read_stored(
+        result
+            .outputs
+            .iter()
+            .find(|output| output.type_name == "TextureAtlas")
+            .expect("atlas output"),
+    );
+    assert_eq!(atlas.filter_mode, FilterMode::Linear);
+    assert_eq!(atlas.alpha_mode, AlphaMode::Straight);
+
+    let texture_bytes = fs::read(
+        &result
+            .outputs
+            .iter()
+            .find(|output| output.type_name == "Texture")
+            .expect("texture output")
+            .output_path,
+    )
+    .expect("read texture");
+    let mip_count = u32::from_le_bytes(texture_bytes[20..24].try_into().expect("mip count bytes"));
+    assert_eq!(mip_count, 1);
 }
 
 #[test]
 fn profile_limit_produces_deterministic_multiple_pages() {
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("hero.aseprite");
     fs::write(&source, two_frame_fixture()).unwrap();
-    let mut context = context(&source, project.path(), cache.path());
-    context.target = ImportTarget::new(
+    let target = ImportTarget::new(
         "macos",
         "aarch64",
         ImportRole::Editor,
@@ -125,7 +179,8 @@ fn profile_limit_produces_deterministic_multiple_pages() {
         6,
     )
     .unwrap();
-    let first = AsepriteImporter.import(&mut context).unwrap();
+    let (_output, context) = context_with_target(&source, project.path(), target);
+    let first = AsepriteImporter.execute(&context).unwrap();
     let page_fragments = first
         .outputs
         .iter()
@@ -134,29 +189,52 @@ fn profile_limit_produces_deterministic_multiple_pages() {
         .collect::<Vec<_>>();
     assert!(page_fragments.len() > 1);
 
-    let hashes = first
+    let bytes = first
         .outputs
         .iter()
-        .map(|output| (output.subasset.clone(), output.output_hash.clone()))
+        .map(|output| {
+            (
+                output.subasset.clone(),
+                fs::read(&output.output_path).unwrap(),
+            )
+        })
         .collect::<Vec<_>>();
-    let second = AsepriteImporter.import(&mut context).unwrap();
-    let second_hashes = second
+    let second = AsepriteImporter.execute(&context).unwrap();
+    let second_bytes = second
         .outputs
         .iter()
-        .map(|output| (output.subasset.clone(), output.output_hash.clone()))
+        .map(|output| {
+            (
+                output.subasset.clone(),
+                fs::read(&output.output_path).unwrap(),
+            )
+        })
         .collect::<Vec<_>>();
-    assert_eq!(hashes, second_hashes);
+    assert_eq!(bytes, second_bytes);
 }
 
 #[test]
 fn importer_emits_native_tilemap_frames_and_animation() {
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("map.aseprite");
     fs::write(&source, tilemap_fixture()).unwrap();
-    let mut context = context(&source, project.path(), cache.path());
-    let result = AsepriteImporter.import(&mut context).unwrap();
+    let (_output, context) = context_with_target_and_settings(
+        &source,
+        project.path(),
+        ImportTarget::default(),
+        aseprite_settings(100.0, 1, "nearest", "clamp", false, false, "linear"),
+    );
+    let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
+    for texture in result
+        .outputs
+        .iter()
+        .filter(|output| output.type_name == "Texture")
+    {
+        let bytes = fs::read(&texture.output_path).expect("read tilemap texture");
+        let mip_count = u32::from_le_bytes(bytes[20..24].try_into().expect("mip count bytes"));
+        assert_eq!(mip_count, 1);
+    }
 
     let tile_data_output = result
         .outputs
@@ -289,11 +367,10 @@ fn importer_emits_native_tilemap_frames_and_animation() {
 #[test]
 fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
     let project = TempDir::new().unwrap();
-    let cache = TempDir::new().unwrap();
     let source = project.path().join("sparse-map.aseprite");
     fs::write(&source, sparse_tilemap_fixture()).unwrap();
-    let mut context = context(&source, project.path(), cache.path());
-    let result = AsepriteImporter.import(&mut context).unwrap();
+    let (_output, context) = context(&source, project.path());
+    let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
     let frame_zero = result
@@ -385,17 +462,95 @@ fn integer_field(fields: &Table, descriptor_key: &str, field: &str) -> i64 {
         .unwrap()
 }
 
-fn context(source: &Path, asset_dir: &Path, cache: &Path) -> ImportContext {
-    let mut context = ImportContext::new(
-        AssetId::new(),
-        source.to_string_lossy(),
-        cache.to_string_lossy(),
-        acacia_asset::ImporterSettings::empty(),
-    );
-    context.asset_dir = Some(asset_dir.to_string_lossy().to_string());
-    context.source_relative_path = Some("hero.aseprite".to_string());
-    context.target = ImportTarget::default();
-    context
+fn context(source: &Path, asset_dir: &Path) -> (TempDir, ImportExecuteRequest) {
+    context_with_target_and_settings(
+        source,
+        asset_dir,
+        ImportTarget::default(),
+        AsepriteImporter.settings_schema().defaults(),
+    )
+}
+
+fn context_with_target(
+    source: &Path,
+    asset_dir: &Path,
+    target: ImportTarget,
+) -> (TempDir, ImportExecuteRequest) {
+    context_with_target_and_settings(
+        source,
+        asset_dir,
+        target,
+        AsepriteImporter.settings_schema().defaults(),
+    )
+}
+
+fn context_with_target_and_settings(
+    source: &Path,
+    asset_dir: &Path,
+    target: ImportTarget,
+    settings: ImporterSettings,
+) -> (TempDir, ImportExecuteRequest) {
+    let request = analyze_request(source, asset_dir, target.clone(), settings);
+    let analysis = AsepriteImporter.analyze(&request).unwrap();
+    let output = TempDir::new().unwrap();
+    let execute = test_execute_request(&AsepriteImporter, &request, &analysis, output.path());
+    (output, execute)
+}
+
+fn analyze_request(
+    source: &Path,
+    asset_dir: &Path,
+    target: ImportTarget,
+    settings: ImporterSettings,
+) -> ImportAnalyzeRequest {
+    let asset_id = AssetId::new();
+    let source = fs::canonicalize(source).expect("canonical temporary source");
+    let asset_dir = fs::canonicalize(asset_dir).expect("canonical temporary asset root");
+    let file_name = source.file_name().unwrap().to_str().unwrap();
+    let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
+    ImportAnalyzeRequest::new(
+        asset_id,
+        source_key.clone(),
+        source.to_str().expect("temporary source path is UTF-8"),
+        asset_dir.to_str().expect("temporary asset path is UTF-8"),
+        settings,
+        target,
+        [(source_key, asset_id)].into_iter().collect(),
+    )
+    .unwrap()
+}
+
+fn aseprite_settings(
+    pixels_per_unit: f64,
+    atlas_padding: i64,
+    filter: &str,
+    wrap: &str,
+    generate_mips: bool,
+    premultiply: bool,
+    color_space: &str,
+) -> ImporterSettings {
+    ImporterSettings::new([
+        (
+            "pixels_per_unit",
+            ImporterSettingValue::Float(pixels_per_unit),
+        ),
+        (
+            "atlas_padding",
+            ImporterSettingValue::Integer(atlas_padding),
+        ),
+        ("filter", ImporterSettingValue::String(filter.to_string())),
+        ("wrap", ImporterSettingValue::String(wrap.to_string())),
+        (
+            "generate_mips",
+            ImporterSettingValue::Boolean(generate_mips),
+        ),
+        ("premultiply", ImporterSettingValue::Boolean(premultiply)),
+        (
+            "color_space",
+            ImporterSettingValue::String(color_space.to_string()),
+        ),
+    ])
+    .expect("valid Aseprite settings")
 }
 
 fn read_animation(output: &acacia_asset::ImportOutput) -> StoredAnimationClip2D {
@@ -406,242 +561,4 @@ fn read_stored<T: serde::de::DeserializeOwned>(output: &acacia_asset::ImportOutp
     let bytes = fs::read(&output.output_path).unwrap();
     let value = acacia_binary::binary_value::decode(&bytes).unwrap();
     acacia_binary::from_value(value).unwrap()
-}
-
-fn two_frame_fixture() -> Vec<u8> {
-    let mut bytes = header(2, 2, 2);
-    let frame0 = vec![
-        chunk(0x2004, layer_payload()),
-        chunk(0x2005, cel_payload([255, 0, 0, 255], 2, 2)),
-        chunk(0x2018, tags_payload()),
-        chunk(0x2022, slice_payload()),
-    ];
-    push_frame(&mut bytes, 80, &frame0);
-    let frame1 = vec![chunk(0x2005, cel_payload([0, 255, 0, 255], 2, 2))];
-    push_frame(&mut bytes, 120, &frame1);
-    let size = bytes.len() as u32;
-    bytes[0..4].copy_from_slice(&size.to_le_bytes());
-    bytes
-}
-
-fn tilemap_fixture() -> Vec<u8> {
-    let mut bytes = header_with_pixel_ratio(1, 8, 6, [2, 1]);
-    let chunks = vec![
-        chunk(0x2023, tileset_payload(3, "Unused", 10)),
-        chunk(0x2023, tileset_payload(7, "Sparse", 20)),
-        chunk(0x2004, image_layer_payload("Backdrop")),
-        chunk(0x2004, tilemap_layer_payload()),
-        chunk(0x2005, tilemap_cel_payload(1, 2, 3)),
-    ];
-    push_frame(&mut bytes, 100, &chunks);
-    let size = bytes.len() as u32;
-    bytes[0..4].copy_from_slice(&size.to_le_bytes());
-    bytes
-}
-
-fn sparse_tilemap_fixture() -> Vec<u8> {
-    let mut bytes = header_with_pixel_ratio(2, 8, 6, [2, 1]);
-    let frame_zero = vec![
-        chunk(0x2023, tileset_payload(3, "Unused", 10)),
-        chunk(0x2023, tileset_payload(7, "Sparse", 20)),
-        chunk(0x2004, image_layer_payload("Backdrop")),
-        chunk(0x2004, tilemap_layer_payload()),
-    ];
-    push_frame(&mut bytes, 100, &frame_zero);
-    let frame_one = vec![chunk(0x2005, tilemap_cel_payload(1, 2, 3))];
-    push_frame(&mut bytes, 120, &frame_one);
-    let size = bytes.len() as u32;
-    bytes[0..4].copy_from_slice(&size.to_le_bytes());
-    bytes
-}
-
-fn header(frames: u16, width: u16, height: u16) -> Vec<u8> {
-    header_with_pixel_ratio(frames, width, height, [1, 1])
-}
-
-fn header_with_pixel_ratio(frames: u16, width: u16, height: u16, pixel_ratio: [u8; 2]) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&0xa5e0u16.to_le_bytes());
-    bytes.extend_from_slice(&frames.to_le_bytes());
-    bytes.extend_from_slice(&width.to_le_bytes());
-    bytes.extend_from_slice(&height.to_le_bytes());
-    bytes.extend_from_slice(&32u16.to_le_bytes());
-    bytes.extend_from_slice(&1u32.to_le_bytes());
-    bytes.extend_from_slice(&100u16.to_le_bytes());
-    bytes.extend_from_slice(&[0; 8]);
-    bytes.push(0);
-    bytes.extend_from_slice(&[0; 3]);
-    bytes.extend_from_slice(&256u16.to_le_bytes());
-    bytes.extend_from_slice(&pixel_ratio);
-    bytes.extend_from_slice(&[0; 8]);
-    bytes.extend_from_slice(&[0; 84]);
-    assert_eq!(bytes.len(), 128);
-    bytes
-}
-
-fn push_frame(bytes: &mut Vec<u8>, duration: u16, chunks: &[Vec<u8>]) {
-    let start = bytes.len();
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&0xf1fau16.to_le_bytes());
-    bytes.extend_from_slice(&(chunks.len() as u16).to_le_bytes());
-    bytes.extend_from_slice(&duration.to_le_bytes());
-    bytes.extend_from_slice(&[0; 2]);
-    bytes.extend_from_slice(&(chunks.len() as u32).to_le_bytes());
-    for chunk in chunks {
-        bytes.extend_from_slice(chunk);
-    }
-    let size = (bytes.len() - start) as u32;
-    bytes[start..start + 4].copy_from_slice(&size.to_le_bytes());
-}
-
-fn chunk(kind: u16, payload: Vec<u8>) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&((payload.len() + 6) as u32).to_le_bytes());
-    bytes.extend_from_slice(&kind.to_le_bytes());
-    bytes.extend_from_slice(&payload);
-    bytes
-}
-
-fn layer_payload() -> Vec<u8> {
-    image_layer_payload("Layer")
-}
-
-fn image_layer_payload(name: &str) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&0u16.to_le_bytes());
-    bytes.extend_from_slice(&[0; 8]);
-    bytes.push(255);
-    bytes.extend_from_slice(&[0; 3]);
-    push_string(&mut bytes, name);
-    bytes
-}
-
-fn cel_payload(color: [u8; 4], width: u16, height: u16) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&0u16.to_le_bytes());
-    bytes.extend_from_slice(&0i16.to_le_bytes());
-    bytes.extend_from_slice(&0i16.to_le_bytes());
-    bytes.push(255);
-    bytes.extend_from_slice(&2u16.to_le_bytes());
-    bytes.extend_from_slice(&0i16.to_le_bytes());
-    bytes.extend_from_slice(&[0; 5]);
-    bytes.extend_from_slice(&width.to_le_bytes());
-    bytes.extend_from_slice(&height.to_le_bytes());
-    let mut pixels = Vec::new();
-    for _ in 0..u32::from(width) * u32::from(height) {
-        pixels.extend_from_slice(&color);
-    }
-    bytes.extend_from_slice(&zlib(&pixels));
-    bytes
-}
-
-fn tileset_payload(id: u32, name: &str, base: u8) -> Vec<u8> {
-    let pixels = [
-        0,
-        0,
-        0,
-        0,
-        base,
-        base.saturating_add(20),
-        base.saturating_add(40),
-        255,
-        base.saturating_add(60),
-        base.saturating_add(80),
-        base.saturating_add(100),
-        255,
-    ];
-    let compressed = zlib(&pixels);
-    let mut payload = Vec::new();
-    payload.extend_from_slice(&id.to_le_bytes());
-    payload.extend_from_slice(&6u32.to_le_bytes());
-    payload.extend_from_slice(&3u32.to_le_bytes());
-    payload.extend_from_slice(&1u16.to_le_bytes());
-    payload.extend_from_slice(&1u16.to_le_bytes());
-    payload.extend_from_slice(&1i16.to_le_bytes());
-    payload.extend_from_slice(&[0; 14]);
-    push_string(&mut payload, name);
-    payload.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
-    payload.extend_from_slice(&compressed);
-    payload
-}
-
-fn tilemap_layer_payload() -> Vec<u8> {
-    let mut payload = Vec::new();
-    payload.extend_from_slice(&1u16.to_le_bytes());
-    payload.extend_from_slice(&2u16.to_le_bytes());
-    payload.extend_from_slice(&[0; 8]);
-    payload.push(255);
-    payload.extend_from_slice(&[0; 3]);
-    push_string(&mut payload, "Tiles");
-    payload.extend_from_slice(&7u32.to_le_bytes());
-    payload
-}
-
-fn tilemap_cel_payload(layer: u16, x: i16, y: i16) -> Vec<u8> {
-    let mut payload = Vec::new();
-    payload.extend_from_slice(&layer.to_le_bytes());
-    payload.extend_from_slice(&x.to_le_bytes());
-    payload.extend_from_slice(&y.to_le_bytes());
-    payload.push(255);
-    payload.extend_from_slice(&3u16.to_le_bytes());
-    payload.extend_from_slice(&0i16.to_le_bytes());
-    payload.extend_from_slice(&[0; 5]);
-    payload.extend_from_slice(&1u16.to_le_bytes());
-    payload.extend_from_slice(&1u16.to_le_bytes());
-    payload.extend_from_slice(&32u16.to_le_bytes());
-    payload.extend_from_slice(&0x0000_ff00u32.to_le_bytes());
-    payload.extend_from_slice(&1u32.to_le_bytes());
-    payload.extend_from_slice(&2u32.to_le_bytes());
-    payload.extend_from_slice(&4u32.to_le_bytes());
-    payload.extend_from_slice(&[0; 10]);
-    let raw = (2u32 << 8) | 1 | 4;
-    payload.extend_from_slice(&zlib(&raw.to_le_bytes()));
-    payload
-}
-
-fn zlib(bytes: &[u8]) -> Vec<u8> {
-    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(bytes).unwrap();
-    encoder.finish().unwrap()
-}
-
-fn tags_payload() -> Vec<u8> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&[0; 8]);
-    bytes.extend_from_slice(&0u16.to_le_bytes());
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.push(3);
-    bytes.extend_from_slice(&3u16.to_le_bytes());
-    bytes.extend_from_slice(&[0; 6]);
-    bytes.extend_from_slice(&[0; 4]);
-    push_string(&mut bytes, "bounce");
-    bytes
-}
-
-fn slice_payload() -> Vec<u8> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&1u32.to_le_bytes());
-    bytes.extend_from_slice(&3u32.to_le_bytes());
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    push_string(&mut bytes, "body");
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&0i32.to_le_bytes());
-    bytes.extend_from_slice(&0i32.to_le_bytes());
-    bytes.extend_from_slice(&2u32.to_le_bytes());
-    bytes.extend_from_slice(&2u32.to_le_bytes());
-    bytes.extend_from_slice(&0i32.to_le_bytes());
-    bytes.extend_from_slice(&0i32.to_le_bytes());
-    bytes.extend_from_slice(&2u32.to_le_bytes());
-    bytes.extend_from_slice(&2u32.to_le_bytes());
-    bytes.extend_from_slice(&1i32.to_le_bytes());
-    bytes.extend_from_slice(&1i32.to_le_bytes());
-    bytes
-}
-
-fn push_string(bytes: &mut Vec<u8>, value: &str) {
-    bytes.extend_from_slice(&(value.len() as u16).to_le_bytes());
-    bytes.extend_from_slice(value.as_bytes());
 }

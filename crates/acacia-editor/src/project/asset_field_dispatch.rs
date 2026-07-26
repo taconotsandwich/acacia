@@ -1,12 +1,11 @@
 use crate::data_fields::builtin_engine_data_schema;
-use crate::import_fields::import_fields_for_extension;
 use crate::material_fields::is_material_type;
 use crate::state::EditorState;
+use acacia_import::ProjectImportService;
 
 use super::asset_field_edit::{
     read_data_type_header, set_project_data_field_journaled, set_project_material_field_journaled,
 };
-use super::import_edit::set_project_asset_import_field_journaled;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::is_timeline_type;
 use super::paths::{
@@ -16,57 +15,46 @@ use super::paths::{
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline::{set_project_timeline_field_journaled, TimelineFieldEdit};
 use super::{
-    load_data_asset_manifest, read_asset_registry, AssetFilesystemOperation, EditorProjectError,
+    begin_journaled_asset_write, load_data_asset_manifest, AssetFilesystemOperation,
+    EditorProjectError,
 };
 
 /// Edit one editable parameter of an asset, dispatching on the asset kind.
 ///
-/// `field_key` is the inspector row's `field_key`, which equals the raw TOML key
-/// (no section prefix), consistent with the "Material" and "Import" sections.
-/// Material `.acaciadata` sources route to the material editor (editing the
-/// source in place); sprite/texture and audio sources route to the import-
-/// settings editor (editing the `.spriteimport` / `.audioimport` sidecar). The
-/// edit is journaled into the returned [`AssetFilesystemOperation`] so undo/redo
-/// restore the exact prior state, and the source asset is reimported so a running
+/// `field_key` is the inspector row's source-authored field name. The edit is
+/// journaled into the returned [`AssetFilesystemOperation`] so undo/redo restore
+/// the exact prior state, and the source asset is reimported so a running
 /// viewport observes the change.
 pub fn set_project_asset_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     field_key: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    if field_key.starts_with('/') {
+        return super::import_settings::set_project_importer_setting_journaled(
+            service, state, asset_id, field_key, value,
+        );
+    }
+
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
         .ok_or_else(|| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
 
-    // Dispatch on the source extension: sprite/texture and audio assets carry an
-    // import-settings sidecar; everything else (materials) is edited in place.
     let extension = source_file
         .extension()
         .and_then(|ext| ext.to_str())
         .map(|ext| ext.to_ascii_lowercase())
         .unwrap_or_default();
-    if let Some((import_kind, descriptors)) = import_fields_for_extension(&extension) {
-        return set_project_asset_import_field_journaled(
-            state,
-            &project_dir,
-            &registry,
-            id,
-            asset_id,
-            &source_file,
-            import_kind,
-            &descriptors,
-            field_key,
-            value,
-        );
-    }
 
     // A `.acaciadata` carries a `type` header that selects its editor: a timeline
     // routes to the timeline field path, a harvested data type to the data path.
@@ -77,9 +65,11 @@ pub fn set_project_asset_field_journaled(
             #[cfg(feature = "editor-package-acacia-timeline")]
             if is_timeline_type(&type_header) {
                 return set_project_timeline_field_journaled(TimelineFieldEdit {
+                    service,
                     state,
                     project_dir,
-                    registry,
+                    write,
+                    before_generation_sha256,
                     id,
                     asset_id,
                     source_file,
@@ -95,9 +85,11 @@ pub fn set_project_asset_field_journaled(
                     .or_else(|| builtin_engine_data_schema(&type_header))
                 {
                     return set_project_data_field_journaled(
+                        service,
                         state,
                         project_dir,
-                        registry,
+                        write,
+                        before_generation_sha256,
                         id,
                         asset_id,
                         source_file,
@@ -117,9 +109,11 @@ pub fn set_project_asset_field_journaled(
     }
 
     set_project_material_field_journaled(
+        service,
         state,
         project_dir,
-        registry,
+        write,
+        before_generation_sha256,
         id,
         asset_id,
         source_file,

@@ -17,24 +17,23 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
 
     let asset_id = AssetId::new();
     let make_ctx_fn = || {
-        let mut c = ImportContext::new(
+        crate::test_support::execute_request(
             asset_id,
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
-        );
-        c.target = ImportTarget::default();
-        c
+        )
     };
 
-    let mut ctx1 = make_ctx_fn();
-    let result1 = TiledMapImporter.import(&mut ctx1).expect("first import");
+    let ctx1 = make_ctx_fn();
+    let result1 = TiledMapImporter.execute(&ctx1).expect("first import");
 
-    let mut ctx2 = make_ctx_fn();
-    let result2 = TiledMapImporter.import(&mut ctx2).expect("second import");
+    let ctx2 = make_ctx_fn();
+    let result2 = TiledMapImporter.execute(&ctx2).expect("second import");
 
     assert_eq!(
-        result1.outputs[0].output_hash, result2.outputs[0].output_hash,
+        acacia_asset::hash_file(Path::new(&result1.outputs[0].output_path)).unwrap(),
+        acacia_asset::hash_file(Path::new(&result2.outputs[0].output_path)).unwrap(),
         "reimport of identical content should produce the same hash"
     );
 
@@ -80,15 +79,13 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
 
     let asset_id = AssetId::new();
     let import = || {
-        let mut ctx = ImportContext::new(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        TiledMapImporter
-            .import(&mut ctx)
-            .expect("import external map")
+        TiledMapImporter.execute(&ctx).expect("import external map")
     };
     let first = import();
     let second = import();
@@ -100,12 +97,11 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
                 (
                     output.asset_id,
                     output.subasset.clone(),
-                    output.output_hash.clone(),
+                    acacia_asset::hash_file(Path::new(&output.output_path)).unwrap(),
                 )
             })
             .collect::<Vec<_>>()
     };
-    assert_eq!(first.outputs[0].output_hash, second.outputs[0].output_hash);
     assert_eq!(signature(&first), signature(&second));
 
     fs::remove_dir_all(&dir).ok();

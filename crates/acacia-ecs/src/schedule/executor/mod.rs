@@ -1,10 +1,10 @@
 use std::cell::UnsafeCell;
-use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::HashMap;
 
 use crate::query::access::Access;
 use crate::system::function_system::System;
 use crate::world::World;
+use acacia_core::DependencyGraph;
 
 use super::graph::SystemGraph;
 
@@ -154,49 +154,18 @@ impl PhaseExecutor {
         }
 
         let n = self.nodes.len();
-        let mut in_degree = vec![0usize; n];
-        let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
-
-        for (before, after) in &self.ordering_constraints {
-            for (from, from_node) in self.nodes.iter().enumerate() {
-                if from_node.set_label != *before {
-                    continue;
-                }
-                for (to, to_node) in self.nodes.iter().enumerate() {
-                    if from == to || to_node.set_label != *after {
-                        continue;
-                    }
-                    if !adj[from].contains(&to) {
-                        adj[from].push(to);
-                        in_degree[to] += 1;
-                    }
-                }
-            }
-        }
-
-        let mut queue: BinaryHeap<Reverse<(u8, usize, usize)>> = BinaryHeap::new();
-        for (i, deg) in in_degree.iter().enumerate() {
-            if *deg == 0 {
-                queue.push(Reverse(self.ordering_key(i)));
-            }
-        }
-
-        let mut order: Vec<usize> = Vec::with_capacity(n);
-        while let Some(Reverse((_, _, idx))) = queue.pop() {
-            order.push(idx);
-            for &neighbor in &adj[idx] {
-                in_degree[neighbor] -= 1;
-                if in_degree[neighbor] == 0 {
-                    queue.push(Reverse(self.ordering_key(neighbor)));
-                }
-            }
-        }
-
-        assert_eq!(
-            order.len(),
-            n,
-            "cycle detected in system set ordering constraints"
-        );
+        self.nodes.sort_by_key(|node| {
+            let access_priority = match node.access_mode {
+                AccessMode::Declared => 0,
+                AccessMode::WorldExclusive => 1,
+            };
+            (access_priority, node.registration_order)
+        });
+        let graph = DependencyGraph::new(n, self.set_ordering_edges())
+            .expect("system set ordering edges must reference registered systems");
+        let order = graph
+            .topological_order()
+            .expect("cycle detected in system set ordering constraints");
 
         let mut nodes: Vec<Option<ExecutionNode>> = self.nodes.drain(..).map(Some).collect();
         for idx in order {
@@ -206,14 +175,6 @@ impl PhaseExecutor {
                     .expect("topo-sort emits each execution node once"),
             );
         }
-    }
-
-    fn ordering_key(&self, index: usize) -> (u8, usize, usize) {
-        let access_priority = match self.nodes[index].access_mode {
-            AccessMode::Declared => 0,
-            AccessMode::WorldExclusive => 1,
-        };
-        (access_priority, self.nodes[index].registration_order, index)
     }
 
     /// Initialize all systems and build the dependency graph.

@@ -61,39 +61,6 @@
 //! asset. The node file is the engine's authored placement document -- there is
 //! no "scene" concept; a model produces exactly one node file.
 //!
-//! # Settings sidecars
-//!
-//! Import behaviour is driven by an optional per-source sidecar sharing one
-//! schema ([`ModelImportSettings`]) across every format, only the extension
-//! differs: `.fbximport`, `.gltfimport`, `.objimport`. Absent a sidecar the
-//! defaults apply. Frontends translate these settings into the document; the
-//! emitter itself consumes only `generate_node` and `lod`.
-//!
-//! ```toml
-//! generate_node        = true      # emit the node file
-//! import_materials     = true
-//! import_animations    = true
-//! import_skinning      = true
-//! import_morphs        = true
-//! animation_sample_rate = 30.0     # resample rate for baked/cubic curves
-//! animation_loop       = false
-//! scale                = 1.0       # extra uniform scale, folded into root node transforms
-//! flip_uv_v            = false
-//! material_pipeline    = "pbr"     # "pbr" | "unlit" | "stylized"
-//! cubic_spline         = "resample" # "resample" | "keyframes"
-//! texture_color_space  = "auto"    # "auto" | "srgb" | "linear"
-//!
-//! [lod]
-//! enabled = true
-//! target_ratios = [0.5, 0.25]
-//!
-//! [textures."wood.png"]            # reference -> project asset id override
-//!
-//! [materials.MaterialName]         # per-material overrides (base_color, metallic, *_texture, ...)
-//! base_color = [0.2, 0.9, 0.3, 1.0]
-//! double_sided = true
-//! ```
-//!
 //! # Coordinate and unit conventions (the parity guarantee)
 //!
 //! Acacia is right-handed, Y-up, with node-forward = local `+Z`, expressed in
@@ -118,10 +85,8 @@
 //!
 //! Beyond the core PBR keys, [`emit_model`] writes each set extension into the
 //! `.acaciadata` envelope (unset keys are omitted). Texture slots serialize as
-//! `<slot>_texture` when bound to an embedded/resolved texture asset, or
-//! `<slot>_source` when only an unresolved external path is known -- e.g. glTF's
-//! resolved base-color image emits `albedo_texture`, while an FBX external
-//! reference emits `albedo_source`. Recognized extension keys include:
+//! `<slot>_texture` after embedded and external inputs resolve to texture assets.
+//! Recognized extension keys include:
 //! `double_sided`, `emissive_strength`, `ior`, `specular` / `specular_color`
 //! (+ textures), `transmission` (+ texture), `thickness`, `attenuation_color`,
 //! `attenuation_distance`, `clearcoat` / `clearcoat_roughness` (+ textures),
@@ -154,6 +119,11 @@ mod emit;
 mod material;
 mod node_build;
 mod settings;
+mod settings_decode;
+mod settings_resolve;
+mod settings_schema;
+mod source_dependency;
+mod source_path;
 mod texture;
 
 pub use document::{
@@ -166,7 +136,12 @@ pub use document::{
 };
 pub use emit::emit_model;
 pub use settings::{
-    CubicSplineMode, LodSettings, MaterialSettingsFile, ModelImportSettings,
-    TextureColorSpacePolicy,
+    CubicSplineMode, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
+    ModelImportSettings, TextureColorSpacePolicy,
 };
+pub use settings_decode::{canonical_model_texture_reference, decode_model_import_settings};
+pub use settings_resolve::{ResolvedMaterialOverride, ResolvedModelImportSettings};
+pub use settings_schema::model_import_settings_schema;
+pub use source_dependency::{ModelSourceDependency, ModelSourceDependencyKind};
+pub use source_path::canonical_model_source_input;
 pub use texture::{EncodedTexture, PassthroughEncoder, TextureEncodeRequest, TextureEncoder};

@@ -10,8 +10,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportContext, ImportOutput, ImportResult, Importer};
+use acacia_asset::{ImportAnalyzeRequest, ImportOutput, ImportResult, Importer};
 use acacia_core::AssetId;
+use acacia_import_test_support::test_execute_request;
 use acacia_node::NodeFile;
 use acacia_obj::ObjImporter;
 use tempfile::TempDir;
@@ -26,25 +27,41 @@ fn fixtures_dir() -> PathBuf {
 /// the duration of the assertions (outputs are written as files).
 struct Imported {
     result: ImportResult,
-    fingerprint_inputs: Vec<PathBuf>,
+    source_inputs: Vec<PathBuf>,
     _cache: TempDir,
 }
 
 fn import_obj(name: &str) -> Imported {
+    import_obj_with_settings(
+        name,
+        acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities())
+            .defaults(),
+    )
+}
+
+fn import_obj_with_settings(name: &str, settings: acacia_asset::ImporterSettings) -> Imported {
     let source = fixtures_dir().join(name);
     let cache = tempfile::tempdir().unwrap();
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
+    let asset_id = AssetId::new();
+    let source_key = acacia_asset::AssetKey::project(format!("assets/{name}")).unwrap();
+    let request = ImportAnalyzeRequest::new(
+        asset_id,
+        source_key.clone(),
         source.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
+        fixtures_dir().to_string_lossy().into_owned(),
+        settings,
+        acacia_asset::ImportTarget::default(),
+        [(source_key, asset_id)].into_iter().collect(),
+    )
+    .unwrap();
+    let analysis = ObjImporter.analyze(&request).expect("analyze fixture");
+    let ctx = test_execute_request(&ObjImporter, &request, &analysis, cache.path());
     let result = ObjImporter
-        .import(&mut ctx)
+        .execute(&ctx)
         .expect("fixture import should succeed");
     Imported {
         result,
-        fingerprint_inputs: ctx.fingerprint_inputs.clone(),
+        source_inputs: analysis.source_inputs().to_vec(),
         _cache: cache,
     }
 }
@@ -89,11 +106,8 @@ fn assert_close(actual: &[f32], expected: &[f32]) {
 }
 
 fn node_file(output: &ImportOutput) -> NodeFile {
-    let text = fs::read_to_string(&output.output_path).unwrap();
-    let file = acacia_node::parse_node_file(&text).unwrap();
-    // The strict v1 validation node-instance expansion applies to every
-    // resolved source; a lenient parse here once masked emitted nodes with no
-    // `dimension` key.
+    let bytes = fs::read(&output.output_path).unwrap();
+    let file = acacia_node::binary::read_binary(&bytes).unwrap();
     acacia_node::load::resolve_typed_node_dimensions(&file).unwrap();
     file
 }
@@ -117,7 +131,7 @@ fn input_files_has(inputs: &[PathBuf], file_name: &str) -> bool {
 fn obj_materials_texture_and_inputs() {
     let Imported {
         result,
-        fingerprint_inputs,
+        source_inputs,
         _cache,
     } = import_obj("cube.obj");
 
@@ -171,23 +185,27 @@ fn obj_materials_texture_and_inputs() {
         "the color-only material has no diffuse map"
     );
 
-    // The `.mtl` library and the texture image both feed the input fingerprint,
-    // so editing either triggers a reimport.
+    // The `.mtl` library and texture image are both declared source inputs, so
+    // editing either triggers a reimport.
     assert!(
-        input_files_has(&fingerprint_inputs, "cube.mtl"),
-        "mtl must be registered as an input file: {fingerprint_inputs:?}"
+        input_files_has(&source_inputs, "cube.mtl"),
+        "mtl must be registered as a source input: {source_inputs:?}"
     );
     assert!(
-        input_files_has(&fingerprint_inputs, "red_diffuse.png"),
-        "texture must be registered as an input file: {fingerprint_inputs:?}"
+        input_files_has(&source_inputs, "red_diffuse.png"),
+        "texture must be registered as a source input: {source_inputs:?}"
     );
 
     // The set `import` registers must equal what `analyze` reports up
     // front (via `obj_model_input_files`), so the pre-flight and post-import
-    // fingerprints agree and the importer does not re-run on every pass.
-    let mut registered = fingerprint_inputs.clone();
+    // source identities agree and the importer does not re-run on every pass.
+    let mut registered = source_inputs.clone();
     registered.sort();
-    let mut declared = acacia_obj::obj_model_input_files(&fixtures_dir().join("cube.obj"));
+    let asset_root = fixtures_dir()
+        .canonicalize()
+        .expect("canonical fixture root");
+    let mut declared = acacia_obj::obj_model_input_files(&asset_root.join("cube.obj"), &asset_root)
+        .expect("load OBJ inputs");
     declared.sort();
     assert_eq!(
         declared, registered,
@@ -219,6 +237,32 @@ fn obj_node_structure() {
     let slot1 = find_node(&file, "CubeObject Material 1");
     assert_eq!(slot0.parent, Some(object.id));
     assert_eq!(slot1.parent, Some(object.id));
+}
+
+#[test]
+fn selected_catalog_pipeline_is_applied() {
+    let mut values =
+        acacia_model_import::model_import_settings_schema(acacia_obj::model_import_capabilities())
+            .defaults()
+            .values()
+            .clone();
+    values.insert(
+        "material_pipeline".to_string(),
+        acacia_asset::ImporterSettingValue::String("unlit".to_string()),
+    );
+    let settings = acacia_asset::ImporterSettings::new(values).unwrap();
+
+    let Imported { result, _cache, .. } = import_obj_with_settings("cube.obj", settings);
+    let materials = result
+        .outputs
+        .iter()
+        .filter(|output| output.type_name == "Material")
+        .map(read_table)
+        .collect::<Vec<_>>();
+    assert_eq!(materials.len(), 2);
+    assert!(materials.iter().all(|material| {
+        material.get("type").and_then(toml::Value::as_str) == Some("acacia.material.unlit")
+    }));
 }
 
 // -- mesh-feature: decoded per-material geometry -----------------------------

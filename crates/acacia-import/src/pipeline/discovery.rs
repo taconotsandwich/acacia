@@ -1,66 +1,30 @@
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
+use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
+use super::failure::project_failure;
 use super::ImportPipeline;
 
 impl ImportPipeline {
-    pub(super) fn discover_importable_files(&self) -> Result<Vec<PathBuf>, AssetRegistryError> {
-        let files = collect_files(&self.asset_dir)?;
-        let mut importable_files = files
+    pub(super) fn discover_importable_files(&self) -> Result<Vec<PathBuf>, ImportFailure> {
+        let files = collect_files(&self.asset_dir).map_err(|error| {
+            let kind = match &error {
+                AssetRegistryError::Io(_) => ImportFailureKind::Io,
+                _ => ImportFailureKind::InvalidInput,
+            };
+            project_failure(
+                &self.project_root,
+                &self.target,
+                ImportFailurePhase::Preparation,
+                kind,
+                error,
+            )
+        })?;
+        Ok(files
             .into_iter()
-            .filter(|file_path| self.has_importer_for_path(file_path))
-            .collect::<Vec<_>>();
-
-        let claimed_inputs = self.claimed_importer_inputs(&importable_files)?;
-        importable_files.retain(|path| !claimed_inputs.contains(path));
-
-        importable_files.sort_by(|a, b| {
-            self.import_stage(a)
-                .cmp(&self.import_stage(b))
-                .then_with(|| a.to_string_lossy().cmp(&b.to_string_lossy()))
-        });
-
-        Ok(importable_files)
-    }
-
-    fn claimed_importer_inputs(
-        &self,
-        importable_files: &[PathBuf],
-    ) -> Result<HashSet<PathBuf>, AssetRegistryError> {
-        let mut claimed = HashSet::new();
-        for file_path in importable_files {
-            if let Ok(importer) = self.importer_registry.resolve(file_path) {
-                let schema = importer.settings_schema();
-                let settings = schema.defaults();
-                schema.validate(&settings).map_err(|error| {
-                    AssetRegistryError::Import(format!(
-                        "importer '{}' has invalid default settings: {error}",
-                        importer.metadata().id
-                    ))
-                })?;
-                let analysis = importer.analyze(file_path, &self.asset_dir, &settings)?;
-                for source in analysis.claimed_sources {
-                    if &source != file_path {
-                        claimed.insert(source);
-                    }
-                }
-            }
-        }
-        Ok(claimed)
-    }
-
-    fn has_importer_for_path(&self, path: &Path) -> bool {
-        self.importer_registry.has_importer_for_file(path)
-    }
-
-    fn import_stage(&self, path: &Path) -> acacia_asset::ImportStage {
-        self.importer_registry
-            .resolve(path)
-            .expect("discovery retained only sources with a catalog owner")
-            .metadata()
-            .stage
+            .filter(|file_path| self.importer_registry.has_importer_for_file(file_path))
+            .collect())
     }
 }
 
@@ -82,9 +46,16 @@ fn collect_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), Asset
         if is_hidden(&path) {
             continue;
         }
-        if path.is_dir() {
+        let file_type = entry.file_type()?;
+        if file_type.is_symlink() {
+            return Err(AssetRegistryError::Import(format!(
+                "asset discovery rejects noncanonical symlink `{}`",
+                path.display()
+            )));
+        }
+        if file_type.is_dir() {
             collect_files_inner(&path, files)?;
-        } else {
+        } else if file_type.is_file() {
             files.push(path);
         }
     }

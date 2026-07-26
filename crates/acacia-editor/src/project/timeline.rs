@@ -1,5 +1,7 @@
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::EditorState;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use acacia_import::ProjectImportService;
 
 use super::paths::open_project_dir_from_state;
 use super::{
@@ -60,6 +62,7 @@ pub(super) use view::timeline_inspector_fields;
 /// top-level collections to populate.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn create_timeline_asset(
+    service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     duration: f32,
@@ -90,7 +93,7 @@ pub fn create_timeline_asset(
     // Import through the copy pipeline (not a bare registry reconcile) so the
     // `type = "Timeline"` header is stamped onto the registry `type_name`; that is
     // what gives a built timeline kind `Timeline` rather than the generic `Data`.
-    if let Err(err) = import_project_asset(state, &relative_path, false) {
+    if let Err(err) = import_project_asset(service, state, &relative_path, false) {
         let _ = std::fs::remove_file(&timeline_path);
         return Err(err);
     }
@@ -102,6 +105,7 @@ pub fn create_timeline_asset(
 /// and the generated track id so the caller can focus the new lane.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_track(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     name: &str,
@@ -116,6 +120,7 @@ pub fn timeline_add_track(
     // just not previewable until a matching node exists).
     let slot_id = timeline_default_binding_target(state).unwrap_or_else(|| name.clone());
     let op = edit_timeline_document_journaled(
+        service,
         state,
         asset_id,
         format!("Add timeline track {track_id}"),
@@ -139,6 +144,7 @@ pub fn timeline_add_track(
 /// Remove a track (and all of its clips) from a timeline.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_track(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     track_id: &str,
@@ -146,6 +152,7 @@ pub fn timeline_remove_track(
     let asset = asset_id.to_string();
     let track_key = track_id.to_string();
     edit_timeline_document_journaled(
+        service,
         state,
         asset_id,
         format!("Remove timeline track {track_id}"),
@@ -167,6 +174,7 @@ pub fn timeline_remove_track(
 /// generated clip id.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_clip(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     track_id: &str,
@@ -183,6 +191,7 @@ pub fn timeline_add_clip(
     // default transform-clip ramp can start from the bound node's rest pose.
     let transforms = timeline_scene_transforms(state);
     let op = edit_timeline_document_journaled(
+        service,
         state,
         asset_id,
         format!("Add timeline clip {clip_id}"),
@@ -237,6 +246,7 @@ pub fn timeline_add_clip(
 /// Remove a single clip from a track.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_clip(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     track_id: &str,
@@ -246,6 +256,7 @@ pub fn timeline_remove_clip(
     let track_key = track_id.to_string();
     let clip_key = clip_id.to_string();
     edit_timeline_document_journaled(
+        service,
         state,
         asset_id,
         format!("Remove timeline clip {clip_id}"),
@@ -278,6 +289,7 @@ pub fn timeline_remove_clip(
 /// Move a clip along its lane: set a new `start`, leaving its `duration` intact.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_move_clip(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     track_id: &str,
@@ -289,6 +301,7 @@ pub fn timeline_move_clip(
     let track_key = track_id.to_string();
     let clip_key = clip_id.to_string();
     edit_timeline_document_journaled(
+        service,
         state,
         asset_id,
         format!("Move timeline clip {clip_id}"),
@@ -304,6 +317,7 @@ pub fn timeline_move_clip(
 /// clip-lane canvas).
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_trim_clip(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     track_id: &str,
@@ -317,6 +331,7 @@ pub fn timeline_trim_clip(
     let track_key = track_id.to_string();
     let clip_key = clip_id.to_string();
     edit_timeline_document_journaled(
+        service,
         state,
         asset_id,
         format!("Trim timeline clip {clip_id}"),
@@ -333,6 +348,7 @@ pub fn timeline_trim_clip(
 /// the generated marker id.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_marker(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     name: &str,
@@ -343,6 +359,7 @@ pub fn timeline_add_marker(
     let inserted = marker_id.clone();
     let name = name.to_string();
     let op = edit_timeline_document_journaled(
+        service,
         state,
         asset_id,
         format!("Add timeline marker {marker_id}"),
@@ -362,12 +379,14 @@ pub fn timeline_add_marker(
 /// Remove a marker from a timeline.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_marker(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     marker_id: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let marker_key = marker_id.to_string();
     edit_timeline_document_journaled(
+        service,
         state,
         asset_id,
         format!("Remove timeline marker {marker_id}"),

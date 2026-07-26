@@ -27,45 +27,54 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
         "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>",
     )
     .unwrap();
-    let cache_dir = acacia_asset::project_import_cache_dir(project.path());
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
-    let target_dir = cache_dir.join(&target_key);
-    std::fs::create_dir_all(&target_dir).unwrap();
-    let output_path = target_dir.join(format!("{asset_id}.uidocdata"));
-    std::fs::copy(ui_dir.join("hud.html"), &output_path).unwrap();
-    let mut import_manifest = acacia_asset::ImportManifest::new();
-    import_manifest
+    let target = acacia_asset::ImportTarget::default();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
+    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
+        "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"UIDocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
+    ))
+    .unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged = savepoint.output_dir().join(format!("{asset_id}.uidocdata"));
+    std::fs::copy(ui_dir.join("hud.html"), &staged).unwrap();
+    let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
+    let output = prepared.outputs().next().unwrap();
+    let object_sha256 = output.object_sha256().clone();
+    write
+        .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
-            source_path: "assets/ui/hud.html".to_string(),
-            profile_name: target_key,
-            importer_id: "ui-document".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: "test-ui-document".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
+            action: acacia_asset::ImportActionIdentity::new(
+                acacia_asset::ImportPrimaryInput::new(
+                    asset_id,
+                    acacia_asset::AssetKey::project("assets/ui/hud.html").unwrap(),
+                    acacia_asset::hash_file(&ui_dir.join("hud.html")).unwrap(),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                acacia_asset::ImporterSettings::empty(),
+                target.clone(),
+                acacia_asset::ImporterActionIdentity::new(
+                    "ui-document",
+                    "v1",
+                    "v1",
+                    "acacia-ui",
+                    "acacia-test-engine",
+                    acacia_asset::ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
                 subasset: None,
                 type_name: "UIDocument".to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(&output_path).unwrap(),
+                object_sha256,
                 dependencies: Vec::new(),
             }],
         })
         .unwrap();
-    std::fs::write(
-        cache_dir.join("import.manifest"),
-        import_manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-    std::fs::write(
-        project.path().join("assets.registry"),
-        format!(
-            "schema = 1\n\n[[assets]]\nid = \"{}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"UIDocument\"\n",
-            asset_id
-        ),
-    )
-    .unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
 
     let world = ui_canvas_world(asset_id);
     let mut backend = RuntimePlayBackend::new();

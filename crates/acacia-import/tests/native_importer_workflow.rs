@@ -1,76 +1,143 @@
-use acacia_asset::ImportTarget;
+#![cfg(feature = "import-worker-fixtures")]
+
+use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation};
 use acacia_import::{
-    project_importer_registry, ArtifactChangeKind, HostPluginRole, ImporterRegistry,
+    ArtifactChangeKind, HostPluginRole, ImportFailureKind, ImportFailurePhase, ProjectImportService,
 };
-use acacia_project::manifest::ProjectManifest;
+
+mod support;
 
 #[test]
-fn project_native_importer_runs_through_the_strict_catalog_and_pipeline() {
+fn project_native_importer_runs_through_the_project_service() {
     let project = tempfile::tempdir().unwrap();
-    let asset_dir = project.path().join("assets");
-    let cache_dir = project.path().join(".acacia-cache").join("imports");
+    let project_root = project.path().canonicalize().unwrap();
+    let asset_dir = project_root.join("assets");
     std::fs::create_dir_all(&asset_dir).unwrap();
 
     let source = asset_dir.join("sample.nwf");
-    let fingerprint_input = asset_dir.join("sample.nwf.fingerprint");
+    let additional_input = asset_dir.join("sample.nwf.meta");
     std::fs::write(&source, b"source-bytes").unwrap();
-    std::fs::write(&fingerprint_input, b"fingerprint-bytes").unwrap();
+    std::fs::write(&additional_input, b"metadata-bytes").unwrap();
 
-    let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join("native-importer-workflow");
-    let manifest = ProjectManifest::from_toml(&format!(
-        "[project]\nname = \"native-workflow-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins.workflow]\npath = '{}'\nimporters = true\n",
-        fixture_dir.display()
-    ))
-    .unwrap();
+    write_project_manifest(&project_root);
     let target = ImportTarget::default();
 
-    let registry =
-        project_importer_registry(project.path(), &manifest, HostPluginRole::Client, |_| false)
-            .unwrap();
-    assert_native_workflow_is_the_extension_owner(&registry, &source);
+    let service = support::project_import_service(&project_root, HostPluginRole::Client, &target);
+    assert_native_workflow_is_the_extension_owner(&service, &source);
 
-    let mut pipeline = registry.into_pipeline_with_target(&asset_dir, &cache_dir, target.clone());
-    let first = pipeline.import_file(&source).unwrap();
+    let first = service.import_file(&source).unwrap();
     assert!(first.executed);
     assert_eq!(first.importer_id, "test.native-workflow");
     assert_eq!(first.artifacts.len(), 1);
     assert_eq!(first.artifacts[0].kind, ArtifactChangeKind::Added);
     assert_eq!(
         std::fs::read(&first.artifacts[0].output_path).unwrap(),
-        b"source-bytes|fingerprint-bytes"
+        b"source-bytes"
     );
 
-    let record = pipeline
+    let source_key = AssetKey::project("sample.nwf").unwrap();
+    let record = service
+        .begin()
+        .unwrap()
         .manifest()
-        .get_for_profile("assets/sample.nwf", &target.cache_key())
+        .get(&source_key)
+        .cloned()
         .unwrap();
-    assert_eq!(record.importer_id, "test.native-workflow");
-    assert_eq!(record.algorithm_version, "1");
-    assert_eq!(record.fingerprint_inputs.len(), 2);
-    assert_eq!(record.fingerprint_inputs[0].path, source.to_string_lossy());
     assert_eq!(
-        record.fingerprint_inputs[1].path,
-        fingerprint_input.to_string_lossy()
+        record.action.importer().importer_id(),
+        "test.native-workflow"
+    );
+    assert_eq!(record.action.importer().algorithm_version(), "1");
+    let worker_pid = record
+        .action
+        .importer()
+        .action_variant()
+        .strip_prefix("native-workflow:")
+        .and_then(|value| value.split_once(':'))
+        .and_then(|(pid, _)| pid.parse::<u32>().ok())
+        .expect("native importer action variant must carry the worker pid");
+    assert_ne!(worker_pid, std::process::id());
+    assert_eq!(
+        record.action.importer().package_identity(),
+        "native-importer-workflow"
+    );
+    assert_eq!(record.action.importer().engine_identity(), "0.1.0");
+    assert!(matches!(
+        record.action.importer().implementation(),
+        ImporterImplementation::Native { .. }
+    ));
+    assert_eq!(record.action.source_inputs().len(), 1);
+    assert_eq!(
+        record.action.source_inputs()[0].source_key(),
+        &AssetKey::project("sample.nwf.meta").unwrap()
     );
     assert!(record
-        .fingerprint_inputs
+        .action
+        .source_inputs()
         .iter()
-        .all(|input| input.content_hash.is_some()));
+        .all(|input| input.content_sha256().is_some()));
 
-    let second = pipeline.import_file(&source).unwrap();
+    let second = service.import_file(&source).unwrap();
     assert!(second.is_skipped());
     assert_eq!(second.importer_id, "test.native-workflow");
     assert_eq!(second.artifacts.len(), 1);
     assert_eq!(second.artifacts[0].kind, ArtifactChangeKind::Unchanged);
 }
 
+#[test]
+fn native_importer_abort_terminates_the_worker_without_a_retry() {
+    let project = tempfile::tempdir().unwrap();
+    let project_root = project.path().canonicalize().unwrap();
+    let asset_dir = project_root.join("assets");
+    std::fs::create_dir_all(&asset_dir).unwrap();
+    let source = asset_dir.join("abort.nwf");
+    std::fs::write(&source, b"abort-worker").unwrap();
+    std::fs::write(asset_dir.join("abort.nwf.meta"), b"metadata").unwrap();
+    let healthy = asset_dir.join("healthy.nwf");
+    std::fs::write(&healthy, b"healthy-source").unwrap();
+    std::fs::write(asset_dir.join("healthy.nwf.meta"), b"metadata").unwrap();
+    write_project_manifest(&project_root);
+
+    let target = ImportTarget::default();
+    let service = support::project_import_service(&project_root, HostPluginRole::Client, &target);
+    let failure = service.import_file(&source).unwrap_err();
+    assert_eq!(failure.phase(), ImportFailurePhase::Execution);
+    assert_eq!(failure.kind(), ImportFailureKind::ImporterUnavailable);
+    assert!(service
+        .begin()
+        .unwrap()
+        .manifest()
+        .get(&AssetKey::project("abort.nwf").unwrap())
+        .is_none());
+
+    let replacement = service.import_file(&healthy).unwrap();
+    assert!(replacement.executed);
+    assert_eq!(
+        std::fs::read(&replacement.artifacts[0].output_path).unwrap(),
+        b"healthy-source"
+    );
+}
+
+fn write_project_manifest(project_root: &std::path::Path) {
+    let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("native-importer-workflow");
+    std::fs::write(
+        project_root.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"native-workflow-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins.workflow]\npath = '{}'\nimporters = true\n",
+            fixture_dir.display()
+        ),
+    )
+    .unwrap();
+}
+
 fn assert_native_workflow_is_the_extension_owner(
-    registry: &ImporterRegistry,
+    service: &ProjectImportService,
     source: &std::path::Path,
 ) {
-    let importer = registry.resolve(source).unwrap();
-    assert_eq!(importer.metadata().id, "test.native-workflow");
+    let catalog = service.catalog_snapshot().unwrap();
+    let binding = catalog.default_binding_for_source(source).unwrap();
+    assert_eq!(binding.importer_id(), "test.native-workflow");
 }

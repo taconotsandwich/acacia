@@ -9,11 +9,10 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_bytes, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-pub const NODE_IMPORTER_FINGERPRINT: &str = "binary-node";
+pub const NODE_IMPORTER_ALGORITHM: &str = "binary-node";
 
 pub struct NodeImporter;
 
@@ -21,7 +20,7 @@ impl Importer for NodeImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "node",
-            NODE_IMPORTER_FINGERPRINT,
+            NODE_IMPORTER_ALGORITHM,
             "acacia-core",
             ["acacia"],
             ImportStage::Source,
@@ -32,31 +31,40 @@ impl Importer for NodeImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn analyze(
+        &self,
+        _request: &acacia_asset::ImportAnalyzeRequest,
+    ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
+        Ok(acacia_asset::ImportAnalysis::new(
+            self.metadata().algorithm_version,
+        )?)
+    }
 
-        let output_path_str = ctx.cache_path(ctx.asset_id);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
+
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         let source_text = fs::read_to_string(source)?;
         let node = acacia_node::parse_node_file(&source_text).map_err(|error| {
-            AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path))
+            AssetRegistryError::Import(format!("failed to parse '{}': {error}", ctx.source_path()))
         })?;
         let bytes = acacia_node::binary::write_binary(&node).map_err(|error| {
-            AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path))
+            AssetRegistryError::Import(format!("failed to pack '{}': {error}", ctx.source_path()))
         })?;
         fs::write(&output_path, &bytes)?;
 
-        let output_hash = hash_bytes(&bytes);
-
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "Node",
             output_path.to_string_lossy().to_string(),
-            output_hash,
-            std::mem::take(&mut ctx.dependencies),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }
@@ -64,23 +72,16 @@ impl Importer for NodeImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_asset::ImportContext;
+    use acacia_asset::ImportExecuteRequest;
     use acacia_core::AssetId;
-    use std::collections::HashMap;
 
-    fn make_ctx(cache_dir: &Path, source: &Path) -> ImportContext {
-        ImportContext {
-            asset_id: AssetId::new(),
-            source_path: source.to_string_lossy().to_string(),
-            cache_dir: cache_dir.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-            asset_dir: None,
-            source_relative_path: None,
-            asset_ids_by_path: HashMap::new(),
-            fingerprint_inputs: Vec::new(),
-            settings: acacia_asset::ImporterSettings::empty(),
-            target: Default::default(),
-        }
+    fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
+        crate::test_support::execute_request(
+            AssetId::new(),
+            source.to_string_lossy(),
+            cache_dir.to_string_lossy(),
+            acacia_asset::ImporterSettings::empty(),
+        )
     }
 
     fn temp() -> std::path::PathBuf {
@@ -100,8 +101,8 @@ mod tests {
         let toml = b"[node_file]\nid = \"00000000-0000-0000-0000-000000000000\"\nname = \"fixture\"\nformat_version = 1\n\n[[node]]\nid = \"00000000-0000-0000-0000-000000000001\"\nname = \"Root\"\ndimension = \"2d\"\n";
         fs::write(&source, toml).expect("write source");
 
-        let mut ctx = make_ctx(&cache_dir, &source);
-        let result = match NodeImporter.import(&mut ctx) {
+        let ctx = make_ctx(&cache_dir, &source);
+        let result = match NodeImporter.execute(&ctx) {
             Ok(r) => r,
             Err(err) => panic!("import failed: {err}"),
         };

@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn acaciadata_type(body: &str) -> Option<&str> {
@@ -16,7 +15,10 @@ fn create_package_project(project: &Path, name: &str, packages: &[&str]) {
         project,
         name,
         PackageScaffoldOptions {
-            engine_packages: packages.iter().map(|package| (*package).to_string()).collect(),
+            engine_packages: packages
+                .iter()
+                .map(|package| (*package).to_string())
+                .collect(),
             skip_git_init: true,
             ..Default::default()
         },
@@ -31,7 +33,7 @@ fn scaffolded_registry_declares_acaciadata_type_names() {
 
     create_project(&project, "typed-registry", ScaffoldOptions::default()).unwrap();
 
-    let registry = std::fs::read_to_string(project.join("assets.registry")).unwrap();
+    let registry = project_registry_toml(&project);
     // Every registered .acaciadata asset must declare a type_name matching
     // its own `type` header, or `acacia build` rejects it while packing
     // content groups.
@@ -67,7 +69,15 @@ fn default_template_copies_only_the_3d_minimal_project() {
     create_project(&project_path, "test-project", ScaffoldOptions::default()).unwrap();
 
     assert!(project_path.join("acacia.toml").exists());
-    assert!(project_path.join("assets.registry").exists());
+    let store = open_project_import_store(&project_path);
+    let generation = store
+        .generation_sha256()
+        .expect("scaffolded store has an active generation");
+    assert!(project_path
+        .join(".acacia/imports/generations")
+        .join(generation.as_str())
+        .join("registry.toml")
+        .is_file());
     assert!(project_path.join(".gitattributes").exists());
     assert!(project_path.join(".gitconfig").exists());
     assert!(project_path.join(".gitignore").exists());
@@ -78,6 +88,27 @@ fn default_template_copies_only_the_3d_minimal_project() {
         .join("settings/project/render_pipeline.acaciadata")
         .exists());
     assert!(project_path.join(".acacia-cache").exists());
+    let attributes = std::fs::read_to_string(project_path.join(".gitattributes")).unwrap();
+    for rule in [
+        ".acacia/imports/assets.registry text eol=lf",
+        ".acacia/imports/generations/** text eol=lf",
+    ] {
+        assert!(
+            attributes.lines().any(|line| line == rule),
+            "scaffold must preserve canonical project-import bytes with '{rule}'"
+        );
+    }
+    let ignore = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
+    for transient in [
+        ".acacia/imports/.writer.lock",
+        ".acacia/imports/objects/",
+        ".acacia/imports/staging/",
+    ] {
+        assert!(
+            ignore.lines().any(|line| line.ends_with(transient)),
+            "scaffold must ignore transient project-import path {transient}"
+        );
+    }
     assert!(!project_path.join("assets/materials").exists());
     assert!(!project_path.join("assets/scripts").exists());
     assert!(!project_path.join("settings/player").exists());
@@ -90,7 +121,7 @@ fn registry_paths_are_project_relative() {
 
     create_project(&project_path, "registry-test", ScaffoldOptions::default()).unwrap();
 
-    let registry = std::fs::read_to_string(project_path.join("assets.registry")).unwrap();
+    let registry = project_registry_toml(&project_path);
     let parsed: toml::Table = toml::from_str(&registry).unwrap();
     let assets = parsed["assets"].as_array().unwrap();
     assert!(!assets.is_empty());
@@ -110,9 +141,12 @@ fn package_driven_registry_uses_the_strict_v1_shape() {
     let project_path = dir.path().join("package-registry");
     create_package_project(&project_path, "package-registry", &["acacia-render3d"]);
 
-    let registry = std::fs::read_to_string(project_path.join("assets.registry")).unwrap();
+    let registry = project_registry_toml(&project_path);
     let parsed: toml::Table = toml::from_str(&registry).unwrap();
-    assert_eq!(parsed["schema"].as_integer(), Some(1));
+    assert_eq!(
+        parsed["schema"].as_integer(),
+        Some(i64::from(acacia_asset::REGISTRY_SCHEMA))
+    );
     let assets = parsed["assets"].as_array().unwrap();
     assert!(!assets.is_empty());
     for asset in assets {
@@ -291,12 +325,7 @@ fn default_scaffold_initializes_git_with_project_config() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("git-init-test");
 
-    create_project(
-        &project_path,
-        "git-init-test",
-        ScaffoldOptions::default(),
-    )
-    .unwrap();
+    create_project(&project_path, "git-init-test", ScaffoldOptions::default()).unwrap();
 
     assert!(project_path.join(".git").is_dir());
     let output = std::process::Command::new("git")
@@ -306,17 +335,17 @@ fn default_scaffold_initializes_git_with_project_config() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert_eq!(String::from_utf8(output.stdout).unwrap().trim(), "../.gitconfig");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim(),
+        "../.gitconfig"
+    );
 }
 
 #[test]
 fn git_initialization_reports_missing_executable() {
     let dir = tempfile::tempdir().unwrap();
-    let error = init_git_with_program(
-        dir.path(),
-        OsStr::new("acacia-test-missing-git-executable"),
-    )
-    .unwrap_err();
+    let error = init_git_with_program(dir.path(), OsStr::new("acacia-test-missing-git-executable"))
+        .unwrap_err();
 
     assert!(matches!(error, ProjectError::Io(_)));
 }

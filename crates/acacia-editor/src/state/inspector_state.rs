@@ -47,7 +47,7 @@ impl EditorState {
             .as_ref()
             .map(|manifest| manifest.components.clone())
             .unwrap_or_default();
-        let diagnostics = editor_diagnostics_for_nodes(
+        let mut diagnostics = editor_diagnostics_for_nodes(
             &self.expanded_nodes,
             self.component_manifest
                 .as_ref()
@@ -55,6 +55,7 @@ impl EditorState {
             &self.script_behaviors,
             self.script_behavior_discovery_error.as_deref(),
         );
+        diagnostics.extend(self.asset_import_diagnostics().cloned());
         EditorPanelSnapshot {
             project_name: self.project_name.clone(),
             project_path: self.project_path.clone(),

@@ -1,62 +1,71 @@
 use super::*;
 use std::path::Path;
 
-fn target_cache_dir(cache_root: &Path) -> PathBuf {
-    let target_dir = cache_root.join(acacia_asset::ImportTarget::default().cache_key());
-    std::fs::create_dir_all(&target_dir).unwrap();
-    target_dir
+fn configure_import_store(renderer: &mut ViewportRenderer, project_root: &Path) {
+    renderer
+        .set_project_import_store(
+            project_root.to_path_buf(),
+            acacia_asset::ImportTarget::default(),
+        )
+        .unwrap();
 }
 
-fn record_import_output(cache_root: &Path, id: AssetId, output_path: &Path, type_name: &str) {
-    let manifest_path = cache_root.join("import.manifest");
-    let mut manifest = if manifest_path.exists() {
-        acacia_asset::ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap())
-            .unwrap()
-    } else {
-        acacia_asset::ImportManifest::new()
-    };
-    manifest
+fn record_import_output(project_root: &Path, id: AssetId, bytes: &[u8], type_name: &str) {
+    let target = acacia_asset::ImportTarget::default();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged = savepoint.output_dir().join(format!("{id}.bin"));
+    std::fs::write(&staged, bytes).unwrap();
+    let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
+    let output = prepared.outputs().next().unwrap();
+    let object_sha256 = output.object_sha256().clone();
+    write
+        .manifest_mut(&target)
         .upsert(acacia_asset::ImportRecord {
-            source_path: format!("assets/{id}.source"),
-            profile_name: acacia_asset::ImportTarget::default().cache_key(),
-            importer_id: "test.viewport".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: format!("input-{id}"),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
+            action: acacia_asset::ImportActionIdentity::new(
+                acacia_asset::ImportPrimaryInput::new(
+                    id,
+                    acacia_asset::AssetKey::project(format!("assets/{id}.source")).unwrap(),
+                    acacia_asset::hash_bytes(bytes),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                acacia_asset::ImporterSettings::empty(),
+                target.clone(),
+                acacia_asset::ImporterActionIdentity::new(
+                    "test.viewport",
+                    "1",
+                    "test",
+                    "test-package",
+                    "acacia-test-engine",
+                    acacia_asset::ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id: id,
                 subasset: None,
                 type_name: type_name.to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(output_path).unwrap(),
+                object_sha256,
                 dependencies: Vec::new(),
             }],
         })
         .unwrap();
-    std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
 }
 
 #[test]
-fn set_world_loads_real_meshes_from_the_import_cache() {
+fn set_world_loads_real_meshes_from_the_project_import_store() {
     // End-to-end: a world node referencing a mesh asset whose ACM bytes sit in
-    // the import cache must hydrate the real geometry.
+    // the project import store must hydrate the real geometry.
     let dir = tempfile::tempdir().unwrap();
-    let cache = target_cache_dir(dir.path());
     let mesh_id = AssetId::new();
     let sphere = sphere_mesh(32, 16);
     let expected = sphere.positions.len();
-    std::fs::write(
-        cache.join(format!("{mesh_id}.meshdata")),
-        encode_mesh(&sphere),
-    )
-    .unwrap();
-    record_import_output(
-        dir.path(),
-        mesh_id,
-        &cache.join(format!("{mesh_id}.meshdata")),
-        "Mesh",
-    );
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&sphere), "Mesh");
 
     // Author one node with a MeshFilter3D pointing at that asset.
     let mut mesh_fields = acacia_binary::Table::new();
@@ -93,7 +102,7 @@ fn set_world_loads_real_meshes_from_the_import_cache() {
     };
 
     let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_mesh_cache_dir(cache);
+    configure_import_store(&mut renderer, dir.path());
     renderer.set_world(&world).unwrap();
 
     let loaded: Vec<usize> = renderer
@@ -110,19 +119,12 @@ fn set_world_loads_real_meshes_from_the_import_cache() {
 }
 
 #[test]
-fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
+fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = target_cache_dir(dir.path());
     let mesh_id = AssetId::new();
     let first = cube_mesh();
     let second = sphere_mesh(32, 16);
-    std::fs::write(
-        cache.join(format!("{mesh_id}.meshdata")),
-        encode_mesh(&first),
-    )
-    .unwrap();
-    let mesh_path = cache.join(format!("{mesh_id}.meshdata"));
-    record_import_output(dir.path(), mesh_id, &mesh_path, "Mesh");
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&first), "Mesh");
 
     let mut mesh_fields = acacia_binary::Table::new();
     mesh_fields.insert(
@@ -150,7 +152,7 @@ fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
     }]);
 
     let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_mesh_cache_dir(cache);
+    configure_import_store(&mut renderer, dir.path());
     renderer.set_world(&world).unwrap();
     let vertex_counts = |renderer: &ViewportRenderer| {
         renderer
@@ -168,9 +170,8 @@ fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
     };
     assert_eq!(vertex_counts(&renderer), vec![first.vertex_count()]);
 
-    std::fs::write(&mesh_path, encode_mesh(&second)).unwrap();
-    record_import_output(dir.path(), mesh_id, &mesh_path, "Mesh");
-    let refreshed = renderer.refresh_imported_assets(&[mesh_id], &[]);
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&second), "Mesh");
+    let refreshed = renderer.refresh_imported_assets(&[mesh_id], &[]).unwrap();
 
     assert_eq!(refreshed.meshes, 1);
     assert_eq!(vertex_counts(&renderer), vec![second.vertex_count()]);
@@ -184,7 +185,6 @@ fn fingerprint_refresh_replaces_a_loaded_mesh_with_same_id() {
 #[test]
 fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = target_cache_dir(dir.path());
     let mesh_id = AssetId::new();
     let lod_id = AssetId::subasset(mesh_id, "lod/0");
     let first_lod = plane_mesh();
@@ -199,9 +199,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
         mesh: second_lod.clone(),
         screen_threshold: 0.5,
     }];
-    let mesh_path = cache.join(format!("{mesh_id}.meshdata"));
-    std::fs::write(&mesh_path, encode_mesh(&first)).unwrap();
-    record_import_output(dir.path(), mesh_id, &mesh_path, "Mesh");
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&first), "Mesh");
 
     let mut mesh_fields = acacia_binary::Table::new();
     mesh_fields.insert(
@@ -229,7 +227,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     }]);
 
     let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_mesh_cache_dir(cache);
+    configure_import_store(&mut renderer, dir.path());
     renderer.set_world(&world).unwrap();
     let lod_vertex_count = |renderer: &ViewportRenderer| {
         renderer
@@ -248,9 +246,8 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     };
     assert_eq!(lod_vertex_count(&renderer), first_lod.vertex_count());
 
-    std::fs::write(&mesh_path, encode_mesh(&second)).unwrap();
-    record_import_output(dir.path(), mesh_id, &mesh_path, "Mesh");
-    renderer.refresh_imported_assets(&[mesh_id], &[]);
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&second), "Mesh");
+    renderer.refresh_imported_assets(&[mesh_id], &[]).unwrap();
     assert_eq!(lod_vertex_count(&renderer), second_lod.vertex_count());
 
     renderer.app.world.swap_events();
@@ -271,7 +268,7 @@ fn material_artifact(source: &str) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value)
 }
 
-fn atex_1x1(pixel: [u8; 4]) -> Vec<u8> {
+fn texture_artifact_1x1(pixel: [u8; 4]) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ATEX");
     bytes.extend_from_slice(&acacia_image::ATEX_V1.to_le_bytes());
@@ -321,21 +318,18 @@ fn world_with_material_renderer(material_id: AssetId) -> NodeFile {
 }
 
 #[test]
-fn set_world_hydrates_materials_from_the_import_cache() {
-    // A material whose `.acaciadata` bytes sit in the import cache must reach
-    // the `MaterialStore` without any built runtime catalog.
+fn set_world_hydrates_materials_from_the_project_import_store() {
+    // A compiled material in the project import store must reach the
+    // `MaterialStore` without any built runtime catalog.
     let dir = tempfile::tempdir().unwrap();
-    let cache = target_cache_dir(dir.path());
     let material_id = AssetId::new();
-    let material_path = cache.join(format!("{material_id}.materialdata"));
     let material_bytes = material_artifact(DEFAULT_UNLIT_ACACIADATA);
-    std::fs::write(&material_path, &material_bytes).unwrap();
-    record_import_output(dir.path(), material_id, &material_path, "Material");
+    record_import_output(dir.path(), material_id, &material_bytes, "Material");
 
     let world = world_with_material_renderer(material_id);
 
     let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_mesh_cache_dir(cache);
+    configure_import_store(&mut renderer, dir.path());
     renderer.set_world(&world).unwrap();
 
     let store = renderer
@@ -345,7 +339,7 @@ fn set_world_hydrates_materials_from_the_import_cache() {
         .expect("editor viewport registers a MaterialStore");
     assert!(
         store.contains(MaterialId(material_id)),
-        "material should hydrate from the import cache"
+        "material should hydrate from the project import store"
     );
     let material = store
         .get::<UnlitMaterial>(MaterialId(material_id))
@@ -354,20 +348,18 @@ fn set_world_hydrates_materials_from_the_import_cache() {
 }
 
 #[test]
-fn fingerprint_refresh_replaces_a_loaded_material_with_same_id() {
+fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = target_cache_dir(dir.path());
     let material_id = AssetId::new();
-    let material_path = cache.join(format!("{material_id}.materialdata"));
-    std::fs::write(
-        &material_path,
-        material_artifact("type = \"acacia.material.unlit\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n"),
-    )
-    .unwrap();
-    record_import_output(dir.path(), material_id, &material_path, "Material");
+    record_import_output(
+        dir.path(),
+        material_id,
+        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n"),
+        "Material",
+    );
 
     let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_mesh_cache_dir(cache);
+    configure_import_store(&mut renderer, dir.path());
     renderer
         .set_world(&world_with_material_renderer(material_id))
         .unwrap();
@@ -389,13 +381,15 @@ fn fingerprint_refresh_replaces_a_loaded_material_with_same_id() {
     };
     assert_eq!(color(&renderer), [0.0, 0.0, 1.0, 1.0]);
 
-    std::fs::write(
-        &material_path,
-        material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
-    )
-    .unwrap();
-    record_import_output(dir.path(), material_id, &material_path, "Material");
-    let refreshed = renderer.refresh_imported_assets(&[material_id], &[]);
+    record_import_output(
+        dir.path(),
+        material_id,
+        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
+        "Material",
+    );
+    let refreshed = renderer
+        .refresh_imported_assets(&[material_id], &[])
+        .unwrap();
 
     assert_eq!(refreshed.materials, 1);
     assert_eq!(color(&renderer), [1.0, 0.0, 0.0, 1.0]);
@@ -410,21 +404,21 @@ fn fingerprint_refresh_replaces_a_loaded_material_with_same_id() {
 #[test]
 fn corrupt_changed_texture_drops_the_previously_loaded_image() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = target_cache_dir(dir.path());
     let material_id = AssetId::new();
     let texture_id = AssetId::new();
-    let material_path = cache.join(format!("{material_id}.materialdata"));
-    std::fs::write(&material_path, material_artifact(&format!(
+    let material = material_artifact(&format!(
             "type = \"acacia.material.pbr\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalbedo_texture = \"{texture_id}\"\n"
-        )))
-    .unwrap();
-    let texture_path = cache.join(format!("{texture_id}.texturedata"));
-    std::fs::write(&texture_path, atex_1x1([20, 40, 60, 255])).unwrap();
-    record_import_output(dir.path(), material_id, &material_path, "Material");
-    record_import_output(dir.path(), texture_id, &texture_path, "Texture");
+        ));
+    record_import_output(dir.path(), material_id, &material, "Material");
+    record_import_output(
+        dir.path(),
+        texture_id,
+        &texture_artifact_1x1([20, 40, 60, 255]),
+        "Texture",
+    );
 
     let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_mesh_cache_dir(cache);
+    configure_import_store(&mut renderer, dir.path());
     renderer
         .set_world(&world_with_material_renderer(material_id))
         .unwrap();
@@ -443,9 +437,10 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
     };
     assert!(texture_loaded(&renderer));
 
-    std::fs::write(&texture_path, b"not an image").unwrap();
-    record_import_output(dir.path(), texture_id, &texture_path, "Texture");
-    renderer.refresh_imported_assets(&[texture_id], &[]);
+    record_import_output(dir.path(), texture_id, b"not an image", "Texture");
+    renderer
+        .refresh_imported_assets(&[texture_id], &[])
+        .unwrap();
 
     assert!(
         !texture_loaded(&renderer),
@@ -454,21 +449,19 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
 }
 
 #[test]
-fn fingerprint_refresh_evicts_an_unreferenced_material_before_a_future_reload() {
+fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload() {
     let dir = tempfile::tempdir().unwrap();
-    let cache = target_cache_dir(dir.path());
     let material_id = AssetId::new();
-    let material_path = cache.join(format!("{material_id}.materialdata"));
-    std::fs::write(
-        &material_path,
-        material_artifact("type = \"acacia.material.unlit\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n"),
-    )
-    .unwrap();
-    record_import_output(dir.path(), material_id, &material_path, "Material");
+    record_import_output(
+        dir.path(),
+        material_id,
+        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n"),
+        "Material",
+    );
     let material_world = world_with_material_renderer(material_id);
 
     let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_mesh_cache_dir(cache);
+    configure_import_store(&mut renderer, dir.path());
     renderer.set_world(&material_world).unwrap();
     renderer
         .reload_world(&test_world(vec![node_3d(Uuid::new_v4(), [0.0; 3])]))
@@ -483,13 +476,15 @@ fn fingerprint_refresh_evicts_an_unreferenced_material_before_a_future_reload() 
         "replacing the world should evict direct-hydrated materials it no longer references"
     );
 
-    std::fs::write(
-        &material_path,
-        material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
-    )
-    .unwrap();
-    record_import_output(dir.path(), material_id, &material_path, "Material");
-    renderer.refresh_imported_assets(&[material_id], &[]);
+    record_import_output(
+        dir.path(),
+        material_id,
+        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
+        "Material",
+    );
+    renderer
+        .refresh_imported_assets(&[material_id], &[])
+        .unwrap();
     assert!(!renderer
         .app
         .world
@@ -511,12 +506,6 @@ fn fingerprint_refresh_evicts_an_unreferenced_material_before_a_future_reload() 
 #[test]
 fn exact_import_output_wins_over_the_acaciadata_source() {
     let project = tempfile::tempdir().unwrap();
-    let cache = project
-        .path()
-        .join(".acacia-cache/imports")
-        .join(acacia_asset::ImportTarget::default().cache_key());
-    std::fs::create_dir_all(&cache).unwrap();
-
     let material_id = AssetId::new();
     let material_rel = "assets/materials/default.acaciadata";
     let material_abs = project.path().join(material_rel);
@@ -528,27 +517,22 @@ fn exact_import_output_wins_over_the_acaciadata_source() {
     .unwrap();
 
     let registry = format!(
-        "schema = 1\n\n[[assets]]\nid = \"{material_id}\"\npath = \"{material_rel}\"\nkey = \"project://{material_rel}\"\ntype_name = \"Material\"\n"
+        "schema = 2\n\n[[assets]]\nid = \"{material_id}\"\npath = \"{material_rel}\"\nkey = \"project://{material_rel}\"\ntype_name = \"Material\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
     );
-    std::fs::write(project.path().join("assets.registry"), registry).unwrap();
-
-    let imported_path = cache.join("compiled-material.payload");
-    std::fs::write(
-        &imported_path,
-        material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
-    )
-    .unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
+    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&registry).unwrap();
+    write.commit().unwrap();
     record_import_output(
-        &project.path().join(".acacia-cache/imports"),
+        project.path(),
         material_id,
-        &imported_path,
+        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
         "Material",
     );
 
     let world = world_with_material_renderer(material_id);
 
     let mut renderer = ViewportRenderer::new(64, 64);
-    renderer.set_mesh_cache_dir(cache);
+    configure_import_store(&mut renderer, project.path());
     renderer.set_project_root(project.path().to_path_buf());
     renderer.set_world(&world).unwrap();
 

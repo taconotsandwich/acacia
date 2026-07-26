@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_asset::{project_import_cache_dir, target_cache_path, ImportTarget};
+use acacia_asset::ImportTarget;
 use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};

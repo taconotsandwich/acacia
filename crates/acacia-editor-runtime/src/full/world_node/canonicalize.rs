@@ -1,11 +1,8 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
-use acacia_asset::{
-    project_import_cache_dir, resolve_node_instance_source, AssetRegistry, NodeInstanceAsset,
-    ResolvedNodeInstanceSource,
-};
+use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
@@ -37,11 +34,10 @@ pub(in crate::full) fn canonicalize_file(
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
-    let mut resolver = ProjectRegistryResolver::new(
-        project_root,
-        project_import_cache_dir(project_root),
-        acacia_asset::ImportTarget::default().cache_key(),
-    );
+    let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())
+        .map_err(|error| {
+            PlayError::backend(format!("project import store load failed: {error}"))
+        })?;
     let expansion = match field_map {
         Some(field_map) => {
             expand_all_instances_with_field_map(node_file.clone(), &mut resolver, field_map)
@@ -109,42 +105,20 @@ pub(in crate::full) fn canonicalize_file(
     Ok((out, logs))
 }
 
-/// Resolves node `instance` source paths against the project's on-disk
-/// `assets.registry`, so registered imported Node assets expand from their exact
-/// packed manifest output while authored `.acacia` paths parse project TOML. The
-/// registry is loaded lazily on the first lookup (worlds with no instances never
-/// touch it). All resolution and security semantics live in
-/// [`resolve_node_instance_source`]; this is thin per-crate glue for the
-/// acacia-node [`NodeInstanceResolver`] trait.
+/// Resolves node `instance` source paths against one immutable project-import
+/// generation, so imported Node assets and their registry entries cannot drift
+/// while authored `.acacia` paths continue to parse project TOML.
 struct ProjectRegistryResolver {
-    project_root: PathBuf,
-    cache_dir: PathBuf,
-    profile: String,
-    registry: Option<AssetRegistry>,
-    registry_loaded: bool,
+    source_resolver: ProjectNodeInstanceSourceResolver,
     cache: HashMap<String, NodeFile>,
 }
 
 impl ProjectRegistryResolver {
-    fn new(project_root: &Path, cache_dir: PathBuf, profile: String) -> Self {
-        Self {
-            project_root: project_root.to_path_buf(),
-            cache_dir,
-            profile,
-            registry: None,
-            registry_loaded: false,
+    fn open(project_root: &Path, target: ImportTarget) -> Result<Self, std::io::Error> {
+        Ok(Self {
+            source_resolver: ProjectNodeInstanceSourceResolver::open(project_root, target)?,
             cache: HashMap::new(),
-        }
-    }
-
-    fn ensure_registry(&mut self) {
-        if self.registry_loaded {
-            return;
-        }
-        self.registry_loaded = true;
-        self.registry = std::fs::read_to_string(self.project_root.join("assets.registry"))
-            .ok()
-            .and_then(|text| AssetRegistry::from_toml(&text).ok());
+        })
     }
 }
 
@@ -153,31 +127,10 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
         }
-        self.ensure_registry();
-        let source = {
-            let entries: Vec<NodeInstanceAsset> = self
-                .registry
-                .as_ref()
-                .map(|registry| {
-                    registry
-                        .all_entries()
-                        .iter()
-                        .map(|entry| NodeInstanceAsset {
-                            id: entry.id,
-                            path: entry.path.as_str(),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            resolve_node_instance_source(
-                &self.project_root,
-                &self.cache_dir,
-                &self.profile,
-                &entries,
-                source_path,
-            )
-            .map_err(NodeError::Io)?
-        };
+        let source = self
+            .source_resolver
+            .resolve(source_path)
+            .map_err(NodeError::Io)?;
         let node_file = match source {
             ResolvedNodeInstanceSource::AuthoredToml(source) => {
                 acacia_node::parse_node_file(&source)?

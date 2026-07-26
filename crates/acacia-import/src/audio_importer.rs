@@ -3,16 +3,45 @@ use std::io::Cursor;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType,
+    ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_audio::stream::imported::write_imported_audio_header;
 use acacia_audio::{AudioClipLoadType, AudioCodec};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
-/// Default streaming threshold (seconds): clips longer than this stream unless
-/// the sidecar pins an explicit `load_type`.
 pub const DEFAULT_STREAMING_THRESHOLD_SECONDS: f64 = 2.0;
+
+pub fn audio_import_settings_schema() -> ImporterSettingsSchema {
+    ImporterSettingsSchema::new([
+        (
+            "load_type",
+            ImporterSettingField::new(
+                ImporterSettingType::Choice {
+                    values: ["auto", "buffer", "streaming"]
+                        .into_iter()
+                        .map(str::to_string)
+                        .collect(),
+                },
+                ImporterSettingValue::String("auto".to_string()),
+            )
+            .expect("audio load-type setting must be valid"),
+        ),
+        (
+            "streaming_threshold_seconds",
+            ImporterSettingField::new(
+                ImporterSettingType::Float {
+                    minimum: Some(0.0),
+                    maximum: None,
+                },
+                ImporterSettingValue::Float(DEFAULT_STREAMING_THRESHOLD_SECONDS),
+            )
+            .expect("audio streaming-threshold setting must be valid"),
+        ),
+    ])
+    .expect("audio importer settings schema must be valid")
+}
 
 /// Supported audio source formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,29 +59,32 @@ impl AudioFormat {
     }
 }
 
-/// Sidecar schema for the `.audioimport` file format. Each field is `Option<T>`:
-/// `None` means inherit the importer default (streaming is auto-decided from the
-/// clip duration against [`DEFAULT_STREAMING_THRESHOLD_SECONDS`]).
-#[derive(Debug, Default, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AudioImportSettings {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub load_type: Option<AudioImportLoadType>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub streaming_threshold_seconds: Option<f64>,
+    pub load_type: AudioImportLoadType,
+    pub streaming_threshold_seconds: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AudioImportLoadType {
+    Auto,
     Buffer,
     Streaming,
 }
 
-/// Compute the sidecar path for an audio source file: `music.wav` →
-/// `music.wav.audioimport`. Returns `None` when the source has no file name.
-pub fn audio_sidecar_path(source: &Path) -> Option<std::path::PathBuf> {
-    let file_name = source.file_name().and_then(|name| name.to_str())?;
-    Some(source.with_file_name(format!("{file_name}.audioimport")))
+fn decode_audio_settings(
+    settings: &ImporterSettings,
+) -> Result<AudioImportSettings, AssetRegistryError> {
+    audio_import_settings_schema()
+        .validate(settings)
+        .map_err(|error| {
+            AssetRegistryError::Import(format!("invalid audio importer settings: {error}"))
+        })?;
+    acacia_binary::from_value(settings.clone().into()).map_err(|error| {
+        AssetRegistryError::Import(format!("invalid audio importer settings: {error}"))
+    })
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -91,26 +123,19 @@ impl Importer for AudioImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
+        audio_import_settings_schema()
     }
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let Some(sidecar) = audio_sidecar_path(source) else {
-            return Ok(ImportAnalysis::default());
-        };
-        Ok(ImportAnalysis {
-            fingerprint_inputs: vec![sidecar.clone()],
-            claimed_sources: vec![sidecar],
-        })
+        decode_audio_settings(request.settings())?;
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
         let ext = source
             .extension()
             .and_then(|extension| extension.to_str())
@@ -137,26 +162,21 @@ impl Importer for AudioImporter {
         }
 
         let metadata = read_audio_metadata(format, &source_bytes)?;
-        let settings = read_audio_import_settings(source)?;
-        let threshold = settings
-            .streaming_threshold_seconds
-            .unwrap_or(DEFAULT_STREAMING_THRESHOLD_SECONDS);
-        let load_type = settings.load_type.map_or_else(
-            || {
+        let settings = decode_audio_settings(ctx.settings())?;
+        let load_type = match settings.load_type {
+            AudioImportLoadType::Auto => {
                 if metadata
                     .duration_seconds()
-                    .is_some_and(|duration| duration > threshold)
+                    .is_some_and(|duration| duration > settings.streaming_threshold_seconds)
                 {
                     AudioClipLoadType::Streaming
                 } else {
                     AudioClipLoadType::Buffer
                 }
-            },
-            |load_type| match load_type {
-                AudioImportLoadType::Buffer => AudioClipLoadType::Buffer,
-                AudioImportLoadType::Streaming => AudioClipLoadType::Streaming,
-            },
-        );
+            }
+            AudioImportLoadType::Buffer => AudioClipLoadType::Buffer,
+            AudioImportLoadType::Streaming => AudioClipLoadType::Streaming,
+        };
 
         // Write engine-native audio format into the normal imported .bin cache:
         //   [4] magic "AAUD"
@@ -171,7 +191,7 @@ impl Importer for AudioImporter {
         //
         // The pipeline keys the cache directory by exact target, so we
         // route through `ctx.cache_path` to land in the correct subdirectory.
-        let output_path_str = ctx.cache_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
@@ -191,32 +211,16 @@ impl Importer for AudioImporter {
         data.extend_from_slice(&source_bytes);
 
         fs::write(&output_path, &data)?;
-        let output_hash = hash_file(&output_path)?;
-
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "AudioClip",
             output_path.to_string_lossy().to_string(),
-            output_hash,
-            std::mem::take(&mut ctx.dependencies),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
-}
-
-fn read_audio_import_settings(source: &Path) -> Result<AudioImportSettings, AssetRegistryError> {
-    let Some(sidecar) = audio_sidecar_path(source) else {
-        return Ok(AudioImportSettings::default());
-    };
-    if !sidecar.exists() {
-        return Ok(AudioImportSettings::default());
-    }
-    let source = fs::read_to_string(&sidecar)?;
-    toml::from_str(&source).map_err(|err| {
-        AssetRegistryError::Import(format!(
-            "failed to parse audio import settings '{}': {err}",
-            sidecar.display()
-        ))
-    })
 }
 
 fn read_audio_metadata(
@@ -265,6 +269,24 @@ mod tests {
     use super::*;
     use acacia_core::AssetId;
 
+    fn settings(load_type: &str, streaming_threshold_seconds: f64) -> ImporterSettings {
+        ImporterSettings::new([
+            (
+                "load_type",
+                ImporterSettingValue::String(load_type.to_string()),
+            ),
+            (
+                "streaming_threshold_seconds",
+                ImporterSettingValue::Float(streaming_threshold_seconds),
+            ),
+        ])
+        .expect("valid audio settings")
+    }
+
+    fn default_settings() -> ImporterSettings {
+        audio_import_settings_schema().defaults()
+    }
+
     fn make_temp_dir() -> std::path::PathBuf {
         let id = AssetId::new();
         let dir = std::env::temp_dir().join(format!("acacia-audio-test-{}", id));
@@ -299,18 +321,39 @@ mod tests {
     }
 
     #[test]
-    fn analysis_fingerprints_and_claims_audio_sidecar() {
-        let source = Path::new("/project/assets/music.wav");
-        let sidecar = Path::new("/project/assets/music.wav.audioimport").to_path_buf();
-        let analysis = AudioImporter
-            .analyze(
-                source,
-                Path::new("/project/assets"),
-                &acacia_asset::ImporterSettings::empty(),
-            )
-            .expect("analyze audio");
-        assert_eq!(analysis.fingerprint_inputs, vec![sidecar.clone()]);
-        assert_eq!(analysis.claimed_sources, vec![sidecar]);
+    fn catalog_defaults_select_duration_based_loading() {
+        let schema = audio_import_settings_schema();
+        let defaults = schema.defaults();
+
+        schema.validate(&defaults).unwrap();
+        assert_eq!(
+            defaults.get("load_type"),
+            Some(&ImporterSettingValue::String("auto".to_string()))
+        );
+        assert_eq!(
+            defaults.get("streaming_threshold_seconds"),
+            Some(&ImporterSettingValue::Float(
+                DEFAULT_STREAMING_THRESHOLD_SECONDS
+            ))
+        );
+    }
+
+    #[test]
+    fn analysis_accepts_complete_audio_settings() {
+        let source_key = acacia_asset::AssetKey::project("assets/music.wav").unwrap();
+        let asset_id = source_key.deterministic_id();
+        let request = ImportAnalyzeRequest::new(
+            asset_id,
+            source_key.clone(),
+            "/project/assets/music.wav",
+            "/project/assets",
+            settings("streaming", 4.0),
+            acacia_asset::ImportTarget::default(),
+            [(source_key, asset_id)].into_iter().collect(),
+        )
+        .unwrap();
+        let analysis = AudioImporter.analyze(&request).expect("analyze audio");
+        assert_eq!(analysis.action_variant(), "v1");
     }
 
     #[test]
@@ -322,16 +365,14 @@ mod tests {
         fs::write(&source_file, generate_wav_bytes(48_000, 2, 256)).expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            default_settings(),
         );
 
-        let result = AudioImporter
-            .import(&mut ctx)
-            .expect("import should succeed");
+        let result = AudioImporter.execute(&ctx).expect("import should succeed");
 
         assert!(result.outputs[0].output_path.ends_with(".bin"));
 
@@ -364,15 +405,13 @@ mod tests {
         let source_file = source_dir.join("sound.WAV");
         fs::write(&source_file, generate_wav_bytes(44_100, 1, 16)).expect("write source");
 
-        let mut ctx = ImportContext::new(
+        let ctx = crate::test_support::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            default_settings(),
         );
-        let result = AudioImporter
-            .import(&mut ctx)
-            .expect("uppercase WAV imports");
+        let result = AudioImporter.execute(&ctx).expect("uppercase WAV imports");
 
         assert_eq!(result.outputs[0].type_name, "AudioClip");
         fs::remove_dir_all(source_dir).ok();
@@ -380,29 +419,21 @@ mod tests {
     }
 
     #[test]
-    fn import_wav_sidecar_forces_streaming() {
+    fn import_wav_settings_force_streaming() {
         let source_dir = make_temp_dir();
         let cache_dir = make_temp_dir();
 
         let source_file = source_dir.join("music.wav");
         fs::write(&source_file, generate_wav_bytes(48_000, 2, 256)).expect("write source");
-        fs::write(
-            source_dir.join("music.wav.audioimport"),
-            "load_type = \"streaming\"\n",
-        )
-        .expect("write sidecar");
-
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            settings("streaming", 2.0),
         );
 
-        let result = AudioImporter
-            .import(&mut ctx)
-            .expect("import should succeed");
+        let result = AudioImporter.execute(&ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let load_type = u32::from_le_bytes(cached[12..16].try_into().unwrap());
@@ -421,14 +452,14 @@ mod tests {
         fs::write(&source_file, b"OggS\x00\x02\x00\x00").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            default_settings(),
         );
 
-        let result = AudioImporter.import(&mut ctx);
+        let result = AudioImporter.execute(&ctx);
         assert!(
             result.is_err(),
             "invalid Ogg should fail metadata inspection"
@@ -439,28 +470,24 @@ mod tests {
     }
 
     #[test]
-    fn audio_settings_serialize_round_trip_skips_unset() {
-        // Full sidecar round-trips deserialize -> serialize -> deserialize equal.
-        let toml_str = "load_type = \"streaming\"\nstreaming_threshold_seconds = 4.0\n";
-        let parsed: AudioImportSettings = toml::from_str(toml_str).expect("parse");
-        let serialized = toml::to_string(&parsed).expect("serialize");
-        let reparsed: AudioImportSettings = toml::from_str(&serialized).expect("reparse");
-        assert_eq!(parsed, reparsed);
-        assert_eq!(reparsed.load_type, Some(AudioImportLoadType::Streaming));
-        assert_eq!(reparsed.streaming_threshold_seconds, Some(4.0));
+    fn auto_load_type_uses_the_configured_threshold() {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let source_file = source_dir.join("threshold.wav");
+        fs::write(&source_file, generate_wav_bytes(48_000, 1, 256)).expect("write source");
 
-        // Unset fields are skipped: only the explicit key is written.
-        let sparse = AudioImportSettings {
-            load_type: Some(AudioImportLoadType::Buffer),
-            streaming_threshold_seconds: None,
-        };
-        let serialized = toml::to_string(&sparse).expect("serialize sparse");
-        assert!(serialized.contains("load_type = \"buffer\""));
-        assert!(!serialized.contains("streaming_threshold_seconds"));
+        let ctx = crate::test_support::execute_request(
+            AssetId::new(),
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+            settings("auto", 0.001),
+        );
+        let result = AudioImporter.execute(&ctx).expect("auto settings import");
+        let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
 
-        // Empty settings serialize to an empty document.
-        let empty = toml::to_string(&AudioImportSettings::default()).expect("serialize default");
-        assert!(empty.trim().is_empty(), "got: {empty:?}");
+        assert_eq!(u32::from_le_bytes(cached[12..16].try_into().unwrap()), 1);
+        fs::remove_dir_all(source_dir).ok();
+        fs::remove_dir_all(cache_dir).ok();
     }
 
     #[test]
@@ -472,14 +499,14 @@ mod tests {
         fs::write(&source_file, b"").expect("write source");
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
-            acacia_asset::ImporterSettings::empty(),
+            default_settings(),
         );
 
-        let result = AudioImporter.import(&mut ctx);
+        let result = AudioImporter.execute(&ctx);
         assert!(result.is_err(), "empty audio should fail");
 
         fs::remove_dir_all(&source_dir).ok();

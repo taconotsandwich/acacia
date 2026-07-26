@@ -15,9 +15,9 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
     let map_path = dir.join("level.tmj");
     fs::write(&map_path, TMJ_TWO_TILE_LAYERS).expect("write tmj");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .import(&mut ctx)
+        .execute(&ctx)
         .expect("import should succeed");
 
     let node_count = result

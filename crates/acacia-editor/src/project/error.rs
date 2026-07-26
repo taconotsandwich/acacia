@@ -22,6 +22,9 @@ pub enum EditorProjectError {
     AssetRegistry(#[from] acacia_asset::error::AssetRegistryError),
 
     #[error(transparent)]
+    Import(#[from] acacia_import::ImportFailure),
+
+    #[error(transparent)]
     State(#[from] crate::state::EditorStateError),
 
     #[error("no project is open")]
@@ -116,11 +119,11 @@ pub enum EditorProjectError {
     #[error("invalid value for material field '{field}': {message}")]
     InvalidMaterialFieldValue { field: String, message: String },
 
-    #[error("unknown import field '{field}' for sidecar '.{import_kind}'")]
-    UnknownImportField { import_kind: String, field: String },
+    #[error("unknown importer setting '{path}' for importer '{importer_id}'")]
+    UnknownImporterSetting { importer_id: String, path: String },
 
-    #[error("invalid value for import field '{field}': {message}")]
-    InvalidImportFieldValue { field: String, message: String },
+    #[error("invalid value for importer setting '{path}': {message}")]
+    InvalidImporterSettingValue { path: String, message: String },
 
     #[error("unknown timeline field '{0}'")]
     UnknownTimelineField(String),
@@ -199,9 +202,6 @@ pub enum EditorProjectError {
 
     #[error("failed to encode asset: {0}")]
     AssetEncodeFailed(String),
-
-    #[error(transparent)]
-    ImporterCatalog(#[from] acacia_import::ProjectImporterCatalogError),
 
     #[error("player build failed: {0}")]
     PlayerBuildFailed(String),

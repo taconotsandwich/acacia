@@ -4,4 +4,8 @@ pub mod import_model;
 
 pub use error::ImportCliError;
 pub use import::cmd_import;
-pub use import_model::{cmd_import_model, ImportModelReport, StagedModel, StagedSidecar};
+#[cfg(feature = "import-worker-fixtures")]
+pub use import_model::cmd_import_model_with_service;
+pub use import_model::{
+    cmd_import_model, ImportModelReport, StagedDependency, StagedDependencyKind, StagedModel,
+};

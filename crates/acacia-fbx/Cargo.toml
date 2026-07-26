@@ -18,12 +18,12 @@ animation = ["acacia-model-import/animation"]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-model-import = { path = "../acacia-model-import" }
 acacia-ufbx = { path = "../acacia-ufbx" }
-toml = { workspace = true }
 ufbx = { workspace = true }
 
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }

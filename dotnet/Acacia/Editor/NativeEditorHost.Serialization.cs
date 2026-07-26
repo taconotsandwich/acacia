@@ -95,11 +95,6 @@ internal static partial class NativeEditorHostWire
                 && value is AssetImportOptions options)
             {
                 wireArguments["force"] = EditorHostWireValue.Bool(options.Force);
-                if (!string.IsNullOrWhiteSpace(options.ImporterId))
-                {
-                    wireArguments["importerId"] = EditorHostWireValue.String(options.ImporterId);
-                }
-
                 continue;
             }
 

@@ -265,13 +265,18 @@ impl RenderCoordinator {
         self.state_mut().timeline_scrub.end();
     }
 
-    pub(super) fn refresh_imported_assets(&self, changed: &[AssetId], removed: &[AssetId]) {
+    pub(super) fn refresh_imported_assets(
+        &self,
+        changed: &[AssetId],
+        removed: &[AssetId],
+    ) -> Result<(), String> {
         let mut state = self.state_mut();
-        state.viewport.refresh_imported_assets(changed, removed);
+        state.viewport.refresh_imported_assets(changed, removed)?;
         state
             .asset_preview
-            .refresh_imported_assets(changed, removed);
-        state.game_view.refresh_imported_assets(changed, removed);
+            .refresh_imported_assets(changed, removed)?;
+        state.game_view.refresh_imported_assets(changed, removed)?;
+        Ok(())
     }
 
     pub(super) fn reset_asset_preview_and_request_all(&self, frames: u8) {

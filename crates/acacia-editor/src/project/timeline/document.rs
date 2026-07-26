@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
-use acacia_asset::registry::AssetRegistry;
+use acacia_asset::{ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
 
 use crate::state::EditorState;
 
@@ -12,14 +13,17 @@ use super::super::paths::{
     write_project_file_atomically,
 };
 use super::super::{
-    asset_entries_from_registry, read_asset_registry, resolve_asset_source_file, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
+    resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError,
 };
 
 pub(in crate::project) struct TimelineFieldEdit<'a> {
+    pub(in crate::project) service: &'a ProjectImportService,
     pub(in crate::project) state: &'a mut EditorState,
     pub(in crate::project) project_dir: PathBuf,
-    pub(in crate::project) registry: AssetRegistry,
+    pub(in crate::project) write: ProjectImportWrite,
+    pub(in crate::project) before_generation_sha256: acacia_asset::Sha256Digest,
     pub(in crate::project) id: AssetId,
     pub(in crate::project) asset_id: &'a str,
     pub(in crate::project) source_file: PathBuf,
@@ -31,9 +35,11 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
     edit: TimelineFieldEdit<'_>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let TimelineFieldEdit {
+        service,
         state,
         project_dir,
-        registry,
+        write,
+        before_generation_sha256,
         id,
         asset_id,
         source_file,
@@ -79,18 +85,20 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
             transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit timeline {asset_id}.{field_key}"),
             project_dir,
-            before_registry_toml: registry.to_toml()?,
-            after_registry_toml: registry.to_toml()?,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
-    let registry_toml = registry.to_toml()?;
+    drop(write);
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit timeline {asset_id}.{field_key}"),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited timeline {asset_id}.{field_key}."), "assets");
 
@@ -98,14 +106,13 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
         transaction_id,
         label: format!("Edit timeline {asset_id}.{field_key}"),
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: source_file.clone(),
             reimport_file: source_file,
             asset_id: id,
-            created: false,
             before_bytes,
             after_bytes,
         }],
@@ -222,19 +229,21 @@ pub(super) fn timeline_with_clip(
 /// for undo/redo exactly like the duration edit. A `mutate` that leaves the
 /// bytes unchanged yields a no-effect operation.
 pub(super) fn edit_timeline_document_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     label: String,
     mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
         .ok_or_else(|| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
     let extension = source_file
@@ -263,23 +272,25 @@ pub(super) fn edit_timeline_document_journaled(
     mutate(&mut document)?;
 
     let after_bytes = document.to_string().into_bytes();
-    let registry_toml = registry.to_toml()?;
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
             transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
+    drop(write);
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("{label}."), "timeline");
 
@@ -287,14 +298,13 @@ pub(super) fn edit_timeline_document_journaled(
         transaction_id,
         label,
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: source_file.clone(),
             reimport_file: source_file,
             asset_id: id,
-            created: false,
             before_bytes,
             after_bytes,
         }],

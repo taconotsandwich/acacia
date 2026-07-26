@@ -1,4 +1,6 @@
-use super::{EditorPanelSnapshot, EditorState, Node};
+use acacia_import::ImportFailure;
+
+use super::{AssetEntry, EditorPanelSnapshot, EditorState, Node};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ConsoleLevel {
@@ -114,6 +116,7 @@ impl EditorDiagnosticSeverity {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorDiagnosticCode {
+    AssetImportFailed,
     MissingComponentDescriptor,
     MissingScriptBehavior,
     ScriptManifestUnavailable,
@@ -122,6 +125,7 @@ pub enum EditorDiagnosticCode {
 impl EditorDiagnosticCode {
     pub fn label(self) -> &'static str {
         match self {
+            Self::AssetImportFailed => "AssetImportFailed",
             Self::MissingComponentDescriptor => "MissingComponentDescriptor",
             Self::MissingScriptBehavior => "MissingScriptBehavior",
             Self::ScriptManifestUnavailable => "ScriptManifestUnavailable",
@@ -132,7 +136,14 @@ impl EditorDiagnosticCode {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorDiagnosticScope {
     Project,
-    Node { node_id: String, node_name: String },
+    Node {
+        node_id: String,
+        node_name: String,
+    },
+    Asset {
+        asset_id: String,
+        asset_path: String,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -147,6 +158,21 @@ pub struct EditorDiagnostic {
 }
 
 impl EditorDiagnostic {
+    pub(super) fn asset_import_failure(asset: &AssetEntry, failure: &ImportFailure) -> Self {
+        Self {
+            code: EditorDiagnosticCode::AssetImportFailed,
+            severity: EditorDiagnosticSeverity::Error,
+            scope: EditorDiagnosticScope::Asset {
+                asset_id: asset.id.clone(),
+                asset_path: asset.path.clone(),
+            },
+            source: "assets".to_string(),
+            subject: asset.path.clone(),
+            message: failure.to_string(),
+            remedy: None,
+        }
+    }
+
     pub(super) fn missing_component(node: &Node, component: &str) -> Self {
         Self {
             code: EditorDiagnosticCode::MissingComponentDescriptor,
@@ -200,14 +226,28 @@ impl EditorDiagnostic {
     pub fn node_id(&self) -> Option<&str> {
         match &self.scope {
             EditorDiagnosticScope::Node { node_id, .. } => Some(node_id.as_str()),
-            EditorDiagnosticScope::Project => None,
+            EditorDiagnosticScope::Project | EditorDiagnosticScope::Asset { .. } => None,
         }
     }
 
     pub fn node_name(&self) -> Option<&str> {
         match &self.scope {
             EditorDiagnosticScope::Node { node_name, .. } => Some(node_name.as_str()),
-            EditorDiagnosticScope::Project => None,
+            EditorDiagnosticScope::Project | EditorDiagnosticScope::Asset { .. } => None,
+        }
+    }
+
+    pub fn asset_id(&self) -> Option<&str> {
+        match &self.scope {
+            EditorDiagnosticScope::Asset { asset_id, .. } => Some(asset_id.as_str()),
+            EditorDiagnosticScope::Project | EditorDiagnosticScope::Node { .. } => None,
+        }
+    }
+
+    pub fn asset_path(&self) -> Option<&str> {
+        match &self.scope {
+            EditorDiagnosticScope::Asset { asset_path, .. } => Some(asset_path.as_str()),
+            EditorDiagnosticScope::Project | EditorDiagnosticScope::Node { .. } => None,
         }
     }
 
@@ -215,6 +255,7 @@ impl EditorDiagnostic {
         match self.scope {
             EditorDiagnosticScope::Project => "Project",
             EditorDiagnosticScope::Node { .. } => "Node",
+            EditorDiagnosticScope::Asset { .. } => "Asset",
         }
     }
 

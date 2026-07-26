@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use acacia_api_manifest::DescriptorManifest;
+use acacia_import::ProjectImportService;
 
 use crate::{
     project::{self, EditorProjectError},
@@ -28,6 +29,8 @@ mod extensions;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "session/graphs.rs"]
 mod graphs;
+#[path = "session/import_diagnostics.rs"]
+mod import_diagnostics;
 #[path = "session/jobs.rs"]
 mod jobs;
 #[path = "session/node_assets.rs"]
@@ -313,12 +316,12 @@ impl EditorSession {
         )
     }
 
-    /// The shared handle to the asset-import serialization lock. The editor
-    /// shell hands a clone to its background auto-import worker so the worker's
-    /// off-thread registry cycle serializes against this session's UI-thread
-    /// manual imports through the workspace domain's import gate.
-    pub fn import_lock(&self) -> std::sync::Arc<std::sync::Mutex<()>> {
-        self.workspace.import_gate()
+    /// The one project-scoped import service shared by manual editor actions,
+    /// host routes, and the shell's background import worker.
+    pub fn project_import_service(&self) -> Result<ProjectImportService, EditorProjectError> {
+        self.workspace
+            .import_service()
+            .ok_or(EditorProjectError::NoOpenProject)
     }
 
     fn report_project_error(
@@ -329,8 +332,19 @@ impl EditorSession {
     ) -> EditorCommandResult {
         let kind = project_error_kind(&err);
         let message = format!("{prefix}: {err}");
-        self.workspace.state.report_error(&message, source);
-        EditorCommandResult::failed(message, source, kind, vec![EditorRefreshHint::Console])
+        let scoped_import_failure = match &err {
+            EditorProjectError::Import(failure) => self.record_import_failure_diagnostic(failure),
+            _ => false,
+        };
+        if !scoped_import_failure {
+            self.workspace.state.report_error(&message, source);
+        }
+        let refresh_hints = if scoped_import_failure {
+            vec![EditorRefreshHint::Inspector, EditorRefreshHint::Console]
+        } else {
+            vec![EditorRefreshHint::Console]
+        };
+        EditorCommandResult::failed(message, source, kind, refresh_hints)
     }
 }
 
@@ -338,6 +352,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
     match err {
         EditorProjectError::State(_) => EditorCommandErrorKind::State,
         EditorProjectError::AssetRegistry(_)
+        | EditorProjectError::Import(_)
         | EditorProjectError::AssetNotFound(_)
         | EditorProjectError::EmptyAssetPath
         | EditorProjectError::InvalidAssetPath(_)
@@ -366,8 +381,8 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidDataAssetTypeHeader(_)
         | EditorProjectError::UnknownNodeAssetField { .. }
         | EditorProjectError::InvalidNodeAssetFieldValue { .. }
-        | EditorProjectError::UnknownImportField { .. }
-        | EditorProjectError::InvalidImportFieldValue { .. }
+        | EditorProjectError::UnknownImporterSetting { .. }
+        | EditorProjectError::InvalidImporterSettingValue { .. }
         | EditorProjectError::UnknownTimelineField(_)
         | EditorProjectError::InvalidTimelineFieldValue { .. }
         | EditorProjectError::InvalidTimelineEdit(_)
@@ -398,7 +413,6 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
         EditorProjectError::Io(_) => EditorCommandErrorKind::Io,
         EditorProjectError::Manifest(_)
-        | EditorProjectError::ImporterCatalog(_)
         | EditorProjectError::Project(_)
         | EditorProjectError::Node(_)
         | EditorProjectError::NoOpenProject

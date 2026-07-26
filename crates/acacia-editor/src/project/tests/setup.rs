@@ -5,9 +5,6 @@ use crate::state::{
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_api_desc::{DescriptorKey, DescriptorValue, FieldType};
 use acacia_asset::{ImportRecord, ManifestOutput};
-#[cfg(feature = "editor-package-acacia-audio")]
-use acacia_import::audio_importer::AudioImportSettings;
-use acacia_import_support::sprite_settings::SpriteImportSettings;
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
 use acacia_scripting_core::field_map::{
     seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_V1,
@@ -17,6 +14,37 @@ use image::codecs::gif::{GifEncoder, Repeat};
 #[cfg(feature = "editor-package-acacia-video")]
 use image::{Delay, Frame, Rgba, RgbaImage};
 use uuid::Uuid;
+
+fn test_import_action(
+    asset_id: AssetId,
+    source_path: impl Into<String>,
+    content_sha256: acacia_asset::Sha256Digest,
+    target: ImportTarget,
+    dependencies: Vec<acacia_asset::ImportAssetDependency>,
+) -> acacia_asset::ImportActionIdentity {
+    acacia_asset::ImportActionIdentity::new(
+        acacia_asset::ImportPrimaryInput::new(
+            asset_id,
+            acacia_asset::AssetKey::project(source_path.into()).unwrap(),
+            content_sha256,
+        )
+        .unwrap(),
+        Vec::new(),
+        dependencies,
+        acacia_asset::ImporterSettings::empty(),
+        target,
+        acacia_asset::ImporterActionIdentity::new(
+            "test.importer",
+            "1",
+            "test",
+            "test-package",
+            "acacia-test-engine",
+            acacia_asset::ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap()
+}
 
 fn enable_test_engine_package(project_dir: &Path, package: &str) {
     let manifest_path = project_dir.join("acacia.toml");
@@ -91,40 +119,6 @@ fn animation_and_timeline_project_modules_are_package_split() {
         lifecycle_src.contains("use super::animation::animation_clip_inspector_fields;")
             && lifecycle_src.contains("use super::timeline::timeline_inspector_fields;"),
         "asset lifecycle must source Animation and Timeline inspector rows from their owning modules"
-    );
-}
-
-#[test]
-fn project_lifecycle_is_split_from_project_facade() {
-    let project_src = include_str!("../../project.rs");
-    let lifecycle_src = include_str!("../lifecycle.rs");
-
-    assert!(
-        project_src.contains("#[path = \"project/lifecycle.rs\"]\nmod lifecycle;"),
-        "project facade must declare the focused lifecycle module"
-    );
-    for token in [
-        "open_project_into_state",
-        "create_project_into_state",
-        "save_project_world_from_state",
-        "load_project_world_file",
-    ] {
-        assert!(
-            lifecycle_src.contains(&format!("pub fn {token}(")),
-            "project lifecycle module must own `{token}`"
-        );
-        assert!(
-            !project_src.contains(&format!("pub fn {token}(")),
-            "project facade must not own lifecycle function `{token}`"
-        );
-    }
-    assert!(
-        lifecycle_src.contains("pub struct LoadedProjectInfo"),
-        "project lifecycle module must own LoadedProjectInfo"
-    );
-    assert!(
-        !project_src.contains("pub struct LoadedProjectInfo"),
-        "project facade must not own LoadedProjectInfo"
     );
 }
 
@@ -476,62 +470,6 @@ fn project_build_managed_dotnet_helpers_are_split_from_script_workflow() {
 }
 
 #[test]
-fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
-    let project_src = include_str!("../../project.rs");
-    let asset_import_src = include_str!("../asset_import.rs");
-    let asset_create_src = include_str!("../asset_create.rs");
-    let asset_lifecycle_src = include_str!("../asset_lifecycle.rs");
-
-    assert!(
-        project_src.contains("#[path = \"project/asset_import.rs\"]\nmod asset_import;"),
-        "project facade must keep high-level import/reimport orchestration in asset_import"
-    );
-    assert!(
-        project_src.contains(
-            "pub use asset_import::{\n    apply_background_import_outcome, import_project_asset, import_project_asset_with_options,"
-        ),
-        "project facade must re-export asset import API without owning its implementation"
-    );
-    for token in [
-        "pub struct ProjectImportOptions",
-        "pub fn import_project_asset(",
-        "pub fn import_project_asset_with_options(",
-        "pub fn reimport_project_asset(",
-        "pub fn reimport_stale_project_assets(",
-        "pub fn apply_background_import_outcome(",
-    ] {
-        assert!(
-            asset_import_src.contains(token),
-            "asset_import module must own `{token}`"
-        );
-        assert!(
-            !project_src.contains(token),
-            "project facade must not own asset import token `{token}`"
-        );
-    }
-    assert!(
-        asset_import_src.contains("use acacia_import::ImportOutcome;"),
-        "asset import orchestration must consume the core import outcome"
-    );
-    assert!(
-        asset_lifecycle_src.contains("use super::asset_import::ProjectImportOptions;"),
-        "asset lifecycle must depend on the import module only for editor options"
-    );
-    assert!(
-        asset_lifecycle_src.contains(") -> Result<ImportOutcome, EditorProjectError>"),
-        "asset lifecycle must return the core import outcome directly"
-    );
-    assert!(
-        asset_create_src.contains("pub fn create_primitive_mesh_asset("),
-        "asset creation module must own primitive mesh creation"
-    );
-    assert!(
-        !project_src.contains("pub fn create_primitive_mesh_asset("),
-        "project facade must not own primitive mesh creation"
-    );
-}
-
-#[test]
 fn source_reconciliation_preserves_acaciadata_v1_type() {
     let dir = tempfile::tempdir().unwrap();
     write_minimal_test_project_manifest(dir.path());
@@ -543,12 +481,13 @@ fn source_reconciliation_preserves_acaciadata_v1_type() {
     )
     .unwrap();
 
-    load_asset_registry(dir.path()).unwrap();
-    let registry = read_asset_registry(&dir.path().join("assets.registry")).unwrap();
+    let service = project_import_service_for_project(dir.path()).unwrap();
+    load_asset_registry(&service, dir.path()).unwrap();
+    let registry = read_test_registry(dir.path());
     assert_eq!(
         registry
             .lookup_by_path("assets/data/typed.acaciadata")
-            .and_then(|entry| entry.type_name.as_deref()),
+            .map(|entry| entry.type_name()),
         Some("acacia.test.TypedData")
     );
 }
@@ -561,73 +500,16 @@ fn source_reconciliation_rejects_untyped_acaciadata() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "value = 1\n").unwrap();
 
-    let error = load_asset_registry(dir.path()).unwrap_err().to_string();
+    let service = project_import_service_for_project(dir.path()).unwrap();
+    let error = load_asset_registry(&service, dir.path())
+        .unwrap_err()
+        .to_string();
 
     assert!(error.contains("assets/data/untyped.acaciadata"));
     assert!(error.contains("missing its v1 type header"));
-    assert!(!dir.path().join("assets.registry").exists());
-}
-
-#[test]
-fn project_script_asset_creation_is_split_into_scripts_module() {
-    let project_src = include_str!("../../project.rs");
-    let scripts_src = include_str!("../scripts.rs");
-
-    assert!(
-        project_src.contains("pub use scripts::create_project_script_asset;"),
-        "project facade must re-export script creation through the scripts module"
-    );
-    assert!(
-        scripts_src.contains("pub fn create_project_script_asset("),
-        "scripts module must own script asset creation"
-    );
-    assert!(
-        !project_src.contains("pub fn create_project_script_asset("),
-        "project facade must not own script asset creation"
-    );
-    for token in [
-        "normalize_script_class_name",
-        "project_script_namespace",
-        "script_template",
-    ] {
-        assert!(
-            scripts_src.contains(token),
-            "scripts module must use script path helper `{token}`"
-        );
-    }
-}
-
-#[test]
-fn project_engine_data_type_classifiers_are_split_from_facade() {
-    let project_src = include_str!("../../project.rs");
-    let data_types_src = include_str!("../data_types.rs");
-
-    assert!(
-        project_src.contains("#[path = \"project/data_types.rs\"]\nmod data_types;"),
-        "project facade must keep engine data type classifiers in a focused module"
-    );
-    for token in [
-        "pub(super) const TIMELINE_DATA_TYPE",
-        "pub(super) const ANIMATION_CLIP_2D_DATA_TYPE",
-        "pub(super) const ANIMATION_CLIP_3D_DATA_TYPE",
-        "pub(super) fn is_timeline_type(",
-        "pub(super) fn is_animation_clip_data_type(",
-    ] {
-        assert!(
-            data_types_src.contains(token),
-            "data_types module must own `{token}`"
-        );
-    }
-    for token in [
-        "const TIMELINE_DATA_TYPE",
-        "const ANIMATION_CLIP_2D_DATA_TYPE",
-        "const ANIMATION_CLIP_3D_DATA_TYPE",
-        "fn is_timeline_type(",
-        "fn is_animation_clip_data_type(",
-    ] {
-        assert!(
-            !project_src.contains(token),
-            "project facade must not own data type token `{token}`"
-        );
-    }
+    assert!(acacia_asset::ProjectImportStore::open(dir.path())
+        .unwrap()
+        .registry()
+        .all_entries()
+        .is_empty());
 }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{hash_bytes, AssetRegistryError};
+use crate::{hash_bytes, AssetRegistryError, Sha256Digest};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -181,7 +181,7 @@ impl ImportTarget {
         )
     }
 
-    pub fn fingerprint(&self) -> String {
+    pub fn sha256(&self) -> Sha256Digest {
         hash_bytes(
             format!(
                 "platform={}|architecture={}|role={}|texture_format={}|max_texture_size={}",
@@ -200,10 +200,6 @@ impl Default for ImportTarget {
     fn default() -> Self {
         Self::editor()
     }
-}
-
-pub fn validate_target_cache_key(cache_key: &str) -> Result<(), AssetRegistryError> {
-    validate_target_token("cache key", cache_key)
 }
 
 fn validate_target_token(name: &str, value: &str) -> Result<(), AssetRegistryError> {
@@ -238,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn target_fingerprint_includes_import_relevant_configuration() {
+    fn target_digest_includes_import_relevant_configuration() {
         let original = ImportTarget::new(
             "macos",
             "aarch64",
@@ -248,7 +244,7 @@ mod tests {
         )
         .unwrap();
         let compressed = ImportTarget::standard("macos", ImportRole::Client).unwrap();
-        assert_ne!(original.fingerprint(), compressed.fingerprint());
+        assert_ne!(original.sha256(), compressed.sha256());
         assert_ne!(original.cache_key(), compressed.cache_key());
     }
 

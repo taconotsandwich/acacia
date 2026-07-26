@@ -1,13 +1,12 @@
-/// Phase gate verification: place files, import, verify cache outputs and manifest;
-/// modify one file, re-import, verify only the changed file's manifest hash updated.
+/// Phase gate verification: place files, import, verify outputs and manifest;
+/// modify one file, re-import, verify only the changed file's action updated.
 ///
 /// `import_all` returns an outcome for every source it processed. Staleness
 /// detection is performed via `stale_assets()` and by comparing the strict
-/// source/profile records before and after the second import.
+/// source records before and after the second import.
 #[test]
 fn import_modify_reimport_only_changed() {
     let asset_dir = make_temp_dir("assets");
-    let cache_dir = make_temp_dir("cache");
 
     // Write two source files.
     let path_a = asset_dir.join("data_a.txt");
@@ -15,13 +14,9 @@ fn import_modify_reimport_only_changed() {
     fs::write(&path_a, b"content of A").expect("write data_a.txt");
     fs::write(&path_b, b"content of B").expect("write data_b.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
+    let service = test_service(&asset_dir);
     // --- First import ---
-    let first_outcomes = pipeline.import_all().expect("first import_all");
+    let first_outcomes = service.import_all().expect("first import_all");
     assert_eq!(
         first_outcomes.len(),
         2,
@@ -30,38 +25,43 @@ fn import_modify_reimport_only_changed() {
     assert!(first_outcomes.iter().all(|outcome| outcome.executed));
 
     // Identify which AssetId belongs to which file via the registry.
-    let id_a = pipeline
-        .registry()
+    let registry = registry_snapshot(&service);
+    let id_a = registry
         .lookup_by_path("assets/data_a.txt")
         .expect("registry entry for data_a.txt")
-        .id;
-    let id_b = pipeline
-        .registry()
+        .id();
+    let id_b = registry
         .lookup_by_path("assets/data_b.txt")
         .expect("registry entry for data_b.txt")
-        .id;
+        .id();
 
-    let entry_a_first = import_record(&pipeline, "assets/data_a.txt").clone();
-    let entry_b_first = import_record(&pipeline, "assets/data_b.txt").clone();
+    let entry_a_first = import_record(&service, "assets/data_a.txt");
+    let entry_b_first = import_record(&service, "assets/data_b.txt");
 
-    // Exact cache paths come from the manifest outputs, not from a filename convention.
-    let cache_a = PathBuf::from(&primary_output(&entry_a_first, id_a).output_path);
-    let cache_b = PathBuf::from(&primary_output(&entry_b_first, id_b).output_path);
-    assert!(cache_a.exists(), "cache file for data_a.txt should exist");
-    assert!(cache_b.exists(), "cache file for data_b.txt should exist");
-    assert_eq!(primary_output(&entry_a_first, id_a).dependencies, Vec::new());
-    assert_eq!(primary_output(&entry_b_first, id_b).dependencies, Vec::new());
+    // Exact object paths are resolved by the project import store from manifest digests.
+    let artifact_a = resolved_output_path(&service, id_a);
+    let artifact_b = resolved_output_path(&service, id_b);
+    assert!(artifact_a.exists(), "artifact for data_a.txt should exist");
+    assert!(artifact_b.exists(), "artifact for data_b.txt should exist");
+    assert_eq!(
+        primary_output(&entry_a_first, id_a).dependencies,
+        Vec::new()
+    );
+    assert_eq!(
+        primary_output(&entry_b_first, id_b).dependencies,
+        Vec::new()
+    );
 
     // --- Second import with no changes ---
     // stale_assets() should report nothing stale.
-    let stale_before_modify = pipeline.stale_assets().expect("stale_assets before modify");
+    let stale_before_modify = service.stale_assets().expect("stale_assets before modify");
     assert!(
         stale_before_modify.is_empty(),
         "no assets should be stale immediately after a fresh import"
     );
 
-    // import_all still returns every source, while outcomes identify cache hits.
-    let second_outcomes = pipeline.import_all().expect("second import_all");
+    // import_all still returns every source, while outcomes identify skipped imports.
+    let second_outcomes = service.import_all().expect("second import_all");
     assert_eq!(
         second_outcomes.len(),
         2,
@@ -69,23 +69,23 @@ fn import_modify_reimport_only_changed() {
     );
     assert!(second_outcomes.iter().all(|outcome| outcome.is_skipped()));
 
-    // Manifest hashes must be unchanged.
-    let entry_a_second = import_record(&pipeline, "assets/data_a.txt").clone();
-    let entry_b_second = import_record(&pipeline, "assets/data_b.txt").clone();
+    // Complete actions must be unchanged.
+    let entry_a_second = import_record(&service, "assets/data_a.txt");
+    let entry_b_second = import_record(&service, "assets/data_b.txt");
     assert_eq!(
-        entry_a_first.input_fingerprint, entry_a_second.input_fingerprint,
-        "data_a input fingerprint must not change when content is unchanged"
+        entry_a_first.action, entry_a_second.action,
+        "data_a action must not change when content is unchanged"
     );
     assert_eq!(
-        entry_b_first.input_fingerprint, entry_b_second.input_fingerprint,
-        "data_b input fingerprint must not change when content is unchanged"
+        entry_b_first.action, entry_b_second.action,
+        "data_b action must not change when content is unchanged"
     );
 
     // --- Modify data_b only ---
     fs::write(&path_b, b"MODIFIED content of B").expect("modify data_b.txt");
 
     // stale_assets() must report exactly data_b as stale.
-    let stale = pipeline.stale_assets().expect("stale_assets after modify");
+    let stale = service.stale_assets().expect("stale_assets after modify");
     assert_eq!(
         stale.len(),
         1,
@@ -101,7 +101,7 @@ fn import_modify_reimport_only_changed() {
     );
 
     // --- Third import after modification ---
-    let third_outcomes = pipeline.import_all().expect("third import_all");
+    let third_outcomes = service.import_all().expect("third import_all");
     assert_eq!(
         third_outcomes.len(),
         2,
@@ -118,37 +118,36 @@ fn import_modify_reimport_only_changed() {
     assert!(outcome_a.is_skipped(), "unchanged data_a must be skipped");
     assert!(outcome_b.executed, "modified data_b must execute");
 
-    // data_a's source hash must be unchanged (it was not re-imported).
-    let entry_a_third = import_record(&pipeline, "assets/data_a.txt").clone();
+    // data_a's action must be unchanged (it was not re-imported).
+    let entry_a_third = import_record(&service, "assets/data_a.txt");
     assert_eq!(
-        entry_a_first.input_fingerprint, entry_a_third.input_fingerprint,
-        "data_a fingerprint must remain stable across the third import"
+        entry_a_first.action, entry_a_third.action,
+        "data_a action must remain stable across the third import"
     );
 
-    // data_b's source hash must differ (it was re-imported with new content).
-    let entry_b_third = import_record(&pipeline, "assets/data_b.txt").clone();
+    // data_b's action must differ (it was re-imported with new content).
+    let entry_b_third = import_record(&service, "assets/data_b.txt");
     assert_ne!(
-        entry_b_first.input_fingerprint, entry_b_third.input_fingerprint,
-        "data_b fingerprint must change after the source file was modified"
+        entry_b_first.action, entry_b_third.action,
+        "data_b action must change after the source file was modified"
     );
 
-    // The cache file for data_b must now contain the new content.
-    let cached_b = fs::read(&cache_b).expect("read data_b cache file");
+    // The artifact for data_b must now contain the new content.
+    let imported_b = fs::read(resolved_output_path(&service, id_b)).expect("read data_b artifact");
     assert_eq!(
-        cached_b, b"MODIFIED content of B",
-        "cache file for data_b must reflect the new content"
+        imported_b, b"MODIFIED content of B",
+        "artifact for data_b must reflect the new content"
     );
 
-    // The cache file for data_a must still contain the original content.
-    let cached_a = fs::read(&cache_a).expect("read data_a cache file");
+    // The artifact for data_a must still contain the original content.
+    let imported_a = fs::read(&artifact_a).expect("read data_a artifact");
     assert_eq!(
-        cached_a, b"content of A",
-        "cache file for data_a must be unchanged"
+        imported_a, b"content of A",
+        "artifact for data_a must be unchanged"
     );
 
     // Cleanup.
     fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 /// Verify that importing 3 files produces a populated registry and manifest,
@@ -156,40 +155,40 @@ fn import_modify_reimport_only_changed() {
 #[test]
 fn import_all_creates_registry_and_manifest() {
     let asset_dir = make_temp_dir("assets");
-    let cache_dir = make_temp_dir("cache");
 
     // Write three files with distinct extensions supported by CopyImporter.
     fs::write(asset_dir.join("alpha.txt"), b"alpha").expect("write alpha.txt");
     fs::write(asset_dir.join("beta.json"), b"{\"key\":\"value\"}").expect("write beta.json");
     fs::write(asset_dir.join("gamma.toml"), b"key = \"value\"").expect("write gamma.toml");
 
-    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
-    let imported = pipeline.import_all().expect("import_all");
+    let service = test_service(&asset_dir);
+    let imported = service.import_all().expect("import_all");
     assert_eq!(imported.len(), 3, "all three files should be imported");
 
     // Registry must contain exactly 3 entries.
     assert_eq!(
-        pipeline.registry().all_entries().len(),
+        registry_snapshot(&service).all_entries().len(),
         3,
         "registry must have 3 entries"
     );
 
-    // Every outcome must resolve through its source/profile record to one exact output.
+    // Every outcome must resolve through its target manifest record to one exact output.
     for outcome in &imported {
         let source_path = format!("assets/{}", outcome.source_path);
-        let record = import_record(&pipeline, &source_path);
-        let output = primary_output(record, outcome.asset_id);
-        assert_eq!(record.importer_id, outcome.importer_id);
-        assert!(PathBuf::from(&output.output_path).is_file());
-        assert_eq!(output.output_hash, hash_bytes(&fs::read(&output.output_path).unwrap()));
+        let record = import_record(&service, &source_path);
+        let output = primary_output(&record, outcome.asset_id);
+        assert_eq!(record.action.importer().importer_id(), outcome.importer_id);
+        let output_path = resolved_output_path(&service, outcome.asset_id);
+        assert!(output_path.is_file());
+        assert_eq!(
+            output.object_sha256,
+            hash_bytes(&fs::read(output_path).unwrap())
+        );
     }
 
     // --- Serialise registry to TOML and round-trip ---
-    let registry_toml = pipeline.registry().to_toml().expect("registry to_toml");
+    let registry = registry_snapshot(&service);
+    let registry_toml = registry.to_toml().expect("registry to_toml");
 
     let restored_registry =
         AssetRegistry::from_toml(&registry_toml).expect("registry from_toml round-trip");
@@ -201,32 +200,35 @@ fn import_all_creates_registry_and_manifest() {
     );
 
     // Every original entry must survive the round-trip.
-    for entry in pipeline.registry().all_entries() {
+    for entry in registry.all_entries() {
         let restored = restored_registry
-            .lookup(entry.id)
+            .lookup(entry.id())
             .expect("original entry must be present in restored registry");
         assert_eq!(
-            restored.path, entry.path,
+            restored.path(),
+            entry.path(),
             "restored path must match original for id {}",
-            entry.id
+            entry.id()
         );
     }
 
     // --- Serialise manifest to TOML and round-trip ---
-    let manifest_toml = pipeline.manifest().to_toml().expect("manifest to_toml");
+    let manifest_toml = manifest_snapshot(&service)
+        .to_toml()
+        .expect("manifest to_toml");
 
     let restored_manifest =
         ImportManifest::from_toml(&manifest_toml).expect("manifest from_toml round-trip");
-    let target_key = pipeline.target().cache_key();
 
     for outcome in &imported {
         let source_path = format!("assets/{}", outcome.source_path);
-        let original = import_record(&pipeline, &source_path);
+        let original = import_record(&service, &source_path);
+        let source_key = AssetKey::project(&source_path).expect("project source key");
         let restored = restored_manifest
-            .get_for_profile(&source_path, &target_key)
-            .expect("restored source/target record");
+            .get(&source_key)
+            .expect("restored source record");
         assert_eq!(
-            original, restored,
+            &original, restored,
             "complete record must survive round-trip for {}",
             outcome.asset_id
         );
@@ -234,13 +236,11 @@ fn import_all_creates_registry_and_manifest() {
 
     // Cleanup.
     fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
 #[test]
 fn copy_importer_imports_font_and_cursor_binary_assets() {
     let asset_dir = make_temp_dir("assets");
-    let cache_dir = make_temp_dir("cache");
 
     let files = [
         ("empty.cur", b"cursor-bytes".as_slice()),
@@ -256,85 +256,68 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
         fs::write(asset_dir.join(name), bytes).expect("write binary source");
     }
 
-    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
-
-    let imported = pipeline.import_all().expect("import font/cursor assets");
+    let service = test_service(&asset_dir);
+    let imported = service.import_all().expect("import font/cursor assets");
     assert_eq!(imported.len(), files.len());
 
     for (name, bytes) in files {
-        let entry = pipeline
-            .registry()
+        let registry = registry_snapshot(&service);
+        let entry = registry
             .lookup_by_path(&format!("assets/{name}"))
             .unwrap_or_else(|| panic!("registry entry for {name}"));
-        assert_eq!(entry.type_name.as_deref(), Some("BinaryAsset"));
+        assert_eq!(entry.type_name(), "BinaryAsset");
 
-        let record = import_record(&pipeline, &format!("assets/{name}"));
-        let output = primary_output(record, entry.id);
+        let record = import_record(&service, &format!("assets/{name}"));
+        let output = primary_output(&record, entry.id());
         assert_eq!(output.type_name, "BinaryAsset");
         assert!(output.dependencies.is_empty());
         assert_eq!(
-            fs::read(&output.output_path)
+            fs::read(resolved_output_path(&service, entry.id()))
                 .unwrap_or_else(|_| panic!("read recorded output for {name}")),
             bytes
         );
     }
 
     fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Test 1: Re-importing the same content produces the same source hash (content-addressed
+/// Test 1: Re-importing the same content produces the same action (content-addressed
 /// identity). Because AssetIds are assigned by registry path on first import, a second
-/// import of an unchanged file must produce the same manifest source_hash.
+/// import of an unchanged file must produce the same manifest action.
 #[test]
 fn asset_id_stable_on_reimport_same_content() {
     let asset_dir = make_temp_dir("stable-id");
-    let cache_dir = make_temp_dir("stable-cache");
 
     let content = b"deterministic content for hash stability test";
     fs::write(asset_dir.join("stable.txt"), content).expect("write stable.txt");
 
-    let mut pipeline = test_pipeline(&asset_dir, &cache_dir);
-    pipeline
-        .register_importer(CopyImporter)
-        .expect("register copy importer");
+    let service = test_service(&asset_dir);
+    service.import_all().expect("first import");
 
-    pipeline.import_all().expect("first import");
-
-    let id = pipeline
-        .registry()
+    let id = registry_snapshot(&service)
         .lookup_by_path("assets/stable.txt")
         .expect("registry entry")
-        .id;
+        .id();
 
-    let hash_first = import_record(&pipeline, "assets/stable.txt")
-        .input_fingerprint
-        .clone();
+    let action_first = import_record(&service, "assets/stable.txt").action;
 
-    pipeline.import_all().expect("second import");
+    service.import_all().expect("second import");
 
-    let hash_second = import_record(&pipeline, "assets/stable.txt")
-        .input_fingerprint
-        .clone();
+    let action_second = import_record(&service, "assets/stable.txt").action;
 
     assert_eq!(
-        hash_first, hash_second,
-        "input fingerprint must be identical for unchanged content across multiple imports"
+        action_first, action_second,
+        "the complete action must be identical for unchanged content across multiple imports"
     );
 
-    // The output hash is still a raw content hash; assert that it tracks the
-    // source bytes exactly.
+    // The immutable object's digest tracks the source bytes exactly.
     let expected_hash = hash_bytes(content);
-    let entry = import_record(&pipeline, "assets/stable.txt");
-    let output = primary_output(entry, id);
+    let entry = import_record(&service, "assets/stable.txt");
+    let output = primary_output(&entry, id);
     assert_eq!(
-        output.output_hash, expected_hash,
-        "output hash must match hash_bytes of the raw source content"
+        output.object_sha256, expected_hash,
+        "object digest must match hash_bytes of the raw source content"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
-    fs::remove_dir_all(&cache_dir).ok();
 }

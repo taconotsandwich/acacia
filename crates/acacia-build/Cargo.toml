@@ -61,4 +61,5 @@ uuid = { workspace = true }
 libloading.workspace = true
 
 [dev-dependencies]
+acacia-import = { path = "../acacia-import", features = ["import-worker-fixtures"] }
 acacia-shader = { path = "../acacia-shader", default-features = false }

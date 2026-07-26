@@ -1,36 +1,6 @@
 use super::*;
 
-fn write_fragment_manifest(
-    cache_dir: &std::path::Path,
-    asset_id: acacia_core::AssetId,
-    output_path: &std::path::Path,
-) {
-    let mut manifest = acacia_asset::ImportManifest::new();
-    manifest
-        .upsert(acacia_asset::ImportRecord {
-            source_path: "assets/hero.glb".to_string(),
-            profile_name: acacia_asset::ImportTarget::default().cache_key(),
-            importer_id: "test.model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: "test-fingerprint".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![acacia_asset::ManifestOutput {
-                asset_id,
-                subasset: Some("node.acacia".to_string()),
-                type_name: "Node".to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(output_path).unwrap(),
-                dependencies: Vec::new(),
-            }],
-        })
-        .unwrap();
-    std::fs::write(
-        cache_dir.join("import.manifest"),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-}
+use crate::state::test_project_import::publish_node_artifact;
 
 #[test]
 fn default_state_is_empty_and_honest() {
@@ -243,7 +213,7 @@ fn set_assets_preserving_history_keeps_undo_history_for_background_import() {
 
     state.set_assets_preserving_history(vec![
         AssetEntry::new("asset-1", "hero.fbx", "Model", "assets/hero.fbx")
-            .with_import_fingerprint("reimported"),
+            .with_import_action_sha256("reimported"),
         AssetEntry::new("asset-2", "prop.fbx", "Model", "assets/prop.fbx"),
     ]);
 
@@ -253,7 +223,7 @@ fn set_assets_preserving_history_keeps_undo_history_for_background_import() {
         "background import must preserve undo history"
     );
     assert_eq!(snapshot.assets.len(), 2, "asset list is refreshed");
-    assert_eq!(snapshot.assets[0].import_fingerprint, "reimported");
+    assert_eq!(snapshot.assets[0].import_action_sha256, "reimported");
 
     // The preserved node edit still undoes correctly, independent of the
     // reimported asset list (a World command restores nodes only).
@@ -273,21 +243,14 @@ fn set_assets_preserving_history_keeps_undo_history_for_background_import() {
 #[test]
 fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() {
     let project = tempfile::tempdir().unwrap();
-    let fragment_id = acacia_core::AssetId::new();
     let fragment_path = "assets/hero.glb#node.acacia";
-    let cache_dir = acacia_asset::project_import_cache_dir(project.path());
-    let cache_path = acacia_asset::target_cache_path(
-        &cache_dir,
-        &acacia_asset::ImportTarget::default(),
-        fragment_id,
+    let fragment_bytes = acacia_node::binary::write_binary(&typed_node_asset_file(10.0)).unwrap();
+    let (fragment_id, _) = publish_node_artifact(
+        project.path(),
+        "assets/hero.glb",
+        Some("node.acacia"),
+        &fragment_bytes,
     );
-    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
-    std::fs::write(
-        &cache_path,
-        acacia_node::binary::write_binary(&typed_node_asset_file(10.0)).unwrap(),
-    )
-    .unwrap();
-    write_fragment_manifest(&cache_dir, fragment_id, &cache_path);
 
     let mut state = EditorState::default();
     state.set_project("Project", project.path().to_string_lossy(), "Ready");
@@ -298,7 +261,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
         "Node",
         fragment_path,
     )
-    .with_import_fingerprint("first")]);
+    .with_import_action_sha256("first")]);
     attach_world_document(&mut state);
     let instance_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![instance_node(&instance_id, fragment_path, None)]);
@@ -321,19 +284,24 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
     assert_eq!(gain(&state), 10.0);
     assert!(state.node_asset_sources.contains_key(fragment_path));
 
-    std::fs::write(
-        &cache_path,
-        acacia_node::binary::write_binary(&typed_node_asset_file(20.0)).unwrap(),
-    )
-    .unwrap();
-    write_fragment_manifest(&cache_dir, fragment_id, &cache_path);
+    let updated_fragment = acacia_node::binary::write_binary(&typed_node_asset_file(20.0)).unwrap();
+    assert_eq!(
+        publish_node_artifact(
+            project.path(),
+            "assets/hero.glb",
+            Some("node.acacia"),
+            &updated_fragment,
+        )
+        .0,
+        fragment_id
+    );
     state.set_assets_preserving_history(vec![AssetEntry::new(
         fragment_id.to_string(),
         "hero",
         "Node",
         fragment_path,
     )
-    .with_import_fingerprint("second")]);
+    .with_import_action_sha256("second")]);
 
     assert_eq!(gain(&state), 20.0);
     assert!(

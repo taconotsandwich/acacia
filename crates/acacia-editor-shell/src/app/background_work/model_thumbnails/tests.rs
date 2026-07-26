@@ -1,7 +1,7 @@
 use super::*;
 
 fn model(id: &str, fp: &str, path: &str) -> AssetEntry {
-    AssetEntry::new(id, "hero", "Model", path).with_import_fingerprint(fp)
+    AssetEntry::new(id, "hero", "Model", path).with_import_action_sha256(fp)
 }
 
 fn node(path: &str) -> AssetEntry {
@@ -57,7 +57,7 @@ fn enqueue_skips_cached_and_deduplicates() {
 }
 
 #[test]
-fn failed_keys_are_not_retried_until_the_fingerprint_changes() {
+fn failed_keys_are_not_retried_until_the_action_digest_changes() {
     let mut queue = ThumbnailQueue::new();
     let assets = vec![
         model("m1", "fp1", "assets/a.fbx"),
@@ -68,11 +68,11 @@ fn failed_keys_are_not_retried_until_the_fingerprint_changes() {
     let target = queue.pending.pop_front().unwrap();
     mark_failed(&mut queue.queued, &mut queue.failed, &target, "boom".into());
 
-    // Same fingerprint: the failed model is not re-enqueued (no retry-loop).
+    // Same action digest: the failed model is not re-enqueued (no retry-loop).
     queue.enqueue_missing(&targets, |_| false);
     assert!(queue.pending.is_empty());
 
-    // A reimport (new fingerprint => new key) clears the failure and retries.
+    // A reimport (new action digest => new key) clears the failure and retries.
     let reimported = vec![
         model("m1", "fp2", "assets/a.fbx"),
         node("assets/a.fbx#node.acacia"),
@@ -125,8 +125,7 @@ mod gpu_tests {
     use super::super::super::THUMBNAIL_RENDER_SIZE;
     use super::*;
     use acacia_asset::{
-        hash_file, project_import_cache_dir, target_cache_path, ImportManifest, ImportRecord,
-        ImportTarget, ManifestOutput,
+        hash_bytes, AssetRegistry, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore,
     };
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
@@ -166,54 +165,102 @@ mod gpu_tests {
     }
 
     fn write_fragment_manifest(
-        cache_dir: &std::path::Path,
+        project_root: &std::path::Path,
+        source_id: AssetId,
         asset_id: AssetId,
-        output_path: &std::path::Path,
+        bytes: &[u8],
     ) {
         write_manifest_output(
-            cache_dir,
+            project_root,
             "assets/hero.glb",
+            source_id,
             asset_id,
             Some("node.acacia"),
+            "Model",
             "Node",
-            output_path,
+            bytes,
         );
     }
 
     fn write_manifest_output(
-        cache_dir: &std::path::Path,
+        project_root: &std::path::Path,
         source_path: &str,
+        source_id: AssetId,
         asset_id: AssetId,
         subasset: Option<&str>,
+        primary_type_name: &str,
         type_name: &str,
-        output_path: &std::path::Path,
+        bytes: &[u8],
     ) {
-        let manifest_path = cache_dir.join("import.manifest");
-        let mut manifest = if manifest_path.exists() {
-            ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
-        } else {
-            ImportManifest::new()
-        };
-        manifest
-            .upsert(ImportRecord {
-                source_path: source_path.to_string(),
-                profile_name: ImportTarget::default().cache_key(),
-                importer_id: "test.model".to_string(),
-                algorithm_version: "1".to_string(),
-                input_fingerprint: "test-fingerprint".to_string(),
-                fingerprint_inputs: Vec::new(),
-                dependency_snapshots: Vec::new(),
-                outputs: vec![ManifestOutput {
+        let target = ImportTarget::default();
+        let mut write = ProjectImportStore::begin_write(project_root).unwrap();
+        let savepoint = write.begin_savepoint().unwrap();
+        let staged = savepoint.output_dir().join(format!("{asset_id}.bin"));
+        std::fs::write(&staged, bytes).unwrap();
+        let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
+        let output = prepared.outputs().next().unwrap();
+        let object_sha256 = output.object_sha256().clone();
+        let outputs = match subasset {
+            Some(fragment) => {
+                assert_eq!(asset_id, AssetId::subasset(source_id, fragment));
+                vec![
+                    ManifestOutput {
+                        asset_id: source_id,
+                        subasset: None,
+                        type_name: primary_type_name.to_string(),
+                        object_sha256: object_sha256.clone(),
+                        dependencies: Vec::new(),
+                    },
+                    ManifestOutput {
+                        asset_id,
+                        subasset: Some(fragment.to_string()),
+                        type_name: type_name.to_string(),
+                        object_sha256,
+                        dependencies: Vec::new(),
+                    },
+                ]
+            }
+            None => {
+                assert_eq!(asset_id, source_id);
+                vec![ManifestOutput {
                     asset_id,
-                    subasset: subasset.map(str::to_string),
+                    subasset: None,
                     type_name: type_name.to_string(),
-                    output_path: output_path.to_string_lossy().to_string(),
-                    output_hash: hash_file(output_path).unwrap(),
+                    object_sha256,
                     dependencies: Vec::new(),
-                }],
+                }]
+            }
+        };
+        write
+            .manifest_mut(&target)
+            .upsert(ImportRecord {
+                action: acacia_asset::ImportActionIdentity::new(
+                    acacia_asset::ImportPrimaryInput::new(
+                        source_id,
+                        acacia_asset::AssetKey::project(source_path).unwrap(),
+                        hash_bytes(bytes),
+                    )
+                    .unwrap(),
+                    Vec::new(),
+                    Vec::new(),
+                    acacia_asset::ImporterSettings::empty(),
+                    target.clone(),
+                    acacia_asset::ImporterActionIdentity::new(
+                        "test.model",
+                        "1",
+                        "test",
+                        "test-package",
+                        "acacia-test-engine",
+                        acacia_asset::ImporterImplementation::BuiltIn,
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+                outputs,
             })
             .unwrap();
-        std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
+        write.publish_savepoint(prepared).unwrap();
+        write.commit().unwrap();
     }
 
     fn mesh_node(root_id: Uuid, mesh_id: AssetId, material_id: AssetId) -> NodeData {
@@ -263,30 +310,28 @@ mod gpu_tests {
         };
 
         let dir = tempfile::tempdir().unwrap();
-        let cache_dir = dir.path().join(ImportTarget::default().cache_key());
-        std::fs::create_dir_all(&cache_dir).unwrap();
         let mesh_id = AssetId::new();
         let material_id = AssetId::new();
         let mesh = cube_mesh();
-        let mesh_path = cache_dir.join(format!("{mesh_id}.meshdata"));
-        let material_path = cache_dir.join(format!("{material_id}.materialdata"));
-        std::fs::write(&mesh_path, encode_mesh(&mesh)).unwrap();
-        std::fs::write(&material_path, default_unlit_material()).unwrap();
         write_manifest_output(
             dir.path(),
             &format!("assets/{mesh_id}.source"),
             mesh_id,
+            mesh_id,
             None,
             "Mesh",
-            &mesh_path,
+            "Mesh",
+            &encode_mesh(&mesh),
         );
         write_manifest_output(
             dir.path(),
             &format!("assets/{material_id}.source"),
             material_id,
+            material_id,
             None,
             "Material",
-            &material_path,
+            "Material",
+            &default_unlit_material(),
         );
 
         let root_asset = AssetId::new();
@@ -319,7 +364,9 @@ mod gpu_tests {
             ],
         };
 
-        renderer.set_mesh_cache_dir(cache_dir);
+        renderer
+            .set_project_import_store(dir.path().to_path_buf(), ImportTarget::default())
+            .unwrap();
         renderer.reload_runtime_world(&world).unwrap();
 
         // Mirror the production capture point exactly: render `THUMBNAIL_SETTLE_FRAMES`
@@ -388,8 +435,8 @@ mod gpu_tests {
 
     /// End-to-end GPU coverage of the production thumbnail path for an *imported*
     /// model: the framed preview world is built by `thumbnail_preview_world` with
-    /// the model's `#node.acacia` fragment path, whose bytes live only in the
-    /// import cache. Loading it through `reload_runtime_world` must expand the
+    /// the model's `#node.acacia` fragment path, whose bytes live in the project
+    /// import store. Loading it through `reload_runtime_world` must expand the
     /// fragment instance (the fix under test) so the real mesh renders non-blank.
     /// Skips cleanly if no GPU device is available.
     #[test]
@@ -399,59 +446,51 @@ mod gpu_tests {
         };
 
         let project = tempfile::tempdir().unwrap();
-        // The per-profile import cache doubles as the renderer's mesh cache dir.
-        let cache_dir =
-            project_import_cache_dir(project.path()).join(ImportTarget::default().cache_key());
-        std::fs::create_dir_all(&cache_dir).unwrap();
 
         let mesh_id = AssetId::new();
         let material_id = AssetId::new();
         let mesh = cube_mesh();
-        let mesh_path = cache_dir.join(format!("{mesh_id}.meshdata"));
-        let material_path = cache_dir.join(format!("{material_id}.materialdata"));
-        std::fs::write(&mesh_path, encode_mesh(&mesh)).unwrap();
-        std::fs::write(&material_path, default_unlit_material()).unwrap();
-        let import_cache_dir = project_import_cache_dir(project.path());
         write_manifest_output(
-            &import_cache_dir,
+            project.path(),
             &format!("assets/{mesh_id}.source"),
+            mesh_id,
             mesh_id,
             None,
             "Mesh",
-            &mesh_path,
+            "Mesh",
+            &encode_mesh(&mesh),
         );
         write_manifest_output(
-            &import_cache_dir,
+            project.path(),
             &format!("assets/{material_id}.source"),
+            material_id,
             material_id,
             None,
             "Material",
-            &material_path,
+            "Material",
+            &default_unlit_material(),
         );
 
-        // Plant the imported sub-asset node file at its import-cache path and
-        // register its fragment path, exactly as the model import pipeline would.
-        let subasset_id = AssetId::new();
-        let fragment_output =
-            target_cache_path(&import_cache_dir, &ImportTarget::default(), subasset_id);
-        std::fs::write(
-            &fragment_output,
+        // Publish the imported sub-asset node file and registry identity exactly
+        // as the model import pipeline would.
+        let source_id = AssetId::new();
+        let subasset_id = AssetId::subasset(source_id, "node.acacia");
+        let fragment_bytes =
             acacia_node::binary::write_binary(&imported_mesh_subasset(mesh_id, material_id))
-                .unwrap(),
-        )
-        .unwrap();
-        write_fragment_manifest(&import_cache_dir, subasset_id, &fragment_output);
+                .unwrap();
+        write_fragment_manifest(project.path(), source_id, subasset_id, &fragment_bytes);
         let fragment = "assets/hero.glb#node.acacia";
-        std::fs::write(
-            project.path().join("assets.registry"),
-            format!(
-                "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
-            ),
-        )
-        .unwrap();
+        let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+        *write.registry_mut() = AssetRegistry::from_toml(&format!(
+                "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
+            ))
+            .unwrap();
+        write.commit().unwrap();
 
         renderer.set_project_root(project.path().to_path_buf());
-        renderer.set_mesh_cache_dir(cache_dir);
+        renderer
+            .set_project_import_store(project.path().to_path_buf(), ImportTarget::default())
+            .unwrap();
 
         let bounds = (mesh.bounds.min, mesh.bounds.max);
         let framed = thumbnail_preview_world(fragment, Some(bounds));

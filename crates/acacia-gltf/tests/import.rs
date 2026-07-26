@@ -22,9 +22,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{ImportContext, ImportOutput, ImportResult, Importer};
+use acacia_asset::{
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult, Importer,
+};
 use acacia_core::AssetId;
 use acacia_gltf::GltfImporter;
+use acacia_import_test_support::test_execute_request;
 use acacia_node::NodeFile;
 use tempfile::TempDir;
 
@@ -40,15 +43,67 @@ struct Imported {
     _source: Option<TempDir>,
 }
 
-fn import_path(source: &Path) -> Result<Imported, acacia_asset::AssetRegistryError> {
-    let cache = tempfile::tempdir().unwrap();
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
+fn import_context(source: &Path, cache: &Path) -> ImportExecuteRequest {
+    import_context_with_settings(
+        source,
+        cache,
+        acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(
+            true,
+        ))
+        .defaults(),
+    )
+}
+
+fn import_context_with_settings(
+    source: &Path,
+    cache: &Path,
+    settings: acacia_asset::ImporterSettings,
+) -> ImportExecuteRequest {
+    let request = analyze_request(source, settings);
+    let analysis = GltfImporter.analyze(&request).unwrap();
+    test_execute_request(&GltfImporter, &request, &analysis, cache)
+}
+
+fn analyze_request(
+    source: &Path,
+    settings: acacia_asset::ImporterSettings,
+) -> ImportAnalyzeRequest {
+    let source = source.canonicalize().unwrap();
+    let asset_root = source.parent().unwrap().to_owned();
+    let asset_id = AssetId::new();
+    let file_name = source.file_name().unwrap().to_str().unwrap();
+    let source_key = acacia_asset::AssetKey::project(format!("assets/{file_name}")).unwrap();
+    ImportAnalyzeRequest::new(
+        asset_id,
+        source_key.clone(),
         source.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
-    let result = GltfImporter.import(&mut ctx)?;
+        asset_root.to_string_lossy().into_owned(),
+        settings,
+        acacia_asset::ImportTarget::default(),
+        [(source_key, asset_id)].into_iter().collect(),
+    )
+    .unwrap()
+}
+
+fn import_path(source: &Path) -> Result<Imported, acacia_asset::AssetRegistryError> {
+    import_path_with_settings(
+        source,
+        acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(
+            true,
+        ))
+        .defaults(),
+    )
+}
+
+fn import_path_with_settings(
+    source: &Path,
+    settings: acacia_asset::ImporterSettings,
+) -> Result<Imported, acacia_asset::AssetRegistryError> {
+    let cache = tempfile::tempdir().unwrap();
+    let request = analyze_request(source, settings);
+    let analysis = GltfImporter.analyze(&request)?;
+    let ctx = test_execute_request(&GltfImporter, &request, &analysis, cache.path());
+    let result = GltfImporter.execute(&ctx)?;
     Ok(Imported {
         result,
         _cache: cache,
@@ -62,14 +117,9 @@ fn import_bytes(name: &str, bytes: &[u8]) -> Imported {
     let path = source.path().join(name);
     fs::write(&path, bytes).unwrap();
     let cache = tempfile::tempdir().unwrap();
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        path.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
+    let ctx = import_context(&path, cache.path());
     let result = GltfImporter
-        .import(&mut ctx)
+        .execute(&ctx)
         .expect("synthesized import should succeed");
     Imported {
         result,
@@ -104,13 +154,13 @@ fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
 }
 
 #[cfg(feature = "animation")]
-fn contains_float(value: &acacia_binary::Value, expected: f64) -> bool {
+fn contains_float(value: &acacia_asset::ImporterSettingValue, expected: f64) -> bool {
     match value {
-        acacia_binary::Value::Float(value) => (*value - expected).abs() < 1e-6,
-        acacia_binary::Value::Array(values) => {
+        acacia_asset::ImporterSettingValue::Float(value) => (*value - expected).abs() < 1e-6,
+        acacia_asset::ImporterSettingValue::Array(values) => {
             values.iter().any(|value| contains_float(value, expected))
         }
-        acacia_binary::Value::Table(table) => {
+        acacia_asset::ImporterSettingValue::Table(table) => {
             table.values().any(|value| contains_float(value, expected))
         }
         _ => false,

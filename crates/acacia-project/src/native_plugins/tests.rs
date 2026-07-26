@@ -72,12 +72,21 @@ fn builds_declared_importer_for_the_rust_host() {
 
     assert_eq!(artifacts.len(), 1);
     assert_eq!(artifacts[0].key, "sample");
+    assert_eq!(artifacts[0].package_name, "sample-importer");
     assert_eq!(
         artifacts[0].path.file_name().unwrap(),
         std::ffi::OsStr::new(&acacia_dylib::dylib_filename("sample_importer"))
     );
     assert!(artifacts[0].path.is_file());
     assert!(artifacts[0].path.is_absolute());
+    assert_eq!(
+        artifacts[0].library_sha256,
+        acacia_asset::hash_file(&artifacts[0].path).unwrap()
+    );
+    assert_eq!(
+        artifacts[0].path.parent().unwrap().file_name().unwrap(),
+        std::ffi::OsStr::new(artifacts[0].library_sha256.as_str())
+    );
 }
 
 #[test]
@@ -112,6 +121,29 @@ fn host_importer_build_requires_a_current_cdylib_output() {
     assert!(matches!(
         error,
         NativePluginError::MissingImporterCdylib { .. }
+    ));
+}
+
+#[test]
+fn host_importer_build_rejects_a_tampered_snapshot() {
+    let project = tempfile::tempdir().unwrap();
+    write_importer_plugin(project.path(), "sample", "sample-importer");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
+    let artifact =
+        prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client)
+            .unwrap()
+            .remove(0);
+    std::fs::write(&artifact.path, b"tampered native importer").unwrap();
+
+    let error = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client)
+        .unwrap_err();
+
+    assert!(matches!(
+        error,
+        NativePluginError::SnapshotDigestMismatch {
+            expected,
+            ..
+        } if expected == artifact.library_sha256
     ));
 }
 
@@ -164,6 +196,7 @@ fn client_and_server_builds_keep_distinct_immutable_snapshots() {
         .remove(0);
 
     assert_ne!(client.path, server.path);
+    assert_ne!(client.library_sha256, server.library_sha256);
     assert_eq!(std::fs::read(&client.path).unwrap(), client_bytes);
     assert_ne!(std::fs::read(&server.path).unwrap(), client_bytes);
     assert!(client.path.is_file());

@@ -1,0 +1,243 @@
+#[cfg(feature = "acacia-graph")]
+use acacia_graph::GraphCompilerRegistry;
+#[cfg(all(feature = "acacia-graph", feature = "acacia-render"))]
+use std::sync::Arc;
+
+use super::BuiltinImporterRegistry;
+
+const PACKAGE_ANIMATION: &str = "acacia-animation";
+#[cfg(feature = "acacia-audio")]
+const PACKAGE_AUDIO: &str = "acacia-audio";
+#[cfg(feature = "acacia-render")]
+const PACKAGE_RENDER: &str = "acacia-render";
+#[cfg(feature = "acacia-graph")]
+const PACKAGE_GRAPH: &str = "acacia-graph";
+const PACKAGE_RENDER2D: &str = "acacia-render2d";
+#[cfg(feature = "acacia-tilemap")]
+const PACKAGE_TILEMAP: &str = "acacia-tilemap";
+#[cfg(feature = "acacia-render3d")]
+const PACKAGE_RENDER3D: &str = "acacia-render3d";
+#[cfg(feature = "acacia-import-gltf")]
+const PACKAGE_IMPORT_GLTF: &str = "acacia-import-gltf";
+#[cfg(feature = "acacia-import-fbx")]
+const PACKAGE_IMPORT_FBX: &str = "acacia-import-fbx";
+#[cfg(feature = "acacia-import-obj")]
+const PACKAGE_IMPORT_OBJ: &str = "acacia-import-obj";
+#[cfg(feature = "acacia-import-aseprite")]
+const PACKAGE_IMPORT_ASEPRITE: &str = "acacia-import-aseprite";
+#[cfg(feature = "acacia-terrain")]
+const PACKAGE_TERRAIN: &str = "acacia-terrain";
+#[cfg(feature = "acacia-ui")]
+const PACKAGE_UI: &str = "acacia-ui";
+#[cfg(feature = "acacia-video")]
+const PACKAGE_VIDEO: &str = "acacia-video";
+
+pub(super) fn register_enabled_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    #[cfg(feature = "acacia-render")]
+    register_render_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-render3d")]
+    register_render3d_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-gltf")]
+    register_gltf_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-fbx")]
+    register_fbx_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-obj")]
+    register_obj_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-aseprite")]
+    register_aseprite_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-audio")]
+    register_audio_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-video")]
+    register_video_importers(registry, &package_enabled);
+    register_acaciadata_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-render2d")]
+    register_render2d_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-tilemap")]
+    register_tilemap_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-terrain")]
+    register_terrain_importers(registry, &package_enabled);
+    #[cfg(feature = "acacia-ui")]
+    register_ui_importers(registry, &package_enabled);
+
+    #[cfg(not(any(
+        feature = "acacia-render",
+        feature = "acacia-render2d",
+        feature = "acacia-tilemap",
+        feature = "acacia-render3d",
+        feature = "acacia-import-gltf",
+        feature = "acacia-import-fbx",
+        feature = "acacia-import-obj",
+        feature = "acacia-import-aseprite",
+        feature = "acacia-audio",
+        feature = "acacia-video",
+        feature = "acacia-terrain",
+        feature = "acacia-ui",
+        feature = "acacia-animation"
+    )))]
+    {
+        let _ = registry;
+        let _ = &package_enabled;
+    }
+}
+
+#[cfg(feature = "acacia-render")]
+fn register_render_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if !package_enabled(PACKAGE_RENDER) {
+        return;
+    }
+    registry.register_builtin(crate::image_importer::ImageImporter::default());
+    registry.register_builtin(crate::shader_importer::ShaderImporter);
+}
+
+#[cfg(feature = "acacia-render3d")]
+fn register_render3d_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if !package_enabled(PACKAGE_RENDER3D) {
+        return;
+    }
+    registry.register_builtin(crate::mesh_importer::MeshImporter);
+}
+
+#[cfg(feature = "acacia-import-gltf")]
+fn register_gltf_importer(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_IMPORT_GLTF) {
+        registry.register_builtin(crate::gltf_importer::GltfImporter::new(package_enabled(
+            PACKAGE_ANIMATION,
+        )));
+    }
+}
+
+#[cfg(feature = "acacia-import-fbx")]
+fn register_fbx_importer(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_IMPORT_FBX) {
+        registry.register_builtin(crate::fbx_importer::FbxImporter::new(package_enabled(
+            PACKAGE_ANIMATION,
+        )));
+    }
+}
+
+#[cfg(feature = "acacia-import-obj")]
+fn register_obj_importer(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_IMPORT_OBJ) {
+        registry.register_builtin(crate::obj_importer::ObjImporter);
+    }
+}
+
+#[cfg(feature = "acacia-import-aseprite")]
+fn register_aseprite_importer(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_IMPORT_ASEPRITE) {
+        registry.register_builtin(acacia_aseprite::AsepriteImporter);
+    }
+}
+
+#[cfg(feature = "acacia-audio")]
+fn register_audio_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_AUDIO) {
+        registry.register_builtin(crate::audio_importer::AudioImporter);
+    }
+}
+
+#[cfg(feature = "acacia-video")]
+fn register_video_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_VIDEO) {
+        registry.register_builtin(crate::video_importer::VideoImporter);
+    }
+}
+
+fn register_acaciadata_importer(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    // `.acaciadata` is the common authored-data envelope. Graph source uses it
+    // even in projects that enable neither animation nor render2d, so its
+    // importer is an unconditional authoring/build boundary.
+    let importer = crate::acaciadata_importer::AcaciaDataImporter::for_packages(
+        package_enabled(PACKAGE_RENDER2D),
+        package_enabled(PACKAGE_ANIMATION),
+    );
+
+    #[cfg(feature = "acacia-graph")]
+    let importer = {
+        let mut graph_compilers = GraphCompilerRegistry::new();
+        #[cfg(feature = "acacia-render")]
+        if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
+            graph_compilers
+                .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
+                .expect("the built-in Shader Graph compiler domain is unique and valid");
+        }
+        importer.with_graph_compilers(graph_compilers)
+    };
+
+    registry.register_builtin(importer);
+}
+
+#[cfg(feature = "acacia-render2d")]
+fn register_render2d_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if !package_enabled(PACKAGE_RENDER2D) {
+        return;
+    }
+    registry.register_builtin(crate::sprite_atlas_importer::SpriteAtlasImporter);
+    registry.register_builtin(crate::sprite_sheet_importer::SpriteSheetImporter);
+}
+
+#[cfg(feature = "acacia-tilemap")]
+fn register_tilemap_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if !package_enabled(PACKAGE_TILEMAP) {
+        return;
+    }
+    registry.register_builtin(crate::tileset_importer::TilesetImporter);
+    registry.register_builtin(crate::tiled_map_importer::TiledMapImporter);
+    registry.register_builtin(crate::tile_data_importer::TileDataImporter);
+}
+
+#[cfg(feature = "acacia-terrain")]
+fn register_terrain_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_TERRAIN) {
+        registry.register_builtin(crate::terrain_data_importer::TerrainTileImporter);
+    }
+}
+
+#[cfg(feature = "acacia-ui")]
+fn register_ui_importers(
+    registry: &mut impl BuiltinImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if package_enabled(PACKAGE_UI) {
+        registry.register_builtin(crate::ui_document_importer::UIDocumentImporter);
+    }
+}

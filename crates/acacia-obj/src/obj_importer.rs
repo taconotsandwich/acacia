@@ -3,8 +3,8 @@
 //! ufbx parses Wavefront `.obj` geometry natively, but an in-memory load does
 //! not read the companion `.mtl` material library or the external image files
 //! its maps (`map_Kd`, ...) name. This importer resolves those the way the glTF
-//! frontend resolves external URIs: it reads the `.mtl` (named by the `.obj`'s
-//! `mtllib` statement, plus a same-stem fallback) and feeds it to ufbx via
+//! frontend resolves external URIs: it reads the `.mtl` files named by the
+//! `.obj`'s `mtllib` statements and feeds them to ufbx via
 //! `obj_mtl_data`, then resolves and reads each referenced texture image and
 //! hands the bytes to the shared `acacia-ufbx` frontend so they embed exactly
 //! like a glTF external image. Every resolved file is registered as an import input so
@@ -12,57 +12,58 @@
 //! crate; the scene -> [`ModelDocument`](acacia_model_import::ModelDocument)
 //! mapping is the same code path the FBX importer uses.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
-use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
-
-use acacia_ufbx::{
-    build_document, resolve_relative, ExternalTexture, ExternalTextures, ResolvedSettings,
+use acacia_model_import::{
+    canonical_model_source_input, canonical_model_texture_reference, decode_model_import_settings,
+    emit_model, ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder,
+    ResolvedModelImportSettings, TextureEncoder,
 };
 
-use crate::settings::obj_import_settings_path;
+use acacia_ufbx::{build_document, resolve_relative, ExternalTexture, ExternalTextures};
 
-/// V1 importer logic fingerprint for OBJ.
+/// V1 importer algorithm identity for OBJ.
 pub const OBJ_IMPORTER_V1: &str = "v1";
+
+#[must_use]
+pub const fn model_import_capabilities() -> ModelImportCapabilities {
+    ModelImportCapabilities::obj(cfg!(feature = "mesh"))
+}
 
 /// Imports Wavefront `.obj` models (with their `.mtl` material library) into the
 /// Acacia asset set.
 pub struct ObjImporter;
 
 impl ObjImporter {
-    /// Import the OBJ at `ctx.source_path`, encoding textures through
+    /// Import the OBJ at `ctx.source_path()`, encoding textures through
     /// `texture_encoder`. The [`Importer`] impl defaults to
     /// [`PassthroughEncoder`] (bytes written verbatim); the asset pipeline
     /// injects an ATEX encoder so a model's textures are compressed like
     /// standalone image files.
     pub fn import_with_encoder(
         &self,
-        ctx: &mut ImportContext,
+        ctx: &ImportExecuteRequest,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = PathBuf::from(&ctx.source_path);
-        let raw = load_sidecar(&source)?;
-        let resolved = ResolvedSettings::resolve(&raw, ctx, "OBJ")?;
-
-        // Register every file the import reads through the same discovery
-        // `analyze` uses, so the pre-flight and post-import fingerprints
-        // agree and editing any of them (or creating a currently-missing one)
-        // triggers a reimport.
-        for input in model_input_files(&source) {
-            ctx.add_fingerprint_input(input);
-        }
+        let asset_root = Path::new(ctx.asset_root());
+        let source =
+            canonical_model_source_input(Path::new(ctx.source_path()), asset_root, "OBJ source")?;
+        let raw = decode_model_import_settings(ctx.settings(), model_import_capabilities())?;
+        let resolved = ResolvedModelImportSettings::resolve(&raw, ctx)?;
 
         let bytes = fs::read(&source)?;
-        let mtl_data = read_material_library(&mtl_candidate_paths(&source, &bytes));
+        let mtl_paths = material_library_paths(&source, &bytes, asset_root)?;
+        let mtl_data = read_material_library(&mtl_paths, asset_root)?;
         let scene = load_scene(&bytes, resolved.scale, &source, mtl_data)?;
 
-        let external = resolve_external_textures(&scene, source.parent());
-        let document = build_document(&scene, &resolved, "obj-import", &external);
+        let external = load_external_textures(&scene, source.parent(), asset_root)?.textures;
+        let document = build_document(&scene, &resolved, "obj-import", &external)?;
 
         emit_model(ctx, &document, &raw, texture_encoder)
     }
@@ -80,76 +81,71 @@ impl Importer for ObjImporter {
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
+        acacia_model_import::model_import_settings_schema(model_import_capabilities())
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+    fn validate_settings(
+        &self,
+        request: &ImportValidateSettingsRequest,
+    ) -> Result<(), AssetRegistryError> {
+        decode_model_import_settings(&request.settings, model_import_capabilities())?;
+        Ok(())
+    }
+
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let sidecar = obj_import_settings_path(source);
-        Ok(ImportAnalysis {
-            fingerprint_inputs: model_input_files(source),
-            claimed_sources: vec![sidecar],
-        })
+        let settings =
+            decode_model_import_settings(request.settings(), model_import_capabilities())?;
+        let source = Path::new(request.source_path());
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_source_inputs(model_input_files(source, Path::new(request.asset_root()))?)?
+            .with_resolved_asset_references(request, settings.asset_references())?)
     }
 }
 
 /// Every external file an OBJ import depends on, resolved to filesystem paths:
-/// the `.objimport` sidecar (when present), the `.mtl` libraries the `.obj`
-/// names, and the texture images those `.mtl` maps reference. Shared by
-/// [`ObjImporter::import_with_encoder`] and [`ObjImporter::analyze`] so
-/// the two never disagree about what the import reads.
+/// the `.mtl` libraries the `.obj` names and the texture images those `.mtl`
+/// maps reference. Shared by [`ObjImporter::import_with_encoder`] and
+/// [`ObjImporter::analyze`] so the two never disagree about what the import
+/// reads.
 ///
 /// Texture discovery needs a full ufbx parse fed the `.mtl` data (ufbx reads
 /// neither the material library nor its images during an in-memory load, and
 /// these bindings expose no geometry-skipping load flag). ufbx is fast, but note
 /// this runs on every discovery/stale pass, not just on reimport.
-pub fn model_input_files(source: &Path) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    let sidecar = obj_import_settings_path(source);
-    files.push(sidecar);
-    let Ok(bytes) = fs::read(source) else {
-        return dedup_sorted(files);
-    };
-    let mtl_paths = mtl_candidate_paths(source, &bytes);
-    files.extend(mtl_paths.iter().cloned());
-    let mtl_data = read_material_library(&mtl_paths);
-    if let Ok(scene) = load_scene(&bytes, 1.0, source, mtl_data) {
-        let base = source.parent();
-        for texture in &scene.textures {
-            if let Some(path) = resolve_texture_path(base, texture) {
-                files.push(path);
-            }
-        }
-    }
-    dedup_sorted(files)
+pub fn model_input_files(
+    source: &Path,
+    asset_root: &Path,
+) -> Result<Vec<PathBuf>, AssetRegistryError> {
+    Ok(model_dependencies(source, asset_root)?
+        .into_iter()
+        .map(|dependency| dependency.source_path().to_owned())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect())
 }
 
-fn dedup_sorted(mut files: Vec<PathBuf>) -> Vec<PathBuf> {
-    files.sort();
-    files.dedup();
-    files
-}
-
-fn load_sidecar(source: &Path) -> Result<ModelImportSettings, AssetRegistryError> {
-    let path = obj_import_settings_path(source);
-    if !path.exists() {
-        return Ok(ModelImportSettings::default());
-    }
-    let text = fs::read_to_string(&path)?;
-    toml::from_str::<ModelImportSettings>(&text).map_err(|err| {
-        AssetRegistryError::Import(format!(
-            "invalid OBJ import settings {}: {err}",
-            path.display()
-        ))
-    })
+pub fn model_dependencies(
+    source: &Path,
+    asset_root: &Path,
+) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
+    let source = canonical_model_source_input(source, asset_root, "OBJ source")?;
+    let bytes = fs::read(&source)?;
+    let mut dependencies = material_library_dependencies(&source, &bytes, asset_root)?;
+    let mtl_paths = dependencies
+        .iter()
+        .map(|dependency| dependency.source_path().to_owned())
+        .collect::<Vec<_>>();
+    let mtl_data = read_material_library(&mtl_paths, asset_root)?;
+    let scene = load_scene(&bytes, 1.0, &source, mtl_data)?;
+    dependencies.extend(load_external_textures(&scene, source.parent(), asset_root)?.dependencies);
+    Ok(dependencies)
 }
 
 /// Load an OBJ buffer with the engine's normalization options, feeding `mtl_data`
@@ -179,45 +175,69 @@ fn load_scene(
         .map_err(|err| AssetRegistryError::Import(format!("OBJ parse error: {err:?}")))
 }
 
-/// The resolved `.mtl` candidate paths an OBJ references: every file named by a
-/// `mtllib` statement plus a same-stem fallback (`model.obj` -> `model.mtl`),
-/// resolved against the source directory. Both existing and currently-missing
-/// candidates are returned so a later-created `.mtl` triggers a reimport. Shared
-/// by discovery and `import`, so the registered input set never drifts from what
-/// the material load actually consumes.
-fn mtl_candidate_paths(source: &Path, obj_bytes: &[u8]) -> Vec<PathBuf> {
-    let base = source.parent();
-    let mut candidates = referenced_mtl_files(obj_bytes);
-    if let Some(stem) = source.file_stem().and_then(|stem| stem.to_str()) {
-        let same_stem = format!("{stem}.mtl");
-        if !candidates
-            .iter()
-            .any(|c| c.eq_ignore_ascii_case(&same_stem))
-        {
-            candidates.push(same_stem);
-        }
-    }
-    candidates
-        .iter()
-        .filter_map(|candidate| resolve_relative(base, candidate))
-        .collect()
+fn material_library_paths(
+    source: &Path,
+    obj_bytes: &[u8],
+    asset_root: &Path,
+) -> Result<Vec<PathBuf>, AssetRegistryError> {
+    Ok(
+        material_library_dependencies(source, obj_bytes, asset_root)?
+            .into_iter()
+            .map(|dependency| dependency.source_path().to_owned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(),
+    )
 }
 
-/// Concatenate the readable `.mtl` candidate files into a single blob for
-/// ufbx's `obj_mtl_data`. Missing candidates are skipped; the shared frontend
-/// then falls back to a material `*_source` path string for any unresolved slot.
-fn read_material_library(mtl_paths: &[PathBuf]) -> Vec<u8> {
+fn material_library_dependencies(
+    source: &Path,
+    obj_bytes: &[u8],
+    asset_root: &Path,
+) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
+    let base = source.parent();
+    let mut dependencies = Vec::new();
+    for reference in referenced_mtl_files(obj_bytes) {
+        let canonical_reference = canonical_model_texture_reference(&reference);
+        let candidate = resolve_relative(base, &canonical_reference).ok_or_else(|| {
+            AssetRegistryError::Import(format!(
+                "OBJ material library has no source directory: {reference}"
+            ))
+        })?;
+        let kind = format!("OBJ material library '{reference}'");
+        let path = canonical_model_source_input(&candidate, asset_root, &kind)?;
+        if !dependencies
+            .iter()
+            .any(|dependency: &ModelSourceDependency| {
+                dependency.reference() == canonical_reference
+                    && dependency.source_path() == path.as_path()
+            })
+        {
+            dependencies.push(ModelSourceDependency::auxiliary(canonical_reference, path));
+        }
+    }
+    Ok(dependencies)
+}
+
+fn read_material_library(
+    mtl_paths: &[PathBuf],
+    asset_root: &Path,
+) -> Result<Vec<u8>, AssetRegistryError> {
     let mut data = Vec::new();
     for path in mtl_paths {
-        let Ok(bytes) = fs::read(path) else {
-            continue;
-        };
+        let canonical = canonical_model_source_input(path, asset_root, "OBJ material library")?;
+        let bytes = fs::read(&canonical).map_err(|error| {
+            AssetRegistryError::Import(format!(
+                "failed to read OBJ material library '{}': {error}",
+                canonical.display()
+            ))
+        })?;
         if !data.is_empty() {
             data.push(b'\n');
         }
         data.extend_from_slice(&bytes);
     }
-    data
+    Ok(data)
 }
 
 /// The material-library file names an OBJ declares via `mtllib` statements, in
@@ -239,24 +259,48 @@ fn referenced_mtl_files(obj_bytes: &[u8]) -> Vec<String> {
     files
 }
 
-/// Resolve every texture ufbx surfaced to bytes on disk. Files that cannot be
-/// read are skipped; the shared frontend then falls back to a material
-/// `*_source` path string for that slot. Input-file registration is handled up
-/// front via [`model_input_files`], so this no longer touches the context.
-fn resolve_external_textures(scene: &ufbx::Scene, base: Option<&Path>) -> ExternalTextures {
-    let mut external = ExternalTextures::new();
+struct LoadedExternalTextures {
+    textures: ExternalTextures,
+    dependencies: Vec<ModelSourceDependency>,
+}
+
+fn load_external_textures(
+    scene: &ufbx::Scene,
+    base: Option<&Path>,
+    asset_root: &Path,
+) -> Result<LoadedExternalTextures, AssetRegistryError> {
+    let mut textures = ExternalTextures::new();
+    let mut dependencies = Vec::new();
     for texture in &scene.textures {
-        let Some(path) = resolve_texture_path(base, texture) else {
+        if !texture.content.is_empty() {
             continue;
-        };
-        let Ok(bytes) = fs::read(&path) else {
-            continue;
-        };
+        }
+        let reference = texture_reference(texture);
+        let path = resolve_relative(base, &reference).ok_or_else(|| {
+            AssetRegistryError::Import(format!(
+                "OBJ texture {} has no usable external file reference",
+                texture.element.element_id
+            ))
+        })?;
+        let path = canonical_model_source_input(&path, asset_root, "OBJ texture")?;
+        let bytes = fs::read(&path).map_err(|error| {
+            AssetRegistryError::Import(format!(
+                "failed to read OBJ texture at '{}': {error}",
+                path.display()
+            ))
+        })?;
+        if bytes.is_empty() {
+            return Err(AssetRegistryError::Import(format!(
+                "OBJ texture at '{}' is empty",
+                path.display()
+            )));
+        }
         let suggested_name = path
             .file_name()
             .and_then(|name| name.to_str())
-            .map(str::to_string);
-        external.insert(
+            .map(str::to_owned);
+        dependencies.push(ModelSourceDependency::texture(reference, path.clone()));
+        textures.insert(
             texture.element.element_id,
             ExternalTexture {
                 bytes,
@@ -264,17 +308,42 @@ fn resolve_external_textures(scene: &ufbx::Scene, base: Option<&Path>) -> Extern
             },
         );
     }
-    external
+    Ok(LoadedExternalTextures {
+        textures,
+        dependencies,
+    })
 }
 
-fn resolve_texture_path(base: Option<&Path>, texture: &ufbx::Texture) -> Option<PathBuf> {
-    resolve_relative(base, texture.relative_filename.as_ref())
-        .or_else(|| resolve_relative(base, texture.filename.as_ref()))
+fn texture_reference(texture: &ufbx::Texture) -> String {
+    let relative = canonical_model_texture_reference(texture.relative_filename.as_ref());
+    if relative.is_empty() {
+        canonical_model_texture_reference(texture.filename.as_ref())
+    } else {
+        relative
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn analyze_request(source: &Path, asset_root: &Path) -> ImportAnalyzeRequest {
+        let source = source.canonicalize().unwrap();
+        let asset_root = asset_root.canonicalize().unwrap();
+        let asset_id = acacia_core::AssetId::new();
+        let source_key = acacia_asset::AssetKey::project("assets/test.obj").unwrap();
+        ImportAnalyzeRequest::new(
+            asset_id,
+            source_key.clone(),
+            source.to_string_lossy(),
+            asset_root.to_string_lossy(),
+            acacia_model_import::model_import_settings_schema(model_import_capabilities())
+                .defaults(),
+            acacia_asset::ImportTarget::default(),
+            [(source_key, asset_id)].into_iter().collect(),
+        )
+        .unwrap()
+    }
 
     #[test]
     fn referenced_mtl_files_reads_mtllib_lines() {
@@ -305,23 +374,29 @@ mod tests {
         assert_eq!(resolve_relative(Some(base), "   "), None);
     }
 
-    /// A same-stem `.mtl` is always a candidate, even when the `.obj` names no
-    /// `mtllib`, so creating `model.mtl` later triggers a reimport.
     #[test]
-    fn mtl_candidate_paths_includes_mtllib_and_same_stem_fallback() {
-        let source = Path::new("/models/prop.obj");
-        let obj = b"mtllib shared.mtl\nv 0 0 0\n";
-        let paths = mtl_candidate_paths(source, obj);
-        assert!(paths.contains(&PathBuf::from("/models/shared.mtl")));
-        assert!(paths.contains(&PathBuf::from("/models/prop.mtl")));
+    fn material_library_paths_use_only_declared_mtllib_entries() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let asset_root = dir.path().canonicalize().unwrap();
+        let source = dir.path().join("prop.obj");
+        let shared = dir.path().join("shared.mtl");
+        fs::write(&shared, "newmtl Shared\n").expect("write mtl");
+
+        let paths =
+            material_library_paths(&source, b"mtllib shared.mtl\nv 0 0 0\n", &asset_root).unwrap();
+        assert_eq!(paths, vec![fs::canonicalize(&shared).unwrap()]);
+        assert!(material_library_paths(&source, b"v 0 0 0\n", &asset_root)
+            .unwrap()
+            .is_empty());
     }
 
     /// `model_input_files` walks the `mtllib` -> `.mtl` -> `map_*` chain and
     /// reports the `.mtl` and each texture image as filesystem paths. This is
-    /// exactly the set `import` registers, so the pre-flight fingerprint matches.
+    /// exactly the set `import` registers, so the action identity matches.
     #[test]
     fn model_input_files_reports_mtl_and_texture_chain() {
         let dir = tempfile::tempdir().expect("tempdir");
+        let asset_root = dir.path().canonicalize().unwrap();
         let obj = dir.path().join("cube.obj");
         fs::write(&obj, "mtllib cube.mtl\nusemtl Red\nv 0 0 0\n").expect("write obj");
         fs::write(
@@ -331,23 +406,21 @@ mod tests {
         .expect("write mtl");
         fs::write(dir.path().join("diffuse.png"), b"not-a-real-png").expect("write png");
 
-        let inputs = model_input_files(&obj);
+        let inputs = model_input_files(&obj, &asset_root).unwrap();
         assert!(
-            inputs.contains(&dir.path().join("cube.mtl")),
+            inputs.contains(&fs::canonicalize(dir.path().join("cube.mtl")).unwrap()),
             "mtl must be reported: {inputs:?}"
         );
         assert!(
-            inputs.contains(&dir.path().join("diffuse.png")),
+            inputs.contains(&fs::canonicalize(dir.path().join("diffuse.png")).unwrap()),
             "map_Kd texture must be reported: {inputs:?}"
         );
     }
 
-    /// A `map_Kd` naming a file that does not exist is still reported, so
-    /// creating that texture later re-triggers the import (the reference lives in
-    /// the `.mtl`, whose bytes do not change when the texture appears).
     #[test]
-    fn model_input_files_reports_missing_texture() {
+    fn model_input_files_rejects_missing_texture() {
         let dir = tempfile::tempdir().expect("tempdir");
+        let asset_root = dir.path().canonicalize().unwrap();
         let obj = dir.path().join("cube.obj");
         fs::write(&obj, "mtllib cube.mtl\nusemtl Red\nv 0 0 0\n").expect("write obj");
         fs::write(
@@ -356,15 +429,62 @@ mod tests {
         )
         .expect("write mtl");
 
-        let inputs = model_input_files(&obj);
-        assert!(
-            inputs.contains(&dir.path().join("absent.png")),
-            "missing texture must still be listed: {inputs:?}"
-        );
+        let error = model_input_files(&obj, &asset_root).unwrap_err();
+        assert!(error.to_string().contains("absent.png"));
     }
 
     #[test]
-    fn analysis_claims_sidecar_but_not_model_references() {
+    fn analysis_rejects_material_library_outside_asset_root_before_reading() {
+        let project = tempfile::tempdir().expect("tempdir");
+        let project = project.path().canonicalize().unwrap();
+        let asset_root = project.join("assets");
+        fs::create_dir(&asset_root).unwrap();
+        let obj = asset_root.join("cube.obj");
+        fs::write(&obj, "mtllib ../outside.mtl\nv 0 0 0\n").unwrap();
+        fs::write(project.join("outside.mtl"), "newmtl Outside\n").unwrap();
+
+        let error = model_input_files(&obj, &asset_root)
+            .expect_err("analysis must reject an out-of-root material library");
+        assert!(error.to_string().contains("outside model asset root"));
+    }
+
+    #[test]
+    fn analysis_rejects_texture_outside_asset_root_before_reading() {
+        let project = tempfile::tempdir().expect("tempdir");
+        let project = project.path().canonicalize().unwrap();
+        let asset_root = project.join("assets");
+        fs::create_dir(&asset_root).unwrap();
+        let obj = asset_root.join("cube.obj");
+        fs::write(&obj, "mtllib cube.mtl\nusemtl Red\nv 0 0 0\n").unwrap();
+        fs::write(
+            asset_root.join("cube.mtl"),
+            "newmtl Red\nKd 1 1 1\nmap_Kd ../outside.png\n",
+        )
+        .unwrap();
+        fs::write(project.join("outside.png"), b"outside").unwrap();
+
+        let error = model_input_files(&obj, &asset_root)
+            .expect_err("analysis must reject an out-of-root texture");
+        assert!(error.to_string().contains("outside model asset root"));
+    }
+
+    #[test]
+    fn analysis_rejects_nonregular_material_library_before_reading() {
+        let project = tempfile::tempdir().expect("tempdir");
+        let project = project.path().canonicalize().unwrap();
+        let asset_root = project.join("assets");
+        fs::create_dir(&asset_root).unwrap();
+        let obj = asset_root.join("cube.obj");
+        fs::write(&obj, "mtllib directory.mtl\nv 0 0 0\n").unwrap();
+        fs::create_dir(asset_root.join("directory.mtl")).unwrap();
+
+        let error = model_input_files(&obj, &asset_root)
+            .expect_err("analysis must reject a nonregular material library");
+        assert!(error.to_string().contains("must be a regular file"));
+    }
+
+    #[test]
+    fn analysis_declares_material_library_source() {
         let dir = tempfile::tempdir().expect("tempdir");
         let obj = dir.path().join("cube.obj");
         let mtl = dir.path().join("cube.mtl");
@@ -372,13 +492,10 @@ mod tests {
         fs::write(&mtl, "newmtl Material\n").expect("write mtl");
 
         let analysis = ObjImporter
-            .analyze(&obj, dir.path(), &acacia_asset::ImporterSettings::empty())
+            .analyze(&analyze_request(&obj, dir.path()))
             .expect("analyze OBJ");
-        assert_eq!(
-            analysis.claimed_sources,
-            vec![obj_import_settings_path(&obj)]
-        );
-        assert!(!analysis.claimed_sources.contains(&mtl));
-        assert!(analysis.fingerprint_inputs.contains(&mtl));
+        assert!(analysis
+            .source_inputs()
+            .contains(&fs::canonicalize(mtl).unwrap()));
     }
 }

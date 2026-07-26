@@ -94,8 +94,8 @@ fn register_refresh_and_delete_project_asset_update_registry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let registered = state
         .snapshot()
         .assets
@@ -104,15 +104,15 @@ fn register_refresh_and_delete_project_asset_update_registry() {
         .unwrap();
 
     let mut reopened = EditorState::default();
-    open_project_into_state(&mut reopened, &project_dir).unwrap();
+    let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir).unwrap();
     assert!(reopened
         .snapshot()
         .assets
         .iter()
         .any(|asset| asset.path == "assets/custom/player.node_asset"));
 
-    delete_project_asset(&mut reopened, &registered.id).unwrap();
-    refresh_project_assets(&mut reopened).unwrap();
+    delete_project_asset(&reopened_service, &mut reopened, &registered.id).unwrap();
+    refresh_project_assets(&reopened_service, &mut reopened).unwrap();
 
     assert!(!reopened
         .snapshot()
@@ -127,7 +127,7 @@ fn refresh_project_assets_registers_node_sources_with_canonical_type() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
     std::fs::write(
         project_dir.join("assets/node-assets/card.acacia"),
@@ -135,13 +135,13 @@ fn refresh_project_assets_registers_node_sources_with_canonical_type() {
     )
     .unwrap();
 
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
 
-    let registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
+    let registry = read_test_registry(&project_dir);
     let entry = registry
         .lookup_by_path("assets/node-assets/card.acacia")
         .expect("Node asset is registered");
-    assert_eq!(entry.type_name.as_deref(), Some("Node"));
+    assert_eq!(entry.type_name(), "Node");
     let asset = state
         .snapshot()
         .assets
@@ -157,7 +157,9 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string())).unwrap();
+    let (_, service) =
+        create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string()))
+            .unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/obj")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/bin")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/.cache")).unwrap();
@@ -182,7 +184,7 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
     )
     .unwrap();
 
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
 
     let asset_paths = state
         .snapshot()
@@ -202,8 +204,8 @@ fn register_project_asset_rejects_outside_paths() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let result = register_project_asset(&mut state, "../outside.asset");
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let result = register_project_asset(&service, &mut state, "../outside.asset");
 
     assert!(matches!(
         result,
@@ -217,14 +219,14 @@ fn register_project_asset_rejects_registry_unreadable_paths() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     assert!(matches!(
-        register_project_asset(&mut state, "assets/.."),
+        register_project_asset(&service, &mut state, "assets/.."),
         Err(EditorProjectError::InvalidAssetPath(_))
     ));
     assert!(matches!(
-        register_project_asset(&mut state, "bad\u{7}path.asset"),
+        register_project_asset(&service, &mut state, "bad\u{7}path.asset"),
         Err(EditorProjectError::InvalidAssetPath(_))
     ));
 
@@ -238,9 +240,9 @@ fn register_project_asset_normalizes_dot_prefixes_without_escape() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    register_project_asset(&mut state, ".//assets/foo.png").unwrap();
-    register_project_asset(&mut state, ".///assets/bar.png").unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    register_project_asset(&service, &mut state, ".//assets/foo.png").unwrap();
+    register_project_asset(&service, &mut state, ".///assets/bar.png").unwrap();
     let snapshot = state.snapshot();
 
     assert!(snapshot
@@ -263,14 +265,14 @@ fn register_project_asset_rejects_absolute_like_prefixes() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     assert!(matches!(
-        register_project_asset(&mut state, "/tmp/foo.png"),
+        register_project_asset(&service, &mut state, "/tmp/foo.png"),
         Err(EditorProjectError::InvalidAssetPath(_))
     ));
     assert!(matches!(
-        register_project_asset(&mut state, "C:/foo.png"),
+        register_project_asset(&service, &mut state, "C:/foo.png"),
         Err(EditorProjectError::InvalidAssetPath(_))
     ));
 }
@@ -281,8 +283,8 @@ fn delete_selected_project_asset_clears_stale_selection_status() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -293,7 +295,7 @@ fn delete_selected_project_asset_clears_stale_selection_status() {
         .clone();
 
     state.select_asset(&asset_id);
-    delete_project_asset(&mut state, &asset_id).unwrap();
+    delete_project_asset(&service, &mut state, &asset_id).unwrap();
     let snapshot = state.snapshot();
 
     assert!(snapshot.selected_asset_id.is_empty());
@@ -306,9 +308,9 @@ fn get_project_asset_by_path_uses_normalized_registry_path() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
-    register_project_asset(&mut state, ".//assets/custom/player.node_asset").unwrap();
-    let asset = get_project_asset_by_path(&state, "assets/custom/player.node_asset")
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    register_project_asset(&service, &mut state, ".//assets/custom/player.node_asset").unwrap();
+    let asset = get_project_asset_by_path(&service, &state, "assets/custom/player.node_asset")
         .unwrap()
         .unwrap();
 
@@ -322,13 +324,13 @@ fn project_assets_report_import_lifecycle_state() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     let asset_path = project_dir.join("assets/custom/player.txt");
     std::fs::write(&asset_path, "node_asset-v1").unwrap();
-    register_project_asset(&mut state, "assets/custom/player.txt").unwrap();
+    register_project_asset(&service, &mut state, "assets/custom/player.txt").unwrap();
 
-    let registered = get_project_asset_by_path(&state, "assets/custom/player.txt")
+    let registered = get_project_asset_by_path(&service, &state, "assets/custom/player.txt")
         .unwrap()
         .unwrap();
     assert_eq!(registered.lifecycle_state, AssetLifecycleState::Registered);
@@ -336,60 +338,46 @@ fn project_assets_report_import_lifecycle_state() {
         field.group == "Import" && field.name == "State" && field.value == "Registered"
     }));
 
-    let mut manifest = ImportManifest::new();
     let asset_id = registered.id.parse().unwrap();
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
-    let output_path = project_dir
-        .join(".acacia-cache/imports")
-        .join(&target_key)
-        .join(format!("{asset_id}.asset"));
-    std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
-    std::fs::write(&output_path, "node_asset-v1").unwrap();
-    manifest
-        .upsert(ImportRecord {
-            source_path: "assets/custom/player.txt".to_string(),
-            profile_name: target_key,
-            importer_id: "copy".to_string(),
-            algorithm_version: "v1".to_string(),
-            input_fingerprint: input_fingerprint_for_source(&project_dir, &asset_path),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
+    let target = acacia_asset::ImportTarget::default();
+    let action = import_action_for_source(&service, &asset_path, asset_id);
+    let store = publish_test_import_record(
+        &project_dir,
+        &target,
+        ImportRecord {
+            action,
             outputs: vec![ManifestOutput {
                 asset_id,
                 subasset: None,
                 type_name: "TextAsset".to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(&output_path).unwrap(),
+                object_sha256: acacia_asset::hash_bytes(b"unprepared-test-output"),
                 dependencies: Vec::new(),
             }],
-        })
-        .unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/imports/import.manifest"),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
+        },
+        &[("player.asset", b"node_asset-v1")],
+    );
+    let object_path = store
+        .output_path(&target, asset_id)
+        .unwrap()
+        .expect("published output");
 
-    refresh_project_assets(&mut state).unwrap();
-    let imported = get_project_asset_by_path(&state, "assets/custom/player.txt")
+    refresh_project_assets(&service, &mut state).unwrap();
+    let imported = get_project_asset_by_path(&service, &state, "assets/custom/player.txt")
         .unwrap()
         .unwrap();
     assert_eq!(imported.lifecycle_state, AssetLifecycleState::Imported);
 
-    std::fs::write(&output_path, "tampered-cache").unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    std::fs::write(&object_path, "tampered-cache").unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let tampered = state
         .snapshot()
         .assets
         .into_iter()
         .find(|asset| asset.path == "assets/custom/player.txt")
         .unwrap();
-    assert_eq!(
-        tampered.lifecycle_state,
-        AssetLifecycleState::ImportStale
-    );
-    std::fs::write(&output_path, "node_asset-v1").unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    assert_eq!(tampered.lifecycle_state, AssetLifecycleState::ImportStale);
+    std::fs::write(&object_path, "node_asset-v1").unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let repaired = state
         .snapshot()
         .assets
@@ -400,13 +388,14 @@ fn project_assets_report_import_lifecycle_state() {
 
     std::fs::write(&asset_path, "node_asset-changed").unwrap();
     let mut reopened = EditorState::default();
-    open_project_into_state(&mut reopened, &project_dir).unwrap();
-    let fast_loaded = get_project_asset_by_path(&reopened, "assets/custom/player.txt")
-        .unwrap()
-        .unwrap();
+    let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir).unwrap();
+    let fast_loaded =
+        get_project_asset_by_path(&reopened_service, &reopened, "assets/custom/player.txt")
+            .unwrap()
+            .unwrap();
     assert_eq!(fast_loaded.lifecycle_state, AssetLifecycleState::Imported);
 
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let stale = state
         .snapshot()
         .assets
@@ -417,8 +406,8 @@ fn project_assets_report_import_lifecycle_state() {
     assert_eq!(stale.lifecycle_state, AssetLifecycleState::ImportStale);
 
     std::fs::remove_file(asset_path).unwrap();
-    refresh_project_assets(&mut state).unwrap();
-    let missing = get_project_asset_by_path(&state, "assets/custom/player.txt")
+    refresh_project_assets(&service, &mut state).unwrap();
+    let missing = get_project_asset_by_path(&service, &state, "assets/custom/player.txt")
         .unwrap()
         .unwrap();
     assert_eq!(missing.lifecycle_state, AssetLifecycleState::SourceMissing);

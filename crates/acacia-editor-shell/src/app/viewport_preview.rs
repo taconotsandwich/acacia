@@ -27,7 +27,7 @@ pub(super) enum ViewportPreviewKey {
     StaticImage {
         asset_id: String,
         source_path: String,
-        import_fingerprint: String,
+        import_action_sha256: String,
     },
     NodeAsset {
         asset_id: String,
@@ -206,7 +206,7 @@ pub(super) fn static_image_preview_key(asset: &AssetEntry) -> ViewportPreviewKey
     ViewportPreviewKey::StaticImage {
         asset_id: asset.id.clone(),
         source_path: asset.path.clone(),
-        import_fingerprint: asset.import_fingerprint.clone(),
+        import_action_sha256: asset.import_action_sha256.clone(),
     }
 }
 

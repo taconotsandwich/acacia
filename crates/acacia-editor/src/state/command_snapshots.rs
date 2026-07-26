@@ -27,6 +27,7 @@ impl EditorState {
 
     pub(super) fn apply_asset_state(&mut self, asset_state: &AssetState) {
         self.assets = asset_state.assets.clone();
+        self.prune_asset_import_diagnostics();
         // Undoable asset changes (move/delete) and undo/redo replay all funnel
         // through here, so keep the browser folder valid on every path, matching
         // the non-undoable `set_assets` load path.

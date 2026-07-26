@@ -184,6 +184,7 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     assert!(!plan
         .cargo_features
         .contains(&"editor-package-acacia-render".to_string()));
+    assert_eq!(plan.import_features, vec!["acacia-core"]);
 
     let manifest_text = std::fs::read_to_string(&plan.manifest_path).unwrap();
     let manifest =
@@ -260,9 +261,11 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     let launcher_bin = bin_dir.join("acacia-launcher");
     let editor_bin = bin_dir.join("acacia-editor-shell");
     let cli_bin = bin_dir.join("acacia");
+    let import_worker_bin = bin_dir.join("acacia-import-worker");
     std::fs::write(&launcher_bin, b"LAUNCHER-MACHO").unwrap();
     std::fs::write(&editor_bin, b"EDITOR-SHELL").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
+    std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
     std::fs::create_dir_all(root.join("samples")).unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
@@ -283,6 +286,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             cli_bin: &cli_bin,
+            import_worker_bin: &import_worker_bin,
             dotnet_config: "Debug",
             manifest_path: &manifest_path,
             artifacts: &[],
@@ -336,6 +340,10 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
         std::fs::read_link(macos_dir.join("acacia-cli")).unwrap(),
         cli_bin
     );
+    assert_eq!(
+        std::fs::read_link(macos_dir.join("acacia-import-worker")).unwrap(),
+        import_worker_bin
+    );
 
     // The manifest and samples land under Contents/Resources, where the
     // launcher and editor resolve them relative to current_exe.
@@ -363,9 +371,11 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
     let launcher_bin = bin_dir.join("acacia-launcher");
     let editor_bin = bin_dir.join("acacia-editor-shell");
     let cli_bin = bin_dir.join("acacia");
+    let import_worker_bin = bin_dir.join("acacia-import-worker");
     std::fs::write(&launcher_bin, b"LAUNCHER").unwrap();
     std::fs::write(&editor_bin, b"EDITOR-SHELL").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
+    std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
     std::fs::create_dir_all(root.join("samples")).unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
@@ -381,6 +391,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             cli_bin: &cli_bin,
+            import_worker_bin: &import_worker_bin,
             dotnet_config: "Debug",
             manifest_path: &manifest_path,
             artifacts: &[],
@@ -400,6 +411,10 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
     assert_eq!(
         std::fs::read_link(staged_bin.join("acacia-editor-shell")).unwrap(),
         editor_bin
+    );
+    assert_eq!(
+        std::fs::read_link(staged_bin.join("acacia-import-worker")).unwrap(),
+        import_worker_bin
     );
 
     // The removed dispatcher binary must not be staged.
@@ -456,9 +471,11 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
     let launcher_bin = bin_dir.join("acacia-launcher");
     let editor_bin = bin_dir.join("acacia-editor-shell");
     let cli_bin = bin_dir.join("acacia");
+    let import_worker_bin = bin_dir.join("acacia-import-worker");
     std::fs::write(&launcher_bin, b"LAUNCHER").unwrap();
     std::fs::write(&editor_bin, b"EDITOR-SHELL").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
+    std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
     std::fs::create_dir_all(root.join("samples")).unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
@@ -471,6 +488,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             cli_bin: &cli_bin,
+            import_worker_bin: &import_worker_bin,
             dotnet_config: "Debug",
             manifest_path: &manifest_path,
             artifacts: &[],
@@ -502,9 +520,11 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
     let launcher_bin = bin_dir.join("acacia-launcher");
     let editor_bin = bin_dir.join("acacia-editor-shell");
     let cli_bin = bin_dir.join("acacia");
+    let import_worker_bin = bin_dir.join("acacia-import-worker");
     std::fs::write(&launcher_bin, b"LAUNCHER").unwrap();
     std::fs::write(&editor_bin, b"EDITOR-SHELL").unwrap();
     std::fs::write(&cli_bin, b"CLI").unwrap();
+    std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
     std::fs::create_dir_all(root.join("samples")).unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
@@ -517,6 +537,7 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
             launcher_bin: &launcher_bin,
             editor_bin: &editor_bin,
             cli_bin: &cli_bin,
+            import_worker_bin: &import_worker_bin,
             dotnet_config: "Debug",
             manifest_path: &manifest_path,
             artifacts: &[],
@@ -549,7 +570,9 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     let bin_dir = root.join("target/release");
     std::fs::create_dir_all(&bin_dir).unwrap();
     let cli_bin = bin_dir.join("acacia");
+    let import_worker_bin = bin_dir.join("acacia-import-worker");
     std::fs::write(&cli_bin, b"CLI").unwrap();
+    std::fs::write(&import_worker_bin, b"IMPORT-WORKER").unwrap();
     std::fs::create_dir_all(root.join("samples")).unwrap();
     let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
     let stale_bin = bundle_dir.join("bin");
@@ -570,7 +593,15 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     )
     .unwrap();
 
-    stage_cli_bundle(root, &bundle_dir, &cli_bin, "Debug", &[BundleArtifact::Cli]).unwrap();
+    stage_cli_bundle(
+        root,
+        &bundle_dir,
+        &cli_bin,
+        &import_worker_bin,
+        "Debug",
+        &[BundleArtifact::Cli],
+    )
+    .unwrap();
 
     let staged_bin = bundle_dir.join("bin");
     let cli_entry = staged_bin.join("acacia");
@@ -583,6 +614,10 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
     );
     assert_eq!(std::fs::read_link(&cli_entry).unwrap(), cli_bin);
     assert_eq!(std::fs::read(&cli_entry).unwrap(), b"CLI");
+    assert_eq!(
+        std::fs::read_link(staged_bin.join("acacia-import-worker")).unwrap(),
+        import_worker_bin
+    );
 
     for absent in ["acacia-launcher", "acacia-editor-shell", "acacia-editor"] {
         assert!(

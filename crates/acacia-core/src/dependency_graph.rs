@@ -146,6 +146,18 @@ mod tests {
     }
 
     #[test]
+    fn graph_reports_out_of_bounds_edges() {
+        assert_eq!(
+            DependencyGraph::new(2, [(2, 0)]),
+            Err(DependencyGraphError::NodeOutOfBounds {
+                from: 2,
+                to: 0,
+                node_count: 2,
+            })
+        );
+    }
+
+    #[test]
     fn graph_reports_unresolved_cycle_nodes() {
         let graph = DependencyGraph::new(4, [(0, 1), (1, 2), (2, 1), (2, 3)]).unwrap();
 

@@ -27,7 +27,16 @@ impl EditorSession {
                 );
             }
         };
-        match project::write_node_asset(&mut self.workspace.state, name, &node_asset) {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return (
+                    self.report_project_error("Create node asset failed", "assets", error),
+                    None,
+                );
+            }
+        };
+        match project::write_node_asset(&service, &mut self.workspace.state, name, &node_asset) {
             Ok(path) => (
                 EditorCommandResult::succeeded(
                     format!("Created node asset {path}."),
@@ -53,7 +62,14 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Node asset edit failed", "assets", error);
+            }
+        };
         match project::edit_node_asset_node_field_journaled(
+            &service,
             &mut self.workspace.state,
             asset_id,
             node_id,

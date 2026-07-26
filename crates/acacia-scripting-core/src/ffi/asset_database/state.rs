@@ -3,7 +3,9 @@
 //! asset-database submodule reads through.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+#[cfg(feature = "authoring")]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI32};
 use std::sync::{LazyLock, Mutex};
 
@@ -51,12 +53,22 @@ impl AssetDatabaseState {
             })
             .collect();
         self.rebuild_indexes();
-        self.refresh_dependencies_from_project_files();
+        #[cfg(feature = "authoring")]
+        if let Err(error) = self.refresh_dependencies_from_project_files() {
+            crate::error_buffer::set_last_error(&format!(
+                "asset dependency manifest refresh failed: {error}"
+            ));
+        }
     }
 
     fn set_project_assets_path(&mut self, path: PathBuf) {
         self.project_assets_path = Some(path);
-        self.refresh_from_project_files();
+        #[cfg(feature = "authoring")]
+        if let Err(error) = self.refresh_from_project_files() {
+            crate::error_buffer::set_last_error(&format!(
+                "asset database project refresh failed: {error}"
+            ));
+        }
     }
 
     fn rebuild_indexes(&mut self) {
@@ -68,61 +80,62 @@ impl AssetDatabaseState {
         }
     }
 
-    pub(crate) fn refresh_from_project_files(&mut self) {
+    #[cfg(feature = "authoring")]
+    pub(crate) fn refresh_from_project_files(
+        &mut self,
+    ) -> Result<(), acacia_asset::AssetRegistryError> {
+        let Some(project_root) = self.project_root() else {
+            return Ok(());
+        };
+        let store = acacia_asset::ProjectImportStore::open(project_root)?;
         if self.entries.is_empty() {
-            self.load_registry_entries_from_project_file();
+            self.load_registry_entries_from_store(&store);
             self.rebuild_indexes();
         }
-        self.refresh_dependencies_from_project_files();
+        self.refresh_dependencies_from_store(&store);
+        Ok(())
     }
 
-    fn load_registry_entries_from_project_file(&mut self) {
-        let Some(project_root) = self.project_root() else {
-            return;
-        };
-        let registry_path = project_root.join("assets.registry");
-        let Ok(contents) = std::fs::read_to_string(registry_path) else {
-            return;
-        };
-        let Ok(value) = toml::from_str::<acacia_binary::Value>(&contents) else {
-            return;
-        };
-        let Some(assets) = value.get("assets").and_then(acacia_binary::Value::as_array) else {
-            return;
-        };
-
-        let entries: Vec<AssetDatabaseEntry> = assets
+    #[cfg(feature = "authoring")]
+    fn load_registry_entries_from_store(&mut self, store: &acacia_asset::ProjectImportStore) {
+        let entries = store
+            .registry()
+            .all_entries()
             .iter()
             .filter_map(|asset| {
-                let id = asset.get("id")?.as_str()?.to_string();
-                let path = normalize_asset_db_path(asset.get("path")?.as_str()?)?;
-                Some(AssetDatabaseEntry { id, path })
+                normalize_asset_db_path(asset.path()).map(|path| AssetDatabaseEntry {
+                    id: asset.id().to_string(),
+                    path,
+                })
             })
-            .collect();
+            .collect::<Vec<_>>();
 
         if !entries.is_empty() {
             self.entries = entries;
         }
     }
 
-    fn refresh_dependencies_from_project_files(&mut self) {
+    #[cfg(feature = "authoring")]
+    fn refresh_dependencies_from_project_files(
+        &mut self,
+    ) -> Result<(), acacia_asset::AssetRegistryError> {
+        let Some(project_root) = self.project_root() else {
+            return Ok(());
+        };
+        let store = acacia_asset::ProjectImportStore::open(project_root)?;
+        self.refresh_dependencies_from_store(&store);
+        Ok(())
+    }
+
+    #[cfg(feature = "authoring")]
+    fn refresh_dependencies_from_store(&mut self, store: &acacia_asset::ProjectImportStore) {
         self.dependencies_by_id.clear();
         self.dependents_by_id.clear();
-
-        let Some(project_root) = self.project_root() else {
+        let target = acacia_asset::ImportTarget::default();
+        let Some(manifest) = store.manifest(&target) else {
             return;
         };
-        let manifest_path = acacia_asset::project_import_manifest_path(&project_root);
-        let Ok(contents) = std::fs::read_to_string(manifest_path) else {
-            return;
-        };
-        let Ok(manifest) = acacia_asset::ImportManifest::from_toml(&contents) else {
-            return;
-        };
-
-        for record in manifest.all_records().filter(|record| {
-            record.profile_name == acacia_asset::ImportTarget::default().cache_key()
-        }) {
+        for record in manifest.all_records() {
             for output in &record.outputs {
                 let asset_id = output.asset_id.to_string();
                 let mut dependency_ids: Vec<String> = output
@@ -153,6 +166,7 @@ impl AssetDatabaseState {
         }
     }
 
+    #[cfg(feature = "authoring")]
     fn project_root(&self) -> Option<PathBuf> {
         self.project_assets_path
             .as_ref()

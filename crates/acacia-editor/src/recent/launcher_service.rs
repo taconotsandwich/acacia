@@ -101,7 +101,7 @@ impl LauncherService {
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
         let mut state = EditorState::default();
-        let project = project::open_project_into_state(&mut state, path)?;
+        let (project, _import_service) = project::open_project_into_state(&mut state, path)?;
         self.record_project(
             LauncherProjectAction::Opened,
             project.name,
@@ -127,7 +127,8 @@ impl LauncherService {
         template_id: Option<String>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
         let mut state = EditorState::default();
-        let project = project::create_project_into_state(&mut state, path, template_id)?;
+        let (project, _import_service) =
+            project::create_project_into_state(&mut state, path, template_id)?;
         self.record_project(
             LauncherProjectAction::Created,
             project.name,

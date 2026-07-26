@@ -118,7 +118,7 @@ public sealed partial class EditorApiSurfaceTests
         var bridge = new RecordingBridge();
         var viewportId = new ViewportId("world");
         var worldDocumentId = new WorldDocumentId("main");
-        var importOptions = new AssetImportOptions(Force: true, ImporterId: "texture");
+        var importOptions = new AssetImportOptions(Force: true);
 
         using (EditorApi.InstallBridge(bridge))
         {
@@ -163,7 +163,7 @@ public sealed partial class EditorApiSurfaceTests
             IsDirty: false,
             PlayModeState.Edit);
         var importedAsset = new AssetId(Guid.NewGuid());
-        var importOptions = new AssetImportOptions(Force: true, ImporterId: "texture");
+        var importOptions = new AssetImportOptions(Force: true);
         var refreshOptions = new AssetRefreshOptions(AssetRefreshMode.ImportStale);
         var refreshResult = new AssetRefreshResult(AssetCount: 4, StaleCount: 2, ImportedCount: 2);
         host.ReturnValues["Acacia.Editor.EditorApplication.Session"] = session;
@@ -282,7 +282,7 @@ public sealed partial class EditorApiSurfaceTests
         var transport = new RecordingTransport();
         var asset = AssetId.New();
         transport.ResponseJson = HostSuccessString(asset.ToString());
-        var importOptions = new AssetImportOptions(Force: true, ImporterId: "image");
+        var importOptions = new AssetImportOptions(Force: true);
 
         using (EditorApi.InstallNativeHost(transport))
         {
@@ -296,7 +296,6 @@ public sealed partial class EditorApiSurfaceTests
         var arguments = root.GetProperty("arguments");
         Assert.Equal("assets/hero.png", arguments.GetProperty("path").GetString());
         Assert.True(arguments.GetProperty("force").GetBoolean());
-        Assert.Equal("image", arguments.GetProperty("importerId").GetString());
     }
 
     [Fact]

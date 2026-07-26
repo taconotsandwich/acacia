@@ -134,6 +134,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-import-support",
+ "acacia-import-test-support",
  "acacia-node",
  "acacia-render2d",
  "acacia-tilemap",
@@ -143,7 +144,6 @@ dependencies = [
  "serde",
  "tempfile",
  "thiserror 2.0.18",
- "toml 0.8.23",
  "uuid",
 ]
 
@@ -154,6 +154,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "insta",
+ "libc",
  "serde",
  "serde_json",
  "sha2",
@@ -205,6 +206,7 @@ dependencies = [
 name = "acacia-benchmark-support"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "serde_json",
  "toml 0.8.23",
 ]
@@ -369,6 +371,7 @@ dependencies = [
 name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-dev-bundle",
  "acacia-editor",
  "acacia-editor-cli",
@@ -400,11 +403,11 @@ name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-import-protocol",
  "flume",
  "insta",
  "libloading 0.9.0",
  "notify",
- "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
@@ -450,7 +453,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-graph",
  "acacia-import",
- "acacia-import-support",
+ "acacia-import-protocol",
  "acacia-light",
  "acacia-mesh",
  "acacia-node",
@@ -706,6 +709,7 @@ dependencies = [
  "acacia-animation",
  "acacia-asset",
  "acacia-core",
+ "acacia-import-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-model-import",
@@ -732,6 +736,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-import-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-model-import",
@@ -742,7 +747,6 @@ dependencies = [
  "gltf",
  "serde_json",
  "tempfile",
- "toml 0.8.23",
 ]
 
 [[package]]
@@ -862,12 +866,14 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-engine-packages",
  "acacia-fbx",
  "acacia-gltf",
  "acacia-graph",
  "acacia-graph-view",
  "acacia-graph-view-build",
  "acacia-image",
+ "acacia-import-protocol",
  "acacia-import-support",
  "acacia-loader",
  "acacia-mesh",
@@ -892,14 +898,17 @@ dependencies = [
  "image",
  "insta",
  "lewton",
+ "libc",
  "notify",
  "quick-xml",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "tracing",
+ "ureq",
  "uuid",
  "zstd",
 ]
@@ -918,7 +927,17 @@ dependencies = [
  "acacia-project",
  "tempfile",
  "thiserror 2.0.18",
- "toml 0.8.23",
+]
+
+[[package]]
+name = "acacia-import-protocol"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -930,12 +949,20 @@ dependencies = [
  "acacia-core",
  "acacia-image",
  "acacia-render2d",
+ "acacia-terrain",
  "ctt",
  "earcutr",
  "glam 0.30.10",
  "serde",
  "tempfile",
- "toml 0.8.23",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "acacia-import-test-support"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
 ]
 
 [[package]]
@@ -1213,6 +1240,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-core",
+ "acacia-import-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-model-import",
@@ -1365,12 +1393,12 @@ dependencies = [
 name = "acacia-project"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-bindgen",
  "acacia-core",
  "acacia-dylib",
  "acacia-engine-packages",
  "serde",
- "sha2",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
@@ -1803,6 +1831,7 @@ dependencies = [
 name = "acacia-terrain-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-import-support",
  "acacia-terrain",
  "clap",
  "glam 0.30.10",

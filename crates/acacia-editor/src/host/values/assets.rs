@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{project_import_manifest_path, ImportManifest};
+use acacia_asset::{ImportManifest, ImportTarget, ProjectImportStore};
 
 use crate::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
@@ -62,14 +62,15 @@ pub(crate) fn read_editor_import_manifest(
     snapshot: &EditorPanelSnapshot,
 ) -> Result<ImportManifest, Box<dyn std::error::Error>> {
     if snapshot.project_path.is_empty() {
-        return Ok(ImportManifest::new());
+        return Ok(ImportManifest::new(ImportTarget::default()));
     }
-    let manifest_path = project_import_manifest_path(Path::new(&snapshot.project_path));
-    if manifest_path.exists() {
-        let contents = std::fs::read_to_string(manifest_path)?;
-        return Ok(ImportManifest::from_toml(&contents)?);
-    }
-    Ok(ImportManifest::new())
+    let project_root = Path::new(&snapshot.project_path);
+    let target = ImportTarget::default();
+    let store = ProjectImportStore::open(project_root)?;
+    Ok(store
+        .manifest(&target)
+        .cloned()
+        .unwrap_or_else(|| ImportManifest::new(target)))
 }
 
 pub(crate) fn asset_folder_path(

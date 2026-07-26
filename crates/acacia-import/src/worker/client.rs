@@ -1,0 +1,277 @@
+use std::path::Path;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+use acacia_asset::{ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
+use acacia_import_protocol::{ImportFailure, WorkerInitialization};
+
+use super::config::WorkerPoolConfig;
+use super::failure;
+use super::process::{WorkerLaunchIdentity, WorkerProcess};
+use super::process_error::{InvocationError, WorkerStartupError};
+use super::process_retirement::ProcessRetirement;
+
+pub(crate) struct WorkerSupervisor {
+    launch: WorkerLaunchIdentity,
+    initialization: WorkerInitialization,
+    catalog: ImporterCatalog,
+    config: WorkerPoolConfig,
+    pool: Arc<PoolShared>,
+}
+
+impl WorkerSupervisor {
+    pub(crate) fn start(
+        executable: &Path,
+        initialization: &WorkerInitialization,
+        config: WorkerPoolConfig,
+    ) -> Result<(Self, ImporterCatalog), WorkerStartupError> {
+        let pool = Arc::new(PoolShared::new(1));
+        let (process, catalog, launch) = WorkerProcess::start(
+            executable,
+            initialization,
+            config.startup_timeout(),
+            None,
+            pool.retirement(),
+        )?;
+        pool.state
+            .lock()
+            .expect("new worker pool state cannot be poisoned")
+            .idle
+            .push(process);
+        Ok((
+            Self {
+                launch,
+                initialization: initialization.clone(),
+                catalog: catalog.clone(),
+                config,
+                pool,
+            },
+            catalog,
+        ))
+    }
+
+    pub(crate) fn invoke(
+        &self,
+        importer_id: &str,
+        request: ImporterRequest,
+    ) -> Result<ImporterResponse, ImportFailure> {
+        let target = self.initialization.target();
+        if let Some(message) = invocation_contract_error(importer_id, &request, target) {
+            return Err(failure::invalid_invocation(
+                target,
+                importer_id,
+                &request,
+                message,
+            ));
+        }
+        let mut process = self
+            .checkout()
+            .map_err(|error| checkout_failure(target, importer_id, &request, error))?;
+        match process.invoke(importer_id, &request, target, self.config.request_timeout()) {
+            Ok(response) => {
+                self.checkin(process);
+                Ok(response)
+            }
+            Err(InvocationError::Remote(remote)) => {
+                self.checkin(process);
+                Err(remote)
+            }
+            Err(InvocationError::Transport(error)) => {
+                process.terminate();
+                if error.timed_out() {
+                    Err(failure::timed_out(target, importer_id, &request, error))
+                } else {
+                    Err(failure::unavailable(target, importer_id, &request, error))
+                }
+            }
+        }
+    }
+
+    pub(crate) fn capacity(&self) -> usize {
+        self.config.max_workers().get()
+    }
+
+    fn checkout(&self) -> Result<WorkerProcess, CheckoutError> {
+        let started = Instant::now();
+        loop {
+            let mut state = self
+                .pool
+                .state
+                .lock()
+                .map_err(|error| CheckoutError::State(error.to_string()))?;
+            if let Some(process) = state.idle.pop() {
+                drop(state);
+                if process.is_running() {
+                    return Ok(process);
+                }
+                process.terminate();
+                continue;
+            }
+            if state.workers < self.capacity() {
+                state.workers += 1;
+                drop(state);
+                return self.start_reserved_worker();
+            }
+            let remaining = self
+                .config
+                .acquire_timeout()
+                .saturating_sub(started.elapsed());
+            if remaining.is_zero() {
+                return Err(CheckoutError::TimedOut {
+                    timeout: self.config.acquire_timeout(),
+                });
+            }
+            let (next, timeout) = self
+                .pool
+                .available
+                .wait_timeout(state, remaining)
+                .map_err(|error| CheckoutError::State(error.to_string()))?;
+            if timeout.timed_out() && next.idle.is_empty() {
+                return Err(CheckoutError::TimedOut {
+                    timeout: self.config.acquire_timeout(),
+                });
+            }
+        }
+    }
+
+    fn start_reserved_worker(&self) -> Result<WorkerProcess, CheckoutError> {
+        let started = WorkerProcess::start(
+            self.launch.executable(),
+            &self.initialization,
+            self.config.startup_timeout(),
+            Some(&self.launch),
+            self.pool.retirement(),
+        );
+        let (process, catalog, _) = match started {
+            Ok(started) => started,
+            Err(error) => return Err(CheckoutError::Startup(error)),
+        };
+        if catalog != self.catalog {
+            process.terminate();
+            return Err(CheckoutError::CatalogMismatch);
+        }
+        Ok(process)
+    }
+
+    fn checkin(&self, process: WorkerProcess) {
+        match self.pool.state.lock() {
+            Ok(mut state) => {
+                state.idle.push(process);
+                self.pool.available.notify_one();
+            }
+            Err(poisoned) => {
+                drop(poisoned.into_inner());
+                process.terminate();
+            }
+        }
+    }
+}
+
+impl Drop for WorkerSupervisor {
+    fn drop(&mut self) {
+        let processes = {
+            let mut state = self
+                .pool
+                .state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            std::mem::take(&mut state.idle)
+        };
+        let deadline = Instant::now()
+            .checked_add(self.config.shutdown_timeout())
+            .expect("validated worker shutdown timeout must fit an instant");
+        for process in processes {
+            process.shutdown_until(deadline);
+        }
+    }
+}
+
+struct PoolShared {
+    state: Mutex<PoolState>,
+    available: Condvar,
+}
+
+impl PoolShared {
+    fn new(workers: usize) -> Self {
+        Self {
+            state: Mutex::new(PoolState {
+                idle: Vec::new(),
+                workers,
+            }),
+            available: Condvar::new(),
+        }
+    }
+
+    fn retirement(self: &Arc<Self>) -> ProcessRetirement {
+        let pool = Arc::downgrade(self);
+        ProcessRetirement::new(move || {
+            let Some(pool) = pool.upgrade() else {
+                return;
+            };
+            let mut state = pool
+                .state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            state.workers = state.workers.saturating_sub(1);
+            pool.available.notify_one();
+        })
+    }
+}
+
+struct PoolState {
+    idle: Vec<WorkerProcess>,
+    workers: usize,
+}
+
+#[derive(Debug, thiserror::Error)]
+enum CheckoutError {
+    #[error("worker pool did not provide a process within {timeout:?}")]
+    TimedOut { timeout: Duration },
+    #[error("failed to start a replacement import worker: {0}")]
+    Startup(WorkerStartupError),
+    #[error("replacement import worker returned a different importer catalog")]
+    CatalogMismatch,
+    #[error("worker pool state is poisoned: {0}")]
+    State(String),
+}
+
+fn checkout_failure(
+    target: &ImportTarget,
+    importer_id: &str,
+    request: &ImporterRequest,
+    error: CheckoutError,
+) -> ImportFailure {
+    let timed_out = match &error {
+        CheckoutError::TimedOut { .. } => true,
+        CheckoutError::Startup(startup) => startup.timed_out(),
+        CheckoutError::CatalogMismatch | CheckoutError::State(_) => false,
+    };
+    if timed_out {
+        failure::timed_out(target, importer_id, request, error)
+    } else {
+        failure::unavailable(target, importer_id, request, error)
+    }
+}
+
+fn invocation_contract_error(
+    importer_id: &str,
+    request: &ImporterRequest,
+    worker_target: &ImportTarget,
+) -> Option<String> {
+    match request {
+        ImporterRequest::ValidateSettings(_) => None,
+        ImporterRequest::Analyze(request) if request.target() != worker_target => {
+            Some("analysis target does not match the active worker target".to_string())
+        }
+        ImporterRequest::Execute(request) if request.target() != worker_target => {
+            Some("execution target does not match the active worker target".to_string())
+        }
+        ImporterRequest::Execute(request) if request.importer().importer_id() != importer_id => {
+            Some(format!(
+                "execution importer `{}` does not match invoked importer `{importer_id}`",
+                request.importer().importer_id()
+            ))
+        }
+        ImporterRequest::Analyze(_) | ImporterRequest::Execute(_) => None,
+    }
+}

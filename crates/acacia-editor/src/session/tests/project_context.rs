@@ -1,4 +1,4 @@
-use std::{path::Path, sync::Arc};
+use std::path::Path;
 
 use acacia_node::NodeFile;
 
@@ -149,7 +149,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     session
         .install_play_backend(ReplacementBackend::inactive_with_error_log())
         .unwrap();
-    let import_lock = session.import_lock();
+    let first_import_service = session.project_import_service().unwrap();
 
     session.replace_project(&second_root).unwrap();
 
@@ -169,7 +169,9 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     );
     assert!(session.console_collapse_enabled());
     assert!(session.console_clear_on_play());
-    assert!(Arc::ptr_eq(&import_lock, &session.import_lock()));
+    let replacement_import_service = session.project_import_service().unwrap();
+    assert_eq!(first_import_service.project_root(), first_root);
+    assert_eq!(replacement_import_service.project_root(), second_root);
     assert_eq!(session.recent_projects().len(), 1);
     assert_eq!(session.inspector_editors()[0].id, "marker-editor");
 

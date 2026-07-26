@@ -122,7 +122,7 @@ pub enum GraphImportState {
 pub struct GraphEditorSnapshot {
     pub asset_id: AssetId,
     pub source_path: PathBuf,
-    pub source_hash: String,
+    pub source_hash: acacia_asset::Sha256Digest,
     pub revision: u64,
     pub document: GraphDocument,
     pub view: GraphViewState,
@@ -291,7 +291,7 @@ impl GraphEditorSession {
         self.revision
     }
 
-    pub(crate) fn source_hash(&self) -> String {
+    pub(crate) fn source_hash(&self) -> acacia_asset::Sha256Digest {
         acacia_asset::hash_bytes(self.source.source_bytes())
     }
 

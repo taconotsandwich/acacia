@@ -67,6 +67,8 @@ impl EditorFixture {
 
 #[path = "tests/descriptors.rs"]
 mod descriptors;
+#[path = "tests/import_diagnostics.rs"]
+mod import_diagnostics;
 #[path = "tests/live_transforms.rs"]
 mod live_transforms;
 #[path = "tests/node_assets.rs"]

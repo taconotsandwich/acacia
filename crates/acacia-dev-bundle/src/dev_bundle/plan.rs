@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
-    bundle_artifacts_for_packages, catalog, editor_build_profile_root,
+    bundle_artifacts_for_packages, cargo_features_for_packages, catalog, editor_build_profile_root,
     editor_cargo_features_for_packages, list_editor_build_profiles, managed_engine_package_defines,
     package_spec, resolve_editor_build_profile, resolve_editor_engine_packages, BundleArtifact,
-    EditorBuildPlan, EditorBuildProfileError, EditorPackageBuildManifest, EnginePackageKind,
-    ResolvedEnginePackages,
+    CargoFeatureContext, EditorBuildPlan, EditorBuildProfileError, EditorPackageBuildManifest,
+    EnginePackageKind, ResolvedEnginePackages,
 };
 
 use super::file_ops::write_text_file;
@@ -29,6 +29,7 @@ pub(super) struct BundleBuildPlan {
     pub(super) manifest_path: PathBuf,
     pub(super) managed_defines: String,
     pub(super) cargo_features: Vec<String>,
+    pub(super) import_features: Vec<String>,
     pub(super) artifacts: Vec<BundleArtifact>,
     pub(super) selector_source: BuildSelectorSource,
     pub(super) canonical_selector: String,
@@ -60,6 +61,7 @@ pub(super) fn prepare_bundle_plan(
         manifest_path,
         managed_defines: managed_engine_package_defines(&plan.packages),
         cargo_features: editor_cargo_features_for_packages(&plan.packages),
+        import_features: cargo_features_for_packages(CargoFeatureContext::Import, &plan.packages),
         artifacts: bundle_artifacts_for_packages(&plan.packages),
         selector_source: selection.source,
         canonical_selector: selection.canonical_selector,

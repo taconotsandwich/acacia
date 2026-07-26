@@ -5,6 +5,8 @@ pub mod group;
 #[cfg(any(feature = "authoring", test))]
 pub mod hash;
 #[cfg(any(feature = "authoring", test))]
+pub mod import_action;
+#[cfg(any(feature = "authoring", test))]
 pub mod importer;
 #[cfg(any(feature = "authoring", test))]
 pub mod importer_settings;
@@ -12,8 +14,9 @@ pub mod importer_settings;
 pub mod kind;
 #[cfg(any(feature = "authoring", test))]
 pub mod manifest;
-#[cfg(any(feature = "authoring", test))]
 pub mod node_instance;
+#[cfg(any(feature = "authoring", test))]
+pub mod project_import_store;
 #[cfg(any(feature = "authoring", test))]
 pub mod registry;
 #[cfg(any(feature = "authoring", test))]
@@ -30,11 +33,19 @@ pub use error::AssetRegistryError;
 pub use group::{encode_asset_group_v1, EncodedAssetGroupV1};
 pub use group::{AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1, ASSET_GROUP_V1};
 #[cfg(any(feature = "authoring", test))]
-pub use hash::{hash_bytes, hash_file};
+pub use hash::{hash_bytes, hash_file, Sha256Digest, Sha256DigestParseError};
+#[cfg(any(feature = "authoring", test))]
+pub use import_action::{
+    invoke_importer, ImportActionIdentity, ImportActionIdentityError, ImportAnalysis,
+    ImportAnalysisError, ImportAnalyzeRequest, ImportAnalyzeRequestError, ImportAssetDependency,
+    ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportPrimaryInput,
+    ImportResult, ImportSourceInput, ImportValidateSettingsRequest, ImporterActionIdentity,
+    ImporterImplementation, ImporterRequest, ImporterResponse,
+};
 #[cfg(any(feature = "authoring", test))]
 pub use importer::{
-    project_import_cache_dir, project_import_manifest_path, target_cache_path, ImportAnalysis,
-    ImportContext, ImportOutput, ImportResult, ImportStage, Importer, ImporterMetadata,
+    normalize_importer_extension, validate_engine_identity, ImportStage, Importer, ImporterCatalog,
+    ImporterCatalogEntry, ImporterCatalogError, ImporterDeclaration, ImporterMetadata,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use importer_settings::{
@@ -44,18 +55,20 @@ pub use importer_settings::{
 #[cfg(any(feature = "authoring", test))]
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
 #[cfg(any(feature = "authoring", test))]
-pub use manifest::{import_record_outputs_are_valid, read_import_output};
-#[cfg(any(feature = "authoring", test))]
-pub use manifest::{
-    normalize_manifest_path, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord,
-    ManifestKey, ManifestOutput, IMPORT_MANIFEST_SCHEMA,
-};
+pub use manifest::{ImportManifest, ImportRecord, ManifestOutput, IMPORT_MANIFEST_SCHEMA};
 #[cfg(any(feature = "authoring", test))]
 pub use node_instance::resolve_node_instance_source;
 #[cfg(any(feature = "authoring", test))]
-pub use node_instance::{NodeInstanceAsset, ResolvedNodeInstanceSource};
+pub use node_instance::ProjectNodeInstanceSourceResolver;
 #[cfg(any(feature = "authoring", test))]
-pub use registry::{AssetRegistry, RegistryEntry};
+pub use node_instance::ResolvedNodeInstanceSource;
 #[cfg(any(feature = "authoring", test))]
-pub use target::{validate_target_cache_key, ImportRole, ImportTarget, TextureFormatOverride};
+pub use project_import_store::{
+    ProjectImportPreparedOutput, ProjectImportPreparedSavepoint, ProjectImportSavepoint,
+    ProjectImportStore, ProjectImportWrite,
+};
+#[cfg(any(feature = "authoring", test))]
+pub use registry::{AssetRegistry, ImporterBinding, RegistryEntry, REGISTRY_SCHEMA};
+#[cfg(any(feature = "authoring", test))]
+pub use target::{ImportRole, ImportTarget, TextureFormatOverride};
 pub use uri::{resolve_assets_uri, AssetKey, AssetUriError};

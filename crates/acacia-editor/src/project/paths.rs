@@ -10,10 +10,7 @@ use super::{journal::AssetFileMove, EditorProjectError};
 #[path = "paths/registry.rs"]
 mod registry;
 
-pub(super) use registry::{
-    registry_from_entries, remove_asset_entries_for_delete, retarget_same_source_asset_entries,
-    source_path_from_registry_path,
-};
+pub(super) use registry::source_path_from_registry_path;
 
 pub(super) fn resolve_asset_source_file(
     project_dir: &Path,
@@ -105,8 +102,8 @@ pub(super) fn write_project_file_atomically(
 pub(super) fn editor_asset_trash_file(project_dir: &Path, entry: &RegistryEntry) -> PathBuf {
     project_dir.join(".acacia-cache/editor-trash").join(format!(
         "{}-{}",
-        entry.id,
-        asset_name(&entry.path)
+        entry.id(),
+        asset_name(entry.path())
     ))
 }
 
@@ -294,30 +291,6 @@ pub(super) fn asset_name(path: &str) -> String {
         .and_then(|value| value.to_str())
         .unwrap_or(path)
         .to_string()
-}
-
-pub(super) fn infer_asset_kind(path: &str) -> &'static str {
-    match Path::new(path)
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default()
-    {
-        // Match the canonical registry/importer type name for `.acacia` node
-        // files ("Node", set by `acacia-import`'s NodeImporter). A never-built
-        // node file (no registry `type_name`) falls through to this inference, so
-        // both the registered and path-inferred paths now produce the SAME kind
-        // string. The instantiate gate and Instantiate menu match exactly one
-        // value; the prior "Node File" outlier silently broke those for
-        // registered node assets.
-        "acacia" => "Node",
-        "acaciadata" => "Data",
-        "html" => "UIDocument",
-        "css" => "CSS",
-        "cs" => "Script",
-        "csproj" => "Script Project",
-        "sln" => "Solution",
-        _ => "Asset",
-    }
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]

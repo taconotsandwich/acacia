@@ -16,15 +16,17 @@ pub(super) fn write_solid_png(path: &std::path::Path, w: u32, h: u32, color: [u8
     fs::write(path, &buf).expect("write png");
 }
 
-pub(super) fn make_ctx(source: &std::path::Path, cache_dir: &std::path::Path) -> ImportContext {
+pub(super) fn make_ctx(
+    source: &std::path::Path,
+    cache_dir: &std::path::Path,
+) -> ImportExecuteRequest {
     let asset_id = AssetId::new();
-    let mut ctx = ImportContext::new(
+    let ctx = crate::test_support::execute_request(
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    ctx.target = ImportTarget::default();
     ctx
 }
 

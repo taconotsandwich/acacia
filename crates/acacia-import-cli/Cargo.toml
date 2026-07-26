@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+import-worker-fixtures = ["acacia-import/import-worker-fixtures"]
+
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
@@ -14,7 +17,6 @@ acacia-import = { path = "../acacia-import" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-project = { path = "../acacia-project" }
 thiserror.workspace = true
-toml.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

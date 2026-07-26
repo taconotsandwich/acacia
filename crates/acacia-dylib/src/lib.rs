@@ -5,8 +5,6 @@ pub mod dynamic;
 pub mod error;
 #[cfg(feature = "host-symbol")]
 pub mod host_symbol;
-#[cfg(feature = "native-importer")]
-pub mod importer_wire;
 pub mod last_error;
 #[cfg(feature = "loader")]
 pub(crate) mod loader;
@@ -24,20 +22,13 @@ pub use dynamic::DynamicLibrary;
 pub use error::{format_error_chain, DylibError};
 #[cfg(feature = "host-symbol")]
 pub use host_symbol::main_program_symbol_value;
-#[cfg(feature = "native-importer")]
-pub use importer_wire::{
-    decode_native_importer_message, encode_native_importer_message, NativeAnalyzeRequest,
-    NativeAnalyzeResult, NativeFingerprintRequest, NativeFingerprintResult, NativeImportOutput,
-    NativeImportProfile, NativeImportRequest, NativeImportResult, NativeTextureFormat,
-};
 pub use last_error::{get_last_error, set_last_error};
 #[cfg(feature = "native-importer")]
 pub use native_importer::{
     release_owned_native_importer_response, LoadedNativeImporter, NativeBytes,
     NativeImporterCallback, NativeImporterDeclaration, NativeImporterManifest,
     NativeImporterManifestCallback, NativeImporterReleaseCallback, NativeImporterResponse,
-    NativeImporterStage, NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR,
-    NATIVE_IMPORTER_RESPONSE_OK, NATIVE_IMPORTER_STAGE_AGGREGATE, NATIVE_IMPORTER_STAGE_SOURCE,
+    NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR, NATIVE_IMPORTER_RESPONSE_OK,
 };
 #[cfg(feature = "loader")]
 pub use registry::{FunctionRegistry, LoadedLibrary};

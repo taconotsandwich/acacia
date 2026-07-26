@@ -2,20 +2,26 @@ use std::fmt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportValidateSettingsRequest, Importer, ImporterCatalogEntry, ImporterDeclaration,
+    ImporterImplementation, ImporterMetadata, ImporterRequest, ImporterResponse,
+    ImporterSettingsSchema, Sha256Digest,
+};
+use acacia_import_protocol::{
+    decode_importer_response, encode_importer_request, validate_operation_match,
+};
+
 use crate::abi::ABI_V1;
 use crate::error::DylibError;
 use crate::registry::LoadedLibrary;
 
 pub const NATIVE_IMPORTER_MANIFEST_SYMBOL: &[u8] = b"_acacia_importers\0";
 
-pub const NATIVE_IMPORTER_STAGE_SOURCE: u32 = 0;
-pub const NATIVE_IMPORTER_STAGE_AGGREGATE: u32 = 1;
-
 pub const NATIVE_IMPORTER_RESPONSE_OK: u32 = 0;
 pub const NATIVE_IMPORTER_RESPONSE_ERROR: u32 = 1;
 
 const MAX_IMPORTER_COUNT: usize = 4_096;
-const MAX_EXTENSION_COUNT: usize = 4_096;
 
 /// A borrowed byte slice crossing the native importer ABI.
 ///
@@ -60,19 +66,12 @@ pub type NativeImporterManifestCallback = unsafe extern "C-unwind" fn() -> Nativ
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct NativeImporterDeclaration {
-    pub id: NativeBytes,
-    pub algorithm_version: NativeBytes,
-    pub package: NativeBytes,
-    pub extensions: *const NativeBytes,
-    pub extension_count: usize,
-    pub stage: u32,
-    pub analyze: Option<NativeImporterCallback>,
-    pub fingerprint_salt: Option<NativeImporterCallback>,
-    pub import: Option<NativeImporterCallback>,
+    pub declaration: NativeBytes,
+    pub invoke: Option<NativeImporterCallback>,
 }
 
-// Safety: declarations and all metadata they reference are immutable static
-// plugin data. Callback pointers are immutable as well.
+// Safety: declarations and the declaration bytes they reference are immutable
+// static plugin data. Callback pointers are immutable as well.
 unsafe impl Send for NativeImporterDeclaration {}
 unsafe impl Sync for NativeImporterDeclaration {}
 
@@ -142,24 +141,13 @@ pub unsafe extern "C-unwind" fn release_owned_native_importer_response(
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NativeImporterStage {
-    Source,
-    Aggregate,
-}
-
 /// A validated native importer declaration whose library is kept resident.
 #[derive(Clone)]
 pub struct LoadedNativeImporter {
     library: Arc<LoadedLibrary>,
-    id: String,
-    algorithm_version: String,
-    package: String,
-    extensions: Vec<String>,
-    stage: NativeImporterStage,
-    analyze: NativeImporterCallback,
-    fingerprint_salt: NativeImporterCallback,
-    import: NativeImporterCallback,
+    library_sha256: Sha256Digest,
+    catalog_entry: ImporterCatalogEntry,
+    invoke: NativeImporterCallback,
     release_response: NativeImporterReleaseCallback,
 }
 
@@ -168,71 +156,77 @@ impl fmt::Debug for LoadedNativeImporter {
         formatter
             .debug_struct("LoadedNativeImporter")
             .field("library", &self.library.metadata().name)
-            .field("id", &self.id)
-            .field("algorithm_version", &self.algorithm_version)
-            .field("package", &self.package)
-            .field("extensions", &self.extensions)
-            .field("stage", &self.stage)
+            .field("library_sha256", &self.library_sha256)
+            .field("catalog_entry", &self.catalog_entry)
             .finish_non_exhaustive()
     }
 }
 
 impl LoadedNativeImporter {
-    pub fn id(&self) -> &str {
-        &self.id
-    }
-
-    pub fn algorithm_version(&self) -> &str {
-        &self.algorithm_version
-    }
-
-    pub fn package(&self) -> &str {
-        &self.package
-    }
-
-    pub fn extensions(&self) -> &[String] {
-        &self.extensions
-    }
-
-    pub fn stage(&self) -> NativeImporterStage {
-        self.stage
+    pub fn catalog_entry(&self) -> &ImporterCatalogEntry {
+        &self.catalog_entry
     }
 
     pub fn library_name(&self) -> &str {
         &self.library.metadata().name
     }
 
-    pub fn invoke_analyze(&self, request: &[u8]) -> Result<Vec<u8>, DylibError> {
-        self.invoke("analyze", self.analyze, request)
+    pub fn library_sha256(&self) -> &Sha256Digest {
+        &self.library_sha256
     }
 
-    pub fn invoke_fingerprint_salt(&self, request: &[u8]) -> Result<Vec<u8>, DylibError> {
-        self.invoke("fingerprint_salt", self.fingerprint_salt, request)
+    pub fn implementation(&self) -> &ImporterImplementation {
+        self.catalog_entry.implementation()
     }
 
-    pub fn invoke_import(&self, request: &[u8]) -> Result<Vec<u8>, DylibError> {
-        self.invoke("import", self.import, request)
+    pub fn invoke(&self, request: &ImporterRequest) -> Result<ImporterResponse, DylibError> {
+        let operation = request_operation(request);
+        let request_payload = encode_importer_request(request).map_err(|error| {
+            DylibError::InvalidNativeImporterRequest {
+                library: self.library.metadata().name.clone(),
+                importer: self.catalog_entry.metadata().id.clone(),
+                operation,
+                reason: error.to_string(),
+            }
+        })?;
+        let response_payload = self.invoke_payload(operation, &request_payload)?;
+        let response = decode_importer_response(&response_payload).map_err(|error| {
+            DylibError::InvalidNativeImporterResponse {
+                library: self.library.metadata().name.clone(),
+                importer: self.catalog_entry.metadata().id.clone(),
+                operation,
+                reason: error.to_string(),
+            }
+        })?;
+        validate_operation_match(request, &response).map_err(|error| {
+            DylibError::InvalidNativeImporterResponse {
+                library: self.library.metadata().name.clone(),
+                importer: self.catalog_entry.metadata().id.clone(),
+                operation,
+                reason: error.to_string(),
+            }
+        })?;
+        Ok(response)
     }
 
-    fn invoke(
+    fn invoke_payload(
         &self,
         operation: &'static str,
-        callback: NativeImporterCallback,
         request: &[u8],
     ) -> Result<Vec<u8>, DylibError> {
         let response = catch_unwind(AssertUnwindSafe(|| unsafe {
-            callback(NativeBytes::from_slice(request))
+            (self.invoke)(NativeBytes::from_slice(request))
         }))
         .map_err(|_| DylibError::NativeImporterCallbackPanic {
             library: self.library.metadata().name.clone(),
-            importer: self.id.clone(),
+            importer: self.catalog_entry.metadata().id.clone(),
             operation,
         })?;
 
         let payload = copy_response_payload(&response).map_err(|reason| {
             DylibError::InvalidNativeImporterResponse {
                 library: self.library.metadata().name.clone(),
-                importer: self.id.clone(),
+                importer: self.catalog_entry.metadata().id.clone(),
                 operation,
                 reason,
             }
@@ -243,7 +237,7 @@ impl LoadedNativeImporter {
         }))
         .map_err(|_| DylibError::NativeImporterReleasePanic {
             library: self.library.metadata().name.clone(),
-            importer: self.id.clone(),
+            importer: self.catalog_entry.metadata().id.clone(),
             operation,
         });
 
@@ -256,30 +250,90 @@ impl LoadedNativeImporter {
                 let message = String::from_utf8(payload).map_err(|_| {
                     DylibError::InvalidNativeImporterResponse {
                         library: self.library.metadata().name.clone(),
-                        importer: self.id.clone(),
+                        importer: self.catalog_entry.metadata().id.clone(),
                         operation,
                         reason: "error payload is not UTF-8".to_owned(),
                     }
                 })?;
                 Err(DylibError::NativeImporterCallFailed {
                     library: self.library.metadata().name.clone(),
-                    importer: self.id.clone(),
+                    importer: self.catalog_entry.metadata().id.clone(),
                     operation,
                     message,
                 })
             }
             status => Err(DylibError::InvalidNativeImporterResponse {
                 library: self.library.metadata().name.clone(),
-                importer: self.id.clone(),
+                importer: self.catalog_entry.metadata().id.clone(),
                 operation,
                 reason: format!("unknown response status {status}"),
             }),
+        }
+    }
+
+    fn invoke_for_importer(
+        &self,
+        request: ImporterRequest,
+    ) -> Result<ImporterResponse, AssetRegistryError> {
+        self.invoke(&request)
+            .map_err(|error| AssetRegistryError::Import(error.to_string()))
+    }
+
+    fn unexpected_response(
+        &self,
+        operation: &str,
+        response: ImporterResponse,
+    ) -> AssetRegistryError {
+        AssetRegistryError::Import(format!(
+            "native importer '{}' from plugin '{}' returned {response:?} for {operation}",
+            self.catalog_entry.metadata().id,
+            self.library_name(),
+        ))
+    }
+}
+
+impl Importer for LoadedNativeImporter {
+    fn metadata(&self) -> ImporterMetadata {
+        self.catalog_entry.metadata().clone()
+    }
+
+    fn settings_schema(&self) -> ImporterSettingsSchema {
+        self.catalog_entry.settings_schema().clone()
+    }
+
+    fn validate_settings(
+        &self,
+        request: &ImportValidateSettingsRequest,
+    ) -> Result<(), AssetRegistryError> {
+        match self.invoke_for_importer(ImporterRequest::ValidateSettings(request.clone()))? {
+            ImporterResponse::SettingsValidated => Ok(()),
+            response => Err(self.unexpected_response("validate_settings", response)),
+        }
+    }
+
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        match self.invoke_for_importer(ImporterRequest::Analyze(request.clone()))? {
+            ImporterResponse::Analyzed(analysis) => Ok(analysis),
+            response => Err(self.unexpected_response("analyze", response)),
+        }
+    }
+
+    fn execute(&self, request: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        match self.invoke_for_importer(ImporterRequest::Execute(request.clone()))? {
+            ImporterResponse::Executed(result) => Ok(result),
+            response => Err(self.unexpected_response("execute", response)),
         }
     }
 }
 
 pub(crate) fn load_native_importers(
     library: Arc<LoadedLibrary>,
+    engine_identity: String,
+    expected_package: String,
+    library_sha256: Sha256Digest,
 ) -> Result<Option<Vec<LoadedNativeImporter>>, DylibError> {
     let manifest_callback = unsafe {
         library.symbol_value::<NativeImporterManifestCallback>(NATIVE_IMPORTER_MANIFEST_SYMBOL)
@@ -295,12 +349,22 @@ pub(crate) fn load_native_importers(
             }
         })?;
 
-    validate_manifest(Arc::clone(&library), manifest).map(Some)
+    validate_manifest(
+        Arc::clone(&library),
+        manifest,
+        engine_identity,
+        expected_package,
+        library_sha256,
+    )
+    .map(Some)
 }
 
 fn validate_manifest(
     library: Arc<LoadedLibrary>,
     manifest: NativeImporterManifest,
+    engine_identity: String,
+    expected_package: String,
+    library_sha256: Sha256Digest,
 ) -> Result<Vec<LoadedNativeImporter>, DylibError> {
     let library_name = library.metadata().name.clone();
     if manifest.abi_version != ABI_V1 {
@@ -343,16 +407,21 @@ fn validate_manifest(
 
     let declarations =
         unsafe { std::slice::from_raw_parts(manifest.importers, manifest.importer_count) };
-    let mut importers = Vec::with_capacity(declarations.len());
-    for (index, declaration) in declarations.iter().enumerate() {
-        importers.push(validate_declaration(
-            Arc::clone(&library),
-            release_response,
-            index,
-            declaration,
-        )?);
-    }
-    Ok(importers)
+    declarations
+        .iter()
+        .enumerate()
+        .map(|(index, declaration)| {
+            validate_declaration(
+                Arc::clone(&library),
+                release_response,
+                index,
+                declaration,
+                &engine_identity,
+                &expected_package,
+                &library_sha256,
+            )
+        })
+        .collect()
 }
 
 fn validate_declaration(
@@ -360,104 +429,64 @@ fn validate_declaration(
     release_response: NativeImporterReleaseCallback,
     index: usize,
     declaration: &NativeImporterDeclaration,
+    engine_identity: &str,
+    expected_package: &str,
+    library_sha256: &Sha256Digest,
 ) -> Result<LoadedNativeImporter, DylibError> {
-    let id = copy_utf8(declaration.id).map_err(|reason| {
+    let importer_declaration = decode_declaration(declaration.declaration).map_err(|reason| {
         invalid_capability(
             &library,
-            format!("importer {index} has invalid id: {reason}"),
+            format!("importer {index} has invalid declaration: {reason}"),
         )
     })?;
-    let algorithm_version = copy_utf8(declaration.algorithm_version).map_err(|reason| {
-        invalid_capability(
-            &library,
-            format!("importer {index} has invalid algorithm version: {reason}"),
-        )
-    })?;
-    let package = copy_utf8(declaration.package).map_err(|reason| {
-        invalid_capability(
-            &library,
-            format!("importer {index} has invalid package: {reason}"),
-        )
-    })?;
-
-    if declaration.extension_count > MAX_EXTENSION_COUNT {
+    if importer_declaration.metadata().package != expected_package {
         return Err(invalid_capability(
             &library,
             format!(
-                "importer {index} extension count {} exceeds limit {MAX_EXTENSION_COUNT}",
-                declaration.extension_count
+                "importer {index} declares package '{}', expected host package '{expected_package}'",
+                importer_declaration.metadata().package
             ),
         ));
     }
-    if declaration.extension_count > 0 && declaration.extensions.is_null() {
-        return Err(invalid_capability(
-            &library,
-            format!("importer {index} extension pointer is null"),
-        ));
-    }
-    if declaration.extension_count > 0 && !declaration.extensions.is_aligned() {
-        return Err(invalid_capability(
-            &library,
-            format!("importer {index} extension pointer is misaligned"),
-        ));
-    }
-
-    let extension_bytes = if declaration.extension_count == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(declaration.extensions, declaration.extension_count) }
+    let implementation = ImporterImplementation::Native {
+        library_sha256: library_sha256.clone(),
     };
-    let mut extensions = Vec::with_capacity(extension_bytes.len());
-    for (extension_index, extension) in extension_bytes.iter().enumerate() {
-        extensions.push(copy_utf8(*extension).map_err(|reason| {
-            invalid_capability(
-                &library,
-                format!("importer {index} extension {extension_index} is invalid: {reason}"),
-            )
-        })?);
-    }
-
-    let stage = match declaration.stage {
-        NATIVE_IMPORTER_STAGE_SOURCE => NativeImporterStage::Source,
-        NATIVE_IMPORTER_STAGE_AGGREGATE => NativeImporterStage::Aggregate,
-        stage => {
-            return Err(invalid_capability(
-                &library,
-                format!("importer {index} has unknown stage {stage}"),
-            ));
-        }
-    };
-    let analyze = declaration.analyze.ok_or_else(|| {
+    let catalog_entry =
+        ImporterCatalogEntry::new(importer_declaration, implementation, engine_identity).map_err(
+            |reason| {
+                invalid_capability(
+                    &library,
+                    format!("importer {index} has invalid host provenance: {reason}"),
+                )
+            },
+        )?;
+    let invoke = declaration.invoke.ok_or_else(|| {
         invalid_capability(
             &library,
-            format!("importer {index} analyze callback is null"),
-        )
-    })?;
-    let fingerprint_salt = declaration.fingerprint_salt.ok_or_else(|| {
-        invalid_capability(
-            &library,
-            format!("importer {index} fingerprint_salt callback is null"),
-        )
-    })?;
-    let import = declaration.import.ok_or_else(|| {
-        invalid_capability(
-            &library,
-            format!("importer {index} import callback is null"),
+            format!("importer {index} invoke callback is null"),
         )
     })?;
 
     Ok(LoadedNativeImporter {
         library,
-        id,
-        algorithm_version,
-        package,
-        extensions,
-        stage,
-        analyze,
-        fingerprint_salt,
-        import,
+        library_sha256: library_sha256.clone(),
+        catalog_entry,
+        invoke,
         release_response,
     })
+}
+
+fn decode_declaration(bytes: NativeBytes) -> Result<ImporterDeclaration, String> {
+    let bytes = copy_bytes(bytes)?;
+    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+}
+
+fn request_operation(request: &ImporterRequest) -> &'static str {
+    match request {
+        ImporterRequest::ValidateSettings(_) => "validate_settings",
+        ImporterRequest::Analyze(_) => "analyze",
+        ImporterRequest::Execute(_) => "execute",
+    }
 }
 
 fn invalid_capability(library: &LoadedLibrary, reason: impl Into<String>) -> DylibError {
@@ -465,11 +494,6 @@ fn invalid_capability(library: &LoadedLibrary, reason: impl Into<String>) -> Dyl
         library: library.metadata().name.clone(),
         reason: reason.into(),
     }
-}
-
-fn copy_utf8(bytes: NativeBytes) -> Result<String, String> {
-    let bytes = copy_bytes(bytes)?;
-    String::from_utf8(bytes).map_err(|_| "bytes are not UTF-8".to_owned())
 }
 
 fn copy_response_payload(response: &NativeImporterResponse) -> Result<Vec<u8>, String> {
@@ -487,4 +511,30 @@ fn copy_bytes(bytes: NativeBytes) -> Result<Vec<u8>, String> {
         return Err("byte slice length exceeds isize::MAX".to_owned());
     }
     Ok(unsafe { std::slice::from_raw_parts(bytes.data, bytes.len) }.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn declaration_payload_rejects_plugin_authored_provenance() {
+        const PAYLOAD: &[u8] = br#"{
+            "metadata":{
+                "id":"fixture-native",
+                "algorithm_version":"1",
+                "package":"fixture-package",
+                "extensions":["fixture"],
+                "stage":"source"
+            },
+            "settings_schema":{},
+            "engine_identity":"plugin-authored",
+            "implementation":{"kind":"built_in"}
+        }"#;
+
+        let error = decode_declaration(NativeBytes::from_static(PAYLOAD))
+            .expect_err("native declaration cannot carry host provenance");
+
+        assert!(error.contains("unknown field"));
+    }
 }

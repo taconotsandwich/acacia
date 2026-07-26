@@ -28,8 +28,8 @@ mod asset_history;
 mod editing;
 #[path = "tests/extensions.rs"]
 mod extensions;
-#[path = "tests/import_lock.rs"]
-mod import_lock;
+#[path = "tests/import_diagnostics.rs"]
+mod import_diagnostics;
 #[path = "tests/jobs_assets.rs"]
 mod jobs_assets;
 #[path = "tests/jobs_build.rs"]
@@ -40,6 +40,8 @@ mod play;
 mod presets;
 #[path = "tests/project_context.rs"]
 mod project_context;
+#[path = "tests/project_import_service.rs"]
+mod project_import_service;
 #[path = "tests/settings_animation.rs"]
 mod settings_animation;
 #[path = "tests/workflows_nodes.rs"]

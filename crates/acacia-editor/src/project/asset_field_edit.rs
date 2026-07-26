@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::registry::AssetRegistry;
+use acacia_asset::{ProjectImportStore, ProjectImportWrite};
 use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
 
 use crate::data_fields::{DataFieldDescriptor, DataTypeSchema};
 use crate::material_fields::{material_fields, MaterialFieldDescriptor};
@@ -10,8 +11,8 @@ use crate::state::{parse_component_field_value, EditorState};
 use super::paths::write_project_file_atomically;
 use super::toml_edit_value::toml_value_to_item;
 use super::{
-    asset_entries_from_registry, import_project_file, AssetFileRewrite, AssetFilesystemOperation,
-    AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    asset_entries_from_store, committed_generation, import_project_file, AssetFileRewrite,
+    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
 };
 
 /// Read just the `type` header from a `.acaciadata` source file, or `None` if it
@@ -32,9 +33,11 @@ pub(super) fn read_data_type_header(source_file: &Path) -> Option<String> {
 /// reimported afterwards.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn set_project_material_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     project_dir: PathBuf,
-    registry: AssetRegistry,
+    write: ProjectImportWrite,
+    before_generation_sha256: acacia_asset::Sha256Digest,
     id: AssetId,
     asset_id: &str,
     source_file: PathBuf,
@@ -72,20 +75,22 @@ pub(super) fn set_project_material_field_journaled(
             transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit material {asset_id}.{field_key}"),
             project_dir,
-            before_registry_toml: registry.to_toml()?,
-            after_registry_toml: registry.to_toml()?,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    drop(write);
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
 
-    let registry_toml = registry.to_toml()?;
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit material {asset_id}.{field_key}"),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited material {asset_id}.{field_key}."), "assets");
 
@@ -93,14 +98,13 @@ pub(super) fn set_project_material_field_journaled(
         transaction_id,
         label: format!("Edit material {asset_id}.{field_key}"),
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: source_file.clone(),
             reimport_file: source_file,
             asset_id: id,
-            created: false,
             before_bytes,
             after_bytes,
         }],
@@ -115,9 +119,11 @@ pub(super) fn set_project_material_field_journaled(
 /// build-time [`DataTypeSchema`]) and the error variants differ.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn set_project_data_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     project_dir: PathBuf,
-    registry: AssetRegistry,
+    write: ProjectImportWrite,
+    before_generation_sha256: acacia_asset::Sha256Digest,
     id: AssetId,
     asset_id: &str,
     source_file: PathBuf,
@@ -150,20 +156,22 @@ pub(super) fn set_project_data_field_journaled(
             transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit data {asset_id}.{field_key}"),
             project_dir,
-            before_registry_toml: registry.to_toml()?,
-            after_registry_toml: registry.to_toml()?,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    drop(write);
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
 
-    let registry_toml = registry.to_toml()?;
     let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit data {asset_id}.{field_key}"),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited data {asset_id}.{field_key}."), "assets");
 
@@ -171,14 +179,13 @@ pub(super) fn set_project_data_field_journaled(
         transaction_id,
         label: format!("Edit data {asset_id}.{field_key}"),
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: source_file.clone(),
             reimport_file: source_file,
             asset_id: id,
-            created: false,
             before_bytes,
             after_bytes,
         }],

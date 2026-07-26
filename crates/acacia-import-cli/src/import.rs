@@ -5,9 +5,8 @@
 
 use std::path::Path;
 
-use acacia_asset::{project_import_cache_dir, ImportRole, ImportTarget};
-use acacia_import::{project_importer_registry, HostPluginRole};
-use acacia_project::manifest::ProjectManifest;
+use acacia_asset::{ImportRole, ImportTarget};
+use acacia_import::{HostPluginRole, ProjectImportService};
 
 use crate::error::ImportCliError as CliError;
 
@@ -20,27 +19,55 @@ pub fn cmd_import(project: &Path, target_platform: &str) -> Result<(), CliError>
             project.display()
         )));
     }
-    let cache_dir = project_import_cache_dir(project);
-    std::fs::create_dir_all(&cache_dir)?;
-
     let target = ImportTarget::standard(target_platform, ImportRole::Client)
         .map_err(|error| CliError::Other(error.to_string()))?;
-    let manifest = ProjectManifest::load(project)?;
-    let engine_packages = manifest.resolve_engine_packages()?;
-    // The exact target selects the platform's texture format and size limit.
-    let mut pipeline =
-        project_importer_registry(project, &manifest, HostPluginRole::Client, |package| {
-            engine_packages.contains(package)
-        })
-        .map_err(|error| CliError::Other(error.to_string()))?
-        .into_pipeline_with_target(&asset_dir, &cache_dir, target);
-    pipeline.load_state()?;
-    let imported = pipeline.import_all()?;
-    pipeline.save_state()?;
-    eprintln!(
-        "imported {} assets ({} target)",
-        imported.len(),
-        target_platform
-    );
+    let import_service = ProjectImportService::open(project, HostPluginRole::Client, &target)?;
+    let imported = import_project(&import_service)?;
+    eprintln!("imported {} assets ({} target)", imported, target_platform);
     Ok(())
+}
+
+fn import_project(import_service: &ProjectImportService) -> Result<usize, CliError> {
+    Ok(import_service.import_all()?.len())
+}
+
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn imports_assets_through_the_project_service() {
+        let project = tempfile::tempdir().expect("project tempdir");
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[project]\nname = \"import-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-render\"]\n",
+        )
+        .expect("write project manifest");
+        let assets = project.path().join("assets");
+        std::fs::create_dir_all(&assets).expect("create assets");
+        std::fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../acacia-fbx/tests/fixtures/red_diffuse.png"),
+            assets.join("red.png"),
+        )
+        .expect("copy image");
+        let worker = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
+        let target =
+            ImportTarget::standard("linux", ImportRole::Client).expect("test import target");
+        let import_service = ProjectImportService::open_with_worker(
+            project.path(),
+            HostPluginRole::Client,
+            &target,
+            Path::new(&worker),
+        )
+        .expect("open fixture import service");
+
+        assert_eq!(import_project(&import_service).expect("import assets"), 1);
+
+        let store =
+            acacia_asset::ProjectImportStore::open(project.path()).expect("open import store");
+        assert!(store.manifest(&target).is_some());
+        assert!(store.registry().lookup_by_path("assets/red.png").is_some());
+    }
 }

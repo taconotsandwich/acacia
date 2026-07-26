@@ -1,48 +1,70 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
-use acacia_asset::{AssetRegistry, ImportManifest, ImportTarget, Importer};
+use acacia_asset::{
+    AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ProjectImportStore,
+    ProjectImportWrite, Sha256Digest,
+};
 use acacia_core::AssetId;
 
-use crate::registry::{ImporterRegistrationError, ImporterRegistry};
+use crate::action_cache::ActionCacheTransport;
+use crate::registry::ImporterRegistry;
 
-#[path = "pipeline/cache_rollback.rs"]
-mod cache_rollback;
+#[path = "pipeline/action.rs"]
+mod action;
 #[path = "pipeline/discovery.rs"]
 mod discovery;
-#[path = "pipeline/fingerprint.rs"]
-mod fingerprint;
+#[path = "pipeline/execution.rs"]
+mod execution;
+#[path = "pipeline/failure.rs"]
+pub(crate) mod failure;
 #[path = "pipeline/importers.rs"]
 mod importers;
 #[path = "pipeline/operations.rs"]
 mod operations;
 #[path = "pipeline/paths.rs"]
 mod paths;
+#[path = "pipeline/planning.rs"]
+mod planning;
+#[path = "pipeline/progress.rs"]
+mod progress;
+#[path = "pipeline/publication.rs"]
+mod publication;
+#[path = "pipeline/published_graph.rs"]
+mod published_graph;
+#[path = "pipeline/resolution.rs"]
+mod resolution;
+#[path = "pipeline/scheduler.rs"]
+mod scheduler;
+#[path = "pipeline/selection.rs"]
+mod selection;
 #[path = "pipeline/stale.rs"]
 mod stale;
 #[path = "pipeline/state.rs"]
 mod state;
-#[path = "pipeline/writer_lease.rs"]
-mod writer_lease;
+pub(crate) use action::{materialize_import_action, validate_action_request};
+pub use progress::{
+    ImportBatchAction, ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion,
+    ImportBatchProgress,
+};
+pub(crate) use progress::{ImportBatchProgressReporter, ImportBatchRun};
+pub(crate) use published_graph::PublishedImportGraph;
 
-pub use fingerprint::{compose_importer_fingerprint_salt, compute_input_fingerprint};
-pub use state::write_empty_import_manifest;
-
-pub struct ImportPipeline {
+pub(crate) struct ImportPipeline {
     registry: AssetRegistry,
     manifest: ImportManifest,
-    importer_registry: ImporterRegistry,
-    cache_dir: PathBuf,
+    importer_registry: Arc<ImporterRegistry>,
+    project_root: PathBuf,
     asset_dir: PathBuf,
     target: ImportTarget,
-    writer_lease: Option<writer_lease::ProjectImportWriterLease>,
+    action_cache: Option<Arc<dyn ActionCacheTransport>>,
+    write: Option<ProjectImportWrite>,
+    snapshot: Option<ProjectImportStore>,
 }
-
-impl acacia_ecs::Resource for ImportPipeline {}
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ImportOptions {
     pub force: bool,
-    pub importer_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -69,7 +91,7 @@ pub struct ArtifactChange {
     pub subasset: Option<String>,
     pub type_name: String,
     pub output_path: PathBuf,
-    pub output_hash: String,
+    pub object_sha256: Sha256Digest,
     pub dependencies: Vec<AssetId>,
 }
 
@@ -86,66 +108,96 @@ impl ImportOutcome {
 }
 
 impl ImportPipeline {
-    /// Construct a pipeline for the editor host target.
-    pub fn new(asset_dir: impl Into<PathBuf>, cache_dir: impl Into<PathBuf>) -> Self {
-        Self::with_target(asset_dir, cache_dir, ImportTarget::default())
-    }
-
-    /// Construct a pipeline targeting an exact import configuration.
-    pub fn with_target(
-        asset_dir: impl Into<PathBuf>,
-        cache_dir: impl Into<PathBuf>,
-        target: ImportTarget,
-    ) -> Self {
-        Self::with_importer_registry(asset_dir, cache_dir, target, ImporterRegistry::new())
-    }
-
     pub(crate) fn with_importer_registry(
-        asset_dir: impl Into<PathBuf>,
-        cache_dir: impl Into<PathBuf>,
-        target: ImportTarget,
+        project_root: impl Into<PathBuf>,
         importer_registry: ImporterRegistry,
+        action_cache: Option<Arc<dyn ActionCacheTransport>>,
     ) -> Self {
+        let project_root = project_root.into();
+        let target = importer_registry.target().clone();
         Self {
             registry: AssetRegistry::new(),
-            manifest: ImportManifest::new(),
-            importer_registry,
-            cache_dir: cache_dir.into(),
-            asset_dir: asset_dir.into(),
+            manifest: ImportManifest::new(target.clone()),
+            importer_registry: Arc::new(importer_registry),
+            asset_dir: project_root.join("assets"),
+            project_root,
             target,
-            writer_lease: None,
+            action_cache,
+            write: None,
+            snapshot: None,
         }
     }
 
-    pub fn register_importer(
-        &mut self,
-        importer: impl Importer,
-    ) -> Result<(), ImporterRegistrationError> {
-        self.importer_registry.register(importer)
+    pub(crate) fn output_path(&self, id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
+        if let Some(write) = &self.write {
+            let Some(output) = self.manifest.output(id) else {
+                return Ok(None);
+            };
+            return Ok(Some(write.object_path(&output.object_sha256)));
+        }
+        match &self.snapshot {
+            Some(snapshot) => snapshot.output_path(&self.target, id),
+            None => Ok(None),
+        }
     }
 
-    pub fn asset_dir(&self) -> &std::path::Path {
-        &self.asset_dir
-    }
-
-    pub fn target(&self) -> &ImportTarget {
-        &self.target
-    }
-
-    pub fn output_path(&self, id: AssetId) -> Option<PathBuf> {
-        self.manifest
-            .output_for_profile(id, &self.target.cache_key())
-            .map(|output| PathBuf::from(&output.output_path))
-    }
-
-    pub fn registry(&self) -> &AssetRegistry {
+    pub(crate) fn registry(&self) -> &AssetRegistry {
         &self.registry
     }
 
-    pub fn manifest(&self) -> &ImportManifest {
+    pub(crate) fn manifest(&self) -> &ImportManifest {
         &self.manifest
+    }
+
+    pub(crate) fn base_generation_sha256(&self) -> Option<&Sha256Digest> {
+        self.write
+            .as_ref()
+            .and_then(ProjectImportWrite::base_generation_sha256)
+    }
+
+    fn ensure_write(&mut self) -> Result<(), AssetRegistryError> {
+        if self.write.is_some() {
+            return Ok(());
+        }
+        let project_root = self.project_root.canonicalize()?;
+        let asset_dir = project_root.join("assets");
+        match asset_dir.symlink_metadata() {
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                std::fs::create_dir(&asset_dir)?;
+            }
+            Err(error) => return Err(error.into()),
+        }
+        let asset_metadata = asset_dir.symlink_metadata()?;
+        if asset_metadata.file_type().is_symlink() || !asset_metadata.is_dir() {
+            return Err(AssetRegistryError::Import(format!(
+                "project asset root `{}` must be a non-symlink directory",
+                asset_dir.display()
+            )));
+        }
+        let canonical_asset_dir = asset_dir.canonicalize()?;
+        if canonical_asset_dir != asset_dir || !canonical_asset_dir.starts_with(&project_root) {
+            return Err(AssetRegistryError::Import(format!(
+                "project asset root `{}` must be canonical and contained by project root `{}`",
+                asset_dir.display(),
+                project_root.display()
+            )));
+        }
+        self.project_root = project_root;
+        self.asset_dir = canonical_asset_dir;
+        let mut write = ProjectImportStore::begin_write(&self.project_root)?;
+        write.collect_unreferenced_objects()?;
+        self.registry = write.registry().clone();
+        self.manifest = write
+            .manifest(&self.target)
+            .cloned()
+            .unwrap_or_else(|| ImportManifest::new(self.target.clone()));
+        self.importer_registry.validate_registry(&self.registry)?;
+        self.snapshot = None;
+        self.write = Some(write);
+        Ok(())
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "import-worker-fixtures"))]
 mod tests;

@@ -124,7 +124,6 @@ impl EditorState {
         resolve_node_asset(
             self.project_path.as_str(),
             &mut self.node_asset_sources,
-            &self.assets,
             path,
         )
         .map_err(|_| EditorStateError::NodeAssetSourceUnavailable(path.to_string()))

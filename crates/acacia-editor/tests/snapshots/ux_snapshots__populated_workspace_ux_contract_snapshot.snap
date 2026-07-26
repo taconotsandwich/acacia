@@ -322,6 +322,22 @@ expression: value
           "name": "dogfood_actor.acaciadata",
           "path": "assets/materials/dogfood_actor.acaciadata",
           "typeName": "acacia.material.unlit"
+        },
+        {
+          "id": "$UUID3",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "default_renderer.acaciadata",
+          "path": "assets/rendering/default_renderer.acaciadata",
+          "typeName": "AcaciaRenderer3DAsset"
+        },
+        {
+          "id": "$UUID4",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "shadow_csm.acaciadata",
+          "path": "assets/rendering/features/shadow_csm.acaciadata",
+          "typeName": "AcaciaShadowFeature"
         }
       ],
       "canRedo": false,

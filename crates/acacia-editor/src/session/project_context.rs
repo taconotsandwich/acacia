@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_api_manifest::DescriptorManifest;
+use acacia_import::ProjectImportService;
 
 use super::{project, EditorProjectError, EditorSession, ExtensionDomain, WorkspaceDomain};
 use crate::{
@@ -31,6 +32,7 @@ impl From<EditorProjectError> for ProjectReplacementError {
 
 pub(crate) struct PreparedProjectReplacement {
     candidate_state: EditorState,
+    import_service: ProjectImportService,
     project: LoadedProjectInfo,
     resolved_component_manifest: Option<DescriptorManifest>,
     created_project_dir: Option<PathBuf>,
@@ -38,7 +40,13 @@ pub(crate) struct PreparedProjectReplacement {
 
 impl PreparedProjectReplacement {
     pub(crate) fn rollback_created_project(self) -> Result<(), std::io::Error> {
-        match self.created_project_dir {
+        let Self {
+            import_service,
+            created_project_dir,
+            ..
+        } = self;
+        drop(import_service);
+        match created_project_dir {
             Some(path) if path.exists() => std::fs::remove_dir_all(path),
             _ => Ok(()),
         }
@@ -93,8 +101,14 @@ impl EditorSession {
         path: impl AsRef<Path>,
     ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
         let mut state = EditorState::default();
-        let project = project::open_project_into_state(&mut state, path)?;
-        Ok((Self::from_state(state), project))
+        let (project, import_service) = project::open_project_into_state(&mut state, path)?;
+        let component_manifest = state.component_manifest().cloned();
+        let session = Self {
+            workspace: WorkspaceDomain::from_project(state, import_service),
+            extensions: ExtensionDomain::from_manifest(component_manifest),
+            ..Self::default()
+        };
+        Ok((session, project))
     }
 
     pub fn create_project(
@@ -102,8 +116,15 @@ impl EditorSession {
         template_id: Option<String>,
     ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
         let mut state = EditorState::default();
-        let project = project::create_project_into_state(&mut state, path, template_id)?;
-        Ok((Self::from_state(state), project))
+        let (project, import_service) =
+            project::create_project_into_state(&mut state, path, template_id)?;
+        let component_manifest = state.component_manifest().cloned();
+        let session = Self {
+            workspace: WorkspaceDomain::from_project(state, import_service),
+            extensions: ExtensionDomain::from_manifest(component_manifest),
+            ..Self::default()
+        };
+        Ok((session, project))
     }
 
     /// Atomically replace the current project while retaining session-scoped
@@ -131,8 +152,9 @@ impl EditorSession {
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
         self.preflight_project_replacement()?;
         let mut candidate_state = EditorState::default();
-        let project = project::open_project_into_state(&mut candidate_state, path)?;
-        self.finish_project_replacement(candidate_state, project, None)
+        let (project, import_service) =
+            project::open_project_into_state(&mut candidate_state, path)?;
+        self.finish_project_replacement(candidate_state, import_service, project, None)
     }
 
     pub(crate) fn prepare_created_project_replacement(
@@ -145,9 +167,14 @@ impl EditorSession {
         let created_project_dir = (!path.exists()).then(|| path.to_path_buf());
         let prepared = (|| {
             let mut candidate_state = EditorState::default();
-            let project =
+            let (project, import_service) =
                 project::create_project_into_state(&mut candidate_state, path, template_id)?;
-            self.finish_project_replacement(candidate_state, project, created_project_dir.clone())
+            self.finish_project_replacement(
+                candidate_state,
+                import_service,
+                project,
+                created_project_dir.clone(),
+            )
         })();
 
         match prepared {
@@ -171,6 +198,7 @@ impl EditorSession {
     fn finish_project_replacement(
         &self,
         mut candidate_state: EditorState,
+        import_service: ProjectImportService,
         project: LoadedProjectInfo,
         created_project_dir: Option<PathBuf>,
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
@@ -185,6 +213,7 @@ impl EditorSession {
 
         Ok(PreparedProjectReplacement {
             candidate_state,
+            import_service,
             project,
             resolved_component_manifest: candidate_manifest,
             created_project_dir,
@@ -195,7 +224,8 @@ impl EditorSession {
         &mut self,
         replacement: PreparedProjectReplacement,
     ) -> LoadedProjectInfo {
-        self.workspace.replace_state(replacement.candidate_state);
+        self.workspace
+            .replace_project(replacement.candidate_state, replacement.import_service);
         self.jobs.reset_project();
         self.scripts.reset_project();
         self.extensions

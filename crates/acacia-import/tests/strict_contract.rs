@@ -1,130 +1,92 @@
-use std::path::{Path, PathBuf};
+#![cfg(feature = "import-worker-fixtures")]
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
+    ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
 };
-use acacia_import::{
-    ImportPipeline, ImporterRegistrationError, ImporterRegistry, ImporterResolutionError,
-};
+use acacia_import::ImporterCatalogError;
 
-struct NewFormatImporter;
+mod support;
 
-impl Importer for NewFormatImporter {
-    fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "test.new-format",
-            "1",
-            "acacia-core",
-            ["newfmt"],
-            ImportStage::Source,
+fn catalog_entry(id: &str, extension: &str) -> ImporterCatalogEntry {
+    ImporterCatalogEntry::new(
+        ImporterDeclaration::new(
+            ImporterMetadata::new(id, "1", "acacia-core", [extension], ImportStage::Source),
+            ImporterSettingsSchema::empty(),
         )
-    }
-
-    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
-    }
-
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source = std::fs::read(&ctx.source_path)?;
-        let output_path = PathBuf::from(ctx.cache_path(ctx.asset_id)).with_extension("newdata");
-        if let Some(parent) = output_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(&output_path, source)?;
-        let output_hash = hash_file(&output_path)?;
-        Ok(ImportResult::single(
-            ctx.asset_id,
-            "NewAsset",
-            output_path.to_string_lossy(),
-            output_hash,
-            Vec::new(),
-        ))
-    }
-}
-
-struct CollidingImporter;
-
-impl Importer for CollidingImporter {
-    fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "test.collision",
-            "1",
-            "acacia-core",
-            ["NEWFMT"],
-            ImportStage::Source,
-        )
-    }
-
-    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_asset::ImporterSettingsSchema::empty()
-    }
-
-    fn import(&self, _ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        unreachable!("a colliding importer must never enter the catalog")
-    }
+        .unwrap(),
+        ImporterImplementation::BuiltIn,
+        "acacia-test-engine",
+    )
+    .unwrap()
 }
 
 #[test]
 fn public_catalog_is_case_normalized_strict_and_atomic() {
-    let mut registry = ImporterRegistry::new();
-    registry.register(NewFormatImporter).unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let service = support::import_service(project.path(), ImportTarget::default(), &[]);
+    let catalog = service.catalog_snapshot().unwrap();
 
     assert_eq!(
-        registry
-            .resolve(Path::new("assets/example.NEWFMT"))
+        catalog
+            .default_binding_for_source(std::path::Path::new("assets/example.TXT"))
             .unwrap()
-            .metadata()
-            .id,
-        "test.new-format"
+            .importer_id(),
+        "copy"
     );
-    assert!(matches!(
-        registry.resolve(Path::new("assets/example.unknown")),
-        Err(ImporterResolutionError::UnknownExtension { .. })
-    ));
+    assert!(catalog
+        .default_binding_for_source(std::path::Path::new("assets/example.unknown"))
+        .is_err());
 
     assert!(matches!(
-        registry.register(CollidingImporter),
-        Err(ImporterRegistrationError::DuplicateExtensionOwner { .. })
+        ImporterCatalog::new(vec![
+            catalog_entry("test.new-format", "NEWFMT"),
+            catalog_entry("test.collision", "newfmt"),
+        ]),
+        Err(ImporterCatalogError::DuplicateExtensionOwner { .. })
     ));
-    assert_eq!(registry.descriptors().len(), 1);
-    assert_eq!(
-        registry
-            .resolve(Path::new("assets/example.newfmt"))
-            .unwrap()
-            .metadata()
-            .id,
-        "test.new-format"
-    );
+    let catalog = ImporterCatalog::new(vec![catalog_entry("test.new-format", "NEWFMT")]).unwrap();
+    assert_eq!(catalog.importers().len(), 1);
+    assert_eq!(catalog.importers()[0].metadata().id, "test.new-format");
+    assert_eq!(catalog.importers()[0].metadata().extensions, ["newfmt"]);
 }
 
 #[test]
-fn public_pipeline_reimports_when_an_exact_output_disappears() {
+fn project_service_reimports_when_an_exact_output_disappears() {
     let project = tempfile::tempdir().unwrap();
     let assets = project.path().join("assets");
-    let cache = project.path().join(".acacia-cache/imports");
     std::fs::create_dir_all(&assets).unwrap();
-    let source = assets.join("example.NEWFMT");
+    let source = assets.join("example.TXT");
     std::fs::write(&source, b"compiled content").unwrap();
 
-    let mut pipeline = ImportPipeline::new(&assets, &cache);
-    pipeline.register_importer(NewFormatImporter).unwrap();
-    let first = pipeline.import_file(&source).unwrap();
+    let service = support::import_service(project.path(), ImportTarget::default(), &[]);
+    let first = service.import_file(&source).unwrap();
     assert!(first.executed);
-    assert_eq!(first.importer_id, "test.new-format");
+    assert_eq!(first.importer_id, "copy");
     assert_eq!(first.artifacts.len(), 1);
     let output_path = first.artifacts[0].output_path.clone();
     assert_eq!(
-        output_path.extension().and_then(|value| value.to_str()),
-        Some("newdata")
+        first.artifacts[0].object_sha256,
+        acacia_asset::hash_bytes(b"compiled content")
     );
     assert_eq!(std::fs::read(&output_path).unwrap(), b"compiled content");
 
-    let skipped = pipeline.import_file(&source).unwrap();
+    let skipped = service.import_file(&source).unwrap();
     assert!(skipped.is_skipped());
 
     std::fs::remove_file(&output_path).unwrap();
-    let restored = pipeline.import_file(&source).unwrap();
+    let restored = service.import_file(&source).unwrap();
     assert!(restored.executed);
-    assert_eq!(std::fs::read(output_path).unwrap(), b"compiled content");
+    let restored_path = service
+        .begin()
+        .unwrap()
+        .output_path(restored.asset_id)
+        .unwrap()
+        .expect("restored output");
+    assert_eq!(restored_path, output_path);
+    assert_eq!(
+        restored.artifacts[0].object_sha256,
+        first.artifacts[0].object_sha256
+    );
+    assert_eq!(std::fs::read(restored_path).unwrap(), b"compiled content");
 }

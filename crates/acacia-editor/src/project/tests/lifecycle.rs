@@ -326,31 +326,15 @@ fn run_cancellable_command_kills_live_child_on_cancel() {
     );
 }
 
-/// The path-inferred kind for a `.acacia` node file is the canonical "Node"
-/// string — identical to the registry/importer `type_name` (`acacia-import`'s
-/// NodeImporter). Both the never-built (path-inferred) and registered paths
-/// must produce the SAME kind so the Instantiate menu and the instantiate
-/// gate, which match exactly one value, fire for either. This pins the unified
-/// constant against a regression back to the old "Node File" outlier.
-#[test]
-fn node_file_infers_the_canonical_node_kind() {
-    assert_eq!(infer_asset_kind("assets/worlds/level.acacia"), "Node");
-    assert_eq!(infer_asset_kind("player.acacia"), "Node");
-    // Sibling kinds are unaffected by the unification.
-    assert_eq!(infer_asset_kind("ui/main.acaciadata"), "Data");
-    assert_eq!(infer_asset_kind("ui/hud.html"), "UIDocument");
-    assert_eq!(infer_asset_kind("ui/theme.css"), "CSS");
-    assert_eq!(infer_asset_kind("scripts/Enemy.cs"), "Script");
-}
-
 #[test]
 fn create_ui_document_writes_stable_element_ids() {
     let temp = tempfile::tempdir().unwrap();
     write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&mut state, "hud").unwrap();
+    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let markup = std::fs::read_to_string(&file).unwrap();
 
@@ -374,8 +358,9 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
     write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&mut state, "hud").unwrap();
+    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let css_file = file.parent().unwrap().join("theme.css");
     std::fs::write(&css_file, ".panel {\n  color: white;\n}\n").unwrap();
@@ -384,7 +369,7 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
         "<head>\n    <link rel=\"stylesheet\" href=\"theme.css\" />",
     );
     std::fs::write(&file, markup).unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -395,6 +380,7 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
         .clone();
 
     let operation = edit_ui_document_stylesheet_field_journaled(
+        &service,
         &mut state,
         &asset_id,
         "theme.css",
@@ -409,13 +395,13 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
         ".panel {\n  color: #fff;\n}\n"
     );
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".panel {\n  color: white;\n}\n"
     );
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".panel {\n  color: #fff;\n}\n"
@@ -427,11 +413,11 @@ fn edit_css_stylesheet_field_journaled_rewrites_css_asset() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     let css_file = project_dir.join("assets/ui/theme.css");
     std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
     std::fs::write(&css_file, ".panel {\n  color: white;\n}\n").unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -442,7 +428,8 @@ fn edit_css_stylesheet_field_journaled_rewrites_css_asset() {
         .clone();
 
     let operation =
-        edit_css_stylesheet_field_journaled(&mut state, &asset_id, "decl:0:0", "#fff").unwrap();
+        edit_css_stylesheet_field_journaled(&service, &mut state, &asset_id, "decl:0:0", "#fff")
+            .unwrap();
 
     assert!(operation.has_effect());
     assert_eq!(
@@ -450,13 +437,13 @@ fn edit_css_stylesheet_field_journaled_rewrites_css_asset() {
         ".panel {\n  color: #fff;\n}\n"
     );
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".panel {\n  color: white;\n}\n"
     );
 
-    operation.redo().unwrap();
+    operation.redo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".panel {\n  color: #fff;\n}\n"
@@ -469,10 +456,11 @@ fn set_ui_document_style_property_journaled_rewrites_embedded_css() {
     write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&mut state, "hud").unwrap();
+    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -483,6 +471,7 @@ fn set_ui_document_style_property_journaled_rewrites_embedded_css() {
         .clone();
 
     let operation = set_ui_document_style_property_journaled(
+        &service,
         &mut state,
         &asset_id,
         "panel-root",
@@ -496,7 +485,7 @@ fn set_ui_document_style_property_journaled_rewrites_embedded_css() {
     assert!(markup.contains("#panel-root { padding: 16px; }"));
     assert!(markup.contains("<style>"));
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert!(std::fs::read_to_string(&file)
         .unwrap()
         .contains("#panel-root { padding: 12px; }"));
@@ -508,8 +497,9 @@ fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css(
     write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&mut state, "hud").unwrap();
+    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let css_file = file.parent().unwrap().join("theme.css");
     std::fs::write(&css_file, ".root {\n  color: white;\n}\n").unwrap();
@@ -518,7 +508,7 @@ fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css(
         "    <link rel=\"stylesheet\" href=\"theme.css\" />\n  </head>",
     );
     std::fs::write(&file, markup).unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -528,9 +518,10 @@ fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css(
         .id
         .clone();
 
-    let operation =
-        set_ui_document_style_property_journaled(&mut state, &asset_id, "button", "width", "144px")
-            .unwrap();
+    let operation = set_ui_document_style_property_journaled(
+        &service, &mut state, &asset_id, "button", "width", "144px",
+    )
+    .unwrap();
 
     assert!(operation.has_effect());
     assert_eq!(
@@ -538,7 +529,7 @@ fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css(
         ".root {\n  color: white;\n}\n\n#button {\n  width: 144px;\n}\n"
     );
 
-    operation.undo().unwrap();
+    operation.undo(&service).unwrap();
     assert_eq!(
         std::fs::read_to_string(&css_file).unwrap(),
         ".root {\n  color: white;\n}\n"
@@ -551,8 +542,9 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
     write_ui_test_project_manifest(temp.path());
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&mut state, "hud").unwrap();
+    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let style_file = file.parent().unwrap().join("theme.style");
     std::fs::write(&style_file, ".panel {\n  color: white;\n}\n").unwrap();
@@ -561,7 +553,7 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
         "<head>\n    <link rel=\"stylesheet\" href=\"theme.style\" />",
     );
     std::fs::write(&file, markup).unwrap();
-    refresh_project_assets(&mut state).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -572,6 +564,7 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
         .clone();
 
     let error = edit_ui_document_stylesheet_field_journaled(
+        &service,
         &mut state,
         &asset_id,
         "theme.style",

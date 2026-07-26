@@ -1,0 +1,14 @@
+---
+source: crates/acacia-asset/src/registry/tests.rs
+expression: entry
+---
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "path": "assets/textures/hero_diffuse.png",
+  "key": "project://assets/textures/hero_diffuse.png",
+  "type_name": "Texture",
+  "importer": {
+    "importer_id": "image",
+    "settings": {}
+  }
+}

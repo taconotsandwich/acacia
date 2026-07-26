@@ -97,15 +97,20 @@ fn session_imports_and_reimports_assets() {
         crate::state::AssetLifecycleState::Imported
     );
     let asset_id = asset.id.parse().unwrap();
-    let manifest = acacia_asset::ImportManifest::from_toml(
-        &std::fs::read_to_string(acacia_asset::project_import_manifest_path(&project_dir)).unwrap(),
-    )
-    .unwrap();
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
-    let output = manifest
-        .output_for_profile(asset_id, &target_key)
+    let target = acacia_asset::ImportTarget::default();
+    let store = acacia_asset::ProjectImportStore::open(&project_dir).unwrap();
+    let output = store
+        .manifest(&target)
+        .unwrap()
+        .output(asset_id)
         .expect("import records the exact output");
-    assert!(std::path::Path::new(&output.output_path).is_file());
+    let expected_object_path = store.object_path(&output.object_sha256);
+    let object_path = store
+        .output_path(&target, asset_id)
+        .unwrap()
+        .expect("validated output");
+    assert_eq!(object_path, expected_object_path);
+    assert!(object_path.is_file());
 
     std::fs::write(&asset_path, "changed").unwrap();
     session.refresh_assets();

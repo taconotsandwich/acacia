@@ -74,14 +74,19 @@ compression = "none"
     // Write the node into the import cache exactly as the node importer does:
     // verbatim binary, keeping the `Camera2D` name-form component key.
     let imported = acacia_node::binary::write_binary(&authored_camera_node(2.5)).unwrap();
-    let cache_dir = project_dir.join(".acacia-cache");
-    write_node_import_output(&cache_dir, &test_target_key(), id, "camera.bin", &imported);
+    write_node_import_output(
+        project_dir,
+        &test_target(),
+        id,
+        id,
+        "camera.bin",
+        &imported,
+    );
 
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        write_registry_toml(&[(id, "worlds/main.acacia")]),
-    )
-    .unwrap();
+    write_project_registry(
+        project_dir,
+        &write_registry_toml(&[(id, "worlds/main.acacia")]),
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
@@ -145,14 +150,19 @@ compression = "none"
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
 
     let imported = acacia_node::binary::write_binary(&authored_camera_node(1.0)).unwrap();
-    let cache_dir = project_dir.join(".acacia-cache");
-    write_node_import_output(&cache_dir, &test_target_key(), id, "camera.bin", &imported);
+    write_node_import_output(
+        project_dir,
+        &test_target(),
+        id,
+        id,
+        "camera.bin",
+        &imported,
+    );
 
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        write_registry_toml(&[(id, "worlds/main.acacia")]),
-    )
-    .unwrap();
+    write_project_registry(
+        project_dir,
+        &write_registry_toml(&[(id, "worlds/main.acacia")]),
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)
@@ -196,19 +206,27 @@ enabled = ["acacia-render2d"]
     let authoring = super::authoring_registry::authoring_components();
     let (canonical, issues) =
         acacia_node::canonicalize_node_components(&authored_camera_node(3.0), &authoring.registry);
-    assert!(issues.is_empty(), "fixture canonicalizes cleanly: {issues:?}");
+    assert!(
+        issues.is_empty(),
+        "fixture canonicalizes cleanly: {issues:?}"
+    );
 
     let imported = acacia_node::binary::write_binary(&canonical).unwrap();
-    let cache_dir = project_dir.join(".acacia-cache");
-    write_node_import_output(&cache_dir, &test_target_key(), id, "camera.bin", &imported);
+    write_node_import_output(
+        project_dir,
+        &test_target(),
+        id,
+        id,
+        "camera.bin",
+        &imported,
+    );
 
     // No content_groups config: the node falls into the default group, which
     // exercises the second (default-group) staging site.
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        write_registry_toml(&[(id, "worlds/main.acacia")]),
-    )
-    .unwrap();
+    write_project_registry(
+        project_dir,
+        &write_registry_toml(&[(id, "worlds/main.acacia")]),
+    );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     build_and_pack_content_groups(&ctx).unwrap();

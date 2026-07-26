@@ -35,9 +35,9 @@ fn tmx_object_layer_emits_collider_nodes() {
     let map_path = dir.join("level.tmx");
     fs::write(&map_path, TMX_WITH_OBJECT_LAYER).expect("write tmx");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
+    let ctx = make_ctx(&map_path, &cache_dir);
     let result = TiledMapImporter
-        .import(&mut ctx)
+        .execute(&ctx)
         .expect("import should succeed");
 
     let node_output = result
@@ -181,8 +181,8 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
     let map_path = dir.join("level.tmj");
     fs::write(&map_path, map_json).expect("write tmj");
 
-    let mut ctx = make_ctx(&map_path, &cache_dir);
-    let result = TiledMapImporter.import(&mut ctx).expect("import");
+    let ctx = make_ctx(&map_path, &cache_dir);
+    let result = TiledMapImporter.execute(&ctx).expect("import");
 
     let node_output = result
         .outputs

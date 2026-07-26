@@ -1,11 +1,13 @@
 use super::*;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use acacia_core::AssetId;
 use acacia_editor::state::AssetEntry;
-use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportOutcome};
+use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportBatchCancellation, ImportOutcome};
+
+use super::test_support::fixture_project_import_service;
 
 fn exts(list: &[&str]) -> HashSet<String> {
     list.iter().map(|e| e.to_string()).collect()
@@ -38,48 +40,66 @@ fn worker_reaping_joins_only_finished_threads() {
 }
 
 #[test]
-fn cancellation_stops_before_the_next_batch_item() {
-    let cancel = AtomicBool::new(false);
-    let mut visited = Vec::new();
-
-    let cancelled = visit_until_cancelled(&[1, 2, 3], &cancel, |item| {
-        visited.push(*item);
-        cancel.store(true, Ordering::SeqCst);
-    });
-
-    assert!(cancelled);
-    assert_eq!(visited, vec![1]);
-}
-
-#[test]
 fn cancellation_retains_the_import_flight_until_terminal_delivery() {
-    let job_id = EditorJobId::from_u64(42);
+    let mut session = EditorSession::new();
+    let job_id = session.enqueue_job(EditorJobKind::ImportAssets, "Auto-import two assets");
+    session.start_job(job_id);
     let other = EditorJobId::from_u64(43);
-    let flight = ImportFlight {
-        job_id,
-        cancel: Arc::new(AtomicBool::new(false)),
-    };
-    let in_flight = Some(flight);
+    let batch = vec![
+        "assets/hero.gltf".to_string(),
+        "assets/hero.png".to_string(),
+    ];
+    let flight = ImportFlight::new(job_id, ImportBatchCancellation::new(), batch.clone());
+    let mut in_flight = Some(flight);
 
     assert!(!in_flight.as_ref().expect("flight").request_cancel(other));
     assert!(in_flight.as_ref().expect("flight").request_cancel(job_id));
+    in_flight
+        .as_mut()
+        .expect("flight")
+        .retain_expanded_sources(&[
+            "assets/dependent.scene".to_string(),
+            "assets/prerequisite.texture".to_string(),
+        ]);
     assert!(in_flight.as_ref().expect("flight").is_cancelled());
     assert_eq!(in_flight.as_ref().expect("flight").job_id, job_id);
+    assert_eq!(
+        in_flight.as_ref().expect("flight").batch,
+        vec![
+            "assets/dependent.scene".to_string(),
+            "assets/hero.gltf".to_string(),
+            "assets/hero.png".to_string(),
+            "assets/prerequisite.texture".to_string(),
+        ]
+    );
+    assert_eq!(
+        session
+            .jobs()
+            .iter()
+            .find(|job| job.id == job_id)
+            .expect("auto-import job")
+            .status,
+        EditorJobStatus::Running
+    );
 }
 
 #[test]
 fn shutdown_cancels_and_joins_live_import_threads() {
     let job_id = EditorJobId::from_u64(44);
-    let cancel = Arc::new(AtomicBool::new(false));
-    let worker_cancel = Arc::clone(&cancel);
+    let cancel = ImportBatchCancellation::new();
+    let worker_cancel = cancel.clone();
     let (settled_tx, settled_rx) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
-        while !worker_cancel.load(Ordering::SeqCst) {
+        while !worker_cancel.is_cancelled() {
             std::thread::yield_now();
         }
         settled_tx.send(()).expect("report settled worker");
     });
-    let mut in_flight = Some(ImportFlight { job_id, cancel });
+    let mut in_flight = Some(ImportFlight::new(
+        job_id,
+        cancel,
+        vec!["assets/hero.gltf".to_string()],
+    ));
     let mut workers = vec![worker];
 
     cancel_and_join_threads(&mut in_flight, &mut workers);
@@ -161,7 +181,7 @@ fn deferred_dependency_events_replay_only_unhandled_owners() {
         [path.clone()],
         &BTreeSet::from(["assets/a.gltf".to_string()]),
     );
-    let refreshed = HashMap::from([(
+    let refreshed = BTreeMap::from([(
         path,
         vec!["assets/a.gltf".to_string(), "assets/b.gltf".to_string()],
     )]);
@@ -180,7 +200,7 @@ fn later_direct_import_covers_an_earlier_deferred_event() {
     let mut deferred = DeferredDependencyEvents::default();
     deferred.defer_paths([path.clone()], &BTreeSet::new());
     deferred.note_later_targets(&BTreeSet::from([owner.clone()]));
-    let refreshed = HashMap::from([(path, vec![owner])]);
+    let refreshed = BTreeMap::from([(path, vec![owner])]);
 
     assert!(deferred.resolve_after_refresh(&refreshed).is_empty());
 }
@@ -191,7 +211,7 @@ fn deferred_dependency_events_remain_until_a_successful_refresh() {
     let owner = "assets/model.gltf".to_string();
     let mut deferred = DeferredDependencyEvents::default();
     deferred.defer_paths([path.clone()], &BTreeSet::new());
-    let mut current = HashMap::new();
+    let mut current = BTreeMap::new();
 
     assert_eq!(
         apply_dependency_index_refresh(
@@ -202,7 +222,7 @@ fn deferred_dependency_events_remain_until_a_successful_refresh() {
         Err("temporary refresh failure".to_string())
     );
 
-    let refreshed = HashMap::from([(path, vec![owner.clone()])]);
+    let refreshed = BTreeMap::from([(path, vec![owner.clone()])]);
     assert_eq!(
         apply_dependency_index_refresh(&mut current, &mut deferred, Ok(refreshed)),
         Ok(vec![owner])
@@ -230,7 +250,7 @@ fn classify_fires_for_importable_extensions() {
 #[test]
 fn external_input_events_reimport_every_owner() {
     let importable = exts(&["gltf", "obj"]);
-    let dependency_index = HashMap::from([(
+    let dependency_index = BTreeMap::from([(
         "assets/models/shared.bin".to_string(),
         vec![
             "assets/models/hero.gltf".to_string(),
@@ -265,7 +285,7 @@ fn external_input_events_reimport_every_owner() {
 #[test]
 fn importable_external_input_reimports_itself_and_owners() {
     let importable = exts(&["gltf", "png"]);
-    let dependency_index = HashMap::from([(
+    let dependency_index = BTreeMap::from([(
         "assets/textures/hero.png".to_string(),
         vec!["assets/models/hero.gltf".to_string()],
     )]);
@@ -284,39 +304,6 @@ fn importable_external_input_reimports_itself_and_owners() {
     );
 }
 
-#[test]
-fn analyzer_index_routes_every_sidecar_kind_without_extension_rules() {
-    let importable = exts(&["wav", "png", "fbx", "gltf", "glb", "obj", "aseprite"]);
-    let cases = [
-        ("assets/music.wav.audioimport", "assets/music.wav"),
-        ("assets/hero.png.spriteimport", "assets/hero.png"),
-        ("assets/height.png.terrainimport", "assets/height.png"),
-        ("assets/hero.fbximport", "assets/hero.fbx"),
-        ("assets/scene.gltfimport", "assets/scene.gltf"),
-        ("assets/prop.objimport", "assets/prop.obj"),
-        (
-            "assets/character.aseprite.asepriteimport",
-            "assets/character.aseprite",
-        ),
-    ];
-    let dependency_index = cases
-        .iter()
-        .map(|(sidecar, owner)| ((*sidecar).to_string(), vec![(*owner).to_string()]))
-        .collect();
-
-    for (sidecar, owner) in cases {
-        assert_eq!(classify_event(sidecar, &importable), EventClass::Ignore);
-        assert_eq!(
-            event_import_targets(sidecar, EventState::Present, &importable, &dependency_index,),
-            vec![owner.to_string()]
-        );
-        assert_eq!(
-            event_import_targets(sidecar, EventState::Removed, &importable, &dependency_index,),
-            vec![owner.to_string()]
-        );
-    }
-}
-
 #[cfg(feature = "editor-package-acacia-import-aseprite")]
 #[test]
 fn package_manifest_change_refreshes_aseprite_extensions() {
@@ -325,23 +312,24 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
     let manifest = project_dir.path().join("acacia.toml");
     std::fs::write(
         &manifest,
-        "[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
     )
     .expect("write initial project manifest");
-    let initial = std::fs::read(&manifest).expect("read initial manifest");
+    let service = fixture_project_import_service(project_dir.path());
+    let mut observed = std::fs::read(&manifest).expect("read initial manifest");
     assert!(
-        importable_extensions_if_packages_changed(project_dir.path(), &initial)
+        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
             .expect("unchanged package manifest")
             .is_none()
     );
 
     std::fs::write(
         &manifest,
-        "[engine.packages]\nenabled = [\"acacia-import-aseprite\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-import-aseprite\"]\n",
     )
     .expect("enable Aseprite package");
-    let (enabled_manifest, extensions) =
-        importable_extensions_if_packages_changed(project_dir.path(), &initial)
+    let extensions =
+        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
             .expect("refresh package import extensions")
             .expect("package manifest changed");
     assert!(extensions.contains("ase"));
@@ -349,54 +337,15 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
 
     std::fs::write(
         &manifest,
-        "[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
     )
     .expect("disable Aseprite package");
-    let (_, extensions) =
-        importable_extensions_if_packages_changed(project_dir.path(), &enabled_manifest)
+    let extensions =
+        importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
             .expect("refresh package import extensions")
             .expect("package manifest changed");
     assert!(!extensions.contains("ase"));
     assert!(!extensions.contains("aseprite"));
-}
-
-#[test]
-fn project_analyzers_index_missing_generic_sidecars() {
-    let project_dir = tempfile::tempdir().expect("create project temp dir");
-    std::fs::write(
-        project_dir.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = [\"acacia-audio\", \"acacia-terrain\", \"acacia-import-gltf\", \"acacia-import-fbx\", \"acacia-import-obj\"]\n",
-    )
-    .expect("write project manifest");
-    let assets_dir = project_dir.path().join("assets");
-    std::fs::create_dir_all(&assets_dir).expect("create assets dir");
-    for source in [
-        "MUSIC.WAV",
-        "hero.png",
-        "scene.gltf",
-        "character.fbx",
-        "prop.obj",
-    ] {
-        std::fs::write(assets_dir.join(source), []).expect("write source");
-    }
-
-    let index = acacia_editor::project::project_import_dependency_index(project_dir.path())
-        .expect("build project dependency index");
-
-    for (sidecar, owner) in [
-        ("assets/MUSIC.WAV.audioimport", "assets/MUSIC.WAV"),
-        ("assets/hero.png.spriteimport", "assets/hero.png"),
-        ("assets/hero.png.terrainimport", "assets/hero.png"),
-        ("assets/scene.gltfimport", "assets/scene.gltf"),
-        ("assets/character.fbximport", "assets/character.fbx"),
-        ("assets/prop.objimport", "assets/prop.obj"),
-    ] {
-        assert_eq!(
-            index.get(sidecar),
-            Some(&vec![owner.to_string()]),
-            "missing analyzer owner for {sidecar}"
-        );
-    }
 }
 
 #[test]
@@ -407,21 +356,21 @@ fn removed_primary_source_is_not_queued_for_import() {
         "assets/hero.gltf",
         EventState::Removed,
         &importable,
-        &HashMap::new(),
+        &BTreeMap::new(),
     )
     .is_empty());
 }
 
 #[test]
-fn classify_ignores_cache_registry_temp_and_hidden() {
+fn classify_ignores_hidden_and_editor_scratch_paths() {
     let importable = exts(&["fbx", "png"]);
     for ignored in [
-        "assets/.acacia-cache/imports/desktop/x.bin", // hidden cache dir
-        "assets/hero.fbx.tmp",                        // editor temp
-        "assets/hero.fbx~",                           // scratch
-        "assets/.hidden.fbx",                         // dotfile
-        "assets.registry",                            // registry artifact
-        "assets/.DS_Store",                           // hidden OS file
+        "assets/.editor/imports/x.bin", // hidden directory
+        "assets/hero.fbx.tmp",          // editor temp
+        "assets/hero.fbx~",             // scratch
+        "assets/.hidden.fbx",           // dotfile
+        "assets/import-state.registry", // generated registry extension
+        "assets/.DS_Store",             // hidden OS file
     ] {
         assert_eq!(
             classify_event(ignored, &importable),
@@ -457,14 +406,17 @@ fn import_outcomes_report_every_changed_and_removed_artifact() {
     let added_subasset = AssetId::new();
     let removed_subasset = AssetId::new();
     let unchanged_subasset = AssetId::new();
-    let artifact = |kind, asset_id, subasset: Option<&str>| ArtifactChange {
-        kind,
-        asset_id,
-        subasset: subasset.map(str::to_string),
-        type_name: "TestAsset".to_string(),
-        output_path: PathBuf::from(format!("/cache/{asset_id}.asset")),
-        output_hash: "hash".to_string(),
-        dependencies: Vec::new(),
+    let artifact = |kind, asset_id: AssetId, subasset: Option<&str>| {
+        let object_sha256 = acacia_asset::hash_bytes(asset_id.to_string().as_bytes());
+        ArtifactChange {
+            kind,
+            asset_id,
+            subasset: subasset.map(str::to_string),
+            type_name: "TestAsset".to_string(),
+            output_path: PathBuf::from("/opaque/test-output"),
+            object_sha256,
+            dependencies: Vec::new(),
+        }
     };
     let outcomes = vec![ImportOutcome {
         asset_id: primary,
@@ -496,14 +448,14 @@ fn import_outcomes_report_every_changed_and_removed_artifact() {
 }
 
 #[test]
-fn fingerprint_diff_reports_changed_added_and_removed_asset_ids() {
+fn action_digest_diff_reports_changed_added_and_removed_asset_ids() {
     let unchanged = AssetId::new();
     let changed = AssetId::new();
     let removed = AssetId::new();
     let added = AssetId::new();
-    let entry = |id: AssetId, fingerprint: &str| {
+    let entry = |id: AssetId, digest: &str| {
         AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
-            .with_import_fingerprint(fingerprint)
+            .with_import_action_sha256(digest)
     };
     let before = vec![
         entry(unchanged, "same"),
@@ -525,41 +477,41 @@ fn fingerprint_diff_reports_changed_added_and_removed_asset_ids() {
 }
 
 #[test]
-fn fingerprint_tracker_is_idempotent_between_asset_refreshes() {
+fn action_tracker_is_idempotent_between_asset_refreshes() {
     let id = AssetId::new();
     let assets = vec![
         AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
-            .with_import_fingerprint("first"),
+            .with_import_action_sha256("first"),
     ];
-    let mut tracker = ImportedAssetFingerprintTracker::new(&assets);
+    let mut tracker = ImportedAssetActionTracker::new(&assets);
 
     assert!(tracker.update(&assets).is_empty());
     let reimported = vec![
         AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
-            .with_import_fingerprint("second"),
+            .with_import_action_sha256("second"),
     ];
     assert_eq!(tracker.update(&reimported).changed, vec![id]);
     assert!(tracker.update(&reimported).is_empty());
 }
 
 #[test]
-fn fingerprint_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
+fn action_digest_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
     let model_id = AssetId::new();
     let child_id = AssetId::new();
     let before = vec![
         AssetEntry::new(model_id.to_string(), "hero", "Model", "assets/hero.glb")
-            .with_import_fingerprint("old-model"),
+            .with_import_action_sha256("old-model"),
         AssetEntry::new(
             child_id.to_string(),
             "walk",
             "AnimationClip3D",
             "assets/hero.glb#animation/1.animclip",
         )
-        .with_import_fingerprint("old-model"),
+        .with_import_action_sha256("old-model"),
     ];
     let after = vec![
         AssetEntry::new(model_id.to_string(), "hero", "Model", "assets/hero.glb")
-            .with_import_fingerprint("new-model"),
+            .with_import_action_sha256("new-model"),
     ];
 
     let changes = imported_asset_changes(&before, &after);

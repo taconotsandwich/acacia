@@ -79,9 +79,19 @@ fn animated_scene_root_retains_nondefault_import_scale() {
     let source = tempfile::tempdir().unwrap();
     let path = source.path().join("scaled.glb");
     fs::write(&path, unskinned_translation_glb()).unwrap();
-    fs::write(source.path().join("scaled.gltfimport"), "scale = 2.5\n").unwrap();
+    let mut values = acacia_model_import::model_import_settings_schema(
+        acacia_gltf::model_import_capabilities(true),
+    )
+    .defaults()
+    .values()
+    .clone();
+    values.insert(
+        "scale".to_string(),
+        acacia_asset::ImporterSettingValue::Float(2.5),
+    );
+    let settings = acacia_asset::ImporterSettings::new(values).unwrap();
 
-    let imported = import_path(&path).unwrap();
+    let imported = import_path_with_settings(&path, settings).unwrap();
     let file = node_file(by_subasset(&imported.result, "node.acacia"));
     let animated = find_node(&file, "AnimatedNode");
     let transform = animated.transform_3d.as_ref().unwrap();
@@ -156,7 +166,7 @@ fn cc0_fixtures_all_import() {
     }
 }
 
-// -- dirty-tracking: external buffers and images feed the input fingerprint --
+// -- dirty tracking: external buffers and images are declared source inputs --
 
 /// Write a text `.gltf` whose geometry lives in an external `.bin` and whose
 /// base-color texture is an external image, next to those sibling files.
@@ -213,24 +223,24 @@ fn stage_external_gltf() -> (TempDir, PathBuf, PathBuf, PathBuf) {
 
 /// The external `.bin` buffer and external image a `.gltf` references are both
 /// registered as import inputs, and that set is exactly what `analyze`
-/// reports up front (via `gltf_model_input_files`), so the pre-flight and
-/// post-import fingerprints agree and the importer does not re-run every pass.
+/// reports up front (via `gltf_model_input_files`), so analysis and execution
+/// agree and the importer does not re-run every pass.
 #[test]
 fn external_buffer_and_image_are_tracked_by_analysis() {
     let (_dir, gltf, buffer, image) = stage_external_gltf();
+    let buffer = fs::canonicalize(buffer).expect("canonical buffer");
+    let image = fs::canonicalize(image).expect("canonical image");
 
-    let cache = tempfile::tempdir().unwrap();
-    let mut ctx = ImportContext::new(
-        AssetId::new(),
-        gltf.to_string_lossy().into_owned(),
-        cache.path().to_string_lossy().into_owned(),
-        acacia_asset::ImporterSettings::empty(),
-    );
-    GltfImporter
-        .import(&mut ctx)
-        .expect("external-file glTF import should succeed");
-
-    let mut registered = ctx.fingerprint_inputs.clone();
+    let analysis = GltfImporter
+        .analyze(&analyze_request(
+            &gltf,
+            acacia_model_import::model_import_settings_schema(
+                acacia_gltf::model_import_capabilities(true),
+            )
+            .defaults(),
+        ))
+        .expect("analyze external-file glTF");
+    let mut registered = analysis.source_inputs().to_vec();
     registered.sort();
     assert!(
         registered.contains(&buffer),
@@ -241,7 +251,8 @@ fn external_buffer_and_image_are_tracked_by_analysis() {
         "external image must be a registered input: {registered:?}"
     );
 
-    let mut declared = acacia_gltf::gltf_model_input_files(&gltf);
+    let asset_root = gltf.parent().unwrap().canonicalize().unwrap();
+    let mut declared = acacia_gltf::gltf_model_input_files(&gltf, &asset_root).unwrap();
     declared.sort();
     assert_eq!(
         declared, registered,

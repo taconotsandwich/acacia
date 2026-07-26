@@ -22,107 +22,231 @@ use acacia_project::{
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+fn fixture_import_worker_path() -> PathBuf {
+    std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
+        .map(PathBuf::from)
+        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker")
+}
+
+fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
+    let service =
+        assets::project_import_service_for_build_with_worker(ctx, &fixture_import_worker_path())?;
+    assets::step_import(ctx, &service)
+}
+
+fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
+    assets::step_merge_package_assets_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
+}
+
+fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
+    assets::step_pack_nodes_with_catalog(ctx, &acacia_asset::ImporterCatalog::empty())
+}
+
 fn build_and_pack_content_groups(
     ctx: &BuildContext,
 ) -> Result<shader_validation::ShaderBuildOutput, CliError> {
-    let manifest_path = ctx.cache_dir.join("import.manifest");
-    if !manifest_path.exists() {
-        std::fs::create_dir_all(&ctx.cache_dir)?;
-        std::fs::write(
-            manifest_path,
-            acacia_asset::ImportManifest::new()
-                .to_toml()
-                .map_err(|error| CliError::Other(error.to_string()))?,
-        )?;
+    let target = ctx.target.import_target(ctx.role);
+    let store = acacia_asset::ProjectImportStore::open(&ctx.project_dir)?;
+    if store.manifest(&target).is_none() {
+        ensure_import_target(&ctx.project_dir, &target);
     }
     let shaders = step_build_shader_library(ctx)?;
     step_pack_content_groups(ctx, &shaders.project_assets)?;
     Ok(shaders)
 }
 
+fn ensure_import_target(project_root: &Path, target: &acacia_asset::ImportTarget) {
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
+    write.manifest_mut(target);
+    write.commit().unwrap();
+}
+
 fn record_import_output(
-    cache_dir: &Path,
-    profile: &str,
+    project_root: &Path,
+    target: &acacia_asset::ImportTarget,
     asset_id: AssetId,
     subasset: Option<&str>,
     type_name: &str,
     output_path: &Path,
 ) {
-    let manifest_path = cache_dir.join("import.manifest");
-    let mut manifest = if manifest_path.exists() {
-        acacia_asset::ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap())
-            .unwrap()
+    let missing = !output_path.is_file();
+    let bytes = if missing {
+        b"missing-test-output".to_vec()
     } else {
-        acacia_asset::ImportManifest::new()
+        std::fs::read(output_path).unwrap()
     };
-    let output_hash = if output_path.is_file() {
-        acacia_asset::hash_file(output_path).unwrap()
-    } else {
-        "missing-test-output".to_string()
-    };
-    manifest
-        .upsert(acacia_asset::ImportRecord {
-            source_path: format!("assets/test-{asset_id}.asset"),
-            profile_name: profile.to_string(),
-            importer_id: "test.importer".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: format!("test-{asset_id}-{profile}"),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![acacia_asset::ManifestOutput {
+    let committed = publish_import_output(
+        project_root,
+        target,
+        asset_id,
+        asset_id,
+        subasset,
+        type_name,
+        output_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("output.bin"),
+        &bytes,
+    );
+    if missing {
+        std::fs::remove_file(committed).unwrap();
+    }
+}
+
+fn publish_import_output(
+    project_root: &Path,
+    target: &acacia_asset::ImportTarget,
+    primary_asset_id: AssetId,
+    asset_id: AssetId,
+    subasset: Option<&str>,
+    type_name: &str,
+    file_name: &str,
+    contents: &[u8],
+) -> PathBuf {
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged = savepoint.output_dir().join(file_name);
+    if let Some(parent) = staged.parent() {
+        std::fs::create_dir_all(parent).unwrap();
+    }
+    std::fs::write(&staged, contents).unwrap();
+    let prepared = savepoint.prepare(&[staged]).unwrap();
+    let prepared_output = prepared.outputs().next().expect("prepared import output");
+    let object_sha256 = prepared_output.object_sha256().clone();
+    let source_key =
+        acacia_asset::AssetKey::project(format!("assets/test-{primary_asset_id}.asset")).unwrap();
+    let record = acacia_asset::ImportRecord {
+        action: acacia_asset::ImportActionIdentity::new(
+            acacia_asset::ImportPrimaryInput::new(
+                primary_asset_id,
+                source_key,
+                acacia_asset::hash_bytes(
+                    format!("test-{primary_asset_id}-{}", target.cache_key()).as_bytes(),
+                ),
+            )
+            .unwrap(),
+            Vec::new(),
+            Vec::new(),
+            acacia_asset::ImporterSettings::empty(),
+            target.clone(),
+            acacia_asset::ImporterActionIdentity::new(
+                "test.importer",
+                "1",
+                "test",
+                "test-package",
+                "acacia-test-engine",
+                acacia_asset::ImporterImplementation::BuiltIn,
+            )
+            .unwrap(),
+        )
+        .unwrap(),
+        outputs: if primary_asset_id == asset_id {
+            vec![acacia_asset::ManifestOutput {
                 asset_id,
-                subasset: subasset.map(str::to_string),
+                subasset: None,
                 type_name: type_name.to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash,
+                object_sha256,
                 dependencies: Vec::new(),
-            }],
-        })
-        .unwrap();
-    std::fs::create_dir_all(cache_dir).unwrap();
-    std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
+            }]
+        } else {
+            vec![
+                acacia_asset::ManifestOutput {
+                    asset_id: primary_asset_id,
+                    subasset: None,
+                    type_name: "TestPrimary".to_string(),
+                    object_sha256: object_sha256.clone(),
+                    dependencies: Vec::new(),
+                },
+                acacia_asset::ManifestOutput {
+                    asset_id,
+                    subasset: subasset.map(str::to_string),
+                    type_name: type_name.to_string(),
+                    object_sha256,
+                    dependencies: Vec::new(),
+                },
+            ]
+        },
+    };
+    write.manifest_mut(target).upsert(record).unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    let store = write.commit().unwrap();
+    store
+        .output_path(target, asset_id)
+        .unwrap()
+        .expect("committed import output")
 }
 
 fn write_import_output(
-    cache_dir: &Path,
-    profile: &str,
+    project_root: &Path,
+    target: &acacia_asset::ImportTarget,
     asset_id: AssetId,
     file_name: &str,
     contents: &[u8],
 ) -> PathBuf {
-    let output_path = cache_dir.join(profile).join(file_name);
-    std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
-    std::fs::write(&output_path, contents).unwrap();
-    record_import_output(
-        cache_dir,
-        profile,
+    publish_import_output(
+        project_root,
+        target,
+        asset_id,
         asset_id,
         None,
         "TestAsset",
-        &output_path,
-    );
-    output_path
+        file_name,
+        contents,
+    )
 }
 
 fn write_node_import_output(
-    cache_dir: &Path,
-    profile: &str,
+    project_root: &Path,
+    target: &acacia_asset::ImportTarget,
+    source_id: AssetId,
     asset_id: AssetId,
     file_name: &str,
     contents: &[u8],
 ) -> PathBuf {
-    let output_path = cache_dir.join(profile).join(file_name);
-    std::fs::create_dir_all(output_path.parent().unwrap()).unwrap();
-    std::fs::write(&output_path, contents).unwrap();
-    record_import_output(
-        cache_dir,
-        profile,
+    publish_import_output(
+        project_root,
+        target,
+        source_id,
         asset_id,
         Some("node.acacia"),
         "Node",
-        &output_path,
-    );
-    output_path
+        file_name,
+        contents,
+    )
+}
+
+fn write_project_registry(project_root: &Path, registry_toml: &str) {
+    let registry = acacia_asset::AssetRegistry::from_toml(registry_toml).unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
+    *write.registry_mut() = registry;
+    write.commit().unwrap();
+}
+
+fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
+    let mut registry = String::from("schema = 2\n\n");
+    for (id, path) in entries {
+        let registry_path = if path.starts_with("assets/") {
+            (*path).to_string()
+        } else {
+            format!("assets/{path}")
+        };
+        let type_name = acacia_asset::asset_type_for_path(path);
+        let importer_id = match Path::new(path)
+            .extension()
+            .and_then(|extension| extension.to_str())
+        {
+            Some("png") => "image",
+            Some("wav") => "audio",
+            Some("glb") => "gltf",
+            Some("wgsl") => "shader",
+            Some("acacia") => "node",
+            extension => panic!("test registry path has no catalog owner: {extension:?}"),
+        };
+        registry.push_str(&format!(
+            "[[assets]]\nid = \"{id}\"\npath = \"{registry_path}\"\nkey = \"project://{registry_path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"{importer_id}\"\n\n[assets.importer.settings]\n\n",
+        ));
+    }
+    registry
 }
 
 include!("tests/project_context_tests.rs");

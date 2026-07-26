@@ -4,8 +4,7 @@ mod animation;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    hash_file, project_import_cache_dir, target_cache_path, ImportManifest, ImportRecord,
-    ImportTarget, ManifestOutput,
+    hash_bytes, AssetRegistry, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore,
 };
 use acacia_core::AssetId;
 use acacia_material::MaterialStore;
@@ -22,55 +21,95 @@ const CRATE_SOURCE_ID: u128 = 0x801;
 const KNOB_SOURCE_ID: u128 = 0x802;
 
 fn write_fragment_manifest(
-    cache_dir: &std::path::Path,
+    project_root: &std::path::Path,
     source_path: &str,
+    source_id: AssetId,
     asset_id: AssetId,
-    output_path: &std::path::Path,
+    bytes: &[u8],
 ) {
     write_manifest_output(
-        cache_dir,
+        project_root,
         source_path,
+        source_id,
         asset_id,
         Some("node.acacia"),
         "Node",
-        output_path,
+        bytes,
     );
 }
 
 fn write_manifest_output(
-    cache_dir: &std::path::Path,
+    project_root: &std::path::Path,
     source_path: &str,
+    source_id: AssetId,
     asset_id: AssetId,
     subasset: Option<&str>,
     type_name: &str,
-    output_path: &std::path::Path,
+    bytes: &[u8],
 ) {
-    let manifest_path = cache_dir.join("import.manifest");
-    let mut manifest = if manifest_path.exists() {
-        ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap()
-    } else {
-        ImportManifest::new()
-    };
-    manifest
-        .upsert(ImportRecord {
-            source_path: source_path.to_string(),
-            profile_name: ImportTarget::default().cache_key(),
-            importer_id: "test.model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: "test-fingerprint".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![ManifestOutput {
-                asset_id,
-                subasset: subasset.map(str::to_string),
-                type_name: type_name.to_string(),
-                output_path: output_path.to_string_lossy().to_string(),
-                output_hash: hash_file(output_path).unwrap(),
+    let target = ImportTarget::default();
+    let mut write = ProjectImportStore::begin_write(project_root).unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged = savepoint.output_dir().join(format!("{asset_id}.bin"));
+    std::fs::write(&staged, bytes).unwrap();
+    let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
+    let output = prepared.outputs().next().unwrap();
+    let object_sha256 = output.object_sha256().clone();
+    let outputs = match subasset {
+        Some(fragment) => vec![
+            ManifestOutput {
+                asset_id: source_id,
+                subasset: None,
+                type_name: "Model".to_string(),
+                object_sha256: object_sha256.clone(),
                 dependencies: Vec::new(),
-            }],
+            },
+            ManifestOutput {
+                asset_id,
+                subasset: Some(fragment.to_string()),
+                type_name: type_name.to_string(),
+                object_sha256,
+                dependencies: Vec::new(),
+            },
+        ],
+        None => vec![ManifestOutput {
+            asset_id,
+            subasset: None,
+            type_name: type_name.to_string(),
+            object_sha256,
+            dependencies: Vec::new(),
+        }],
+    };
+    write
+        .manifest_mut(&target)
+        .upsert(ImportRecord {
+            action: acacia_asset::ImportActionIdentity::new(
+                acacia_asset::ImportPrimaryInput::new(
+                    source_id,
+                    acacia_asset::AssetKey::project(source_path).unwrap(),
+                    hash_bytes(bytes),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                acacia_asset::ImporterSettings::empty(),
+                target.clone(),
+                acacia_asset::ImporterActionIdentity::new(
+                    "test.model",
+                    "1",
+                    "test",
+                    "test-package",
+                    "acacia-test-engine",
+                    acacia_asset::ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+            outputs,
         })
         .unwrap();
-    std::fs::write(manifest_path, manifest.to_toml().unwrap()).unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
 }
 
 fn compiled_unlit_material(base_color: [f32; 4]) -> Vec<u8> {
@@ -199,9 +238,6 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     }
 
     let project = tempfile::tempdir().unwrap();
-    let cache_dir =
-        project_import_cache_dir(project.path()).join(ImportTarget::default().cache_key());
-    std::fs::create_dir_all(&cache_dir).unwrap();
 
     let crate_mesh_id = AssetId::new();
     let crate_material_id = AssetId::new();
@@ -214,77 +250,63 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         sphere.vertex_count(),
         "fixture meshes must be distinguishable by vertex count"
     );
-    let crate_mesh_path = cache_dir.join(format!("{crate_mesh_id}.meshdata"));
-    let knob_mesh_path = cache_dir.join(format!("{knob_mesh_id}.meshdata"));
-    let crate_material_path = cache_dir.join(format!("{crate_material_id}.materialdata"));
-    let knob_material_path = cache_dir.join(format!("{knob_material_id}.materialdata"));
-    std::fs::write(&crate_mesh_path, encode_mesh(&cube)).unwrap();
-    std::fs::write(&knob_mesh_path, encode_mesh(&sphere)).unwrap();
-    std::fs::write(
-        &crate_material_path,
-        compiled_unlit_material([1.0, 1.0, 1.0, 1.0]),
-    )
-    .unwrap();
-    std::fs::write(
-        &knob_material_path,
-        compiled_unlit_material([0.0, 0.2, 0.9, 1.0]),
-    )
-    .unwrap();
-    let import_cache_dir = project_import_cache_dir(project.path());
-    for (id, path, type_name) in [
-        (crate_mesh_id, crate_mesh_path.as_path(), "Mesh"),
-        (knob_mesh_id, knob_mesh_path.as_path(), "Mesh"),
-        (crate_material_id, crate_material_path.as_path(), "Material"),
-        (knob_material_id, knob_material_path.as_path(), "Material"),
+    for (id, bytes, type_name) in [
+        (crate_mesh_id, encode_mesh(&cube), "Mesh"),
+        (knob_mesh_id, encode_mesh(&sphere), "Mesh"),
+        (
+            crate_material_id,
+            compiled_unlit_material([1.0, 1.0, 1.0, 1.0]),
+            "Material",
+        ),
+        (
+            knob_material_id,
+            compiled_unlit_material([0.0, 0.2, 0.9, 1.0]),
+            "Material",
+        ),
     ] {
         write_manifest_output(
-            &import_cache_dir,
+            project.path(),
             &format!("assets/{id}.source"),
+            id,
             id,
             None,
             type_name,
-            path,
+            &bytes,
         );
     }
 
-    // Plant the fragment bytes at their import-cache path and register the
-    // fragment path, exactly as the model import pipeline would.
-    let fragment_asset_id = AssetId::new();
-    let fragment_output = target_cache_path(
-        &import_cache_dir,
-        &ImportTarget::default(),
-        fragment_asset_id,
-    );
-    std::fs::write(
-        &fragment_output,
-        acacia_node::binary::write_binary(&canonical_crate_fragment(
-            crate_mesh_id,
-            crate_material_id,
-            knob_mesh_id,
-            knob_material_id,
-        ))
-        .unwrap(),
-    )
+    // Publish the fragment bytes and registry identity exactly as one model
+    // importer action would.
+    let source_asset_id = AssetId::new();
+    let fragment_asset_id = AssetId::subasset(source_asset_id, "node.acacia");
+    let fragment_bytes = acacia_node::binary::write_binary(&canonical_crate_fragment(
+        crate_mesh_id,
+        crate_material_id,
+        knob_mesh_id,
+        knob_material_id,
+    ))
     .unwrap();
     let fragment = "assets/dropped/crate.glb#node.acacia";
     write_fragment_manifest(
-        &import_cache_dir,
+        project.path(),
         "assets/dropped/crate.glb",
+        source_asset_id,
         fragment_asset_id,
-        &fragment_output,
+        &fragment_bytes,
     );
-    std::fs::write(
-        project.path().join("assets.registry"),
-        format!(
-            "schema = 1\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
-        ),
-    )
-    .unwrap();
+    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+    *write.registry_mut() = AssetRegistry::from_toml(&format!(
+            "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/dropped/crate.glb\"\nkey = \"project://assets/dropped/crate.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
+        ))
+        .unwrap();
+    write.commit().unwrap();
 
     // The live editor viewport configuration (`viewport_startup`): project
-    // root plus the per-profile import cache as the mesh cache dir.
+    // root plus the exact import target.
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_mesh_cache_dir(cache_dir);
+    renderer
+        .set_project_import_store(project.path().to_path_buf(), ImportTarget::default())
+        .unwrap();
 
     // The world document the reflect path serializes: a root plus the
     // authored instance node, exactly what drag-to-instantiate saves.
@@ -349,7 +371,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         assert_eq!(
             filter.mesh.get().map(|loaded| loaded.vertex_count()),
             Some(mesh.vertex_count()),
-            "{name} hydrates its real geometry from the import cache"
+            "{name} hydrates its real geometry from the project import store"
         );
         let renderer_component = renderer
             .app

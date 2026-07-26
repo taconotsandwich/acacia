@@ -22,16 +22,15 @@ base64 = { workspace = true }
 glam = { workspace = true }
 gltf = { workspace = true }
 serde_json = { workspace = true }
-toml = { workspace = true }
 
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
+acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 bincode = { workspace = true }
 tempfile = { workspace = true }
-toml = { workspace = true }

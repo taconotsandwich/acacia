@@ -1,14 +1,5 @@
 // Build-time shader compilation and packed particle-effect validation.
 
-fn write_empty_import_manifest(project_dir: &std::path::Path) {
-    std::fs::create_dir_all(project_dir.join(".acacia-cache")).unwrap();
-    std::fs::write(
-        project_dir.join(".acacia-cache/import.manifest"),
-        acacia_asset::ImportManifest::new().to_toml().unwrap(),
-    )
-    .unwrap();
-}
-
 /// Minimal manifest with no labels or content groups: every asset lands in
 /// the default group, which the shader-validation hook must still cover.
 fn write_shader_test_manifest(project_dir: &std::path::Path) {
@@ -26,7 +17,7 @@ enabled = ["acacia-compute"]
     )
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    write_empty_import_manifest(project_dir);
+    ensure_import_target(project_dir, &test_target());
 }
 
 /// One `[[assets]]` registry block with an explicit type name, for asset
@@ -34,7 +25,7 @@ enabled = ["acacia-compute"]
 /// rather than derived from the path.
 fn registry_entry_with_type(id: AssetId, path: &str, type_name: &str) -> String {
     format!(
-        "[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n",
+        "[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n\n",
     )
 }
 
@@ -105,7 +96,7 @@ enabled = ["acacia-render2d"]
     )
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    write_empty_import_manifest(project_dir);
+    ensure_import_target(project_dir, &test_target());
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let output = step_build_shader_library(&ctx).unwrap();
@@ -132,14 +123,14 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
 
     let id = AssetId::new();
     write_import_output(
-        &project_dir.join(".acacia-cache"),
-        &test_target_key(),
+        project_dir,
+        &test_target(),
         id,
         "tint.shader-source",
         CLEAN_WGSL.as_bytes(),
     );
     let registry_toml = write_registry_toml(&[(id, "shaders/tint.wgsl")]);
-    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+    write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let output = build_and_pack_content_groups(&ctx).unwrap();
@@ -180,18 +171,18 @@ enabled = ["acacia-render"]
     )
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    write_empty_import_manifest(project_dir);
+    ensure_import_target(project_dir, &test_target());
 
     let id = AssetId::new();
     write_import_output(
-        &project_dir.join(".acacia-cache"),
-        &test_target_key(),
+        project_dir,
+        &test_target(),
         id,
         "compute.shader-source",
         CLEAN_WGSL.as_bytes(),
     );
     let registry_toml = write_registry_toml(&[(id, "shaders/compute.wgsl")]);
-    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+    write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = build_and_pack_content_groups(&ctx)
@@ -211,14 +202,14 @@ fn pack_fails_on_broken_wgsl_asset() {
 
     let id = AssetId::new();
     write_import_output(
-        &project_dir.join(".acacia-cache"),
-        &test_target_key(),
+        project_dir,
+        &test_target(),
         id,
         "broken.shader-source",
         b"fn oops( -> f32 {\n    return 1.0;\n}\n",
     );
     let registry_toml = write_registry_toml(&[(id, "shaders/broken.wgsl")]);
-    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+    write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)
@@ -269,17 +260,16 @@ compression = "lz4"
     )
     .unwrap();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
-    let cache_dir = project_dir.join(".acacia-cache");
     write_import_output(
-        &cache_dir,
-        &test_target_key(),
+        project_dir,
+        &test_target(),
         id_root,
         "gray.shader-source",
         b"#import \"common.wgsl\"\n@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    let l = luminance(vec3<f32>(1.0, 0.5, 0.25));\n    return vec4<f32>(l, l, l, 1.0);\n}\n",
     );
     write_import_output(
-        &cache_dir,
-        &test_target_key(),
+        project_dir,
+        &test_target(),
         id_common,
         "common.shader-source",
         b"fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n",
@@ -288,7 +278,7 @@ compression = "lz4"
         (id_root, "shaders/gray.wgsl"),
         (id_common, "shaders/common.wgsl"),
     ]);
-    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+    write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
@@ -316,14 +306,14 @@ fn pack_fails_on_unresolved_wgsl_import() {
 
     let id = AssetId::new();
     write_import_output(
-        &project_dir.join(".acacia-cache"),
-        &test_target_key(),
+        project_dir,
+        &test_target(),
         id,
         "root.shader-source",
         b"#import \"nope.wgsl\"\n",
     );
     let registry_toml = write_registry_toml(&[(id, "shaders/root.wgsl")]);
-    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+    write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)
@@ -347,21 +337,21 @@ fn pack_bakes_exact_particle_effect_variant() {
 
     let id = AssetId::new();
     write_import_output(
-        &project_dir.join(".acacia-cache"),
-        &test_target_key(),
+        project_dir,
+        &test_target(),
         id,
         "sparks.particle-source",
         EFFECT_TOML.as_bytes(),
     );
     let registry_toml = format!(
-        "schema = 1\n\n{}",
+        "schema = 2\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/sparks.acaciadata",
             "acacia.particles.ParticleEffect",
         )
     );
-    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+    write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let output = build_and_pack_content_groups(&ctx).unwrap();
@@ -388,21 +378,21 @@ fn pack_fails_on_unparseable_particle_effect() {
 
     let id = AssetId::new();
     write_import_output(
-        &project_dir.join(".acacia-cache"),
-        &test_target_key(),
+        project_dir,
+        &test_target(),
         id,
         "bad.particle-source",
         b"spawn_rate = \"not a number\"\n",
     );
     let registry_toml = format!(
-        "schema = 1\n\n{}",
+        "schema = 2\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/bad.acaciadata",
             "acacia.particles.ParticleEffect",
         )
     );
-    std::fs::write(project_dir.join("assets.registry"), registry_toml).unwrap();
+    write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)

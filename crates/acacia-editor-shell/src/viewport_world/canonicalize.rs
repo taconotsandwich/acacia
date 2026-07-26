@@ -1,10 +1,7 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use acacia_asset::{
-    project_import_cache_dir, resolve_node_instance_source, AssetRegistry, NodeInstanceAsset,
-    ResolvedNodeInstanceSource,
-};
+use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_node::{
     expand_all_instances, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
 };
@@ -37,11 +34,8 @@ pub fn canonicalize_project_node_file(
     keep_scripts: bool,
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<String>), String> {
-    let mut resolver = ProjectRegistryResolver::new(
-        project_root,
-        project_import_cache_dir(project_root),
-        acacia_asset::ImportTarget::default().cache_key(),
-    );
+    let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())
+        .map_err(|error| format!("project import store load failed: {error}"))?;
     let (expanded, metas) = expand_all_instances(node_file.clone(), &mut resolver)
         .map_err(|err| format!("node instance expansion failed: {err}"))?;
     let (out, mut warnings) = canonicalize_node_file(&expanded, registry, keep_scripts);
@@ -51,42 +45,19 @@ pub fn canonicalize_project_node_file(
     Ok((out, warnings))
 }
 
-/// Resolves node `instance` source paths against the project's on-disk
-/// `assets.registry`, so registered imported Node assets expand from their exact
-/// packed manifest output while authored `.acacia` paths parse project TOML. The
-/// registry is loaded lazily on the first lookup (worlds with no instances never
-/// touch it). All resolution and security semantics live in
-/// [`resolve_node_instance_source`]; this is thin per-crate glue for the
-/// acacia-node [`NodeInstanceResolver`] trait.
+/// Resolves node `instance` source paths against one immutable project-import
+/// generation, keeping registry entries and imported Node artifacts together.
 struct ProjectRegistryResolver {
-    project_root: PathBuf,
-    cache_dir: PathBuf,
-    profile: String,
-    registry: Option<AssetRegistry>,
-    registry_loaded: bool,
+    source_resolver: ProjectNodeInstanceSourceResolver,
     cache: HashMap<String, NodeFile>,
 }
 
 impl ProjectRegistryResolver {
-    fn new(project_root: &Path, cache_dir: PathBuf, profile: String) -> Self {
-        Self {
-            project_root: project_root.to_path_buf(),
-            cache_dir,
-            profile,
-            registry: None,
-            registry_loaded: false,
+    fn open(project_root: &Path, target: ImportTarget) -> Result<Self, std::io::Error> {
+        Ok(Self {
+            source_resolver: ProjectNodeInstanceSourceResolver::open(project_root, target)?,
             cache: HashMap::new(),
-        }
-    }
-
-    fn ensure_registry(&mut self) {
-        if self.registry_loaded {
-            return;
-        }
-        self.registry_loaded = true;
-        self.registry = std::fs::read_to_string(self.project_root.join("assets.registry"))
-            .ok()
-            .and_then(|text| AssetRegistry::from_toml(&text).ok());
+        })
     }
 }
 
@@ -95,31 +66,10 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
         }
-        self.ensure_registry();
-        let source = {
-            let entries: Vec<NodeInstanceAsset> = self
-                .registry
-                .as_ref()
-                .map(|registry| {
-                    registry
-                        .all_entries()
-                        .iter()
-                        .map(|entry| NodeInstanceAsset {
-                            id: entry.id,
-                            path: entry.path.as_str(),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            resolve_node_instance_source(
-                &self.project_root,
-                &self.cache_dir,
-                &self.profile,
-                &entries,
-                source_path,
-            )
-            .map_err(NodeError::Io)?
-        };
+        let source = self
+            .source_resolver
+            .resolve(source_path)
+            .map_err(NodeError::Io)?;
         let node_file = match source {
             ResolvedNodeInstanceSource::AuthoredToml(source) => {
                 acacia_node::parse_node_file(&source)?
@@ -138,8 +88,7 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
 mod tests {
     use super::*;
     use acacia_asset::{
-        hash_file, target_cache_path, DependencySnapshot, FingerprintInput, ImportManifest,
-        ImportRecord, ImportTarget, ManifestOutput,
+        hash_bytes, AssetRegistry, ImportRecord, ManifestOutput, ProjectImportStore,
     };
     use acacia_core::AssetId;
     use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
@@ -252,64 +201,80 @@ mod tests {
         world
     }
 
-    fn write_manifest_output(cache_dir: &Path, id: AssetId, output_path: &Path) {
-        let mut manifest = ImportManifest::new();
-        manifest
+    fn write_fragment_store(project_root: &Path, source_id: AssetId, id: AssetId, bytes: &[u8]) {
+        let target = ImportTarget::default();
+        let mut write = ProjectImportStore::begin_write(project_root).unwrap();
+        *write.registry_mut() = AssetRegistry::from_toml(&format!(
+            "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+        ))
+        .unwrap();
+        let savepoint = write.begin_savepoint().unwrap();
+        let staged = savepoint.output_dir().join(format!("{id}.bin"));
+        std::fs::write(&staged, bytes).unwrap();
+        let prepared = savepoint.prepare(std::slice::from_ref(&staged)).unwrap();
+        let output = prepared.outputs().next().unwrap();
+        let object_sha256 = output.object_sha256().clone();
+        write
+            .manifest_mut(&target)
             .upsert(ImportRecord {
-                source_path: "assets/hero.glb".to_string(),
-                profile_name: ImportTarget::default().cache_key(),
-                importer_id: "test.model".to_string(),
-                algorithm_version: "1".to_string(),
-                input_fingerprint: "test-fingerprint".to_string(),
-                fingerprint_inputs: Vec::<FingerprintInput>::new(),
-                dependency_snapshots: Vec::<DependencySnapshot>::new(),
-                outputs: vec![ManifestOutput {
-                    asset_id: id,
-                    subasset: Some("node.acacia".to_string()),
-                    type_name: "Node".to_string(),
-                    output_path: output_path.to_string_lossy().to_string(),
-                    output_hash: hash_file(output_path).unwrap(),
-                    dependencies: Vec::new(),
-                }],
+                action: acacia_asset::ImportActionIdentity::new(
+                    acacia_asset::ImportPrimaryInput::new(
+                        source_id,
+                        acacia_asset::AssetKey::project("assets/hero.glb").unwrap(),
+                        hash_bytes(b"hero"),
+                    )
+                    .unwrap(),
+                    Vec::new(),
+                    Vec::new(),
+                    acacia_asset::ImporterSettings::empty(),
+                    target.clone(),
+                    acacia_asset::ImporterActionIdentity::new(
+                        "test.model",
+                        "1",
+                        "test",
+                        "test-package",
+                        "acacia-test-engine",
+                        acacia_asset::ImporterImplementation::BuiltIn,
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+                outputs: vec![
+                    ManifestOutput {
+                        asset_id: source_id,
+                        subasset: None,
+                        type_name: "Model".to_string(),
+                        object_sha256: object_sha256.clone(),
+                        dependencies: Vec::new(),
+                    },
+                    ManifestOutput {
+                        asset_id: id,
+                        subasset: Some("node.acacia".to_string()),
+                        type_name: "Node".to_string(),
+                        object_sha256,
+                        dependencies: Vec::new(),
+                    },
+                ],
             })
             .unwrap();
-        std::fs::write(
-            cache_dir.join("import.manifest"),
-            manifest.to_toml().unwrap(),
-        )
-        .unwrap();
+        write.publish_savepoint(prepared).unwrap();
+        write.commit().unwrap();
     }
 
-    /// A model's `#`-fragment sub-asset lives only in the import cache, never at a
-    /// literal path. The viewport/thumbnail canonicalize path must resolve it
-    /// through the registry rather than ENOENT on the fragment path.
+    /// A model's `#`-fragment sub-asset lives in the project import store, never
+    /// at a literal source path. The viewport/thumbnail canonicalize path must
+    /// resolve it through the active store generation.
     #[test]
     fn canonicalize_expands_imported_model_fragment_instance() {
         let project = tempfile::tempdir().unwrap();
-        let subasset_id = AssetId::new();
-        let cache_path = target_cache_path(
-            &project_import_cache_dir(project.path()),
-            &ImportTarget::default(),
+        let source_id = AssetId::new();
+        let subasset_id = AssetId::subasset(source_id, "node.acacia");
+        write_fragment_store(
+            project.path(),
+            source_id,
             subasset_id,
+            &acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
         );
-        std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
-        std::fs::write(
-            &cache_path,
-            acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
-        )
-        .unwrap();
-        write_manifest_output(
-            &project_import_cache_dir(project.path()),
-            subasset_id,
-            &cache_path,
-        );
-        std::fs::write(
-            project.path().join("assets.registry"),
-            format!(
-                "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
-            ),
-        )
-        .unwrap();
 
         let world = fragment_instance_world("PlacedHero", "assets/hero.glb#node.acacia");
         let registry = NodeComponentRegistry::new();

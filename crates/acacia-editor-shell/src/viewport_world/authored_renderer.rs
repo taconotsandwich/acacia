@@ -5,14 +5,12 @@
 //! This mirrors acacia-build's boot-time renderer bake
 //! (`runtime_manifest::compile_project_renderer_payload`): the same settings
 //! file, the same 2D-vs-3D selection, the same registry-resolved feature refs,
-//! and the same shared `compile_authored_renderer` compiler. The build side is
-//! not importable here, so the small registry/read helpers are replicated while
-//! the compile itself reuses the shared engine API.
+//! and the same shared `compile_authored_renderer` compiler.
 
 use std::path::Path;
 
 use acacia_app::SettingsProvider;
-use acacia_asset::AssetRegistry;
+use acacia_asset::{AssetRegistry, ProjectImportStore};
 use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_project::manifest::ProjectManifest;
@@ -50,10 +48,12 @@ pub(crate) fn compile_project_renderer(
         return Ok(None);
     }
 
-    let registry = load_project_registry(project_root)?;
-    let renderer_table = resolve_asset_table(&registry, project_root, renderer_ref)?;
+    let store = ProjectImportStore::open(project_root)
+        .map_err(|error| format!("failed to load project import store: {error}"))?;
+    let registry = store.registry();
+    let renderer_table = resolve_asset_table(registry, project_root, renderer_ref)?;
     let config = compile_authored_renderer(&renderer_table, |feature_ref| {
-        resolve_asset_table(&registry, project_root, feature_ref)
+        resolve_asset_table(registry, project_root, feature_ref)
     })
     .map_err(|error| format!("failed to compile project renderer '{renderer_ref}': {error}"))?;
     Ok(Some(config))
@@ -71,17 +71,6 @@ fn project_is_2d_only(project_root: &Path) -> Result<bool, String> {
     Ok(packages.contains("acacia-render2d") && !packages.contains("acacia-render3d"))
 }
 
-fn load_project_registry(project_root: &Path) -> Result<AssetRegistry, String> {
-    let registry_path = project_root.join("assets.registry");
-    if !registry_path.exists() {
-        return Ok(AssetRegistry::new());
-    }
-    let contents = std::fs::read_to_string(&registry_path)
-        .map_err(|error| format!("failed to read asset registry: {error}"))?;
-    AssetRegistry::from_toml(&contents)
-        .map_err(|error| format!("failed to load asset registry: {error}"))
-}
-
 /// Resolve an asset reference (an asset-id string) through the project registry
 /// to its `.acaciadata` file and parse it into a value table for the compiler.
 fn resolve_asset_table(
@@ -92,10 +81,10 @@ fn resolve_asset_table(
     let id = reference
         .parse::<AssetId>()
         .map_err(|_| format!("renderer asset reference '{reference}' is not a valid asset id"))?;
-    let entry = registry.lookup(id).ok_or_else(|| {
-        format!("renderer asset '{reference}' is not registered in assets.registry")
-    })?;
-    read_data_table(&project_root.join(&entry.path))
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| format!("renderer asset '{reference}' is not registered"))?;
+    read_data_table(&project_root.join(entry.path()))
 }
 
 fn read_data_table(path: &Path) -> Result<Table, String> {
@@ -138,35 +127,35 @@ enabled = ["acacia-render3d"]
 
         let asset_entry = |id: &str, path: &str, type_name: &str| {
             format!(
-                "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n"
+                "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
             )
         };
-        write_file(
-            project_dir,
-            "assets.registry",
-            &format!(
-                "schema = 1\n{}{}",
-                asset_entry(
-                    RENDERER_ASSET_ID,
-                    "rendering/default_renderer.acaciadata",
-                    "AcaciaRenderer3DAsset"
-                ),
-                asset_entry(
-                    BLOOM_FEATURE_ID,
-                    "rendering/feature_bloom.acaciadata",
-                    "AcaciaBloomFeature"
-                ),
+        let registry = AssetRegistry::from_toml(&format!(
+            "schema = 2\n{}{}",
+            asset_entry(
+                RENDERER_ASSET_ID,
+                "assets/rendering/default_renderer.acaciadata",
+                "AcaciaRenderer3DAsset"
             ),
-        );
+            asset_entry(
+                BLOOM_FEATURE_ID,
+                "assets/rendering/feature_bloom.acaciadata",
+                "AcaciaBloomFeature"
+            ),
+        ))
+        .unwrap();
+        let mut writer = ProjectImportStore::begin_write(project_dir).unwrap();
+        *writer.registry_mut() = registry;
+        writer.commit().unwrap();
 
         write_file(
             project_dir,
-            "rendering/feature_bloom.acaciadata",
+            "assets/rendering/feature_bloom.acaciadata",
             "type = \"AcaciaBloomFeature\"\norder = 10\n",
         );
         write_file(
             project_dir,
-            "rendering/default_renderer.acaciadata",
+            "assets/rendering/default_renderer.acaciadata",
             &format!(
                 "type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"{BLOOM_FEATURE_ID}\"]\n"
             ),

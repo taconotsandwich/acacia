@@ -16,7 +16,9 @@ use acacia_animation::{
     scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
     InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
 };
-use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult};
+use acacia_asset::{
+    AssetRegistryError, ImportAssetDependency, ImportExecuteRequest, ImportOutput, ImportResult,
+};
 use acacia_core::AssetId;
 
 #[cfg(feature = "animation")]
@@ -51,7 +53,7 @@ use acacia_mesh::{
 /// Only `settings.generate_node` and `settings.lod` are consumed here; every
 /// other setting shapes the document upstream in the frontend.
 pub fn emit_model(
-    ctx: &mut ImportContext,
+    ctx: &ImportExecuteRequest,
     doc: &ModelDocument,
     settings: &ModelImportSettings,
     texture_encoder: &dyn TextureEncoder,
@@ -59,7 +61,7 @@ pub fn emit_model(
     // The pipeline routes outputs through `ctx.cache_path`, which includes the
     // active profile name. Create the on-disk directory from any cache path's
     // parent.
-    let primary_cache_path = ctx.cache_path(ctx.asset_id);
+    let primary_cache_path = ctx.output_path(ctx.asset_id());
     if let Some(parent) = Path::new(&primary_cache_path).parent() {
         fs::create_dir_all(parent)?;
     }
@@ -84,7 +86,7 @@ pub fn emit_model(
                     suggested_name: suggested_name.as_deref(),
                 })?;
                 let fragment = format!("texture/{index}.{}", encoded.extension);
-                let asset_id = ctx.subasset_id(&fragment);
+                let asset_id = ctx.subasset_id(&fragment)?;
                 texture_ids.push(Some(asset_id));
                 texture_outputs.push(write_output(
                     ctx,
@@ -95,7 +97,7 @@ pub fn emit_model(
                     Vec::new(),
                 )?);
             }
-            TextureSource::External { asset_id, .. } => texture_ids.push(*asset_id),
+            TextureSource::Asset { asset_id } => texture_ids.push(Some(*asset_id)),
         }
     }
 
@@ -118,15 +120,19 @@ pub fn emit_model(
         for (index, model_mesh) in doc.meshes.iter().enumerate() {
             let (asset_id, subasset) = if index == 0 {
                 primary_written = true;
-                (ctx.asset_id, None)
+                (ctx.asset_id(), None)
             } else {
                 let fragment = format!("mesh/{index}.mesh");
-                (ctx.subasset_id(&fragment), Some(fragment))
+                (ctx.subasset_id(&fragment)?, Some(fragment))
             };
 
             let base = build_mesh(model_mesh);
             let levels = if lod_config.enabled {
-                generate_lods(&base, &lod_config).levels
+                generate_lods(&base, &lod_config)
+                    .map_err(|error| {
+                        AssetRegistryError::Import(format!("invalid model LOD settings: {error}"))
+                    })?
+                    .levels
             } else {
                 Vec::new()
             };
@@ -134,18 +140,12 @@ pub fn emit_model(
             let mut lod_ids = Vec::with_capacity(levels.len());
             let mut lod_outputs = Vec::with_capacity(levels.len());
             for (level_index, level) in levels.iter().enumerate() {
-                // LOD ids derive from the owning mesh's asset id so every mesh
-                // (not just the primary) gets a distinct LOD namespace.
-                let id_fragment = format!("lod/{level_index}");
-                let lod_id = AssetId::subasset(asset_id, &id_fragment);
-                // Registry keys are source-relative rather than parent-id-
-                // relative, so non-primary meshes need their mesh fragment in
-                // the key to avoid every mesh colliding at `#lod/{j}.mesh`.
                 let registry_fragment = if index == 0 {
                     format!("lod/{level_index}.mesh")
                 } else {
                     format!("mesh/{index}.mesh/lod/{level_index}.mesh")
                 };
+                let lod_id = ctx.subasset_id(&registry_fragment)?;
                 lod_outputs.push(write_output(
                     ctx,
                     lod_id,
@@ -164,7 +164,10 @@ pub fn emit_model(
                 encode_mesh_with_lod_refs(&base, &thresholds)
             };
             let mut dependencies = if index == 0 {
-                std::mem::take(&mut ctx.dependencies)
+                ctx.asset_dependencies()
+                    .iter()
+                    .map(ImportAssetDependency::asset_id)
+                    .collect()
             } else {
                 Vec::new()
             };
@@ -189,9 +192,9 @@ pub fn emit_model(
     #[cfg(feature = "animation")]
     if let Some(model_skeleton) = &doc.skeleton {
         let skeleton_id = if primary_written {
-            ctx.subasset_id("skeleton.acskeleton")
+            ctx.subasset_id("skeleton.acskeleton")?
         } else {
-            ctx.asset_id
+            ctx.asset_id()
         };
         let skeleton = build_skeleton(model_skeleton);
         let bone_count = skeleton.bone_count;
@@ -201,7 +204,7 @@ pub fn emit_model(
             (skeleton_id, Some("skeleton.acskeleton".to_string()))
         } else {
             primary_written = true;
-            (ctx.asset_id, None)
+            (ctx.asset_id(), None)
         };
         outputs.push(write_output(
             ctx,
@@ -218,7 +221,7 @@ pub fn emit_model(
             let clip = build_clip(animation, skeleton_id);
             let bytes = bincode::serialize(&clip)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
-            let clip_id = ctx.subasset_id(&fragment);
+            let clip_id = ctx.subasset_id(&fragment)?;
             if first_clip_id.is_none() {
                 first_clip_id = Some(clip_id);
             }
@@ -234,7 +237,7 @@ pub fn emit_model(
 
         let graph_id = if let Some(clip_id) = first_clip_id {
             let fragment = "animation/0.acanimgraph".to_string();
-            let graph_id = ctx.subasset_id(&fragment);
+            let graph_id = ctx.subasset_id(&fragment)?;
             let bytes = encode_clip_graph_descriptor(skeleton_id, clip_id);
             outputs.push(write_output(
                 ctx,
@@ -267,7 +270,7 @@ pub fn emit_model(
                 continue;
             };
             let fragment = format!("skin/{index}.acskin");
-            let skin_id = ctx.subasset_id(&fragment);
+            let skin_id = ctx.subasset_id(&fragment)?;
             let skin = Skin {
                 skeleton_id,
                 influences: model_skin
@@ -316,7 +319,7 @@ pub fn emit_model(
             targets,
         };
         let fragment = format!("morph/{index}.acmorph");
-        let morph_id = ctx.subasset_id(&fragment);
+        let morph_id = ctx.subasset_id(&fragment)?;
         let bytes =
             bincode::serialize(&data).map_err(|err| AssetRegistryError::Import(err.to_string()))?;
         morph_ids_by_mesh.insert(index, morph_id);
@@ -335,10 +338,10 @@ pub fn emit_model(
         let rendered = write_material(material, &texture_ids);
         let fragment = format!("material/{index}.{}", rendered.extension);
         let (asset_id, subasset) = if primary_written {
-            (ctx.subasset_id(&fragment), Some(fragment))
+            (ctx.subasset_id(&fragment)?, Some(fragment))
         } else {
             primary_written = true;
-            (ctx.asset_id, None)
+            (ctx.asset_id(), None)
         };
         material_ids.push(asset_id);
         outputs.push(write_output(
@@ -355,7 +358,7 @@ pub fn emit_model(
 
     if !doc.diagnostics.is_empty() {
         let fragment = format!("diagnostics/{}.txt", doc.diagnostics_name);
-        let diagnostics_id = ctx.subasset_id(&fragment);
+        let diagnostics_id = ctx.subasset_id(&fragment)?;
         let text = doc.diagnostics.join("\n");
         outputs.push(write_output(
             ctx,
@@ -368,13 +371,13 @@ pub fn emit_model(
     }
 
     if settings.generate_node {
-        let source_name = Path::new(&ctx.source_path)
+        let source_name = Path::new(ctx.source_path())
             .file_stem()
             .and_then(|stem| stem.to_str())
             .unwrap_or("Model")
             .to_string();
         if let Some(node_bytes) = build_node_file(
-            ctx.asset_id,
+            ctx.asset_id(),
             doc,
             &source_name,
             &mesh_ids,
@@ -384,11 +387,11 @@ pub fn emit_model(
             animation_binding,
         )? {
             let node_id = if primary_written {
-                ctx.subasset_id("node.acacia")
+                ctx.subasset_id("node.acacia")?
             } else {
-                ctx.asset_id
+                ctx.asset_id()
             };
-            let subasset = if node_id == ctx.asset_id {
+            let subasset = if node_id == ctx.asset_id() {
                 None
             } else {
                 Some("node.acacia".to_string())
@@ -416,21 +419,20 @@ pub fn emit_model(
 }
 
 fn write_output(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     asset_id: AssetId,
     subasset: Option<String>,
     type_name: &str,
     bytes: &[u8],
     dependencies: Vec<AssetId>,
 ) -> Result<ImportOutput, AssetRegistryError> {
-    let output_path = ctx.cache_path(asset_id);
+    let output_path = ctx.output_path(asset_id);
     fs::write(&output_path, bytes)?;
     Ok(ImportOutput {
         asset_id,
         subasset,
         type_name: type_name.to_string(),
         output_path,
-        output_hash: hash_bytes(bytes),
         dependencies,
     })
 }

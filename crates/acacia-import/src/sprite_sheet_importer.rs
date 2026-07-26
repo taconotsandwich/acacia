@@ -30,8 +30,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_bytes, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
+    ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
@@ -44,10 +44,10 @@ use acacia_import_support::compression::{
 use acacia_import_support::sprite_emit::{
     emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
 };
-use acacia_import_support::sprite_settings::{SidecarColorSpace, SidecarFilter, SidecarWrap};
+use acacia_import_support::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_SHEET_IMPORTER_FINGERPRINT: &str = "binary-value";
+pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "binary-value";
 
 #[derive(Debug, Deserialize)]
 pub struct SpriteSheetDescriptor {
@@ -80,7 +80,7 @@ impl Importer for SpriteSheetImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "sprite-sheet",
-            SPRITE_SHEET_IMPORTER_FINGERPRINT,
+            SPRITE_SHEET_IMPORTER_ALGORITHM,
             "acacia-render2d",
             ["spritesheet"],
             ImportStage::Aggregate,
@@ -93,10 +93,9 @@ impl Importer for SpriteSheetImporter {
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let source = Path::new(request.source_path());
         let text = fs::read_to_string(source)?;
         let descriptor = toml::from_str::<SpriteSheetDescriptor>(&text).map_err(|error| {
             AssetRegistryError::Import(format!(
@@ -108,17 +107,16 @@ impl Importer for SpriteSheetImporter {
             .parent()
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| PathBuf::from("."));
-        Ok(ImportAnalysis {
-            fingerprint_inputs: vec![
+        Ok(
+            ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(vec![
                 dir.join(&descriptor.sheet.image),
                 dir.join(&descriptor.sheet.metadata),
-            ],
-            claimed_sources: Vec::new(),
-        })
+            ])?,
+        )
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source_path = PathBuf::from(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source_path = PathBuf::from(ctx.source_path());
         let descriptor_dir = source_path
             .parent()
             .map(|p| p.to_path_buf())
@@ -134,9 +132,6 @@ impl Importer for SpriteSheetImporter {
 
         let image_path = descriptor_dir.join(&descriptor.sheet.image);
         let metadata_path = descriptor_dir.join(&descriptor.sheet.metadata);
-        ctx.add_fingerprint_input(image_path.clone());
-        ctx.add_fingerprint_input(metadata_path.clone());
-
         let image_bytes = fs::read(&image_path).map_err(|err| {
             AssetRegistryError::Import(format!(
                 "failed to read sheet image '{}': {err}",
@@ -219,7 +214,7 @@ impl Importer for SpriteSheetImporter {
 
         // Encode the source PNG as an ATEX texture (single mip, premultiplied,
         // sRGB). Matches the per-atlas defaults used by the .spriteatlas path.
-        let texture_format = ctx.target.texture_format();
+        let texture_format = ctx.target().texture_format();
         let mut working_bytes = rgba.as_raw().to_vec();
         premultiply_srgb_bytes(&mut working_bytes);
         let mip = compress_mip(
@@ -232,13 +227,13 @@ impl Importer for SpriteSheetImporter {
         .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
-        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id());
         let cache_bin_path = Path::new(&cache_bin);
         let cache_parent = cache_bin_path.parent().ok_or_else(|| {
             AssetRegistryError::Import("sprite-sheet cache path has no parent".to_string())
         })?;
         fs::create_dir_all(cache_parent)?;
-        let texture_path = cache_parent.join(format!("{}.tex", ctx.asset_id));
+        let texture_path = cache_parent.join(format!("{}.tex", ctx.asset_id()));
 
         let mut tex_data: Vec<u8> = Vec::new();
         tex_data.extend_from_slice(ATEX_MAGIC);
@@ -251,28 +246,26 @@ impl Importer for SpriteSheetImporter {
         tex_data.extend_from_slice(&mip_len.to_le_bytes());
         tex_data.extend_from_slice(&mip.data);
         fs::write(&texture_path, &tex_data)?;
-        let texture_hash = hash_bytes(&tex_data);
 
         let primary = ImportOutput {
-            asset_id: ctx.asset_id,
+            asset_id: ctx.asset_id(),
             subasset: None,
             type_name: "Texture".to_string(),
             output_path: texture_path.to_string_lossy().to_string(),
-            output_hash: texture_hash.clone(),
             dependencies: Vec::new(),
         };
 
         let common = StoredSpriteCommon {
             pixels_per_unit: descriptor.sheet.pixels_per_unit.unwrap_or(100.0),
-            color_space: map_color_space(Some(SidecarColorSpace::Srgb)),
+            color_space: map_color_space(TextureColorSpace::Srgb),
             premultiplied: true,
-            filter: map_filter(Some(SidecarFilter::Nearest)),
-            wrap: map_wrap(Some(SidecarWrap::Clamp)),
+            filter: map_filter(TextureFilter::Nearest),
+            wrap: map_wrap(TextureWrap::Clamp),
             normal_map: None,
         };
         let mut sprite_and_atlas = emit_sprite_outputs(
             ctx,
-            ctx.asset_id,
+            ctx.asset_id(),
             "atlas.atlas",
             image_w,
             image_h,

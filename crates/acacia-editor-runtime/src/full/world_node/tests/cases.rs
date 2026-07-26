@@ -1,77 +1,85 @@
 use super::*;
 use acacia_asset::{
-    hash_file, DependencySnapshot, FingerprintInput, ImportManifest, ImportRecord, ManifestOutput,
+    hash_bytes, AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
+    ProjectImportStore,
 };
 
 #[test]
 fn canonicalize_file_expands_imported_model_fragment_instance() {
     let project = tempfile::tempdir().unwrap();
-    let subasset_id = AssetId::new();
-    let cache_dir = project_import_cache_dir(project.path());
-    let cache_path = target_cache_path(&cache_dir, &ImportTarget::default(), subasset_id);
-    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
+    let source_id = AssetId::new();
+    let subasset_id = AssetId::subasset(source_id, "node.acacia");
+    let target = ImportTarget::default();
+    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+    *write.registry_mut() = AssetRegistry::from_toml(&format!(
+        "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+    ))
+    .unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged_primary = savepoint.output_dir().join(format!("{source_id}.bin"));
+    std::fs::write(&staged_primary, b"hero model").unwrap();
+    let staged_subasset = savepoint.output_dir().join(format!("{subasset_id}.bin"));
     std::fs::write(
-        &cache_path,
+        &staged_subasset,
         acacia_node::binary::write_binary(&single_root_node_file("Hero")).unwrap(),
     )
     .unwrap();
-    let mut manifest = ImportManifest::new();
-    manifest
+    let prepared = savepoint
+        .prepare(&[staged_primary, staged_subasset])
+        .unwrap();
+    let (primary_object_sha256, subasset_object_sha256) = {
+        let mut prepared_outputs = prepared.outputs();
+        (
+            prepared_outputs.next().unwrap().object_sha256().clone(),
+            prepared_outputs.next().unwrap().object_sha256().clone(),
+        )
+    };
+    write
+        .manifest_mut(&target)
         .upsert(ImportRecord {
-            source_path: "assets/hero.glb".to_string(),
-            profile_name: ImportTarget::default().cache_key(),
-            importer_id: "test.model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: "test-fingerprint".to_string(),
-            fingerprint_inputs: Vec::<FingerprintInput>::new(),
-            dependency_snapshots: Vec::<DependencySnapshot>::new(),
-            outputs: vec![ManifestOutput {
-                asset_id: subasset_id,
-                subasset: Some("node.acacia".to_string()),
-                type_name: "Node".to_string(),
-                output_path: cache_path.to_string_lossy().to_string(),
-                output_hash: hash_file(&cache_path).unwrap(),
-                dependencies: Vec::new(),
-            }],
+            action: ImportActionIdentity::new(
+                ImportPrimaryInput::new(
+                    source_id,
+                    AssetKey::project("assets/hero.glb").unwrap(),
+                    hash_bytes(b"hero"),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                ImporterSettings::empty(),
+                target.clone(),
+                ImporterActionIdentity::new(
+                    "test-model",
+                    "1",
+                    "1",
+                    "acacia-editor-runtime-tests",
+                    "acacia-test-engine",
+                    ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+            outputs: vec![
+                ManifestOutput {
+                    asset_id: source_id,
+                    subasset: None,
+                    type_name: "Model".to_string(),
+                    object_sha256: primary_object_sha256,
+                    dependencies: Vec::new(),
+                },
+                ManifestOutput {
+                    asset_id: subasset_id,
+                    subasset: Some("node.acacia".to_string()),
+                    type_name: "Node".to_string(),
+                    object_sha256: subasset_object_sha256,
+                    dependencies: Vec::new(),
+                },
+            ],
         })
         .unwrap();
-    std::fs::write(
-        cache_dir.join("import.manifest"),
-        manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-    let mut import_manifest = acacia_asset::ImportManifest::new();
-    import_manifest
-        .upsert(acacia_asset::ImportRecord {
-            source_path: "assets/hero.glb".to_string(),
-            profile_name: ImportTarget::default().cache_key(),
-            importer_id: "test-model".to_string(),
-            algorithm_version: "1".to_string(),
-            input_fingerprint: "test-model".to_string(),
-            fingerprint_inputs: Vec::new(),
-            dependency_snapshots: Vec::new(),
-            outputs: vec![acacia_asset::ManifestOutput {
-                asset_id: subasset_id,
-                subasset: Some("node.acacia".to_string()),
-                type_name: "Node".to_string(),
-                output_path: cache_path.to_string_lossy().to_string(),
-                output_hash: acacia_asset::hash_file(&cache_path).unwrap(),
-                dependencies: Vec::new(),
-            }],
-        })
-        .unwrap();
-    std::fs::write(
-        project_import_cache_dir(project.path()).join("import.manifest"),
-        import_manifest.to_toml().unwrap(),
-    )
-    .unwrap();
-    std::fs::write(
-        project.path().join("assets.registry"),
-        format!(
-            "schema = 1\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
-        ),
-    )
-    .unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
 
     let mut world = single_root_node_file("PlacedHero");
     world.header.name = "World".to_string();

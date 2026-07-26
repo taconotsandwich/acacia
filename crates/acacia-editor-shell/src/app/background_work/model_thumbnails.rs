@@ -11,7 +11,7 @@
 //!    skipped by the draw pass), so it keeps its placeholder.
 //! 2. [`ThumbnailQueue`] tracks pending/queued/failed keys and the single
 //!    in-flight capture, never re-enqueuing a failed key until its import
-//!    fingerprint changes (no retry-loop).
+//!    action digest changes (no retry-loop).
 //! 3. [`drive_thumbnail_surface`] probes the model's world-space bounds, frames a
 //!    `Camera3D` at the editor's 3/4 angle, renders a few Game View frames to let
 //!    the GPU uploads settle, then caches the RGBA readback as a slint `Image`
@@ -52,19 +52,19 @@ const THUMBNAIL_RESCAN_INTERVAL: Duration = Duration::from_millis(400);
 type ThumbnailKey = (String, String);
 
 /// A model whose top-level browser row can be rendered into a thumbnail. The
-/// cache key is the row the user sees (`asset_id`, `import_fingerprint`); the
+/// cache key is the row the user sees (`asset_id`, `import_action_sha256`); the
 /// instance path is its `#node.acacia` fragment, whose real materials render
 /// non-blank.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ThumbnailTarget {
     pub(super) asset_id: String,
-    pub(super) import_fingerprint: String,
+    pub(super) import_action_sha256: String,
     pub(super) instance_path: String,
 }
 
 impl ThumbnailTarget {
     fn key(&self) -> ThumbnailKey {
-        (self.asset_id.clone(), self.import_fingerprint.clone())
+        (self.asset_id.clone(), self.import_action_sha256.clone())
     }
 }
 
@@ -84,7 +84,7 @@ pub(super) fn renderable_thumbnail_targets(assets: &[AssetEntry]) -> Vec<Thumbna
                 .any(|other| other.path == sibling)
                 .then(|| ThumbnailTarget {
                     asset_id: asset.id.clone(),
-                    import_fingerprint: asset.import_fingerprint.clone(),
+                    import_action_sha256: asset.import_action_sha256.clone(),
                     instance_path: sibling,
                 })
         })
@@ -102,7 +102,7 @@ pub(super) struct ThumbnailQueue {
     pending: VecDeque<ThumbnailTarget>,
     /// Keys currently pending or in flight, so a model is not enqueued twice.
     queued: HashSet<ThumbnailKey>,
-    /// Keys whose render failed; not retried until the fingerprint changes (the
+    /// Keys whose render failed; not retried until the action digest changes (the
     /// key leaves the live set), which prevents a per-tick retry-loop.
     failed: HashSet<ThumbnailKey>,
     in_flight: Option<InFlight>,
@@ -122,7 +122,7 @@ impl ThumbnailQueue {
 
     /// Enqueue every renderable target not already cached, queued, or failed, and
     /// forget queue/failure state for keys no longer present (deleted or
-    /// reimported to a new fingerprint). Returns the still-live key set so the
+    /// reimported to a new action digest). Returns the still-live key set so the
     /// caller can evict stale cached renders. `is_cached` reports whether a
     /// finished render already exists for a key.
     pub(super) fn enqueue_missing(
@@ -156,7 +156,7 @@ impl ThumbnailQueue {
     ///
     /// A model thumbnail depends on more than its top-level model asset id: an
     /// external texture or material can change while the model's own browser
-    /// fingerprint stays stable. Imported-asset refresh therefore invalidates
+    /// action digest stays stable. Imported-asset refresh therefore invalidates
     /// this whole small cache instead of trying to map dependency ids back to
     /// their owning model rows.
     pub(super) fn invalidate_all(&mut self) {

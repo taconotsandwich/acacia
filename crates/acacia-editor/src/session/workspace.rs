@@ -1,7 +1,6 @@
-use std::sync::{Arc, Mutex};
-
 use crate::state::EditorState;
 use crate::{EditorHistoryReplay, EditorTransactionId};
+use acacia_import::ProjectImportService;
 
 use super::project;
 use crate::project::EditorProjectError;
@@ -28,6 +27,7 @@ impl OperationHistory {
     pub(super) fn undo_if_matches(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
+        import_service: Option<&ProjectImportService>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
         let Some(transaction_id) = transaction_id else {
             return Ok(Vec::new());
@@ -43,7 +43,8 @@ impl OperationHistory {
                 .last()
                 .expect("matching asset operation checked above")
                 .clone();
-            replays.push(operation.undo()?);
+            let import_service = import_service.ok_or(EditorProjectError::NoOpenProject)?;
+            replays.push(operation.undo(import_service)?);
             self.asset_redo.push(
                 self.asset_undo
                     .pop_if(|operation| operation.transaction_id == transaction_id)
@@ -73,6 +74,7 @@ impl OperationHistory {
     pub(super) fn redo_if_matches(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
+        import_service: Option<&ProjectImportService>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
         let Some(transaction_id) = transaction_id else {
             return Ok(Vec::new());
@@ -88,7 +90,8 @@ impl OperationHistory {
                 .last()
                 .expect("matching asset operation checked above")
                 .clone();
-            replays.push(operation.redo()?);
+            let import_service = import_service.ok_or(EditorProjectError::NoOpenProject)?;
+            replays.push(operation.redo(import_service)?);
             self.asset_undo.push(
                 self.asset_redo
                     .pop_if(|operation| operation.transaction_id == transaction_id)
@@ -118,14 +121,13 @@ impl OperationHistory {
 
 /// Cohesive ownership boundary for the currently authored project.
 ///
-/// Project replacement swaps the state and clears its matching filesystem
-/// history together while retaining the import gate shared with background
-/// workers.
+/// Project replacement swaps the state, import service, and matching
+/// filesystem history as one workspace-domain operation.
 #[derive(Debug)]
 pub(super) struct WorkspaceDomain {
     pub(super) state: EditorState,
     history: OperationHistory,
-    import_gate: Arc<Mutex<()>>,
+    import_service: Option<ProjectImportService>,
 }
 
 impl Default for WorkspaceDomain {
@@ -139,17 +141,30 @@ impl WorkspaceDomain {
         Self {
             state,
             history: OperationHistory::default(),
-            import_gate: Arc::new(Mutex::new(())),
+            import_service: None,
         }
     }
 
-    pub(super) fn replace_state(&mut self, state: EditorState) {
-        self.state = state;
-        self.history = OperationHistory::default();
+    pub(super) fn from_project(state: EditorState, import_service: ProjectImportService) -> Self {
+        Self {
+            state,
+            history: OperationHistory::default(),
+            import_service: Some(import_service),
+        }
     }
 
-    pub(super) fn import_gate(&self) -> Arc<Mutex<()>> {
-        Arc::clone(&self.import_gate)
+    pub(super) fn replace_project(
+        &mut self,
+        state: EditorState,
+        import_service: ProjectImportService,
+    ) {
+        self.state = state;
+        self.history = OperationHistory::default();
+        self.import_service = Some(import_service);
+    }
+
+    pub(super) fn import_service(&self) -> Option<ProjectImportService> {
+        self.import_service.clone()
     }
 
     pub(super) fn record_asset_operation(&mut self, operation: project::AssetFilesystemOperation) {
@@ -164,13 +179,15 @@ impl WorkspaceDomain {
         &mut self,
         transaction_id: Option<EditorTransactionId>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        self.history.undo_if_matches(transaction_id)
+        self.history
+            .undo_if_matches(transaction_id, self.import_service.as_ref())
     }
 
     pub(super) fn redo_operation(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        self.history.redo_if_matches(transaction_id)
+        self.history
+            .redo_if_matches(transaction_id, self.import_service.as_ref())
     }
 }

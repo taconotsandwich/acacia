@@ -2,8 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_file, AssetRegistryError, ImportContext, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
 /// Imports pre-encoded Acacia mesh (`.mesh`, ACM binary) source files.
@@ -30,22 +29,32 @@ impl Importer for MeshImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
+    fn analyze(
+        &self,
+        _request: &acacia_asset::ImportAnalyzeRequest,
+    ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
+        Ok(acacia_asset::ImportAnalysis::new(
+            self.metadata().algorithm_version,
+        )?)
+    }
+
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source = Path::new(ctx.source_path());
         // `ctx.cache_path` carries the exact-target subdirectory.
-        let output_path_str = ctx.cache_path(ctx.asset_id);
+        let output_path_str = ctx.output_path(ctx.asset_id());
         let output_path = Path::new(&output_path_str).to_path_buf();
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
         fs::copy(source, &output_path)?;
-        let output_hash = hash_file(&output_path)?;
         Ok(ImportResult::single(
-            ctx.asset_id,
+            ctx.asset_id(),
             "Mesh".to_string(),
             output_path.to_string_lossy().to_string(),
-            output_hash,
-            std::mem::take(&mut ctx.dependencies),
+            ctx.asset_dependencies()
+                .iter()
+                .map(acacia_asset::ImportAssetDependency::asset_id)
+                .collect(),
         ))
     }
 }
@@ -65,13 +74,13 @@ mod tests {
         fs::write(&source, &bytes).unwrap();
 
         let asset_id = AssetId::new();
-        let mut ctx = ImportContext::new(
+        let ctx = crate::test_support::execute_request(
             asset_id,
             source.to_string_lossy().to_string(),
             cache.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = MeshImporter.import(&mut ctx).expect("import");
+        let result = MeshImporter.execute(&ctx).expect("import");
         assert_eq!(result.outputs[0].type_name, "Mesh");
         assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), bytes);
 

@@ -1,4 +1,3 @@
-#[cfg(any(feature = "authoring", test))]
 use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
@@ -19,9 +18,13 @@ pub enum AssetRegistryError {
     InvalidAssetKey(String),
     #[error("import error: {0}")]
     Import(String),
-    #[cfg(any(feature = "authoring", test))]
-    #[error("project import writer is already active at {path}")]
-    ImportWriterContended { path: PathBuf },
+    #[error(
+        "import source path `{source_path}` is not normalized within asset root `{asset_root}`"
+    )]
+    InvalidImportSourcePath {
+        source_path: PathBuf,
+        asset_root: PathBuf,
+    },
     #[cfg(any(feature = "authoring", test))]
     #[error("failed to resolve project root {project_root} for import writer lease: {source}")]
     ImportWriterLeaseResolve {
@@ -43,14 +46,6 @@ pub enum AssetRegistryError {
         #[source]
         source: std::io::Error,
     },
-    #[cfg(any(feature = "authoring", test))]
-    #[error(
-        "project import writer lease scope changed from {held_path} to {requested_path} during one batch"
-    )]
-    ImportWriterLeaseScope {
-        held_path: PathBuf,
-        requested_path: PathBuf,
-    },
     #[error("unsupported {kind} schema version: {version}; expected {expected}")]
     UnsupportedSchema {
         kind: &'static str,
@@ -62,6 +57,34 @@ pub enum AssetRegistryError {
 #[cfg(any(feature = "authoring", test))]
 impl From<crate::importer_settings::ImporterSettingsError> for AssetRegistryError {
     fn from(error: crate::importer_settings::ImporterSettingsError) -> Self {
+        Self::Import(error.to_string())
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl From<crate::import_action::ImportAnalysisError> for AssetRegistryError {
+    fn from(error: crate::import_action::ImportAnalysisError) -> Self {
+        Self::Import(error.to_string())
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl From<crate::import_action::ImportAnalyzeRequestError> for AssetRegistryError {
+    fn from(error: crate::import_action::ImportAnalyzeRequestError) -> Self {
+        Self::Import(error.to_string())
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl From<crate::import_action::ImportExecuteRequestError> for AssetRegistryError {
+    fn from(error: crate::import_action::ImportExecuteRequestError) -> Self {
+        Self::Import(error.to_string())
+    }
+}
+
+#[cfg(any(feature = "authoring", test))]
+impl From<crate::import_action::ImportActionIdentityError> for AssetRegistryError {
+    fn from(error: crate::import_action::ImportActionIdentityError) -> Self {
         Self::Import(error.to_string())
     }
 }

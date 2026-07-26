@@ -30,8 +30,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    hash_bytes, AssetRegistryError, ImportAnalysis, ImportContext, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
+    ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_core::AssetId;
 use acacia_node::file::{
@@ -50,8 +50,8 @@ mod validation;
 use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 use validation::validate_supported_map;
 
-/// Importer fingerprint for binary Tiled sidecar payloads.
-pub const TILED_MAP_IMPORTER_FINGERPRINT: &str = "canonical-tile-cell-transforms";
+/// Importer algorithm identity for binary Tiled sidecar payloads.
+pub const TILED_MAP_IMPORTER_ALGORITHM: &str = "canonical-tile-cell-transforms";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -63,7 +63,7 @@ impl Importer for TiledMapImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "tiled-map",
-            TILED_MAP_IMPORTER_FINGERPRINT,
+            TILED_MAP_IMPORTER_ALGORITHM,
             "acacia-render2d",
             ["tmx", "tmj"],
             ImportStage::Aggregate,
@@ -76,10 +76,9 @@ impl Importer for TiledMapImporter {
 
     fn analyze(
         &self,
-        source: &Path,
-        _asset_dir: &Path,
-        _settings: &acacia_asset::ImporterSettings,
+        request: &ImportAnalyzeRequest,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let source = Path::new(request.source_path());
         let text = fs::read_to_string(source)?;
         let map = crate::tiled_map::from_str(&text).map_err(|error| {
             AssetRegistryError::Import(format!(
@@ -87,14 +86,12 @@ impl Importer for TiledMapImporter {
                 source.display()
             ))
         })?;
-        Ok(ImportAnalysis {
-            fingerprint_inputs: tilesets::fingerprint_inputs(source, &map),
-            claimed_sources: Vec::new(),
-        })
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_source_inputs(tilesets::source_inputs(source, &map))?)
     }
 
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        let source_path = PathBuf::from(&ctx.source_path);
+    fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
+        let source_path = PathBuf::from(ctx.source_path());
         let ext = source_path
             .extension()
             .and_then(|e| e.to_str())
@@ -126,7 +123,7 @@ impl Importer for TiledMapImporter {
             .unwrap_or("map");
 
         // Set up cache directory.
-        let cache_bin = ctx.cache_path(ctx.asset_id);
+        let cache_bin = ctx.output_path(ctx.asset_id());
         let cache_path_obj = Path::new(&cache_bin);
         let cache_parent = cache_path_obj.parent().ok_or_else(|| {
             AssetRegistryError::Import("map cache path has no parent".to_string())
@@ -144,7 +141,7 @@ impl Importer for TiledMapImporter {
             &mut all_outputs,
         )?;
         // Step 5: Build the .node file.
-        let root_uuid = stable_node_uuid(ctx.asset_id, "root");
+        let root_uuid = stable_node_uuid(ctx.asset_id(), "root");
         let mut nodes: Vec<NodeData> = vec![NodeData {
             id: root_uuid,
             name: source_stem.to_string(),
@@ -166,7 +163,7 @@ impl Importer for TiledMapImporter {
         // layer can expand into multiple sibling nodes — one per
         // (layer × tileset) slice that contributed at least one tile.
         for (idx, info) in tile_layer_node_infos.iter().enumerate() {
-            let node_uuid = stable_node_uuid(ctx.asset_id, &info.node_fragment);
+            let node_uuid = stable_node_uuid(ctx.asset_id(), &info.node_fragment);
 
             let (tilemap_key, tilemap_payload) = stable_component_payload(
                 "acacia.render2d.Tilemap",
@@ -236,7 +233,7 @@ impl Importer for TiledMapImporter {
             };
 
             for obj in &obj_layer.objects {
-                let node_uuid = stable_node_uuid(ctx.asset_id, &format!("object/{}", obj.id));
+                let node_uuid = stable_node_uuid(ctx.asset_id(), &format!("object/{}", obj.id));
 
                 let mut components = acacia_binary::Table::new();
 
@@ -379,7 +376,7 @@ impl Importer for TiledMapImporter {
         // Step 6: Pack the NodeFile into the sole importer-emitted runtime form.
         let node_file = NodeFile {
             header: NodeHeader {
-                id: stable_node_uuid(ctx.asset_id, "file"),
+                id: stable_node_uuid(ctx.asset_id(), "file"),
                 name: source_stem.to_string(),
                 format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
@@ -389,16 +386,14 @@ impl Importer for TiledMapImporter {
         let node_bytes = acacia_node::binary::write_binary(&node_file).map_err(|err| {
             AssetRegistryError::Import(format!("node file packing failed: {err}"))
         })?;
-        let node_output_path = cache_parent.join(format!("{}.acacia", ctx.asset_id));
+        let node_output_path = cache_parent.join(format!("{}.acacia", ctx.asset_id()));
         fs::write(&node_output_path, &node_bytes)?;
-        let node_hash = hash_bytes(&node_bytes);
 
         let primary = ImportOutput {
-            asset_id: ctx.asset_id,
+            asset_id: ctx.asset_id(),
             subasset: None,
             type_name: "Node".to_string(),
             output_path: node_output_path.to_string_lossy().to_string(),
-            output_hash: node_hash.clone(),
             dependencies: Vec::new(),
         };
 

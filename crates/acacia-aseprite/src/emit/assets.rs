@@ -1,25 +1,24 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{hash_bytes, ImportContext, ImportOutput};
+use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::compression::{
     bake_atex_texture, target_texture_format, InputColorSpace,
 };
 use acacia_import_support::sprite_emit::{
-    cache_path_for_subasset, emit_sprite_outputs, encode_stored, sprite_fragment,
-    StoredSpriteCommon,
+    cache_path_for_subasset, emit_sprite_outputs, encode_stored, map_color_space, map_filter,
+    map_wrap, sprite_fragment, StoredSpriteCommon,
 };
+use acacia_import_support::sprite_settings::TextureColorSpace;
 use acacia_import_support::sprite_slicing::SpriteEmission;
-use acacia_render2d::sprite_asset::{
-    PlaybackDirection, SpriteFilter, SpriteWrap, StoredAnimationClip2D,
-};
-use acacia_render2d::{ColorSpace, Rect2};
+use acacia_render2d::sprite_asset::{PlaybackDirection, StoredAnimationClip2D};
+use acacia_render2d::Rect2;
 use glam::Vec2;
 
+use super::derived_asset_id;
 use crate::composite::CompositedFrame;
 use crate::emit::packing::{render_page, PackedPage, SpriteItem};
-use crate::settings::{TextureFilter, TextureWrap};
 use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings, TagDirection};
 
 mod tilemaps;
@@ -39,7 +38,7 @@ pub(super) struct EmittedAssets {
 }
 
 pub(super) fn emit_assets(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     document: &AsepriteDocument,
     frames: &[CompositedFrame],
     items: &[SpriteItem],
@@ -58,8 +57,8 @@ pub(super) fn emit_assets(
     outputs.extend(tilemap_animation_outputs);
     Ok(EmittedAssets {
         outputs,
-        first_frame_sprite: ctx.subasset_id(&sprite_fragment("frame/0000")),
-        default_animation: ctx.subasset_id(&animation_fragment("animation/default")),
+        first_frame_sprite: derived_asset_id(ctx, &sprite_fragment("frame/0000"))?,
+        default_animation: derived_asset_id(ctx, &animation_fragment("animation/default"))?,
         tilesets,
         tilemap_frames,
         tilemap_animations,
@@ -67,7 +66,7 @@ pub(super) fn emit_assets(
 }
 
 fn emit_sprite_pages(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     items: &[SpriteItem],
     pages: &[PackedPage],
     settings: &AsepriteImportSettings,
@@ -76,16 +75,17 @@ fn emit_sprite_pages(
     let common = sprite_common(settings);
     for (page_index, page) in pages.iter().enumerate() {
         let texture_fragment = format!("texture/page/{page_index:04}.tex");
-        let texture_id = ctx.subasset_id(&texture_fragment);
+        let texture_id = derived_asset_id(ctx, &texture_fragment)?;
         let rgba = render_page(page, items, settings.atlas_padding);
         let baked = bake_atex_texture(
             rgba,
             page.width,
             page.height,
-            ctx.target.max_texture_size(),
-            target_texture_format(&ctx.target),
-            true,
-            InputColorSpace::Srgb,
+            ctx.target().max_texture_size(),
+            settings.generate_mips,
+            target_texture_format(ctx.target()),
+            settings.premultiply,
+            input_color_space(settings.color_space),
         )
         .map_err(AsepriteError::Import)?;
         let texture_path = cache_path_for_subasset(ctx, texture_id, "tex");
@@ -95,7 +95,6 @@ fn emit_sprite_pages(
             subasset: Some(texture_fragment),
             type_name: "Texture".to_string(),
             output_path: texture_path,
-            output_hash: hash_bytes(&baked.atex),
             dependencies: Vec::new(),
         });
         let emissions = page
@@ -138,13 +137,13 @@ fn emit_sprite_pages(
 }
 
 fn emit_animations(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     document: &AsepriteDocument,
     frames: &[CompositedFrame],
 ) -> Result<Vec<ImportOutput>, AsepriteError> {
     let frame_ids = (0..frames.len())
-        .map(|frame| ctx.subasset_id(&sprite_fragment(&format!("frame/{frame:04}"))))
-        .collect::<Vec<_>>();
+        .map(|frame| derived_asset_id(ctx, &sprite_fragment(&format!("frame/{frame:04}"))))
+        .collect::<Result<Vec<_>, _>>()?;
     let durations = frames
         .iter()
         .map(|frame| f32::from(frame.duration_ms) / 1000.0)
@@ -172,11 +171,12 @@ fn emit_animations(
     for slice in 0..document.slices.len() {
         let ids = (0..frames.len())
             .map(|frame| {
-                ctx.subasset_id(&sprite_fragment(&format!(
-                    "slice/{slice:04}/frame/{frame:04}"
-                )))
+                derived_asset_id(
+                    ctx,
+                    &sprite_fragment(&format!("slice/{slice:04}/frame/{frame:04}")),
+                )
             })
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>, _>>()?;
         outputs.push(write_animation(
             ctx,
             &format!("animation/slice/{slice:04}"),
@@ -190,7 +190,7 @@ fn emit_animations(
 }
 
 fn write_animation(
-    ctx: &ImportContext,
+    ctx: &ImportExecuteRequest,
     basis: &str,
     frames: &[AssetId],
     durations: &[f32],
@@ -207,7 +207,7 @@ fn write_animation(
     let bytes = encode_stored(&stored).map_err(|error| {
         AsepriteError::Import(format!("animation serialization failed: {error}"))
     })?;
-    let asset_id = ctx.subasset_id(&fragment);
+    let asset_id = derived_asset_id(ctx, &fragment)?;
     let path = cache_path_for_subasset(ctx, asset_id, "sprite-anim");
     write_file(&path, &bytes)?;
     Ok(ImportOutput {
@@ -215,7 +215,6 @@ fn write_animation(
         subasset: Some(fragment),
         type_name: "AnimationClip2D".to_string(),
         output_path: path,
-        output_hash: hash_bytes(&bytes),
         dependencies: frames.to_vec(),
     })
 }
@@ -227,18 +226,18 @@ fn animation_fragment(basis: &str) -> String {
 fn sprite_common(settings: &AsepriteImportSettings) -> StoredSpriteCommon {
     StoredSpriteCommon {
         pixels_per_unit: settings.pixels_per_unit,
-        color_space: ColorSpace::Srgb,
-        premultiplied: true,
-        filter: match settings.filter {
-            TextureFilter::Nearest => SpriteFilter::Nearest,
-            TextureFilter::Linear => SpriteFilter::Linear,
-        },
-        wrap: match settings.wrap {
-            TextureWrap::Clamp => SpriteWrap::Clamp,
-            TextureWrap::Repeat => SpriteWrap::Repeat,
-            TextureWrap::Mirror => SpriteWrap::Mirror,
-        },
+        color_space: map_color_space(settings.color_space),
+        premultiplied: settings.premultiply,
+        filter: map_filter(settings.filter),
+        wrap: map_wrap(settings.wrap),
         normal_map: None,
+    }
+}
+
+fn input_color_space(color_space: TextureColorSpace) -> InputColorSpace {
+    match color_space {
+        TextureColorSpace::Srgb => InputColorSpace::Srgb,
+        TextureColorSpace::Linear => InputColorSpace::Linear,
     }
 }
 

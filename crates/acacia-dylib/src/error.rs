@@ -1,5 +1,8 @@
 use std::path::PathBuf;
 
+#[cfg(feature = "native-importer")]
+use acacia_asset::Sha256Digest;
+
 /// Render an error together with its full [`std::error::Error::source`] chain.
 ///
 /// `libloading` 0.9 moved the underlying `dlerror` / OS-level detail out of an
@@ -60,6 +63,20 @@ pub enum DylibError {
     #[error("library `{name}` is already loaded")]
     DuplicateName { name: String },
 
+    #[cfg(feature = "native-importer")]
+    #[error("dynamic library at {path} has SHA-256 digest {actual}, expected {expected}")]
+    LibraryDigestMismatch {
+        path: PathBuf,
+        expected: Sha256Digest,
+        actual: Sha256Digest,
+    },
+
+    #[cfg(feature = "native-importer")]
+    #[error(
+        "native importer library `{library}` at {path} was not loaded with a host-attested digest"
+    )]
+    UnverifiedNativeImporterLibrary { library: String, path: PathBuf },
+
     #[cfg(feature = "hot-reload")]
     #[error("reload for library `{expected}` returned manifest name `{got}`")]
     ReloadNameMismatch { expected: String, got: String },
@@ -96,6 +113,17 @@ pub enum DylibError {
         library: String,
         importer: String,
         operation: &'static str,
+    },
+
+    #[cfg(feature = "native-importer")]
+    #[error(
+        "invalid `{operation}` request for native importer `{importer}` in library `{library}`: {reason}"
+    )]
+    InvalidNativeImporterRequest {
+        library: String,
+        importer: String,
+        operation: &'static str,
+        reason: String,
     },
 
     #[cfg(feature = "native-importer")]

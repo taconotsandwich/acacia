@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::{DependencySnapshot, ImportManifest};
+use acacia_asset::{ImportActionIdentity, ImportAssetDependency, ProjectImportStore};
 
 #[test]
 fn host_route_asset_job_undo_workflow() {
@@ -87,33 +87,41 @@ fn host_route_asset_job_undo_workflow() {
         .and_then(EditorHostValue::as_str)
         .unwrap()
         .to_string();
-    let import_manifest_dir = project_dir.join(".acacia-cache/imports");
-    std::fs::create_dir_all(&import_manifest_dir).unwrap();
-    let manifest_path = import_manifest_dir.join("import.manifest");
-    let mut import_manifest =
-        ImportManifest::from_toml(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    let target = acacia_asset::ImportTarget::default();
+    let mut write = ProjectImportStore::begin_write(&project_dir).unwrap();
     let host_asset_id = asset_id.parse().unwrap();
     let dependency_asset_id = dependency_id.parse().unwrap();
-    let target_key = acacia_asset::ImportTarget::default().cache_key();
-    let dependency_hash = import_manifest
-        .output_for_profile(dependency_asset_id, &target_key)
-        .map(|output| output.output_hash.clone());
-    let mut host_record = import_manifest
-        .record_for_output(host_asset_id, &target_key)
+    let dependency_object_sha256 = write
+        .manifest(&target)
+        .unwrap()
+        .output(dependency_asset_id)
+        .map(|output| output.object_sha256.clone());
+    let mut host_record = write
+        .manifest(&target)
+        .unwrap()
+        .record_for_output(host_asset_id)
         .unwrap()
         .clone();
-    host_record.dependency_snapshots = vec![DependencySnapshot {
-        asset_id: dependency_asset_id,
-        output_hash: dependency_hash,
-    }];
+    host_record.action = ImportActionIdentity::new(
+        host_record.action.primary().clone(),
+        host_record.action.source_inputs().to_vec(),
+        vec![
+            ImportAssetDependency::new(dependency_asset_id, dependency_object_sha256, Vec::new())
+                .unwrap(),
+        ],
+        host_record.action.settings().clone(),
+        host_record.action.target().clone(),
+        host_record.action.importer().clone(),
+    )
+    .unwrap();
     host_record
         .outputs
         .iter_mut()
         .find(|output| output.asset_id == host_asset_id)
         .unwrap()
         .dependencies = vec![dependency_asset_id];
-    import_manifest.upsert(host_record).unwrap();
-    std::fs::write(manifest_path, import_manifest.to_toml().unwrap()).unwrap();
+    write.manifest_mut(&target).upsert(host_record).unwrap();
+    write.commit().unwrap();
     let dependencies = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetDependencies")
             .with_argument("id", asset_id.clone().into()),

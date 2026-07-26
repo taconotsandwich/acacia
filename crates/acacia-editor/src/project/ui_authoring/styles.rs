@@ -1,6 +1,9 @@
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+use acacia_asset::ProjectImportStore;
+use acacia_import::ProjectImportService;
+
 use crate::state::EditorState;
 
 use super::super::paths::{
@@ -8,14 +11,16 @@ use super::super::paths::{
     source_path_from_registry_path, write_project_file_atomically,
 };
 use super::super::{
-    asset_entries_from_registry, import_project_file, read_asset_registry, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
+    import_project_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions,
 };
 
 /// Edit one selector or declaration value in a stylesheet linked from a
 /// UIDocument and journal the stylesheet rewrite for undo/redo. The stylesheet
 /// remains a separate file; this does not inline it into the HTML.
 pub fn edit_ui_document_stylesheet_field_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     href: &str,
@@ -23,13 +28,14 @@ pub fn edit_ui_document_stylesheet_field_journaled(
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_ui_document_path(&source_path) {
         return Err(EditorProjectError::NotEditableUiDocument(
             asset_id.to_string(),
@@ -50,26 +56,28 @@ pub fn edit_ui_document_stylesheet_field_journaled(
     let after_css = crate::ui_document::edit_stylesheet_field(&css, field, value)?;
     let after_bytes = after_css.into_bytes();
     let label = format!("Edit UI stylesheet {asset_id}:{href}.{field}");
-    let registry_toml = registry.to_toml()?;
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
             transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
+            before_generation_sha256: before_generation_sha256.clone(),
+            after_generation_sha256: before_generation_sha256,
             moves: Vec::new(),
             rewrites: Vec::new(),
         });
     }
 
     write_project_file_atomically(&stylesheet_file, &after_bytes)?;
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    drop(write);
+    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
 
     let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+        asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited UI stylesheet {href}.{field}."), "ui");
 
@@ -77,14 +85,13 @@ pub fn edit_ui_document_stylesheet_field_journaled(
         transaction_id,
         label,
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
             file: stylesheet_file,
             reimport_file: source_file,
             asset_id: id,
-            created: false,
             before_bytes,
             after_bytes,
         }],
@@ -98,6 +105,7 @@ pub fn edit_ui_document_stylesheet_field_journaled(
 /// HTML source, and missing declarations create an explicit `#id` rule in the
 /// last editable stylesheet source.
 pub fn set_ui_document_style_property_journaled(
+    service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
@@ -105,13 +113,14 @@ pub fn set_ui_document_style_property_journaled(
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
     let id = parse_asset_id(asset_id)?;
-    let entry = registry
+    let entry = write
+        .registry()
         .lookup(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    let source_path = source_path_from_registry_path(&entry.path);
+    let source_path = source_path_from_registry_path(entry.path());
     if !is_ui_document_path(&source_path) {
         return Err(EditorProjectError::NotEditableUiDocument(
             asset_id.to_string(),
@@ -228,7 +237,6 @@ pub fn set_ui_document_style_property_journaled(
         edited_source_label = "style:0".to_string();
     }
 
-    let registry_toml = registry.to_toml()?;
     let label = format!("Set UI style {asset_id}.{element_id}.{property}");
     let mut rewrites = Vec::new();
 
@@ -240,7 +248,6 @@ pub fn set_ui_document_style_property_journaled(
                 file: source_file.clone(),
                 reimport_file: source_file.clone(),
                 asset_id: id,
-                created: false,
                 before_bytes: before_markup_bytes,
                 after_bytes,
             });
@@ -254,34 +261,38 @@ pub fn set_ui_document_style_property_journaled(
                 file,
                 reimport_file: source_file.clone(),
                 asset_id: id,
-                created: false,
                 before_bytes,
                 after_bytes,
             });
         }
     }
 
-    let transaction_id = if rewrites.is_empty() {
-        crate::EditorTransactionId::new()
+    let (transaction_id, after_generation_sha256) = if rewrites.is_empty() {
+        (
+            crate::EditorTransactionId::new(),
+            before_generation_sha256.clone(),
+        )
     } else {
-        let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+        drop(write);
+        let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
+        let store = ProjectImportStore::open(&project_dir)?;
         let transaction_id = state.record_asset_filesystem_edit(
             label.clone(),
-            asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+            asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?,
         );
         state.report_info(
             format!("Set UI style {element_id}.{property} in {edited_source_label}."),
             "ui",
         );
-        transaction_id
+        (transaction_id, committed_generation(&store)?)
     };
 
     Ok(AssetFilesystemOperation {
         transaction_id,
         label,
         project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
+        before_generation_sha256,
+        after_generation_sha256,
         moves: Vec::new(),
         rewrites,
     })

@@ -1,41 +1,18 @@
-use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-mod builtins;
-#[cfg(test)]
-mod catalog_tests;
+use acacia_asset::{
+    normalize_importer_extension, AssetRegistry, AssetRegistryError, ImportActionIdentity,
+    ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportResult,
+    ImportTarget, ImportValidateSettingsRequest, ImporterCatalog, ImporterCatalogEntry,
+    ImporterRequest, ImporterResponse, ImporterSettings, RegistryEntry,
+};
+use acacia_core::AssetId;
+use acacia_import_protocol::{
+    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
+    WorkerInitialization,
+};
 
-use acacia_asset::{ImportTarget, Importer, ImporterMetadata};
-
-#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
-pub enum ImporterRegistrationError {
-    #[error("importer id must not be empty")]
-    EmptyId,
-    #[error("importer id `{id}` is malformed")]
-    MalformedId { id: String },
-    #[error("importer `{id}` must declare a non-empty algorithm version")]
-    EmptyAlgorithmVersion { id: String },
-    #[error("importer `{id}` must declare a non-empty package")]
-    EmptyPackage { id: String },
-    #[error("importer `{id}` declares malformed package `{package}`")]
-    MalformedPackage { id: String, package: String },
-    #[error("importer `{id}` must declare at least one extension")]
-    EmptyExtensions { id: String },
-    #[error("importer `{id}` declares malformed extension `{extension}`")]
-    MalformedExtension { id: String, extension: String },
-    #[error("importer `{id}` declares extension `{extension}` more than once")]
-    DuplicateDeclaredExtension { id: String, extension: String },
-    #[error("importer id `{id}` is already registered")]
-    DuplicateImporterId { id: String },
-    #[error(
-        "extension `{extension}` is already owned by importer `{owner_id}` and cannot also be owned by `{contender_id}`"
-    )]
-    DuplicateExtensionOwner {
-        extension: String,
-        owner_id: String,
-        contender_id: String,
-    },
-}
+use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ImporterResolutionError {
@@ -52,88 +29,44 @@ pub enum ImporterResolutionError {
 }
 
 pub struct ImporterRegistry {
-    importers: Vec<Box<dyn Importer>>,
-    descriptors: Vec<ImporterMetadata>,
-    extension_map: HashMap<String, usize>,
-    id_map: HashMap<String, usize>,
+    target: ImportTarget,
+    catalog: ImporterCatalog,
+    worker: WorkerSupervisor,
 }
 
 impl ImporterRegistry {
-    pub fn new() -> Self {
-        Self {
-            importers: Vec::new(),
-            descriptors: Vec::new(),
-            extension_map: HashMap::new(),
-            id_map: HashMap::new(),
-        }
+    pub(crate) fn start_worker(
+        executable: &Path,
+        initialization: &WorkerInitialization,
+    ) -> Result<Self, WorkerStartupError> {
+        Self::start_worker_with_config(executable, initialization, WorkerPoolConfig::default())
     }
 
-    pub fn register(&mut self, importer: impl Importer) -> Result<(), ImporterRegistrationError> {
-        let mut metadata = importer.metadata();
-        let id = metadata.id.clone();
-        validate_importer_id(&id)?;
-        if metadata.algorithm_version.is_empty() {
-            return Err(ImporterRegistrationError::EmptyAlgorithmVersion { id });
-        }
-        if metadata.package.is_empty() {
-            return Err(ImporterRegistrationError::EmptyPackage { id });
-        }
-        if !is_canonical_token(&metadata.package) {
-            return Err(ImporterRegistrationError::MalformedPackage {
-                id,
-                package: metadata.package,
-            });
-        }
-        if self.id_map.contains_key(&id) {
-            return Err(ImporterRegistrationError::DuplicateImporterId { id });
-        }
-
-        if metadata.extensions.is_empty() {
-            return Err(ImporterRegistrationError::EmptyExtensions { id });
-        }
-
-        let mut extensions = Vec::with_capacity(metadata.extensions.len());
-        let mut declared = HashSet::with_capacity(metadata.extensions.len());
-        for extension in &metadata.extensions {
-            let normalized = normalize_extension(extension).ok_or_else(|| {
-                ImporterRegistrationError::MalformedExtension {
-                    id: id.clone(),
-                    extension: extension.clone(),
-                }
-            })?;
-            if !declared.insert(normalized.clone()) {
-                return Err(ImporterRegistrationError::DuplicateDeclaredExtension {
-                    id: id.clone(),
-                    extension: normalized,
-                });
-            }
-            if let Some(owner_idx) = self.extension_map.get(&normalized) {
-                return Err(ImporterRegistrationError::DuplicateExtensionOwner {
-                    extension: normalized,
-                    owner_id: self.descriptors[*owner_idx].id.clone(),
-                    contender_id: id.clone(),
-                });
-            }
-            extensions.push(normalized);
-        }
-
-        let idx = self.importers.len();
-        metadata.extensions = extensions.clone();
-        self.importers.push(Box::new(importer));
-        self.descriptors.push(metadata);
-        self.id_map.insert(id, idx);
-        for extension in extensions {
-            self.extension_map.insert(extension, idx);
-        }
-        Ok(())
+    pub(crate) fn start_worker_with_config(
+        executable: &Path,
+        initialization: &WorkerInitialization,
+        config: WorkerPoolConfig,
+    ) -> Result<Self, WorkerStartupError> {
+        let (worker, catalog) = WorkerSupervisor::start(executable, initialization, config)?;
+        Ok(Self {
+            target: initialization.target().clone(),
+            catalog,
+            worker,
+        })
     }
 
-    pub(super) fn register_builtin(&mut self, importer: impl Importer) {
-        self.register(importer)
-            .expect("built-in importer metadata must form a valid, collision-free catalog");
+    #[cfg(test)]
+    pub(crate) fn resolve(
+        &self,
+        path: &Path,
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
+        self.catalog_entry_for_source(path)
     }
 
-    pub fn resolve(&self, path: &Path) -> Result<&dyn Importer, ImporterResolutionError> {
+    pub(crate) fn catalog_entry_for_source(
+        &self,
+        path: &Path,
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
         let extension =
             path.extension()
                 .ok_or_else(|| ImporterResolutionError::MissingExtension {
@@ -145,426 +78,289 @@ impl ImporterRegistry {
                 .ok_or_else(|| ImporterResolutionError::NonUtf8Extension {
                     path: path.to_path_buf(),
                 })?;
-        self.resolve_extension(extension)
+        self.catalog_entry_for_extension(extension)
     }
 
-    pub fn resolve_extension(
+    fn catalog_entry_for_extension(
         &self,
         extension: &str,
-    ) -> Result<&dyn Importer, ImporterResolutionError> {
-        let normalized = normalize_extension(extension).ok_or_else(|| {
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
+        let normalized = normalize_importer_extension(extension).ok_or_else(|| {
             ImporterResolutionError::MalformedExtension {
                 extension: extension.to_string(),
             }
         })?;
-        let idx = self.extension_map.get(&normalized).ok_or(
-            ImporterResolutionError::UnknownExtension {
+        self.catalog
+            .importers()
+            .iter()
+            .find(|entry| entry.metadata().extensions.contains(&normalized))
+            .ok_or(ImporterResolutionError::UnknownExtension {
                 extension: normalized,
-            },
-        )?;
-        Ok(self.importers[*idx].as_ref())
+            })
     }
 
-    pub fn resolve_by_id(&self, id: &str) -> Result<&dyn Importer, ImporterResolutionError> {
-        let idx = self
-            .id_map
-            .get(id)
-            .ok_or_else(|| ImporterResolutionError::UnknownImporterId { id: id.to_string() })?;
-        Ok(self.importers[*idx].as_ref())
+    #[cfg(test)]
+    pub(crate) fn resolve_by_id(
+        &self,
+        id: &str,
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
+        self.catalog_entry_by_id(id)
+    }
+
+    pub fn catalog_entry_by_id(
+        &self,
+        id: &str,
+    ) -> Result<&ImporterCatalogEntry, ImporterResolutionError> {
+        self.catalog
+            .importers()
+            .iter()
+            .find(|entry| entry.metadata().id == id)
+            .ok_or_else(|| ImporterResolutionError::UnknownImporterId { id: id.to_string() })
+    }
+
+    pub fn validate_settings(
+        &self,
+        importer_id: &str,
+        request: &ImportValidateSettingsRequest,
+    ) -> Result<(), ImportFailure> {
+        match self.worker.invoke(
+            importer_id,
+            ImporterRequest::ValidateSettings(request.clone()),
+        )? {
+            ImporterResponse::SettingsValidated => Ok(()),
+            _ => unreachable!("worker client validates importer response operations"),
+        }
+    }
+
+    pub fn analyze(
+        &self,
+        importer_id: &str,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, ImportFailure> {
+        match self
+            .worker
+            .invoke(importer_id, ImporterRequest::Analyze(request.clone()))?
+        {
+            ImporterResponse::Analyzed(analysis) => Ok(analysis),
+            _ => unreachable!("worker client validates importer response operations"),
+        }
+    }
+
+    pub fn execute(
+        &self,
+        importer_id: &str,
+        request: &ImportExecuteRequest,
+    ) -> Result<ImportResult, ImportFailure> {
+        match self
+            .worker
+            .invoke(importer_id, ImporterRequest::Execute(request.clone()))?
+        {
+            ImporterResponse::Executed(result) => Ok(result),
+            _ => unreachable!("worker client validates importer response operations"),
+        }
+    }
+
+    pub(crate) fn worker_capacity(&self) -> usize {
+        self.worker.capacity()
+    }
+
+    pub fn validate_registry(&self, registry: &AssetRegistry) -> Result<(), AssetRegistryError> {
+        self.catalog.validate_registry(registry)
+    }
+
+    pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
+        self.catalog.validate_registry_entry(entry)
+    }
+
+    pub fn replace_importer_settings(
+        &self,
+        registry: &mut AssetRegistry,
+        id: AssetId,
+        settings: ImporterSettings,
+    ) -> Result<(), AssetRegistryError> {
+        self.catalog
+            .replace_registry_importer_settings(registry, id, settings)
+    }
+
+    pub fn materialize_action(
+        &self,
+        importer_id: &str,
+        request: &ImportAnalyzeRequest,
+        manifest: &ImportManifest,
+    ) -> Result<ImportActionIdentity, ImportFailure> {
+        validate_manifest_target(importer_id, request, manifest)?;
+        let analysis = self.analyze_action(importer_id, request)?;
+        self.materialize_analyzed_action(importer_id, request, &analysis, manifest)
+    }
+
+    pub(crate) fn analyze_action(
+        &self,
+        importer_id: &str,
+        request: &ImportAnalyzeRequest,
+    ) -> Result<ImportAnalysis, ImportFailure> {
+        let entry = self.catalog_entry_by_id(importer_id).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::ImporterUnavailable,
+                error,
+            )
+        })?;
+        crate::pipeline::validate_action_request(request).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::InvalidAction,
+                error,
+            )
+        })?;
+        entry
+            .settings_schema()
+            .validate(request.settings())
+            .map_err(|error| {
+                analysis_failure(
+                    request,
+                    importer_id,
+                    ImportFailureKind::InvalidAction,
+                    error,
+                )
+            })?;
+        self.validate_settings(
+            importer_id,
+            &ImportValidateSettingsRequest {
+                settings: request.settings().clone(),
+            },
+        )?;
+        let analysis = self.analyze(importer_id, request)?;
+        analysis.validate_for(request).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::InvalidAction,
+                error,
+            )
+        })?;
+        Ok(analysis)
+    }
+
+    pub(crate) fn materialize_analyzed_action(
+        &self,
+        importer_id: &str,
+        request: &ImportAnalyzeRequest,
+        analysis: &ImportAnalysis,
+        manifest: &ImportManifest,
+    ) -> Result<ImportActionIdentity, ImportFailure> {
+        validate_manifest_target(importer_id, request, manifest)?;
+        let entry = self.catalog_entry_by_id(importer_id).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::ImporterUnavailable,
+                error,
+            )
+        })?;
+        let validated = crate::pipeline::validate_action_request(request).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::InvalidAction,
+                error,
+            )
+        })?;
+        entry
+            .settings_schema()
+            .validate(request.settings())
+            .map_err(|error| {
+                analysis_failure(
+                    request,
+                    importer_id,
+                    ImportFailureKind::InvalidAction,
+                    error,
+                )
+            })?;
+        analysis.validate_for(request).map_err(|error| {
+            analysis_failure(
+                request,
+                importer_id,
+                ImportFailureKind::InvalidAction,
+                error,
+            )
+        })?;
+        crate::pipeline::materialize_import_action(request, analysis, entry, manifest, validated)
+            .map_err(|error| {
+                analysis_failure(
+                    request,
+                    importer_id,
+                    ImportFailureKind::InvalidAction,
+                    error,
+                )
+            })
+    }
+
+    pub fn register_imported_source(
+        &self,
+        registry: &mut AssetRegistry,
+        path: &str,
+        type_name: impl Into<String>,
+    ) -> Result<AssetId, AssetRegistryError> {
+        self.catalog
+            .register_imported_source(registry, path, type_name)
     }
 
     pub fn has_importer_for_file(&self, path: &Path) -> bool {
-        self.resolve(path).is_ok()
+        self.catalog_entry_for_source(path).is_ok()
     }
 
-    pub fn descriptors(&self) -> Vec<ImporterMetadata> {
-        self.descriptors.clone()
+    pub fn catalog(&self) -> &ImporterCatalog {
+        &self.catalog
     }
 
-    /// Build an `ImportPipeline` from this registry, transferring all
-    /// importers into the pipeline. Uses the default `desktop` profile.
-    pub fn into_pipeline(
-        self,
-        asset_dir: impl Into<std::path::PathBuf>,
-        cache_dir: impl Into<std::path::PathBuf>,
-    ) -> crate::pipeline::ImportPipeline {
-        self.into_pipeline_with_target(asset_dir, cache_dir, ImportTarget::default())
-    }
-
-    /// Build an `ImportPipeline` for an exact import target.
-    pub fn into_pipeline_with_target(
-        self,
-        asset_dir: impl Into<std::path::PathBuf>,
-        cache_dir: impl Into<std::path::PathBuf>,
-        target: ImportTarget,
-    ) -> crate::pipeline::ImportPipeline {
-        crate::pipeline::ImportPipeline::with_importer_registry(asset_dir, cache_dir, target, self)
+    pub fn target(&self) -> &ImportTarget {
+        &self.target
     }
 }
 
-impl Default for ImporterRegistry {
-    fn default() -> Self {
-        Self::new()
+fn validate_manifest_target(
+    importer_id: &str,
+    request: &ImportAnalyzeRequest,
+    manifest: &ImportManifest,
+) -> Result<(), ImportFailure> {
+    if manifest.target() == request.target() {
+        return Ok(());
     }
+    Err(analysis_failure(
+        request,
+        importer_id,
+        ImportFailureKind::InvalidAction,
+        format!(
+            "import action target `{}` does not match manifest target `{}`",
+            target_label(request.target()),
+            target_label(manifest.target())
+        ),
+    ))
 }
 
-fn validate_importer_id(id: &str) -> Result<(), ImporterRegistrationError> {
-    if id.is_empty() {
-        return Err(ImporterRegistrationError::EmptyId);
-    }
-    if !is_canonical_token(id) {
-        return Err(ImporterRegistrationError::MalformedId { id: id.to_string() });
-    }
-    Ok(())
+fn analysis_failure(
+    request: &ImportAnalyzeRequest,
+    importer_id: &str,
+    kind: ImportFailureKind,
+    error: impl std::fmt::Display,
+) -> ImportFailure {
+    ImportFailure::new(
+        ImportFailurePhase::Analysis,
+        kind,
+        request.target().clone(),
+        ImportFailureContext::Source {
+            source_path: request.source_path().to_string(),
+            source_key: Some(request.source_key().clone()),
+            asset_id: Some(request.asset_id()),
+            importer_id: Some(importer_id.to_string()),
+        },
+        error.to_string(),
+    )
+    .expect("validated analysis request must form a structured import failure")
 }
 
-fn is_canonical_token(value: &str) -> bool {
-    value.is_ascii()
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
-}
-
-fn normalize_extension(extension: &str) -> Option<String> {
-    if extension.is_empty()
-        || !extension.is_ascii()
-        || !extension
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-    {
-        return None;
-    }
-    Some(extension.to_ascii_lowercase())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::copy_importer::CopyImporter;
-    #[cfg(feature = "acacia-import-gltf")]
-    use crate::gltf_importer::GltfImporter;
-    #[cfg(feature = "acacia-render")]
-    use crate::image_importer::ImageImporter;
-    use std::path::PathBuf;
-
-    #[cfg(any(feature = "acacia-import-gltf", feature = "acacia-render"))]
-    fn supports_extension(importer: &dyn Importer, extension: &str) -> bool {
-        importer
-            .metadata()
-            .extensions
-            .iter()
-            .any(|candidate| candidate == extension)
-    }
-
-    #[test]
-    fn builtins_registration_is_split_by_package_domain() {
-        let builtins_src = include_str!("registry/builtins.rs");
-        let packages_src = include_str!("registry/builtins/packages.rs");
-
-        assert!(
-            builtins_src.contains("packages::register_enabled_importers"),
-            "built-in importer registry root must delegate package importer registration"
-        );
-        for token in [
-            "register_render_importers",
-            "register_render2d_importers",
-            "register_render3d_importers",
-            "register_acaciadata_importer",
-            "register_gltf_importer",
-            "register_fbx_importer",
-            "register_obj_importer",
-            "register_audio_importers",
-            "register_video_importers",
-            "register_terrain_importers",
-            "register_ui_importers",
-        ] {
-            assert!(
-                packages_src.contains(token),
-                "package importer registry module must own `{token}`"
-            );
-            assert!(
-                !builtins_src.contains(token),
-                "built-in importer registry root must not own `{token}`"
-            );
-        }
-    }
-
-    #[test]
-    fn unknown_extension_is_rejected() {
-        let mut registry = ImporterRegistry::new();
-        registry
-            .register(CopyImporter)
-            .expect("register copy importer");
-        assert_eq!(
-            registry
-                .resolve(Path::new("archive.zip"))
-                .err()
-                .expect("zip should be unsupported"),
-            ImporterResolutionError::UnknownExtension {
-                extension: "zip".to_string()
-            }
-        );
-    }
-
-    #[cfg(feature = "acacia-import-gltf")]
-    #[test]
-    fn registered_importer_returned_for_known_extension() {
-        let mut registry = ImporterRegistry::new();
-        registry
-            .register(CopyImporter)
-            .expect("register copy importer");
-        registry
-            .register(GltfImporter::default())
-            .expect("register glTF importer");
-        let importer = registry.resolve(Path::new("model.glb")).unwrap();
-        assert!(supports_extension(importer, "glb"));
-        assert!(supports_extension(importer, "gltf"));
-        assert_eq!(
-            registry
-                .resolve_by_id("gltf")
-                .map(|importer| importer.metadata().id),
-            Ok("gltf".to_owned())
-        );
-    }
-
-    #[cfg(feature = "acacia-render")]
-    #[test]
-    fn case_insensitive_extension_lookup() {
-        let mut registry = ImporterRegistry::new();
-        registry
-            .register(CopyImporter)
-            .expect("register copy importer");
-        registry
-            .register(ImageImporter::default())
-            .expect("register image importer");
-        let importer = registry.resolve(Path::new("photo.PNG")).unwrap();
-        assert!(supports_extension(importer, "png"));
-    }
-
-    #[cfg(all(
-        feature = "acacia-render",
-        feature = "acacia-render2d",
-        feature = "acacia-tilemap",
-        feature = "acacia-render3d",
-        feature = "acacia-import-gltf",
-        feature = "acacia-import-fbx",
-        feature = "acacia-import-obj",
-        feature = "acacia-animation",
-        feature = "acacia-audio",
-        feature = "acacia-terrain",
-        feature = "acacia-ui"
-    ))]
-    #[test]
-    fn with_defaults_has_all_importers() {
-        let registry = ImporterRegistry::with_defaults();
-
-        let glb = registry.resolve(Path::new("a.glb")).unwrap();
-        assert!(supports_extension(glb, "glb"));
-
-        let fbx = registry.resolve(Path::new("character.fbx")).unwrap();
-        assert!(supports_extension(fbx, "fbx"));
-
-        let obj = registry.resolve(Path::new("prop.obj")).unwrap();
-        assert!(supports_extension(obj, "obj"));
-        assert_eq!(
-            registry
-                .resolve_by_id("obj")
-                .map(|importer| importer.metadata().id),
-            Ok("obj".to_owned())
-        );
-
-        let png = registry.resolve(Path::new("b.png")).unwrap();
-        assert!(supports_extension(png, "png"));
-
-        let hdr = registry.resolve(Path::new("sky.hdr")).unwrap();
-        assert!(supports_extension(hdr, "hdr"));
-
-        let txt = registry.resolve(Path::new("c.txt")).unwrap();
-        assert!(supports_extension(txt, "txt"));
-
-        let wgsl = registry.resolve(Path::new("d.wgsl")).unwrap();
-        assert!(supports_extension(wgsl, "wgsl"));
-
-        let wav = registry.resolve(Path::new("e.wav")).unwrap();
-        assert!(supports_extension(wav, "wav"));
-
-        let ogg = registry.resolve(Path::new("f.ogg")).unwrap();
-        assert!(supports_extension(ogg, "ogg"));
-
-        let tileset_import = registry
-            .resolve(Path::new("terrain.tilesetimport"))
-            .unwrap();
-        assert!(supports_extension(tileset_import, "tilesetimport"));
-
-        let tmx = registry.resolve(Path::new("level.tmx")).unwrap();
-        assert!(supports_extension(tmx, "tmx"));
-        assert_eq!(
-            tmx.metadata().algorithm_version,
-            crate::TILED_MAP_IMPORTER_FINGERPRINT,
-            "tmx should map to TiledMapImporter"
-        );
-
-        let terrain = registry.resolve(Path::new("world.terrain-tile")).unwrap();
-        assert!(supports_extension(terrain, "terrain-tile"));
-        assert_eq!(
-            terrain.metadata().algorithm_version,
-            crate::TERRAIN_TILE_IMPORTER_V1,
-            "terrain-tile should map to TerrainTileImporter"
-        );
-
-        let tmj = registry.resolve(Path::new("level.tmj")).unwrap();
-        assert!(supports_extension(tmj, "tmj"));
-        assert_eq!(
-            tmj.metadata().algorithm_version,
-            crate::TILED_MAP_IMPORTER_FINGERPRINT,
-            "tmj should map to TiledMapImporter"
-        );
-
-        let html = registry.resolve(Path::new("ui/hud.html")).unwrap();
-        assert!(supports_extension(html, "html"));
-        assert_eq!(
-            html.metadata().algorithm_version,
-            crate::UI_DOCUMENT_IMPORTER_V1,
-            "html should map to UIDocumentImporter"
-        );
-
-        let ids = registry
-            .descriptors()
-            .into_iter()
-            .map(|descriptor| descriptor.id)
-            .collect::<Vec<_>>();
-        assert!(ids.contains(&"copy".to_string()));
-        assert!(ids.contains(&"image".to_string()));
-        assert!(ids.contains(&"shader".to_string()));
-    }
-
-    #[cfg(feature = "acacia-ui")]
-    #[test]
-    fn registry_with_packages_only_registers_enabled_package_importers() {
-        let registry = ImporterRegistry::with_package_filter(|p| {
-            matches!(
-                p,
-                "acacia-core" | "acacia-input" | "acacia-render" | "acacia-ui"
-            )
-        });
-
-        assert!(registry.has_importer_for_file(Path::new("ui/hud.html")));
-        assert!(registry.has_importer_for_file(Path::new("copy.txt")));
-        assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
-        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
-        assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
-        assert!(!registry.has_importer_for_file(Path::new("sound.wav")));
-        assert!(!registry.has_importer_for_file(Path::new("world.terrain-tile")));
-
-        let ids = registry
-            .descriptors()
-            .into_iter()
-            .map(|descriptor| descriptor.id)
-            .collect::<Vec<_>>();
-        assert!(!ids.contains(&"tiled-map".to_string()));
-        assert!(!ids.contains(&"fbx".to_string()));
-        assert!(!ids.contains(&"audio".to_string()));
-        assert!(ids.contains(&"acaciadata".to_string()));
-        assert!(!ids.contains(&"terrain-tile".to_string()));
-    }
-
-    #[cfg(feature = "acacia-animation")]
-    #[test]
-    fn registry_with_animation_package_registers_acaciadata_importer() {
-        let registry = ImporterRegistry::with_package_filter(|p| {
-            matches!(p, "acacia-core" | "acacia-animation")
-        });
-
-        assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
-        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
-
-        let ids = registry
-            .descriptors()
-            .into_iter()
-            .map(|descriptor| descriptor.id)
-            .collect::<Vec<_>>();
-        assert!(ids.contains(&"acaciadata".to_string()));
-    }
-
-    #[cfg(feature = "acacia-terrain")]
-    #[test]
-    fn registry_with_terrain_package_registers_terrain_importer() {
-        let registry = ImporterRegistry::with_package_filter(|p| {
-            matches!(
-                p,
-                "acacia-core" | "acacia-render" | "acacia-render3d" | "acacia-terrain"
-            )
-        });
-        assert!(registry.has_importer_for_file(Path::new("world.terrain-tile")));
-        assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
-        assert!(!registry.has_importer_for_file(Path::new("model.glb")));
-        assert!(!registry.has_importer_for_file(Path::new("model.obj")));
-        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
-    }
-
-    #[cfg(all(
-        feature = "acacia-render3d",
-        feature = "acacia-import-gltf",
-        feature = "acacia-import-fbx",
-        feature = "acacia-import-obj"
-    ))]
-    #[test]
-    fn model_format_packages_register_independently() {
-        let render3d = ImporterRegistry::with_package_filter(|package| {
-            matches!(package, "acacia-core" | "acacia-render" | "acacia-render3d")
-        });
-        assert!(!render3d.has_importer_for_file(Path::new("model.gltf")));
-        assert!(!render3d.has_importer_for_file(Path::new("model.fbx")));
-        assert!(!render3d.has_importer_for_file(Path::new("model.obj")));
-
-        for (package, extension) in [
-            ("acacia-import-gltf", "gltf"),
-            ("acacia-import-fbx", "fbx"),
-            ("acacia-import-obj", "obj"),
-        ] {
-            let registry = ImporterRegistry::with_package_filter(|enabled| {
-                matches!(enabled, "acacia-core" | "acacia-render" | "acacia-render3d")
-                    || enabled == package
-            });
-            assert!(registry.has_importer_for_file(Path::new(&format!("model.{extension}"))));
-            for other in ["gltf", "fbx", "obj"] {
-                if other != extension {
-                    assert!(!registry.has_importer_for_file(Path::new(&format!("model.{other}"))));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn into_pipeline_creates_working_pipeline() {
-        let id = acacia_core::AssetId::new();
-        let asset_dir = std::env::temp_dir().join(format!("acacia-reg-test-a-{}", id));
-        let cache_dir = std::env::temp_dir().join(format!("acacia-reg-test-c-{}", id));
-        std::fs::create_dir_all(&asset_dir).expect("create asset dir");
-        std::fs::create_dir_all(&cache_dir).expect("create cache dir");
-
-        let source = asset_dir.join("data.txt");
-        std::fs::write(&source, b"some text data").expect("write source");
-
-        let registry = ImporterRegistry::with_defaults();
-        let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
-        let result = pipeline.import_file(&source);
-        assert!(result.is_ok(), "pipeline from registry should import txt");
-
-        std::fs::remove_dir_all(&asset_dir).ok();
-        std::fs::remove_dir_all(&cache_dir).ok();
-    }
-
-    #[test]
-    fn file_with_no_extension_is_rejected() {
-        let registry = ImporterRegistry::with_defaults();
-        let path = PathBuf::from("Makefile");
-        assert_eq!(
-            registry
-                .resolve(&path)
-                .err()
-                .expect("extensionless source should be unsupported"),
-            ImporterResolutionError::MissingExtension { path }
-        );
-    }
+fn target_label(target: &ImportTarget) -> String {
+    serde_json::to_string(target).expect("import target must serialize")
 }
