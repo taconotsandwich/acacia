@@ -8,7 +8,7 @@ use acacia_asset::{
     AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore,
 };
 
-use crate::{ImportOutcome, ProjectImportService};
+use crate::{ArtifactChangeKind, ImportOutcome, ProjectImportService};
 
 fn image_settings(
     import_service: &ProjectImportService,
@@ -227,4 +227,112 @@ fn split_setting_emits_one_primary_and_three_subassets() {
         coordinates,
         BTreeSet::from([[2, 3], [3, 3], [2, 4], [3, 4]])
     );
+}
+
+#[test]
+fn editing_terrain_settings_marks_the_asset_stale_and_reimports_it() {
+    let project = tempfile::tempdir().unwrap();
+    let asset_dir = project.path().join("assets");
+    fs::create_dir(&asset_dir).unwrap();
+    let source = asset_dir.join("height.png");
+    write_heightmap(&source, 5);
+    let import_service = terrain_service(project.path());
+    let initial_settings = image_settings(&import_service, 1, &[], "", "");
+
+    let initial = import_terrain(&import_service, &source, initial_settings);
+    assert!(initial.executed);
+    let initial_object = initial
+        .artifacts
+        .iter()
+        .find(|artifact| artifact.subasset.is_none())
+        .expect("initial primary terrain output")
+        .object_sha256
+        .clone();
+
+    let mut changed_values = image_settings(&import_service, 1, &[], "", "")
+        .values()
+        .clone();
+    let changed_terrain = changed_values
+        .get_mut("terrain")
+        .and_then(ImporterSettingValue::as_table_mut)
+        .expect("changed terrain settings table");
+    changed_terrain.insert(
+        "tile_world_size".to_string(),
+        ImporterSettingValue::Float(8.0),
+    );
+    let changed_settings =
+        ImporterSettings::new(changed_values).expect("valid changed terrain settings");
+    let configured_id = import_service
+        .configure_importer_settings(&source, changed_settings)
+        .expect("configure changed terrain settings");
+    assert_eq!(configured_id, initial.asset_id);
+    assert_eq!(
+        import_service
+            .stale_assets()
+            .expect("settings change stale check"),
+        [initial.asset_id]
+    );
+
+    let outcomes = import_service
+        .import_all()
+        .expect("reimport changed terrain settings");
+    assert_eq!(outcomes.len(), 1);
+    let changed = &outcomes[0];
+    assert_eq!(changed.asset_id, initial.asset_id);
+    assert!(changed.executed);
+    let changed_object = changed
+        .artifacts
+        .iter()
+        .find(|artifact| artifact.subasset.is_none())
+        .expect("changed primary terrain output")
+        .object_sha256
+        .clone();
+    assert_ne!(changed_object, initial_object);
+    assert!(
+        import_service
+            .stale_assets()
+            .expect("post-reimport stale check")
+            .is_empty(),
+        "the changed settings must be fully published"
+    );
+}
+
+#[test]
+fn unchanged_terrain_reimport_is_a_stable_skip() {
+    let project = tempfile::tempdir().unwrap();
+    let asset_dir = project.path().join("assets");
+    fs::create_dir(&asset_dir).unwrap();
+    let source = asset_dir.join("height.png");
+    write_heightmap(&source, 5);
+    let import_service = terrain_service(project.path());
+    let settings = image_settings(&import_service, 1, &[], "", "");
+
+    let initial = import_terrain(&import_service, &source, settings);
+    assert!(initial.executed);
+    let initial_artifacts = initial.artifacts.clone();
+    assert!(import_service
+        .stale_assets()
+        .expect("initial terrain stale check")
+        .is_empty());
+
+    let outcomes = import_service
+        .import_all()
+        .expect("unchanged terrain reimport");
+    assert_eq!(outcomes.len(), 1);
+    assert_eq!(outcomes[0].asset_id, initial.asset_id);
+    assert!(outcomes[0].is_skipped());
+    assert_eq!(outcomes[0].artifacts.len(), initial_artifacts.len());
+    for (skipped, initial) in outcomes[0].artifacts.iter().zip(initial_artifacts) {
+        assert_eq!(skipped.kind, ArtifactChangeKind::Unchanged);
+        assert_eq!(skipped.asset_id, initial.asset_id);
+        assert_eq!(skipped.subasset, initial.subasset);
+        assert_eq!(skipped.type_name, initial.type_name);
+        assert_eq!(skipped.output_path, initial.output_path);
+        assert_eq!(skipped.object_sha256, initial.object_sha256);
+        assert_eq!(skipped.dependencies, initial.dependencies);
+    }
+    assert!(import_service
+        .stale_assets()
+        .expect("unchanged terrain stale check")
+        .is_empty());
 }
