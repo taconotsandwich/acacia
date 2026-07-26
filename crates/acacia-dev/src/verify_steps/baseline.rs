@@ -215,6 +215,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "Passed!", "Passed:", 1,
         ))
         .with_env("ACACIA_REQUIRE_NATIVE_FFI", "1")
+        .no_cache()
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "fast.dotnet-browser-network-tests",
@@ -352,6 +353,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "Passed!", "Passed:", 1,
         ))
         .with_env("ACACIA_REQUIRE_ILVERIFY", "1")
+        .no_cache()
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "fast.bindgen-consistency",

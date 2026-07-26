@@ -291,6 +291,10 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert!(managed_engine
         .env
         .contains(&("ACACIA_REQUIRE_NATIVE_FFI", "1")));
+    assert!(
+        managed_engine.no_cache,
+        "native FFI qualification must execute on every green gate run"
+    );
     let browser_network = steps
         .iter()
         .find(|step| step.name == "C# Engine browser network contract tests")
@@ -318,6 +322,10 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert!(steps[managed_weaver]
         .env
         .contains(&("ACACIA_REQUIRE_ILVERIFY", "1")));
+    assert!(
+        steps[managed_weaver].no_cache,
+        "IL verification must execute on every green gate run"
+    );
     assert!(steps
         .iter()
         .any(|step| step.name == "generated FFI binding consistency"));
