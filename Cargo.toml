@@ -73,6 +73,7 @@ members = [
     "crates/acacia-launcher",
     "crates/acacia-dev",
     "crates/acacia-dev-bundle",
+    "crates/acacia-validation",
     "crates/acacia-benchmark-support",
     "crates/acacia-ui-style",
     "crates/acacia-ui-layout",

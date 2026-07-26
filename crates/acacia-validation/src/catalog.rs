@@ -1,0 +1,296 @@
+use std::{collections::BTreeMap, fmt};
+
+use crate::{
+    CatalogCompleteness, OracleIndependence, Requirement, RequirementCriticality, RequirementId,
+    SourceAuthority,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidationCatalog {
+    pub scope: String,
+    pub completeness: CatalogCompleteness,
+    pub requirements: Vec<Requirement>,
+}
+
+impl ValidationCatalog {
+    pub fn validate(&self) -> Result<(), CatalogValidationError> {
+        let mut issues = Vec::new();
+
+        if self.scope.trim().is_empty() {
+            issues.push(CatalogIssue::MissingCatalogScope);
+        }
+        if self.requirements.is_empty() {
+            issues.push(CatalogIssue::EmptyCatalog);
+        }
+        validate_completeness(&self.completeness, &self.requirements, &mut issues);
+
+        let mut id_counts = BTreeMap::<&RequirementId, usize>::new();
+        for requirement in &self.requirements {
+            *id_counts.entry(&requirement.id).or_default() += 1;
+            validate_requirement(requirement, &mut issues);
+        }
+        for (id, count) in id_counts {
+            if count > 1 {
+                issues.push(CatalogIssue::DuplicateRequirementId { id: id.clone() });
+            }
+        }
+
+        if issues.is_empty() {
+            Ok(())
+        } else {
+            Err(CatalogValidationError { issues })
+        }
+    }
+
+    pub fn requirement(&self, id: &RequirementId) -> Option<&Requirement> {
+        self.requirements
+            .iter()
+            .find(|requirement| requirement.id == *id)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogValidationError {
+    issues: Vec<CatalogIssue>,
+}
+
+impl CatalogValidationError {
+    pub fn issues(&self) -> &[CatalogIssue] {
+        &self.issues
+    }
+}
+
+impl fmt::Display for CatalogValidationError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "validation catalog contains {} issue(s)",
+            self.issues.len()
+        )
+    }
+}
+
+impl std::error::Error for CatalogValidationError {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CatalogIssue {
+    MissingCatalogScope,
+    EmptyCatalog,
+    MissingPartialRationale,
+    MissingOmittedScope,
+    EmptyCompleteInventory,
+    MissingInventorySourceField {
+        field: &'static str,
+    },
+    UntrustedCompleteInventory,
+    DuplicateInventoryRequirementId {
+        id: RequirementId,
+    },
+    InventoryRequirementMissingFromCatalog {
+        id: RequirementId,
+    },
+    CatalogRequirementMissingFromInventory {
+        id: RequirementId,
+    },
+    DuplicateRequirementId {
+        id: RequirementId,
+    },
+    MissingRequirementStatement {
+        id: RequirementId,
+    },
+    MissingSourceProvenance {
+        id: RequirementId,
+    },
+    MissingSourceField {
+        id: RequirementId,
+        source_index: usize,
+        field: &'static str,
+    },
+    MissingOracle {
+        id: RequirementId,
+    },
+    DuplicateOracleId {
+        id: RequirementId,
+        oracle_id: String,
+    },
+    MissingOracleField {
+        id: RequirementId,
+        oracle_index: usize,
+        field: &'static str,
+    },
+    CriticalRequirementLacksIndependentOracle {
+        id: RequirementId,
+    },
+    CriticalRequirementLacksNegativeControl {
+        id: RequirementId,
+    },
+    MissingNegativeControlField {
+        id: RequirementId,
+        field: &'static str,
+    },
+}
+
+fn validate_completeness(
+    completeness: &CatalogCompleteness,
+    requirements: &[Requirement],
+    issues: &mut Vec<CatalogIssue>,
+) {
+    match completeness {
+        CatalogCompleteness::Partial {
+            rationale,
+            omitted_scopes,
+        } => {
+            if rationale.trim().is_empty() {
+                issues.push(CatalogIssue::MissingPartialRationale);
+            }
+            if omitted_scopes.is_empty()
+                || omitted_scopes.iter().any(|scope| scope.trim().is_empty())
+            {
+                issues.push(CatalogIssue::MissingOmittedScope);
+            }
+        }
+        CatalogCompleteness::Complete { inventory } => {
+            for (field, value) in [
+                ("origin", inventory.provenance.origin.as_str()),
+                ("revision", inventory.provenance.revision.as_str()),
+                ("document", inventory.provenance.document.as_str()),
+                ("locator", inventory.provenance.locator.as_str()),
+            ] {
+                if value.trim().is_empty() {
+                    issues.push(CatalogIssue::MissingInventorySourceField { field });
+                }
+            }
+            if inventory.provenance.authority == SourceAuthority::UntrustedCandidate {
+                issues.push(CatalogIssue::UntrustedCompleteInventory);
+            }
+            if inventory.expected_requirement_ids.is_empty() {
+                issues.push(CatalogIssue::EmptyCompleteInventory);
+            }
+
+            let mut inventory_counts = BTreeMap::<&RequirementId, usize>::new();
+            for id in &inventory.expected_requirement_ids {
+                *inventory_counts.entry(id).or_default() += 1;
+            }
+            for (id, count) in &inventory_counts {
+                if *count > 1 {
+                    issues
+                        .push(CatalogIssue::DuplicateInventoryRequirementId { id: (*id).clone() });
+                }
+            }
+
+            let requirement_ids = requirements
+                .iter()
+                .map(|requirement| &requirement.id)
+                .collect::<std::collections::BTreeSet<_>>();
+            for id in inventory_counts.keys() {
+                if !requirement_ids.contains(id) {
+                    issues.push(CatalogIssue::InventoryRequirementMissingFromCatalog {
+                        id: (*id).clone(),
+                    });
+                }
+            }
+            for id in requirement_ids {
+                if !inventory_counts.contains_key(id) {
+                    issues.push(CatalogIssue::CatalogRequirementMissingFromInventory {
+                        id: id.clone(),
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn validate_requirement(requirement: &Requirement, issues: &mut Vec<CatalogIssue>) {
+    if requirement.statement.trim().is_empty() {
+        issues.push(CatalogIssue::MissingRequirementStatement {
+            id: requirement.id.clone(),
+        });
+    }
+
+    if requirement.sources.is_empty() {
+        issues.push(CatalogIssue::MissingSourceProvenance {
+            id: requirement.id.clone(),
+        });
+    }
+    for (source_index, source) in requirement.sources.iter().enumerate() {
+        for (field, value) in [
+            ("origin", source.origin.as_str()),
+            ("revision", source.revision.as_str()),
+            ("document", source.document.as_str()),
+            ("locator", source.locator.as_str()),
+        ] {
+            if value.trim().is_empty() {
+                issues.push(CatalogIssue::MissingSourceField {
+                    id: requirement.id.clone(),
+                    source_index,
+                    field,
+                });
+            }
+        }
+    }
+
+    if requirement.oracles.is_empty() {
+        issues.push(CatalogIssue::MissingOracle {
+            id: requirement.id.clone(),
+        });
+    }
+    let mut oracle_counts = BTreeMap::<&str, usize>::new();
+    for (oracle_index, oracle) in requirement.oracles.iter().enumerate() {
+        if oracle.id.trim().is_empty() {
+            issues.push(CatalogIssue::MissingOracleField {
+                id: requirement.id.clone(),
+                oracle_index,
+                field: "id",
+            });
+        } else {
+            *oracle_counts.entry(&oracle.id).or_default() += 1;
+        }
+        if oracle.description.trim().is_empty() {
+            issues.push(CatalogIssue::MissingOracleField {
+                id: requirement.id.clone(),
+                oracle_index,
+                field: "description",
+            });
+        }
+    }
+    for (oracle_id, count) in oracle_counts {
+        if count > 1 {
+            issues.push(CatalogIssue::DuplicateOracleId {
+                id: requirement.id.clone(),
+                oracle_id: oracle_id.to_owned(),
+            });
+        }
+    }
+
+    if requirement.criticality == RequirementCriticality::Critical {
+        if !requirement
+            .oracles
+            .iter()
+            .any(|oracle| oracle.independence != OracleIndependence::ImplementationCoupled)
+        {
+            issues.push(CatalogIssue::CriticalRequirementLacksIndependentOracle {
+                id: requirement.id.clone(),
+            });
+        }
+        if requirement.negative_control.is_none() {
+            issues.push(CatalogIssue::CriticalRequirementLacksNegativeControl {
+                id: requirement.id.clone(),
+            });
+        }
+    }
+
+    if let Some(control) = &requirement.negative_control {
+        for (field, value) in [
+            ("id", control.id.as_str()),
+            ("mutation", control.mutation.as_str()),
+            ("expected_detection", control.expected_detection.as_str()),
+        ] {
+            if value.trim().is_empty() {
+                issues.push(CatalogIssue::MissingNegativeControlField {
+                    id: requirement.id.clone(),
+                    field,
+                });
+            }
+        }
+    }
+}
