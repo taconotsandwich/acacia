@@ -12,5 +12,9 @@
   <ItemGroup>
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+    <EmbeddedResource Include="AnalyzerReleases.Shipped.md"
+                      LogicalName="Acacia.SourceGenerator.AnalyzerReleases.Shipped.md" />
+    <EmbeddedResource Include="AnalyzerReleases.Unshipped.md"
+                      LogicalName="Acacia.SourceGenerator.AnalyzerReleases.Unshipped.md" />
   </ItemGroup>
 </Project>
