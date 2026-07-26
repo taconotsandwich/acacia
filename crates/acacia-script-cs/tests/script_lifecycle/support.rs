@@ -213,6 +213,29 @@ fn shared_host() -> &'static CoreClrHost {
     })
 }
 
+#[test]
+fn built_editor_engine_reports_managed_abi_v1() {
+    let _serial = serial();
+    let host = shared_host();
+    let engine_dll = engine_dll_path();
+    assert!(
+        engine_dll.is_file(),
+        "editor-flavored engine assembly must exist at {}",
+        engine_dll.display()
+    );
+    let pointer = host
+        .runtime()
+        .get_function_pointer(
+            &engine_dll,
+            "Acacia.Engine.NativeEntry, Acacia.Engine",
+            "GetVersion",
+        )
+        .expect("Acacia.Engine.NativeEntry.GetVersion must resolve from the built engine");
+    let get_version: ManagedVersionFn = unsafe { std::mem::transmute(pointer) };
+
+    assert_eq!(unsafe { get_version() }, MANAGED_ABI_V1);
+}
+
 /// Serialize the managed tests. They share one CoreCLR runtime and touch
 /// process-global state (the asset-database path and the managed `DataBridge`
 /// cache), so they must not run concurrently.

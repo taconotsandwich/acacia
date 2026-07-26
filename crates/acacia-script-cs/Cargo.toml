@@ -149,9 +149,10 @@ libloading = { workspace = true, optional = true }
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
+acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 crossbeam-channel.workspace = true
 xxhash-rust.workspace = true
 proptest.workspace = true
