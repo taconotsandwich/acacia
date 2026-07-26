@@ -346,6 +346,9 @@ public sealed class NativeFfiRequirementTests
             4,
             Count(sources, @"if \(!NativeFfiFixture\.IsAvailable\("));
         Assert.Equal(
+            2,
+            Count(sources, @"if \(!NativePluginFixture\.TryPrepare\("));
+        Assert.Equal(
             1,
             Count(
                 sources,
@@ -358,6 +361,8 @@ public sealed class NativeFfiRequirementTests
             StringComparison.Ordinal);
         Assert.DoesNotContain("AcaciaFfiTestHost", sources, StringComparison.Ordinal);
         Assert.DoesNotContain("GetLastWriteTime", sources, StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert.True(true)", sources, StringComparison.Ordinal);
+        Assert.DoesNotContain("TryBuildFixture", sources, StringComparison.Ordinal);
     }
 
     private static NativeFfiProbeResult Success() =>

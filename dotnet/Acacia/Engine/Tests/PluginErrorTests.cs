@@ -7,13 +7,6 @@
 // name `error_plugin`), whose `trigger_error() -> i32` sets
 // "error-plugin failure: boom" and returns -1.
 //
-// Mirrors the cargo-build-the-fixture pattern in NativePluginPInvokeTests
-// and the "skip gracefully when the native toolchain is unavailable"
-// philosophy in CollectionsFfiAvailability.cs.
-
-using System;
-using System.Diagnostics;
-using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Acacia.Engine;
@@ -36,35 +29,20 @@ public partial class PluginErrorTests
     [Fact]
     public void GetLastError_AfterFailedPluginCall_ReturnsPluginMessage()
     {
-        string? fixtureDir = LocateFixtureDir();
-        if (fixtureDir == null)
+        if (!NativePluginFixture.TryPrepare(
+            "native-plugin.error",
+            "error-plugin",
+            PluginName,
+            out string dylibPath))
         {
-            // Workspace fixture not found (e.g. running outside the repo
-            // tree). Cannot run; skip gracefully rather than fail.
-            Assert.True(true);
             return;
         }
 
-        if (!TryBuildFixture(fixtureDir, out string buildError))
-        {
-            if (buildError.Length == 0)
-            {
-                // `cargo` is not on PATH -- the process could not start.
-                // Skip gracefully (matches the FFI-availability philosophy).
-                Assert.True(true);
-                return;
-            }
-
-            // cargo ran but the build failed: the fixture should always
-            // build, so this is a genuine failure.
-            Assert.Fail(buildError);
-            return;
-        }
-
-        string dylibPath = Path.Combine(fixtureDir, "target", "debug", DylibFileName(PluginName));
-        Assert.True(File.Exists(dylibPath), $"expected plugin dylib at {dylibPath}");
-
-        NativeLibraryResolver.RegisterPluginLibrary(PluginName, Path.Combine(fixtureDir, "missing-plugin.dylib"));
+        NativeLibraryResolver.RegisterPluginLibrary(
+            PluginName,
+            Path.Combine(
+                Path.GetDirectoryName(dylibPath)!,
+                "missing-plugin.dylib"));
         Assert.Null(PluginError.GetLastError(PluginName));
 
         NativeLibraryResolver.RegisterPluginLibrary(PluginName, dylibPath);
@@ -93,73 +71,4 @@ public partial class PluginErrorTests
         }
     }
 
-    // Walks up from the test output directory until it finds the workspace
-    // root that contains the error-plugin fixture. Returns null when not found.
-    private static string? LocateFixtureDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
-        {
-            string candidate = Path.Combine(
-                dir.FullName,
-                "crates", "acacia-dylib", "tests", "fixtures", "error-plugin");
-            if (File.Exists(Path.Combine(candidate, "Cargo.toml")))
-                return candidate;
-
-            dir = dir.Parent;
-        }
-
-        return null;
-    }
-
-    // Runs `cargo build` in the fixture directory. Returns true on success.
-    // On failure, `error` is the captured stderr when the build ran but
-    // failed, or empty when `cargo` could not be started at all.
-    private static bool TryBuildFixture(string fixtureDir, out string error)
-    {
-        error = string.Empty;
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "cargo",
-            WorkingDirectory = fixtureDir,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        psi.ArgumentList.Add("build");
-
-        Process? process;
-        try
-        {
-            process = Process.Start(psi);
-        }
-        catch
-        {
-            // cargo not on PATH / cannot launch -> caller skips gracefully.
-            return false;
-        }
-
-        if (process == null)
-            return false;
-
-        string stdout = process.StandardOutput.ReadToEnd();
-        string stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-
-        if (process.ExitCode == 0)
-            return true;
-
-        error = $"cargo build failed for error-plugin fixture:\nstdout: {stdout}\nstderr: {stderr}";
-        return false;
-    }
-
-    private static string DylibFileName(string crateName)
-    {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            return $"{crateName}.dll";
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-            return $"lib{crateName}.dylib";
-        return $"lib{crateName}.so";
-    }
 }
