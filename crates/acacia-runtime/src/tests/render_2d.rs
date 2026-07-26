@@ -256,6 +256,22 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
         "acacia_terrain_create_tile",
         "acacia_get_last_error",
         "acacia_clear_error",
+    ] {
+        assert!(
+            !supplemental_src.contains(symbol),
+            "supplemental FFI retention must not duplicate generated symbol `{symbol}`"
+        );
+        assert!(
+            generated_src.contains(symbol),
+            "generated FFI retention must own modeled symbol `{symbol}`"
+        );
+    }
+
+    for symbol in [
+        "acacia_tiled_nav_bake_test_grid_tile",
+        "acacia_tiled_nav_free_test_bytes",
+        "acacia_test_world_install",
+        "acacia_test_world_uninstall",
         "acacia_http_abi_v1",
         "acacia_http_server_register_pump_callback",
         "acacia_http_server_register_route",
@@ -294,7 +310,11 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
         );
         assert!(
             supplemental_src.contains(symbol),
-            "current supplemental FFI export module must own supplemental symbol `{symbol}`"
+            "supplemental FFI export module must own unmodeled symbol `{symbol}`"
+        );
+        assert!(
+            !generated_src.contains(symbol),
+            "supplemental symbol `{symbol}` must not overlap generated retention"
         );
     }
 
