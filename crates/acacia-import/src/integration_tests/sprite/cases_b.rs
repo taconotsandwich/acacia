@@ -85,7 +85,6 @@ fn spriteatlas_packs_multiple_pngs() {
         &atlas_path,
         r#"
 [atlas]
-name = "ui_buttons"
 max_size = 128
 padding = 0
 trim = false

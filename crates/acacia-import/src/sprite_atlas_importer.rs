@@ -40,17 +40,14 @@ pub struct SpriteAtlasFile {
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AtlasSection {
-    #[serde(default)]
-    pub name: Option<String>,
     #[serde(default)]
     pub max_size: Option<u32>,
     #[serde(default)]
     pub padding: Option<u32>,
     #[serde(default)]
     pub trim: Option<bool>,
-    #[serde(default)]
-    pub allow_rotation: Option<bool>,
     #[serde(default)]
     pub compression: Option<TextureCompression>,
     #[serde(default)]
@@ -101,13 +98,7 @@ impl Importer for SpriteAtlasImporter {
     ) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let asset_dir = Path::new(request.asset_root());
-        let text = fs::read_to_string(source)?;
-        let file = toml::from_str::<SpriteAtlasFile>(&text).map_err(|error| {
-            AssetRegistryError::Import(format!(
-                "failed to parse sprite atlas '{}': {error}",
-                source.display()
-            ))
-        })?;
+        let file = read_sprite_atlas_file(source)?;
         let source_inputs = resolve_sources(asset_dir, &file.atlas.sources)?
             .into_iter()
             .map(|(path, _meta)| path)
@@ -118,13 +109,7 @@ impl Importer for SpriteAtlasImporter {
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source_path = PathBuf::from(ctx.source_path());
-        let text = fs::read_to_string(&source_path)?;
-        let file: SpriteAtlasFile = toml::from_str(&text).map_err(|err| {
-            AssetRegistryError::Import(format!(
-                "failed to parse sprite atlas '{}': {err}",
-                source_path.display()
-            ))
-        })?;
+        let file = read_sprite_atlas_file(&source_path)?;
 
         let asset_root = PathBuf::from(ctx.asset_root());
 
@@ -328,6 +313,16 @@ impl Importer for SpriteAtlasImporter {
     }
 }
 
+fn read_sprite_atlas_file(source: &Path) -> Result<SpriteAtlasFile, AssetRegistryError> {
+    let text = fs::read_to_string(source)?;
+    toml::from_str(&text).map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to parse sprite atlas '{}': {error}",
+            source.display()
+        ))
+    })
+}
+
 struct PackingItem {
     source_path: PathBuf,
     source_meta: AtlasSource,
@@ -524,6 +519,50 @@ mod tests {
     }
 
     #[test]
+    fn unsupported_atlas_options_are_rejected_instead_of_ignored() {
+        let project_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        for option in ["name = \"buttons\"", "allow_rotation = true"] {
+            let atlas_path = project_dir.join("buttons.spriteatlas");
+            fs::write(&atlas_path, format!("[atlas]\n{option}\n")).expect("write atlas");
+            let source_key = acacia_asset::AssetKey::project("assets/buttons.spriteatlas").unwrap();
+            let asset_id = source_key.deterministic_id();
+            let request = ImportAnalyzeRequest::new(
+                asset_id,
+                source_key.clone(),
+                atlas_path.to_string_lossy(),
+                project_dir.to_string_lossy(),
+                acacia_asset::ImporterSettings::empty(),
+                ImportTarget::default(),
+                [(source_key, asset_id)].into_iter().collect(),
+            )
+            .unwrap();
+            let execute_request = crate::test_support::execute_request_for(
+                asset_id,
+                atlas_path.to_string_lossy().to_string(),
+                cache_dir.to_string_lossy().to_string(),
+                project_dir.to_string_lossy().to_string(),
+                acacia_asset::ImporterSettings::empty(),
+                ImportTarget::default(),
+            );
+            let field = option.split_once(' ').expect("option has a field").0;
+            for error in [
+                SpriteAtlasImporter
+                    .analyze(&request)
+                    .expect_err("analysis must reject unsupported option"),
+                SpriteAtlasImporter
+                    .execute(&execute_request)
+                    .expect_err("execution must reject unsupported option"),
+            ] {
+                let message = error.to_string();
+                assert!(message.contains("failed to parse sprite atlas"));
+                assert!(message.contains(&format!("unknown field `{field}`")));
+            }
+        }
+        fs::remove_dir_all(project_dir).ok();
+        fs::remove_dir_all(cache_dir).ok();
+    }
+    #[test]
     fn pack_four_pngs_fits_and_no_overlap() {
         let project_dir = make_temp_dir();
         let cache_dir = make_temp_dir();
@@ -539,7 +578,6 @@ mod tests {
             &atlas_path,
             r#"
 [atlas]
-name = "buttons"
 max_size = 256
 padding = 0
 trim = false

@@ -79,7 +79,6 @@ fn spriteatlas_no_op_reimport_is_silent_when_nothing_changed() {
         asset_dir.join("ui.spriteatlas"),
         r#"
 [atlas]
-name = "ui"
 max_size = 128
 padding = 1
 trim = false
