@@ -3,6 +3,7 @@
 
 mod contract;
 mod evidence;
+mod feature_identity;
 mod fixture;
 mod qualification;
 
@@ -16,16 +17,28 @@ pub use acacia_validation::{
     OracleClass, OracleIndependence, RequirementCriticality, RequirementId, ValidationOutcome,
 };
 pub use contract::{
-    load_features, validate_feature_metadata, validate_feature_suite, validate_step_definitions,
-    AcceptanceEnvironment, ExecutionClass, FeatureContractError, ScenarioMetadata,
+    load_features, required_runner_capabilities, validate_feature_metadata, validate_feature_suite,
+    validate_runner_capability_environment, validate_step_definitions, AcceptanceEnvironment,
+    ExecutionClass, ExecutionPartition, FeatureContractError, RunnerCapability, ScenarioMetadata,
+    GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
 };
 pub use evidence::{
-    EvidenceAggregationError, EvidenceOutput, EvidenceReport, EvidenceSummary, ScenarioEvidence,
-    ScenarioEvidenceCollector, EVIDENCE_ENV, FINAL_MARKER,
+    AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceAggregationError, EvidenceOutput,
+    EvidenceReport, EvidenceSummary, ManualEvidenceSubmission, ManualJudgmentArtifact,
+    ScenarioEvidence, ScenarioEvidenceCollector, EVIDENCE_ENV, FINAL_MARKER,
 };
-pub use fixture::{resolve_fixture_source, FixtureIsolationError, FixtureWorkspace};
+pub use feature_identity::{
+    feature_corpus_digest, identify_feature_files, revalidate_feature_files, FeatureFileIdentity,
+};
+pub use fixture::{
+    fixture_inventory_digest, identify_fixture_source, resolve_fixture_source,
+    resolve_scenario_fixtures, FixtureFileIdentity, FixtureIdentity, FixtureIsolationError,
+    FixtureSourceKind, FixtureWorkspace,
+};
 pub use qualification::{
-    qualify_acceptance_report, AcceptanceQualification, AcceptanceQualificationError,
+    qualify_acceptance_report, qualify_acceptance_reports, qualify_manual_evidence,
+    AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
+    AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
 };
 
 /// State threaded through the steps of one scenario.
@@ -39,10 +52,25 @@ pub struct AcceptanceWorld {
     pub world: Option<NodeFile>,
     /// The world read back after stepping, which the `Then` steps assert on.
     pub snapshot: Option<NodeFile>,
+    pub frame: u64,
 }
 
 /// Return the checked-in feature directory without applying runner overrides.
 #[must_use]
 pub fn default_features_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/features")
+}
+
+#[must_use]
+pub fn default_local_fixtures_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+}
+
+#[must_use]
+pub fn default_shared_samples_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .expect("acceptance crate lives at <repo>/crates/acacia-acceptance")
+        .join("samples")
 }

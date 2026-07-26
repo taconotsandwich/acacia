@@ -3,9 +3,7 @@
 //! `acacia-editor-runtime`'s `render_frame` test (parse a `NodeFile`, enter,
 //! step, snapshot) rather than any CLI path.
 
-use std::path::{Path, PathBuf};
-
-use acacia_acceptance::{resolve_fixture_source, AcceptanceWorld, FixtureWorkspace};
+use acacia_acceptance::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace};
 use acacia_editor_play::PlayModeBackend;
 use acacia_node::{parse_node_file, read_node_file};
 use cucumber::{given, then, when};
@@ -13,32 +11,23 @@ use cucumber::{given, then, when};
 /// Startup world document a sample project exposes, relative to its root.
 const STARTUP_WORLD: &str = "assets/worlds/main.acacia";
 
-/// The repository's `samples/` directory, resolved from this crate's location
-/// (`<repo>/crates/acacia-acceptance`).
-fn samples_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("acceptance crate lives at <repo>/crates/acacia-acceptance")
-        .join("samples")
+#[given(expr = "the local fixture project {word}")]
+fn local_fixture_project(world: &mut AcceptanceWorld, name: String) {
+    fixture_project(world, FixtureSourceKind::Local, name);
 }
 
-/// This crate's own `tests/fixtures/` directory, holding purpose-built authored
-/// projects (e.g. the falling-body physics fixture) that live beside the tests
-/// rather than in the shared `samples/`.
-fn fixtures_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+#[given(expr = "the shared sample project {word}")]
+fn shared_sample_project(world: &mut AcceptanceWorld, name: String) {
+    fixture_project(world, FixtureSourceKind::Shared, name);
 }
 
-#[given(expr = "the fixture project {word}")]
-fn fixture_project(world: &mut AcceptanceWorld, name: String) {
+fn fixture_project(world: &mut AcceptanceWorld, source_kind: FixtureSourceKind, name: String) {
     assert!(
         world.fixture.is_none(),
         "a scenario may select exactly one fixture project"
     );
-    let source_root = resolve_fixture_source(&name, &fixtures_dir(), &samples_dir())
-        .unwrap_or_else(|err| panic!("resolve fixture project {name}: {err}"));
-    let fixture = FixtureWorkspace::copy_from(&source_root)
+    let identity = super::fixture_identity(source_kind, &name);
+    let fixture = FixtureWorkspace::copy_from_identity(&identity)
         .unwrap_or_else(|err| panic!("isolate fixture project {name}: {err}"));
     let world_path = fixture.working_root().join(STARTUP_WORLD);
     let source = read_node_file(&world_path)
@@ -61,10 +50,15 @@ fn world_loaded(world: &mut AcceptanceWorld) {
         .as_ref()
         .expect("the selected fixture must retain its scenario-owned working copy")
         .working_root();
-    world
+    let entered = world
         .backend
         .enter(&node_file, project_root)
         .unwrap_or_else(|err| panic!("enter play mode: {err}"));
+    assert_eq!(
+        entered.frame, 0,
+        "a fresh play session must begin at frame 0"
+    );
+    world.frame = entered.frame;
     world.snapshot = Some(
         world
             .backend
@@ -75,14 +69,27 @@ fn world_loaded(world: &mut AcceptanceWorld) {
 
 #[when(expr = "I step {int} frames")]
 fn step_frames(world: &mut AcceptanceWorld, frames: u32) {
-    world
+    let expected = world
+        .frame
+        .checked_add(u64::from(frames))
+        .expect("requested cumulative frame must fit in u64");
+    let stepped = world
         .backend
         .step(frames)
         .unwrap_or_else(|err| panic!("step {frames} frames: {err}"));
+    assert_eq!(
+        stepped.frame, expected,
+        "the backend must report the exact requested cumulative frame"
+    );
+    world.frame = stepped.frame;
 }
 
-#[then("the snapshot contains at least one node")]
+#[then("the snapshot contains at least one node after frame 5")]
 fn snapshot_non_empty(world: &mut AcceptanceWorld) {
+    assert_eq!(
+        world.frame, 5,
+        "the smoke scenario must prove that play mode advanced to frame 5"
+    );
     let snapshot = world
         .backend
         .snapshot()

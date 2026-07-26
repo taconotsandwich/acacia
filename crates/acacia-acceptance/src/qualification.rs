@@ -1,27 +1,39 @@
+mod aggregate;
+#[cfg(test)]
+mod binding_tests;
+mod repository;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt, fs,
-    path::{Component, Path, PathBuf},
+    fmt,
+    path::Path,
 };
 
 use acacia_validation::{
     AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError,
     EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceValidationError, Oracle,
     Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity,
-    SourceAuthority, SourceProvenance, SourceUse, TargetCardinality, ValidationCatalog,
-    ValidationOutcome,
+    TargetCardinality, ValidationCatalog, ValidationOutcome,
 };
 
 use crate::{
-    load_features, validate_feature_metadata, EvidenceReport, ExecutionClass, ScenarioEvidence,
-    ScenarioMetadata,
+    fixture_inventory_digest, AutomatedEvidenceEnvelope, EvidenceReport, ExecutionClass,
+    FixtureIdentity, ManualEvidenceSubmission, ScenarioEvidence, ScenarioMetadata,
 };
 
-const EVIDENCE_MEDIA_TYPE: &str = "text/tab-separated-values";
+use repository::TrustedRepository;
+
+pub use aggregate::{
+    qualify_acceptance_reports, AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
+    AcceptanceExecutionQualification,
+};
+
+const AUTOMATED_EVIDENCE_MEDIA_TYPE: &str = "application/vnd.acacia.acceptance.automated-evidence";
 const INVENTORY_DOCUMENT: &str = "crates/acacia-acceptance/tests/features";
 
 #[derive(Debug)]
 pub struct AcceptanceQualification {
+    pub execution_class: ExecutionClass,
     pub catalog: ValidationCatalog,
     pub evidence: EvidenceBundle,
     pub assessment: CatalogAssessment,
@@ -85,13 +97,19 @@ impl From<AssessmentError> for AcceptanceQualificationError {
 pub fn qualify_acceptance_report(
     repository_root: &Path,
     metadata: &[ScenarioMetadata],
-    report: &EvidenceReport,
-    run: RunIdentity,
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    envelope: &AutomatedEvidenceEnvelope,
     repository_revision: &str,
     evidence_locator: &str,
 ) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
     require_nonempty(repository_revision, "repository revision")?;
     require_nonempty(evidence_locator, "evidence locator")?;
+    if envelope.repository_revision() != repository_revision {
+        return Err(invalid_input(
+            "automated evidence repository revision does not match qualification revision"
+                .to_owned(),
+        ));
+    }
     if metadata.is_empty() {
         return Err(AcceptanceQualificationError::InvalidInput(
             "acceptance qualification requires validated scenario metadata".to_owned(),
@@ -99,11 +117,124 @@ pub fn qualify_acceptance_report(
     }
 
     let repository = TrustedRepository::open(repository_root)?;
-    let catalog = catalog_from_metadata(&repository, metadata, repository_revision)?;
+    repository.require_complete_inventory(metadata)?;
+    let authoritative_catalog =
+        catalog_from_metadata(&repository, metadata, repository_revision, None)?;
+    authoritative_catalog.validate()?;
+    require_fixture_inventory(metadata, fixtures)?;
+    let current_feature_digest = repository.feature_corpus_digest()?;
+    if envelope.subject().feature_corpus_digest() != &current_feature_digest {
+        return Err(invalid_input(
+            "automated evidence feature corpus differs from the trusted repository".to_owned(),
+        ));
+    }
+    let current_fixture_digest =
+        fixture_inventory_digest(fixtures).map_err(|error| invalid_input(error.to_string()))?;
+    if envelope.subject().fixture_inventory_digest() != &current_fixture_digest {
+        return Err(invalid_input(
+            "automated evidence fixture inventory differs from resolved fixtures".to_owned(),
+        ));
+    }
+    let report = envelope.report();
+    let execution_class = report.execution_class();
+    if !execution_class.is_automated() || envelope.subject().execution_class() != execution_class {
+        return Err(invalid_input(
+            "generic automated qualification cannot consume manual or mismatched evidence"
+                .to_owned(),
+        ));
+    }
+    let selected = metadata
+        .iter()
+        .filter(|scenario| scenario.execution_class == execution_class)
+        .cloned()
+        .collect::<Vec<_>>();
+    if selected.is_empty() {
+        return Err(AcceptanceQualificationError::InvalidInput(format!(
+            "trusted acceptance inventory contains no {execution_class} scenarios"
+        )));
+    }
+    let catalog = catalog_from_metadata(
+        &repository,
+        &selected,
+        repository_revision,
+        Some(execution_class),
+    )?;
     catalog.validate()?;
-    let evidence = evidence_from_report(metadata, report, run, evidence_locator)?;
+    let evidence = evidence_from_report(
+        &selected,
+        fixtures,
+        report,
+        envelope.run().clone(),
+        evidence_locator,
+        AUTOMATED_EVIDENCE_MEDIA_TYPE,
+        envelope.encode().into_bytes(),
+        true,
+    )?;
     let assessment = catalog.assess(&evidence)?;
     Ok(AcceptanceQualification {
+        execution_class,
+        catalog,
+        evidence,
+        assessment,
+    })
+}
+
+pub fn qualify_manual_evidence(
+    repository_root: &Path,
+    metadata: &[ScenarioMetadata],
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    submission: &ManualEvidenceSubmission,
+    repository_revision: &str,
+) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
+    require_nonempty(repository_revision, "repository revision")?;
+    if submission.repository_revision() != repository_revision {
+        return Err(invalid_input(
+            "manual evidence repository revision does not match qualification revision".to_owned(),
+        ));
+    }
+    if metadata.is_empty() {
+        return Err(invalid_input(
+            "manual qualification requires validated scenario metadata".to_owned(),
+        ));
+    }
+    let repository = TrustedRepository::open(repository_root)?;
+    repository.require_complete_inventory(metadata)?;
+    catalog_from_metadata(&repository, metadata, repository_revision, None)?.validate()?;
+    require_fixture_inventory(metadata, fixtures)?;
+    let selected = metadata
+        .iter()
+        .filter(|scenario| scenario.execution_class == ExecutionClass::Manual)
+        .cloned()
+        .collect::<Vec<_>>();
+    if selected.is_empty() {
+        return Err(invalid_input(
+            "trusted acceptance inventory contains no manual scenarios".to_owned(),
+        ));
+    }
+    let catalog = catalog_from_metadata(
+        &repository,
+        &selected,
+        repository_revision,
+        Some(ExecutionClass::Manual),
+    )?;
+    catalog.validate()?;
+    let judgment = submission
+        .judgment()
+        .to_evidence_artifact()
+        .map_err(invalid_input)?;
+    let evidence = evidence_from_report(
+        &selected,
+        fixtures,
+        submission.report(),
+        submission.run().clone(),
+        judgment.locator(),
+        judgment.media_type(),
+        judgment.content().to_vec(),
+        false,
+    )?;
+    let assessment = catalog.assess(&evidence)?;
+    Ok(AcceptanceQualification {
+        execution_class: ExecutionClass::Manual,
         catalog,
         evidence,
         assessment,
@@ -114,6 +245,7 @@ fn catalog_from_metadata(
     repository: &TrustedRepository,
     metadata: &[ScenarioMetadata],
     repository_revision: &str,
+    execution_class: Option<ExecutionClass>,
 ) -> Result<ValidationCatalog, AcceptanceQualificationError> {
     let mut grouped = BTreeMap::<RequirementId, RequirementSeed>::new();
     let mut scenario_ids = BTreeMap::<&str, &str>::new();
@@ -178,10 +310,16 @@ fn catalog_from_metadata(
             negative_control: None,
         });
     }
-    repository.require_complete_inventory(metadata)?;
-
     Ok(ValidationCatalog {
-        scope: "checked-in Acacia Gherkin acceptance requirements".to_owned(),
+        scope: execution_class.map_or_else(
+            || "checked-in Acacia Gherkin acceptance requirements".to_owned(),
+            |execution_class| {
+                format!(
+                    "checked-in Acacia Gherkin {} execution requirements",
+                    execution_class
+                )
+            },
+        ),
         completeness: CatalogCompleteness::Complete {
             inventory: RequirementInventory {
                 provenance: inventory_source,
@@ -192,11 +330,41 @@ fn catalog_from_metadata(
     })
 }
 
+fn require_fixture_inventory(
+    metadata: &[ScenarioMetadata],
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+) -> Result<(), AcceptanceQualificationError> {
+    let metadata_ids = metadata
+        .iter()
+        .map(|scenario| scenario.scenario_id.as_str())
+        .collect::<BTreeSet<_>>();
+    let fixture_ids = fixtures.keys().map(String::as_str).collect::<BTreeSet<_>>();
+    if metadata_ids == fixture_ids {
+        return Ok(());
+    }
+    let missing = metadata_ids
+        .difference(&fixture_ids)
+        .copied()
+        .collect::<Vec<_>>();
+    let unexpected = fixture_ids
+        .difference(&metadata_ids)
+        .copied()
+        .collect::<Vec<_>>();
+    Err(AcceptanceQualificationError::InvalidInput(format!(
+        "resolved fixture identities do not exactly cover scenario metadata; \
+         missing={missing:?}, unexpected={unexpected:?}"
+    )))
+}
+
 fn evidence_from_report(
     metadata: &[ScenarioMetadata],
+    fixtures: &BTreeMap<String, FixtureIdentity>,
     report: &EvidenceReport,
     run: RunIdentity,
     evidence_locator: &str,
+    evidence_media_type: &str,
+    encoded: Vec<u8>,
+    append_scenario_locator: bool,
 ) -> Result<EvidenceBundle, AcceptanceQualificationError> {
     let mut reported = report
         .scenarios()
@@ -208,12 +376,14 @@ fn evidence_from_report(
             "acceptance report contains duplicate scenario IDs".to_owned(),
         ));
     }
-    let encoded = report.encode().into_bytes();
     let mut mappings = Vec::with_capacity(metadata.len());
     for scenario in metadata {
+        let fixture = fixtures
+            .get(&scenario.scenario_id)
+            .expect("fixture set equality was checked");
         let reported_scenario = reported.remove(scenario.scenario_id.as_str());
         if let Some(reported_scenario) = reported_scenario {
-            validate_reported_metadata(scenario, reported_scenario)?;
+            validate_reported_metadata(scenario, fixture, reported_scenario)?;
         }
         let outcome = reported_scenario.map_or_else(
             || {
@@ -229,8 +399,12 @@ fn evidence_from_report(
             .map(|_| vec![scenario.scenario_id.clone()])
             .unwrap_or_default();
         let artifact = EvidenceArtifact::new(
-            format!("{evidence_locator}#{}", scenario.scenario_id),
-            EVIDENCE_MEDIA_TYPE,
+            if append_scenario_locator {
+                format!("{evidence_locator}#{}", scenario.scenario_id)
+            } else {
+                evidence_locator.to_owned()
+            },
+            evidence_media_type,
             encoded.clone(),
         )?;
         let targets = TargetCardinality::new(
@@ -257,308 +431,28 @@ fn evidence_from_report(
 
 fn validate_reported_metadata(
     expected: &ScenarioMetadata,
+    expected_fixture: &FixtureIdentity,
     actual: &ScenarioEvidence,
 ) -> Result<(), AcceptanceQualificationError> {
-    let matches = expected.requirement_id == actual.requirement_id
+    let metadata_matches = expected.requirement_id == actual.requirement_id
         && expected.criticality == actual.criticality
         && expected.oracle_class == actual.oracle_class
         && expected.oracle_independence == actual.oracle_independence
         && expected.environment == actual.environment
         && expected.execution_class == actual.execution_class;
-    if matches {
-        Ok(())
-    } else {
-        Err(AcceptanceQualificationError::InvalidInput(format!(
+    if !metadata_matches {
+        return Err(AcceptanceQualificationError::InvalidInput(format!(
             "reported qualification metadata for `{}` differs from validated feature metadata",
             expected.scenario_id
-        )))
+        )));
     }
-}
-
-fn repository_source(revision: &str, document: &str, locator: &str) -> SourceProvenance {
-    SourceProvenance {
-        origin: "acacia repository".to_owned(),
-        revision: revision.to_owned(),
-        document: document.to_owned(),
-        locator: locator.to_owned(),
-        authority: SourceAuthority::RepositoryContract,
-        source_use: SourceUse::Normative,
-    }
-}
-
-struct TrustedRepository {
-    root: PathBuf,
-    inventory: PathBuf,
-    inventory_document: String,
-}
-
-impl TrustedRepository {
-    fn open(repository_root: &Path) -> Result<Self, AcceptanceQualificationError> {
-        let root = fs::canonicalize(repository_root).map_err(|error| {
-            invalid_input(format!(
-                "resolve authoritative repository root {}: {error}",
-                repository_root.display()
-            ))
-        })?;
-        if !fs::metadata(&root)
-            .map_err(|error| {
-                invalid_input(format!(
-                    "inspect authoritative repository root {}: {error}",
-                    root.display()
-                ))
-            })?
-            .is_dir()
-        {
-            return Err(invalid_input(format!(
-                "authoritative repository root {} is not a directory",
-                root.display()
-            )));
-        }
-
-        let inventory_candidate = root.join(INVENTORY_DOCUMENT);
-        reject_symlink_components(&inventory_candidate)?;
-        let inventory = fs::canonicalize(&inventory_candidate).map_err(|error| {
-            invalid_input(format!(
-                "resolve trusted feature inventory {}: {error}",
-                inventory_candidate.display()
-            ))
-        })?;
-        if !inventory.starts_with(&root) {
-            return Err(invalid_input(format!(
-                "trusted feature inventory {} resolves outside authoritative repository {}",
-                inventory_candidate.display(),
-                root.display()
-            )));
-        }
-        if !fs::metadata(&inventory)
-            .map_err(|error| {
-                invalid_input(format!(
-                    "inspect trusted feature inventory {}: {error}",
-                    inventory.display()
-                ))
-            })?
-            .is_dir()
-        {
-            return Err(invalid_input(format!(
-                "trusted feature inventory {} is not a directory",
-                inventory.display()
-            )));
-        }
-        let inventory_document = repository_relative_document(&root, &inventory)?;
-        Ok(Self {
-            root,
-            inventory,
-            inventory_document,
-        })
-    }
-
-    fn inventory_source(&self, revision: &str) -> SourceProvenance {
-        repository_source(
-            revision,
-            &self.inventory_document,
-            "strictly validated scenario metadata inventory",
-        )
-    }
-
-    fn scenario_source(
-        &self,
-        revision: &str,
-        scenario: &ScenarioMetadata,
-    ) -> Result<SourceProvenance, AcceptanceQualificationError> {
-        if scenario.source_line == 0 {
-            return Err(invalid_input(format!(
-                "scenario `{}` has no source line",
-                scenario.scenario_id
-            )));
-        }
-        let candidate = if scenario.source_path.is_absolute() {
-            scenario.source_path.clone()
-        } else {
-            self.root.join(&scenario.source_path)
-        };
-        reject_symlink_components(&candidate)?;
-        let source = fs::canonicalize(&candidate).map_err(|error| {
-            invalid_input(format!(
-                "resolve source for scenario `{}` at {}: {error}",
-                scenario.scenario_id,
-                candidate.display()
-            ))
-        })?;
-        if !source.starts_with(&self.root) {
-            return Err(invalid_input(format!(
-                "source for scenario `{}` at {} resolves outside authoritative repository {}",
-                scenario.scenario_id,
-                candidate.display(),
-                self.root.display()
-            )));
-        }
-        if !source.starts_with(&self.inventory) {
-            return Err(invalid_input(format!(
-                "source for scenario `{}` at {} is outside trusted feature inventory {}",
-                scenario.scenario_id,
-                candidate.display(),
-                self.inventory.display()
-            )));
-        }
-        if !fs::metadata(&source)
-            .map_err(|error| {
-                invalid_input(format!(
-                    "inspect source for scenario `{}` at {}: {error}",
-                    scenario.scenario_id,
-                    source.display()
-                ))
-            })?
-            .is_file()
-        {
-            return Err(invalid_input(format!(
-                "source for scenario `{}` at {} is not a regular file",
-                scenario.scenario_id,
-                source.display()
-            )));
-        }
-        if source.extension().and_then(|extension| extension.to_str()) != Some("feature") {
-            return Err(invalid_input(format!(
-                "source for scenario `{}` at {} is not a .feature file",
-                scenario.scenario_id,
-                source.display()
-            )));
-        }
-        let features = load_features(&source).map_err(|error| {
-            invalid_input(format!(
-                "parse source for scenario `{}` at {}: {error}",
-                scenario.scenario_id,
-                source.display()
-            ))
-        })?;
-        let parsed_metadata = validate_feature_metadata(&features).map_err(|error| {
-            invalid_input(format!(
-                "validate source for scenario `{}` at {}: {error}",
-                scenario.scenario_id,
-                source.display()
-            ))
-        })?;
-        let mut canonical_metadata = scenario.clone();
-        canonical_metadata.source_path.clone_from(&source);
-        if !parsed_metadata.contains(&canonical_metadata) {
-            return Err(invalid_input(format!(
-                "source line {} for scenario `{}` in {} does not match validated Gherkin metadata",
-                scenario.source_line,
-                scenario.scenario_id,
-                source.display()
-            )));
-        }
-        let document = repository_relative_document(&self.root, &source)?;
-        Ok(repository_source(
-            revision,
-            &document,
-            &format!(
-                "line {}: scenario `{}` (`{}`)",
-                scenario.source_line, scenario.scenario, scenario.scenario_id
-            ),
-        ))
-    }
-
-    fn require_complete_inventory(
-        &self,
-        metadata: &[ScenarioMetadata],
-    ) -> Result<(), AcceptanceQualificationError> {
-        let features = load_features(&self.inventory).map_err(|error| {
-            invalid_input(format!(
-                "load trusted feature inventory {}: {error}",
-                self.inventory.display()
-            ))
-        })?;
-        let inventory_metadata = validate_feature_metadata(&features).map_err(|error| {
-            invalid_input(format!(
-                "validate trusted feature inventory {}: {error}",
-                self.inventory.display()
-            ))
-        })?;
-        let expected = inventory_metadata
-            .iter()
-            .map(|scenario| scenario.scenario_id.as_str())
-            .collect::<BTreeSet<_>>();
-        let actual = metadata
-            .iter()
-            .map(|scenario| scenario.scenario_id.as_str())
-            .collect::<BTreeSet<_>>();
-        if expected == actual {
-            return Ok(());
-        }
-        let missing = expected.difference(&actual).copied().collect::<Vec<_>>();
-        let unexpected = actual.difference(&expected).copied().collect::<Vec<_>>();
-        Err(invalid_input(format!(
-            "scenario metadata does not exactly cover trusted feature inventory; \
-             missing={missing:?}, unexpected={unexpected:?}"
-        )))
-    }
-}
-
-fn reject_symlink_components(path: &Path) -> Result<(), AcceptanceQualificationError> {
-    let mut walked = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::Prefix(prefix) => walked.push(prefix.as_os_str()),
-            Component::RootDir => walked.push(component.as_os_str()),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                walked.pop();
-            }
-            Component::Normal(part) => {
-                walked.push(part);
-                let metadata = fs::symlink_metadata(&walked).map_err(|error| {
-                    invalid_input(format!(
-                        "inspect repository source path component {}: {error}",
-                        walked.display()
-                    ))
-                })?;
-                if metadata.file_type().is_symlink() {
-                    return Err(invalid_input(format!(
-                        "repository source path {} contains symlink component {}",
-                        path.display(),
-                        walked.display()
-                    )));
-                }
-            }
-        }
+    if expected_fixture != &actual.fixture {
+        return Err(AcceptanceQualificationError::InvalidInput(format!(
+            "reported fixture identity for `{}` differs from resolved fixture identity",
+            expected.scenario_id
+        )));
     }
     Ok(())
-}
-
-fn repository_relative_document(
-    repository_root: &Path,
-    path: &Path,
-) -> Result<String, AcceptanceQualificationError> {
-    let relative = path.strip_prefix(repository_root).map_err(|_| {
-        invalid_input(format!(
-            "repository source {} is outside authoritative repository {}",
-            path.display(),
-            repository_root.display()
-        ))
-    })?;
-    let parts = relative
-        .components()
-        .map(|component| {
-            let Component::Normal(part) = component else {
-                return Err(invalid_input(format!(
-                    "repository source {} is not a canonical relative path",
-                    path.display()
-                )));
-            };
-            part.to_str().map(str::to_owned).ok_or_else(|| {
-                invalid_input(format!(
-                    "repository source {} is not valid UTF-8",
-                    path.display()
-                ))
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    if parts.is_empty() {
-        return Err(invalid_input(
-            "repository source cannot be the repository root".to_owned(),
-        ));
-    }
-    Ok(parts.join("/"))
 }
 
 fn invalid_input(message: String) -> AcceptanceQualificationError {
@@ -580,5 +474,7 @@ struct RequirementSeed<'a> {
     scenarios: Vec<&'a ScenarioMetadata>,
 }
 
+#[cfg(test)]
+mod aggregate_tests;
 #[cfg(test)]
 mod tests;

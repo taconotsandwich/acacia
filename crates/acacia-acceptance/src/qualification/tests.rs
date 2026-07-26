@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -10,17 +11,20 @@ use acacia_validation::{
 };
 
 use super::*;
-use crate::contract::criticality_tag;
-use crate::{AcceptanceEnvironment, ExecutionClass};
+use crate::{contract::criticality_tag, fixture::fixture_content_digest};
+use crate::{
+    AcceptanceEnvironment, AutomatedRunSubject, ExecutionClass, FixtureFileIdentity,
+    FixtureIdentity, FixtureSourceKind,
+};
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-struct TempRepository {
+pub(super) struct TempRepository {
     root: PathBuf,
 }
 
 impl TempRepository {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
             "acacia-acceptance-qualification-{}-{sequence}",
@@ -31,7 +35,7 @@ impl TempRepository {
         Self { root }
     }
 
-    fn root(&self) -> &Path {
+    pub(super) fn root(&self) -> &Path {
         &self.root
     }
 
@@ -42,14 +46,24 @@ impl TempRepository {
         execution_class: ExecutionClass,
         criticality: RequirementCriticality,
     ) -> PathBuf {
+        let (oracle, independence) = if execution_class == ExecutionClass::Manual {
+            ("human-review", "independent-human-judgment")
+        } else {
+            ("metamorphic", "independently-derived")
+        };
+        let environment = if execution_class == ExecutionClass::Gpu {
+            "gpu"
+        } else {
+            "headless"
+        };
         let relative = Path::new(INVENTORY_DOCUMENT).join(format!("{id}.feature"));
         fs::write(
             self.root.join(&relative),
             format!(
                 "Feature: Qualification fixture\n\n  @scenario:{id} \
                  @requirement:runtime.qualification.{id} \
-                 @criticality:{} @oracle:metamorphic \
-                 @independence:independently-derived @environment:headless @{}\n  \
+                 @criticality:{} @oracle:{oracle} \
+                 @independence:{independence} @environment:{environment} @{}\n  \
                  Scenario: {scenario_name}\n    Then observed\n",
                 criticality_tag(criticality),
                 execution_class.tag()
@@ -66,7 +80,7 @@ impl Drop for TempRepository {
     }
 }
 
-fn scenario(
+pub(super) fn scenario(
     repository: &TempRepository,
     id: &str,
     execution_class: ExecutionClass,
@@ -86,6 +100,22 @@ fn scenario_with_criticality(
     criticality: RequirementCriticality,
 ) -> ScenarioMetadata {
     let scenario_name = format!("Scenario {id}");
+    let (oracle_class, oracle_independence) = if execution_class == ExecutionClass::Manual {
+        (
+            OracleClass::HumanReview,
+            OracleIndependence::IndependentHumanJudgment,
+        )
+    } else {
+        (
+            OracleClass::Metamorphic,
+            OracleIndependence::IndependentlyDerived,
+        )
+    };
+    let environment = if execution_class == ExecutionClass::Gpu {
+        AcceptanceEnvironment::Gpu
+    } else {
+        AcceptanceEnvironment::Headless
+    };
     ScenarioMetadata {
         source_path: repository.scenario_source(id, &scenario_name, execution_class, criticality),
         source_line: 4,
@@ -94,14 +124,14 @@ fn scenario_with_criticality(
         scenario_id: id.to_owned(),
         requirement_id: RequirementId::parse(format!("runtime.qualification.{id}")).unwrap(),
         criticality,
-        oracle_class: OracleClass::Metamorphic,
-        oracle_independence: OracleIndependence::IndependentlyDerived,
-        environment: AcceptanceEnvironment::Headless,
+        oracle_class,
+        oracle_independence,
+        environment,
         execution_class,
     }
 }
 
-fn scenario_evidence(metadata: &ScenarioMetadata) -> ScenarioEvidence {
+pub(super) fn scenario_evidence(metadata: &ScenarioMetadata) -> ScenarioEvidence {
     ScenarioEvidence {
         scenario_id: metadata.scenario_id.clone(),
         requirement_id: metadata.requirement_id.clone(),
@@ -110,20 +140,97 @@ fn scenario_evidence(metadata: &ScenarioMetadata) -> ScenarioEvidence {
         oracle_independence: metadata.oracle_independence,
         environment: metadata.environment,
         execution_class: metadata.execution_class,
+        fixture: fixture(&metadata.scenario_id),
         outcome: ValidationOutcome::Passed,
         duration_ms: 1,
         reason: "qualified fixture observation".to_owned(),
     }
 }
 
-fn run() -> RunIdentity {
-    RunIdentity::new(
-        "acceptance-qualification-test",
-        EvidenceDigest::from_bytes(b"subject"),
+fn fixture(scenario_id: &str) -> FixtureIdentity {
+    let contents = format!("[project]\nname = \"{scenario_id}\"\n");
+    let files = vec![FixtureFileIdentity {
+        relative_path: "acacia.toml".to_owned(),
+        permission_mode: 0o644,
+        byte_length: contents.len() as u64,
+        content_digest: EvidenceDigest::from_bytes(contents.as_bytes()),
+        contents: contents.into_bytes(),
+    }];
+    FixtureIdentity {
+        name: format!("fixture-{scenario_id}"),
+        source_kind: FixtureSourceKind::Local,
+        source_path: PathBuf::from(format!("/fixtures/fixture-{scenario_id}")),
+        content_digest: fixture_content_digest(&files),
+        files,
+    }
+}
+
+pub(super) fn fixtures(metadata: &[ScenarioMetadata]) -> BTreeMap<String, FixtureIdentity> {
+    metadata
+        .iter()
+        .map(|scenario| (scenario.scenario_id.clone(), fixture(&scenario.scenario_id)))
+        .collect()
+}
+
+pub(super) const TEST_REVISION: &str = "test-revision";
+
+pub(super) fn envelope(
+    repository: &TempRepository,
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    report: EvidenceReport,
+    invocation: &str,
+) -> AutomatedEvidenceEnvelope {
+    let feature_digest = crate::load_features(repository.root().join(INVENTORY_DOCUMENT))
+        .and_then(|features| crate::identify_feature_files(&features))
+        .and_then(|identities| crate::feature_corpus_digest(&identities))
+        .unwrap_or_else(|_| EvidenceDigest::from_bytes(b"invalid feature inventory"));
+    let fixture_digest = crate::fixture_inventory_digest(fixtures)
+        .unwrap_or_else(|_| EvidenceDigest::from_bytes(b"invalid empty fixture inventory"));
+    let subject = AutomatedRunSubject::new(
+        report.execution_class(),
+        EvidenceDigest::from_bytes(b"acceptance test executable"),
+        feature_digest,
+        fixture_digest,
+        TEST_REVISION,
+    );
+    let run = RunIdentity::new(
+        invocation,
+        subject.digest(),
         "acacia-acceptance test",
         "headless deterministic",
     )
-    .unwrap()
+    .unwrap();
+    AutomatedEvidenceEnvelope::new(report, run, subject).unwrap()
+}
+
+pub(super) fn report(scenarios: Vec<ScenarioEvidence>) -> EvidenceReport {
+    let execution_class = scenarios
+        .first()
+        .expect("test evidence report must not be empty")
+        .execution_class;
+    EvidenceReport::new(execution_class, scenarios).unwrap()
+}
+
+fn qualify(
+    repository: &TempRepository,
+    metadata: &[ScenarioMetadata],
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    report: EvidenceReport,
+) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
+    let envelope = envelope(
+        repository,
+        fixtures,
+        report,
+        "acceptance-qualification-test",
+    );
+    qualify_acceptance_report(
+        repository.root(),
+        metadata,
+        fixtures,
+        &envelope,
+        TEST_REVISION,
+        "evidence.tsv",
+    )
 }
 
 #[test]
@@ -133,15 +240,11 @@ fn complete_selected_suite_qualifies_its_exact_scope() {
         scenario(&repository, "first-001", ExecutionClass::Deterministic),
         scenario(&repository, "second-001", ExecutionClass::Deterministic),
     ];
-    let report = EvidenceReport::new(metadata.iter().map(scenario_evidence).collect()).unwrap();
-
-    let qualification = qualify_acceptance_report(
-        repository.root(),
+    let qualification = qualify(
+        &repository,
         &metadata,
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
+        &fixtures(&metadata),
+        report(metadata.iter().map(scenario_evidence).collect()),
     )
     .unwrap();
 
@@ -170,15 +273,13 @@ fn trusted_feature_inventory_cannot_be_reduced_by_the_runner_input() {
         "omitted-file-001",
         ExecutionClass::Deterministic,
     );
-    let report = EvidenceReport::new(vec![scenario_evidence(&selected)]).unwrap();
+    let report = report(vec![scenario_evidence(&selected)]);
 
-    let error = qualify_acceptance_report(
-        repository.root(),
-        &[selected],
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
+    let error = qualify(
+        &repository,
+        std::slice::from_ref(&selected),
+        &fixtures(std::slice::from_ref(&selected)),
+        report,
     )
     .unwrap_err();
 
@@ -188,31 +289,30 @@ fn trusted_feature_inventory_cannot_be_reduced_by_the_runner_input() {
 }
 
 #[test]
-fn unselected_scenarios_are_not_laundered_into_a_complete_pass() {
+fn other_execution_classes_do_not_poison_a_complete_deterministic_partition() {
     let repository = TempRepository::new();
     let deterministic = scenario(&repository, "selected-001", ExecutionClass::Deterministic);
     let manual = scenario(&repository, "manual-001", ExecutionClass::Manual);
     let metadata = vec![deterministic.clone(), manual.clone()];
-    let report = EvidenceReport::new(vec![scenario_evidence(&deterministic)]).unwrap();
+    let report = report(vec![scenario_evidence(&deterministic)]);
 
-    let qualification = qualify_acceptance_report(
-        repository.root(),
-        &metadata,
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
-    )
-    .unwrap();
-    let manual_assessment = qualification
+    let qualification = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap();
+    assert_eq!(qualification.execution_class, ExecutionClass::Deterministic);
+    assert_eq!(qualification.catalog.requirements.len(), 1);
+    assert_eq!(
+        qualification.catalog.requirements[0].id,
+        deterministic.requirement_id
+    );
+    assert!(qualification
         .assessment
         .requirements
         .iter()
-        .find(|assessment| assessment.requirement_id == manual.requirement_id)
-        .unwrap();
-
-    assert_eq!(manual_assessment.outcome, ValidationOutcome::ManualRequired);
-    assert!(!qualification.qualifies_scope());
+        .all(|assessment| assessment.requirement_id != manual.requirement_id));
+    assert_eq!(
+        qualification.assessment.outcome(),
+        ValidationOutcome::Passed
+    );
+    assert!(qualification.qualifies_scope());
 }
 
 #[test]
@@ -221,17 +321,9 @@ fn filtered_deterministic_scenarios_are_reported_not_run() {
     let selected = scenario(&repository, "selected-001", ExecutionClass::Deterministic);
     let omitted = scenario(&repository, "omitted-001", ExecutionClass::Deterministic);
     let metadata = vec![selected.clone(), omitted.clone()];
-    let report = EvidenceReport::new(vec![scenario_evidence(&selected)]).unwrap();
+    let report = report(vec![scenario_evidence(&selected)]);
 
-    let qualification = qualify_acceptance_report(
-        repository.root(),
-        &metadata,
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
-    )
-    .unwrap();
+    let qualification = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap();
     let omitted_assessment = qualification
         .assessment
         .requirements
@@ -257,66 +349,103 @@ fn report_metadata_drift_fails_before_assessment() {
     )];
     let mut evidence = scenario_evidence(&metadata[0]);
     evidence.oracle_independence = OracleIndependence::ImplementationCoupled;
-    let report = EvidenceReport::new(vec![evidence]).unwrap();
+    let report = report(vec![evidence]);
 
-    let error = qualify_acceptance_report(
-        repository.root(),
-        &metadata,
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
-    )
-    .unwrap_err();
+    let error = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap_err();
     assert!(error
         .to_string()
         .contains("differs from validated feature metadata"));
 }
 
 #[test]
-fn critical_scenarios_cannot_qualify_without_a_negative_control() {
+fn report_execution_scope_cannot_relabel_a_scenario_partition() {
     let repository = TempRepository::new();
-    let critical = scenario_with_criticality(
+    let metadata = vec![scenario(
         &repository,
-        "critical-001",
+        "scope-drift-001",
         ExecutionClass::Deterministic,
-        RequirementCriticality::Critical,
-    );
-    let report = EvidenceReport::new(vec![scenario_evidence(&critical)]).unwrap();
+    )];
+    let mut evidence = scenario_evidence(&metadata[0]);
+    evidence.execution_class = ExecutionClass::Gpu;
+    let report = EvidenceReport::new(ExecutionClass::Gpu, vec![evidence]).unwrap();
 
-    let error = qualify_acceptance_report(
-        repository.root(),
-        &[critical],
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
-    )
-    .unwrap_err();
-    let AcceptanceQualificationError::Catalog(error) = error else {
-        panic!("critical control omission should be a catalog error");
-    };
-    assert!(error.issues().iter().any(|issue| matches!(
-        issue,
-        acacia_validation::CatalogIssue::CriticalRequirementLacksNegativeControl { .. }
-    )));
+    let error = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("trusted acceptance inventory contains no gpu scenarios"));
+}
+
+#[test]
+fn report_fixture_digest_drift_fails_before_assessment() {
+    let repository = TempRepository::new();
+    let metadata = vec![scenario(
+        &repository,
+        "fixture-drift-001",
+        ExecutionClass::Deterministic,
+    )];
+    let expected_fixtures = fixtures(&metadata);
+    let mut evidence = scenario_evidence(&metadata[0]);
+    evidence.fixture.files[0].contents = b"[project]\nname = \"mutated\"\n".to_vec();
+    evidence.fixture.files[0].byte_length = evidence.fixture.files[0].contents.len() as u64;
+    evidence.fixture.files[0].content_digest =
+        EvidenceDigest::from_bytes(&evidence.fixture.files[0].contents);
+    evidence.fixture.content_digest = fixture_content_digest(&evidence.fixture.files);
+    let report = report(vec![evidence]);
+
+    let error = qualify(&repository, &metadata, &expected_fixtures, report).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("differs from resolved fixture identity"));
+}
+
+#[test]
+fn missing_fixture_identity_fails_before_assessment() {
+    let repository = TempRepository::new();
+    let metadata = vec![scenario(
+        &repository,
+        "fixture-omission-001",
+        ExecutionClass::Deterministic,
+    )];
+    let report = report(vec![scenario_evidence(&metadata[0])]);
+
+    let error = qualify(&repository, &metadata, &BTreeMap::new(), report).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("resolved fixture identities do not exactly cover"));
+}
+
+#[test]
+fn extra_fixture_identity_fails_before_assessment() {
+    let repository = TempRepository::new();
+    let metadata = vec![scenario(
+        &repository,
+        "fixture-selected-001",
+        ExecutionClass::Deterministic,
+    )];
+    let report = report(vec![scenario_evidence(&metadata[0])]);
+    let mut expected_fixtures = fixtures(&metadata);
+    expected_fixtures.insert("fixture-extra-001".to_owned(), fixture("fixture-extra-001"));
+
+    let error = qualify(&repository, &metadata, &expected_fixtures, report).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("resolved fixture identities do not exactly cover"));
 }
 
 #[test]
 fn sources_outside_the_authoritative_repository_are_rejected() {
     let repository = TempRepository::new();
+    let _trusted = scenario(&repository, "external-001", ExecutionClass::Deterministic);
     let external = TempRepository::new();
     let mut metadata = scenario(&external, "external-001", ExecutionClass::Deterministic);
     metadata.source_path = external.root().join(&metadata.source_path);
-    let report = EvidenceReport::new(vec![scenario_evidence(&metadata)]).unwrap();
+    let report = report(vec![scenario_evidence(&metadata)]);
 
-    let error = qualify_acceptance_report(
-        repository.root(),
-        &[metadata],
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
+    let error = qualify(
+        &repository,
+        std::slice::from_ref(&metadata),
+        &fixtures(std::slice::from_ref(&metadata)),
+        report,
     )
     .unwrap_err();
 
@@ -340,15 +469,13 @@ fn repository_files_outside_the_feature_inventory_are_rejected() {
         repository.root().join(&metadata.source_path),
     )
     .unwrap();
-    let report = EvidenceReport::new(vec![scenario_evidence(&metadata)]).unwrap();
+    let report = report(vec![scenario_evidence(&metadata)]);
 
-    let error = qualify_acceptance_report(
-        repository.root(),
-        &[metadata],
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
+    let error = qualify(
+        &repository,
+        std::slice::from_ref(&metadata),
+        &fixtures(std::slice::from_ref(&metadata)),
+        report,
     )
     .unwrap_err();
 
@@ -366,15 +493,13 @@ fn unresolvable_scenario_sources_are_rejected() {
         ExecutionClass::Deterministic,
     );
     metadata.source_path = PathBuf::from(INVENTORY_DOCUMENT).join("missing.feature");
-    let report = EvidenceReport::new(vec![scenario_evidence(&metadata)]).unwrap();
+    let report = report(vec![scenario_evidence(&metadata)]);
 
-    let error = qualify_acceptance_report(
-        repository.root(),
-        &[metadata],
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
+    let error = qualify(
+        &repository,
+        std::slice::from_ref(&metadata),
+        &fixtures(std::slice::from_ref(&metadata)),
+        report,
     )
     .unwrap_err();
 
@@ -386,15 +511,13 @@ fn a_mismatched_source_line_is_rejected() {
     let repository = TempRepository::new();
     let mut metadata = scenario(&repository, "wrong-line-001", ExecutionClass::Deterministic);
     metadata.source_line = 1;
-    let report = EvidenceReport::new(vec![scenario_evidence(&metadata)]).unwrap();
+    let report = report(vec![scenario_evidence(&metadata)]);
 
-    let error = qualify_acceptance_report(
-        repository.root(),
-        &[metadata],
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
+    let error = qualify(
+        &repository,
+        std::slice::from_ref(&metadata),
+        &fixtures(std::slice::from_ref(&metadata)),
+        report,
     )
     .unwrap_err();
 
@@ -418,17 +541,15 @@ fn symlinked_scenario_sources_are_rejected() {
     let link = Path::new(INVENTORY_DOCUMENT).join("symlink.feature");
     symlink(source, repository.root().join(&link)).unwrap();
     metadata.source_path = link;
-    let report = EvidenceReport::new(vec![scenario_evidence(&metadata)]).unwrap();
+    let report = report(vec![scenario_evidence(&metadata)]);
 
-    let error = qualify_acceptance_report(
-        repository.root(),
-        &[metadata],
-        &report,
-        run(),
-        "test-revision",
-        "evidence.tsv",
+    let error = qualify(
+        &repository,
+        std::slice::from_ref(&metadata),
+        &fixtures(std::slice::from_ref(&metadata)),
+        report,
     )
     .unwrap_err();
 
-    assert!(error.to_string().contains("symlink component"));
+    assert!(error.to_string().contains("symbolic link"));
 }

@@ -1,12 +1,12 @@
+mod envelope;
 mod format;
+mod manual;
+mod output;
 
 use std::{
     cell::RefCell,
     collections::{BTreeMap, HashMap},
-    env, fmt, fs,
-    fs::OpenOptions,
-    io::{self, Write as _},
-    path::{Path, PathBuf},
+    fmt,
     rc::Rc,
     time::Instant,
 };
@@ -22,11 +22,15 @@ use cucumber::{
     Event, World,
 };
 
-use crate::{contract::valid_kebab_id, ScenarioMetadata};
+use crate::{
+    contract::valid_kebab_id, fixture::fixture_step_selection, ExecutionClass, ExecutionPartition,
+    FixtureIdentity, ScenarioMetadata,
+};
 
+pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
 pub use format::{EvidenceReport, EvidenceSummary, ScenarioEvidence, FINAL_MARKER};
-
-pub const EVIDENCE_ENV: &str = "ACACIA_ACCEPTANCE_EVIDENCE";
+pub use manual::{ManualEvidenceSubmission, ManualJudgmentArtifact};
+pub use output::{EvidenceOutput, EVIDENCE_ENV};
 
 #[derive(Clone, Debug)]
 struct EvidenceSeed {
@@ -36,18 +40,21 @@ struct EvidenceSeed {
     oracle_independence: acacia_validation::OracleIndependence,
     environment: crate::AcceptanceEnvironment,
     execution_class: crate::ExecutionClass,
+    fixture: FixtureIdentity,
 }
 
 #[derive(Debug)]
 struct RunningScenario {
     seed: EvidenceSeed,
     started_at: Instant,
+    fixture_steps_started: usize,
     failure_reason: Option<String>,
     skipped_reason: Option<String>,
 }
 
 #[derive(Debug)]
 struct EvidenceAccumulator {
+    execution_class: ExecutionClass,
     expected: HashMap<String, EvidenceSeed>,
     running: HashMap<String, RunningScenario>,
     completed: BTreeMap<String, ScenarioEvidence>,
@@ -57,9 +64,23 @@ struct EvidenceAccumulator {
 }
 
 impl EvidenceAccumulator {
-    fn new(metadata: Vec<ScenarioMetadata>) -> Result<Self, String> {
+    fn new(
+        metadata: Vec<ScenarioMetadata>,
+        mut fixtures: BTreeMap<String, FixtureIdentity>,
+        execution_class: ExecutionClass,
+    ) -> Result<Self, String> {
+        let partition = ExecutionPartition::from_metadata(&metadata, execution_class)?;
         let mut expected = HashMap::new();
         for scenario in metadata {
+            let fixture = fixtures.remove(&scenario.scenario_id).ok_or_else(|| {
+                format!(
+                    "scenario `{}` has no resolved fixture identity",
+                    scenario.scenario_id
+                )
+            })?;
+            if !partition.scenario_ids().contains(&scenario.scenario_id) {
+                continue;
+            }
             let seed = EvidenceSeed {
                 requirement_id: scenario.requirement_id,
                 criticality: scenario.criticality,
@@ -67,6 +88,7 @@ impl EvidenceAccumulator {
                 oracle_independence: scenario.oracle_independence,
                 environment: scenario.environment,
                 execution_class: scenario.execution_class,
+                fixture,
             };
             if expected
                 .insert(scenario.scenario_id.clone(), seed)
@@ -78,7 +100,13 @@ impl EvidenceAccumulator {
                 ));
             }
         }
+        if let Some((scenario_id, _)) = fixtures.first_key_value() {
+            return Err(format!(
+                "fixture identity references unknown scenario `{scenario_id}`"
+            ));
+        }
         Ok(Self {
+            execution_class,
             expected,
             running: HashMap::new(),
             completed: BTreeMap::new(),
@@ -114,6 +142,7 @@ impl EvidenceAccumulator {
             RunningScenario {
                 seed,
                 started_at,
+                fixture_steps_started: 0,
                 failure_reason: None,
                 skipped_reason: None,
             },
@@ -160,6 +189,12 @@ impl EvidenceAccumulator {
             ));
             return;
         };
+        if running.fixture_steps_started != 1 {
+            self.errors.push(format!(
+                "scenario `{scenario_id}` started {} fixture-selection steps; expected exactly one",
+                running.fixture_steps_started
+            ));
+        }
         let (outcome, reason) = match (running.failure_reason, running.skipped_reason) {
             (Some(failed), Some(skipped)) => (
                 acacia_validation::ValidationOutcome::Failed,
@@ -180,6 +215,7 @@ impl EvidenceAccumulator {
             oracle_independence: running.seed.oracle_independence,
             environment: running.seed.environment,
             execution_class: running.seed.execution_class,
+            fixture: running.seed.fixture,
             outcome,
             duration_ms: finished_at
                 .saturating_duration_since(running.started_at)
@@ -193,6 +229,33 @@ impl EvidenceAccumulator {
         {
             self.errors.push(format!(
                 "duplicate completed scenario evidence for `{scenario_id}`"
+            ));
+        }
+    }
+
+    fn observe_fixture_step(&mut self, tags: &[String], step_value: &str) {
+        let Some((source_kind, fixture_name)) = fixture_step_selection(step_value) else {
+            return;
+        };
+        let Some(scenario_id) = self.scenario_id(tags) else {
+            return;
+        };
+        let Some(running) = self.running.get_mut(&scenario_id) else {
+            self.errors.push(format!(
+                "fixture-selection step for scenario `{scenario_id}` without a start"
+            ));
+            return;
+        };
+        running.fixture_steps_started += 1;
+        if fixture_name != running.seed.fixture.name
+            || source_kind != running.seed.fixture.source_kind
+        {
+            self.errors.push(format!(
+                "scenario `{scenario_id}` executed {} fixture `{fixture_name}` but evidence is \
+                 bound to {} fixture `{}`",
+                source_kind.as_str(),
+                running.seed.fixture.source_kind.as_str(),
+                running.seed.fixture.name
             ));
         }
     }
@@ -235,6 +298,10 @@ impl EvidenceAccumulator {
             ScenarioEvent::Hook(_, Hook::Failed(_, _)) => {
                 self.fail_scenario(&scenario.tags, "scenario hook failed".to_owned());
             }
+            ScenarioEvent::Step(step, StepEvent::Started)
+            | ScenarioEvent::Background(step, StepEvent::Started) => {
+                self.observe_fixture_step(&scenario.tags, &step.value);
+            }
             ScenarioEvent::Step(step, StepEvent::Skipped)
             | ScenarioEvent::Background(step, StepEvent::Skipped) => {
                 self.skip_scenario(&scenario.tags, format!("step `{}` was skipped", step.value));
@@ -266,13 +333,17 @@ impl EvidenceAccumulator {
         };
         match event {
             CucumberEvent::Feature(_, FeatureEvent::Scenario(scenario, retryable)) => {
-                self.handle_scenario(&scenario, &retryable.event);
+                if !self.reject_retry_metadata(retryable.retries) {
+                    self.handle_scenario(&scenario, &retryable.event);
+                }
             }
             CucumberEvent::Feature(
                 _,
                 FeatureEvent::Rule(_, RuleEvent::Scenario(scenario, retryable)),
             ) => {
-                self.handle_scenario(&scenario, &retryable.event);
+                if !self.reject_retry_metadata(retryable.retries) {
+                    self.handle_scenario(&scenario, &retryable.event);
+                }
             }
             CucumberEvent::Finished => {
                 if self.run_finished {
@@ -285,6 +356,20 @@ impl EvidenceAccumulator {
             | CucumberEvent::ParsingFinished { .. }
             | CucumberEvent::Feature(_, _) => {}
         }
+    }
+
+    fn reject_retry_metadata(&mut self, retries: Option<cucumber::event::Retries>) -> bool {
+        let Some(retries) = retries else {
+            return false;
+        };
+        if retries.current == 0 && retries.left == 0 {
+            return false;
+        }
+        self.errors.push(format!(
+            "Cucumber retry metadata is forbidden: current={}, left={}",
+            retries.current, retries.left
+        ));
+        true
     }
 
     fn finish(&self) -> Result<EvidenceReport, EvidenceAggregationError> {
@@ -319,13 +404,33 @@ impl EvidenceAccumulator {
         if self.selected == 0 {
             errors.push("zero scenarios were selected".to_owned());
         }
+        if self.selected != self.expected.len() {
+            errors.push(format!(
+                "{} execution selected {} scenario(s), but its validated partition contains {}",
+                self.execution_class,
+                self.selected,
+                self.expected.len()
+            ));
+        }
+        let missing = self
+            .expected
+            .keys()
+            .filter(|scenario_id| !self.completed.contains_key(*scenario_id))
+            .cloned()
+            .collect::<Vec<_>>();
+        if !missing.is_empty() {
+            errors.push(format!(
+                "{} execution did not complete required scenarios {missing:?}",
+                self.execution_class
+            ));
+        }
         if !errors.is_empty() {
             return Err(EvidenceAggregationError {
                 message: errors.join("; "),
                 summary,
             });
         }
-        EvidenceReport::new(scenarios)
+        EvidenceReport::new(self.execution_class, scenarios)
             .map_err(|message| EvidenceAggregationError { message, summary })
     }
 }
@@ -410,9 +515,17 @@ pub struct ScenarioEvidenceCollector {
 }
 
 impl ScenarioEvidenceCollector {
-    pub fn new(metadata: Vec<ScenarioMetadata>) -> Result<Self, String> {
+    pub fn new(
+        metadata: Vec<ScenarioMetadata>,
+        fixtures: BTreeMap<String, FixtureIdentity>,
+        execution_class: ExecutionClass,
+    ) -> Result<Self, String> {
         Ok(Self {
-            state: Rc::new(RefCell::new(EvidenceAccumulator::new(metadata)?)),
+            state: Rc::new(RefCell::new(EvidenceAccumulator::new(
+                metadata,
+                fixtures,
+                execution_class,
+            )?)),
         })
     }
 
@@ -466,100 +579,11 @@ impl fmt::Display for EvidenceAggregationError {
 
 impl std::error::Error for EvidenceAggregationError {}
 
-#[derive(Debug)]
-pub struct EvidenceOutput {
-    path: PathBuf,
-    temporary_path: PathBuf,
-}
-
-impl EvidenceOutput {
-    pub fn prepare_from_env() -> Result<Self, String> {
-        let value = env::var_os(EVIDENCE_ENV)
-            .ok_or_else(|| format!("{EVIDENCE_ENV} must name an evidence output file"))?;
-        if value.is_empty() {
-            return Err(format!("{EVIDENCE_ENV} must not be empty"));
-        }
-        Self::prepare(PathBuf::from(value))
-    }
-
-    pub(crate) fn prepare(path: PathBuf) -> Result<Self, String> {
-        let file_name = path
-            .file_name()
-            .ok_or_else(|| format!("evidence path {} has no file name", path.display()))?;
-        let parent = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        if !parent.is_dir() {
-            return Err(format!(
-                "evidence parent directory {} does not exist",
-                parent.display()
-            ));
-        }
-        let temporary_path = parent.join(format!(
-            ".{}.{}.tmp",
-            file_name.to_string_lossy(),
-            std::process::id()
-        ));
-        remove_if_present(&path)?;
-        remove_if_present(&temporary_path)?;
-        Ok(Self {
-            path,
-            temporary_path,
-        })
-    }
-
-    pub fn publish(&self, report: &EvidenceReport) -> Result<(), String> {
-        let result = self.write_and_rename(report);
-        if result.is_err() {
-            _ = fs::remove_file(&self.temporary_path);
-            _ = fs::remove_file(&self.path);
-        }
-        result
-    }
-
-    fn write_and_rename(&self, report: &EvidenceReport) -> Result<(), String> {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&self.temporary_path)
-            .map_err(|error| {
-                format!(
-                    "create temporary evidence {}: {error}",
-                    self.temporary_path.display()
-                )
-            })?;
-        file.write_all(report.encode().as_bytes())
-            .map_err(|error| {
-                format!(
-                    "write temporary evidence {}: {error}",
-                    self.temporary_path.display()
-                )
-            })?;
-        file.sync_all().map_err(|error| {
-            format!(
-                "sync temporary evidence {}: {error}",
-                self.temporary_path.display()
-            )
-        })?;
-        drop(file);
-        fs::rename(&self.temporary_path, &self.path).map_err(|error| {
-            format!(
-                "publish evidence {} -> {}: {error}",
-                self.temporary_path.display(),
-                self.path.display()
-            )
-        })
-    }
-}
-
-fn remove_if_present(path: &Path) -> Result<(), String> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("remove stale evidence {}: {error}", path.display())),
-    }
-}
-
+#[cfg(test)]
+mod envelope_tests;
+#[cfg(test)]
+mod manual_tests;
+#[cfg(test)]
+mod retry_tests;
 #[cfg(test)]
 mod tests;

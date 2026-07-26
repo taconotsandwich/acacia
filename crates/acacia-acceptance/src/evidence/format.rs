@@ -1,4 +1,4 @@
-use std::{fmt::Write as _, str::FromStr as _};
+use std::{fmt::Write as _, path::Component, str::FromStr as _};
 
 use acacia_validation::{
     OracleClass, OracleIndependence, RequirementCriticality, RequirementId, ValidationOutcome,
@@ -8,10 +8,11 @@ use crate::{
     contract::{
         criticality_tag, independence_tag, parse_criticality, parse_independence, valid_kebab_id,
     },
-    AcceptanceEnvironment, ExecutionClass,
+    fixture::fixture_content_digest,
+    AcceptanceEnvironment, ExecutionClass, FixtureFileIdentity, FixtureIdentity,
 };
 
-const HEADER: &str = "acacia-acceptance-evidence\t1";
+const HEADER: &str = "acacia-acceptance-evidence\tschema=class-fixture-authority-mode-bytes-sha256";
 pub const FINAL_MARKER: &str = "ACACIA_ACCEPTANCE_FINAL_V1";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -23,6 +24,7 @@ pub struct ScenarioEvidence {
     pub oracle_independence: OracleIndependence,
     pub environment: AcceptanceEnvironment,
     pub execution_class: ExecutionClass,
+    pub fixture: FixtureIdentity,
     pub outcome: ValidationOutcome,
     pub duration_ms: u128,
     pub reason: String,
@@ -64,12 +66,21 @@ impl EvidenceSummary {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EvidenceReport {
+    execution_class: ExecutionClass,
     scenarios: Vec<ScenarioEvidence>,
     summary: EvidenceSummary,
 }
 
 impl EvidenceReport {
-    pub(crate) fn new(mut scenarios: Vec<ScenarioEvidence>) -> Result<Self, String> {
+    pub(crate) fn new(
+        execution_class: ExecutionClass,
+        mut scenarios: Vec<ScenarioEvidence>,
+    ) -> Result<Self, String> {
+        if scenarios.is_empty() {
+            return Err(format!(
+                "{execution_class} evidence report contains no scenarios"
+            ));
+        }
         if let Some(scenario) = scenarios.iter().find(|scenario| {
             !matches!(
                 scenario.outcome,
@@ -82,6 +93,18 @@ impl EvidenceReport {
                 scenario.outcome.as_str()
             ));
         }
+        if let Some(scenario) = scenarios
+            .iter()
+            .find(|scenario| scenario.execution_class != execution_class)
+        {
+            return Err(format!(
+                "scenario `{}` declares execution class `{}` outside report scope `{execution_class}`",
+                scenario.scenario_id, scenario.execution_class
+            ));
+        }
+        for scenario in &scenarios {
+            validate_fixture_identity(&scenario.scenario_id, &scenario.fixture)?;
+        }
         scenarios.sort_by(|left, right| left.scenario_id.cmp(&right.scenario_id));
         for pair in scenarios.windows(2) {
             if pair[0].scenario_id == pair[1].scenario_id {
@@ -92,7 +115,11 @@ impl EvidenceReport {
             }
         }
         let summary = EvidenceSummary::from_scenarios(&scenarios);
-        Ok(Self { scenarios, summary })
+        Ok(Self {
+            execution_class,
+            scenarios,
+            summary,
+        })
     }
 
     #[must_use]
@@ -103,6 +130,11 @@ impl EvidenceReport {
     #[must_use]
     pub fn scenarios(&self) -> &[ScenarioEvidence] {
         &self.scenarios
+    }
+
+    #[must_use]
+    pub const fn execution_class(&self) -> ExecutionClass {
+        self.execution_class
     }
 
     #[must_use]
@@ -119,10 +151,12 @@ impl EvidenceReport {
     pub fn encode(&self) -> String {
         let mut output = String::from(HEADER);
         output.push('\n');
+        writeln!(output, "scope\t{}", self.execution_class.tag())
+            .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
         for scenario in &self.scenarios {
             writeln!(
                 output,
-                "scenario\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                "scenario\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
                 encode_field(&scenario.scenario_id),
                 encode_field(scenario.requirement_id.as_str()),
                 criticality_tag(scenario.criticality),
@@ -130,6 +164,17 @@ impl EvidenceReport {
                 independence_tag(scenario.oracle_independence),
                 scenario.environment.as_str(),
                 scenario.execution_class.tag(),
+                scenario.fixture.source_kind.as_str(),
+                encode_field(&scenario.fixture.name),
+                encode_field(
+                    scenario
+                        .fixture
+                        .source_path
+                        .to_str()
+                        .expect("validated fixture source paths are UTF-8"),
+                ),
+                scenario.fixture.content_digest.as_str(),
+                encode_field(&encode_fixture_files(&scenario.fixture.files)),
                 scenario.outcome.as_str(),
                 scenario.duration_ms,
                 encode_field(&scenario.reason),
@@ -153,6 +198,14 @@ impl EvidenceReport {
         if lines.next() != Some(HEADER) {
             return Err(format!("expected evidence header `{HEADER}`"));
         }
+        let scope = lines
+            .next()
+            .ok_or_else(|| "missing evidence execution scope".to_owned())?;
+        let execution_class = scope
+            .strip_prefix("scope\t")
+            .ok_or_else(|| "expected execution scope immediately after evidence header".to_owned())?
+            .parse::<ExecutionClass>()
+            .map_err(|error| format!("invalid evidence execution scope: {error}"))?;
 
         let mut scenarios = Vec::new();
         let mut summary = None;
@@ -167,6 +220,8 @@ impl EvidenceReport {
                     return Err("duplicate evidence summary".to_owned());
                 }
                 summary = Some(parse_summary(fields)?);
+            } else if line.starts_with("scope\t") {
+                return Err("duplicate evidence execution scope".to_owned());
             } else {
                 return Err(format!("unknown evidence record `{line}`"));
             }
@@ -180,6 +235,9 @@ impl EvidenceReport {
                 ));
             }
         }
+        for scenario in &scenarios {
+            validate_fixture_identity(&scenario.scenario_id, &scenario.fixture)?;
+        }
         let declared = summary.ok_or_else(|| "missing evidence summary".to_owned())?;
         let actual = EvidenceSummary::from_scenarios(&scenarios);
         if declared != actual {
@@ -188,19 +246,21 @@ impl EvidenceReport {
                  declared {declared:?}, actual {actual:?}"
             ));
         }
-        Ok(Self {
-            scenarios,
-            summary: actual,
-        })
+        let report = Self::new(execution_class, scenarios)?;
+        debug_assert_eq!(report.summary, actual);
+        if report.encode() != source {
+            return Err("evidence does not use its canonical byte encoding".to_owned());
+        }
+        Ok(report)
     }
 }
 
 fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
     let fields = fields.split('\t').collect::<Vec<_>>();
-    let [scenario_id, requirement_id, criticality, oracle, independence, environment, execution, outcome, duration, reason] =
+    let [scenario_id, requirement_id, criticality, oracle, independence, environment, execution, fixture_kind, fixture_name, fixture_source, fixture_digest, fixture_files, outcome, duration, reason] =
         fields.as_slice()
     else {
-        return Err("scenario evidence must contain exactly ten fields".to_owned());
+        return Err("scenario evidence must contain exactly fifteen fields".to_owned());
     };
 
     let scenario_id = decode_field(scenario_id)?;
@@ -219,6 +279,15 @@ fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
         .ok_or_else(|| format!("invalid environment `{environment}` in evidence"))?;
     let execution_class = ExecutionClass::parse_tag(execution)
         .ok_or_else(|| format!("invalid execution class `{execution}` in evidence"))?;
+    let fixture = FixtureIdentity {
+        name: decode_field(fixture_name)?,
+        source_kind: crate::FixtureSourceKind::parse(fixture_kind)
+            .ok_or_else(|| format!("invalid fixture source authority `{fixture_kind}`"))?,
+        source_path: decode_field(fixture_source)?.into(),
+        content_digest: acacia_validation::EvidenceDigest::parse(*fixture_digest)
+            .map_err(|error| format!("invalid fixture digest in evidence: {error}"))?,
+        files: parse_fixture_files(&decode_field(fixture_files)?)?,
+    };
     let outcome = match *outcome {
         "passed" => ValidationOutcome::Passed,
         "failed" => ValidationOutcome::Failed,
@@ -241,10 +310,178 @@ fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
         oracle_independence,
         environment,
         execution_class,
+        fixture,
         outcome,
         duration_ms,
         reason,
     })
+}
+
+fn validate_fixture_identity(scenario_id: &str, fixture: &FixtureIdentity) -> Result<(), String> {
+    if fixture.name.is_empty()
+        || !fixture
+            .name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Err(format!(
+            "scenario `{scenario_id}` has invalid fixture name `{}`",
+            fixture.name
+        ));
+    }
+    if !fixture.source_path.is_absolute() {
+        return Err(format!(
+            "scenario `{scenario_id}` fixture source {} is not canonical absolute provenance",
+            fixture.source_path.display()
+        ));
+    }
+    if fixture.source_path.to_str().is_none() {
+        return Err(format!(
+            "scenario `{scenario_id}` fixture source is not valid UTF-8"
+        ));
+    }
+    if fixture
+        .source_path
+        .components()
+        .any(|component| matches!(component, Component::CurDir | Component::ParentDir))
+    {
+        return Err(format!(
+            "scenario `{scenario_id}` fixture source {} is not lexically normalized",
+            fixture.source_path.display()
+        ));
+    }
+    if fixture.files.is_empty() {
+        return Err(format!(
+            "scenario `{scenario_id}` fixture inventory is empty"
+        ));
+    }
+    for pair in fixture.files.windows(2) {
+        if pair[0].relative_path >= pair[1].relative_path {
+            return Err(format!(
+                "scenario `{scenario_id}` fixture files are duplicate or out of order at `{}`",
+                pair[1].relative_path
+            ));
+        }
+    }
+    for file in &fixture.files {
+        if !valid_fixture_relative_path(&file.relative_path) {
+            return Err(format!(
+                "scenario `{scenario_id}` fixture inventory contains invalid relative path `{}`",
+                file.relative_path
+            ));
+        }
+        if file.byte_length != file.contents.len() as u64 {
+            return Err(format!(
+                "scenario `{scenario_id}` fixture file `{}` declares {} bytes but records {}",
+                file.relative_path,
+                file.byte_length,
+                file.contents.len()
+            ));
+        }
+        if file.permission_mode > 0o7777 {
+            return Err(format!(
+                "scenario `{scenario_id}` fixture file `{}` has invalid permission mode {}",
+                file.relative_path, file.permission_mode
+            ));
+        }
+        if file.content_digest != acacia_validation::EvidenceDigest::from_bytes(&file.contents) {
+            return Err(format!(
+                "scenario `{scenario_id}` fixture file `{}` digest does not match recorded bytes",
+                file.relative_path
+            ));
+        }
+    }
+    if fixture.content_digest != fixture_content_digest(&fixture.files) {
+        return Err(format!(
+            "scenario `{scenario_id}` fixture tree digest does not match recorded files"
+        ));
+    }
+    Ok(())
+}
+
+fn encode_fixture_files(files: &[FixtureFileIdentity]) -> String {
+    files
+        .iter()
+        .map(|file| {
+            format!(
+                "{}|{}|{}|{}|{}",
+                encode_field(&file.relative_path),
+                file.permission_mode,
+                file.byte_length,
+                file.content_digest.as_str(),
+                encode_bytes(&file.contents)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn parse_fixture_files(source: &str) -> Result<Vec<FixtureFileIdentity>, String> {
+    if source.is_empty() {
+        return Err("fixture file inventory must not be empty".to_owned());
+    }
+    source
+        .split(',')
+        .map(|record| {
+            let fields = record.split('|').collect::<Vec<_>>();
+            let [relative_path, permission_mode, byte_length, content_digest, contents] =
+                fields.as_slice()
+            else {
+                return Err(format!("invalid fixture file identity `{record}`"));
+            };
+            Ok(FixtureFileIdentity {
+                relative_path: decode_field(relative_path)?,
+                permission_mode: permission_mode.parse::<u32>().map_err(|error| {
+                    format!("invalid fixture file permission mode `{permission_mode}`: {error}")
+                })?,
+                byte_length: byte_length.parse::<u64>().map_err(|error| {
+                    format!("invalid fixture file length `{byte_length}`: {error}")
+                })?,
+                content_digest: acacia_validation::EvidenceDigest::parse(*content_digest)
+                    .map_err(|error| format!("invalid fixture file digest: {error}"))?,
+                contents: decode_bytes(contents)?,
+            })
+        })
+        .collect()
+}
+
+fn valid_fixture_relative_path(path: &str) -> bool {
+    !path.is_empty()
+        && !path.starts_with('/')
+        && !path.ends_with('/')
+        && !path.contains('\\')
+        && path
+            .split('/')
+            .all(|component| !component.is_empty() && component != "." && component != "..")
+}
+
+pub(super) fn encode_bytes(bytes: &[u8]) -> String {
+    let mut encoded = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        write!(encoded, "{byte:02X}")
+            .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
+    }
+    encoded
+}
+
+pub(super) fn decode_bytes(encoded: &str) -> Result<Vec<u8>, String> {
+    if encoded.len() % 2 != 0 {
+        return Err("fixture file bytes contain a truncated hexadecimal byte".to_owned());
+    }
+    let bytes = encoded.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks_exact(2) {
+        let digits = std::str::from_utf8(pair)
+            .map_err(|error| format!("fixture file bytes are not ASCII: {error}"))?;
+        decoded.push(
+            u8::from_str_radix(digits, 16)
+                .map_err(|error| format!("invalid fixture file byte `{digits}`: {error}"))?,
+        );
+    }
+    if encode_bytes(&decoded) != encoded {
+        return Err("fixture file bytes do not use canonical uppercase hexadecimal".to_owned());
+    }
+    Ok(decoded)
 }
 
 fn parse_summary(fields: &str) -> Result<EvidenceSummary, String> {
@@ -265,7 +502,7 @@ fn parse_summary(fields: &str) -> Result<EvidenceSummary, String> {
     })
 }
 
-fn encode_field(value: &str) -> String {
+pub(super) fn encode_field(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.') {
@@ -278,7 +515,7 @@ fn encode_field(value: &str) -> String {
     encoded
 }
 
-fn decode_field(value: &str) -> Result<String, String> {
+pub(super) fn decode_field(value: &str) -> Result<String, String> {
     let bytes = value.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0usize;

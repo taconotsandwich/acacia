@@ -2,39 +2,10 @@ use std::path::PathBuf;
 
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality, RequirementId};
 
-/// Execution class controlling where and how a scenario may run.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ExecutionClass {
-    Deterministic,
-    Gpu,
-    Wallclock,
-    Manual,
-}
-
-impl ExecutionClass {
-    #[must_use]
-    pub fn tag(self) -> &'static str {
-        match self {
-            Self::Deterministic => "deterministic",
-            Self::Gpu => "gpu",
-            Self::Wallclock => "wallclock",
-            Self::Manual => "manual",
-        }
-    }
-
-    pub(crate) fn parse_tag(value: &str) -> Option<Self> {
-        match value {
-            "deterministic" => Some(Self::Deterministic),
-            "gpu" => Some(Self::Gpu),
-            "wallclock" => Some(Self::Wallclock),
-            "manual" => Some(Self::Manual),
-            _ => None,
-        }
-    }
-}
+use super::execution::ExecutionClass;
 
 /// Primary execution environment required by a scenario.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum AcceptanceEnvironment {
     Headless,
     Editor,

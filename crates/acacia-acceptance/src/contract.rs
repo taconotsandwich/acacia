@@ -1,3 +1,4 @@
+mod execution;
 mod metadata;
 
 use std::{
@@ -7,17 +8,25 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_validation::{OracleClass, RequirementId};
+use acacia_validation::{OracleClass, RequirementCriticality, RequirementId};
 use cucumber::{
     feature::Ext as _,
     gherkin::{Feature, GherkinEnv, Scenario, Step, StepType},
     step::Collection,
 };
 
+pub use execution::{
+    required_runner_capabilities, validate_runner_capability_environment, ExecutionClass,
+    ExecutionPartition, RunnerCapability, GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
+};
+use execution::{
+    validate_allow_skipped, validate_execution_environment, validate_execution_oracle,
+    validate_retry_tags,
+};
 pub(crate) use metadata::{
     criticality_tag, independence_tag, parse_criticality, parse_independence,
 };
-pub use metadata::{AcceptanceEnvironment, ExecutionClass, ScenarioMetadata};
+pub use metadata::{AcceptanceEnvironment, ScenarioMetadata};
 
 const SCENARIO_TAG: &str = "scenario:";
 const REQUIREMENT_TAG: &str = "requirement:";
@@ -93,8 +102,14 @@ pub fn load_features(path: impl AsRef<Path>) -> Result<Vec<Feature>, String> {
 }
 
 fn collect_feature_paths(path: &Path, paths: &mut Vec<PathBuf>) -> Result<(), String> {
-    let metadata =
-        fs::metadata(path).map_err(|error| format!("inspect {}: {error}", path.display()))?;
+    let metadata = fs::symlink_metadata(path)
+        .map_err(|error| format!("inspect {}: {error}", path.display()))?;
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "feature input {} is a symbolic link",
+            path.display()
+        ));
+    }
     if metadata.is_file() {
         if path.extension() != Some(OsStr::new("feature")) {
             return Err(format!(
@@ -121,10 +136,20 @@ fn collect_feature_paths(path: &Path, paths: &mut Vec<PathBuf>) -> Result<(), St
         let file_type = entry
             .file_type()
             .map_err(|error| format!("inspect {}: {error}", entry_path.display()))?;
-        if file_type.is_dir() {
+        if file_type.is_symlink() {
+            return Err(format!(
+                "feature inventory entry {} is a symbolic link",
+                entry_path.display()
+            ));
+        } else if file_type.is_dir() {
             collect_feature_paths(&entry_path, paths)?;
         } else if file_type.is_file() && entry_path.extension() == Some(OsStr::new("feature")) {
             paths.push(entry_path);
+        } else if !file_type.is_file() {
+            return Err(format!(
+                "feature inventory entry {} is neither a regular file nor a directory",
+                entry_path.display()
+            ));
         }
     }
     Ok(())
@@ -198,6 +223,13 @@ fn validate_scenario(
         Some(scenario.position.line)
     };
     validate_allow_skipped(&location, &scenario.tags, violations);
+    validate_retry_tags(&location, &scenario.tags, violations);
+    if scenario.keyword.trim() != "Scenario" || !scenario.examples.is_empty() {
+        violations.push(format!(
+            "{location}: Scenario Outlines and Examples are unsupported until every expanded row \
+             has a distinct authored scenario ID"
+        ));
+    }
     for examples in &scenario.examples {
         validate_non_scenario_tags(feature, "examples", &examples.tags, violations);
     }
@@ -278,6 +310,12 @@ fn validate_scenario(
                 "{location}: unknown requirement criticality `{value}`"
             ));
         }
+        if parsed == Some(RequirementCriticality::Critical) {
+            violations.push(format!(
+                "{location}: `@criticality:critical` is unsupported because this Gherkin stack \
+                 cannot author the required independent negative-control evidence"
+            ));
+        }
         parsed
     });
     let oracle_class = oracle.and_then(|value| match value.parse::<OracleClass>() {
@@ -303,6 +341,20 @@ fn validate_scenario(
         }
         parsed
     });
+    if let (Some(execution_class), Some(oracle_class), Some(oracle_independence)) =
+        (execution_class, oracle_class, oracle_independence)
+    {
+        validate_execution_oracle(
+            execution_class,
+            oracle_class,
+            oracle_independence,
+            &location,
+            violations,
+        );
+    }
+    if let (Some(execution_class), Some(environment)) = (execution_class, environment) {
+        validate_execution_environment(execution_class, environment, &location, violations);
+    }
 
     if let Some(id) = scenario_id.as_ref() {
         if let Some(first_location) = scenario_ids.get(id) {
@@ -421,6 +473,7 @@ fn validate_non_scenario_tags(
 ) {
     let location = feature_location(feature);
     validate_allow_skipped(&format!("{location}: {scope}"), tags, violations);
+    validate_retry_tags(&format!("{location}: {scope}"), tags, violations);
     for (name, prefix) in METADATA_TAGS {
         if tags.iter().any(|tag| tag.starts_with(prefix)) {
             violations.push(format!(
@@ -435,17 +488,6 @@ fn validate_non_scenario_tags(
         violations.push(format!(
             "{location}: execution class must be declared on each scenario, not on a {scope}"
         ));
-    }
-}
-
-fn validate_allow_skipped(location: &str, tags: &[String], violations: &mut Vec<String>) {
-    for tag in tags {
-        let normalized = tag.to_ascii_lowercase().replace(['-', '_'], ".");
-        if normalized.starts_with("allow.skipped") {
-            violations.push(format!(
-                "{location}: forbidden `@{tag}` escape; skipped scenarios must fail"
-            ));
-        }
     }
 }
 

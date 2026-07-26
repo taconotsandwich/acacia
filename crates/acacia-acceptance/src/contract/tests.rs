@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use acacia_validation::{OracleIndependence, RequirementCriticality};
 use cucumber::{
     gherkin::{Feature, GherkinEnv},
@@ -146,7 +148,17 @@ fn execution_class_is_required_and_mutually_exclusive() {
     assert!(error.to_string().contains("missing execution class"));
 
     for (tag, expected) in EXECUTION_TAGS {
-        let tags = format!("{without_execution} @{tag}");
+        let mut tags = format!("{without_execution} @{tag}");
+        if expected == ExecutionClass::Gpu {
+            tags = tags.replace("@environment:headless", "@environment:gpu");
+        } else if expected == ExecutionClass::Manual {
+            tags = tags
+                .replace("@oracle:state-transition", "@oracle:human-review")
+                .replace(
+                    "@independence:independently-derived",
+                    "@independence:independent-human-judgment",
+                );
+        }
         let metadata = validate_feature_metadata(&[parse(&tags, "    Then a registered outcome")])
             .expect("each canonical execution class must be accepted");
         assert_eq!(metadata[0].execution_class, expected);
@@ -160,6 +172,155 @@ fn execution_class_is_required_and_mutually_exclusive() {
             .to_string()
             .contains("duplicate or conflicting execution classes"));
     }
+}
+
+#[test]
+fn execution_class_parser_accepts_only_canonical_scope_names() {
+    for execution_class in ExecutionClass::ALL {
+        assert_eq!(
+            execution_class.tag().parse::<ExecutionClass>(),
+            Ok(execution_class)
+        );
+    }
+    for invalid in [
+        "",
+        "@gpu",
+        "GPU",
+        "wall-clock",
+        "automatic",
+        " deterministic",
+        "manual ",
+    ] {
+        assert!(
+            invalid.parse::<ExecutionClass>().is_err(),
+            "`{invalid}` must not select an execution class"
+        );
+    }
+    assert!(ExecutionClass::Deterministic.is_automated());
+    assert!(ExecutionClass::Gpu.is_automated());
+    assert!(ExecutionClass::Wallclock.is_automated());
+    assert!(!ExecutionClass::Manual.is_automated());
+}
+
+#[test]
+fn manual_and_automated_oracles_cannot_impersonate_each_other() {
+    let manual_without_human = VALID_TAGS.replace("@deterministic", "@manual");
+    let error = validate_feature_metadata(&[parse(
+        &manual_without_human,
+        "    Then a registered outcome",
+    )])
+    .expect_err("manual execution must carry an explicit human oracle");
+    assert!(error.to_string().contains(
+        "manual execution requires `@oracle:human-review` and \
+         `@independence:independent-human-judgment`"
+    ));
+
+    let automated_human = VALID_TAGS
+        .replace("@oracle:state-transition", "@oracle:human-review")
+        .replace(
+            "@independence:independently-derived",
+            "@independence:independent-human-judgment",
+        );
+    let error =
+        validate_feature_metadata(&[parse(&automated_human, "    Then a registered outcome")])
+            .expect_err("automated execution cannot claim human judgment");
+    assert!(error
+        .to_string()
+        .contains("automated execution cannot claim a human-review oracle"));
+}
+
+#[test]
+fn execution_partitions_are_exact_disjoint_and_fail_closed() {
+    let cases = [
+        ("partition-deterministic-001", ExecutionClass::Deterministic),
+        ("partition-gpu-001", ExecutionClass::Gpu),
+        ("partition-wallclock-001", ExecutionClass::Wallclock),
+        ("partition-manual-001", ExecutionClass::Manual),
+    ];
+    let features = cases
+        .iter()
+        .map(|(scenario_id, execution_class)| {
+            let mut tags = VALID_TAGS
+                .replace("runtime-smoke-001", scenario_id)
+                .replace("@deterministic", &format!("@{}", execution_class.tag()));
+            if *execution_class == ExecutionClass::Gpu {
+                tags = tags.replace("@environment:headless", "@environment:gpu");
+            } else if *execution_class == ExecutionClass::Manual {
+                tags = tags
+                    .replace("@oracle:state-transition", "@oracle:human-review")
+                    .replace(
+                        "@independence:independently-derived",
+                        "@independence:independent-human-judgment",
+                    );
+            }
+            parse(&tags, "    Then an outcome")
+        })
+        .collect::<Vec<_>>();
+    let metadata =
+        validate_feature_metadata(&features).expect("mixed execution metadata must validate");
+    let mut all_partition_ids = BTreeSet::new();
+
+    for (scenario_id, execution_class) in cases {
+        let partition = ExecutionPartition::from_metadata(&metadata, execution_class)
+            .expect("each authored class has a nonempty partition");
+        assert_eq!(
+            partition.scenario_ids(),
+            &BTreeSet::from([scenario_id.to_owned()])
+        );
+        for id in partition.scenario_ids() {
+            assert!(
+                all_partition_ids.insert(id.clone()),
+                "execution partitions must be disjoint at `{id}`"
+            );
+        }
+
+        let scenario = metadata
+            .iter()
+            .find(|scenario| scenario.scenario_id == scenario_id)
+            .expect("partition scenario metadata exists");
+        let source = features
+            .iter()
+            .find(|feature| {
+                feature.scenarios[0]
+                    .tags
+                    .iter()
+                    .any(|tag| tag == &format!("scenario:{}", scenario.scenario_id))
+            })
+            .expect("partition scenario source exists");
+        assert!(partition.matches_tags(&source.scenarios[0].tags));
+
+        let mut conflicting = source.scenarios[0].tags.clone();
+        conflicting.push("deterministic".to_owned());
+        assert!(!partition.matches_tags(&conflicting));
+        let mut duplicate_id = source.scenarios[0].tags.clone();
+        duplicate_id.push("scenario:forged-001".to_owned());
+        assert!(!partition.matches_tags(&duplicate_id));
+    }
+
+    assert_eq!(
+        all_partition_ids,
+        cases
+            .into_iter()
+            .map(|(scenario_id, _)| scenario_id.to_owned())
+            .collect()
+    );
+    assert!(
+        ExecutionPartition::from_metadata(&metadata, ExecutionClass::Gpu).is_ok(),
+        "the authored GPU partition remains selectable"
+    );
+    assert!(
+        ExecutionPartition::from_metadata(&metadata[..1], ExecutionClass::Gpu)
+            .expect_err("an unauthored class must not become a vacuous passing partition")
+            .contains("contains no scenarios")
+    );
+    let mut overlapping = metadata.clone();
+    let overlapping_id = overlapping[0].scenario_id.clone();
+    overlapping[1].scenario_id = overlapping_id;
+    assert!(
+        ExecutionPartition::from_metadata(&overlapping, ExecutionClass::Deterministic)
+            .expect_err("one scenario ID cannot belong to two execution partitions")
+            .contains("duplicate scenario")
+    );
 }
 
 #[test]
@@ -264,6 +425,169 @@ fn scenario_outlines_are_matched_after_examples_expansion() {
     .expect("synthetic outline must parse");
     validate_step_definitions(&[feature], &RegistryWorld::collection())
         .expect("expanded example value must match the registered step");
+}
+
+#[test]
+fn scenario_outlines_are_rejected_for_zero_one_and_multiple_rows() {
+    let sources = [
+        format!(
+            "Feature: Outline fixture\n\n  {VALID_TAGS}\n  \
+             Scenario Outline: Contract scenario\n    Then observed\n"
+        ),
+        format!(
+            "Feature: Outline fixture\n\n  {VALID_TAGS}\n  \
+             Scenario Outline: Contract scenario\n    Then <outcome>\n\n    \
+             Examples:\n      | outcome |\n      | observed |\n"
+        ),
+        format!(
+            "Feature: Outline fixture\n\n  {VALID_TAGS}\n  \
+             Scenario Outline: Contract scenario\n    Then <outcome>\n\n    \
+             Examples:\n      | outcome |\n      | observed |\n      | observed |\n"
+        ),
+    ];
+    for source in sources {
+        let mut feature = Feature::parse(source, GherkinEnv::default()).unwrap();
+        feature.path = Some(PathBuf::from("outline-fixture.feature"));
+        let error = validate_feature_metadata(&[feature])
+            .expect_err("every Scenario Outline form must fail closed");
+        assert!(error
+            .to_string()
+            .contains("Scenario Outlines and Examples are unsupported"));
+    }
+}
+
+#[test]
+fn critical_gherkin_is_rejected_before_catalog_construction() {
+    let tags = VALID_TAGS.replace("@criticality:required", "@criticality:critical");
+    let error = validate_feature_metadata(&[parse(&tags, "    Then an outcome")])
+        .expect_err("critical Gherkin cannot claim an unauthored negative control");
+    assert!(error
+        .to_string()
+        .contains("cannot author the required independent negative-control evidence"));
+}
+
+#[test]
+fn retry_policies_are_forbidden_at_every_gherkin_scope() {
+    for retry in ["retry", "retry(2)", "Retry.2", "retry-2", "retry_2"] {
+        let mut scenario = valid_feature();
+        scenario.scenarios[0].tags.push(retry.to_owned());
+        assert!(validate_feature_metadata(&[scenario])
+            .unwrap_err()
+            .to_string()
+            .contains("exactly one evidence-bearing attempt"));
+    }
+
+    let mut feature = valid_feature();
+    feature.tags.push("retry".to_owned());
+    assert!(validate_feature_metadata(&[feature])
+        .unwrap_err()
+        .to_string()
+        .contains("forbidden `@retry`"));
+
+    let mut nested = Feature::parse(
+        format!(
+            "Feature: Retry scopes\n\n  @retry.2\n  Rule: Retried rule\n\n    \
+             {VALID_TAGS}\n    Scenario Outline: Retried outline\n      Then <outcome>\n\n      \
+             @retry(3)\n      Examples:\n        | outcome |\n        | observed |\n"
+        ),
+        GherkinEnv::default(),
+    )
+    .unwrap();
+    nested.path = Some(PathBuf::from("retry-scopes.feature"));
+    let display = validate_feature_metadata(&[nested])
+        .unwrap_err()
+        .to_string();
+    assert!(display.contains("@retry.2"));
+    assert!(display.contains("@retry(3)"));
+}
+
+#[test]
+fn automated_environment_policy_is_exact_and_exports_required_capabilities() {
+    for environment in ["editor", "network", "platform"] {
+        let tags = VALID_TAGS.replace(
+            "@environment:headless",
+            &format!("@environment:{environment}"),
+        );
+        let error = validate_feature_metadata(&[parse(&tags, "    Then an outcome")])
+            .expect_err("unsupported automated environments must fail preflight");
+        assert!(error
+            .to_string()
+            .contains("under the current runner capability policy"));
+    }
+
+    let gpu_headless = VALID_TAGS.replace("@deterministic", "@gpu");
+    assert!(validate_feature_metadata(&[parse(&gpu_headless, "    Then an outcome")]).is_err());
+    let deterministic_gpu = VALID_TAGS.replace("@environment:headless", "@environment:gpu");
+    assert!(
+        validate_feature_metadata(&[parse(&deterministic_gpu, "    Then an outcome")]).is_err()
+    );
+
+    let gpu = VALID_TAGS
+        .replace("@deterministic", "@gpu")
+        .replace("@environment:headless", "@environment:gpu");
+    let gpu_metadata = validate_feature_metadata(&[parse(&gpu, "    Then an outcome")]).unwrap();
+    assert_eq!(
+        required_runner_capabilities(&gpu_metadata, ExecutionClass::Gpu).unwrap(),
+        vec![RunnerCapability {
+            environment_variable: GPU_CAPABILITY_ENV,
+            required_value: "1",
+        }]
+    );
+
+    let managed = VALID_TAGS.replace("@environment:headless", "@environment:managed");
+    let managed_metadata =
+        validate_feature_metadata(&[parse(&managed, "    Then an outcome")]).unwrap();
+    let capabilities =
+        required_runner_capabilities(&managed_metadata, ExecutionClass::Deterministic).unwrap();
+    assert_eq!(
+        capabilities,
+        vec![RunnerCapability {
+            environment_variable: NATIVE_FFI_CAPABILITY_ENV,
+            required_value: "1",
+        }]
+    );
+    for invalid in [None, Some(""), Some("true"), Some("01"), Some(" 1")] {
+        let error = execution::validate_runner_capability_values(&capabilities, |_| {
+            invalid.map(std::ffi::OsString::from)
+        })
+        .expect_err("only the exact capability value `1` may authorize execution");
+        assert!(error.contains("must equal `1`"));
+    }
+    execution::validate_runner_capability_values(&capabilities, |_| Some("1".into())).unwrap();
+    assert!(required_runner_capabilities(&managed_metadata, ExecutionClass::Manual).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn feature_inventory_rejects_symlinks_and_special_entries() {
+    use std::os::unix::{fs::symlink, net::UnixListener};
+
+    let root =
+        std::env::temp_dir().join(format!("acacia-contract-inventory-{}", std::process::id()));
+    if root.exists() {
+        fs::remove_dir_all(&root).unwrap();
+    }
+    fs::create_dir(&root).unwrap();
+    let feature = root.join("valid.feature");
+    fs::write(
+        &feature,
+        format!("Feature: Inventory\n\n  {VALID_TAGS}\n  Scenario: Valid\n    Then observed\n"),
+    )
+    .unwrap();
+    let link = root.join("linked.feature");
+    symlink(&feature, &link).unwrap();
+    assert!(load_features(&root).unwrap_err().contains("symbolic link"));
+    fs::remove_file(link).unwrap();
+
+    let socket = root.join("inventory.socket");
+    let listener = UnixListener::bind(&socket).unwrap();
+    assert!(load_features(&root)
+        .unwrap_err()
+        .contains("neither a regular file nor a directory"));
+    drop(listener);
+    fs::remove_file(socket).unwrap();
+    fs::remove_file(feature).unwrap();
+    fs::remove_dir(root).unwrap();
 }
 
 #[test]

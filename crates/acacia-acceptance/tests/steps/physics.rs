@@ -77,14 +77,30 @@ fn reenter_authored_world(world: &mut AcceptanceWorld) {
         .as_ref()
         .expect("the fixture working copy must live for the scenario")
         .working_root();
-    world
+    let entered = world
         .backend
         .enter(node_file, project_root)
         .unwrap_or_else(|err| panic!("re-enter play mode: {err}"));
+    assert_eq!(
+        entered.frame, 0,
+        "a fresh play session must restart at frame 0"
+    );
+    world.frame = entered.frame;
 }
 
 #[then("the falling body has dropped below y 9.5")]
 fn dropped_below_threshold(world: &mut AcceptanceWorld) {
+    let authored_y = snapshot_body_y(
+        world
+            .world
+            .as_ref()
+            .expect("gravity oracle requires the independently parsed authored world"),
+    );
+    assert_eq!(
+        authored_y.to_bits(),
+        FALL_START_Y.to_bits(),
+        "the authored FallingBody Y must be exactly 10.0 before runtime comparison"
+    );
     let snapshot = current_snapshot(world, "snapshot after gravity integration");
     let y = snapshot_body_y(&snapshot);
     assert!(
@@ -92,8 +108,8 @@ fn dropped_below_threshold(world: &mut AcceptanceWorld) {
         "the body should have fallen below y 9.5 under gravity after stepping, y = {y}"
     );
     assert!(
-        y < FALL_START_Y,
-        "the body must have moved from its authored start height {FALL_START_Y}, y = {y}"
+        authored_y - y > 0.5,
+        "the body must move downward by more than 0.5 from authored y {authored_y}, y = {y}"
     );
     world.snapshot = Some(snapshot);
 }

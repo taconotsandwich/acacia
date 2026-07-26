@@ -9,15 +9,22 @@
 mod steps;
 
 use std::{
+    collections::BTreeMap,
     fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
+    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use acacia_acceptance::{
-    default_features_path, load_features, qualify_acceptance_report, validate_feature_suite,
-    AcceptanceWorld, EvidenceOutput, ScenarioEvidenceCollector,
+    default_features_path, default_local_fixtures_path, default_shared_samples_path,
+    feature_corpus_digest, fixture_inventory_digest, identify_feature_files, load_features,
+    qualify_acceptance_report, required_runner_capabilities, resolve_scenario_fixtures,
+    revalidate_feature_files, validate_feature_suite, validate_runner_capability_environment,
+    AcceptanceWorld, AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceOutput,
+    ExecutionClass, ExecutionPartition, FeatureFileIdentity, FixtureIdentity,
+    ScenarioEvidenceCollector,
 };
 use acacia_validation::{EvidenceDigest, RunIdentity};
 use cucumber::{writer::Basic, World, WriterExt as _};
@@ -25,6 +32,8 @@ use cucumber::{writer::Basic, World, WriterExt as _};
 /// Environment variable overriding the feature directory, a relocation escape
 /// hatch; unset, the runner reads this crate's `tests/features`.
 const FEATURES_ENV: &str = "ACACIA_ACCEPTANCE_FEATURES";
+const EXECUTION_CLASS_ENV: &str = "ACACIA_ACCEPTANCE_CLASS";
+const REJECTION_CHILD_ENV: &str = "ACACIA_ACCEPTANCE_REJECTION_CHILD";
 
 fn features_path() -> PathBuf {
     if let Some(dir) = std::env::var_os(FEATURES_ENV) {
@@ -34,8 +43,18 @@ fn features_path() -> PathBuf {
 }
 
 fn main() {
+    if std::env::var_os(REJECTION_CHILD_ENV).is_none() {
+        run_rejection_controls().unwrap_or_else(|error| {
+            eprintln!("acceptance rejection controls failed: {error}");
+            std::process::exit(1);
+        });
+    }
     let output = EvidenceOutput::prepare_from_env().unwrap_or_else(|error| {
         eprintln!("acceptance evidence setup failed: {error}");
+        std::process::exit(1);
+    });
+    let execution_class = execution_class().unwrap_or_else(|error| {
+        eprintln!("acceptance execution selection failed: {error}");
         std::process::exit(1);
     });
     let features_path = features_path();
@@ -43,45 +62,110 @@ fn main() {
         eprintln!("acceptance feature loading failed: {error}");
         std::process::exit(1);
     });
+    let feature_identity = identify_feature_files(&features).unwrap_or_else(|error| {
+        eprintln!("acceptance feature identity failed: {error}");
+        std::process::exit(1);
+    });
     let metadata = validate_feature_suite(&features, &AcceptanceWorld::collection())
         .unwrap_or_else(|error| {
             eprintln!("{error}");
             std::process::exit(1);
         });
-    let collector = ScenarioEvidenceCollector::new(metadata.clone()).unwrap_or_else(|error| {
-        eprintln!("acceptance evidence metadata failed: {error}");
+    let partition =
+        ExecutionPartition::from_metadata(&metadata, execution_class).unwrap_or_else(|error| {
+            eprintln!("acceptance execution partition failed: {error}");
+            std::process::exit(1);
+        });
+    let capabilities =
+        required_runner_capabilities(&metadata, execution_class).unwrap_or_else(|error| {
+            eprintln!("acceptance runner capability policy failed: {error}");
+            std::process::exit(1);
+        });
+    validate_runner_capability_environment(&capabilities).unwrap_or_else(|error| {
+        eprintln!("acceptance runner capability validation failed: {error}");
+        std::process::exit(1);
+    });
+    let fixtures = resolve_scenario_fixtures(
+        &features,
+        &default_local_fixtures_path(),
+        &default_shared_samples_path(),
+    )
+    .unwrap_or_else(|error| {
+        eprintln!("acceptance fixture identity failed: {error}");
+        std::process::exit(1);
+    });
+    steps::install_fixture_identities(fixtures.clone()).unwrap_or_else(|error| {
+        eprintln!("acceptance fixture identity installation failed: {error}");
+        std::process::exit(1);
+    });
+    let collector =
+        ScenarioEvidenceCollector::new(metadata.clone(), fixtures.clone(), execution_class)
+            .unwrap_or_else(|error| {
+                eprintln!("acceptance evidence metadata failed: {error}");
+                std::process::exit(1);
+            });
+    let repository_root = repository_root().unwrap_or_else(|error| {
+        eprintln!("acceptance repository root failed: {error}");
+        std::process::exit(1);
+    });
+    let (run, subject) = qualification_run(
+        &feature_identity,
+        &features_path,
+        &fixtures,
+        &repository_root,
+        execution_class,
+    )
+    .unwrap_or_else(|error| {
+        eprintln!("acceptance run identity failed: {error}");
         std::process::exit(1);
     });
     let human_writer = Basic::stdout::<AcceptanceWorld>().fail_on_skipped();
     let evidence_writer = collector.writer().assert_normalized();
 
+    let selected_partition = partition.clone();
     let writer = futures::executor::block_on(
         AcceptanceWorld::cucumber()
             .max_concurrent_scenarios(1)
             .with_writer(human_writer.tee::<AcceptanceWorld, _>(evidence_writer))
-            .run(features_path.clone()),
+            .with_default_cli()
+            .filter_run(features_path.clone(), move |_, _, scenario| {
+                selected_partition.matches_tags(&scenario.tags)
+            }),
     );
     drop(writer);
 
+    revalidate_feature_files(&feature_identity).unwrap_or_else(|error| {
+        eprintln!("acceptance feature revalidation failed: {error}");
+        std::process::exit(1);
+    });
     let report = collector.finish().unwrap_or_else(|error| {
         emit_marker(&error.marker());
         eprintln!("acceptance evidence aggregation failed: {error}");
         std::process::exit(1);
     });
-    let run = qualification_run(&features, &features_path).unwrap_or_else(|error| {
-        eprintln!("acceptance run identity failed: {error}");
+    let revision = subject.repository_revision().to_owned();
+    let envelope = AutomatedEvidenceEnvelope::new(report, run, subject).unwrap_or_else(|error| {
+        eprintln!("acceptance evidence envelope failed: {error}");
         std::process::exit(1);
     });
-    let revision = run.subject_digest().as_str().to_owned();
-    let repository_root = repository_root().unwrap_or_else(|error| {
-        eprintln!("acceptance repository root failed: {error}");
+    let qualified_fixtures = resolve_scenario_fixtures(
+        &features,
+        &default_local_fixtures_path(),
+        &default_shared_samples_path(),
+    )
+    .unwrap_or_else(|error| {
+        eprintln!("acceptance fixture revalidation failed: {error}");
         std::process::exit(1);
     });
+    if qualified_fixtures != fixtures {
+        eprintln!("acceptance fixture sources changed while scenarios were running");
+        std::process::exit(1);
+    }
     let qualification = qualify_acceptance_report(
         &repository_root,
         &metadata,
-        &report,
-        run,
+        &qualified_fixtures,
+        &envelope,
         &revision,
         &output_path(),
     )
@@ -89,8 +173,8 @@ fn main() {
         eprintln!("acceptance formal qualification failed: {error}");
         std::process::exit(1);
     });
-    if !report.is_success() || !qualification.qualifies_scope() {
-        emit_marker(&report.marker());
+    if !envelope.report().is_success() || !qualification.qualifies_scope() {
+        emit_marker(&envelope.report().marker());
         if !qualification.qualifies_scope() {
             eprintln!(
                 "acceptance scope is not qualified: {}",
@@ -99,11 +183,117 @@ fn main() {
         }
         std::process::exit(1);
     }
-    output.publish(&report).unwrap_or_else(|error| {
+    output.publish(&envelope).unwrap_or_else(|error| {
         eprintln!("acceptance evidence publication failed: {error}");
         std::process::exit(1);
     });
-    emit_marker(&report.marker());
+    emit_marker(&envelope.report().marker());
+}
+
+fn run_rejection_controls() -> Result<(), String> {
+    struct Probe {
+        name: &'static str,
+        execution_class: Option<&'static str>,
+        arguments: &'static [&'static str],
+        expected_error: &'static str,
+    }
+
+    let probes = [
+        Probe {
+            name: "invalid-class",
+            execution_class: Some("automatic"),
+            arguments: &[],
+            expected_error: "unknown execution class",
+        },
+        Probe {
+            name: "missing-class",
+            execution_class: None,
+            arguments: &[],
+            expected_error: "must select an automated execution class",
+        },
+        Probe {
+            name: "manual-class",
+            execution_class: Some("manual"),
+            arguments: &[],
+            expected_error: "requires explicit human evidence",
+        },
+        Probe {
+            name: "runner-filter",
+            execution_class: Some("deterministic"),
+            arguments: &["--tags", "@smoke"],
+            expected_error: "runner arguments are not permitted",
+        },
+    ];
+    let executable = std::env::current_exe()
+        .map_err(|error| format!("resolve rejection-control executable: {error}"))?;
+    let directory = std::env::temp_dir().join(format!(
+        "acacia-acceptance-rejection-controls-{}",
+        std::process::id()
+    ));
+    if directory.exists() {
+        fs::remove_dir_all(&directory).map_err(|error| {
+            format!(
+                "remove stale rejection-control directory {}: {error}",
+                directory.display()
+            )
+        })?;
+    }
+    fs::create_dir(&directory).map_err(|error| {
+        format!(
+            "create rejection-control directory {}: {error}",
+            directory.display()
+        )
+    })?;
+
+    let result = probes.into_iter().try_for_each(|probe| {
+        let evidence = directory.join(format!("{}.evidence", probe.name));
+        fs::write(&evidence, "forged preseeded passing evidence").map_err(|error| {
+            format!(
+                "preseed rejection-control evidence {}: {error}",
+                evidence.display()
+            )
+        })?;
+        let mut command = Command::new(&executable);
+        command
+            .env(REJECTION_CHILD_ENV, "1")
+            .env(acacia_acceptance::EVIDENCE_ENV, &evidence)
+            .env_remove(EXECUTION_CLASS_ENV)
+            .args(probe.arguments);
+        if let Some(execution_class) = probe.execution_class {
+            command.env(EXECUTION_CLASS_ENV, execution_class);
+        }
+        let output = command
+            .output()
+            .map_err(|error| format!("run rejection control `{}`: {error}", probe.name))?;
+        if output.status.success() {
+            return Err(format!(
+                "rejection control `{}` unexpectedly succeeded",
+                probe.name
+            ));
+        }
+        if evidence.exists() {
+            return Err(format!(
+                "rejection control `{}` retained preseeded evidence {}",
+                probe.name,
+                evidence.display()
+            ));
+        }
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if !stderr.contains(probe.expected_error) {
+            return Err(format!(
+                "rejection control `{}` emitted unexpected stderr: {stderr}",
+                probe.name
+            ));
+        }
+        Ok(())
+    });
+    fs::remove_dir_all(&directory).map_err(|error| {
+        format!(
+            "remove rejection-control directory {}: {error}",
+            directory.display()
+        )
+    })?;
+    result
 }
 
 fn repository_root() -> Result<PathBuf, String> {
@@ -120,9 +310,12 @@ fn repository_root() -> Result<PathBuf, String> {
 }
 
 fn qualification_run(
-    features: &[cucumber::gherkin::Feature],
+    features: &[FeatureFileIdentity],
     features_path: &Path,
-) -> Result<RunIdentity, String> {
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    repository_root: &Path,
+    execution_class: ExecutionClass,
+) -> Result<(RunIdentity, AutomatedRunSubject), String> {
     let executable = std::env::current_exe()
         .map_err(|error| format!("resolve acceptance executable: {error}"))?;
     let executable_bytes = fs::read(&executable).map_err(|error| {
@@ -132,40 +325,127 @@ fn qualification_run(
         )
     })?;
     let executable_digest = EvidenceDigest::from_bytes(&executable_bytes);
-    let mut subject = Vec::new();
-    append_field(&mut subject, executable_digest.as_str().as_bytes());
-    for feature in features {
-        let path = feature
-            .path
-            .as_deref()
-            .ok_or_else(|| "runner feature has no source path".to_owned())?;
-        let bytes =
-            fs::read(path).map_err(|error| format!("read feature {}: {error}", path.display()))?;
-        append_field(&mut subject, path.to_string_lossy().as_bytes());
-        append_field(&mut subject, &bytes);
+    let feature_digest = feature_corpus_digest(features)?;
+    for fixture in fixtures.values() {
+        for file in &fixture.files {
+            let path = fixture.source_path.join(&file.relative_path);
+            let bytes = fs::read(&path).map_err(|error| {
+                format!("read fixture identity file {}: {error}", path.display())
+            })?;
+            let metadata = fs::metadata(&path).map_err(|error| {
+                format!("inspect fixture identity file {}: {error}", path.display())
+            })?;
+            let observed_digest = EvidenceDigest::from_bytes(&bytes);
+            if observed_digest != file.content_digest
+                || bytes.len() as u64 != file.byte_length
+                || bytes != file.contents
+                || permission_mode(&metadata) != file.permission_mode
+            {
+                return Err(format!(
+                    "fixture identity file {} changed before run identity was constructed",
+                    path.display()
+                ));
+            }
+        }
     }
-    let subject_digest = EvidenceDigest::from_bytes(&subject);
+    let fixture_digest = fixture_inventory_digest(fixtures).map_err(|error| error.to_string())?;
+    let repository_revision =
+        trusted_repository_revision(repository_root, &feature_digest, &fixture_digest)?;
+    let subject = AutomatedRunSubject::new(
+        execution_class,
+        executable_digest,
+        feature_digest,
+        fixture_digest,
+        repository_revision,
+    );
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| format!("read system clock: {error}"))?
         .as_nanos();
-    RunIdentity::new(
+    let run = RunIdentity::new(
         format!("acceptance-{}-{now}", std::process::id()),
-        subject_digest,
+        subject.digest(),
         executable.display().to_string(),
         format!(
-            "{}/{} features={}",
+            "{}/{} class={} features={}",
             std::env::consts::OS,
             std::env::consts::ARCH,
+            execution_class,
             features_path.display()
         ),
     )
-    .map_err(|error| format!("construct acceptance run identity: {error}"))
+    .map_err(|error| format!("construct acceptance run identity: {error}"))?;
+    Ok((run, subject))
 }
 
-fn append_field(buffer: &mut Vec<u8>, value: &[u8]) {
-    buffer.extend_from_slice(&(value.len() as u64).to_be_bytes());
-    buffer.extend_from_slice(value);
+fn trusted_repository_revision(
+    repository_root: &Path,
+    feature_digest: &EvidenceDigest,
+    fixture_digest: &EvidenceDigest,
+) -> Result<String, String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(repository_root)
+        .args(["rev-parse", "--verify", "HEAD^{commit}"])
+        .output()
+        .map_err(|error| format!("derive trusted Git HEAD revision: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "derive trusted Git HEAD revision: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let raw = std::str::from_utf8(&output.stdout)
+        .map_err(|error| format!("trusted Git HEAD revision is not UTF-8: {error}"))?;
+    let commit = raw
+        .strip_suffix('\n')
+        .ok_or_else(|| "trusted Git HEAD revision is not newline-terminated".to_owned())?;
+    if !matches!(commit.len(), 40 | 64)
+        || !commit
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+    {
+        return Err(format!(
+            "trusted Git HEAD revision `{commit}` is not a canonical object ID"
+        ));
+    }
+    Ok(format!(
+        "git-head:{commit};feature-corpus:{feature_digest};fixture-inventory:{fixture_digest}"
+    ))
+}
+
+fn execution_class() -> Result<ExecutionClass, String> {
+    let arguments = std::env::args_os().skip(1).collect::<Vec<_>>();
+    if !arguments.is_empty() {
+        return Err(format!(
+            "runner arguments are not permitted; select a class only with {EXECUTION_CLASS_ENV}; \
+             received {arguments:?}"
+        ));
+    }
+    let value = std::env::var_os(EXECUTION_CLASS_ENV)
+        .ok_or_else(|| format!("{EXECUTION_CLASS_ENV} must select an automated execution class"))?
+        .into_string()
+        .map_err(|_| format!("{EXECUTION_CLASS_ENV} must be valid UTF-8"))?;
+    let execution_class = value.parse::<ExecutionClass>()?;
+    if !execution_class.is_automated() {
+        return Err(format!(
+            "{EXECUTION_CLASS_ENV}=manual requires explicit human evidence and cannot use the \
+             automated Cucumber runner"
+        ));
+    }
+    Ok(execution_class)
+}
+
+#[cfg(unix)]
+fn permission_mode(metadata: &fs::Metadata) -> u32 {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    metadata.permissions().mode() & 0o7777
+}
+
+#[cfg(not(unix))]
+fn permission_mode(metadata: &fs::Metadata) -> u32 {
+    u32::from(metadata.permissions().readonly())
 }
 
 fn output_path() -> String {

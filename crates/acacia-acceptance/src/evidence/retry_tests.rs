@@ -1,0 +1,44 @@
+use std::time::{Duration, Instant};
+
+use acacia_validation::ValidationOutcome;
+use cucumber::event::Retries;
+
+use super::tests::{fixtures, metadata, observe_fixture_step, tags};
+use super::EvidenceAccumulator;
+use crate::ExecutionClass;
+
+#[test]
+fn first_failure_followed_by_a_passing_retry_cannot_qualify() {
+    let scenario_id = "runtime-retry-control-001";
+    let mut accumulator = EvidenceAccumulator::new(
+        vec![metadata(scenario_id)],
+        fixtures(scenario_id),
+        ExecutionClass::Deterministic,
+    )
+    .unwrap();
+
+    assert!(accumulator.reject_retry_metadata(Some(Retries {
+        current: 0,
+        left: 1,
+    })));
+    assert!(accumulator.reject_retry_metadata(Some(Retries {
+        current: 1,
+        left: 0,
+    })));
+
+    let started = Instant::now();
+    accumulator.start_scenario(&tags(scenario_id), started);
+    observe_fixture_step(&mut accumulator, scenario_id);
+    accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(1));
+    accumulator.run_finished = true;
+    assert_eq!(
+        accumulator.completed.get(scenario_id).unwrap().outcome,
+        ValidationOutcome::Passed
+    );
+
+    let error = accumulator
+        .finish()
+        .expect_err("retry metadata must invalidate a later passing observation");
+    assert!(error.to_string().contains("current=0, left=1"));
+    assert!(error.to_string().contains("current=1, left=0"));
+}

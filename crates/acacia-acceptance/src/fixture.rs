@@ -1,16 +1,69 @@
+mod identity;
 #[cfg(test)]
 mod tests;
 
 use std::{
+    collections::BTreeMap,
     env, fmt, fs, io,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
+use acacia_validation::EvidenceDigest;
+use cucumber::gherkin::{Feature, Scenario, Step};
+
+use identity::collect_fixture_identity;
+pub(crate) use identity::fixture_content_digest;
+pub use identity::fixture_inventory_digest;
+
 const PROJECT_MANIFEST: &str = "acacia.toml";
+const LOCAL_FIXTURE_STEP_PREFIX: &str = "the local fixture project ";
+const SHARED_SAMPLE_STEP_PREFIX: &str = "the shared sample project ";
 const TEMP_ATTEMPTS: u64 = 1_024;
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum FixtureSourceKind {
+    Local,
+    Shared,
+}
+
+impl FixtureSourceKind {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Shared => "shared",
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value {
+            "local" => Some(Self::Local),
+            "shared" => Some(Self::Shared),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FixtureIdentity {
+    pub name: String,
+    pub source_kind: FixtureSourceKind,
+    pub source_path: PathBuf,
+    pub content_digest: EvidenceDigest,
+    pub files: Vec<FixtureFileIdentity>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FixtureFileIdentity {
+    pub relative_path: String,
+    pub permission_mode: u32,
+    pub byte_length: u64,
+    pub content_digest: EvidenceDigest,
+    pub contents: Vec<u8>,
+}
 
 #[derive(Debug)]
 pub struct FixtureWorkspace {
@@ -38,6 +91,25 @@ impl FixtureWorkspace {
         })
     }
 
+    pub fn copy_from_identity(identity: &FixtureIdentity) -> Result<Self, FixtureIsolationError> {
+        let workspace = Self::copy_from(&identity.source_path)?;
+        let mut copied_files = Vec::new();
+        collect_fixture_identity(
+            &workspace.working_root,
+            &workspace.working_root,
+            &mut copied_files,
+        )?;
+        if copied_files != identity.files
+            || fixture_content_digest(&copied_files) != identity.content_digest
+        {
+            return Err(FixtureIsolationError::new(format!(
+                "isolated fixture `{}` does not match its resolved source identity",
+                identity.name
+            )));
+        }
+        Ok(workspace)
+    }
+
     #[must_use]
     pub fn source_root(&self) -> &Path {
         &self.source_root
@@ -56,21 +128,143 @@ impl FixtureWorkspace {
 
 pub fn resolve_fixture_source(
     name: &str,
+    source_kind: FixtureSourceKind,
     local_fixtures: &Path,
     shared_samples: &Path,
 ) -> Result<PathBuf, FixtureIsolationError> {
     validate_fixture_name(name)?;
-    let local = local_fixtures.join(name);
-    match fs::symlink_metadata(&local) {
-        Ok(_) => validate_project_source(&local),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            validate_project_source(&shared_samples.join(name))
+    let source = match source_kind {
+        FixtureSourceKind::Local => local_fixtures.join(name),
+        FixtureSourceKind::Shared => shared_samples.join(name),
+    };
+    validate_project_source(&source)
+}
+
+pub fn identify_fixture_source(
+    name: &str,
+    source_kind: FixtureSourceKind,
+    local_fixtures: &Path,
+    shared_samples: &Path,
+) -> Result<FixtureIdentity, FixtureIsolationError> {
+    let source_path = resolve_fixture_source(name, source_kind, local_fixtures, shared_samples)?;
+    let mut files = Vec::new();
+    collect_fixture_identity(&source_path, &source_path, &mut files)?;
+    Ok(FixtureIdentity {
+        name: name.to_owned(),
+        source_kind,
+        source_path,
+        content_digest: fixture_content_digest(&files),
+        files,
+    })
+}
+
+pub fn resolve_scenario_fixtures(
+    features: &[Feature],
+    local_fixtures: &Path,
+    shared_samples: &Path,
+) -> Result<BTreeMap<String, FixtureIdentity>, FixtureIsolationError> {
+    let mut identities_by_source = BTreeMap::new();
+    let mut scenarios = BTreeMap::new();
+    for feature in features {
+        for scenario in &feature.scenarios {
+            bind_scenario_fixture(
+                scenario,
+                feature
+                    .background
+                    .as_ref()
+                    .map(|background| background.steps.as_slice()),
+                None,
+                local_fixtures,
+                shared_samples,
+                &mut identities_by_source,
+                &mut scenarios,
+            )?;
         }
-        Err(error) => Err(FixtureIsolationError::new(format!(
-            "inspect local fixture source {}: {error}",
-            local.display()
-        ))),
+        for rule in &feature.rules {
+            for scenario in &rule.scenarios {
+                bind_scenario_fixture(
+                    scenario,
+                    feature
+                        .background
+                        .as_ref()
+                        .map(|background| background.steps.as_slice()),
+                    rule.background
+                        .as_ref()
+                        .map(|background| background.steps.as_slice()),
+                    local_fixtures,
+                    shared_samples,
+                    &mut identities_by_source,
+                    &mut scenarios,
+                )?;
+            }
+        }
     }
+    Ok(scenarios)
+}
+
+fn bind_scenario_fixture(
+    scenario: &Scenario,
+    feature_background: Option<&[Step]>,
+    rule_background: Option<&[Step]>,
+    local_fixtures: &Path,
+    shared_samples: &Path,
+    identities_by_source: &mut BTreeMap<(FixtureSourceKind, String), FixtureIdentity>,
+    scenarios: &mut BTreeMap<String, FixtureIdentity>,
+) -> Result<(), FixtureIsolationError> {
+    let scenario_id = scenario
+        .tags
+        .iter()
+        .filter_map(|tag| tag.strip_prefix("scenario:"))
+        .collect::<Vec<_>>();
+    let [scenario_id] = scenario_id.as_slice() else {
+        return Err(FixtureIsolationError::new(format!(
+            "scenario `{}` must have exactly one validated scenario ID before resolving fixtures",
+            scenario.name
+        )));
+    };
+    let fixture_selections = feature_background
+        .into_iter()
+        .flatten()
+        .chain(rule_background.into_iter().flatten())
+        .chain(scenario.steps.iter())
+        .filter_map(|step| fixture_step_selection(&step.value))
+        .collect::<Vec<_>>();
+    let [(source_kind, fixture_name)] = fixture_selections.as_slice() else {
+        return Err(FixtureIsolationError::new(format!(
+            "scenario `{scenario_id}` must resolve exactly one explicit local-fixture or \
+             shared-sample step; found {}",
+            fixture_selections.len()
+        )));
+    };
+    let cache_key = (*source_kind, (*fixture_name).to_owned());
+    let identity = if let Some(identity) = identities_by_source.get(&cache_key) {
+        identity.clone()
+    } else {
+        let identity =
+            identify_fixture_source(fixture_name, *source_kind, local_fixtures, shared_samples)?;
+        identities_by_source.insert(cache_key, identity.clone());
+        identity
+    };
+    if scenarios
+        .insert((*scenario_id).to_owned(), identity)
+        .is_some()
+    {
+        return Err(FixtureIsolationError::new(format!(
+            "duplicate fixture binding for scenario `{scenario_id}`"
+        )));
+    }
+    Ok(())
+}
+
+pub(crate) fn fixture_step_selection(value: &str) -> Option<(FixtureSourceKind, &str)> {
+    value
+        .strip_prefix(LOCAL_FIXTURE_STEP_PREFIX)
+        .map(|name| (FixtureSourceKind::Local, name))
+        .or_else(|| {
+            value
+                .strip_prefix(SHARED_SAMPLE_STEP_PREFIX)
+                .map(|name| (FixtureSourceKind::Shared, name))
+        })
 }
 
 fn validate_fixture_name(name: &str) -> Result<(), FixtureIsolationError> {
