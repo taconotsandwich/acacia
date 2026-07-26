@@ -487,19 +487,25 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_child_count_batch();
         fn acacia_entity_get_children_batch();
         fn acacia_entity_get_component();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_position_2d();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_position_2d_batch();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_get_global_position_3d();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_get_global_position_3d_batch();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_rotation_2d();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_rotation_2d_batch();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_get_global_rotation_3d();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_get_global_rotation_3d_batch();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_transform_2d();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_transform_2d_batch();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_get_global_transform_3d();
@@ -513,15 +519,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_name();
         fn acacia_entity_get_parent();
         fn acacia_entity_get_parent_batch();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_position_2d();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_position_2d_batch();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_get_position_3d();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_get_position_3d_batch();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_rotation_2d();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_rotation_2d_batch();
         fn acacia_entity_get_tag();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_transform_2d();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_get_transform_3d();
@@ -540,16 +551,22 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_set_name();
         fn acacia_entity_set_parent();
         fn acacia_entity_set_parent_batch();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_position_2d();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_position_2d_batch();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_set_position_3d();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_set_position_3d_batch();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_rotation_2d();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_rotation_2d_batch();
         fn acacia_entity_set_tag();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_transform_2d();
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_transform_2d_batch();
         #[cfg(feature = "internal-core3d")]
         fn acacia_entity_set_transform_3d();
@@ -1369,17 +1386,17 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_sphere_collider_set();
         #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_create_tile();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "internal-terrain-authoring")]
         fn acacia_terrain_editor_add_height();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "internal-terrain-authoring")]
         fn acacia_terrain_editor_flatten();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "internal-terrain-authoring")]
         fn acacia_terrain_editor_paint();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "internal-terrain-authoring")]
         fn acacia_terrain_editor_set_height();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "internal-terrain-authoring")]
         fn acacia_terrain_editor_set_hole();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "internal-terrain-authoring")]
         fn acacia_terrain_editor_smooth();
         #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_get_grid_size();
@@ -2130,19 +2147,25 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_child_count_batch as *const () as usize);
     black_box(acacia_entity_get_children_batch as *const () as usize);
     black_box(acacia_entity_get_component as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_position_2d as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_position_2d_batch as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_get_global_position_3d as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_get_global_position_3d_batch as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_rotation_2d as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_rotation_2d_batch as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_get_global_rotation_3d as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_get_global_rotation_3d_batch as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_transform_2d as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_transform_2d_batch as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_get_global_transform_3d as *const () as usize);
@@ -2156,15 +2179,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_name as *const () as usize);
     black_box(acacia_entity_get_parent as *const () as usize);
     black_box(acacia_entity_get_parent_batch as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_position_2d as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_position_2d_batch as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_get_position_3d as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_get_position_3d_batch as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_rotation_2d as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_rotation_2d_batch as *const () as usize);
     black_box(acacia_entity_get_tag as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_transform_2d as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_get_transform_3d as *const () as usize);
@@ -2183,16 +2211,22 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_set_name as *const () as usize);
     black_box(acacia_entity_set_parent as *const () as usize);
     black_box(acacia_entity_set_parent_batch as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_position_2d as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_position_2d_batch as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_set_position_3d as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_set_position_3d_batch as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_rotation_2d as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_rotation_2d_batch as *const () as usize);
     black_box(acacia_entity_set_tag as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_transform_2d as *const () as usize);
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_transform_2d_batch as *const () as usize);
     #[cfg(feature = "internal-core3d")]
     black_box(acacia_entity_set_transform_3d as *const () as usize);
@@ -3012,17 +3046,17 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_sphere_collider_set as *const () as usize);
     #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_create_tile as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "internal-terrain-authoring")]
     black_box(acacia_terrain_editor_add_height as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "internal-terrain-authoring")]
     black_box(acacia_terrain_editor_flatten as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "internal-terrain-authoring")]
     black_box(acacia_terrain_editor_paint as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "internal-terrain-authoring")]
     black_box(acacia_terrain_editor_set_height as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "internal-terrain-authoring")]
     black_box(acacia_terrain_editor_set_hole as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "internal-terrain-authoring")]
     black_box(acacia_terrain_editor_smooth as *const () as usize);
     #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_get_grid_size as *const () as usize);

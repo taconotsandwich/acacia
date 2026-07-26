@@ -298,6 +298,12 @@ fn write_retention_cfg(out: &mut String, indent: &str, cfg: &FfiRetentionCfg) {
 }
 
 fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg {
+    if is_transform_2d_export(&function.name) {
+        return FfiRetentionCfg::Feature("internal-core2d".to_string());
+    }
+    if function.name.starts_with("acacia_terrain_editor_") {
+        return FfiRetentionCfg::Feature("internal-terrain-authoring".to_string());
+    }
     if function.name.starts_with("acacia_audio_source2d")
         || function.name.starts_with("acacia_audio_listener2d")
         || function.name == "acacia_audio_play_at_2d"
@@ -349,6 +355,29 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
         .and_then(retainable_package)
         .map(|package| FfiRetentionCfg::Feature(package.to_string()))
         .unwrap_or(FfiRetentionCfg::None)
+}
+
+fn is_transform_2d_export(name: &str) -> bool {
+    matches!(
+        name,
+        "acacia_entity_get_global_position_2d"
+            | "acacia_entity_get_global_position_2d_batch"
+            | "acacia_entity_get_global_rotation_2d"
+            | "acacia_entity_get_global_rotation_2d_batch"
+            | "acacia_entity_get_global_transform_2d"
+            | "acacia_entity_get_global_transform_2d_batch"
+            | "acacia_entity_get_position_2d"
+            | "acacia_entity_get_position_2d_batch"
+            | "acacia_entity_get_rotation_2d"
+            | "acacia_entity_get_rotation_2d_batch"
+            | "acacia_entity_get_transform_2d"
+            | "acacia_entity_set_position_2d"
+            | "acacia_entity_set_position_2d_batch"
+            | "acacia_entity_set_rotation_2d"
+            | "acacia_entity_set_rotation_2d_batch"
+            | "acacia_entity_set_transform_2d"
+            | "acacia_entity_set_transform_2d_batch"
+    )
 }
 
 fn retainable_package(package: &str) -> Option<&str> {

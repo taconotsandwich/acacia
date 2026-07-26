@@ -264,6 +264,10 @@ acacia-terrain = [
     "acacia-terrain-runtime/runtime-render",
     "acacia-script-cs?/acacia-terrain",
 ]
+internal-terrain-authoring = [
+    "acacia-terrain",
+    "acacia-script-cs?/terrain-authoring",
+]
 internal-particles = ["dep:acacia-vfx", "acacia-render", "acacia-script-cs?/internal-particles"]
 acacia-particles2d = [
     "acacia-render2d",

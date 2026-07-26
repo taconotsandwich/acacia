@@ -306,6 +306,99 @@ fn spatial_audio_exports_require_the_matching_dimension() {
 }
 
 #[test]
+fn transform_2d_exports_require_the_core_2d_feature() {
+    let names = [
+        "acacia_entity_get_global_position_2d",
+        "acacia_entity_get_global_position_2d_batch",
+        "acacia_entity_get_global_rotation_2d",
+        "acacia_entity_get_global_rotation_2d_batch",
+        "acacia_entity_get_global_transform_2d",
+        "acacia_entity_get_global_transform_2d_batch",
+        "acacia_entity_get_position_2d",
+        "acacia_entity_get_position_2d_batch",
+        "acacia_entity_get_rotation_2d",
+        "acacia_entity_get_rotation_2d_batch",
+        "acacia_entity_get_transform_2d",
+        "acacia_entity_set_position_2d",
+        "acacia_entity_set_position_2d_batch",
+        "acacia_entity_set_rotation_2d",
+        "acacia_entity_set_rotation_2d_batch",
+        "acacia_entity_set_transform_2d",
+        "acacia_entity_set_transform_2d_batch",
+    ];
+    let functions = names
+        .iter()
+        .map(|name| format!("[[functions]]\nname = \"{name}\"\nreturns = \"StatusCode\"\n"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let model = ApiModel::load_str(&format!(
+        "[[types]]\nname = \"StatusCode\"\nkind = \"primitive\"\n\n{functions}"
+    ))
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    for name in names {
+        assert!(is_transform_2d_export(name), "{name}");
+        assert!(output.contains(&format!(
+            "#[cfg(feature = \"internal-core2d\")]\n        fn {name}();"
+        )));
+        assert!(output.contains(&format!(
+            "#[cfg(feature = \"internal-core2d\")]\n    black_box({name} as *const () as usize);"
+        )));
+    }
+}
+
+#[test]
+fn transform_2d_gate_does_not_capture_other_2d_entity_exports() {
+    for name in [
+        "acacia_entity_get_layers_2d",
+        "acacia_entity_set_layers_2d",
+        "acacia_entity_get_position_2d_debug",
+        "acacia_entity_get_position_3d",
+    ] {
+        assert!(!is_transform_2d_export(name), "{name}");
+    }
+}
+
+#[test]
+fn terrain_editor_exports_require_the_authoring_feature() {
+    let editor_names = [
+        "acacia_terrain_editor_add_height",
+        "acacia_terrain_editor_flatten",
+        "acacia_terrain_editor_paint",
+        "acacia_terrain_editor_set_height",
+        "acacia_terrain_editor_set_hole",
+        "acacia_terrain_editor_smooth",
+    ];
+    let functions = editor_names
+        .iter()
+        .chain(["acacia_terrain_try_sample_height"].iter())
+        .map(|name| format!("[[functions]]\nname = \"{name}\"\nreturns = \"StatusCode\"\n"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let model = ApiModel::load_str(&format!(
+        "[[types]]\nname = \"StatusCode\"\nkind = \"primitive\"\n\n{functions}"
+    ))
+    .unwrap();
+    let output = emit_rust_ffi_retain(&model);
+
+    for name in editor_names {
+        assert!(output.contains(&format!(
+            "#[cfg(feature = \"internal-terrain-authoring\")]\n        fn {name}();"
+        )));
+        assert!(output.contains(&format!(
+            "#[cfg(feature = \"internal-terrain-authoring\")]\n    black_box({name} as *const () as usize);"
+        )));
+    }
+    assert!(output.contains(
+        "#[cfg(feature = \"acacia-terrain\")]\n        fn acacia_terrain_try_sample_height();"
+    ));
+    assert!(!output.contains(
+        "#[cfg(feature = \"internal-terrain-authoring\")]\n        fn acacia_terrain_try_sample_height();"
+    ));
+}
+
+#[test]
 fn three_dimensional_render_exports_infer_render3d_package() {
     for name in [
         "acacia_material_get_color",
