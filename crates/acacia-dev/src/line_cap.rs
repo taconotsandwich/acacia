@@ -20,10 +20,6 @@ const GENERATED_EXEMPTIONS: [&str; 5] = [
 // path.
 const LEGACY_OVER_CAP: &[(&str, usize)] = &[
     (
-        "crates/acacia-build/src/build/tests/content_group_tests.rs",
-        641,
-    ),
-    (
         "crates/acacia-editor/src/state/node_instance_overrides.rs",
         697,
     ),
