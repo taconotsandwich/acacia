@@ -49,6 +49,22 @@ mod logging;
     )
 ))]
 mod managed_scripts;
+#[cfg(any(
+    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
+    all(
+        feature = "scripting",
+        any(
+            not(target_arch = "wasm32"),
+            all(
+                target_arch = "wasm32",
+                feature = "acacia-render",
+                feature = "internal-window",
+                not(feature = "server")
+            )
+        )
+    )
+))]
+mod pending_script_diagnostics;
 #[cfg(all(
     feature = "scripting",
     any(
@@ -233,6 +249,22 @@ pub use managed_scripts::{
     abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
     teardown_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
 };
+#[cfg(any(
+    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
+    all(
+        feature = "scripting",
+        any(
+            not(target_arch = "wasm32"),
+            all(
+                target_arch = "wasm32",
+                feature = "acacia-render",
+                feature = "internal-window",
+                not(feature = "server")
+            )
+        )
+    )
+))]
+pub use pending_script_diagnostics::install_pending_script_attach_pass;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
 pub use rust_scripts::NativeScriptHost;
 #[cfg(all(
@@ -242,48 +274,6 @@ pub use rust_scripts::NativeScriptHost;
     not(feature = "server")
 ))]
 pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge_free};
-
-#[cfg(any(
-    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
-    all(
-        feature = "scripting",
-        any(
-            not(target_arch = "wasm32"),
-            all(
-                target_arch = "wasm32",
-                feature = "acacia-render",
-                feature = "internal-window",
-                not(feature = "server")
-            )
-        )
-    )
-))]
-struct PendingScriptAttachPass;
-
-#[cfg(any(
-    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
-    all(
-        feature = "scripting",
-        any(
-            not(target_arch = "wasm32"),
-            all(
-                target_arch = "wasm32",
-                feature = "acacia-render",
-                feature = "internal-window",
-                not(feature = "server")
-            )
-        )
-    )
-))]
-pub fn install_pending_script_attach_pass(app: &mut App) {
-    if app.schedule.insert_marker::<PendingScriptAttachPass>() {
-        app.add_exclusive_system(acacia_ecs::Phase::PostRender, |world| {
-            if let Err(error) = route_pending_scripts(world) {
-                panic!("{error}");
-            }
-        });
-    }
-}
 
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),
@@ -331,53 +321,7 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), String> {
         }
     }
 
-    reject_unrouted_script_fields(world)
-}
-
-#[cfg(any(
-    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
-    all(
-        feature = "scripting",
-        any(
-            not(target_arch = "wasm32"),
-            all(
-                target_arch = "wasm32",
-                feature = "acacia-render",
-                feature = "internal-window",
-                not(feature = "server")
-            )
-        )
-    )
-))]
-fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result<(), String> {
-    let component_id =
-        acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
-    let owners = world.get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>();
-    let mut failures = Vec::new();
-    for (entity, ptr) in world.iter_component_by_id(component_id) {
-        // SAFETY: this column id is the concrete `PendingScriptFields` type id.
-        let pending = unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
-        let node = world
-            .get_entity_id(entity)
-            .map_or_else(|| format!("{entity:?}"), |id| id.to_string());
-        for script_name in pending.scripts.keys() {
-            let reason = if owners.is_some_and(|owners| owners.contains_script(script_name)) {
-                "its selected script host did not consume it"
-            } else {
-                "no selected script host owns it"
-            };
-            failures.push(format!("{script_name} on node {node}: {reason}"));
-        }
-    }
-    failures.sort();
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "authored script fields remain after every selected script router: {}",
-            failures.join("; ")
-        ))
-    }
+    pending_script_diagnostics::reject_unrouted_script_fields(world)
 }
 
 pub fn build_app() -> App {
