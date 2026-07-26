@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 use acacia_bindgen::{ApiModel, FunctionDesc};
 
+#[path = "managed_abi_contract/export_inventory.rs"]
+mod export_inventory;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum AbiType {
     Void,
@@ -28,14 +31,16 @@ struct AbiSignature {
 
 #[derive(Clone, Debug)]
 struct ManagedImport {
+    library: String,
     symbol: String,
     signature: AbiSignature,
     cdecl: bool,
     source: PathBuf,
+    line: usize,
 }
 
 #[test]
-fn checked_in_managed_abi_matches_descriptor_manifest() {
+fn checked_in_managed_abi_matches_descriptors_and_retained_exports() {
     let contract = ContractFixture::load();
     let errors = validate_contract(
         &contract.model,
@@ -44,6 +49,13 @@ fn checked_in_managed_abi_matches_descriptor_manifest() {
         &contract.retention_references,
         &contract.managed_imports,
     );
+    let mut errors = errors;
+    errors.extend(export_inventory::validate_managed_export_inventory(
+        &workspace_root(),
+        &contract.retention_declarations,
+        &contract.retention_references,
+        &contract.managed_imports,
+    ));
 
     assert!(
         errors.is_empty(),
@@ -107,8 +119,8 @@ impl ContractFixture {
             fs::read_to_string(root.join("bindings/output/acacia.h")).expect("read C ABI header");
         let retention = fs::read_to_string(root.join("bindings/output/ffi_retain.rs"))
             .expect("read Rust retention output");
-        let managed_imports = collect_managed_imports(&root.join("dotnet/Acacia/Engine"))
-            .unwrap_or_else(|error| {
+        let managed_imports =
+            collect_managed_imports(&root.join("dotnet/Acacia")).unwrap_or_else(|error| {
                 panic!("read managed native imports: {error}");
             });
 
@@ -439,7 +451,7 @@ fn collect_csharp_paths(root: &Path, paths: &mut Vec<PathBuf>) -> std::io::Resul
         if path.is_dir() {
             if path
                 .file_name()
-                .is_some_and(|name| matches!(name.to_str(), Some("Tests" | "bin" | "obj")))
+                .is_some_and(|name| matches!(name.to_str(), Some("bin" | "obj")))
             {
                 continue;
             }
@@ -456,25 +468,29 @@ fn parse_managed_imports(
     source: &str,
     imports: &mut Vec<ManagedImport>,
 ) -> Result<(), String> {
-    let mut pending_entrypoint: Option<Option<String>> = None;
+    let expected_imports = source.matches("[LibraryImport").count();
+    let initial_imports = imports.len();
+    let mut pending_import: Option<(String, Option<String>, usize)> = None;
     let mut pending_cdecl = false;
     let mut declaration = String::new();
 
-    for line in source.lines() {
+    for (line_index, line) in source.lines().enumerate() {
         let trimmed = line.trim();
         if trimmed.starts_with("[LibraryImport(") {
-            if pending_entrypoint.is_some() {
+            if pending_import.is_some() {
                 return Err(format!(
                     "{} contains adjacent LibraryImport attributes without a declaration",
                     path.display()
                 ));
             }
-            pending_entrypoint = Some(attribute_entrypoint(trimmed));
+            let (library, entrypoint) = parse_library_import_attribute(trimmed)
+                .map_err(|error| format!("{}:{}: {error}", path.display(), line_index + 1))?;
+            pending_import = Some((library, entrypoint, line_index + 1));
             pending_cdecl = false;
             declaration.clear();
             continue;
         }
-        if pending_entrypoint.is_none() {
+        if pending_import.is_none() {
             continue;
         }
         if trimmed.contains("CallConvCdecl") {
@@ -493,35 +509,70 @@ fn parse_managed_imports(
             continue;
         }
 
-        let entrypoint = pending_entrypoint
-            .take()
-            .expect("pending import checked above");
+        let (library, entrypoint, line) =
+            pending_import.take().expect("pending import checked above");
         let (method, signature) = parse_managed_declaration(&declaration)
             .map_err(|error| format!("{}: {error}", path.display()))?;
         imports.push(ManagedImport {
+            library,
             symbol: entrypoint.unwrap_or(method),
             signature,
             cdecl: pending_cdecl,
             source: path.to_path_buf(),
+            line,
         });
         declaration.clear();
     }
 
-    if pending_entrypoint.is_some() {
+    if pending_import.is_some() {
         return Err(format!(
             "{} ends with an incomplete LibraryImport declaration",
+            path.display()
+        ));
+    }
+    let parsed_imports = imports.len() - initial_imports;
+    if parsed_imports != expected_imports {
+        return Err(format!(
+            "{} contains {expected_imports} LibraryImport markers but parsed {parsed_imports}",
             path.display()
         ));
     }
     Ok(())
 }
 
-fn attribute_entrypoint(attribute: &str) -> Option<String> {
-    let marker = "EntryPoint = \"";
-    let start = attribute.find(marker)? + marker.len();
-    let tail = &attribute[start..];
-    let end = tail.find('"')?;
-    Some(tail[..end].to_owned())
+fn parse_library_import_attribute(attribute: &str) -> Result<(String, Option<String>), String> {
+    let arguments = attribute
+        .strip_prefix("[LibraryImport(")
+        .and_then(|tail| tail.strip_suffix(")]"))
+        .ok_or_else(|| format!("malformed LibraryImport attribute: `{attribute}`"))?;
+    let mut parts = arguments.split(',');
+    let library = parts
+        .next()
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .ok_or_else(|| format!("LibraryImport has no library: `{attribute}`"))?
+        .to_owned();
+    let mut entrypoint = None;
+    for option in parts {
+        let option = option.trim();
+        let Some((name, value)) = option.split_once('=') else {
+            return Err(format!("malformed LibraryImport option: `{option}`"));
+        };
+        if name.trim() != "EntryPoint" {
+            continue;
+        }
+        if entrypoint.is_some() {
+            return Err("LibraryImport declares EntryPoint more than once".to_owned());
+        }
+        let value = value.trim();
+        let symbol = value
+            .strip_prefix('"')
+            .and_then(|tail| tail.strip_suffix('"'))
+            .filter(|symbol| !symbol.is_empty())
+            .ok_or_else(|| format!("malformed LibraryImport EntryPoint: `{value}`"))?;
+        entrypoint = Some(symbol.to_owned());
+    }
+    Ok((library, entrypoint))
 }
 
 fn parse_managed_declaration(declaration: &str) -> Result<(String, AbiSignature), String> {
