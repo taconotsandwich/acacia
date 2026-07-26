@@ -13,6 +13,11 @@ pub fn bundle_android(
     let jni_dir = main_dir.join("jniLibs/arm64-v8a");
     let assets_dir = main_dir.join("assets");
 
+    let native_lib =
+        find_named_or_ext(linked_dir, "libacacia_runtime.so", "so").ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::NotFound, "missing Android runtime .so")
+        })?;
+
     // Re-stage the inputs we own from scratch so a rebuild never ships a stale
     // managed library or asset left behind by an earlier bundle (e.g. a `.so`
     // that has since moved from `assets/` to `jniLibs/`). Gradle's own build
@@ -22,10 +27,6 @@ pub fn bundle_android(
     std::fs::create_dir_all(&jni_dir)?;
     std::fs::create_dir_all(&assets_dir)?;
 
-    let native_lib =
-        find_named_or_ext(linked_dir, "libacacia_runtime.so", "so").ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::NotFound, "missing Android runtime .so")
-        })?;
     std::fs::copy(native_lib, jni_dir.join("libacacia_runtime.so"))?;
     copy_optional_dir(&linked_dir.join("data"), &assets_dir.join("data"))?;
     stage_android_scripts(
