@@ -101,6 +101,21 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(240)),
         Step::command(
+            "runtime pending-script diagnostic contract",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-runtime",
+                "--no-default-features",
+                "--features",
+                "scripting-rs",
+                "--lib",
+                "pending_script_diagnostics::tests::",
+            ],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
             "editor shell unit tests",
             "cargo",
             vec![

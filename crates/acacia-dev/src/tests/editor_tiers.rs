@@ -93,7 +93,19 @@ fn fast_tier_executes_feature_gated_editor_contracts() {
     assert!(editor.args.contains(&"--features"));
     assert!(editor.args.contains(&"import-worker-fixtures"));
     assert_eq!(editor.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+}
 
+#[test]
+fn fast_tier_executes_nonfatal_runtime_diagnostic_contract() {
+    let runtime = fast_steps()
+        .into_iter()
+        .find(|step| step.name == "runtime pending-script diagnostic contract")
+        .expect("fast tier must exercise nonfatal pending-script routing");
+    assert!(runtime.args.contains(&"--no-default-features"));
+    assert!(runtime.args.contains(&"scripting-rs"));
+    assert!(runtime
+        .args
+        .contains(&"pending_script_diagnostics::tests::"));
 }
 
 #[test]
