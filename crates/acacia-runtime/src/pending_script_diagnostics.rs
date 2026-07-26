@@ -41,6 +41,7 @@ fn report_changed_diagnostic(world: &mut acacia_ecs::World, diagnostic: Option<S
         last_reported: Some(diagnostic.clone()),
     });
     tracing::error!(
+        diagnostic_code = "ACACIA_RUNTIME_UNROUTED_SCRIPT",
         diagnostic = %diagnostic,
         "pending authored scripts could not be routed"
     );
@@ -79,13 +80,14 @@ pub(super) fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result
 
 #[cfg(all(test, not(feature = "scripting"), feature = "scripting-rs"))]
 mod tests {
-    use std::sync::{
-        atomic::{AtomicUsize, Ordering},
-        Arc,
-    };
+    use std::fmt::Debug;
+    use std::sync::{Arc, Mutex};
 
     use acacia_ecs::World;
-    use tracing::{Event, Level, Subscriber};
+    use tracing::{
+        field::{Field, Visit},
+        Event, Level, Subscriber,
+    };
     use tracing_subscriber::{
         layer::{Context, SubscriberExt},
         Layer,
@@ -93,28 +95,100 @@ mod tests {
 
     use super::*;
 
-    #[derive(Clone, Default)]
-    struct ErrorCounter {
-        errors: Arc<AtomicUsize>,
+    const DIAGNOSTIC_CODE: &str = "ACACIA_RUNTIME_UNROUTED_SCRIPT";
+    const DIAGNOSTIC_MESSAGE: &str = "pending authored scripts could not be routed";
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct CapturedError {
+        target: String,
+        message: Option<String>,
+        diagnostic_code: Option<String>,
+        diagnostic: Option<String>,
     }
 
-    impl<S> Layer<S> for ErrorCounter
+    #[derive(Clone, Default)]
+    struct ErrorCollector {
+        errors: Arc<Mutex<Vec<CapturedError>>>,
+    }
+
+    #[derive(Default)]
+    struct FieldCollector {
+        message: Option<String>,
+        diagnostic_code: Option<String>,
+        diagnostic: Option<String>,
+    }
+
+    impl FieldCollector {
+        fn record(&mut self, field: &Field, value: String) {
+            match field.name() {
+                "message" => self.message = Some(value),
+                "diagnostic_code" => self.diagnostic_code = Some(value),
+                "diagnostic" => self.diagnostic = Some(value),
+                _ => {}
+            }
+        }
+    }
+
+    impl Visit for FieldCollector {
+        fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+            let value = format!("{value:?}");
+            self.record(field, value.trim_matches('"').to_owned());
+        }
+
+        fn record_str(&mut self, field: &Field, value: &str) {
+            self.record(field, value.to_owned());
+        }
+    }
+
+    impl<S> Layer<S> for ErrorCollector
     where
         S: Subscriber,
     {
         fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
             if *event.metadata().level() == Level::ERROR {
-                self.errors.fetch_add(1, Ordering::SeqCst);
+                let mut fields = FieldCollector::default();
+                event.record(&mut fields);
+                self.errors
+                    .lock()
+                    .expect("diagnostic collection lock must remain usable")
+                    .push(CapturedError {
+                        target: event.metadata().target().to_owned(),
+                        message: fields.message,
+                        diagnostic_code: fields.diagnostic_code,
+                        diagnostic: fields.diagnostic,
+                    });
             }
         }
     }
 
-    fn with_error_counter(action: impl FnOnce()) -> usize {
-        let counter = ErrorCounter::default();
-        let errors = Arc::clone(&counter.errors);
-        let subscriber = tracing_subscriber::registry().with(counter);
+    fn capture_errors(action: impl FnOnce()) -> Vec<CapturedError> {
+        let collector = ErrorCollector::default();
+        let errors = Arc::clone(&collector.errors);
+        let subscriber = tracing_subscriber::registry().with(collector);
         tracing::subscriber::with_default(subscriber, action);
-        errors.load(Ordering::SeqCst)
+        Arc::try_unwrap(errors)
+            .expect("diagnostic subscriber must release its error collection")
+            .into_inner()
+            .expect("diagnostic collection lock must remain usable")
+    }
+
+    fn assert_pending_diagnostic(error: &CapturedError, expected_detail: &str) {
+        assert_eq!(
+            error,
+            &CapturedError {
+                target: module_path!().trim_end_matches("::tests").to_owned(),
+                message: Some(DIAGNOSTIC_MESSAGE.to_owned()),
+                diagnostic_code: Some(DIAGNOSTIC_CODE.to_owned()),
+                diagnostic: Some(expected_detail.to_owned()),
+            }
+        );
+    }
+
+    fn unrouted_detail(script_name: &str, entity: acacia_core::Entity) -> String {
+        format!(
+            "authored script fields remain after every selected script router: \
+             {script_name} on node {entity:?}: no selected script host owns it"
+        )
     }
 
     fn app_with_unrouted_script(script_name: &str) -> (App, acacia_core::Entity) {
@@ -136,18 +210,34 @@ mod tests {
 
     #[test]
     fn stable_unroutable_pending_script_reports_exactly_one_error_over_three_frames() {
-        let (mut app, _) = app_with_unrouted_script("Game.Missing");
+        let (mut app, entity) = app_with_unrouted_script("Game.Missing");
 
-        let errors = with_error_counter(|| run_three_frames(&mut app));
+        let errors = capture_errors(|| run_three_frames(&mut app));
 
-        assert_eq!(errors, 1);
+        assert_eq!(errors.len(), 1);
+        assert_pending_diagnostic(&errors[0], &unrouted_detail("Game.Missing", entity));
+    }
+
+    #[test]
+    fn unrelated_error_does_not_match_the_pending_script_diagnostic_contract() {
+        let errors = capture_errors(|| {
+            tracing::error!(
+                diagnostic_code = "ACACIA_RUNTIME_UNRELATED",
+                diagnostic = "different failure",
+                "unrelated error"
+            );
+        });
+
+        assert_eq!(errors.len(), 1);
+        assert_ne!(errors[0].diagnostic_code.as_deref(), Some(DIAGNOSTIC_CODE));
+        assert_ne!(errors[0].message.as_deref(), Some(DIAGNOSTIC_MESSAGE));
     }
 
     #[test]
     fn unroutable_pending_script_fields_survive_for_retry() {
         let (mut app, entity) = app_with_unrouted_script("Game.Retryable");
 
-        with_error_counter(|| run_three_frames(&mut app));
+        capture_errors(|| run_three_frames(&mut app));
 
         let pending = app
             .world
@@ -172,7 +262,7 @@ mod tests {
                 .0 += 1;
         });
 
-        with_error_counter(|| run_three_frames(&mut app));
+        capture_errors(|| run_three_frames(&mut app));
 
         assert_eq!(
             app.world
@@ -187,7 +277,7 @@ mod tests {
     fn changed_or_cleared_diagnostic_reports_again() {
         let (mut app, entity) = app_with_unrouted_script("Game.First");
 
-        let errors = with_error_counter(|| {
+        let errors = capture_errors(|| {
             app.run_once();
             app.update();
 
@@ -209,6 +299,9 @@ mod tests {
             app.update();
         });
 
-        assert_eq!(errors, 3);
+        assert_eq!(errors.len(), 3);
+        assert_pending_diagnostic(&errors[0], &unrouted_detail("Game.First", entity));
+        assert_pending_diagnostic(&errors[1], &unrouted_detail("Game.Second", entity));
+        assert_pending_diagnostic(&errors[2], &unrouted_detail("Game.Second", entity));
     }
 }
