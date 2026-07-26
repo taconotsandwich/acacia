@@ -6,6 +6,7 @@ include!("tests/assets_descriptors.rs");
 include!("tests/assets_b.rs");
 include!("tests/assets_c.rs");
 include!("tests/imports.rs");
+include!("tests/import_diagnostics.rs");
 include!("tests/imports_script_rename.rs");
 include!("tests/authoring_a.rs");
 include!("tests/authoring_b.rs");

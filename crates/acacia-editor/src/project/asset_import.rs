@@ -52,6 +52,7 @@ pub fn import_project_asset_with_options(
 
     let outcome = import_project_file(service, &source_file, options)?;
     state.set_assets(load_asset_registry(service, &project_dir)?);
+    state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(&outcome));
     state.report_info(
         format!(
             "Imported asset {relative_path} with importer {}.",
@@ -81,6 +82,7 @@ pub fn reimport_project_asset(
 
     let outcome = import_project_file(service, &source_file, ProjectImportOptions::new(true))?;
     state.set_assets(load_asset_registry(service, &project_dir)?);
+    state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(&outcome));
     state.report_info(
         format!(
             "Reimported asset {source_path} with importer {}.",
@@ -121,6 +123,7 @@ pub fn apply_background_import_outcome(
         &store,
         AssetLifecycleScan::Fast,
     )?);
+    state.clear_asset_import_diagnostics_for_outcomes(outcomes);
     match outcomes {
         [] => {}
         [outcome] => state.report_info(
@@ -193,10 +196,11 @@ pub(super) fn import_project_asset_sources(
         &cancellation,
         |_| {},
     )?;
-    let generation_sha256 = match completion {
+    let (generation_sha256, outcomes) = match completion {
         ImportBatchCompletion::Published {
-            generation_sha256, ..
-        } => generation_sha256,
+            generation_sha256,
+            outcomes,
+        } => (generation_sha256, outcomes),
         ImportBatchCompletion::Cancelled => {
             unreachable!("a fresh selected import cancellation token cannot be cancelled")
         }
@@ -208,6 +212,12 @@ pub(super) fn import_project_asset_sources(
         &store,
         AssetLifecycleScan::Fast,
     )?);
+    state.clear_asset_import_diagnostics_for_outcomes(&outcomes);
+    let selected_source_paths = selected
+        .iter()
+        .map(|(selected_path, _)| format!("assets/{selected_path}"))
+        .collect::<Vec<_>>();
+    state.clear_asset_import_diagnostics_for_paths(&selected_source_paths);
     refresh_data_asset_type_names(state, &project_dir);
     let imported = selected
         .iter()

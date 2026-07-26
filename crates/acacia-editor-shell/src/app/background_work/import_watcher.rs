@@ -15,9 +15,7 @@ use std::cell::RefCell;
 
 use acacia_editor::project;
 use acacia_editor::session::EditorSession;
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint,
-};
+use acacia_editor::session::{EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint};
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{
     AssetWatcher, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress,
@@ -50,7 +48,10 @@ use progress::{
 mod queue;
 use queue::{apply_direct_import_event, note_importable_target, retain_importable_queued_paths};
 mod terminal;
-use terminal::{apply_background_import_terminal, BackgroundImportResult};
+use terminal::{
+    apply_background_import_failure, apply_background_import_terminal, BackgroundImportResult,
+    BackgroundWorkerFailure,
+};
 mod workers;
 use workers::{
     cancel_and_join_threads, reap_finished_threads, spawn_dependency_index_refresh,
@@ -294,6 +295,33 @@ impl ImportWatcher {
         self.in_flight.take()
     }
 
+    fn finish_failed_import(
+        &mut self,
+        window: &MainWindow,
+        session: &Rc<RefCell<EditorSession>>,
+        floating_windows: &FloatingWindows,
+        thumbnails: &ThumbnailCache,
+        job_id: EditorJobId,
+        failure: BackgroundWorkerFailure,
+    ) -> bool {
+        let Some(flight) = self.finish_flight(job_id) else {
+            return false;
+        };
+        let effect = apply_background_import_failure(&mut session.borrow_mut(), flight, failure);
+        if let Some(batch) = effect.retry_batch {
+            self.held_retries
+                .hold_with_unavailable(batch.paths, batch.unavailable);
+        }
+        sync_hints(
+            window,
+            session,
+            floating_windows,
+            thumbnails,
+            &effect.refresh_hints,
+        );
+        true
+    }
+
     fn drain_worker_messages(
         &mut self,
         window: &MainWindow,
@@ -403,7 +431,12 @@ impl ImportWatcher {
                             }
                             let apply = {
                                 let mut session = session.borrow_mut();
-                                session.apply_background_import(&outcomes, &generation_sha256)
+                                let apply =
+                                    session.apply_background_import(&outcomes, &generation_sha256);
+                                if apply.is_success() {
+                                    session.clear_import_diagnostics_for_sources(&flight.batch);
+                                }
+                                apply
                             };
                             let effect = apply_background_import_terminal(
                                 &mut session.borrow_mut(),
@@ -453,38 +486,31 @@ impl ImportWatcher {
                         ),
                     }
                 }
-                ImportWorkerMessage::Failed { job_id, error } => {
+                ImportWorkerMessage::ImportFailed { job_id, failure } => {
                     jobs_dirty |= flush_pending_progress(session, &mut pending_progress);
-                    let Some(flight) = self.finish_flight(job_id) else {
-                        continue;
-                    };
-                    push_console_entry_synced(
-                        window,
-                        session,
-                        floating_windows,
-                        ConsoleEntry::warn(format!("Auto-import worker failed: {error}"), "assets"),
-                    );
-                    let effect = apply_background_import_terminal(
-                        &mut session.borrow_mut(),
-                        flight,
-                        BackgroundImportResult::WorkerFailed {
-                            kind: EditorCommandErrorKind::Unknown,
-                            message: "Auto-import failed.".to_string(),
-                        },
-                    );
-                    if let Some(batch) = effect.retry_batch {
-                        self.held_retries
-                            .hold_with_unavailable(batch.paths, batch.unavailable);
-                    }
-                    jobs_dirty = true;
-                    sync_hints(
+                    let completed = self.finish_failed_import(
                         window,
                         session,
                         floating_windows,
                         thumbnails,
-                        &effect.refresh_hints,
+                        job_id,
+                        BackgroundWorkerFailure::Import(failure),
                     );
-                    jobs_synced = true;
+                    jobs_dirty |= completed;
+                    jobs_synced |= completed;
+                }
+                ImportWorkerMessage::WorkerFailed { job_id, error } => {
+                    jobs_dirty |= flush_pending_progress(session, &mut pending_progress);
+                    let completed = self.finish_failed_import(
+                        window,
+                        session,
+                        floating_windows,
+                        thumbnails,
+                        job_id,
+                        BackgroundWorkerFailure::Infrastructure(error),
+                    );
+                    jobs_dirty |= completed;
+                    jobs_synced |= completed;
                 }
                 ImportWorkerMessage::DependencyIndexRefreshed { dependency_index } => {
                     self.dependency_index_retry_in_flight = false;

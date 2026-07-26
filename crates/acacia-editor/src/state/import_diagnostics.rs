@@ -1,0 +1,77 @@
+use std::collections::BTreeSet;
+
+use acacia_import::{ImportFailure, ImportOutcome};
+
+use super::{AssetEntry, EditorDiagnostic, EditorState};
+
+impl EditorState {
+    pub(crate) fn set_asset_import_diagnostic(
+        &mut self,
+        asset: &AssetEntry,
+        failure: &ImportFailure,
+    ) {
+        self.asset_import_diagnostics.insert(
+            asset.id.clone(),
+            EditorDiagnostic::asset_import_failure(asset, failure),
+        );
+    }
+
+    pub(crate) fn clear_asset_import_diagnostics<'a>(
+        &mut self,
+        asset_ids: impl IntoIterator<Item = &'a str>,
+    ) -> bool {
+        let before = self.asset_import_diagnostics.len();
+        for asset_id in asset_ids {
+            self.asset_import_diagnostics.remove(asset_id);
+        }
+        self.asset_import_diagnostics.len() != before
+    }
+
+    pub(crate) fn clear_asset_import_diagnostics_for_outcomes(
+        &mut self,
+        outcomes: &[ImportOutcome],
+    ) -> bool {
+        let asset_ids = outcomes
+            .iter()
+            .flat_map(|outcome| {
+                std::iter::once(outcome.asset_id)
+                    .chain(outcome.artifacts.iter().map(|artifact| artifact.asset_id))
+            })
+            .map(|asset_id| asset_id.to_string())
+            .collect::<BTreeSet<_>>();
+        self.clear_asset_import_diagnostics(asset_ids.iter().map(String::as_str))
+    }
+
+    pub(crate) fn clear_asset_import_diagnostics_for_paths(
+        &mut self,
+        source_paths: &[String],
+    ) -> bool {
+        let asset_ids = self
+            .assets
+            .iter()
+            .filter(|asset| source_paths.iter().any(|path| path == &asset.path))
+            .map(|asset| asset.id.clone())
+            .collect::<Vec<_>>();
+        self.clear_asset_import_diagnostics(asset_ids.iter().map(String::as_str))
+    }
+
+    pub(crate) fn prune_asset_import_diagnostics(&mut self) -> bool {
+        let asset_ids = self
+            .assets
+            .iter()
+            .map(|asset| asset.id.as_str())
+            .collect::<BTreeSet<_>>();
+        let before = self.asset_import_diagnostics.len();
+        self.asset_import_diagnostics
+            .retain(|asset_id, _| asset_ids.contains(asset_id.as_str()));
+        self.asset_import_diagnostics.len() != before
+    }
+
+    pub(crate) fn clear_all_asset_import_diagnostics(&mut self) {
+        self.asset_import_diagnostics.clear();
+    }
+
+    pub(crate) fn asset_import_diagnostics(&self) -> impl Iterator<Item = &EditorDiagnostic> {
+        self.asset_import_diagnostics.values()
+    }
+}

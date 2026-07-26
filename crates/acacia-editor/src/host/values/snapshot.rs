@@ -223,9 +223,25 @@ pub(crate) fn console_entry_value(entry: ConsoleEntry) -> EditorHostValue {
 }
 
 fn diagnostic_value(diagnostic: EditorDiagnostic) -> EditorHostValue {
-    let (node_id, node_name) = match &diagnostic.scope {
-        EditorDiagnosticScope::Node { node_id, node_name } => (node_id.clone(), node_name.clone()),
-        EditorDiagnosticScope::Project => (String::new(), String::new()),
+    let (node_id, node_name, asset_id, asset_path) = match &diagnostic.scope {
+        EditorDiagnosticScope::Node { node_id, node_name } => (
+            node_id.clone(),
+            node_name.clone(),
+            String::new(),
+            String::new(),
+        ),
+        EditorDiagnosticScope::Asset {
+            asset_id,
+            asset_path,
+        } => (
+            String::new(),
+            String::new(),
+            asset_id.clone(),
+            asset_path.clone(),
+        ),
+        EditorDiagnosticScope::Project => {
+            (String::new(), String::new(), String::new(), String::new())
+        }
     };
     object([
         ("code", diagnostic.code.label().into()),
@@ -237,5 +253,7 @@ fn diagnostic_value(diagnostic: EditorDiagnostic) -> EditorHostValue {
         ("remedy", diagnostic.remedy.unwrap_or_default().into()),
         ("nodeId", node_id.into()),
         ("nodeName", node_name.into()),
+        ("assetId", asset_id.into()),
+        ("assetPath", asset_path.into()),
     ])
 }

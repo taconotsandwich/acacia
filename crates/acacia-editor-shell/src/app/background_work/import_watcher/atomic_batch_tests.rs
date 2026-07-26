@@ -99,7 +99,12 @@ fn run_batch(
                 assert_eq!(completed_job, job_id);
                 break (completion, dependency_index);
             }
-            ImportWorkerMessage::Failed { error, .. } => panic!("batch failed: {error}"),
+            ImportWorkerMessage::ImportFailed { failure, .. } => {
+                panic!("batch failed: {failure}")
+            }
+            ImportWorkerMessage::WorkerFailed { error, .. } => {
+                panic!("worker failed: {error}")
+            }
             _ => panic!("worker sent an unrelated message"),
         }
     };

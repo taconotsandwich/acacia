@@ -28,6 +28,8 @@ mod asset_history;
 mod editing;
 #[path = "tests/extensions.rs"]
 mod extensions;
+#[path = "tests/import_diagnostics.rs"]
+mod import_diagnostics;
 #[path = "tests/jobs_assets.rs"]
 mod jobs_assets;
 #[path = "tests/jobs_build.rs"]

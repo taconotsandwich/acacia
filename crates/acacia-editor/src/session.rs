@@ -29,6 +29,8 @@ mod extensions;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "session/graphs.rs"]
 mod graphs;
+#[path = "session/import_diagnostics.rs"]
+mod import_diagnostics;
 #[path = "session/jobs.rs"]
 mod jobs;
 #[path = "session/node_assets.rs"]
@@ -330,8 +332,19 @@ impl EditorSession {
     ) -> EditorCommandResult {
         let kind = project_error_kind(&err);
         let message = format!("{prefix}: {err}");
-        self.workspace.state.report_error(&message, source);
-        EditorCommandResult::failed(message, source, kind, vec![EditorRefreshHint::Console])
+        let scoped_import_failure = match &err {
+            EditorProjectError::Import(failure) => self.record_import_failure_diagnostic(failure),
+            _ => false,
+        };
+        if !scoped_import_failure {
+            self.workspace.state.report_error(&message, source);
+        }
+        let refresh_hints = if scoped_import_failure {
+            vec![EditorRefreshHint::Inspector, EditorRefreshHint::Console]
+        } else {
+            vec![EditorRefreshHint::Console]
+        };
+        EditorCommandResult::failed(message, source, kind, refresh_hints)
     }
 }
 

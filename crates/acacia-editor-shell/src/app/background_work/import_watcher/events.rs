@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::AssetEntry;
 use acacia_import::{
-    ArtifactChangeKind, ImportBatchCompletion, ImportBatchProgress, ImportOutcome,
+    ArtifactChangeKind, ImportBatchCompletion, ImportBatchProgress, ImportFailure, ImportOutcome,
     ProjectImportService,
 };
 
@@ -37,7 +37,10 @@ pub(super) fn importable_extensions_if_packages_changed(
 /// drained by the viewport tick.
 pub(super) enum ImportWorkerMessage {
     /// The worker began the batch. Flips the (queued) job to running.
-    Started { job_id: EditorJobId, count: usize },
+    Started {
+        job_id: EditorJobId,
+        count: usize,
+    },
     Progress {
         job_id: EditorJobId,
         progress: ImportBatchProgress,
@@ -51,9 +54,14 @@ pub(super) enum ImportWorkerMessage {
     DependencyIndexRefreshed {
         dependency_index: Result<ImportDependencyIndex, String>,
     },
-    /// The worker itself failed catastrophically (e.g. it panicked). Distinct
-    /// from a per-file failure, which travels in `Completed.failures`.
-    Failed { job_id: EditorJobId, error: String },
+    ImportFailed {
+        job_id: EditorJobId,
+        failure: ImportFailure,
+    },
+    WorkerFailed {
+        job_id: EditorJobId,
+        error: String,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
