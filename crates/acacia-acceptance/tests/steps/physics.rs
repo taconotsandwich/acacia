@@ -4,11 +4,10 @@
 //! snapshot `NodeFile`, whose `transform_3d.position` is written by the physics
 //! writeback pass as an `f32` triple.
 
+use acacia_acceptance::AcceptanceWorld;
 use acacia_editor_play::PlayModeBackend;
 use acacia_node::NodeFile;
 use cucumber::then;
-
-use crate::AcceptanceWorld;
 
 /// The authored start height of the falling body (see the `falling_body`
 /// fixture world). Snapshots must show the body strictly below this once it has

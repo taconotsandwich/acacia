@@ -54,6 +54,7 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-runtime",
  "acacia-node",
+ "acacia-validation",
  "cucumber",
  "futures",
 ]

@@ -1,3 +1,35 @@
-//! Acceptance-test crate. This crate carries no library surface; it exists only
-//! to host the `acceptance` integration test, a cucumber-rs Gherkin runner that
-//! drives the headless play-mode backend. See `tests/acceptance.rs`.
+//! Shared world state and contract validation for Acacia's Gherkin acceptance
+//! suite.
+
+mod contract;
+
+use std::path::{Path, PathBuf};
+
+use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_node::NodeFile;
+use cucumber::World;
+
+pub use acacia_validation::{OracleClass, RequirementId};
+pub use contract::{
+    load_features, validate_feature_metadata, validate_feature_suite, validate_step_definitions,
+    AcceptanceEnvironment, ExecutionClass, FeatureContractError, ScenarioMetadata,
+};
+
+/// State threaded through the steps of one scenario.
+#[derive(Debug, Default, World)]
+pub struct AcceptanceWorld {
+    /// The live headless engine backend that runs play mode.
+    pub backend: RuntimePlayBackend,
+    /// Root of the fixture project whose assets and scripts resolve against it.
+    pub project_root: PathBuf,
+    /// The world document parsed from the fixture, entered into play mode.
+    pub world: Option<NodeFile>,
+    /// The world read back after stepping, which the `Then` steps assert on.
+    pub snapshot: Option<NodeFile>,
+}
+
+/// Return the checked-in feature directory without applying runner overrides.
+#[must_use]
+pub fn default_features_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/features")
+}

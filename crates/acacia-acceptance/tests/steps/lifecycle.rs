@@ -5,11 +5,10 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_acceptance::AcceptanceWorld;
 use acacia_editor_play::PlayModeBackend;
 use acacia_node::{parse_node_file, read_node_file};
 use cucumber::{given, then, when};
-
-use crate::AcceptanceWorld;
 
 /// Startup world document a sample project exposes, relative to its root.
 const STARTUP_WORLD: &str = "assets/worlds/main.acacia";

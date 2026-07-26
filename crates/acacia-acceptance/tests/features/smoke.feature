@@ -1,6 +1,6 @@
 Feature: Play-mode smoke
 
-  @smoke @deterministic
+  @scenario:runtime-play-smoke-001 @requirement:runtime.play-mode.snapshot @oracle:state-transition @environment:headless @smoke @deterministic
   Scenario: The core sample loads into play mode and yields a live world
     Given the fixture project core
     And the world is loaded into play mode

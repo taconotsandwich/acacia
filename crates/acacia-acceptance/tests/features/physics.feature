@@ -1,6 +1,6 @@
 Feature: Deterministic physics
 
-  @physics @deterministic
+  @scenario:runtime-physics-gravity-001 @requirement:runtime.physics.deterministic-gravity @oracle:metamorphic @environment:headless @physics @deterministic
   Scenario: A falling body integrates gravity and re-runs bit-identically
     Given the fixture project falling_body
     And the world is loaded into play mode
