@@ -429,10 +429,15 @@ fn release_tier_covers_build_contracts_before_release_builds() {
 #[test]
 fn quality_tier_gates_architecture_and_supply_chain() {
     let steps = quality_steps();
-    assert_eq!(steps.len(), 4);
+    assert_eq!(steps.len(), 5);
     assert!(steps
         .iter()
         .any(|step| step.args.contains(&"dependency_contract")));
+    assert!(steps.iter().any(|step| {
+        step.args.contains(&"acacia-bindgen")
+            && step.args.contains(&"--test")
+            && step.args.contains(&"managed_abi_contract")
+    }));
     assert!(steps.iter().any(|step| step.args.contains(&"warnings")));
     assert!(steps.iter().any(|step| step.args.contains(&"machete")));
     assert!(steps.iter().any(|step| step.args.contains(&"deny")));

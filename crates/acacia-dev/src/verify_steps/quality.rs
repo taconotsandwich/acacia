@@ -1,6 +1,7 @@
 pub(crate) fn quality_steps() -> Vec<Step> {
     vec![
         quality_dependency_contract_step(),
+        quality_managed_abi_contract_step(),
         quality_warnings_step(),
         quality_machete_step(),
         quality_deny_step(),
@@ -14,6 +15,21 @@ fn quality_dependency_contract_step() -> Step {
         vec!["test", "-p", "acacia-dev", "--test", "dependency_contract"],
     )
     .with_timeout(Duration::from_secs(120))
+}
+
+fn quality_managed_abi_contract_step() -> Step {
+    Step::command(
+        "managed ABI generated-artifact parity",
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-bindgen",
+            "--test",
+            "managed_abi_contract",
+        ],
+    )
+    .with_timeout(Duration::from_secs(300))
 }
 
 fn quality_warnings_step() -> Step {
