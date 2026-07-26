@@ -64,7 +64,7 @@ impl TempRepository {
                  @requirement:runtime.qualification.{id} \
                  @criticality:{} @oracle:{oracle} \
                  @independence:{independence} @environment:{environment} @{}\n  \
-                 Scenario: {scenario_name}\n    Then observed\n",
+                 Scenario: {scenario_name}\n    Given prepared\n    When exercised\n    Then observed\n",
                 criticality_tag(criticality),
                 execution_class.tag()
             ),

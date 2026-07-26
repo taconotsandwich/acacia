@@ -1,5 +1,6 @@
 mod execution;
 mod metadata;
+mod steps;
 
 use std::{
     collections::HashMap,
@@ -11,7 +12,7 @@ use std::{
 use acacia_validation::{OracleClass, RequirementCriticality, RequirementId};
 use cucumber::{
     feature::Ext as _,
-    gherkin::{Feature, GherkinEnv, Scenario, Step, StepType},
+    gherkin::{Feature, GherkinEnv, Scenario, Step},
     step::Collection,
 };
 
@@ -23,6 +24,7 @@ use execution::{
     validate_allow_skipped, validate_execution_environment, validate_execution_oracle,
     validate_retry_tags,
 };
+use steps::validate_scenario_step_phases;
 pub(crate) use metadata::{
     criticality_tag, independence_tag, parse_criticality, parse_independence,
 };
@@ -234,11 +236,7 @@ fn validate_scenario(
         validate_non_scenario_tags(feature, "examples", &examples.tags, violations);
     }
 
-    if scenario.steps.is_empty() {
-        violations.push(format!("{location}: scenario has no executable steps"));
-    } else if !scenario.steps.iter().any(|step| step.ty == StepType::Then) {
-        violations.push(format!("{location}: scenario has no Then assertion"));
-    }
+    validate_scenario_step_phases(scenario, &location, violations);
 
     let scenario_id = metadata_value(
         &scenario.tags,

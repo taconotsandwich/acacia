@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use acacia_validation::{OracleIndependence, RequirementCriticality};
 use cucumber::{
     gherkin::{Feature, GherkinEnv},
-    given, then, World,
+    given, then, when, World,
 };
 
 use super::*;
@@ -15,6 +15,8 @@ const VALID_TAGS: &str = "@scenario:runtime-smoke-001 \
     @independence:independently-derived \
     @environment:headless \
     @deterministic";
+const VALID_STEPS: &str =
+    "    Given a setup step\n    When an action\n    Then observed";
 
 #[derive(Debug, Default, World)]
 struct RegistryWorld;
@@ -24,6 +26,9 @@ fn broad_step(_: &mut RegistryWorld) {}
 
 #[given("a registered step")]
 fn exact_step(_: &mut RegistryWorld) {}
+
+#[when("an action")]
+fn action(_: &mut RegistryWorld) {}
 
 #[then("observed")]
 fn observed(_: &mut RegistryWorld) {}
@@ -39,10 +44,7 @@ fn parse(tags: &str, steps: &str) -> Feature {
 }
 
 fn valid_feature() -> Feature {
-    parse(
-        VALID_TAGS,
-        "    Given a registered step\n    Then an outcome",
-    )
+    parse(VALID_TAGS, VALID_STEPS)
 }
 
 #[test]
@@ -159,7 +161,7 @@ fn execution_class_is_required_and_mutually_exclusive() {
                     "@independence:independent-human-judgment",
                 );
         }
-        let metadata = validate_feature_metadata(&[parse(&tags, "    Then a registered outcome")])
+        let metadata = validate_feature_metadata(&[parse(&tags, VALID_STEPS)])
             .expect("each canonical execution class must be accepted");
         assert_eq!(metadata[0].execution_class, expected);
     }
@@ -253,7 +255,7 @@ fn execution_partitions_are_exact_disjoint_and_fail_closed() {
                         "@independence:independent-human-judgment",
                     );
             }
-            parse(&tags, "    Then an outcome")
+            parse(&tags, VALID_STEPS)
         })
         .collect::<Vec<_>>();
     let metadata =
@@ -389,14 +391,32 @@ fn metadata_must_be_local_to_each_scenario() {
 }
 
 #[test]
-fn scenarios_require_executable_assertions() {
+fn scenarios_require_ordered_given_when_then_phases() {
     let no_steps = parse(VALID_TAGS, "");
-    let no_then = parse(VALID_TAGS, "    Given a registered step");
-    let error = validate_feature_metadata(&[no_steps, no_then])
-        .expect_err("empty and assertion-free scenarios must fail");
+    let no_given = parse(
+        VALID_TAGS,
+        "    When an action\n    Then a registered outcome",
+    );
+    let no_when = parse(
+        VALID_TAGS,
+        "    Given a registered step\n    Then a registered outcome",
+    );
+    let no_then = parse(
+        VALID_TAGS,
+        "    Given a registered step\n    When an action",
+    );
+    let regressed = parse(
+        VALID_TAGS,
+        "    Given a registered step\n    Then a registered outcome\n    When an action",
+    );
+    let error = validate_feature_metadata(&[no_steps, no_given, no_when, no_then, regressed])
+        .expect_err("missing or regressed scenario phases must fail");
     let display = error.to_string();
     assert!(display.contains("no executable steps"));
+    assert!(display.contains("no Given setup"));
+    assert!(display.contains("no When action"));
     assert!(display.contains("no Then assertion"));
+    assert!(display.contains("regresses the Given/When/Then phase order"));
 }
 
 #[test]
@@ -525,7 +545,7 @@ fn automated_environment_policy_is_exact_and_exports_required_capabilities() {
     let gpu = VALID_TAGS
         .replace("@deterministic", "@gpu")
         .replace("@environment:headless", "@environment:gpu");
-    let gpu_metadata = validate_feature_metadata(&[parse(&gpu, "    Then an outcome")]).unwrap();
+    let gpu_metadata = validate_feature_metadata(&[parse(&gpu, VALID_STEPS)]).unwrap();
     assert_eq!(
         required_runner_capabilities(&gpu_metadata, ExecutionClass::Gpu).unwrap(),
         vec![RunnerCapability {
@@ -535,8 +555,7 @@ fn automated_environment_policy_is_exact_and_exports_required_capabilities() {
     );
 
     let managed = VALID_TAGS.replace("@environment:headless", "@environment:managed");
-    let managed_metadata =
-        validate_feature_metadata(&[parse(&managed, "    Then an outcome")]).unwrap();
+    let managed_metadata = validate_feature_metadata(&[parse(&managed, VALID_STEPS)]).unwrap();
     let capabilities =
         required_runner_capabilities(&managed_metadata, ExecutionClass::Deterministic).unwrap();
     assert_eq!(
