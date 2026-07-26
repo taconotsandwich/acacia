@@ -8,3 +8,4 @@ include!("tests/state.rs");
 include!("tests/settings.rs");
 include!("tests/scheduling.rs");
 include!("tests/cache.rs");
+include!("tests/object_collection.rs");

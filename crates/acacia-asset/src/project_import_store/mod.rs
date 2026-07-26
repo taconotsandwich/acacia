@@ -7,6 +7,7 @@ use crate::{
     AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ImportTarget, Sha256Digest,
 };
 
+mod garbage_collection;
 mod layout;
 mod read;
 mod schema;
@@ -128,6 +129,8 @@ impl ProjectImportStore {
     }
 }
 
+#[cfg(test)]
+mod garbage_collection_tests;
 #[cfg(test)]
 mod object_tests;
 #[cfg(test)]

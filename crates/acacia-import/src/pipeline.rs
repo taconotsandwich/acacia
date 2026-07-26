@@ -185,7 +185,8 @@ impl ImportPipeline {
         }
         self.project_root = project_root;
         self.asset_dir = canonical_asset_dir;
-        let write = ProjectImportStore::begin_write(&self.project_root)?;
+        let mut write = ProjectImportStore::begin_write(&self.project_root)?;
+        write.collect_unreferenced_objects()?;
         self.registry = write.registry().clone();
         self.manifest = write
             .manifest(&self.target)

@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_core::AssetId;
 use sha2::{Digest, Sha256};
@@ -29,6 +30,7 @@ pub struct ProjectImportWrite {
     staging_root: PathBuf,
     registry: AssetRegistry,
     manifests: BTreeMap<String, ImportManifest>,
+    object_publication_started: AtomicBool,
     _lock: File,
 }
 
@@ -101,6 +103,7 @@ impl ProjectImportWrite {
             staging_root,
             registry: snapshot.registry,
             manifests: snapshot.manifests,
+            object_publication_started: AtomicBool::new(false),
             _lock: lock,
         })
     }
@@ -167,6 +170,8 @@ impl ProjectImportWrite {
         &self,
         prepared: ProjectImportPreparedSavepoint,
     ) -> Result<(), AssetRegistryError> {
+        self.object_publication_started
+            .store(true, Ordering::Release);
         let ProjectImportPreparedSavepoint { savepoint, objects } = prepared;
         if savepoint.transaction_id != self.transaction_id
             || savepoint.layout.root != self.layout.root
@@ -195,6 +200,16 @@ impl ProjectImportWrite {
         record: &crate::ImportRecord,
     ) -> Result<bool, AssetRegistryError> {
         super::read::record_outputs_are_valid(&self.layout.root, record)
+    }
+
+    pub fn collect_unreferenced_objects(&mut self) -> Result<usize, AssetRegistryError> {
+        if self.object_publication_started.load(Ordering::Acquire) {
+            return Err(AssetRegistryError::Import(
+                "cannot collect project import objects after object publication has started"
+                    .to_owned(),
+            ));
+        }
+        super::garbage_collection::collect_unreferenced_objects(&self.layout)
     }
 
     fn verify_staged_object(&self, object: &PreparedObject) -> Result<(), AssetRegistryError> {
