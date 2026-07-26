@@ -1,28 +1,94 @@
+#[cfg(windows)]
+pub(crate) const IMPORT_FIXTURE_WORKER: &str =
+    "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker.exe";
+#[cfg(not(windows))]
+pub(crate) const IMPORT_FIXTURE_WORKER: &str =
+    "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker";
+
+fn import_fixture_worker_step() -> Step {
+    Step::command(
+        "import fixture worker",
+        "cargo",
+        vec![
+            "build",
+            "-p",
+            "acacia-import",
+            "--bin",
+            "acacia-import-worker",
+            "--features",
+            "import-worker-fixtures",
+            "--target-dir",
+            "target/acacia-dev/import-fixture-worker",
+        ],
+    )
+    .producing_workspace_executable(IMPORT_FIXTURE_WORKER)
+    .with_timeout(Duration::from_secs(600))
+}
+
+fn fixture_backed_editor_test(
+    name: &'static str,
+    args: Vec<&'static str>,
+    timeout: Duration,
+) -> Step {
+    Step::command(name, "cargo", args)
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+        .with_timeout(timeout)
+}
+
+fn editor_workflow_test_step() -> Step {
+    fixture_backed_editor_test(
+        "editor workflow tests",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor",
+            "--features",
+            "import-worker-fixtures",
+            "--test",
+            "workflows",
+        ],
+        Duration::from_secs(180),
+    )
+}
+
+fn editor_ux_snapshot_test_step() -> Step {
+    fixture_backed_editor_test(
+        "editor UX snapshot tests",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor",
+            "--features",
+            "import-worker-fixtures",
+            "--test",
+            "ux_snapshots",
+        ],
+        Duration::from_secs(180),
+    )
+}
+
+fn editor_cli_test_step() -> Step {
+    Step::command(
+        "editor CLI session tests",
+        "cargo",
+        vec!["test", "-p", "acacia-editor-cli", "--lib"],
+    )
+    .with_timeout(Duration::from_secs(180))
+}
+
 pub(crate) fn editor_steps() -> Vec<Step> {
     vec![
-        Step::command(
-            "editor workflow tests",
-            "cargo",
-            vec!["test", "-p", "acacia-editor", "--test", "workflows"],
-        )
-        .with_timeout(Duration::from_secs(180)),
-        Step::command(
-            "editor UX snapshot tests",
-            "cargo",
-            vec!["test", "-p", "acacia-editor", "--test", "ux_snapshots"],
-        )
-        .with_timeout(Duration::from_secs(180)),
-        Step::command(
-            "editor CLI session tests",
-            "cargo",
-            vec!["test", "-p", "acacia-cli", "editor::"],
-        )
-        .with_timeout(Duration::from_secs(180)),
+        import_fixture_worker_step(),
+        editor_workflow_test_step(),
+        editor_ux_snapshot_test_step(),
+        editor_cli_test_step(),
     ]
 }
 
 pub(crate) fn replay_steps() -> Vec<Step> {
     vec![
+        import_fixture_worker_step(),
         Step::command(
             "editor protocol replay unit tests",
             "cargo",
@@ -53,19 +119,20 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             ],
         )
         .with_timeout(Duration::from_secs(180)),
-        Step::command(
+        fixture_backed_editor_test(
             "editor route inventory and replay UX snapshot",
-            "cargo",
             vec![
                 "test",
                 "-p",
                 "acacia-editor",
+                "--features",
+                "import-worker-fixtures",
                 "--test",
                 "ux_snapshots",
                 "route_schema_and_session_replay",
             ],
-        )
-        .with_timeout(Duration::from_secs(180)),
+            Duration::from_secs(180),
+        ),
         Step::command(
             "editor CLI replay tests",
             "cargo",
@@ -81,36 +148,42 @@ pub(crate) fn replay_steps() -> Vec<Step> {
 }
 
 pub(crate) fn ui_doc_steps() -> Vec<Step> {
-    vec![Step::command(
-        "UI document style and linked CSS UX snapshot",
-        "cargo",
-        vec![
-            "test",
-            "-p",
-            "acacia-editor",
-            "--test",
-            "ux_snapshots",
-            "ui_document_style",
-        ],
-    )
-    .with_timeout(Duration::from_secs(180))]
-}
-
-pub(crate) fn input_steps() -> Vec<Step> {
     vec![
-        Step::command(
-            "editor input route UX snapshot",
-            "cargo",
+        import_fixture_worker_step(),
+        fixture_backed_editor_test(
+            "UI document style and linked CSS UX snapshot",
             vec![
                 "test",
                 "-p",
                 "acacia-editor",
+                "--features",
+                "import-worker-fixtures",
+                "--test",
+                "ux_snapshots",
+                "ui_document_style",
+            ],
+            Duration::from_secs(180),
+        ),
+    ]
+}
+
+pub(crate) fn input_steps() -> Vec<Step> {
+    vec![
+        import_fixture_worker_step(),
+        fixture_backed_editor_test(
+            "editor input route UX snapshot",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor",
+                "--features",
+                "import-worker-fixtures",
                 "--test",
                 "ux_snapshots",
                 "input_route",
             ],
-        )
-        .with_timeout(Duration::from_secs(180)),
+            Duration::from_secs(180),
+        ),
         coreclr_no_run_step("CoreCLR input injection compile", "input_injection"),
     ]
 }

@@ -81,12 +81,19 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             vec!["test", "-p", "acacia-dev"],
         )
         .with_timeout(Duration::from_secs(90)),
-        Step::command(
+        import_fixture_worker_step(),
+        fixture_backed_editor_test(
             "editor crate unit and integration tests",
-            "cargo",
-            vec!["test", "-p", "acacia-editor"],
+            vec![
+                "test",
+                "-p",
+                "acacia-editor",
+                "--features",
+                "import-worker-fixtures",
+            ],
+            Duration::from_secs(240),
         )
-        .with_timeout(Duration::from_secs(240)),
+        ,
         Step::command(
             "editor runtime ordinary tests",
             "cargo",
@@ -108,12 +115,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(600)),
-        Step::command(
-            "editor CLI session tests",
-            "cargo",
-            vec!["test", "-p", "acacia-cli", "editor::"],
-        )
-        .with_timeout(Duration::from_secs(180)),
+        editor_cli_test_step(),
         Step::command(
             "MCP protocol tests",
             "cargo",

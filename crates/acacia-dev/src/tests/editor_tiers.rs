@@ -1,7 +1,8 @@
 #[test]
 fn replay_tier_is_route_schema_and_session_focused() {
     let steps = replay_steps();
-    assert_eq!(steps.len(), 5);
+    assert_eq!(steps.len(), 6);
+    assert_eq!(steps[0].name, "import fixture worker");
     assert!(steps
         .iter()
         .any(|step| step.args.contains(&"protocol::tests::")));
@@ -27,16 +28,72 @@ fn replay_tier_is_route_schema_and_session_focused() {
 #[test]
 fn ui_doc_and_input_tiers_are_focused_on_route_snapshots() {
     let ui_doc = ui_doc_steps();
-    assert_eq!(ui_doc.len(), 1);
-    assert!(ui_doc[0].args.contains(&"ux_snapshots"));
-    assert!(ui_doc[0].args.contains(&"ui_document_style"));
+    assert_eq!(ui_doc.len(), 2);
+    assert_eq!(ui_doc[0].name, "import fixture worker");
+    assert!(ui_doc.iter().any(|step| {
+        step.args.contains(&"ux_snapshots") && step.args.contains(&"ui_document_style")
+    }));
 
     let input = input_steps();
-    assert_eq!(input.len(), 2);
+    assert_eq!(input.len(), 3);
+    assert_eq!(input[0].name, "import fixture worker");
     assert!(input.iter().any(|step| step.args.contains(&"input_route")));
     assert!(input
         .iter()
         .any(|step| step.args.contains(&"input_injection") && step.args.contains(&"--no-run")));
+}
+
+#[test]
+fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
+    let steps = editor_steps();
+    assert_eq!(steps.len(), 4);
+    let producer = &steps[0];
+    assert_eq!(producer.name, "import fixture worker");
+    assert!(producer.args.contains(&"--target-dir"));
+    assert_eq!(producer.produced_artifacts.len(), 1);
+    assert_eq!(producer.produced_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+    assert_eq!(
+        producer.produced_artifacts[0].kind,
+        ArtifactKind::Executable
+    );
+
+    for consumer in &steps[1..3] {
+        assert!(consumer.args.contains(&"--features"));
+        assert!(consumer.args.contains(&"import-worker-fixtures"));
+        assert_eq!(
+            consumer.workspace_env,
+            vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)]
+        );
+        assert_eq!(consumer.required_artifacts.len(), 1);
+        assert_eq!(consumer.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+        assert_eq!(
+            consumer.required_artifacts[0].kind,
+            ArtifactKind::Executable
+        );
+    }
+    assert_eq!(
+        steps[3].args,
+        vec!["test", "-p", "acacia-editor-cli", "--lib"]
+    );
+}
+
+#[test]
+fn fast_tier_executes_feature_gated_editor_contracts() {
+    let steps = fast_steps();
+    let producer_index = steps
+        .iter()
+        .position(|step| step.name == "import fixture worker")
+        .expect("fast tier must build the fixture worker");
+    let editor_index = steps
+        .iter()
+        .position(|step| step.name == "editor crate unit and integration tests")
+        .expect("fast tier must run editor tests");
+    assert!(producer_index < editor_index);
+    let editor = &steps[editor_index];
+    assert!(editor.args.contains(&"--features"));
+    assert!(editor.args.contains(&"import-worker-fixtures"));
+    assert_eq!(editor.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+
 }
 
 #[test]
