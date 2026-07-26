@@ -16,4 +16,5 @@ include!("emit_web_bridge/runtime.rs");
 mod tests {
     include!("emit_web_bridge/tests/emission.rs");
     include!("emit_web_bridge/tests/runtime.rs");
+    include!("emit_web_bridge/tests/web_manifest.rs");
 }
