@@ -471,7 +471,7 @@ keys = ["project://assets/texts/dependency.txt"]
         assert_eq!(len, -1);
     }
 
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-render3d")]
     #[test]
     fn material_asset_scalars_invalid_handle_return_negative() {
         assert_eq!(acacia_material_asset_metallic(99999), -1.0);
