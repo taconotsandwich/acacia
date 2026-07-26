@@ -49,7 +49,12 @@ fn deterministic_dev_filter_selects_the_exact_checked_in_scenarios() {
 
     assert_eq!(
         selected,
-        BTreeSet::from(["runtime-physics-gravity-001", "runtime-play-smoke-001",])
+        BTreeSet::from([
+            "runtime-physics-frame-partition-001",
+            "runtime-physics-gravity-001",
+            "runtime-play-reset-001",
+            "runtime-play-smoke-001",
+        ])
     );
 }
 

@@ -1,9 +1,22 @@
 Feature: Deterministic physics
 
-  @scenario:runtime-physics-gravity-001 @requirement:runtime.physics.deterministic-gravity @oracle:metamorphic @environment:headless @physics @deterministic
-  Scenario: A falling body integrates gravity and re-runs bit-identically
+  @scenario:runtime-physics-gravity-001 @requirement:runtime.physics.deterministic-gravity @oracle:property @environment:headless @physics @deterministic
+  Scenario: A falling body integrates gravity
     Given the fixture project falling_body
     And the world is loaded into play mode
     When I step 60 frames
     Then the falling body has dropped below y 9.5
-    And re-entering play mode and stepping 60 frames yields a bit-identical height
+
+  @scenario:runtime-play-reset-001 @requirement:runtime.play-mode.authored-state-reset @oracle:state-transition @environment:headless @physics @deterministic
+  Scenario: Re-entering play mode discards state mutated by the prior run
+    Given the fixture project falling_body
+    And the world is loaded into play mode
+    When I step 60 frames
+    Then exiting and re-entering play mode restores the authored body transform bit-identically
+
+  @scenario:runtime-physics-frame-partition-001 @requirement:runtime.physics.frame-partition-determinism @oracle:metamorphic @environment:headless @physics @deterministic
+  Scenario: Partitioning an equal frame count does not change the simulated body state
+    Given the fixture project falling_body
+    And the world is loaded into play mode
+    When I step 60 frames
+    Then stepping the same authored world as 30 and 30 frames yields a bit-identical body transform

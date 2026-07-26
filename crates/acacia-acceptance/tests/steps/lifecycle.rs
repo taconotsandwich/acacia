@@ -65,6 +65,12 @@ fn world_loaded(world: &mut AcceptanceWorld) {
         .backend
         .enter(&node_file, project_root)
         .unwrap_or_else(|err| panic!("enter play mode: {err}"));
+    world.snapshot = Some(
+        world
+            .backend
+            .snapshot()
+            .unwrap_or_else(|err| panic!("snapshot initial play-mode state: {err}")),
+    );
 }
 
 #[when(expr = "I step {int} frames")]
