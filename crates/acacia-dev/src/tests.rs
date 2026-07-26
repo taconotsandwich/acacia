@@ -6,6 +6,7 @@ include!("tests/runner.rs");
 include!("tests/cache.rs");
 include!("tests/inputs.rs");
 include!("tests/prewarm.rs");
+include!("tests/editor_tiers.rs");
 include!("tests/tiers.rs");
 include!("tests/coverage.rs");
 include!("tests/platform.rs");
