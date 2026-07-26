@@ -176,6 +176,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT",
             ],
         )
+        .producing_workspace_artifact(
+            "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
+        )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "C# Engine render-only package build",
@@ -188,6 +191,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "target/acacia-dev/managed-package-render-only",
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER",
             ],
+        )
+        .producing_workspace_artifact(
+            "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
@@ -202,6 +208,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW",
             ],
         )
+        .producing_workspace_artifact(
+            "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
+        )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "C# Engine package surface verification",
@@ -215,6 +224,15 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
                 "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
             ],
+        )
+        .requiring_workspace_artifact(
+            "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
+        )
+        .requiring_workspace_artifact(
+            "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
+        )
+        .requiring_workspace_artifact(
+            "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(

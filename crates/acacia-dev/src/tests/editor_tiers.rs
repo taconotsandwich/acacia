@@ -109,6 +109,25 @@ fn fast_tier_executes_nonfatal_runtime_diagnostic_contract() {
 }
 
 #[test]
+fn managed_package_verifier_requires_every_declared_dll() {
+    let steps = fast_steps();
+    let verifier = steps
+        .iter()
+        .find(|step| step.name == "C# Engine package surface verification")
+        .expect("fast tier must verify the managed package surface");
+    assert_eq!(verifier.required_artifacts.len(), 3);
+    for artifact in &verifier.required_artifacts {
+        assert_eq!(artifact.kind, ArtifactKind::File);
+        assert!(verifier.args.contains(&artifact.path));
+        assert!(steps.iter().any(|step| {
+            step.produced_artifacts
+                .iter()
+                .any(|produced| produced == artifact)
+        }));
+    }
+}
+
+#[test]
 fn viewport_tier_stays_headless_and_model_focused() {
     let steps = viewport_steps();
     assert_eq!(steps.len(), 3);
