@@ -121,9 +121,16 @@ mod tests {
         let source = external.path().join("image.png");
         std::fs::write(&source, b"png").expect("write source");
 
-        let result = stage_external_model(project.path(), &source);
+        let error = stage_external_model(project.path(), &source)
+            .expect_err("a non-model extension must be rejected");
 
-        assert!(result.is_err());
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "expected a .fbx, .gltf, .glb, or .obj file: {}",
+                source.display()
+            )
+        );
     }
 
     #[test]
@@ -153,6 +160,7 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "import-worker-fixtures")]
     fn glb(json: &str, bin: &[u8]) -> Vec<u8> {
         let json_bytes = json.as_bytes();
         let json_pad = (json_bytes.len() + 3) & !3;
@@ -177,6 +185,7 @@ mod tests {
         out
     }
 
+    #[cfg(feature = "import-worker-fixtures")]
     fn triangle_glb() -> Vec<u8> {
         let mut bin = Vec::new();
         for index in [0u16, 1, 2] {
@@ -244,12 +253,8 @@ mod tests {
         std::fs::write(&source, triangle_glb()).expect("write glb");
 
         let import_service = fixture_import_service(project.path());
-        let report = cmd_import_model_with_service(
-            project.path(),
-            &source,
-            &import_service,
-        )
-        .expect("import triangle glb");
+        let report = cmd_import_model_with_service(project.path(), &source, &import_service)
+            .expect("import triangle glb");
         assert!(report.staged_path.exists());
 
         let store = acacia_asset::ProjectImportStore::open(project.path())
@@ -291,12 +296,9 @@ mod tests {
         .expect("write project manifest");
 
         let import_service = fixture_import_service(project.path());
-        let report = cmd_import_model_with_service(
-            project.path(),
-            Path::new(&source),
-            &import_service,
-        )
-        .expect("import external fbx");
+        let report =
+            cmd_import_model_with_service(project.path(), Path::new(&source), &import_service)
+                .expect("import external fbx");
 
         assert!(report.staged_path.exists());
         let store = acacia_asset::ProjectImportStore::open(project.path())

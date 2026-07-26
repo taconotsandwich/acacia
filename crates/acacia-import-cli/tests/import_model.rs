@@ -14,7 +14,6 @@ use acacia_import_cli::cmd_import_model_with_service;
 use acacia_import_cli::import_model::stage_external_model;
 
 /// A project directory with every model importer enabled.
-#[cfg(feature = "import-worker-fixtures")]
 fn test_project() -> tempfile::TempDir {
     let project = tempfile::tempdir().expect("project tempdir");
     fs::write(
@@ -338,7 +337,16 @@ fn rejects_unsupported_extension() {
     let source = external.path().join("model.png");
     fs::write(&source, b"not a model").expect("write source");
 
-    assert!(cmd_import_model(project.path(), &source).is_err());
+    let error = cmd_import_model(project.path(), &source)
+        .expect_err("a non-model extension must be rejected before starting an import worker");
+
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "expected a .fbx, .gltf, .glb, or .obj file: {}",
+            source.display()
+        )
+    );
 }
 
 #[test]
