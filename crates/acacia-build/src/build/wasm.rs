@@ -334,6 +334,23 @@ mod tests {
     }
 
     #[test]
+    fn wasm_export_parser_does_not_accept_the_name_from_a_custom_section() {
+        let mut custom_section = Vec::new();
+        push_var_u32(&mut custom_section, 7);
+        custom_section.extend_from_slice(b"payload");
+        custom_section.extend_from_slice(REQUIRED_WEB_ENTRY_EXPORT.as_bytes());
+        let mut wasm = b"\0asm\x01\0\0\0".to_vec();
+        wasm.push(0);
+        push_var_u32(&mut wasm, custom_section.len() as u32);
+        wasm.extend(custom_section);
+
+        assert!(wasm
+            .windows(REQUIRED_WEB_ENTRY_EXPORT.len())
+            .any(|window| window == REQUIRED_WEB_ENTRY_EXPORT.as_bytes()));
+        assert!(wasm_function_exports(&wasm).unwrap().is_empty());
+    }
+
+    #[test]
     fn wasm_export_parser_rejects_truncation_overflow_and_duplicate_sections() {
         let mut truncated = wasm_with_exports(&[(REQUIRED_WEB_ENTRY_EXPORT, 0)]);
         truncated.pop();
@@ -369,5 +386,15 @@ mod tests {
 
         assert!(message.contains("does not export `acacia_runtime_run_web`"));
         assert!(message.contains("include `acacia-window`"));
+    }
+
+    #[test]
+    #[ignore = "run by the verifier against the immediately preceding runtime wasm build"]
+    fn built_runtime_web_artifact_has_the_exact_function_export() {
+        let artifact = std::env::var_os("ACACIA_RUNTIME_WASM_ARTIFACT")
+            .expect("ACACIA_RUNTIME_WASM_ARTIFACT must name the built runtime wasm artifact");
+
+        require_web_entry_export(Path::new(&artifact))
+            .expect("the built runtime wasm artifact must expose the browser entry function");
     }
 }
