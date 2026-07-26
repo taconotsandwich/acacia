@@ -201,7 +201,11 @@ fn editor_dotnet_tools_resolve_bundled_tools_without_workspace_rebuild() {
     let engine_dll = temp.path().join("Acacia.Engine.dll");
     let source_generator_dll = temp.path().join("Acacia.SourceGenerator.dll");
     let weaver_dll = temp.path().join("Acacia.Weaver.dll");
-    std::fs::write(&engine_dll, b"engine").unwrap();
+    std::fs::write(
+        &engine_dll,
+        managed_engine_test_fixture::editor_managed_engine_fixture(),
+    )
+    .unwrap();
     std::fs::write(&source_generator_dll, b"source-generator").unwrap();
     std::fs::write(&weaver_dll, b"weaver").unwrap();
 
@@ -228,7 +232,11 @@ fn editor_dotnet_tools_resolve_bundled_tools_without_workspace_rebuild() {
 fn editor_dotnet_tools_workspace_source_allows_rebuild() {
     let temp = tempfile::tempdir().unwrap();
     let engine_dll = temp.path().join("Acacia.Engine.dll");
-    std::fs::write(&engine_dll, b"engine").unwrap();
+    std::fs::write(
+        &engine_dll,
+        managed_engine_test_fixture::editor_managed_engine_fixture(),
+    )
+    .unwrap();
 
     let tools = resolve_editor_dotnet_tools_from_candidates(
         EditorDotnetToolSource::Workspace,
@@ -256,7 +264,11 @@ fn editor_dotnet_tools_explicit_engine_can_use_separate_generator_candidate() {
     let engine_dll = engine_dir.join("Acacia.Engine.dll");
     let source_generator_dll = generator_dir.join("Acacia.SourceGenerator.dll");
     let weaver_dll = weaver_dir.join("Acacia.Weaver.dll");
-    std::fs::write(&engine_dll, b"engine").unwrap();
+    std::fs::write(
+        &engine_dll,
+        managed_engine_test_fixture::editor_managed_engine_fixture(),
+    )
+    .unwrap();
     std::fs::write(&source_generator_dll, b"source-generator").unwrap();
     std::fs::write(&weaver_dll, b"weaver").unwrap();
 
@@ -277,6 +289,37 @@ fn editor_dotnet_tools_explicit_engine_can_use_separate_generator_candidate() {
         tools.engine_paths.weaver_dll.as_deref(),
         Some(weaver_dll.as_path())
     );
+}
+
+#[test]
+fn editor_dotnet_tools_skip_managed_engine_without_reload_bridge() {
+    let temp = tempfile::tempdir().unwrap();
+    let poisoned_dir = temp.path().join("poisoned");
+    let editor_dir = temp.path().join("editor");
+    std::fs::create_dir_all(&poisoned_dir).unwrap();
+    std::fs::create_dir_all(&editor_dir).unwrap();
+    std::fs::write(
+        poisoned_dir.join("Acacia.Engine.dll"),
+        managed_engine_test_fixture::managed_pe_fixture(
+            "Acacia.Engine",
+            Some(("Acacia.Engine", "RuntimeBridge")),
+        ),
+    )
+    .unwrap();
+    let editor_engine = editor_dir.join("Acacia.Engine.dll");
+    std::fs::write(
+        &editor_engine,
+        managed_engine_test_fixture::editor_managed_engine_fixture(),
+    )
+    .unwrap();
+
+    let tools = resolve_editor_dotnet_tools_from_candidates(
+        EditorDotnetToolSource::Workspace,
+        &[poisoned_dir, editor_dir],
+    )
+    .expect("the editor-flavored candidate should resolve");
+
+    assert_eq!(tools.engine_paths.engine_dll, editor_engine);
 }
 
 #[test]

@@ -22,7 +22,10 @@ pub use features::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     CargoFeatureContext, GeneratedCargoFeature,
 };
-pub use managed::{managed_engine_package_define, managed_engine_package_defines};
+pub use managed::{
+    is_editor_managed_engine_assembly, managed_engine_package_define,
+    managed_engine_package_defines,
+};
 pub use manifest::{
     editor_package_manifest_candidates_from_executable, parse_editor_package_build_manifest_v1,
     EditorPackageBuildManifest, EditorPackageBuildManifestV1ParseError, EDITOR_BUILD_MANIFEST_FILE,

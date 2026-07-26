@@ -239,7 +239,7 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
     let engine_dll = candidates
         .iter()
         .map(|candidate| candidate.join("Acacia.Engine.dll"))
-        .find(|path| path.exists())?;
+        .find(|path| acacia_engine_packages::is_editor_managed_engine_assembly(path))?;
 
     let source_generator_dll = candidates.iter().find_map(|candidate| {
         [
