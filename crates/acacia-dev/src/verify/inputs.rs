@@ -51,7 +51,7 @@ const PACKAGE_EXTRA_INPUTS: &[(&str, &[&str])] = &[
 // names; `verify_step_extra_inputs_name_real_steps` fails if one stops matching.
 pub(crate) const STEP_EXTRA_INPUTS: &[(&str, &[&str])] = &[
     // Its smoke feature loads the `samples/core` node file.
-    ("acceptance scenarios", &["samples/core"]),
+    ("deterministic acceptance scenarios", &["samples/core"]),
     // Reads every workspace manifest to assert the dependency boundaries.
     ("workspace dependency boundary contract", &[WHOLE_TREE]),
     // The acacia-dev test binary reads the managed csproj files, scaffolds from

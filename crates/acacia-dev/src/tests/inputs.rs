@@ -123,7 +123,7 @@ fn workspace_steps_resolve_to_their_own_dependency_closures() {
     let steps = vec![
         tier_step("physics 2D API tests"),
         tier_step("editor shell unit tests"),
-        tier_step("acceptance scenarios"),
+        tier_step("deterministic acceptance scenarios"),
         tier_step("source line cap check"),
         tier_step("clippy warnings ratchet"),
         tier_step("C# Engine tests"),
