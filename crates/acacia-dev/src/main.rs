@@ -18,6 +18,8 @@ mod inspect;
 mod line_cap;
 mod machete;
 mod process_helpers;
+#[cfg(test)]
+mod source_text_ratchet;
 mod ui_session;
 mod verify;
 mod warnings;
