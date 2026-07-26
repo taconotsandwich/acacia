@@ -116,6 +116,30 @@ fn fast_tier_executes_nonfatal_runtime_diagnostic_contract() {
 }
 
 #[test]
+fn fast_tier_executes_import_rejection_contracts() {
+    let steps = fast_steps();
+    let default_surface = steps
+        .iter()
+        .find(|step| step.name == "default-feature import format contracts")
+        .expect("fast tier must exercise import CLI defaults");
+    assert!(default_surface.args.contains(&"acacia-import-cli"));
+    assert!(default_surface.args.contains(&"--no-default-features"));
+    assert!(
+        !default_surface.args.iter().any(|arg| arg.contains("png")),
+        "the package target must execute its whole default test surface"
+    );
+
+    let atlas = steps
+        .iter()
+        .find(|step| step.name == "sprite atlas option rejection contract")
+        .expect("fast tier must reject ignored atlas options");
+    assert!(atlas
+        .args
+        .contains(&"sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored"));
+    assert!(atlas.args.contains(&"--exact"));
+}
+
+#[test]
 fn managed_package_verifier_requires_every_declared_dll() {
     let steps = fast_steps();
     let verifier = steps

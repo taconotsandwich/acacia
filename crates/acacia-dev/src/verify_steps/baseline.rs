@@ -82,6 +82,31 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(90)),
         import_fixture_worker_step(),
+        Step::command(
+            "default-feature import format contracts",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-import-cli",
+                "--no-default-features",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "sprite atlas option rejection contract",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-import",
+                "--lib",
+                "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
+                "--",
+                "--exact",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
         fixture_backed_editor_test(
             "editor crate unit and integration tests",
             vec![
