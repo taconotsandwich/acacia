@@ -24,13 +24,34 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
 }
 
 pub(crate) fn gpu_readback_steps() -> Vec<Step> {
-    vec![Step::command(
-        "GPU readback tests",
-        "cargo",
-        vec!["test", "-p", "acacia-gpu", "--test", "texture_readback"],
-    )
-    .with_timeout(Duration::from_secs(180))
-    .no_cache()]
+    vec![
+        Step::command(
+            "GPU texture readback tests",
+            "cargo",
+            vec!["test", "-p", "acacia-gpu", "--test", "texture_readback"],
+        )
+        .with_timeout(Duration::from_secs(180))
+        .no_cache(),
+        Step::command(
+            "GPU ordered compute-copy-readback contract",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-rhi-wgpu",
+                "--lib",
+                "headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control",
+                "--",
+                "--ignored",
+                "--exact",
+                "--test-threads=1",
+                "--nocapture",
+            ],
+        )
+        .with_env("RUST_TEST_THREADS", "1")
+        .with_timeout(Duration::from_secs(300))
+        .no_cache(),
+    ]
 }
 
 pub(crate) fn gpu_shell_steps() -> Vec<Step> {

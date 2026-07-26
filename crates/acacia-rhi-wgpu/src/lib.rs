@@ -25,6 +25,9 @@ mod surface;
 mod table;
 mod transfer_validation;
 
+#[cfg(test)]
+mod headless_tests;
+
 #[cfg(any(feature = "authoring", test))]
 pub use abi::encode_wgpu_backend_abi;
 pub use abi::{

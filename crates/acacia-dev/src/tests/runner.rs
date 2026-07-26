@@ -731,11 +731,19 @@ fn coreclr_steps_are_process_isolated() {
 #[test]
 fn gpu_subtiers_match_combined_gpu_tier() {
     assert_eq!(gpu_runtime_steps().len(), 1);
-    assert_eq!(gpu_readback_steps().len(), 1);
+    assert_eq!(gpu_readback_steps().len(), 2);
     assert_eq!(gpu_shell_steps().len(), 1);
 
     let combined = gpu_steps();
-    assert_eq!(combined.len(), 3);
+    assert_eq!(combined.len(), 4);
+    let data_path = gpu_readback_steps()
+        .into_iter()
+        .find(|step| step.name == "GPU ordered compute-copy-readback contract")
+        .expect("GPU readback tier must exercise the ordered data path");
+    assert!(data_path.args.contains(&"--ignored"));
+    assert!(data_path.args.contains(&"--exact"));
+    assert!(data_path.args.contains(&"--test-threads=1"));
+    assert!(data_path.no_cache);
     assert_eq!(VerifyTier::GpuRuntime.steps(), gpu_runtime_steps());
     assert_eq!(VerifyTier::GpuReadback.steps(), gpu_readback_steps());
     assert_eq!(VerifyTier::GpuShell.steps(), gpu_shell_steps());
