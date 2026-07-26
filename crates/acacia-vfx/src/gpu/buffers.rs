@@ -469,25 +469,18 @@ mod tests {
         assert_eq!(free_list_seed_contents(0), vec![1, 0]);
     }
 
-    /// Try to bring up a real GPU device; `None` in headless CI (no hardware).
-    /// Mirrors `acacia_gpu`'s own `try_init_gpu` test gate (`GpuDevice::new`
-    /// rejects software renderers, so it errors when there is no real GPU).
-    fn try_gpu() -> Option<acacia_gpu::GpuDevice> {
-        acacia_gpu::GpuDevice::new(None).ok()
-    }
-
     #[test]
     fn pool_reuse_returns_same_handle_no_realloc() {
         // Requires a GPU to allocate the buffer; skipped headlessly. This is the
         // Core pool invariant: release a buffer, acquire the same (size, usage)
         // -> the same Acacia buffer comes back (no reallocation).
-        let Some(gpu) = try_gpu() else {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
             return;
         };
         let mut pool = BufferPool::default();
         let usage = particle_storage_usage();
 
-        let first = pool.acquire(&gpu, 256, usage, "test").unwrap();
+        let first = pool.acquire(gpu, 256, usage, "test").unwrap();
         let first_ptr = Arc::as_ptr(&first);
         assert_eq!(pool.warm_len(&PoolKey::new(256, usage)), 0);
 
@@ -495,7 +488,7 @@ mod tests {
         assert_eq!(pool.warm_len(&PoolKey::new(256, usage)), 1);
         assert_eq!(pool.warm_bytes(), 256);
 
-        let second = pool.acquire(&gpu, 256, usage, "test").unwrap();
+        let second = pool.acquire(gpu, 256, usage, "test").unwrap();
         // Same handle reused: no realloc.
         assert!(
             std::ptr::eq(Arc::as_ptr(&second), first_ptr),
@@ -508,33 +501,33 @@ mod tests {
 
     #[test]
     fn pool_distinct_keys_do_not_alias() {
-        let Some(gpu) = try_gpu() else {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
             return;
         };
         let mut pool = BufferPool::default();
         let usage = particle_storage_usage();
 
-        let a = pool.acquire(&gpu, 256, usage, "a").unwrap();
+        let a = pool.acquire(gpu, 256, usage, "a").unwrap();
         pool.release(256, usage, a);
         // A different size must NOT reuse the 256-byte warm buffer.
-        let b = pool.acquire(&gpu, 512, usage, "b").unwrap();
+        let b = pool.acquire(gpu, 512, usage, "b").unwrap();
         let b_ptr = Arc::as_ptr(&b);
         // The 256 buffer is still warm; the 512 one was freshly allocated.
         assert_eq!(pool.warm_len(&PoolKey::new(256, usage)), 1);
         pool.release(512, usage, b);
-        let b2 = pool.acquire(&gpu, 512, usage, "b").unwrap();
+        let b2 = pool.acquire(gpu, 512, usage, "b").unwrap();
         assert!(std::ptr::eq(Arc::as_ptr(&b2), b_ptr));
     }
 
     #[test]
     fn pool_cool_reclaim_after_idle_frames() {
-        let Some(gpu) = try_gpu() else {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
             return;
         };
         // Cool after 2 idle frames.
         let mut pool = BufferPool::new(2);
         let usage = particle_storage_usage();
-        let buf = pool.acquire(&gpu, 128, usage, "cool").unwrap();
+        let buf = pool.acquire(gpu, 128, usage, "cool").unwrap();
         pool.release(128, usage, buf);
         assert_eq!(pool.warm_bytes(), 128);
 
@@ -549,11 +542,11 @@ mod tests {
 
     #[test]
     fn buffer_set_byte_size_matches_components() {
-        let Some(gpu) = try_gpu() else {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
             return;
         };
         let mut pool = BufferPool::default();
-        let buffers = ParticleGpuBuffers::acquire(&gpu, &mut pool, 100).unwrap();
+        let buffers = ParticleGpuBuffers::acquire(gpu, &mut pool, 100).unwrap();
         // 2 particle buffers + dead_indices + alive_indices + indirect_args
         // (the alive count lives in indirect_args.instance_count, no separate
         // buffer).
@@ -569,11 +562,11 @@ mod tests {
 
     #[test]
     fn ping_pong_swaps_read_write() {
-        let Some(gpu) = try_gpu() else {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
             return;
         };
         let mut pool = BufferPool::default();
-        let mut buffers = ParticleGpuBuffers::acquire(&gpu, &mut pool, 8).unwrap();
+        let mut buffers = ParticleGpuBuffers::acquire(gpu, &mut pool, 8).unwrap();
         let (r0, w0) = buffers.read_write();
         let (r0p, w0p) = (Arc::as_ptr(r0), Arc::as_ptr(w0));
         buffers.swap();

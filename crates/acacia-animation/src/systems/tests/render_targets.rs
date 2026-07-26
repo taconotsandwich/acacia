@@ -101,10 +101,12 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
 #[test]
 fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
     let mut app = App::new();
-    if acacia_gpu::GpuPlugin::try_build(&mut app).is_err() {
-        eprintln!("skipping morph buffer lifetime test: no adapter available");
+    if acacia_gpu_test_support::gpu_action_or_skip(acacia_gpu::GpuPlugin::try_build(&mut app))
+        .is_none()
+    {
         return;
     }
+    acacia_gpu_test_support::report_gpu_facts(app.world.resource::<acacia_gpu::GpuDevice>());
     app.world
         .register_component::<MorphTargetRef>("MorphTargetRef");
     app.world.register_component::<MorphWeights>("MorphWeights");
@@ -595,4 +597,3 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
         vec![Mat4::from_translation(Vec3::Z)]
     );
 }
-

@@ -2,24 +2,11 @@ use super::*;
 use crate::graph::RenderGraph;
 use acacia_gpu::TextureHandle;
 
-fn try_init_gpu() -> Option<&'static GpuDevice> {
-    use std::mem::ManuallyDrop;
-    use std::sync::OnceLock;
-    static GPU: OnceLock<Option<ManuallyDrop<GpuDevice>>> = OnceLock::new();
-    GPU.get_or_init(|| match GpuDevice::new(None) {
-        Ok(device) => Some(ManuallyDrop::new(device)),
-        Err(_) => {
-            eprintln!("skipping GPU test: no adapter available");
-            None
-        }
-    })
-    .as_ref()
-    .map(|d| &**d)
-}
-
 #[test]
 fn viewport_relative_allocation() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -55,7 +42,9 @@ fn viewport_relative_allocation() {
 
 #[test]
 fn half_scale_allocation() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -91,7 +80,9 @@ fn half_scale_allocation() {
 
 #[test]
 fn fixed_size_allocation() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -132,7 +123,9 @@ fn fixed_size_allocation() {
 
 #[test]
 fn camera_resources_allocate_msaa_attachments_and_single_sampled_resolves() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -174,7 +167,9 @@ fn camera_resources_allocate_msaa_attachments_and_single_sampled_resolves() {
 
 #[test]
 fn post_resources_stay_single_sampled_when_graph_uses_msaa() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -212,7 +207,9 @@ fn post_resources_stay_single_sampled_when_graph_uses_msaa() {
 
 #[test]
 fn buffer_allocation() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -255,7 +252,9 @@ fn buffer_allocation() {
 
 #[test]
 fn buffer_allocation_reuses_buffer_pool() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -311,7 +310,9 @@ fn buffer_allocation_reuses_buffer_pool() {
 
 #[test]
 fn imported_passthrough() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -365,7 +366,9 @@ fn imported_passthrough() {
 
 #[test]
 fn release_returns_to_pool() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -402,7 +405,9 @@ fn release_returns_to_pool() {
 
 #[test]
 fn usage_flag_accumulation() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();

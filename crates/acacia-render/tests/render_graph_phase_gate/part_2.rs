@@ -4,7 +4,9 @@
 /// performs no draw calls. The render graph must not crash.
 #[test]
 fn missing_mesh_no_crash() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
@@ -66,7 +68,9 @@ fn missing_mesh_no_crash() {
 /// even when a callback detects an invalid shader and performs no draw calls.
 #[test]
 fn invalid_shader_no_crash() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
@@ -131,7 +135,9 @@ fn invalid_shader_no_crash() {
 /// complete without panicking.
 #[test]
 fn zero_index_mesh_skip() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
@@ -228,4 +234,3 @@ fn clear_and_rebuild_no_state_leaks() {
     assert!(names.contains(&"pass_b"));
     assert!(!names.contains(&"pass_a"));
 }
-

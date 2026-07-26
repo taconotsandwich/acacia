@@ -6,8 +6,6 @@ use acacia_node::NodePlugin;
 use acacia_render::RenderPipeline;
 #[cfg(feature = "editor-package-acacia-render")]
 use std::sync::Arc;
-#[cfg(test)]
-use std::sync::OnceLock;
 
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::render2d;
@@ -36,8 +34,9 @@ pub fn build_editor_viewport_app() -> App {
 
 #[cfg(test)]
 pub(crate) fn shared_test_gpu() -> Option<GpuDevice> {
-    static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
-    GPU.get_or_init(|| create_editor_gpu().ok()).clone()
+    static GPU: acacia_gpu_test_support::GpuTestHarness =
+        acacia_gpu_test_support::GpuTestHarness::new();
+    GPU.get_or_probe(create_editor_gpu).cloned()
 }
 
 pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {

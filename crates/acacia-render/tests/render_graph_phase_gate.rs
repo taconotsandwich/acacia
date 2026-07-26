@@ -1,35 +1,6 @@
-use std::sync::OnceLock;
-
 use acacia_app::App;
-use acacia_gpu::{GpuDevice, TextureHandle};
+use acacia_gpu::TextureHandle;
 use acacia_render::{RenderCorePlugin, RenderGraph, RenderGraphError};
-
-fn try_init_gpu() -> Option<&'static GpuDevice> {
-    static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
-    GPU.get_or_init(|| match GpuDevice::new(None) {
-        Ok(device) => {
-            extern "C" {
-                fn atexit(f: extern "C" fn()) -> std::ffi::c_int;
-                fn _exit(status: std::ffi::c_int) -> !;
-            }
-            extern "C" fn destroy_gpu() {
-                if let Some(Some(dev)) = GPU.get() {
-                    let _ = dev.poll_and_destroy();
-                }
-                unsafe { _exit(0) }
-            }
-            unsafe {
-                atexit(destroy_gpu);
-            }
-            Some(device)
-        }
-        Err(_) => {
-            eprintln!("skipping GPU test: no adapter available");
-            None
-        }
-    })
-    .as_ref()
-}
 
 #[test]
 fn plugin_registers_render_graph_resource() {
@@ -91,7 +62,9 @@ fn orphan_pass_is_rejected_by_strict_compile() {
 
 #[test]
 fn gpu_minimal_clear_pass() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
@@ -143,7 +116,9 @@ fn gpu_minimal_clear_pass() {
 
 #[test]
 fn gpu_two_pass_pipeline() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
@@ -221,7 +196,9 @@ fn gpu_two_pass_pipeline() {
 
 #[test]
 fn gpu_pixel_readback_proves_clear() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
@@ -311,7 +288,9 @@ fn gpu_pixel_readback_proves_clear() {
 
 #[test]
 fn gpu_orphan_pass_callback_dropped_not_invoked() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();

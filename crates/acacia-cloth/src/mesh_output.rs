@@ -311,7 +311,6 @@ mod tests {
     use acacia_ecs::{Phase, Schedule, World};
     use acacia_mesh::{BoundingBox, VertexFormat};
     use glam::Vec3;
-    use std::sync::OnceLock;
 
     #[test]
     fn sync_system_adds_mesh_output_component() {
@@ -388,7 +387,9 @@ mod tests {
 
     #[test]
     fn gpu_upload_creates_vertex_buffer_and_clears_dirty() {
-        let Some(gpu) = try_init_gpu() else { return };
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
         let mut world = World::new();
         let entity = world.spawn();
         let mut buffers = BufferStore::new();
@@ -408,7 +409,9 @@ mod tests {
 
     #[test]
     fn gpu_store_cleanup_destroys_stale_buffer() {
-        let Some(gpu) = try_init_gpu() else { return };
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
         let mut world = World::new();
         let entity = world.spawn();
         let mut buffers = BufferStore::new();
@@ -488,33 +491,6 @@ mod tests {
         let mut schedule = Schedule::new();
         schedule.add_system(Phase::PreRender, cloth_mesh_output_sync_system);
         schedule.run_once(world);
-    }
-
-    fn try_init_gpu() -> Option<&'static GpuDevice> {
-        static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
-        GPU.get_or_init(|| match GpuDevice::new(None) {
-            Ok(device) => {
-                extern "C" {
-                    fn atexit(f: extern "C" fn()) -> std::ffi::c_int;
-                    fn _exit(status: std::ffi::c_int) -> !;
-                }
-                extern "C" fn destroy_gpu() {
-                    if let Some(Some(dev)) = GPU.get() {
-                        let _ = dev.poll_and_destroy();
-                    }
-                    unsafe { _exit(0) }
-                }
-                unsafe {
-                    atexit(destroy_gpu);
-                }
-                Some(device)
-            }
-            Err(_) => {
-                eprintln!("skipping GPU cloth output test: no adapter available");
-                None
-            }
-        })
-        .as_ref()
     }
 
     fn test_mesh() -> Mesh {

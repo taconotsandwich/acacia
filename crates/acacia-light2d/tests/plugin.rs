@@ -323,11 +323,10 @@ fn gpu_light2d_ambient_field_encoding() {
 /// the `light2d` and `shadow2d` passes warn-and-skip every frame.
 #[test]
 fn light2d_plugin_bootstraps_gpu_resources_when_device_present() {
-    use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice};
+    use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_light2d::{Light2DBuffer, ShadowMap2D};
 
-    let Ok(gpu) = GpuDevice::new(None) else {
-        eprintln!("skipping light2d gpu-init test: no adapter available");
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu().cloned() else {
         return;
     };
 

@@ -384,16 +384,6 @@ pub fn upload_tilemap_gpu_frame_system(world: &mut World) {
 mod tests {
     use super::*;
 
-    fn try_init_gpu() -> Option<GpuDevice> {
-        match GpuDevice::new(None) {
-            Ok(device) => Some(device),
-            Err(err) => {
-                eprintln!("skipping GPU test: {err}");
-                None
-            }
-        }
-    }
-
     #[test]
     fn buffer_capacity_is_power_of_two_with_a_small_allocation_floor() {
         assert_eq!(next_buffer_capacity(0), 64);
@@ -405,25 +395,27 @@ mod tests {
 
     #[test]
     fn upload_buffer_reuses_capacity_and_skips_unchanged_payloads() {
-        let Some(gpu) = try_init_gpu() else { return };
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+            return;
+        };
         let usage =
             acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST;
         let mut buffer = GpuUploadBuffer::new(usage);
 
-        buffer.write(&gpu, "tilemap-test", &[1; 16], true).unwrap();
+        buffer.write(gpu, "tilemap-test", &[1; 16], true).unwrap();
         assert_eq!(buffer.capacity, 64);
         assert_eq!(buffer.buffer_revision, 1);
         assert_eq!(buffer.write_revision, 1);
 
-        buffer.write(&gpu, "tilemap-test", &[1; 16], false).unwrap();
+        buffer.write(gpu, "tilemap-test", &[1; 16], false).unwrap();
         assert_eq!(buffer.buffer_revision, 1);
         assert_eq!(buffer.write_revision, 1);
 
-        buffer.write(&gpu, "tilemap-test", &[2; 16], true).unwrap();
+        buffer.write(gpu, "tilemap-test", &[2; 16], true).unwrap();
         assert_eq!(buffer.buffer_revision, 1);
         assert_eq!(buffer.write_revision, 2);
 
-        buffer.write(&gpu, "tilemap-test", &[3; 68], true).unwrap();
+        buffer.write(gpu, "tilemap-test", &[3; 68], true).unwrap();
         assert_eq!(buffer.capacity, 128);
         assert_eq!(buffer.buffer_revision, 2);
         assert_eq!(buffer.write_revision, 3);

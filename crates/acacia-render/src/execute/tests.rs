@@ -1,22 +1,10 @@
 use super::*;
-fn try_init_gpu() -> Option<&'static GpuDevice> {
-    use std::mem::ManuallyDrop;
-    use std::sync::OnceLock;
-    static GPU: OnceLock<Option<ManuallyDrop<GpuDevice>>> = OnceLock::new();
-    GPU.get_or_init(|| match GpuDevice::new(None) {
-        Ok(device) => Some(ManuallyDrop::new(device)),
-        Err(_) => {
-            eprintln!("skipping GPU test: no adapter available");
-            None
-        }
-    })
-    .as_ref()
-    .map(|d| &**d)
-}
 
 #[test]
 fn minimal_clear_pass_executes() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -67,7 +55,9 @@ fn minimal_clear_pass_executes() {
 
 #[test]
 fn compute_pass_executes() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -126,7 +116,9 @@ fn compute_pass_executes() {
 
 #[test]
 fn msaa_color_pass_resolves_for_later_single_sample_pass() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -184,7 +176,9 @@ fn msaa_color_pass_resolves_for_later_single_sample_pass() {
 
 #[test]
 fn two_pass_chain_executes_in_order() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -263,7 +257,9 @@ fn two_pass_chain_executes_in_order() {
 
 #[test]
 fn overdraw_uses_load_not_clear() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -350,7 +346,9 @@ fn overdraw_uses_load_not_clear() {
 
 #[test]
 fn orphan_pass_callback_never_invoked() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();

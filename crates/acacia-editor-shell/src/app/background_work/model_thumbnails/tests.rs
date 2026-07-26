@@ -156,7 +156,8 @@ mod gpu_tests {
     }
 
     fn editor_renderer() -> Option<ViewportRenderer> {
-        let gpu = crate::viewport_world::app::create_editor_gpu().ok()?;
+        let gpu =
+            acacia_gpu_test_support::gpu_or_skip(crate::viewport_world::app::create_editor_gpu())?;
         Some(ViewportRenderer::new_with_gpu(
             THUMBNAIL_RENDER_SIZE,
             THUMBNAIL_RENDER_SIZE,

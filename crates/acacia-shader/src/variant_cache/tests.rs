@@ -3,8 +3,9 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use acacia_gpu::{
-    GpuDevice, GpuError, GraphicsConfig, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore,
+    GpuDevice, GraphicsConfig, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore,
 };
+use acacia_gpu_test_support::GpuTestHarness;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
     ShaderStages,
@@ -18,31 +19,16 @@ fn vs_main() -> @builtin(position) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
 }"#;
 
-fn try_init_gpu() -> Option<&'static GpuDevice> {
-    use std::mem::ManuallyDrop;
-    use std::sync::OnceLock;
-
-    static GPU: OnceLock<Option<ManuallyDrop<GpuDevice>>> = OnceLock::new();
-    GPU.get_or_init(|| {
-        match GpuDevice::new_with_backend_factory(
+fn wgpu_test_device() -> Option<&'static GpuDevice> {
+    static GPU: GpuTestHarness = GpuTestHarness::new();
+    GPU.get_or_probe(|| {
+        GpuDevice::new_with_backend_factory(
             None,
             &GraphicsConfig::default(),
             "wgpu",
             Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-        ) {
-            Ok(device) => Some(ManuallyDrop::new(device)),
-            Err(GpuError::NoAdapter(_)) => {
-                eprintln!("skipping GPU test: no adapter available");
-                None
-            }
-            Err(error) => {
-                eprintln!("skipping GPU test: {error}");
-                None
-            }
-        }
+        )
     })
-    .as_ref()
-    .map(|device| &**device)
 }
 
 fn package(namespace: u64) -> ShaderArtifactPackage {
@@ -119,7 +105,9 @@ fn baked_library_rejects_missing_and_duplicate_variants() {
 
 #[test]
 fn cache_reuses_baked_module_and_clear_releases_it() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = wgpu_test_device() else {
+        return;
+    };
     let key = VariantKey::new("valid", BTreeSet::new());
     let library = ShaderLibrary::from_packages([(key.clone(), package(9))]).unwrap();
     let mut cache = ShaderVariantCache::new(Arc::new(library));
@@ -140,7 +128,9 @@ fn cache_reuses_baked_module_and_clear_releases_it() {
 
 #[test]
 fn different_baked_variants_create_different_modules() {
-    let Some(gpu) = try_init_gpu() else { return };
+    let Some(gpu) = wgpu_test_device() else {
+        return;
+    };
     let plain = VariantKey::new("variant", BTreeSet::new());
     let defined = VariantKey::new("variant", ["FEATURE".to_string()].into_iter().collect());
     let library = ShaderLibrary::from_packages([

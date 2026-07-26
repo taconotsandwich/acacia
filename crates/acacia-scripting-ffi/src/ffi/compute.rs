@@ -138,12 +138,8 @@ mod tests {
 
     #[test]
     fn readback_ffi_gpu_path_roundtrips_unaligned_buffer() {
-        let gpu = match GpuDevice::new(None) {
-            Ok(gpu) => gpu,
-            Err(_) => {
-                eprintln!("skipping GPU FFI readback test: no adapter available");
-                return;
-            }
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu().cloned() else {
+            return;
         };
         let mut world = setup_world();
         world.insert_resource(gpu);
