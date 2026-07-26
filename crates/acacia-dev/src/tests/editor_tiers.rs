@@ -57,7 +57,7 @@ fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
         ArtifactKind::Executable
     );
 
-    for consumer in &steps[1..3] {
+    for consumer in &steps[1..] {
         assert!(consumer.args.contains(&"--features"));
         assert!(consumer.args.contains(&"import-worker-fixtures"));
         assert_eq!(
@@ -73,7 +73,14 @@ fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
     }
     assert_eq!(
         steps[3].args,
-        vec!["test", "-p", "acacia-editor-cli", "--lib"]
+        vec![
+            "test",
+            "-p",
+            "acacia-editor-cli",
+            "--features",
+            "import-worker-fixtures",
+            "--lib"
+        ]
     );
 }
 
@@ -137,7 +144,10 @@ fn viewport_tier_stays_headless_and_model_focused() {
         .contains(&"scaled_overlay_pointer_maps_viewport_position_to_canvas_layout")));
     let reload = steps
         .iter()
-        .find(|step| step.args.contains(&"reload_world_does_not_accumulate_entities"))
+        .find(|step| {
+            step.args
+                .contains(&"reload_world_does_not_accumulate_entities")
+        })
         .expect("viewport verification must exercise world reload");
     assert_eq!(reload.timeout, Duration::from_secs(600));
     assert!(steps.iter().any(|step| step

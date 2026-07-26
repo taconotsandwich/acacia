@@ -69,12 +69,18 @@ fn editor_ux_snapshot_test_step() -> Step {
 }
 
 fn editor_cli_test_step() -> Step {
-    Step::command(
+    fixture_backed_editor_test(
         "editor CLI session tests",
-        "cargo",
-        vec!["test", "-p", "acacia-editor-cli", "--lib"],
+        vec![
+            "test",
+            "-p",
+            "acacia-editor-cli",
+            "--features",
+            "import-worker-fixtures",
+            "--lib",
+        ],
+        Duration::from_secs(180),
     )
-    .with_timeout(Duration::from_secs(180))
 }
 
 pub(crate) fn editor_steps() -> Vec<Step> {
@@ -133,17 +139,18 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             ],
             Duration::from_secs(180),
         ),
-        Step::command(
+        fixture_backed_editor_test(
             "editor CLI replay tests",
-            "cargo",
             vec![
                 "test",
                 "-p",
                 "acacia-editor-cli",
+                "--features",
+                "import-worker-fixtures",
                 "editor::session_log_records_replayable_requests_and_responses",
             ],
-        )
-        .with_timeout(Duration::from_secs(180)),
+            Duration::from_secs(180),
+        ),
     ]
 }
 
