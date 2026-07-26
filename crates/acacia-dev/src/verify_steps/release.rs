@@ -3,13 +3,19 @@ pub(crate) fn release_steps() -> Vec<Step> {
         Step::command(
             "build target and profile contract tests",
             "cargo",
-            vec!["test", "-p", "acacia-cli", "platform::"],
+            vec!["test", "-p", "acacia-build", "--lib", "platform::tests::"],
         )
         .with_timeout(Duration::from_secs(180)),
         Step::command(
             "desktop bundle contract tests",
             "cargo",
-            vec!["test", "-p", "acacia-cli", "bundle::test_bundle_"],
+            vec![
+                "test",
+                "-p",
+                "acacia-build",
+                "--lib",
+                "bundle::tests::test_bundle_",
+            ],
         )
         .with_timeout(Duration::from_secs(180)),
         Step::command(

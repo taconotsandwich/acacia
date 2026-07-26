@@ -387,10 +387,16 @@ fn dogfood_runtime_tier_is_process_isolated() {
 fn release_tier_covers_build_contracts_before_release_builds() {
     let steps = release_steps();
     assert_eq!(steps.len(), 7);
-    assert!(steps.iter().any(|step| step.args.contains(&"platform::")));
-    assert!(steps
-        .iter()
-        .any(|step| step.args.contains(&"bundle::test_bundle_")));
+    assert!(steps.iter().any(|step| {
+        step.args.contains(&"acacia-build")
+            && step.args.contains(&"--lib")
+            && step.args.contains(&"platform::tests::")
+    }));
+    assert!(steps.iter().any(|step| {
+        step.args.contains(&"acacia-build")
+            && step.args.contains(&"--lib")
+            && step.args.contains(&"bundle::tests::test_bundle_")
+    }));
     assert!(steps
         .iter()
         .any(|step| step.args.contains(&"run_streaming_command")));
@@ -402,8 +408,9 @@ fn release_tier_covers_build_contracts_before_release_builds() {
             "--release",
             "--no-default-features"
         ]));
-    assert!(steps.iter().any(|step| step.args
-        == vec!["build", "-p", "acacia-cli", "--release"]));
+    assert!(steps
+        .iter()
+        .any(|step| step.args == vec!["build", "-p", "acacia-cli", "--release"]));
     assert!(steps.iter().any(|step| step.args
         == vec![
             "build",
