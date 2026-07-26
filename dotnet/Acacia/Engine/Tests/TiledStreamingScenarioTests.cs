@@ -32,7 +32,7 @@ public class TiledStreamingScenarioTests
     [Fact]
     public void Agent_Traverses_3x3_Tile_Grid_With_Streaming()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         string tempDir = Path.Combine(
             Path.GetTempPath(),
@@ -131,7 +131,7 @@ public class TiledStreamingScenarioTests
     [Fact]
     public void Streaming_Unloads_Tile_Out_Of_Range()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         // This scenario verifies the unload side of the streaming policy:
         // once the anchor moves and a previously-loaded tile drops out of

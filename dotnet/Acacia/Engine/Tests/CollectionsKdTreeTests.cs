@@ -68,7 +68,7 @@ public class CollectionsKdTreeTests
     [Fact]
     public void RoundTrip_BuildNearestKNearestDispose()
     {
-        if (!CollectionsFfiAvailability.IsAvailable) return;
+        if (!CollectionsFfiAvailability.KdTreeIsAvailable) return;
 
         var pts = new (Vector3 Position, long Value)[]
         {

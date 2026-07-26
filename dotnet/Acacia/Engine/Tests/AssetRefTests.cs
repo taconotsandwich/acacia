@@ -104,7 +104,11 @@ public class AssetRefTests
         // an error which surfaces as InvalidOperationException -- the realistic
         // boundary other engine APIs hit in unit tests. Either way the call is
         // wired, never a silent success on bad state.
-        if (NativeFfiFixture.LoadedHandle == IntPtr.Zero)
+        if (!NativeFfiFixture.IsAvailable(
+                "assets.resident-count",
+                "acacia_asset_resident_count",
+                "acacia_get_last_error",
+                "acacia_clear_error"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         Assert.Throws<InvalidOperationException>(() => Assets.ResidentCount<MeshAsset>());

@@ -156,7 +156,7 @@ public class TimelineLiveEngineTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void LiveFfi_TransformBinderWritesPosition_WhenHostLoadsAcaciaFfi()
+    public void LiveFfi_TransformBinderIsRegisteredAndPositionExportIsPresent()
     {
         if (!TimelineFfiAvailability.IsAvailable) return;
 
@@ -197,16 +197,17 @@ public class TimelineLiveEngineTests
     [Fact]
     public void Diagnostic_FfiHostBootstrapper_LoadedAcaciaRuntimeDylib()
     {
-        // Diagnostic: surfaces what the AcaciaFfiTestHost actually found, so a failed
+        // Diagnostic: surfaces what the native FFI fixture actually found, so a failed
         // FFI-availability assertion in CI tells us whether bootstrapping or the FFI itself
         // is broken. The test does not fail when the library is absent (clean checkout, no
         // cargo build) -- that's a legitimate environment.
 
-        if (AcaciaFfiTestHost.RegisteredPath is null)
+        if (NativeFfiFixture.SelectedPath is null)
         {
             // No dylib located. Confirm IsAvailable reports false as expected.
             Assert.False(TimelineFfiAvailability.IsAvailable,
-                "When the host did not register acacia_ffi, FFI symbols must not be reachable.");
+                "When the host did not register acacia_ffi, FFI symbols must not be reachable. " +
+                NativeFfiFixture.BootstrapProbe.Describe());
             return;
         }
 
@@ -214,8 +215,10 @@ public class TimelineLiveEngineTests
         // located but its exports don't match what the probe looks for (a regression in the
         // FFI export set).
         Assert.True(TimelineFfiAvailability.IsAvailable,
-            $"Bootstrapper registered '{AcaciaFfiTestHost.RegisteredPath}' but the FFI probe " +
-            "reports unavailable -- the dylib may be missing acacia_entity_set_position_3d.");
+            $"Bootstrapper selected '{NativeFfiFixture.SelectedPath}' but the FFI probe " +
+            "reports unavailable -- the dylib may be missing " +
+            "acacia_entity_set_position_3d. " +
+            NativeFfiFixture.BootstrapProbe.Describe());
     }
 
     // ---------------------------------------------------------------------

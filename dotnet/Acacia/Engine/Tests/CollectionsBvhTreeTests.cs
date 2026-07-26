@@ -66,7 +66,7 @@ public class CollectionsBvhTreeTests
     [Fact]
     public void RoundTrip_BuildRaycastDispose()
     {
-        if (!CollectionsFfiAvailability.IsAvailable) return;
+        if (!CollectionsFfiAvailability.BvhTreeIsAvailable) return;
 
         var elements = new (Aabb Bounds, long Value)[]
         {

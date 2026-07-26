@@ -1,6 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -97,9 +95,11 @@ public class MeshCollider3DTests
         // world installed in the test host, the native side reports an error which surfaces as
         // the physics-failure InvalidOperationException -- the realistic boundary other engine
         // APIs hit in unit tests. Either way the call is wired, never a silent success.
-        IntPtr handle = NativeFfiFixture.LoadedHandle;
-        if (handle == IntPtr.Zero
-            || !NativeLibrary.TryGetExport(handle, "acacia_trimesh_collider_set", out _))
+        if (!NativeFfiFixture.IsAvailable(
+                "physics.trimesh-collider",
+                "acacia_trimesh_collider_set",
+                "acacia_get_last_error",
+                "acacia_clear_error"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         var collider = new MeshCollider3D(TestEntity(206));

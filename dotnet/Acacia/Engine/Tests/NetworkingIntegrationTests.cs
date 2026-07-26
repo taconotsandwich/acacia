@@ -6,7 +6,7 @@
 // `acacia_net` cdylib to be loadable from the test process. That cdylib
 // is produced by the `acacia-net` crate's ffi feature and is *not*
 // available to the bare `dotnet test` host today, so the network-touching
-// tests are skipped when `acacia_net` cannot be resolved. The
+// tests are skipped in optional mode when `acacia_net` cannot be resolved. The
 // wire-compatibility and pure-managed state-machine tests run
 // unconditionally because they never cross the FFI boundary.
 //
@@ -158,16 +158,13 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     // this process; used as the gate for any test that crosses the FFI.
     // -----------------------------------------------------------------------
 
-    private static readonly Lazy<bool> _nativeAvailable = new(ProbeNativeAvailable);
-    private static bool NativeAvailable => _nativeAvailable.Value;
-    private const string SkipReasonNoNative =
-        "acacia_net native library not loadable from dotnet test host; " +
-        "the QUIC-touching path requires the acacia-net cdylib (see " +
-        "crates/acacia-net/FFI_CONTRACT.md). Wire-compatibility and " +
-        "pure-managed state-machine tests still exercise the same " +
-        "C# code paths without crossing FFI.";
+    private static readonly Lazy<NativeFfiProbeResult> _nativeProbe =
+        new(ProbeNativeAvailable);
+    private static bool NativeAvailable => NativeFfiRequirement.Check(
+        "networking",
+        () => _nativeProbe.Value);
 
-    private static bool ProbeNativeAvailable()
+    private static NativeFfiProbeResult ProbeNativeAvailable()
     {
         // Probe the surface these tests actually use; the runtime may resolve
         // the library name partially (e.g. dlopen(NULL) finds the main
@@ -175,6 +172,13 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
         // the symbols reached by ungated managed smoke tests so a missing
         // entry-point fails the probe rather than the test body.
         //
+        string attemptedPath = Path.Combine(
+            AppContext.BaseDirectory,
+            NativeNetworkLibraryFileName());
+        string? selectedPath = File.Exists(attemptedPath) ? attemptedPath : null;
+        string[] attemptedPaths = [attemptedPath];
+        const string exportName = "acacia_net_message_type_id_from_path";
+
         try
         {
             unsafe
@@ -190,20 +194,71 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
                         // Even the pure hashing path (which needs no world)
                         // failed. The cdylib is broken or not the version
                         // the tests target.
-                        return false;
+                        return NativeFfiProbeResult.Unavailable(
+                            NativeFfiProbeFailure.ProbeFailed,
+                            "networking",
+                            selectedPath,
+                            attemptedPaths,
+                            exportName,
+                            $"'{exportName}' returned status {hashStatus}");
                     }
                 }
             }
-            return true;
+            return NativeFfiProbeResult.Available(
+                "networking",
+                selectedPath,
+                attemptedPaths,
+                exportName);
         }
-        catch (DllNotFoundException)
+        catch (DllNotFoundException error)
         {
-            return false;
+            return NativeFfiProbeResult.Unavailable(
+                NativeFfiProbeFailure.LibraryNotFound,
+                "networking",
+                selectedPath,
+                attemptedPaths,
+                null,
+                $"{error.GetType().FullName}: {error.Message}");
         }
-        catch (EntryPointNotFoundException)
+        catch (EntryPointNotFoundException error)
         {
-            return false;
+            return NativeFfiProbeResult.Unavailable(
+                NativeFfiProbeFailure.ExportMissing,
+                "networking",
+                selectedPath,
+                attemptedPaths,
+                exportName,
+                $"{error.GetType().FullName}: {error.Message}");
         }
+        catch (BadImageFormatException error)
+        {
+            return NativeFfiProbeResult.Unavailable(
+                NativeFfiProbeFailure.LibraryLoadFailed,
+                "networking",
+                selectedPath,
+                attemptedPaths,
+                null,
+                $"{error.GetType().FullName}: {error.Message}");
+        }
+        catch (Exception error)
+        {
+            return NativeFfiProbeResult.Unavailable(
+                NativeFfiProbeFailure.ProbeFailed,
+                "networking",
+                selectedPath,
+                attemptedPaths,
+                exportName,
+                $"{error.GetType().FullName}: {error.Message}");
+        }
+    }
+
+    private static string NativeNetworkLibraryFileName()
+    {
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            return "acacia_net.dll";
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+            return "libacacia_net.dylib";
+        return "libacacia_net.so";
     }
 
     // -----------------------------------------------------------------------

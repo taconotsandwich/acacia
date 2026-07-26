@@ -176,7 +176,7 @@ public class CollectionsSpatialMapTests
     [Fact]
     public void RoundTrip_InsertQueryDispose()
     {
-        if (!CollectionsFfiAvailability.IsAvailable) return;
+        if (!CollectionsFfiAvailability.SpatialMapIsAvailable) return;
 
         var map = new SpatialMap<long>(Aabb.FromMinMax(new Vector3(-10f), new Vector3(10f)));
         try

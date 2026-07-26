@@ -172,7 +172,11 @@ public class MeshApiTests
         // realistic boundary other engine APIs hit in unit tests. If the runtime
         // dylib was not built, the FFI resolver throws too; either way the call
         // is wired, never a silent success on bad state.
-        if (NativeFfiFixture.LoadedHandle == IntPtr.Zero)
+        if (!NativeFfiFixture.IsAvailable(
+                "rendering.mesh-create",
+                "acacia_mesh_create_from_data",
+                "acacia_get_last_error",
+                "acacia_clear_error"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         // MeshData is a ref struct, so it cannot be captured by an Assert.Throws

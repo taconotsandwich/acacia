@@ -22,7 +22,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void AddObstacleCapsule_NonPositiveDimensions_Throws()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         using var builder = new NavMeshBuilder();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             builder.AddObstacleCapsule(Vector3.Zero, 0f, 1f));
@@ -37,7 +37,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void AddOffMeshLink_NonPositiveRadius_Throws()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         using var builder = new NavMeshBuilder();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             builder.AddOffMeshLink(Vector3.Zero, Vector3.UnitX, 0f, true, 2));
@@ -48,7 +48,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void AddBuilderInputs_WithNonFiniteGeometry_Throws()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         using var builder = new NavMeshBuilder();
         var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
 
@@ -73,7 +73,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void AddSurface_EmptyVertices_Throws()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         using var builder = new NavMeshBuilder();
         Assert.Throws<ArgumentException>(() =>
             builder.AddSurface(ReadOnlySpan<Vector3>.Empty, new uint[] { 0, 1, 2 }.AsSpan()));
@@ -82,7 +82,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void AddSurface_EmptyIndices_Throws()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         using var builder = new NavMeshBuilder();
         var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
         Assert.Throws<ArgumentException>(() =>
@@ -92,7 +92,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void Disposed_Operations_Throw()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         var builder = new NavMeshBuilder();
         builder.Dispose();
         var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
@@ -152,7 +152,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void NavMeshBuilder_CreateAddSurfaceAddObstacleBake_RoundTrip()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
 
         const float size = 64f;
         var verts = new[]
@@ -192,7 +192,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void BakeTiled_WithBuilder_ObstacleCarvesPolys()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
 
         const float size = 64f;
         var verts = new[]
@@ -261,7 +261,7 @@ public class NavMeshBuilderTests
     [Fact]
     public void BakeTiled_WithBuilder_RejectsNonPositiveTileSize()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         using var builder = new NavMeshBuilder();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             NavMesh.BakeTiled(builder, NavMesh.DefaultBakeSettings, 0f));

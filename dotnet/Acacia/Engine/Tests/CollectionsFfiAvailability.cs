@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace Acacia.Engine.Tests;
 
 /// <summary>
@@ -10,29 +8,41 @@ namespace Acacia.Engine.Tests;
 /// probe below reports <c>true</c> and the gated tests exercise the FFI
 /// end-to-end. When the dylib is missing (e.g. a fresh checkout that has not
 /// run <c>cargo build</c>) the probe stays <c>false</c> and the gated tests
-/// short-circuit gracefully.
+/// short-circuit in ordinary local runs; required-native mode fails instead.
 /// </summary>
 internal static class CollectionsFfiAvailability
 {
-    private static readonly Lazy<bool> Probe = new(DetectNativeAvailability);
+    public static bool SpatialMapIsAvailable => NativeFfiFixture.IsAvailable(
+        "collections.spatial-map",
+        "acacia_collections_spatial_map_new",
+        "acacia_collections_spatial_map_insert",
+        "acacia_collections_spatial_map_remove",
+        "acacia_collections_spatial_map_update",
+        "acacia_collections_spatial_map_query_aabb",
+        "acacia_collections_spatial_map_query_sphere",
+        "acacia_collections_spatial_map_rebuild",
+        "acacia_collections_spatial_map_clear",
+        "acacia_collections_spatial_map_len",
+        "acacia_collections_spatial_map_dispose");
 
-    public static bool IsAvailable => Probe.Value;
+    public static bool KdTreeIsAvailable => NativeFfiFixture.IsAvailable(
+        "collections.kd-tree",
+        "acacia_collections_kd_tree_build",
+        "acacia_collections_kd_tree_nearest",
+        "acacia_collections_kd_tree_k_nearest",
+        "acacia_collections_kd_tree_within_radius",
+        "acacia_collections_kd_tree_len",
+        "acacia_collections_kd_tree_dispose");
 
-    private static bool DetectNativeAvailability()
-    {
-        try
-        {
-            // Probe the loaded runtime dylib first; fall back to the main
-            // program handle so this remains true in hosts that link the FFI
-            // statically (e.g. the editor playmode runtime).
-            IntPtr handle = NativeFfiFixture.LoadedHandle;
-            if (handle == IntPtr.Zero)
-                handle = NativeLibrary.GetMainProgramHandle();
-            return NativeLibrary.TryGetExport(handle, "acacia_collections_spatial_map_new", out _);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    public static bool BvhTreeIsAvailable => NativeFfiFixture.IsAvailable(
+        "collections.bvh-tree",
+        "acacia_collections_bvh_tree_build",
+        "acacia_collections_bvh_tree_insert",
+        "acacia_collections_bvh_tree_remove",
+        "acacia_collections_bvh_tree_query_aabb",
+        "acacia_collections_bvh_tree_raycast",
+        "acacia_collections_bvh_tree_rebuild",
+        "acacia_collections_bvh_tree_clear",
+        "acacia_collections_bvh_tree_len",
+        "acacia_collections_bvh_tree_dispose");
 }

@@ -10,8 +10,8 @@ namespace Acacia.Engine.Tests;
 /// <see cref="CollectionsSpatialMapTests"/>: argument-validation and
 /// reflective shape checks always run, but anything that reaches the
 /// <c>acacia_tiled_nav_*</c> FFI is gated behind
-/// <see cref="TiledNavMeshFfiAvailability.IsAvailable"/> so the suite stays
-/// green when the native library is not loaded into the test host. The
+/// <see cref="TiledNavMeshFfiAvailability.TiledIsAvailable"/> so optional local
+/// runs stay green when the native library is not loaded into the test host. The
 /// cross-crate Phase 9 integration suite hosts the FFI and exercises the
 /// gated scenarios end-to-end.
 /// </summary>
@@ -79,7 +79,7 @@ public class TiledNavMeshTests
     [Fact]
     public void Constructor_WithValidArgs_CreatesHandle()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(64f, 0u);
         // Reaching this line proves the native handle was non-zero.
@@ -89,7 +89,7 @@ public class TiledNavMeshTests
     [Fact]
     public void Dispose_Twice_IsIdempotent()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         var mesh = new TiledNavMesh(32f, 0u);
         mesh.Dispose();
@@ -100,7 +100,7 @@ public class TiledNavMeshTests
     [Fact]
     public void LoadTile_WithEmptyBytes_Throws()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         // Empty span is rejected by the wrapper before touching the FFI;
@@ -111,7 +111,7 @@ public class TiledNavMeshTests
     [Fact]
     public void LoadTile_WithInvalidBytes_Throws()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         // Random bytes will fail to decode at the native layer; the wrapper
@@ -123,7 +123,7 @@ public class TiledNavMeshTests
     [Fact]
     public void UnloadTile_NonExistent_ReturnsFalse()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         Assert.False(mesh.UnloadTile(123, 456));
@@ -132,7 +132,7 @@ public class TiledNavMeshTests
     [Fact]
     public void FindPath_OnEmptyMesh_ReturnsEmpty()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         // No tiles loaded -> no path; TryFindPath returns false and writes Empty.
@@ -144,7 +144,7 @@ public class TiledNavMeshTests
     [Fact]
     public void FindPath_OnEmptyMesh_ThrowsViaFindPath()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         Assert.Throws<InvalidOperationException>(() => mesh.FindPath(Vector3.Zero, Vector3.One));
@@ -153,7 +153,7 @@ public class TiledNavMeshTests
     [Fact]
     public void LoadTile_FindPathWithinTile_ReturnsValidPath()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         byte[] tile = TiledNavMeshFfiAvailability.BakeGridTile(0, 0);
@@ -173,7 +173,7 @@ public class TiledNavMeshTests
     [Fact]
     public void LoadTile_FindPathAcrossTiles_TraversesPortals()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         // Two horizontally-adjacent tiles share an edge at world x=10.
@@ -193,7 +193,7 @@ public class TiledNavMeshTests
     [Fact]
     public void FindPath_BufferDoublingRetry()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         // Lay down a 4x1 strip of tiles so the path is long enough to
         // exercise at least one capacity doubling (initial cap = 64).
@@ -213,7 +213,7 @@ public class TiledNavMeshTests
     [Fact]
     public void MethodAfterDispose_Throws()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         var mesh = new TiledNavMesh(10f, 0u);
         mesh.Dispose();
@@ -227,7 +227,7 @@ public class TiledNavMeshTests
     [Fact]
     public void RegisterAsAgentMesh_RoundTrip()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         // Pin a transient world (with a default NavigationWorld resource) on
         // this thread so register_tiled / unregister_tiled can reach a real
@@ -295,7 +295,7 @@ public class TiledNavMeshTests
     [Fact]
     public void SetStreamingPolicy_RejectsNegativeRadius()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -311,7 +311,7 @@ public class TiledNavMeshTests
     [Fact]
     public void SetStreamingPolicy_RoundTrip()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         // Wrapper must throw if the native side rejects the policy. Valid
@@ -322,7 +322,7 @@ public class TiledNavMeshTests
     [Fact]
     public void SetFilesystemSource_RoundTrip()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         // Use the system tempdir; the call doesn't require the directory to
@@ -333,7 +333,7 @@ public class TiledNavMeshTests
     [Fact]
     public void SetFilesystemSource_NullPathThrows()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         Assert.Throws<ArgumentNullException>(() => mesh.SetFilesystemSource(null!));
@@ -344,7 +344,7 @@ public class TiledNavMeshTests
     [Fact]
     public void TickStreaming_OnEmptyPolicy_ReturnsZeroes()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         // No policy/source installed -> Rust tick returns the default
@@ -361,7 +361,7 @@ public class TiledNavMeshTests
     [Fact]
     public void SetStreamingPolicy_WithRetry_RoundTrip()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         var retry = new TileRetryPolicy(
@@ -375,7 +375,7 @@ public class TiledNavMeshTests
     [Fact]
     public void SetStreamingPolicy_WithRetry_RejectsBadBackoffMultiplier()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
         var bad = new TileRetryPolicy(1u, 100u, 0.5f, 5000u);
@@ -402,7 +402,7 @@ public class TiledNavMeshTests
     [Fact]
     public void StreamingMethods_AfterDispose_Throw()
     {
-        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         var mesh = new TiledNavMesh(10f, 0u);
         mesh.Dispose();
@@ -420,35 +420,55 @@ public class TiledNavMeshTests
 /// <c>libacacia_runtime</c> at module-initialiser time; when that succeeds
 /// the probe below reports <c>true</c> and the gated tests exercise the FFI
 /// end-to-end. When the dylib has not been built (fresh checkout) the probe
-/// stays <c>false</c> and the gated tests short-circuit gracefully.
+/// stays <c>false</c> and the gated tests short-circuit only in optional mode.
 /// </summary>
 internal static class TiledNavMeshFfiAvailability
 {
-    private static readonly Lazy<bool> Probe = new(DetectNativeAvailability);
+    public static bool TiledIsAvailable => NativeFfiFixture.IsAvailable(
+        "tiled-navmesh",
+        "acacia_tiled_nav_create",
+        "acacia_tiled_nav_destroy",
+        "acacia_tiled_nav_load_tile_from_bytes",
+        "acacia_tiled_nav_unload_tile",
+        "acacia_tiled_nav_find_path",
+        "acacia_nav_world_register_tiled",
+        "acacia_nav_world_unregister_tiled",
+        "acacia_tiled_nav_set_streaming_policy",
+        "acacia_tiled_nav_set_streaming_policy_with_retry",
+        "acacia_tiled_nav_set_filesystem_source",
+        "acacia_tiled_nav_tick_streaming",
+        "acacia_tiled_nav_bake_test_grid_tile",
+        "acacia_tiled_nav_free_test_bytes",
+        "acacia_get_last_error",
+        "acacia_clear_error");
 
-    public static bool IsAvailable => Probe.Value;
-
-    private static bool DetectNativeAvailability()
-    {
-        try
-        {
-            IntPtr handle = NativeFfiFixture.LoadedHandle;
-            if (handle == IntPtr.Zero)
-                handle = NativeLibrary.GetMainProgramHandle();
-            return NativeLibrary.TryGetExport(handle, "acacia_tiled_nav_create", out _)
-                && NativeLibrary.TryGetExport(handle, "acacia_tiled_nav_bake_test_grid_tile", out _);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    public static bool BuilderIsAvailable => NativeFfiFixture.IsAvailable(
+        "navmesh.builder",
+        "acacia_nav_builder_create",
+        "acacia_nav_builder_destroy",
+        "acacia_nav_builder_clear",
+        "acacia_nav_builder_add_surface",
+        "acacia_nav_builder_add_obstacle_box",
+        "acacia_nav_builder_add_obstacle_capsule",
+        "acacia_nav_builder_add_area_modifier",
+        "acacia_nav_builder_add_off_mesh_link",
+        "acacia_nav_builder_bake_tiled",
+        "acacia_nav_bake_tiled_count",
+        "acacia_nav_bake_tiled_get_tile",
+        "acacia_nav_bake_tiled_copy_bytes",
+        "acacia_nav_bake_tiled_destroy",
+        "acacia_tiled_nav_create",
+        "acacia_tiled_nav_load_tile_from_bytes",
+        "acacia_tiled_nav_destroy",
+        "acacia_tiled_nav_find_path",
+        "acacia_get_last_error",
+        "acacia_clear_error");
 
     /// <summary>
     /// Produce ATIL-encoded bytes for a 10x10 walkable grid tile at the given
     /// tile coordinate. Backed by the Rust-side
     /// <c>acacia_tiled_nav_bake_test_grid_tile</c> helper. Only callable when
-    /// <see cref="IsAvailable"/> is true.
+    /// <see cref="TiledIsAvailable"/> is true.
     /// </summary>
     public static byte[] BakeGridTile(int tileX, int tileZ)
     {

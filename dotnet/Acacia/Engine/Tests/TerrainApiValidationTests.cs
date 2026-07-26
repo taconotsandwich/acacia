@@ -350,17 +350,11 @@ public class TerrainApiValidationTests
     [Fact]
     public void TileContentFfiSymbols_AreExportedFromRuntime()
     {
-        // Retention check: the six hand-written terrain tile content FFI
-        // symbols must be resolvable from the built runtime dylib (proves
-        // the explicit `retain!` entries in acacia-runtime keep them in
-        // the dynamic symbol table). Fail-soft on a fresh checkout with no
-        // built runtime, matching the other FFI-gated tests.
-        IntPtr handle = NativeFfiFixture.LoadedHandle;
-        if (handle == IntPtr.Zero
-            || !NativeLibrary.TryGetExport(handle, "acacia_terrain_create_tile", out _))
-            return;
-
-        foreach (string symbol in new[]
+        // Retention check: the six terrain tile content FFI symbols must be
+        // resolvable from the built runtime dylib, proving generated retention
+        // keeps them in the dynamic symbol table. A fresh checkout may omit
+        // them only when native FFI is not required.
+        string[] symbols =
         {
             "acacia_terrain_create_tile",
             "acacia_terrain_update_tile",
@@ -368,7 +362,12 @@ public class TerrainApiValidationTests
             "acacia_terrain_read_heights",
             "acacia_terrain_release_tile",
             "acacia_terrain_get_tile_state",
-        })
+        };
+        if (!NativeFfiFixture.IsAvailable("terrain.tile-content", symbols))
+            return;
+
+        IntPtr handle = NativeFfiFixture.LoadedHandle;
+        foreach (string symbol in symbols)
         {
             Assert.True(
                 NativeLibrary.TryGetExport(handle, symbol, out _),
