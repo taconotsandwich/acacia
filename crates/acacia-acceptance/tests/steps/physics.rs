@@ -65,9 +65,14 @@ fn re_run_is_bit_identical(world: &mut AcceptanceWorld) {
         .backend
         .exit()
         .unwrap_or_else(|err| panic!("exit play mode: {err}"));
+    let project_root = world
+        .fixture
+        .as_ref()
+        .expect("the fixture working copy must live for the scenario")
+        .working_root();
     world
         .backend
-        .enter(&node_file, &world.project_root)
+        .enter(&node_file, project_root)
         .unwrap_or_else(|err| panic!("re-enter play mode: {err}"));
     world
         .backend

@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_acceptance::AcceptanceWorld;
+use acacia_acceptance::{resolve_fixture_source, AcceptanceWorld, FixtureWorkspace};
 use acacia_editor_play::PlayModeBackend;
 use acacia_node::{parse_node_file, read_node_file};
 use cucumber::{given, then, when};
@@ -30,33 +30,23 @@ fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
-/// Resolve a fixture project by `name`, preferring this crate's own
-/// `tests/fixtures/<name>` when it carries a manifest and otherwise falling back
-/// to the shared `samples/<name>`.
-fn resolve_project_root(name: &str) -> PathBuf {
-    let local = fixtures_dir().join(name);
-    if local.join("acacia.toml").is_file() {
-        return local;
-    }
-    samples_dir().join(name)
-}
-
 #[given(expr = "the fixture project {word}")]
 fn fixture_project(world: &mut AcceptanceWorld, name: String) {
-    let project_root = resolve_project_root(&name);
     assert!(
-        project_root.join("acacia.toml").is_file(),
-        "fixture project {name} not found at {}",
-        project_root.display()
+        world.fixture.is_none(),
+        "a scenario may select exactly one fixture project"
     );
-
-    let world_path = project_root.join(STARTUP_WORLD);
+    let source_root = resolve_fixture_source(&name, &fixtures_dir(), &samples_dir())
+        .unwrap_or_else(|err| panic!("resolve fixture project {name}: {err}"));
+    let fixture = FixtureWorkspace::copy_from(&source_root)
+        .unwrap_or_else(|err| panic!("isolate fixture project {name}: {err}"));
+    let world_path = fixture.working_root().join(STARTUP_WORLD);
     let source = read_node_file(&world_path)
         .unwrap_or_else(|err| panic!("read {}: {err}", world_path.display()));
     let node_file = parse_node_file(&source)
         .unwrap_or_else(|err| panic!("parse {}: {err}", world_path.display()));
 
-    world.project_root = project_root;
+    world.fixture = Some(fixture);
     world.world = Some(node_file);
 }
 
@@ -66,9 +56,14 @@ fn world_loaded(world: &mut AcceptanceWorld) {
         .world
         .clone()
         .expect("a fixture project must be selected before entering play mode");
+    let project_root = world
+        .fixture
+        .as_ref()
+        .expect("the selected fixture must retain its scenario-owned working copy")
+        .working_root();
     world
         .backend
-        .enter(&node_file, &world.project_root)
+        .enter(&node_file, project_root)
         .unwrap_or_else(|err| panic!("enter play mode: {err}"));
 }
 

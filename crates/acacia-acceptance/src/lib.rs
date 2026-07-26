@@ -3,6 +3,7 @@
 
 mod contract;
 mod evidence;
+mod fixture;
 
 use std::path::{Path, PathBuf};
 
@@ -19,14 +20,15 @@ pub use evidence::{
     EvidenceAggregationError, EvidenceOutput, EvidenceReport, EvidenceSummary, ScenarioEvidence,
     ScenarioEvidenceCollector, EVIDENCE_ENV, FINAL_MARKER,
 };
+pub use fixture::{resolve_fixture_source, FixtureIsolationError, FixtureWorkspace};
 
 /// State threaded through the steps of one scenario.
 #[derive(Debug, Default, World)]
 pub struct AcceptanceWorld {
     /// The live headless engine backend that runs play mode.
     pub backend: RuntimePlayBackend,
-    /// Root of the fixture project whose assets and scripts resolve against it.
-    pub project_root: PathBuf,
+    /// Scenario-owned fixture copy, including explicit source and working roots.
+    pub fixture: Option<FixtureWorkspace>,
     /// The world document parsed from the fixture, entered into play mode.
     pub world: Option<NodeFile>,
     /// The world read back after stepping, which the `Then` steps assert on.
