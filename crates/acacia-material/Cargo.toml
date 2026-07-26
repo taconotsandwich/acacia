@@ -37,6 +37,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 # The authored-merge test drives apply_authored_pipeline through a registry
 # populated by every render package that owns catalog features, so it needs the
 # UI and 2D packages' concrete features and register fns.

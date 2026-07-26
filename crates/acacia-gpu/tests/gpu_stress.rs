@@ -1,39 +1,9 @@
-use std::sync::OnceLock;
-
 use acacia_gpu::api::{BufferDescriptor as DeviceBufferDescriptor, CommandEncoderDescriptor};
 use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d, GpuDevice,
-    GpuError, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TexturePool,
-    TextureStore, TextureUsages,
+    test_helpers::try_init_gpu, BufferDescriptor, BufferHandle, BufferPool, BufferStore,
+    BufferUsages, Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
+    TexturePool, TextureStore, TextureUsages,
 };
-
-fn try_init_gpu() -> Option<&'static GpuDevice> {
-    static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
-    GPU.get_or_init(|| match GpuDevice::new(None) {
-        Ok(device) => {
-            extern "C" {
-                fn atexit(f: extern "C" fn()) -> std::ffi::c_int;
-                fn _exit(status: std::ffi::c_int) -> !;
-            }
-            extern "C" fn destroy_gpu() {
-                if let Some(Some(device)) = GPU.get() {
-                    let _ = device.poll_and_destroy();
-                }
-                unsafe { _exit(0) }
-            }
-            unsafe {
-                let _ = atexit(destroy_gpu);
-            }
-            Some(device)
-        }
-        Err(GpuError::NoAdapter(failure)) => {
-            eprintln!("skipping GPU stress test: {failure}");
-            None
-        }
-        Err(error) => panic!("initialize GPU stress device: {error}"),
-    })
-    .as_ref()
-}
 
 #[test]
 fn buffer_store_churn_never_revalidates_stale_handles() {

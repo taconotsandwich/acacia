@@ -1,22 +1,11 @@
 use std::sync::Arc;
 
 use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor};
-use acacia_gpu::{BufferUsages, GpuDevice, GpuError};
-
-fn open_backend() -> Option<GpuDevice> {
-    match GpuDevice::new(None) {
-        Ok(gpu) => Some(gpu),
-        Err(GpuError::NoAdapter(failure)) => {
-            eprintln!("skipping live recording test: {failure}");
-            None
-        }
-        Err(error) => panic!("failed to open linked backend: {error}"),
-    }
-}
+use acacia_gpu::{test_helpers::try_init_gpu, BufferUsages};
 
 #[test]
 fn linked_backend_preserves_concurrently_recorded_packet_order() {
-    let Some(gpu) = open_backend() else {
+    let Some(gpu) = try_init_gpu().cloned() else {
         return;
     };
     let backend_name = gpu.backend().name.clone();

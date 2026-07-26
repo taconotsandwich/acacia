@@ -45,6 +45,7 @@ tracing = { workspace = true }
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest = { workspace = true }

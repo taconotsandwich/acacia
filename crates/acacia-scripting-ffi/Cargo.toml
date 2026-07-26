@@ -228,6 +228,7 @@ tokio = { workspace = true, default-features = false, features = ["rt", "sync", 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }

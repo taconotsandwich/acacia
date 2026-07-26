@@ -20,7 +20,8 @@ mod selection;
 pub mod shader_module_store;
 pub(crate) mod slot_map;
 pub mod surface;
-pub(crate) mod test_helpers;
+#[doc(hidden)]
+pub mod test_helpers;
 pub mod texture_pool;
 pub mod texture_store;
 pub mod timestamp_query;

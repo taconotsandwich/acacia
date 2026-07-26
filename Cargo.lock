@@ -70,6 +70,7 @@ dependencies = [
  "acacia-derive",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
@@ -308,6 +309,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-mesh",
  "acacia-node",
  "acacia-render",
@@ -634,6 +636,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-gizmos",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-graph",
  "acacia-graph-view",
  "acacia-image",
@@ -767,6 +770,13 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "web-sys",
+]
+
+[[package]]
+name = "acacia-gpu-test-support"
+version = "0.1.0"
+dependencies = [
+ "acacia-gpu",
 ]
 
 [[package]]
@@ -1026,6 +1036,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-node",
  "acacia-render",
  "acacia-shader",
@@ -1089,6 +1100,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-image",
  "acacia-loader",
  "acacia-mesh",
@@ -1428,6 +1440,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
@@ -1676,6 +1689,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-image",
  "acacia-input",
  "acacia-light2d",
@@ -1728,6 +1742,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-graph",
  "acacia-loader",
  "acacia-rhi",
@@ -1851,6 +1866,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-image",
  "acacia-import",
  "acacia-loader",
@@ -2014,6 +2030,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-gpu-test-support",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",

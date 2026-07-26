@@ -7,47 +7,11 @@
 //!
 //! Skips cleanly when no GPU adapter is available (headless CI); runs on Metal.
 
-use std::sync::OnceLock;
-
 use acacia_gpu::{
-    read_texture_rgba8, Extent3d, GpuDevice, GpuError, RuntimeTextureFormat, Tex2DRegistry,
+    read_texture_rgba8, test_helpers::try_init_gpu, Extent3d, RuntimeTextureFormat, Tex2DRegistry,
     TexelCopyBufferLayout, TextureDescriptor, TextureDimension, TextureFormat, TextureStore,
     TextureUsages,
 };
-
-// Mirrors the gpu_phase_gate teardown: a single shared device destroyed via an
-// atexit handler that hard-exits, avoiding the intermittent SIGSEGV that wgpu
-// device drop can trigger during normal process exit.
-fn try_init_gpu() -> Option<&'static GpuDevice> {
-    static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
-    GPU.get_or_init(|| match GpuDevice::new(None) {
-        Ok(device) => {
-            extern "C" {
-                fn atexit(f: extern "C" fn()) -> std::ffi::c_int;
-                fn _exit(status: std::ffi::c_int) -> !;
-            }
-            extern "C" fn destroy_gpu() {
-                if let Some(Some(dev)) = GPU.get() {
-                    let _ = dev.poll_and_destroy();
-                }
-                unsafe { _exit(0) }
-            }
-            unsafe {
-                atexit(destroy_gpu);
-            }
-            Some(device)
-        }
-        Err(GpuError::NoAdapter(_)) => {
-            eprintln!("skipping GPU test: no adapter available");
-            None
-        }
-        Err(e) => {
-            eprintln!("skipping GPU test: {e}");
-            None
-        }
-    })
-    .as_ref()
-}
 
 #[test]
 fn read_texture_rgba8_strips_row_padding() {

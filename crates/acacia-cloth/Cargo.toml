@@ -40,6 +40,7 @@ hashbrown.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 proptest.workspace = true
 insta.workspace = true
 serde_json.workspace = true
