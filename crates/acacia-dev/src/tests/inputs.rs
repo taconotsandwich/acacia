@@ -86,6 +86,37 @@ fn commands_without_a_scoped_package_graph_take_the_whole_tree() {
 }
 
 #[test]
+fn dotnet_steps_scope_to_managed_sources_and_binding_inputs() {
+    let root = workspace_root().expect("workspace root");
+    let steps = [
+        probe_step(
+            "dotnet",
+            vec![
+                "test",
+                "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
+            ],
+        ),
+        probe_step("python3", vec!["scripts/check.py"]),
+    ];
+
+    let pathspecs = step_pathspecs(&root, &steps);
+    assert_eq!(
+        pathspecs[0],
+        vec![
+            ".config/dotnet-tools.json".to_string(),
+            "bindings".to_string(),
+            "dotnet".to_string(),
+        ],
+        "dotnet steps must bind the managed tree, generated native bindings, and pinned tools"
+    );
+    assert_eq!(
+        pathspecs[1],
+        vec![".".to_string()],
+        "unknown non-cargo programs must remain conservatively whole-tree"
+    );
+}
+
+#[test]
 fn workspace_steps_resolve_to_their_own_dependency_closures() {
     let root = workspace_root().expect("workspace root");
     // Resolved in one batch so the whole test costs a single `cargo metadata`.
@@ -127,7 +158,17 @@ fn workspace_steps_resolve_to_their_own_dependency_closures() {
         pathspecs[2]
     );
 
-    for index in 3..=8 {
+    assert_eq!(
+        pathspecs[5],
+        vec![
+            ".config/dotnet-tools.json".to_string(),
+            "bindings".to_string(),
+            "dotnet".to_string(),
+        ],
+        "managed tests must not widen to the whole repository"
+    );
+
+    for index in [3, 4, 6, 7, 8] {
         assert_eq!(
             pathspecs[index],
             vec![".".to_string()],
@@ -241,5 +282,82 @@ fn scoped_step_fingerprints_ignore_edits_outside_their_closure() {
         first,
         fingerprint(&pathspecs[0]),
         "an edit inside the closure must invalidate the step"
+    );
+}
+
+#[test]
+fn dotnet_fingerprint_ignores_unrelated_rust_but_tracks_managed_and_binding_edits() {
+    let temp = init_scratch_workspace();
+    let root = temp.path();
+    for directory in ["dotnet/Acacia/Engine", "bindings/output", ".config"] {
+        std::fs::create_dir_all(root.join(directory)).unwrap();
+    }
+    std::fs::write(
+        root.join("dotnet/Acacia/Engine/Engine.cs"),
+        b"public static class Engine { }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("bindings/output/ffi_types.rs"),
+        b"pub const ABI: u32 = 1;\n",
+    )
+    .unwrap();
+    std::fs::write(root.join(".config/dotnet-tools.json"), b"{\"version\":1}\n").unwrap();
+    run_git(root, &["add", "."]);
+    run_git(root, &["commit", "-m", "managed inputs"]);
+
+    let step = probe_step(
+        "dotnet",
+        vec![
+            "test",
+            "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
+        ],
+    );
+    let pathspecs = step_pathspecs(root, std::slice::from_ref(&step));
+    let fingerprint = || {
+        FingerprintMemo::default()
+            .fingerprint(root, &pathspecs[0], "salt")
+            .expect("fingerprint the scratch workspace")
+    };
+    let baseline = fingerprint();
+
+    std::fs::write(
+        root.join("crates/gamma/src/lib.rs"),
+        b"pub fn value() -> u8 { 2 }\n",
+    )
+    .unwrap();
+    assert_eq!(
+        baseline,
+        fingerprint(),
+        "an unrelated Rust edit must keep the dotnet fingerprint stable"
+    );
+
+    std::fs::write(
+        root.join("dotnet/Acacia/Engine/Engine.cs"),
+        b"public static class Engine { public const int Abi = 2; }\n",
+    )
+    .unwrap();
+    let managed_edit = fingerprint();
+    assert_ne!(
+        baseline, managed_edit,
+        "a managed source edit must invalidate the dotnet fingerprint"
+    );
+
+    std::fs::write(
+        root.join("bindings/output/ffi_types.rs"),
+        b"pub const ABI: u32 = 2;\n",
+    )
+    .unwrap();
+    let binding_edit = fingerprint();
+    assert_ne!(
+        managed_edit, binding_edit,
+        "a native binding edit must invalidate the dotnet fingerprint"
+    );
+
+    std::fs::write(root.join(".config/dotnet-tools.json"), b"{\"version\":2}\n").unwrap();
+    assert_ne!(
+        binding_edit,
+        fingerprint(),
+        "a pinned dotnet tool change must invalidate the dotnet fingerprint"
     );
 }

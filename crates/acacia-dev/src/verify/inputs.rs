@@ -26,6 +26,12 @@ const CARGO_BASE_INPUTS: &[&str] = &[
     "rust-toolchain.toml",
 ];
 
+// Managed builds and tests execute the checked-in C# tree and its generated
+// native binding counterparts. The tool manifest pins ILVerify for the Weaver
+// qualification step. Keeping this scope explicit prevents unrelated Rust-only
+// changes from permanently invalidating every dotnet cache entry.
+const DOTNET_INPUTS: &[&str] = &[".config/dotnet-tools.json", "bindings", "dotnet"];
+
 // Repo trees a workspace package reads that no manifest declares. These build
 // scripts mirror the shared `shaders/` tree into their own output, and
 // acacia-project's scaffold loads `samples/catalog.toml` and copies the sample
@@ -83,6 +89,14 @@ pub(crate) fn step_pathspecs(root: &Path, steps: &[Step]) -> Vec<Vec<String>> {
     steps
         .iter()
         .map(|step| {
+            if step.program == "dotnet" {
+                let mut pathspecs: Vec<String> = DOTNET_INPUTS
+                    .iter()
+                    .map(|path| (*path).to_string())
+                    .collect();
+                pathspecs.extend(extra_inputs(STEP_EXTRA_INPUTS, step.name));
+                return canonical(pathspecs);
+            }
             let Some(packages) = cargo_scoped_packages(step) else {
                 return whole_tree();
             };
