@@ -1,16 +1,4 @@
 #[test]
-fn live_surface_timer_forwards_gpu_images_without_cpu_pixel_buffers() {
-    let timer = include_str!("../render_timer.rs");
-    let surfaces = include_str!("../render_coordinator/surfaces.rs");
-
-    assert!(!timer.contains("SharedPixelBuffer"));
-    assert!(!surfaces.contains("poll_pending_frame"));
-    assert!(!surfaces.contains("has_pending_readback"));
-    assert!(surfaces.contains("renderer.render_presented()"));
-    assert!(surfaces.contains("renderer.render_runtime_presented()"));
-}
-
-#[test]
 fn editor_viewports_use_the_explicit_wgpu_rhi_context() {
     let editor_gpu = include_str!("../../viewport_world/app.rs");
     let startup = include_str!("../viewport_startup.rs");

@@ -13,6 +13,70 @@ use super::super::inspector_helpers::{
 use super::super::surface_sync::set_inspector_field_error_surfaces;
 use super::super::ActionContext;
 
+trait ReferenceTypeEditor {
+    type Output;
+
+    fn set_component_reference_type(
+        &mut self,
+        node_id: &str,
+        owner: &str,
+        field: &str,
+        type_id: Option<u64>,
+    ) -> Self::Output;
+
+    fn set_script_reference_type(
+        &mut self,
+        node_id: &str,
+        owner: &str,
+        field: &str,
+        type_id: Option<u64>,
+    ) -> Self::Output;
+}
+
+impl ReferenceTypeEditor for acacia_editor::session::EditorSession {
+    type Output = EditorCommandResult;
+
+    fn set_component_reference_type(
+        &mut self,
+        node_id: &str,
+        owner: &str,
+        field: &str,
+        type_id: Option<u64>,
+    ) -> Self::Output {
+        self.set_node_component_reference_type(node_id, owner, field, type_id)
+    }
+
+    fn set_script_reference_type(
+        &mut self,
+        node_id: &str,
+        owner: &str,
+        field: &str,
+        type_id: Option<u64>,
+    ) -> Self::Output {
+        self.set_node_script_reference_type(node_id, owner, field, type_id)
+    }
+}
+
+fn selected_reference_type(raw: &str) -> Result<Option<u64>, std::num::ParseIntError> {
+    raw.parse::<u64>()
+        .map(|type_id| (type_id != 0).then_some(type_id))
+}
+
+fn commit_reference_type<T: ReferenceTypeEditor>(
+    editor: &mut T,
+    node_id: &str,
+    owner: &str,
+    field: &str,
+    selected_type: Option<u64>,
+    script: bool,
+) -> T::Output {
+    if script {
+        editor.set_script_reference_type(node_id, owner, field, selected_type)
+    } else {
+        editor.set_component_reference_type(node_id, owner, field, selected_type)
+    }
+}
+
 /// Report a field commit's outcome onto the shared inspector-field-error
 /// bridge state: a failure stamps the row so its widget (FlatField/ChannelField)
 /// shows the error border/tooltip; a success clears whatever error is
@@ -211,24 +275,14 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
             }
             let owner = owner.to_string();
             let field = field.to_string();
-            let Ok(type_id) = type_id.as_str().parse::<u64>() else {
+            let Ok(selected_type) = selected_reference_type(type_id.as_str()) else {
                 return;
             };
-            let selected_type = (type_id != 0).then_some(type_id);
             let live_node_id = node_id.clone();
             let owner_for_report = owner.clone();
             let field_for_report = field.clone();
             let result = run_command(&context, &window, move |session| {
-                if script {
-                    session.set_node_script_reference_type(&node_id, &owner, &field, selected_type)
-                } else {
-                    session.set_node_component_reference_type(
-                        &node_id,
-                        &owner,
-                        &field,
-                        selected_type,
-                    )
-                }
+                commit_reference_type(session, &node_id, &owner, &field, selected_type, script)
             });
             report_field_commit(
                 &window,
@@ -293,4 +347,151 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
             });
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    enum RecordedReferenceEdit {
+        Component {
+            node_id: String,
+            owner: String,
+            field: String,
+            type_id: Option<u64>,
+        },
+        Script {
+            node_id: String,
+            owner: String,
+            field: String,
+            type_id: Option<u64>,
+        },
+    }
+
+    #[derive(Default)]
+    struct RecordingEditor {
+        edits: Vec<RecordedReferenceEdit>,
+    }
+
+    impl ReferenceTypeEditor for RecordingEditor {
+        type Output = ();
+
+        fn set_component_reference_type(
+            &mut self,
+            node_id: &str,
+            owner: &str,
+            field: &str,
+            type_id: Option<u64>,
+        ) {
+            self.edits.push(RecordedReferenceEdit::Component {
+                node_id: node_id.to_string(),
+                owner: owner.to_string(),
+                field: field.to_string(),
+                type_id,
+            });
+        }
+
+        fn set_script_reference_type(
+            &mut self,
+            node_id: &str,
+            owner: &str,
+            field: &str,
+            type_id: Option<u64>,
+        ) {
+            self.edits.push(RecordedReferenceEdit::Script {
+                node_id: node_id.to_string(),
+                owner: owner.to_string(),
+                field: field.to_string(),
+                type_id,
+            });
+        }
+    }
+
+    #[test]
+    fn serialized_reference_picker_routes_the_exact_type_id_and_owner_kind() {
+        let exact_type = u64::MAX - 17;
+        let mut editor = RecordingEditor::default();
+
+        commit_reference_type(
+            &mut editor,
+            "node-7",
+            "Game.Owner",
+            "target",
+            selected_reference_type(&exact_type.to_string()).unwrap(),
+            false,
+        );
+        commit_reference_type(
+            &mut editor,
+            "node-7",
+            "Game.Script",
+            "target",
+            selected_reference_type("42").unwrap(),
+            true,
+        );
+        commit_reference_type(
+            &mut editor,
+            "node-7",
+            "Game.Script",
+            "target",
+            selected_reference_type("0").unwrap(),
+            true,
+        );
+
+        assert_eq!(
+            editor.edits,
+            [
+                RecordedReferenceEdit::Component {
+                    node_id: "node-7".to_string(),
+                    owner: "Game.Owner".to_string(),
+                    field: "target".to_string(),
+                    type_id: Some(exact_type),
+                },
+                RecordedReferenceEdit::Script {
+                    node_id: "node-7".to_string(),
+                    owner: "Game.Script".to_string(),
+                    field: "target".to_string(),
+                    type_id: Some(42),
+                },
+                RecordedReferenceEdit::Script {
+                    node_id: "node-7".to_string(),
+                    owner: "Game.Script".to_string(),
+                    field: "target".to_string(),
+                    type_id: None,
+                },
+            ]
+        );
+        assert!(selected_reference_type("-1").is_err());
+        assert!(selected_reference_type("not-a-type-id").is_err());
+
+        let mut session = acacia_editor::session::EditorSession::new();
+        let component_result = commit_reference_type(
+            &mut session,
+            "missing-node",
+            "Game.Owner",
+            "target",
+            Some(exact_type),
+            false,
+        );
+        let script_result = commit_reference_type(
+            &mut session,
+            "missing-node",
+            "Game.Script",
+            "target",
+            Some(exact_type),
+            true,
+        );
+        assert!(
+            component_result
+                .message
+                .starts_with("Component edit blocked:"),
+            "{}",
+            component_result.message,
+        );
+        assert!(
+            script_result.message.starts_with("Script edit blocked:"),
+            "{}",
+            script_result.message,
+        );
+    }
 }

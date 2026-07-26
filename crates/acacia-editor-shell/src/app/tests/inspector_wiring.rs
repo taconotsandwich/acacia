@@ -178,21 +178,6 @@ fn reference_picker_actions_are_split_from_inspector_mutations() {
 }
 
 #[test]
-fn serialized_reference_type_picker_commits_exact_type_id_for_script_or_component() {
-    let inspector = super::inspector_ui_source();
-    assert!(inspector.contains("root.item.option-values[index]"));
-    assert!(inspector.contains("EditorActions.edit-reference-type("));
-    assert!(inspector.contains("root.item.script"));
-
-    let fields = include_str!("../inspector_actions/fields.rs");
-    assert!(fields.contains("bridge.on_edit_reference_type"));
-    assert!(fields.contains(".set_node_script_reference_type("));
-    assert!(fields.contains(".set_node_component_reference_type("));
-    assert!(!fields.contains("EditorService"));
-    assert!(fields.contains("(type_id != 0).then_some(type_id)"));
-}
-
-#[test]
 fn layer_mask_actions_are_split_from_inspector_mutations() {
     let app_src = include_str!("../../app.rs");
     let inspector_actions_src = include_str!("../inspector_actions.rs");
