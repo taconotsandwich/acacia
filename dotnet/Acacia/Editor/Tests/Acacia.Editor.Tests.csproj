@@ -15,4 +15,52 @@
   <ItemGroup>
     <ProjectReference Include="../Acacia.Editor.csproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <AcaciaWorkspaceRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../..'))</AcaciaWorkspaceRoot>
+    <AcaciaEditorCargoTargetRoot Condition="'$(AcaciaEditorCargoTargetRoot)' == ''">$(AcaciaWorkspaceRoot)/target</AcaciaEditorCargoTargetRoot>
+    <AcaciaEditorCargoTargetDir>$(AcaciaEditorCargoTargetRoot)/debug</AcaciaEditorCargoTargetDir>
+    <AcaciaEditorNativeLibraryName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_editor.dll</AcaciaEditorNativeLibraryName>
+    <AcaciaEditorNativeLibraryName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_editor.dylib</AcaciaEditorNativeLibraryName>
+    <AcaciaEditorNativeLibraryName Condition="'$(AcaciaEditorNativeLibraryName)' == ''">libacacia_editor.so</AcaciaEditorNativeLibraryName>
+    <AcaciaImportWorkerName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia-import-worker.exe</AcaciaImportWorkerName>
+    <AcaciaImportWorkerName Condition="'$(AcaciaImportWorkerName)' == ''">acacia-import-worker</AcaciaImportWorkerName>
+    <AcaciaEditorNativeLibraryPath>$(AcaciaEditorCargoTargetDir)/$(AcaciaEditorNativeLibraryName)</AcaciaEditorNativeLibraryPath>
+    <AcaciaImportWorkerPath>$(AcaciaEditorCargoTargetDir)/$(AcaciaImportWorkerName)</AcaciaImportWorkerPath>
+    <AcaciaEditorNativeRunSettings>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)acacia-editor-native.runsettings'))</AcaciaEditorNativeRunSettings>
+    <RunSettingsFilePath Condition="'$(RunSettingsFilePath)' == ''">$(AcaciaEditorNativeRunSettings)</RunSettingsFilePath>
+  </PropertyGroup>
+  <Target Name="BuildAcaciaEditorNativeLibrary"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(AcaciaSkipNativeBuild)' != 'true'">
+    <Exec Command="cargo build -p acacia-import --bin acacia-import-worker --no-default-features --features import-worker-fixtures,acacia-core --target-dir &quot;$(AcaciaEditorCargoTargetRoot)&quot;"
+          WorkingDirectory="$(AcaciaWorkspaceRoot)" />
+    <Exec Command="cargo build -p acacia-editor --lib --no-default-features --features editor-package-acacia-editor,import-worker-fixtures --target-dir &quot;$(AcaciaEditorCargoTargetRoot)&quot;"
+          WorkingDirectory="$(AcaciaWorkspaceRoot)" />
+  </Target>
+  <Target Name="StageAcaciaEditorNativeLibrary"
+          AfterTargets="CopyFilesToOutputDirectory">
+    <Error Condition="!Exists('$(AcaciaEditorNativeLibraryPath)')"
+           Text="Required acacia-editor native library was not produced at $(AcaciaEditorNativeLibraryPath)." />
+    <Error Condition="!Exists('$(AcaciaImportWorkerPath)')"
+           Text="Required acacia-import-worker executable was not produced at $(AcaciaImportWorkerPath)." />
+    <Copy SourceFiles="$(AcaciaEditorNativeLibraryPath);$(AcaciaImportWorkerPath)"
+          DestinationFolder="$(OutputPath)"
+          SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="WriteAcaciaEditorNativeRunSettings"
+          BeforeTargets="VSTest">
+    <ItemGroup>
+      <_AcaciaEditorNativeRunSettingsLine Include="&lt;RunSettings&gt;" />
+      <_AcaciaEditorNativeRunSettingsLine Include="  &lt;RunConfiguration&gt;" />
+      <_AcaciaEditorNativeRunSettingsLine Include="    &lt;EnvironmentVariables&gt;" />
+      <_AcaciaEditorNativeRunSettingsLine Include="      &lt;ACACIA_IMPORT_FIXTURE_WORKER_PATH&gt;$(TargetDir)$(AcaciaImportWorkerName)&lt;/ACACIA_IMPORT_FIXTURE_WORKER_PATH&gt;" />
+      <_AcaciaEditorNativeRunSettingsLine Include="    &lt;/EnvironmentVariables&gt;" />
+      <_AcaciaEditorNativeRunSettingsLine Include="  &lt;/RunConfiguration&gt;" />
+      <_AcaciaEditorNativeRunSettingsLine Include="&lt;/RunSettings&gt;" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(AcaciaEditorNativeRunSettings)"
+                      Lines="@(_AcaciaEditorNativeRunSettingsLine)"
+                      Overwrite="true"
+                      Encoding="UTF-8" />
+  </Target>
 </Project>

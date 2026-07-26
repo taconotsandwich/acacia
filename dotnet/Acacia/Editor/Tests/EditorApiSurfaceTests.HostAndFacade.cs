@@ -273,20 +273,35 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void NativeEditorHostTransport_LoadsBuiltEditorHostLibrary()
     {
-        if (Environment.GetEnvironmentVariable("ACACIA_EDITOR_NATIVE_SMOKE") != "1")
-        {
-            return;
-        }
-
-        var libraryPath = Environment.GetEnvironmentVariable("ACACIA_EDITOR_NATIVE_LIBRARY");
-        Assert.False(
-            string.IsNullOrWhiteSpace(libraryPath),
-            "Set ACACIA_EDITOR_NATIVE_LIBRARY to the built acacia_editor native library.");
+        var libraryPath = Path.Combine(AppContext.BaseDirectory, NativeEditorLibraryFileName());
         Assert.True(File.Exists(libraryPath), $"Native editor library does not exist: {libraryPath}");
+        var workerPath = Path.Combine(AppContext.BaseDirectory, NativeImportWorkerFileName());
+        Assert.True(File.Exists(workerPath), $"Import worker executable does not exist: {workerPath}");
+        var configuredWorkerPath =
+            Environment.GetEnvironmentVariable("ACACIA_IMPORT_FIXTURE_WORKER_PATH");
+        Assert.NotNull(configuredWorkerPath);
+        Assert.False(
+            string.IsNullOrWhiteSpace(configuredWorkerPath),
+            "The native test host must inherit ACACIA_IMPORT_FIXTURE_WORKER_PATH.");
+        Assert.True(
+            Path.IsPathFullyQualified(configuredWorkerPath),
+            $"Import worker path must be absolute: {configuredWorkerPath}");
+        Assert.True(
+            File.Exists(configuredWorkerPath),
+            $"Configured import worker executable does not exist: {configuredWorkerPath}");
+        var workerComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        Assert.True(
+            string.Equals(
+                Path.GetFullPath(workerPath),
+                Path.GetFullPath(configuredWorkerPath),
+                workerComparison),
+            $"Native host must execute the staged import worker: {configuredWorkerPath}");
 
-        var projectPath = Path.Combine(
-            Path.GetTempPath(),
-            $"acacia-editor-native-smoke-{Guid.NewGuid():N}");
+        var projectName = $"acacia-editor-native-smoke-{Guid.NewGuid():N}";
+        var projectLocation = Path.GetTempPath();
+        var projectPath = Path.Combine(projectLocation, projectName);
         try
         {
             using var registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(libraryPath);
@@ -296,7 +311,12 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
                 EditorApi.Invoke(
                     "Acacia.Editor.Launcher.Launcher.CreateProject",
-                    EditorApi.Arg("path", projectPath));
+                    EditorApi.Arg(
+                        "options",
+                        new Acacia.Editor.Launcher.NewProjectOptions(
+                            projectName,
+                            projectLocation,
+                            "core")));
 
                 var created = WorldNodes.CreateNode(new NodeCreateOptions(
                     "Parity Node",
@@ -322,6 +342,23 @@ public sealed partial class EditorApiSurfaceTests
             }
         }
     }
+
+    private static string NativeEditorLibraryFileName()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return "acacia_editor.dll";
+        }
+
+        return OperatingSystem.IsMacOS()
+            ? "libacacia_editor.dylib"
+            : "libacacia_editor.so";
+    }
+
+    private static string NativeImportWorkerFileName() =>
+        OperatingSystem.IsWindows()
+            ? "acacia-import-worker.exe"
+            : "acacia-import-worker";
 
     [Fact]
     public void PublicStaticEditorFacade_ReportsMissingBridge()
