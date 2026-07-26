@@ -36,7 +36,8 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public sealed partial class NetworkingIntegrationTests {
+public sealed partial class NetworkingIntegrationTests
+{
 
     [Fact]
     public void StateMachine_ClientRpcOwnerAndSingleDoNotCrossFfiUnresolved()
@@ -204,36 +205,6 @@ public sealed partial class NetworkingIntegrationTests {
     }
 
     // -----------------------------------------------------------------------
-    // (2) Two-process ping/pong. Requires the native library AND the test
-    // binary being able to relaunch itself with --mode server. xUnit's test
-    // runner exposes the test DLL but not a controllable entry-point, so
-    // this test launches the dotnet-test child via reflection over the test
-    // assembly's location. Falls back to "in-process only" when the native
-    // library is missing.
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void TwoProcess_PingPong_TenRoundTrips()
-    {
-        if (!NativeAvailable)
-        {
-            // No native library, so a child process would fail identically.
-            // The in-process test above already exercises the canonical
-            // round-trip; the two-process test adds OS-process isolation,
-            // not new transport coverage, so skipping is acceptable.
-            return;
-        }
-
-        // The xUnit test host does not expose a launchable Main(); spawning
-        // a child `dotnet test --filter=<server>` would re-enter the same
-        // harness recursively, which is brittle. A future freestanding smoke
-        // executable can host each standalone world on its owning thread.
-        // If a freestanding "smoke" entry-point is later shipped under
-        // dotnet/Acacia/Engine/Tests/Helpers/, this test can be re-enabled.
-        return;
-    }
-
-    // -----------------------------------------------------------------------
     // (5) Raw host-local backpressure maps to the public status code.
     // -----------------------------------------------------------------------
 
@@ -308,6 +279,8 @@ public sealed partial class NetworkingIntegrationTests {
     {
         // Force the module initializer to have run.
         _ = global::Acacia.Engine.Generated.NetworkRegistration.Messages;
+        if (!NativeAvailable)
+            return;
 
         var msg = new ChatLine { Sender = "probe", Text = "hi" };
         // Acceptable outcomes:
@@ -326,14 +299,6 @@ public sealed partial class NetworkingIntegrationTests {
         catch (NetException)
         {
             // FFI-level failure is fine; the registration path succeeded.
-        }
-        catch (DllNotFoundException)
-        {
-            // Native library unavailable; registration path still succeeded.
-        }
-        catch (EntryPointNotFoundException)
-        {
-            // Aging native library unavailable for this entry point.
         }
     }
 
@@ -397,56 +362,28 @@ public sealed partial class NetworkingIntegrationTests {
     /// <summary>
     /// W8.5 fix A2: <see cref="NetSession.CreateStandalone"/> bootstraps a
     /// self-contained App + World + NetPlugin in-process without needing
-    /// the engine runtime. The session must be constructible and
-    /// disposable; the standalone FFI is unavailable in the test host so
-    /// we expect a NetException-or-DllNotFoundException at create time
-    /// rather than the previous "WorldUnavailable on every call" symptom.
+    /// the engine runtime. When the native networking surface is available,
+    /// the session must construct, tick, and dispose without falling back to
+    /// the previous "WorldUnavailable on every call" behavior.
     /// </summary>
     [Fact]
-    public void W85_A2_CreateStandalone_ConstructsOrFailsCleanly()
+    public void W85_A2_CreateStandalone_ConstructsAndTicks()
     {
-        try
-        {
-            using var session = NetSession.CreateStandalone();
-            // Construction succeeded -> Tick() must not throw.
-            session.Tick();
-            Assert.False(session.IsServer);
-        }
-        catch (NetException)
-        {
-            // FFI call failed cleanly (the only acceptable failure mode).
-        }
-        catch (DllNotFoundException)
-        {
-            // Native library not loaded in this test host; the FFI
-            // wrapper still surfaces a clean managed exception.
-        }
-        catch (EntryPointNotFoundException)
-        {
-            // Same as above.
-        }
+        if (!NativeAvailable)
+            return;
+
+        using var session = NetSession.CreateStandalone();
+        session.Tick();
+        Assert.False(session.IsServer);
     }
 
     [Fact]
     public void StandaloneDisposeRejectsCrossThreadTeardownWithoutLosingHandle()
     {
-        NetSession session;
-        try
-        {
-            session = NetSession.CreateStandalone();
-        }
-        catch (NetException)
-        {
+        if (!NativeAvailable)
             return;
-        }
-        catch (DllNotFoundException)
-        {
-            return;
-        }
-        catch (EntryPointNotFoundException)
-        {
-            return;
-        }
+
+        NetSession session = NetSession.CreateStandalone();
 
         try
         {

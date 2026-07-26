@@ -36,7 +36,8 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public sealed partial class NetworkingIntegrationTests {
+public sealed partial class NetworkingIntegrationTests
+{
 
     /// <summary>
     /// W8.5 fix A6: the engine ships <c>Acacia.Engine.NetMessageAttribute</c>
@@ -142,34 +143,15 @@ public sealed partial class NetworkingIntegrationTests {
     [Fact]
     public void NetSession_Dispose_PumpsEventsBeforeStandaloneTeardown()
     {
-        NetSession session;
-        try
-        {
-            session = NetSession.CreateStandalone();
-        }
-        catch (NetException)
-        {
-            // FFI call failed cleanly -- nothing to dispose. The W10 fix
-            // only matters once a standalone handle is live; we treat
-            // this as "couldn't reproduce in this environment", matching
-            // the other standalone-touching test's behavior.
+        if (!NativeAvailable)
             return;
-        }
-        catch (DllNotFoundException)
-        {
-            // Native library unavailable in this test host (typical for
-            // bare `dotnet test` without the cdylib on the search path).
-            return;
-        }
-        catch (EntryPointNotFoundException)
-        {
-            return;
-        }
+
+        NetSession session = NetSession.CreateStandalone();
 
         // Drive the standalone session through one tick so any pending
         // Connected/Disconnected lands in the event buffer the dispose
         // drain will pick up.
-        try { session.Tick(); } catch { /* best-effort */ }
+        session.Tick();
 
         // Dispose must not throw even if the drain path encounters a
         // partial connection or a Connected event that arrives mid-tear-

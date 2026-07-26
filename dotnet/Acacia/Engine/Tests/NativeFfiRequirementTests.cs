@@ -341,7 +341,7 @@ public sealed class NativeFfiRequirementTests
         Assert.Equal(
             1,
             Count(sources, @"if \(!TimelineFfiAvailability\.IsAvailable\) return;"));
-        Assert.Equal(3, Count(sources, @"if \(!NativeAvailable\)"));
+        Assert.Equal(6, Count(sources, @"if \(!NativeAvailable\)"));
         Assert.Equal(
             4,
             Count(sources, @"if \(!NativeFfiFixture\.IsAvailable\("));
@@ -363,6 +363,10 @@ public sealed class NativeFfiRequirementTests
         Assert.DoesNotContain("GetLastWriteTime", sources, StringComparison.Ordinal);
         Assert.DoesNotContain("Assert.True(true)", sources, StringComparison.Ordinal);
         Assert.DoesNotContain("TryBuildFixture", sources, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "TwoProcess_PingPong_TenRoundTrips",
+            sources,
+            StringComparison.Ordinal);
     }
 
     private static NativeFfiProbeResult Success() =>
