@@ -1,0 +1,212 @@
+use std::{
+    path::{Path, PathBuf},
+    process::{ChildStdin, ChildStdout},
+    sync::mpsc,
+};
+
+use acacia_asset::{ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
+use acacia_import_protocol::{
+    read_worker_frame, read_worker_hello, validate_failure_match, validate_operation_match,
+    write_coordinator_frame, CoordinatorFrame, ImporterInvocation, ImporterInvocationOutcome,
+    SessionToken, WorkerFrame, WorkerInitialization,
+};
+
+use super::super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
+
+pub(super) enum DriverCommand {
+    Invoke {
+        importer_id: String,
+        request: Box<ImporterRequest>,
+        target: ImportTarget,
+        reply: mpsc::SyncSender<Result<ImporterResponse, InvocationError>>,
+    },
+    Shutdown {
+        reply: mpsc::SyncSender<()>,
+    },
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "driver ownership is explicit at its spawn boundary"
+)]
+pub(super) fn run_driver(
+    mut stdin: ChildStdin,
+    mut stdout: ChildStdout,
+    commands: mpsc::Receiver<DriverCommand>,
+    startup: mpsc::SyncSender<Result<ImporterCatalog, WorkerStartupError>>,
+    executable: PathBuf,
+    process_id: u32,
+    token: SessionToken,
+    initialization: WorkerInitialization,
+    expected_build_identity: String,
+) {
+    let catalog = startup_handshake(
+        &mut stdin,
+        &mut stdout,
+        &executable,
+        process_id,
+        &token,
+        &initialization,
+        expected_build_identity,
+    );
+    if startup.send(catalog).is_err() {
+        return;
+    }
+    let mut next_request_id = 1;
+    while let Ok(command) = commands.recv() {
+        match command {
+            DriverCommand::Invoke {
+                importer_id,
+                request,
+                target,
+                reply,
+            } => {
+                let result = invoke_protocol(
+                    &mut stdin,
+                    &mut stdout,
+                    &mut next_request_id,
+                    &importer_id,
+                    request.as_ref(),
+                    &target,
+                );
+                if reply.send(result).is_err() {
+                    return;
+                }
+            }
+            DriverCommand::Shutdown { reply } => {
+                let _ = write_coordinator_frame(&mut stdin, &CoordinatorFrame::Shutdown);
+                drop(stdin);
+                let _ = reply.send(());
+                return;
+            }
+        }
+    }
+}
+
+fn invoke_protocol(
+    stdin: &mut ChildStdin,
+    stdout: &mut ChildStdout,
+    next_request_id: &mut u64,
+    importer_id: &str,
+    request: &ImporterRequest,
+    target: &ImportTarget,
+) -> Result<ImporterResponse, InvocationError> {
+    let request_id = *next_request_id;
+    *next_request_id = (*next_request_id).checked_add(1).ok_or_else(|| {
+        InvocationError::Transport(WorkerTransportError::Protocol(
+            "import worker request id exhausted".into(),
+        ))
+    })?;
+    let invocation =
+        ImporterInvocation::new(request_id, importer_id, request.clone()).map_err(|error| {
+            InvocationError::Transport(WorkerTransportError::Protocol(error.to_string()))
+        })?;
+    write_coordinator_frame(stdin, &CoordinatorFrame::Invoke(invocation)).map_err(|error| {
+        InvocationError::Transport(WorkerTransportError::Protocol(format!(
+            "failed to send import worker request: {error}"
+        )))
+    })?;
+    let frame = read_worker_frame(stdout).map_err(|error| {
+        InvocationError::Transport(WorkerTransportError::Protocol(format!(
+            "failed to read import worker response: {error}"
+        )))
+    })?;
+    let completion = match frame {
+        WorkerFrame::Completed(completion) => completion,
+        WorkerFrame::Fatal(fatal) => {
+            return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                format!("import worker terminated the session: {}", fatal.message),
+            )));
+        }
+        WorkerFrame::Ready(_) => {
+            return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+                "import worker sent a second readiness frame".to_string(),
+            )));
+        }
+    };
+    if completion.request_id != request_id {
+        return Err(InvocationError::Transport(WorkerTransportError::Protocol(
+            format!(
+                "import worker completed request {} while request {request_id} was active",
+                completion.request_id
+            ),
+        )));
+    }
+    match completion.outcome {
+        ImporterInvocationOutcome::Completed(response) => {
+            validate_operation_match(request, &response).map_err(|error| {
+                InvocationError::Transport(WorkerTransportError::Protocol(format!(
+                    "import worker returned the wrong operation: {error}"
+                )))
+            })?;
+            Ok(response)
+        }
+        ImporterInvocationOutcome::Failed(remote) => {
+            validate_failure_match(importer_id, request, target, &remote).map_err(|error| {
+                InvocationError::Transport(WorkerTransportError::Protocol(format!(
+                    "import worker returned a failure for another request: {error}"
+                )))
+            })?;
+            Err(InvocationError::Remote(remote))
+        }
+    }
+}
+
+fn startup_handshake(
+    stdin: &mut ChildStdin,
+    stdout: &mut ChildStdout,
+    executable: &Path,
+    process_id: u32,
+    token: &SessionToken,
+    initialization: &WorkerInitialization,
+    expected_build_identity: String,
+) -> Result<ImporterCatalog, WorkerStartupError> {
+    let hello = read_worker_hello(stdout).map_err(|source| WorkerStartupError::ReadHello {
+        path: executable.to_path_buf(),
+        source,
+    })?;
+    hello
+        .validate(token, process_id)
+        .map_err(|source| WorkerStartupError::AuthenticateHello {
+            path: executable.to_path_buf(),
+            source,
+        })?;
+    write_coordinator_frame(stdin, &CoordinatorFrame::Initialize(initialization.clone())).map_err(
+        |source| WorkerStartupError::WriteInitialization {
+            path: executable.to_path_buf(),
+            source,
+        },
+    )?;
+    let ready = match read_worker_frame(stdout).map_err(|source| WorkerStartupError::ReadReady {
+        path: executable.to_path_buf(),
+        source,
+    })? {
+        WorkerFrame::Ready(ready) => ready,
+        WorkerFrame::Fatal(fatal) => {
+            return Err(WorkerStartupError::Fatal {
+                path: executable.to_path_buf(),
+                message: fatal.message,
+            });
+        }
+        WorkerFrame::Completed(_) => {
+            return Err(WorkerStartupError::UnexpectedReadyFrame {
+                path: executable.to_path_buf(),
+                frame: "completed",
+            });
+        }
+    };
+    if ready.worker_build_identity() != expected_build_identity {
+        return Err(WorkerStartupError::BuildIdentity {
+            path: executable.to_path_buf(),
+            expected: expected_build_identity,
+            actual: ready.worker_build_identity().to_string(),
+        });
+    }
+    ready
+        .validate_catalog_provenance(initialization)
+        .map_err(|source| WorkerStartupError::CatalogProvenance {
+            path: executable.to_path_buf(),
+            source,
+        })?;
+    Ok(ready.catalog().clone())
+}
