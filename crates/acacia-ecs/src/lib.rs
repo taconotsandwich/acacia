@@ -67,6 +67,9 @@ mod test_alloc {
     }
 }
 
+#[cfg(test)]
+mod formal_safety_tests;
+
 pub mod archetype;
 pub mod blob_vec;
 pub mod change_detection;
