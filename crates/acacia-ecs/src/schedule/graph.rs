@@ -139,6 +139,32 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "system dependency edges must reference registered systems")]
+    fn out_of_range_extra_edge_fails_closed() {
+        let access = Access::new();
+        let _ = SystemGraph::build_with_extra_edges(&[&access], &[false], &[(0, 1)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "system dependency graph must be acyclic before execution")]
+    fn self_extra_edge_fails_closed() {
+        let access = Access::new();
+        let _ = SystemGraph::build_with_extra_edges(&[&access], &[false], &[(0, 0)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "system dependency graph must be acyclic before execution")]
+    fn cyclic_extra_edges_fail_closed() {
+        let first = Access::new();
+        let second = Access::new();
+        let _ = SystemGraph::build_with_extra_edges(
+            &[&first, &second],
+            &[false, false],
+            &[(0, 1), (1, 0)],
+        );
+    }
+
+    #[test]
     fn write_write_conflict_creates_edge() {
         let mut a = Access::new();
         a.add_component_write(comp_id(1));
