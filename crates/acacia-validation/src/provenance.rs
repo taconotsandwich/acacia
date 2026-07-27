@@ -90,6 +90,7 @@ impl RepositoryState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ToolVersion {
     name: String,
     version: String,
@@ -130,6 +131,7 @@ impl ToolVersion {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct NamedDigest {
     name: String,
     digest: EvidenceDigest,
@@ -178,6 +180,7 @@ pub struct RunProvenanceInput {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RunProvenance {
     repository: RepositoryState,
     catalog_digest: EvidenceDigest,

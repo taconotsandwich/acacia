@@ -8,7 +8,7 @@ use std::{
 use acacia_validation::{
     CatalogCompleteness, CompletenessInventory, CoverageMapping, EvidenceArtifact, EvidenceBundle,
     EvidenceDefinitionId, EvidenceDigest, EvidenceMapping, EvidenceRegistration, EvidenceSubject,
-    GitCommit, NamedDigest, Oracle, OracleClass, OracleIndependence, OracleStrength,
+    GitCommit, NamedDigest, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength,
     RepositoryState, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
     RequirementInventory, RunIdentity, RunProvenance, RunProvenanceInput, SourceAuthority,
     SourceDisposition, SourceProvenance, SourceUse, TargetCardinality, ToolVersion,
@@ -398,7 +398,7 @@ fn catalog() -> ValidationCatalog {
                 disposition: SourceDisposition::Accepted,
             }],
             oracles: vec![Oracle {
-                id: "host-oracle".to_owned(),
+                id: oracle_id(),
                 class: OracleClass::StateTransition,
                 independence: OracleIndependence::IndependentlyDerived,
                 strength: OracleStrength::Independent,
@@ -407,11 +407,11 @@ fn catalog() -> ValidationCatalog {
             }],
             evidence: vec![RequiredEvidence {
                 id: evidence_id(),
-                oracle_id: "host-oracle".to_owned(),
+                oracle_id: oracle_id(),
                 environment: "host".to_owned(),
                 required: true,
             }],
-            negative_control: None,
+            negative_controls: Vec::new(),
         }],
     }
 }
@@ -460,7 +460,7 @@ fn bundle_with_outcome(
     )
     .unwrap();
     let subject =
-        EvidenceSubject::new(evidence_id(), requirement_id(), "host-oracle", "host").unwrap();
+        EvidenceSubject::new(evidence_id(), requirement_id(), oracle_id(), "host").unwrap();
     let artifact = EvidenceArtifact::new(
         "memory://validation-cli",
         "application/json",
@@ -479,6 +479,10 @@ fn requirement_id() -> RequirementId {
 
 fn evidence_id() -> EvidenceDefinitionId {
     EvidenceDefinitionId::parse("evidence.cli-host").unwrap()
+}
+
+fn oracle_id() -> OracleId {
+    OracleId::parse("host-oracle").unwrap()
 }
 
 fn completeness_inventory(catalog: &ValidationCatalog) -> CompletenessInventory {

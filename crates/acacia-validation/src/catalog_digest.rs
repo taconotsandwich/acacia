@@ -59,6 +59,9 @@ impl ValidationCatalog {
             requirement
                 .evidence
                 .sort_by(|left, right| left.id.cmp(&right.id));
+            requirement
+                .negative_controls
+                .sort_by(|left, right| left.id.cmp(&right.id));
         }
         if let CatalogCompleteness::Complete { inventory } = &mut canonical.completeness {
             inventory.expected_requirement_ids.sort();

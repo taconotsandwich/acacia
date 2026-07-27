@@ -1,17 +1,25 @@
 use crate::{
     AssessmentError, EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId, EvidenceDigest,
-    EvidenceIssue, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationOutcome,
-    ObservationKind, RequirementId, RunIdentity, TargetCardinality, ValidationOutcome,
+    EvidenceIssue, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationId, MutationOutcome,
+    MutationSource, NegativeControlId, ObservationKind, OracleId, RequirementId, RunIdentity,
+    TargetCardinality, ValidationOutcome,
 };
 
 #[test]
 fn valid_evidence_is_content_addressed_and_run_bound() {
     let run = run("valid");
     let mapping = mapping(&run, "independent-model");
-    let mutation = mutation(&run, &mapping, "known-bad", MutationOutcome::Caught);
+    let mutation = mutation(
+        &run,
+        &mapping,
+        "known-bad",
+        "known-bad",
+        MutationOutcome::Caught,
+    );
     let mapping = mapping
         .with_negative_control(
             &run,
+            control_id("known-bad"),
             mutation,
             artifact("negative", b"known bad was rejected"),
             targets(),
@@ -30,7 +38,8 @@ fn valid_evidence_is_content_addressed_and_run_bound() {
     assert!(mapping.evidence_id().as_str().starts_with("sha256:"));
     assert!(mapping.observation_digest().as_str().starts_with("sha256:"));
     assert!(mapping
-        .negative_control()
+        .negative_controls()
+        .first()
         .unwrap()
         .observation_digest()
         .as_str()
@@ -123,7 +132,7 @@ fn a_plausible_environment_label_cannot_substitute_for_the_run_environment() {
     let substituted = EvidenceSubject::new(
         EvidenceDefinitionId::parse("evidence.test-evidence-digest-binding").unwrap(),
         requirement_id(),
-        "independent-model",
+        oracle_id("independent-model"),
         "unit-tests",
     )
     .unwrap();
@@ -264,28 +273,21 @@ fn negative_control_must_bind_to_same_evidence_run_requirement_and_oracle() {
     let base = controlled_mapping(&run, "independent-model");
 
     let mut wrong_evidence = base.clone();
-    wrong_evidence
-        .negative_control
-        .as_mut()
-        .unwrap()
-        .evidence_id = EvidenceDigest::from_bytes(b"another mapping");
+    wrong_evidence.negative_controls[0].evidence_id =
+        EvidenceDigest::from_bytes(b"another mapping");
     assert_control_binding_issue(&run, wrong_evidence, "evidence_id");
 
     let mut wrong_run = base.clone();
-    wrong_run.negative_control.as_mut().unwrap().run_id =
-        EvidenceDigest::from_bytes(b"another run");
+    wrong_run.negative_controls[0].run_id = EvidenceDigest::from_bytes(b"another run");
     assert_control_binding_issue(&run, wrong_run, "run_id");
 
     let mut wrong_requirement = base.clone();
-    wrong_requirement
-        .negative_control
-        .as_mut()
-        .unwrap()
-        .requirement_id = RequirementId::parse("test.evidence.other-requirement").unwrap();
+    wrong_requirement.negative_controls[0].requirement_id =
+        RequirementId::parse("test.evidence.other-requirement").unwrap();
     assert_control_binding_issue(&run, wrong_requirement, "requirement_id");
 
     let mut wrong_oracle = base;
-    wrong_oracle.negative_control.as_mut().unwrap().oracle_id = "coupled-oracle".to_owned();
+    wrong_oracle.negative_controls[0].oracle_id = oracle_id("coupled-oracle");
     assert_control_binding_issue(&run, wrong_oracle, "oracle_id");
 }
 
@@ -293,7 +295,7 @@ fn negative_control_must_bind_to_same_evidence_run_requirement_and_oracle() {
 fn negative_control_identity_is_bound_into_its_observation_digest() {
     let run = run("control-identity");
     let mut forged = controlled_mapping(&run, "independent-model");
-    forged.negative_control.as_mut().unwrap().id = "different-control".to_owned();
+    forged.negative_controls[0].id = control_id("different-control");
 
     let error = invalid_mapping_bundle(&run, forged);
     assert!(has_issue(&error, |issue| matches!(
@@ -304,14 +306,6 @@ fn negative_control_identity_is_bound_into_its_observation_digest() {
             field: "verdict",
         }
     )));
-
-    let mut missing = controlled_mapping(&run, "independent-model");
-    missing.negative_control.as_mut().unwrap().id.clear();
-    let error = invalid_mapping_bundle(&run, missing);
-    assert!(has_issue(&error, |issue| matches!(
-        issue,
-        EvidenceIssue::MissingNegativeControlId { mapping_index: 0 }
-    )));
 }
 
 #[test]
@@ -319,7 +313,7 @@ fn control_stolen_from_a_coupled_mapping_cannot_qualify_an_independent_mapping()
     let run = run("stolen-control");
     let coupled = controlled_mapping(&run, "coupled-oracle");
     let mut independent = mapping(&run, "independent-model");
-    independent.negative_control = coupled.negative_control;
+    independent.negative_controls = coupled.negative_controls;
 
     let error = invalid_mapping_bundle(&run, independent);
     assert!(has_issue(&error, |issue| matches!(
@@ -343,10 +337,17 @@ fn control_stolen_from_a_coupled_mapping_cannot_qualify_an_independent_mapping()
 fn control_must_cover_the_same_target_set_as_its_primary_observation() {
     let run = run("control-targets");
     let mapping = mapping(&run, "independent-model");
-    let mutation = mutation(&run, &mapping, "known-bad", MutationOutcome::Caught);
+    let mutation = mutation(
+        &run,
+        &mapping,
+        "known-bad",
+        "known-bad",
+        MutationOutcome::Caught,
+    );
     let error = mapping
         .with_negative_control(
             &run,
+            control_id("known-bad"),
             mutation,
             artifact("negative", b"detected only one case"),
             TargetCardinality::new("scenario", 1, vec!["case-a".to_owned()]).unwrap(),
@@ -363,8 +364,10 @@ fn mutation_evidence_from_a_plausible_neighboring_source_cannot_be_substituted()
     let run = run("mutation-source-binding");
     let mapping = mapping(&run, "independent-model");
     let substituted = MutationEvidence::new(
-        "known-bad",
-        EvidenceDigest::from_bytes(b"neighboring repository snapshot"),
+        mutation_id("known-bad"),
+        MutationSource::code_under_test(EvidenceDigest::from_bytes(
+            b"neighboring repository snapshot",
+        )),
         mapping.observation_digest().clone(),
         MutationOutcome::Caught,
     )
@@ -373,6 +376,7 @@ fn mutation_evidence_from_a_plausible_neighboring_source_cannot_be_substituted()
     let error = mapping
         .with_negative_control(
             &run,
+            control_id("known-bad"),
             substituted,
             artifact("negative", b"known bad was rejected elsewhere"),
             targets(),
@@ -462,7 +466,7 @@ fn subject(oracle: &str) -> EvidenceSubject {
     EvidenceSubject::new(
         EvidenceDefinitionId::parse("evidence.test-evidence-digest-binding").unwrap(),
         requirement_id(),
-        oracle,
+        oracle_id(oracle),
         "unit-test",
     )
     .unwrap()
@@ -470,10 +474,17 @@ fn subject(oracle: &str) -> EvidenceSubject {
 
 fn controlled_mapping(run: &RunIdentity, oracle: &str) -> EvidenceMapping {
     let mapping = mapping(run, oracle);
-    let mutation = mutation(run, &mapping, "known-bad", MutationOutcome::Caught);
+    let mutation = mutation(
+        run,
+        &mapping,
+        "known-bad",
+        "known-bad",
+        MutationOutcome::Caught,
+    );
     mapping
         .with_negative_control(
             run,
+            control_id("known-bad"),
             mutation,
             artifact("negative", b"known bad was rejected"),
             targets(),
@@ -482,14 +493,18 @@ fn controlled_mapping(run: &RunIdentity, oracle: &str) -> EvidenceMapping {
 }
 
 fn mutation(
-    run: &RunIdentity,
+    _run: &RunIdentity,
     mapping: &EvidenceMapping,
-    id: &str,
+    control: &str,
+    mutation: &str,
     outcome: MutationOutcome,
 ) -> MutationEvidence {
     MutationEvidence::new(
-        id,
-        run.subject_digest().clone(),
+        mutation_id(mutation),
+        MutationSource::control_stimulus(
+            control_id(control),
+            format!("canonical stimulus for {control}"),
+        ),
         mapping.observation_digest().clone(),
         outcome,
     )
@@ -516,6 +531,18 @@ fn targets() -> TargetCardinality {
 
 fn requirement_id() -> RequirementId {
     RequirementId::parse("test.evidence.digest-binding").unwrap()
+}
+
+fn oracle_id(value: &str) -> OracleId {
+    OracleId::parse(value).unwrap()
+}
+
+fn control_id(value: &str) -> NegativeControlId {
+    NegativeControlId::parse(value).unwrap()
+}
+
+fn mutation_id(value: &str) -> MutationId {
+    MutationId::parse(value).unwrap()
 }
 
 fn invalid_mapping_bundle(

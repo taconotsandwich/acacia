@@ -1,8 +1,8 @@
 use crate::{
-    CatalogCompleteness, EvidenceDefinitionId, NegativeControl, Oracle, OracleClass,
-    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality,
-    RequirementId, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
-    ValidationCatalog, VerificationBoundary,
+    CatalogCompleteness, EvidenceDefinitionId, MutationId, NegativeControl, NegativeControlId,
+    Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence,
+    Requirement, RequirementCriticality, RequirementId, SourceAuthority, SourceDisposition,
+    SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary,
 };
 
 pub fn representative_catalog(spec_revision: impl Into<String>) -> ValidationCatalog {
@@ -38,7 +38,7 @@ fn pipeline_order_requirement(spec_revision: &str) -> Requirement {
         )],
         oracles: vec![
             Oracle {
-                id: "structured-stage-trace".to_owned(),
+                id: oracle_id("structured-stage-trace"),
                 class: OracleClass::Scenario,
                 independence: OracleIndependence::ImplementationCoupled,
                 strength: OracleStrength::Behavioral,
@@ -47,7 +47,7 @@ fn pipeline_order_requirement(spec_revision: &str) -> Requirement {
                     .to_owned(),
             },
             Oracle {
-                id: "declared-order-model".to_owned(),
+                id: oracle_id("declared-order-model"),
                 class: OracleClass::ReferenceModel,
                 independence: OracleIndependence::IndependentlyDerived,
                 strength: OracleStrength::Independent,
@@ -61,11 +61,13 @@ fn pipeline_order_requirement(spec_revision: &str) -> Requirement {
             "declared-order-model",
             "headless",
         )],
-        negative_control: Some(NegativeControl {
-            id: "swap-adjacent-stages".to_owned(),
+        negative_controls: vec![NegativeControl {
+            id: negative_control_id("swap-adjacent-stages"),
+            oracle_id: oracle_id("declared-order-model"),
+            mutation_id: mutation_id("pipeline.swap-adjacent-stages"),
             mutation: "Swap two dependent adjacent stages in the observed trace.".to_owned(),
             expected_detection: "The reference model rejects the reordered trace.".to_owned(),
-        }),
+        }],
     }
 }
 
@@ -81,7 +83,7 @@ fn target_artifact_format_requirement(spec_revision: &str) -> Requirement {
             "Phase Gate: Build System / Cross-compilation target correctness",
         )],
         oracles: vec![Oracle {
-            id: "independent-object-parser".to_owned(),
+            id: oracle_id("independent-object-parser"),
             class: OracleClass::ExternalConformance,
             independence: OracleIndependence::ExternalAuthority,
             strength: OracleStrength::Independent,
@@ -95,11 +97,13 @@ fn target_artifact_format_requirement(spec_revision: &str) -> Requirement {
             "independent-object-parser",
             "host-toolchain",
         )],
-        negative_control: Some(NegativeControl {
-            id: "mismatched-format-fixture".to_owned(),
+        negative_controls: vec![NegativeControl {
+            id: negative_control_id("mismatched-format-fixture"),
+            oracle_id: oracle_id("independent-object-parser"),
+            mutation_id: mutation_id("artifact.mismatched-format-fixture"),
             mutation: "Present a valid artifact for a different architecture or object format.".to_owned(),
             expected_detection: "The parser reports a target-format or architecture mismatch.".to_owned(),
-        }),
+        }],
     }
 }
 
@@ -116,7 +120,7 @@ fn verification_boundary_requirement(spec_revision: &str) -> Requirement {
             "Phase Gate Format / Verification Boundary",
         )],
         oracles: vec![Oracle {
-            id: "phase-gate-structure-inspection".to_owned(),
+            id: oracle_id("phase-gate-structure-inspection"),
             class: OracleClass::StructuralInspection,
             independence: OracleIndependence::IndependentlyDerived,
             strength: OracleStrength::Behavioral,
@@ -130,7 +134,7 @@ fn verification_boundary_requirement(spec_revision: &str) -> Requirement {
             "phase-gate-structure-inspection",
             "headless",
         )],
-        negative_control: None,
+        negative_controls: Vec::new(),
     }
 }
 
@@ -149,7 +153,7 @@ fn candidate_spec_source(spec_revision: &str, document: &str, locator: &str) -> 
 fn required_evidence(id: &str, oracle_id: &str, environment: &str) -> RequiredEvidence {
     RequiredEvidence {
         id: EvidenceDefinitionId::parse(id).expect("seeded evidence ids are valid"),
-        oracle_id: oracle_id.to_owned(),
+        oracle_id: self::oracle_id(oracle_id),
         environment: environment.to_owned(),
         required: true,
     }
@@ -157,4 +161,16 @@ fn required_evidence(id: &str, oracle_id: &str, environment: &str) -> RequiredEv
 
 fn requirement_id(value: &str) -> RequirementId {
     RequirementId::parse(value).expect("seeded requirement ids are valid")
+}
+
+fn oracle_id(value: &str) -> OracleId {
+    OracleId::parse(value).expect("seeded oracle ids are valid")
+}
+
+fn negative_control_id(value: &str) -> NegativeControlId {
+    NegativeControlId::parse(value).expect("seeded negative-control ids are valid")
+}
+
+fn mutation_id(value: &str) -> MutationId {
+    MutationId::parse(value).expect("seeded mutation ids are valid")
 }

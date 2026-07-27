@@ -1,10 +1,11 @@
 use crate::{
     CatalogCompleteness, CatalogIssue, EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId,
-    EvidenceDigest, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationOutcome,
-    NegativeControl, Oracle, OracleClass, OracleIndependence, OracleStrength, RequiredEvidence,
-    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity,
-    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, TargetCardinality,
-    ValidationCatalog, ValidationOutcome, VerificationBoundary,
+    EvidenceDigest, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationId,
+    MutationOutcome, MutationSource, NegativeControl, NegativeControlId, Oracle, OracleClass,
+    OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
+    RequirementCriticality, RequirementId, RequirementInventory, RunIdentity, SourceAuthority,
+    SourceDisposition, SourceProvenance, SourceUse, TargetCardinality, ValidationCatalog,
+    ValidationOutcome, VerificationBoundary,
 };
 
 #[test]
@@ -56,7 +57,7 @@ fn critical_requirements_need_independent_oracles_and_negative_controls() {
     let mut requirement = representative_requirement("test.catalog.critical-policy");
     requirement.criticality = RequirementCriticality::Critical;
     requirement.oracles[0].independence = OracleIndependence::ImplementationCoupled;
-    requirement.negative_control = None;
+    requirement.negative_controls.clear();
     let catalog = complete_catalog(requirement);
 
     let error = catalog.validate().unwrap_err();
@@ -154,7 +155,7 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
     requirement.oracles.insert(
         0,
         Oracle {
-            id: "coupled-observation".to_owned(),
+            id: oracle_id("coupled-observation"),
             class: OracleClass::Scenario,
             independence: OracleIndependence::ImplementationCoupled,
             strength: OracleStrength::Behavioral,
@@ -162,11 +163,13 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
             description: "Exercise the implementation's ordinary success path.".to_owned(),
         },
     );
-    requirement.negative_control = Some(NegativeControl {
-        id: "known-bad-input".to_owned(),
+    requirement.negative_controls = vec![NegativeControl {
+        id: control_id("known-bad-input"),
+        oracle_id: oracle_id("independent-model"),
+        mutation_id: mutation_id("known-bad-input"),
         mutation: "Replace the expected value with a known-bad value.".to_owned(),
         expected_detection: "The independent model rejects the known-bad value.".to_owned(),
-    });
+    }];
     let catalog = complete_catalog(requirement);
     catalog.validate().unwrap();
     let run = evidence_run("critical-qualification", &catalog);
@@ -178,13 +181,19 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
         ValidationOutcome::Passed,
     );
     let mutation = mutation_evidence(
-        &run,
         &coupled_mapping,
+        "known-bad-input",
         "known-bad-input",
         MutationOutcome::Caught,
     );
     let coupled_mapping = coupled_mapping
-        .with_negative_control(&run, mutation, artifact("coupled-control"), targets())
+        .with_negative_control(
+            &run,
+            control_id("known-bad-input"),
+            mutation,
+            artifact("coupled-control"),
+            targets(),
+        )
         .unwrap();
     let coupled_only = catalog
         .assess(&EvidenceBundle::new(run.clone(), vec![coupled_mapping]).unwrap())
@@ -207,14 +216,15 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
         ValidationOutcome::Passed,
     );
     let mutation = mutation_evidence(
-        &run,
         &coupled_with_control,
+        "known-bad-input",
         "known-bad-input",
         MutationOutcome::Caught,
     );
     let coupled_with_control = coupled_with_control
         .with_negative_control(
             &run,
+            control_id("known-bad-input"),
             mutation,
             artifact("separate-coupled-control"),
             targets(),
@@ -241,10 +251,16 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
             "independent-model",
             ValidationOutcome::Passed,
         );
-        let mutation = mutation_evidence(&run, &mapping, "known-bad-input", control_outcome);
+        let mutation = mutation_evidence(
+            &mapping,
+            "known-bad-input",
+            "known-bad-input",
+            control_outcome,
+        );
         let mapping = mapping
             .with_negative_control(
                 &run,
+                control_id("known-bad-input"),
                 mutation,
                 artifact(control_outcome.as_str()),
                 targets(),
@@ -272,13 +288,19 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
         ValidationOutcome::Passed,
     );
     let mutation = mutation_evidence(
-        &run,
         &missed_mapping,
+        "known-bad-input",
         "known-bad-input",
         MutationOutcome::Survived,
     );
     let missed_mapping = missed_mapping
-        .with_negative_control(&run, mutation, artifact("missed-control"), targets())
+        .with_negative_control(
+            &run,
+            control_id("known-bad-input"),
+            mutation,
+            artifact("missed-control"),
+            targets(),
+        )
         .unwrap();
     let missed_control = catalog
         .assess(&EvidenceBundle::new(run, vec![missed_mapping]).unwrap())
@@ -485,7 +507,7 @@ fn representative_requirement(id: &str) -> Requirement {
             disposition: SourceDisposition::Accepted,
         }],
         oracles: vec![Oracle {
-            id: "independent-model".to_owned(),
+            id: oracle_id("independent-model"),
             class: OracleClass::ReferenceModel,
             independence: OracleIndependence::IndependentlyDerived,
             strength: OracleStrength::Independent,
@@ -494,11 +516,11 @@ fn representative_requirement(id: &str) -> Requirement {
         }],
         evidence: vec![RequiredEvidence {
             id: EvidenceDefinitionId::parse(format!("evidence.{}", id.replace('.', "-"))).unwrap(),
-            oracle_id: "independent-model".to_owned(),
+            oracle_id: oracle_id("independent-model"),
             environment: "unit-test".to_owned(),
             required: true,
         }],
-        negative_control: None,
+        negative_controls: Vec::new(),
     }
 }
 
@@ -549,7 +571,7 @@ fn mapping(
             EvidenceDefinitionId::parse(format!("evidence.{}", requirement.replace('.', "-")))
                 .unwrap(),
             requirement_id(requirement),
-            oracle_id,
+            self::oracle_id(oracle_id),
             "unit-test",
         )
         .unwrap(),
@@ -561,14 +583,17 @@ fn mapping(
 }
 
 fn mutation_evidence(
-    run: &RunIdentity,
     mapping: &EvidenceMapping,
+    control_id: &str,
     mutation_id: &str,
     outcome: MutationOutcome,
 ) -> MutationEvidence {
     MutationEvidence::new(
-        mutation_id,
-        run.subject_digest().clone(),
+        self::mutation_id(mutation_id),
+        MutationSource::control_stimulus(
+            self::control_id(control_id),
+            format!("canonical stimulus for {control_id}"),
+        ),
         mapping.observation_digest().clone(),
         outcome,
     )
@@ -577,4 +602,16 @@ fn mutation_evidence(
 
 fn requirement_id(value: &str) -> RequirementId {
     RequirementId::parse(value).unwrap()
+}
+
+fn oracle_id(value: &str) -> OracleId {
+    OracleId::parse(value).unwrap()
+}
+
+fn control_id(value: &str) -> NegativeControlId {
+    NegativeControlId::parse(value).unwrap()
+}
+
+fn mutation_id(value: &str) -> MutationId {
+    MutationId::parse(value).unwrap()
 }

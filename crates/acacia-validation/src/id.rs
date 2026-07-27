@@ -2,6 +2,81 @@ use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Deserializer, Serialize};
 
+macro_rules! canonical_policy_id {
+    ($name:ident, $error:ident, $label:literal) => {
+        #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+        #[serde(transparent)]
+        pub struct $name(String);
+
+        impl $name {
+            pub fn parse(value: impl Into<String>) -> Result<Self, $error> {
+                let value = value.into();
+                if valid_policy_id(&value) {
+                    Ok(Self(value))
+                } else {
+                    Err($error { value })
+                }
+            }
+
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str(&self.0)
+            }
+        }
+
+        impl FromStr for $name {
+            type Err = $error;
+
+            fn from_str(value: &str) -> Result<Self, Self::Err> {
+                Self::parse(value)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                let value = String::deserialize(deserializer)?;
+                Self::parse(value).map_err(serde::de::Error::custom)
+            }
+        }
+
+        #[derive(Debug, Clone, PartialEq, Eq)]
+        pub struct $error {
+            value: String,
+        }
+
+        impl fmt::Display for $error {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(
+                    formatter,
+                    concat!(
+                        $label,
+                        " ID `{}` must be canonical lowercase dot/kebab-case"
+                    ),
+                    self.value
+                )
+            }
+        }
+
+        impl std::error::Error for $error {}
+    };
+}
+
+canonical_policy_id!(OracleId, OracleIdError, "oracle");
+canonical_policy_id!(
+    NegativeControlId,
+    NegativeControlIdError,
+    "negative control"
+);
+canonical_policy_id!(MutationId, MutationIdError, "mutation");
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct RequirementId(String);
@@ -207,4 +282,14 @@ fn validate_evidence_definition_id(value: &str) -> Result<(), EvidenceDefinition
 
 fn is_lowercase_alphanumeric(value: u8) -> bool {
     value.is_ascii_lowercase() || value.is_ascii_digit()
+}
+
+fn valid_policy_id(value: &str) -> bool {
+    value.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && value.split(['.', '-']).all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        })
 }

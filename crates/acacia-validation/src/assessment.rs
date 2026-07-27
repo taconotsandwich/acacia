@@ -179,7 +179,7 @@ fn assess_requirement(
     let oracle_by_id = requirement
         .oracles
         .iter()
-        .map(|oracle| (oracle.id.as_str(), oracle))
+        .map(|oracle| (&oracle.id, oracle))
         .collect::<BTreeMap<_, _>>();
     let definition_by_id = requirement
         .evidence
@@ -202,7 +202,7 @@ fn assess_requirement(
                 "multiple mappings replay the same declared evidence definition",
             );
         }
-        if definition.oracle_id != mapping.oracle_id()
+        if &definition.oracle_id != mapping.oracle_id()
             || definition.environment != mapping.environment()
         {
             return assessment(
@@ -262,105 +262,138 @@ fn assess_requirement(
         );
     }
 
-    if requirement.negative_control.is_none()
-        && evidence
-            .iter()
-            .any(|mapping| mapping.negative_control().is_some())
-    {
-        return assessment(
-            requirement,
-            ValidationOutcome::Disputed,
-            "evidence supplies a negative control not declared by the requirement",
-        );
-    }
-
-    if let Some(control) = &requirement.negative_control {
-        let control_evidence = evidence
-            .iter()
-            .filter_map(|mapping| {
-                mapping
-                    .negative_control()
-                    .map(|control_evidence| (*mapping, control_evidence))
-            })
-            .collect::<Vec<_>>();
-        if control_evidence
-            .iter()
-            .any(|(_, mapped)| mapped.id() != control.id)
-        {
-            return assessment(
-                requirement,
-                ValidationOutcome::Disputed,
-                "negative-control evidence references an undeclared control",
-            );
-        }
-        if control_evidence
-            .iter()
-            .any(|(_, mapped)| mapped.mutation_evidence().outcome() == MutationOutcome::Survived)
-        {
-            return assessment(
-                requirement,
-                ValidationOutcome::Failed,
-                "the declared negative control was not detected",
-            );
-        }
-        if control_evidence
-            .iter()
-            .any(|(_, mapped)| mapped.mutation_evidence().outcome() == MutationOutcome::Timeout)
-        {
-            return assessment(
-                requirement,
-                ValidationOutcome::NotRun,
-                "the declared mutation control timed out",
-            );
-        }
-        if control_evidence
-            .iter()
-            .any(|(_, mapped)| mapped.mutation_evidence().outcome() == MutationOutcome::Unviable)
-        {
-            return assessment(
-                requirement,
-                ValidationOutcome::Disputed,
-                "the declared mutation control was not viable",
-            );
-        }
-
-        let detected = |mapping: &&EvidenceMapping| {
-            mapping.negative_control().is_some_and(|mapped| {
-                mapped.id() == control.id && mapped.outcome() == NegativeControlOutcome::Detected
-            })
-        };
-        if requirement.criticality == RequirementCriticality::Critical {
-            let independently_detected = evidence.iter().any(|mapping| {
-                oracle_by_id
-                    .get(mapping.oracle_id())
-                    .is_some_and(|oracle| oracle_qualifies_critical(oracle))
-                    && detected(mapping)
-            });
-            if !independently_detected {
+    let declared_controls = requirement
+        .negative_controls
+        .iter()
+        .map(|control| (&control.id, control))
+        .collect::<BTreeMap<_, _>>();
+    let mut mapped_controls = BTreeMap::new();
+    for mapping in evidence {
+        for mapped in mapping.negative_controls() {
+            if !declared_controls.contains_key(mapped.id()) {
                 return assessment(
                     requirement,
                     ValidationOutcome::Disputed,
-                    "no single independent oracle mapping both passes and detects the declared negative control",
+                    format!(
+                        "negative-control evidence references undeclared control `{}`",
+                        mapped.id()
+                    ),
                 );
             }
-        } else if !evidence.iter().any(detected) {
+            mapped_controls
+                .entry(mapped.id())
+                .or_insert_with(Vec::new)
+                .push((*mapping, mapped));
+        }
+    }
+
+    let mut missing_control = None;
+    let mut executed_controls = Vec::new();
+    for control in &requirement.negative_controls {
+        let mapped = mapped_controls
+            .get(&control.id)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if mapped.len() > 1 {
             return assessment(
                 requirement,
                 ValidationOutcome::Disputed,
-                "passing evidence does not demonstrate the declared negative control",
+                format!(
+                    "negative control `{}` is evidenced more than once",
+                    control.id
+                ),
             );
         }
-    } else if requirement.criticality == RequirementCriticality::Critical
-        && !evidence.iter().any(|mapping| {
-            oracle_by_id
-                .get(mapping.oracle_id())
+        let Some((mapping, mapped)) = mapped.first().copied() else {
+            missing_control.get_or_insert(&control.id);
+            continue;
+        };
+        if mapping.oracle_id() != &control.oracle_id {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                format!(
+                    "negative control `{}` is bound to oracle `{}` instead of `{}`",
+                    control.id,
+                    mapping.oracle_id(),
+                    control.oracle_id
+                ),
+            );
+        }
+        if mapped.mutation_evidence().mutation_id() != &control.mutation_id {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                format!(
+                    "negative control `{}` records mutation `{}` instead of `{}`",
+                    control.id,
+                    mapped.mutation_evidence().mutation_id(),
+                    control.mutation_id
+                ),
+            );
+        }
+        if requirement.criticality == RequirementCriticality::Critical
+            && !oracle_by_id
+                .get(&control.oracle_id)
                 .is_some_and(|oracle| oracle_qualifies_critical(oracle))
-        })
+        {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                format!(
+                    "negative control `{}` is not detected by its declared qualified oracle",
+                    control.id
+                ),
+            );
+        }
+        executed_controls.push((control, mapped));
+    }
+
+    if let Some((control, _)) = executed_controls.iter().find(|(_, mapped)| {
+        mapped.mutation_evidence().outcome() == MutationOutcome::Survived
+            || mapped.outcome() == NegativeControlOutcome::Missed
+    }) {
+        return assessment(
+            requirement,
+            ValidationOutcome::Failed,
+            format!("negative control `{}` was not detected", control.id),
+        );
+    }
+    if let Some((control, _)) = executed_controls
+        .iter()
+        .find(|(_, mapped)| mapped.mutation_evidence().outcome() == MutationOutcome::Unviable)
     {
         return assessment(
             requirement,
             ValidationOutcome::Disputed,
-            "passing evidence does not include a declared independent oracle",
+            format!("negative control `{}` was not viable", control.id),
+        );
+    }
+    if let Some((control, _)) = executed_controls
+        .iter()
+        .find(|(_, mapped)| mapped.mutation_evidence().outcome() == MutationOutcome::Timeout)
+    {
+        return assessment(
+            requirement,
+            ValidationOutcome::NotRun,
+            format!("negative control `{}` timed out", control.id),
+        );
+    }
+    if let Some(control_id) = missing_control {
+        return assessment(
+            requirement,
+            ValidationOutcome::NotRun,
+            format!("negative control `{control_id}` has no evidence"),
+        );
+    }
+    if executed_controls
+        .iter()
+        .any(|(_, mapped)| mapped.outcome() != NegativeControlOutcome::Detected)
+    {
+        return assessment(
+            requirement,
+            ValidationOutcome::Disputed,
+            "negative-control evidence uses an unknown outcome",
         );
     }
 
@@ -387,11 +420,11 @@ fn oracle_qualifies_critical(oracle: &Oracle) -> bool {
 fn assessment(
     requirement: &Requirement,
     outcome: ValidationOutcome,
-    explanation: &str,
+    explanation: impl Into<String>,
 ) -> RequirementAssessment {
     RequirementAssessment {
         requirement_id: requirement.id.clone(),
         outcome,
-        explanation: explanation.to_owned(),
+        explanation: explanation.into(),
     }
 }

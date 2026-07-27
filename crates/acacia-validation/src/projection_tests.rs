@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    ActionBinding, CatalogCompleteness, CatalogProjection, EvidenceDefinitionId, Oracle,
-    OracleClass, OracleIndependence, OracleStrength, ProjectionBindingKind, ProjectionBuildError,
-    ProjectionCacheError, ProjectionInput, RequiredEvidence, Requirement, RequirementCriticality,
-    RequirementId, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
-    ValidationCatalog, VerificationBoundary, VerifierCommand, VerifierStepBinding,
+    ActionBinding, CatalogCompleteness, CatalogProjection, EvidenceDefinitionId, MutationId,
+    NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId, OracleIndependence,
+    OracleStrength, ProjectionBindingKind, ProjectionBuildError, ProjectionCacheError,
+    ProjectionInput, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
+    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog,
+    VerificationBoundary, VerifierCommand, VerifierStepBinding,
 };
 
 const STEP_ID: &str = "fast.runtime-contract";
@@ -18,7 +19,7 @@ fn projection_derives_verifier_and_action_coverage_from_catalog_evidence() {
     let host_id = evidence_id("evidence.runtime.host");
     let host = &projection.evidence()[&host_id];
     assert_eq!(host.requirement_id, requirement_id());
-    assert_eq!(host.oracle_id, "runtime-reference");
+    assert_eq!(host.oracle_id, oracle_id("runtime-reference"));
     assert_eq!(host.environment, "host");
     assert!(host.required);
     assert!(host.policy_digest.starts_with("sha256:"));
@@ -132,6 +133,33 @@ fn oracle_policy_changes_reject_previously_recorded_cache_evidence() {
 }
 
 #[test]
+fn negative_control_policy_is_bound_into_projected_evidence() {
+    let mut initial_catalog = catalog();
+    initial_catalog.requirements[0]
+        .negative_controls
+        .push(NegativeControl {
+            id: NegativeControlId::parse("runtime.illegal-transition").unwrap(),
+            oracle_id: oracle_id("runtime-reference"),
+            mutation_id: MutationId::parse("runtime.inject-illegal-transition").unwrap(),
+            mutation: "Inject a transition forbidden by the reference model.".to_owned(),
+            expected_detection: "The reference model rejects the transition.".to_owned(),
+        });
+    let initial = CatalogProjection::build(&initial_catalog, vec![step_binding()], vec![]).unwrap();
+    let initial_policy = initial.evidence()[&evidence_id("evidence.runtime.host")]
+        .policy_digest
+        .clone();
+
+    let mut changed_catalog = initial_catalog;
+    changed_catalog.requirements[0].negative_controls[0].expected_detection =
+        "The reference model rejects before committing state.".to_owned();
+    let changed = CatalogProjection::build(&changed_catalog, vec![step_binding()], vec![]).unwrap();
+    assert_ne!(
+        changed.evidence()[&evidence_id("evidence.runtime.host")].policy_digest,
+        initial_policy
+    );
+}
+
+#[test]
 fn input_digest_changes_reject_previously_recorded_cache_evidence() {
     let initial = CatalogProjection::build(&catalog(), vec![step_binding()], vec![]).unwrap();
     let record = initial.verifier_step(STEP_ID).unwrap().cache_record();
@@ -201,7 +229,7 @@ fn catalog() -> ValidationCatalog {
                 disposition: SourceDisposition::Accepted,
             }],
             oracles: vec![Oracle {
-                id: "runtime-reference".to_owned(),
+                id: oracle_id("runtime-reference"),
                 class: OracleClass::StateTransition,
                 independence: OracleIndependence::IndependentlyDerived,
                 strength: OracleStrength::Independent,
@@ -211,18 +239,18 @@ fn catalog() -> ValidationCatalog {
             evidence: vec![
                 RequiredEvidence {
                     id: evidence_id("evidence.runtime.host"),
-                    oracle_id: "runtime-reference".to_owned(),
+                    oracle_id: oracle_id("runtime-reference"),
                     environment: "host".to_owned(),
                     required: true,
                 },
                 RequiredEvidence {
                     id: evidence_id("evidence.runtime.loopback"),
-                    oracle_id: "runtime-reference".to_owned(),
+                    oracle_id: oracle_id("runtime-reference"),
                     environment: "seeded-loopback".to_owned(),
                     required: true,
                 },
             ],
-            negative_control: None,
+            negative_controls: Vec::new(),
         }],
     }
 }
@@ -272,6 +300,10 @@ fn requirement_id() -> RequirementId {
 
 fn evidence_id(value: &str) -> EvidenceDefinitionId {
     EvidenceDefinitionId::parse(value).unwrap()
+}
+
+fn oracle_id(value: &str) -> OracleId {
+    OracleId::parse(value).unwrap()
 }
 
 fn digest(hex: char) -> String {

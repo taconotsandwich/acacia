@@ -1,8 +1,9 @@
 use super::*;
 use crate::{
-    CatalogCompleteness, NegativeControl, Oracle, OracleClass, OracleIndependence, OracleStrength,
-    RequiredEvidence, Requirement, RequirementCriticality, SourceAuthority, SourceDisposition,
-    SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary,
+    CatalogCompleteness, MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass,
+    OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
+    RequirementCriticality, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
+    ValidationCatalog, VerificationBoundary,
 };
 
 fn requirement_id(value: &str) -> RequirementId {
@@ -11,6 +12,10 @@ fn requirement_id(value: &str) -> RequirementId {
 
 fn evidence_id(value: &str) -> EvidenceDefinitionId {
     EvidenceDefinitionId::parse(value).unwrap()
+}
+
+fn oracle_id(value: &str) -> OracleId {
+    OracleId::parse(value).unwrap()
 }
 
 fn source(disposition: SourceDisposition) -> SourceProvenance {
@@ -32,7 +37,7 @@ fn oracle(
     boundary: VerificationBoundary,
 ) -> Oracle {
     Oracle {
-        id: id.to_owned(),
+        id: oracle_id(id),
         class,
         independence,
         strength: if independence.is_independent() {
@@ -57,17 +62,21 @@ fn requirement(id: &str, criticality: RequirementCriticality, oracle: Oracle) ->
         oracles: vec![oracle],
         evidence: vec![RequiredEvidence {
             id: definition_id,
-            oracle_id,
+            oracle_id: oracle_id.clone(),
             environment: "host".to_owned(),
             required: true,
         }],
-        negative_control: (criticality == RequirementCriticality::Critical).then(|| {
-            NegativeControl {
-                id: "known-bad".to_owned(),
+        negative_controls: if criticality == RequirementCriticality::Critical {
+            vec![NegativeControl {
+                id: NegativeControlId::parse(format!("known-bad.{id}")).unwrap(),
+                oracle_id: oracle_id.clone(),
+                mutation_id: MutationId::parse(format!("mutation.{id}")).unwrap(),
                 mutation: "invert the observation".to_owned(),
                 expected_detection: "the oracle rejects it".to_owned(),
-            }
-        }),
+            }]
+        } else {
+            Vec::new()
+        },
     }
 }
 

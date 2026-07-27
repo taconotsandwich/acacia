@@ -1,5 +1,6 @@
 use crate::{
-    EvidenceDefinitionId, EvidenceDefinitionIdError, OracleClass, RequirementId, RequirementIdError,
+    EvidenceDefinitionId, EvidenceDefinitionIdError, MutationId, NegativeControlId, OracleClass,
+    OracleId, RequirementId, RequirementIdError,
 };
 
 #[test]
@@ -34,6 +35,38 @@ fn evidence_definition_ids_use_a_stable_machine_format() {
         EvidenceDefinitionId::parse("Acceptance.smoke").unwrap_err(),
         EvidenceDefinitionIdError::InvalidCharacter('A')
     );
+}
+
+#[test]
+fn oracle_control_and_mutation_ids_reject_ambiguous_forms() {
+    assert_eq!(
+        OracleId::parse("physics.reference-model").unwrap().as_str(),
+        "physics.reference-model"
+    );
+    assert_eq!(
+        NegativeControlId::parse("gravity.wrong-sign")
+            .unwrap()
+            .as_str(),
+        "gravity.wrong-sign"
+    );
+    assert_eq!(
+        MutationId::parse("gravity.scale-099").unwrap().as_str(),
+        "gravity.scale-099"
+    );
+
+    for invalid in [
+        "",
+        "Uppercase",
+        "1leading-digit",
+        "empty..segment",
+        "empty--segment",
+        "trailing.",
+        "underscore_id",
+    ] {
+        assert!(OracleId::parse(invalid).is_err(), "{invalid:?}");
+        assert!(NegativeControlId::parse(invalid).is_err(), "{invalid:?}");
+        assert!(MutationId::parse(invalid).is_err(), "{invalid:?}");
+    }
 }
 
 #[test]

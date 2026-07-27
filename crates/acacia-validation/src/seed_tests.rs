@@ -1,7 +1,7 @@
 use crate::{
     representative_catalog, EvidenceArtifact, EvidenceBundle, EvidenceDigest, EvidenceMapping,
-    EvidenceSubject, MutationEvidence, MutationOutcome, RunIdentity, SourceAuthority,
-    TargetCardinality, ValidationCatalog, ValidationOutcome,
+    EvidenceSubject, MutationEvidence, MutationOutcome, MutationSource, RunIdentity,
+    SourceAuthority, TargetCardinality, ValidationCatalog, ValidationOutcome,
 };
 
 #[test]
@@ -35,7 +35,7 @@ fn representative_seed_is_valid_but_cannot_claim_complete_scope() {
                 &catalog,
                 &definition.environment,
             );
-            let mapping = EvidenceMapping::new(
+            let mut mapping = EvidenceMapping::new(
                 &run,
                 EvidenceSubject::new(
                     definition.id.clone(),
@@ -49,20 +49,27 @@ fn representative_seed_is_valid_but_cannot_claim_complete_scope() {
                 targets(),
             )
             .unwrap();
-            let mapping = if let Some(control) = &requirement.negative_control {
+            for control in &requirement.negative_controls {
                 let mutation = MutationEvidence::new(
-                    &control.id,
-                    run.subject_digest().clone(),
+                    control.mutation_id.clone(),
+                    MutationSource::control_stimulus(
+                        control.id.clone(),
+                        control.mutation.as_bytes(),
+                    ),
                     mapping.observation_digest().clone(),
                     MutationOutcome::Caught,
                 )
                 .unwrap();
-                mapping
-                    .with_negative_control(&run, mutation, artifact(&control.id), targets())
+                mapping = mapping
+                    .with_negative_control(
+                        &run,
+                        control.id.clone(),
+                        mutation,
+                        artifact(control.id.as_str()),
+                        targets(),
+                    )
                     .unwrap()
-            } else {
-                mapping
-            };
+            }
             catalog
                 .assess(&EvidenceBundle::new(run, vec![mapping]).unwrap())
                 .unwrap()

@@ -1,10 +1,11 @@
 use crate::{
     CatalogCompleteness, CatalogIssue, CatalogParseError, EvidenceArtifact, EvidenceBundle,
     EvidenceDefinitionId, EvidenceDigest, EvidenceIssue, EvidenceMapping, EvidenceSubject,
-    NegativeControl, Oracle, OracleClass, OracleIndependence, OracleStrength, RequiredEvidence,
-    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity,
-    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, TargetCardinality,
-    ValidationCatalog, ValidationOutcome, VerificationBoundary,
+    MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId,
+    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality,
+    RequirementId, RequirementInventory, RunIdentity, SourceAuthority, SourceDisposition,
+    SourceProvenance, SourceUse, TargetCardinality, ValidationCatalog, ValidationOutcome,
+    VerificationBoundary,
 };
 
 #[test]
@@ -28,6 +29,22 @@ fn catalog_json_round_trips_only_in_canonical_order() {
     assert!(matches!(
         ValidationCatalog::parse_json(&noncanonical),
         Err(CatalogParseError::Noncanonical)
+    ));
+}
+
+#[test]
+fn stale_singular_control_field_is_rejected_instead_of_ignored() {
+    let catalog = catalog(vec![requirement("test.catalog.no-control-alias")]);
+    let mut encoded = serde_json::to_value(catalog).unwrap();
+    encoded["requirements"][0]
+        .as_object_mut()
+        .unwrap()
+        .insert("negative_control".to_owned(), serde_json::Value::Null);
+    let encoded = serde_json::to_string(&encoded).unwrap();
+
+    assert!(matches!(
+        ValidationCatalog::parse_json(&encoded),
+        Err(CatalogParseError::Json(_))
     ));
 }
 
@@ -91,15 +108,21 @@ fn critical_claim_needs_strength_independence_and_a_real_boundary() {
     requirement.criticality = RequirementCriticality::Critical;
     requirement.oracles[0].class = OracleClass::Property;
     requirement.oracles[0].strength = OracleStrength::Behavioral;
-    requirement.negative_control = Some(NegativeControl {
-        id: "wrong-result".to_owned(),
+    requirement.negative_controls = vec![NegativeControl {
+        id: control_id("wrong-result"),
+        oracle_id: oracle_id("independent-model"),
+        mutation_id: mutation_id("mutation.wrong-result"),
         mutation: "replace the expected result".to_owned(),
         expected_detection: "the oracle rejects the replacement".to_owned(),
-    });
+    }];
     let error = catalog(vec![requirement]).validate().unwrap_err();
     assert!(error.issues().iter().any(|issue| matches!(
         issue,
         CatalogIssue::CriticalRequirementLacksQualifiedOracle { .. }
+    )));
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::CriticalNegativeControlUsesUnqualifiedOracle { .. }
     )));
 }
 
@@ -116,11 +139,93 @@ fn evidence_definition_ids_are_globally_unique() {
 }
 
 #[test]
+fn negative_control_and_mutation_ids_are_globally_unique() {
+    let mut first = requirement("test.controls.first-owner");
+    first.negative_controls.push(negative_control(
+        "wrong-result",
+        "mutation.wrong-result",
+        "independent-model",
+    ));
+    let mut second = requirement("test.controls.second-owner");
+    second.negative_controls.push(negative_control(
+        "wrong-result",
+        "mutation.wrong-result",
+        "independent-model",
+    ));
+
+    let error = catalog(vec![first, second]).validate().unwrap_err();
+    assert!(error
+        .issues()
+        .iter()
+        .any(|issue| matches!(issue, CatalogIssue::DuplicateNegativeControlId { .. })));
+    assert!(error
+        .issues()
+        .iter()
+        .any(|issue| matches!(issue, CatalogIssue::DuplicateMutationId { .. })));
+}
+
+#[test]
+fn every_negative_control_names_an_oracle_with_primary_evidence() {
+    let mut unknown = requirement("test.controls.unknown-oracle");
+    unknown.negative_controls.push(negative_control(
+        "unknown-oracle",
+        "mutation.unknown-oracle",
+        "missing-oracle",
+    ));
+    let error = catalog(vec![unknown]).validate().unwrap_err();
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::NegativeControlReferencesUnknownOracle { control_id, .. }
+            if control_id.as_str() == "unknown-oracle"
+    )));
+
+    let mut no_evidence = requirement("test.controls.no-primary-evidence");
+    no_evidence.oracles.push(Oracle {
+        id: oracle_id("secondary-model"),
+        class: OracleClass::StateTransition,
+        independence: OracleIndependence::IndependentlyDerived,
+        strength: OracleStrength::Independent,
+        boundary: VerificationBoundary::IndependentReference,
+        description: "A second independently encoded model.".to_owned(),
+    });
+    no_evidence.negative_controls.push(negative_control(
+        "secondary-without-evidence",
+        "mutation.secondary-without-evidence",
+        "secondary-model",
+    ));
+    let error = catalog(vec![no_evidence]).validate().unwrap_err();
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::NegativeControlOracleLacksEvidence { control_id, .. }
+            if control_id.as_str() == "secondary-without-evidence"
+    )));
+}
+
+#[test]
+fn canonical_catalog_order_includes_every_negative_control() {
+    let mut requirement = requirement("test.controls.canonical-order");
+    requirement.negative_controls = vec![
+        negative_control("z-control", "mutation.z-control", "independent-model"),
+        negative_control("a-control", "mutation.a-control", "independent-model"),
+    ];
+    let encoded = catalog(vec![requirement]).encode_json().unwrap();
+    let parsed = ValidationCatalog::parse_json(&encoded).unwrap();
+    assert_eq!(
+        parsed.requirements[0]
+            .negative_controls
+            .iter()
+            .map(|control| control.id.as_str())
+            .collect::<Vec<_>>(),
+        ["a-control", "z-control"]
+    );
+}
+
+#[test]
 fn one_run_cannot_impersonate_every_required_evidence_environment() {
     let mut requirement = requirement("test.evidence.all-environments");
     requirement.evidence.push(RequiredEvidence {
         id: evidence_id("test.evidence.all-environments.gpu"),
-        oracle_id: "independent-model".to_owned(),
+        oracle_id: oracle_id("independent-model"),
         environment: "gpu".to_owned(),
         required: true,
     });
@@ -189,7 +294,7 @@ fn evidence_cannot_substitute_definition_or_environment_identity() {
         EvidenceSubject::new(
             evidence_id("test.evidence.unknown-definition"),
             requirement.id.clone(),
-            "independent-model",
+            oracle_id("independent-model"),
             "headless",
         )
         .unwrap(),
@@ -211,7 +316,7 @@ fn evidence_cannot_substitute_definition_or_environment_identity() {
         EvidenceSubject::new(
             requirement.evidence[0].id.clone(),
             requirement.id.clone(),
-            "independent-model",
+            oracle_id("independent-model"),
             "different-host",
         )
         .unwrap(),
@@ -241,7 +346,7 @@ fn requirement(id: &str) -> Requirement {
             disposition: SourceDisposition::Accepted,
         }],
         oracles: vec![Oracle {
-            id: "independent-model".to_owned(),
+            id: oracle_id("independent-model"),
             class: OracleClass::ReferenceModel,
             independence: OracleIndependence::IndependentlyDerived,
             strength: OracleStrength::Independent,
@@ -250,11 +355,11 @@ fn requirement(id: &str) -> Requirement {
         }],
         evidence: vec![RequiredEvidence {
             id: evidence_id(&format!("{id}.headless")),
-            oracle_id: "independent-model".to_owned(),
+            oracle_id: oracle_id("independent-model"),
             environment: "headless".to_owned(),
             required: true,
         }],
-        negative_control: None,
+        negative_controls: Vec::new(),
     }
 }
 
@@ -336,4 +441,26 @@ fn targets() -> TargetCardinality {
 
 fn evidence_id(value: &str) -> EvidenceDefinitionId {
     EvidenceDefinitionId::parse(value).unwrap()
+}
+
+fn oracle_id(value: &str) -> OracleId {
+    OracleId::parse(value).unwrap()
+}
+
+fn control_id(value: &str) -> NegativeControlId {
+    NegativeControlId::parse(value).unwrap()
+}
+
+fn mutation_id(value: &str) -> MutationId {
+    MutationId::parse(value).unwrap()
+}
+
+fn negative_control(id: &str, mutation: &str, oracle: &str) -> NegativeControl {
+    NegativeControl {
+        id: control_id(id),
+        oracle_id: oracle_id(oracle),
+        mutation_id: mutation_id(mutation),
+        mutation: format!("apply {mutation}"),
+        expected_detection: format!("{oracle} rejects {mutation}"),
+    }
 }

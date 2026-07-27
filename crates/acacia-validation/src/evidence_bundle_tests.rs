@@ -2,8 +2,8 @@ use crate::{
     EvidenceArtifact, EvidenceBundle, EvidenceBundleParseError, EvidenceBundleSet,
     EvidenceBundleSetParseError, EvidenceDefinitionId, EvidenceDigest, EvidenceIssue,
     EvidenceMapping, EvidenceMergeError, EvidenceMergeMode, EvidenceSubject, GitCommit,
-    NamedDigest, RepositoryState, RequirementId, RunIdentity, RunProvenance, RunProvenanceInput,
-    RunProvenanceParseError, TargetCardinality, ToolVersion, ValidationOutcome,
+    NamedDigest, OracleId, RepositoryState, RequirementId, RunIdentity, RunProvenance,
+    RunProvenanceInput, RunProvenanceParseError, TargetCardinality, ToolVersion, ValidationOutcome,
 };
 
 const COMMIT_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -47,6 +47,16 @@ fn provenance_round_trips_only_in_canonical_order() {
     assert!(matches!(
         RunProvenance::parse_json(&noncanonical),
         Err(RunProvenanceParseError::Noncanonical)
+    ));
+
+    let mut unknown_nested = serde_json::to_value(&provenance).unwrap();
+    unknown_nested["tool_versions"][0]
+        .as_object_mut()
+        .unwrap()
+        .insert("ignored".to_owned(), serde_json::Value::Bool(true));
+    assert!(matches!(
+        RunProvenance::parse_json(&serde_json::to_string(&unknown_nested).unwrap()),
+        Err(RunProvenanceParseError::Json(_))
     ));
 }
 
@@ -93,6 +103,16 @@ fn bundle_round_trip_revalidates_every_digest_and_rejects_noncanonical_json() {
     assert!(matches!(
         EvidenceBundle::parse_json(&noncanonical),
         Err(EvidenceBundleParseError::Noncanonical)
+    ));
+
+    let mut unknown_nested = serde_json::to_value(&bundle).unwrap();
+    unknown_nested["mappings"][0]["observation"]["artifact"]
+        .as_object_mut()
+        .unwrap()
+        .insert("ignored".to_owned(), serde_json::Value::Bool(true));
+    assert!(matches!(
+        EvidenceBundle::parse_json(&serde_json::to_string(&unknown_nested).unwrap()),
+        Err(EvidenceBundleParseError::Json(_))
     ));
 }
 
@@ -192,7 +212,7 @@ fn bundle(invocation: &str, commit: &str, dirty: bool, catalog: &[u8]) -> Eviden
         EvidenceSubject::new(
             EvidenceDefinitionId::parse("evidence.test-provenance").unwrap(),
             RequirementId::parse("test.evidence.provenance").unwrap(),
-            "independent-reference",
+            OracleId::parse("independent-reference").unwrap(),
             "test-host",
         )
         .unwrap(),

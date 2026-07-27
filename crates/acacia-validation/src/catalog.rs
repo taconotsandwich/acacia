@@ -3,12 +3,13 @@ use std::{collections::BTreeMap, fmt};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    CatalogCompleteness, EvidenceDefinitionId, OracleClass, OracleIndependence, OracleStrength,
-    Requirement, RequirementCriticality, RequirementId, SourceAuthority, SourceDisposition,
-    SourceUse, VerificationBoundary,
+    CatalogCompleteness, EvidenceDefinitionId, MutationId, NegativeControlId, Oracle, OracleClass,
+    OracleId, OracleIndependence, OracleStrength, Requirement, RequirementCriticality,
+    RequirementId, SourceAuthority, SourceDisposition, SourceUse, VerificationBoundary,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ValidationCatalog {
     pub scope: String,
     pub completeness: CatalogCompleteness,
@@ -29,11 +30,17 @@ impl ValidationCatalog {
 
         let mut id_counts = BTreeMap::<&RequirementId, usize>::new();
         let mut evidence_counts = BTreeMap::<&EvidenceDefinitionId, usize>::new();
+        let mut control_counts = BTreeMap::<&NegativeControlId, usize>::new();
+        let mut mutation_counts = BTreeMap::<&MutationId, usize>::new();
         let complete = self.completeness.is_complete();
         for requirement in &self.requirements {
             *id_counts.entry(&requirement.id).or_default() += 1;
             for evidence in &requirement.evidence {
                 *evidence_counts.entry(&evidence.id).or_default() += 1;
+            }
+            for control in &requirement.negative_controls {
+                *control_counts.entry(&control.id).or_default() += 1;
+                *mutation_counts.entry(&control.mutation_id).or_default() += 1;
             }
             validate_requirement(requirement, complete, &mut issues);
         }
@@ -45,6 +52,16 @@ impl ValidationCatalog {
         for (id, count) in evidence_counts {
             if count > 1 {
                 issues.push(CatalogIssue::DuplicateEvidenceDefinitionId { id: id.clone() });
+            }
+        }
+        for (id, count) in control_counts {
+            if count > 1 {
+                issues.push(CatalogIssue::DuplicateNegativeControlId { id: id.clone() });
+            }
+        }
+        for (id, count) in mutation_counts {
+            if count > 1 {
+                issues.push(CatalogIssue::DuplicateMutationId { id: id.clone() });
             }
         }
 
@@ -137,7 +154,7 @@ pub enum CatalogIssue {
     },
     DuplicateOracleId {
         id: RequirementId,
-        oracle_id: String,
+        oracle_id: OracleId,
     },
     MissingOracleField {
         id: RequirementId,
@@ -146,13 +163,13 @@ pub enum CatalogIssue {
     },
     OracleStrengthContradictsClass {
         id: RequirementId,
-        oracle_id: String,
+        oracle_id: OracleId,
         class: OracleClass,
         strength: OracleStrength,
     },
     OracleIndependenceContradictsBoundary {
         id: RequirementId,
-        oracle_id: String,
+        oracle_id: OracleId,
     },
     CriticalRequirementLacksIndependentOracle {
         id: RequirementId,
@@ -177,14 +194,36 @@ pub enum CatalogIssue {
     EvidenceReferencesUnknownOracle {
         id: RequirementId,
         evidence_id: EvidenceDefinitionId,
-        oracle_id: String,
+        oracle_id: OracleId,
     },
     CriticalRequirementLacksNegativeControl {
         id: RequirementId,
     },
+    DuplicateNegativeControlId {
+        id: NegativeControlId,
+    },
+    DuplicateMutationId {
+        id: MutationId,
+    },
     MissingNegativeControlField {
         id: RequirementId,
+        control_index: usize,
         field: &'static str,
+    },
+    NegativeControlReferencesUnknownOracle {
+        id: RequirementId,
+        control_id: NegativeControlId,
+        oracle_id: OracleId,
+    },
+    NegativeControlOracleLacksEvidence {
+        id: RequirementId,
+        control_id: NegativeControlId,
+        oracle_id: OracleId,
+    },
+    CriticalNegativeControlUsesUnqualifiedOracle {
+        id: RequirementId,
+        control_id: NegativeControlId,
+        oracle_id: OracleId,
     },
 }
 
@@ -330,17 +369,9 @@ fn validate_requirement(
             id: requirement.id.clone(),
         });
     }
-    let mut oracle_counts = BTreeMap::<&str, usize>::new();
+    let mut oracle_counts = BTreeMap::<&OracleId, usize>::new();
     for (oracle_index, oracle) in requirement.oracles.iter().enumerate() {
-        if oracle.id.trim().is_empty() {
-            issues.push(CatalogIssue::MissingOracleField {
-                id: requirement.id.clone(),
-                oracle_index,
-                field: "id",
-            });
-        } else {
-            *oracle_counts.entry(&oracle.id).or_default() += 1;
-        }
+        *oracle_counts.entry(&oracle.id).or_default() += 1;
         if oracle.description.trim().is_empty() {
             issues.push(CatalogIssue::MissingOracleField {
                 id: requirement.id.clone(),
@@ -376,7 +407,7 @@ fn validate_requirement(
         if count > 1 {
             issues.push(CatalogIssue::DuplicateOracleId {
                 id: requirement.id.clone(),
-                oracle_id: oracle_id.to_owned(),
+                oracle_id: oracle_id.clone(),
             });
         }
     }
@@ -397,17 +428,12 @@ fn validate_requirement(
         });
     }
     for (evidence_index, evidence) in requirement.evidence.iter().enumerate() {
-        for (field, value) in [
-            ("oracle_id", evidence.oracle_id.as_str()),
-            ("environment", evidence.environment.as_str()),
-        ] {
-            if value.trim().is_empty() {
-                issues.push(CatalogIssue::MissingEvidenceField {
-                    id: requirement.id.clone(),
-                    evidence_index,
-                    field,
-                });
-            }
+        if evidence.environment.trim().is_empty() {
+            issues.push(CatalogIssue::MissingEvidenceField {
+                id: requirement.id.clone(),
+                evidence_index,
+                field: "environment",
+            });
         }
         if !requirement
             .oracles
@@ -448,25 +474,70 @@ fn validate_requirement(
                 id: requirement.id.clone(),
             });
         }
-        if requirement.negative_control.is_none() {
+        if requirement.negative_controls.is_empty() {
             issues.push(CatalogIssue::CriticalRequirementLacksNegativeControl {
                 id: requirement.id.clone(),
             });
         }
     }
 
-    if let Some(control) = &requirement.negative_control {
+    for (control_index, control) in requirement.negative_controls.iter().enumerate() {
         for (field, value) in [
-            ("id", control.id.as_str()),
             ("mutation", control.mutation.as_str()),
             ("expected_detection", control.expected_detection.as_str()),
         ] {
             if value.trim().is_empty() {
                 issues.push(CatalogIssue::MissingNegativeControlField {
                     id: requirement.id.clone(),
+                    control_index,
                     field,
                 });
             }
         }
+        let Some(oracle) = requirement
+            .oracles
+            .iter()
+            .find(|oracle| oracle.id == control.oracle_id)
+        else {
+            issues.push(CatalogIssue::NegativeControlReferencesUnknownOracle {
+                id: requirement.id.clone(),
+                control_id: control.id.clone(),
+                oracle_id: control.oracle_id.clone(),
+            });
+            continue;
+        };
+        if !requirement
+            .evidence
+            .iter()
+            .any(|evidence| evidence.oracle_id == control.oracle_id)
+        {
+            issues.push(CatalogIssue::NegativeControlOracleLacksEvidence {
+                id: requirement.id.clone(),
+                control_id: control.id.clone(),
+                oracle_id: control.oracle_id.clone(),
+            });
+        }
+        if requirement.criticality == RequirementCriticality::Critical
+            && !oracle_qualifies_critical(oracle)
+        {
+            issues.push(CatalogIssue::CriticalNegativeControlUsesUnqualifiedOracle {
+                id: requirement.id.clone(),
+                control_id: control.id.clone(),
+                oracle_id: control.oracle_id.clone(),
+            });
+        }
     }
+}
+
+fn oracle_qualifies_critical(oracle: &Oracle) -> bool {
+    oracle.independence.is_independent()
+        && oracle.strength.qualifies_critical()
+        && oracle.boundary.qualifies_critical()
+        && !matches!(
+            oracle.class,
+            OracleClass::Property
+                | OracleClass::RoundTrip
+                | OracleClass::StructuralInspection
+                | OracleClass::RegressionSnapshot
+        )
 }

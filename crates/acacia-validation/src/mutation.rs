@@ -2,10 +2,109 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{evidence_digest::canonical_digest, EvidenceDigest};
+use crate::{
+    evidence_digest::canonical_digest, EvidenceDigest, MutationId, MutationIdError,
+    NegativeControlId, NegativeControlIdError,
+};
 
-const ENCODING_HEADER: &str = "acacia-mutation-evidence\tschema=source-oracle-sha256-v1";
+const ENCODING_HEADER: &str = "acacia-mutation-evidence\tschema=typed-source-oracle-sha256";
 const ENCODED_LINE_COUNT: usize = 6;
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlStimulus {
+    control_id: NegativeControlId,
+    digest: EvidenceDigest,
+}
+
+impl ControlStimulus {
+    #[must_use]
+    pub fn new(control_id: NegativeControlId, canonical_bytes: impl AsRef<[u8]>) -> Self {
+        let digest = canonical_digest(
+            "acacia-validation-control-stimulus",
+            [control_id.as_str().as_bytes(), canonical_bytes.as_ref()],
+        );
+        Self { control_id, digest }
+    }
+
+    #[must_use]
+    pub fn control_id(&self) -> &NegativeControlId {
+        &self.control_id
+    }
+
+    #[must_use]
+    pub fn digest(&self) -> &EvidenceDigest {
+        &self.digest
+    }
+
+    #[must_use]
+    pub fn matches_canonical_bytes(&self, canonical_bytes: impl AsRef<[u8]>) -> bool {
+        Self::new(self.control_id.clone(), canonical_bytes).digest == self.digest
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case", tag = "kind", content = "value")]
+pub enum MutationSource {
+    CodeUnderTest(EvidenceDigest),
+    ControlStimulus(ControlStimulus),
+}
+
+impl MutationSource {
+    #[must_use]
+    pub fn code_under_test(digest: EvidenceDigest) -> Self {
+        Self::CodeUnderTest(digest)
+    }
+
+    #[must_use]
+    pub fn control_stimulus(
+        control_id: NegativeControlId,
+        canonical_bytes: impl AsRef<[u8]>,
+    ) -> Self {
+        Self::ControlStimulus(ControlStimulus::new(control_id, canonical_bytes))
+    }
+
+    #[must_use]
+    pub fn digest(&self) -> &EvidenceDigest {
+        match self {
+            Self::CodeUnderTest(digest) => digest,
+            Self::ControlStimulus(stimulus) => stimulus.digest(),
+        }
+    }
+
+    #[must_use]
+    pub fn control_stimulus_identity(&self) -> Option<&ControlStimulus> {
+        match self {
+            Self::CodeUnderTest(_) => None,
+            Self::ControlStimulus(stimulus) => Some(stimulus),
+        }
+    }
+
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::CodeUnderTest(_) => "code-under-test",
+            Self::ControlStimulus(_) => "control-stimulus",
+        }
+    }
+
+    fn control_id_field(&self) -> &str {
+        self.control_stimulus_identity()
+            .map(ControlStimulus::control_id)
+            .map(NegativeControlId::as_str)
+            .unwrap_or("")
+    }
+
+    fn encode_field(&self) -> String {
+        match self {
+            Self::CodeUnderTest(digest) => format!("code-under-test\t{digest}"),
+            Self::ControlStimulus(stimulus) => format!(
+                "control-stimulus\t{}\t{}",
+                stimulus.control_id(),
+                stimulus.digest()
+            ),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -77,9 +176,8 @@ impl fmt::Display for ExpiredMutationInput {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MutationEvidenceError {
-    InvalidMutationId {
-        value: String,
-    },
+    InvalidMutationId(MutationIdError),
+    InvalidControlId(NegativeControlIdError),
     InvalidDigest {
         field: &'static str,
         value: String,
@@ -97,10 +195,8 @@ pub enum MutationEvidenceError {
 impl fmt::Display for MutationEvidenceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidMutationId { value } => write!(
-                formatter,
-                "mutation ID `{value}` must be canonical lowercase dot/kebab-case"
-            ),
+            Self::InvalidMutationId(error) => error.fmt(formatter),
+            Self::InvalidControlId(error) => error.fmt(formatter),
             Self::InvalidDigest { field, value } => {
                 write!(
                     formatter,
@@ -128,23 +224,23 @@ impl std::error::Error for MutationEvidenceError {}
 #[serde(deny_unknown_fields)]
 pub struct MutationEvidence {
     digest: EvidenceDigest,
-    mutation_id: String,
-    source_digest: EvidenceDigest,
+    mutation_id: MutationId,
+    source: MutationSource,
     oracle_input_digest: EvidenceDigest,
     outcome: MutationOutcome,
 }
 
 impl MutationEvidence {
     pub fn new(
-        mutation_id: impl Into<String>,
-        source_digest: EvidenceDigest,
+        mutation_id: MutationId,
+        source: MutationSource,
         oracle_input_digest: EvidenceDigest,
         outcome: MutationOutcome,
     ) -> Result<Self, MutationEvidenceError> {
         let mut evidence = Self {
             digest: EvidenceDigest::from_bytes(&[]),
-            mutation_id: mutation_id.into(),
-            source_digest,
+            mutation_id,
+            source,
             oracle_input_digest,
             outcome,
         };
@@ -159,13 +255,18 @@ impl MutationEvidence {
     }
 
     #[must_use]
-    pub fn mutation_id(&self) -> &str {
+    pub fn mutation_id(&self) -> &MutationId {
         &self.mutation_id
     }
 
     #[must_use]
     pub fn source_digest(&self) -> &EvidenceDigest {
-        &self.source_digest
+        self.source.digest()
+    }
+
+    #[must_use]
+    pub fn source(&self) -> &MutationSource {
+        &self.source
     }
 
     #[must_use]
@@ -184,8 +285,7 @@ impl MutationEvidence {
     }
 
     pub fn validate(&self) -> Result<(), MutationEvidenceError> {
-        validate_mutation_id(&self.mutation_id)?;
-        validate_digest("source", &self.source_digest)?;
+        validate_digest("source", self.source.digest())?;
         validate_digest("oracle input", &self.oracle_input_digest)?;
         validate_digest("evidence", &self.digest)?;
         let expected = self.expected_digest();
@@ -200,14 +300,14 @@ impl MutationEvidence {
 
     pub fn validate_current_inputs(
         &self,
-        source_digest: &EvidenceDigest,
+        source: &MutationSource,
         oracle_input_digest: &EvidenceDigest,
     ) -> Result<(), MutationEvidenceError> {
         self.validate()?;
-        validate_digest("current source", source_digest)?;
+        validate_digest("current source", source.digest())?;
         validate_digest("current oracle input", oracle_input_digest)?;
 
-        let source_changed = source_digest != &self.source_digest;
+        let source_changed = source != &self.source;
         let oracle_changed = oracle_input_digest != &self.oracle_input_digest;
         let changed = match (source_changed, oracle_changed) {
             (false, false) => return Ok(()),
@@ -223,7 +323,7 @@ impl MutationEvidence {
         format!(
             "{ENCODING_HEADER}\nmutation\t{}\nsource\t{}\noracle-input\t{}\noutcome\t{}\ndigest\t{}\n",
             self.mutation_id,
-            self.source_digest,
+            self.source.encode_field(),
             self.oracle_input_digest,
             self.outcome,
             self.digest,
@@ -256,13 +356,14 @@ impl MutationEvidence {
             )));
         }
 
-        let mutation_id = parse_field(mutation, "mutation")?;
-        let source_digest = parse_digest_field(source, "source", "source")?;
+        let mutation_id = MutationId::parse(parse_field(mutation, "mutation")?)
+            .map_err(MutationEvidenceError::InvalidMutationId)?;
+        let source = parse_source_field(source)?;
         let oracle_input_digest = parse_digest_field(oracle_input, "oracle-input", "oracle input")?;
         let outcome = MutationOutcome::parse(parse_field(outcome, "outcome")?)?;
         let declared_digest = parse_digest_field(digest, "digest", "evidence")?;
 
-        let mut evidence = Self::new(mutation_id, source_digest, oracle_input_digest, outcome)?;
+        let mut evidence = Self::new(mutation_id, source, oracle_input_digest, outcome)?;
         if declared_digest != evidence.digest {
             return Err(MutationEvidenceError::DigestMismatch {
                 declared: declared_digest,
@@ -282,8 +383,10 @@ impl MutationEvidence {
         canonical_digest(
             "acacia-validation-mutation-evidence",
             [
-                self.mutation_id.as_bytes(),
-                self.source_digest.as_str().as_bytes(),
+                self.mutation_id.as_str().as_bytes(),
+                self.source.kind().as_bytes(),
+                self.source.control_id_field().as_bytes(),
+                self.source.digest().as_str().as_bytes(),
                 self.oracle_input_digest.as_str().as_bytes(),
                 self.outcome.as_str().as_bytes(),
             ],
@@ -291,20 +394,24 @@ impl MutationEvidence {
     }
 }
 
-fn validate_mutation_id(value: &str) -> Result<(), MutationEvidenceError> {
-    let valid = value.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
-        && value.split(['.', '-']).all(|part| {
-            !part.is_empty()
-                && part
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        });
-    if valid {
-        Ok(())
-    } else {
-        Err(MutationEvidenceError::InvalidMutationId {
-            value: value.to_owned(),
-        })
+fn parse_source_field(line: &str) -> Result<MutationSource, MutationEvidenceError> {
+    let fields = line.split('\t').collect::<Vec<_>>();
+    match fields.as_slice() {
+        ["source", "code-under-test", digest] => {
+            parse_digest_value(digest, "source").map(MutationSource::CodeUnderTest)
+        }
+        ["source", "control-stimulus", control_id, digest] => {
+            let control_id = NegativeControlId::parse(*control_id)
+                .map_err(MutationEvidenceError::InvalidControlId)?;
+            let digest = parse_digest_value(digest, "source")?;
+            Ok(MutationSource::ControlStimulus(ControlStimulus {
+                control_id,
+                digest,
+            }))
+        }
+        _ => Err(MutationEvidenceError::InvalidEncoding(
+            "expected a canonical typed `source` field".to_owned(),
+        )),
     }
 }
 
@@ -326,6 +433,16 @@ fn parse_digest_field(
     digest_field: &'static str,
 ) -> Result<EvidenceDigest, MutationEvidenceError> {
     let value = parse_field(line, name)?;
+    EvidenceDigest::parse(value).map_err(|_| MutationEvidenceError::InvalidDigest {
+        field: digest_field,
+        value: value.to_owned(),
+    })
+}
+
+fn parse_digest_value(
+    value: &str,
+    digest_field: &'static str,
+) -> Result<EvidenceDigest, MutationEvidenceError> {
     EvidenceDigest::parse(value).map_err(|_| MutationEvidenceError::InvalidDigest {
         field: digest_field,
         value: value.to_owned(),

@@ -6,7 +6,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{EvidenceDefinitionId, RequiredEvidence, RequirementId, ValidationCatalog};
+use crate::{EvidenceDefinitionId, OracleId, RequiredEvidence, RequirementId, ValidationCatalog};
 
 #[path = "projection/error.rs"]
 mod error;
@@ -48,7 +48,7 @@ pub struct ActionBinding {
 pub struct ProjectedEvidenceDefinition {
     pub id: EvidenceDefinitionId,
     pub requirement_id: RequirementId,
-    pub oracle_id: String,
+    pub oracle_id: OracleId,
     pub environment: String,
     pub required: bool,
     pub policy_digest: String,
@@ -170,6 +170,12 @@ fn project_evidence(
                 .iter()
                 .find(|oracle| oracle.id == evidence.oracle_id)
                 .expect("validated evidence definitions reference an existing oracle");
+            let mut negative_controls = requirement
+                .negative_controls
+                .iter()
+                .filter(|control| control.oracle_id == evidence.oracle_id)
+                .collect::<Vec<_>>();
+            negative_controls.sort_by(|left, right| left.id.cmp(&right.id));
             let policy_digest = digest_serialized(
                 "acacia-validation-evidence-policy-v1",
                 &EvidencePolicyFingerprint {
@@ -178,7 +184,7 @@ fn project_evidence(
                     criticality: &requirement.criticality,
                     oracle,
                     evidence,
-                    negative_control: requirement.negative_control.as_ref(),
+                    negative_controls,
                 },
             )?;
             projected.insert(
@@ -204,7 +210,7 @@ struct EvidencePolicyFingerprint<'a> {
     criticality: &'a crate::RequirementCriticality,
     oracle: &'a crate::Oracle,
     evidence: &'a RequiredEvidence,
-    negative_control: Option<&'a crate::NegativeControl>,
+    negative_controls: Vec<&'a crate::NegativeControl>,
 }
 
 fn project_verifier_steps(

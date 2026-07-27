@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::EvidenceDigest;
+use crate::{EvidenceDigest, MutationId, NegativeControlId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ObservationKind {
@@ -90,8 +90,16 @@ pub enum EvidenceIssue {
         expected: usize,
         observed: usize,
     },
-    MissingNegativeControlId {
+    NoncanonicalNegativeControlOrder {
         mapping_index: usize,
+    },
+    DuplicateNegativeControlId {
+        mapping_index: usize,
+        control_id: NegativeControlId,
+    },
+    DuplicateMutationId {
+        mapping_index: usize,
+        mutation_id: MutationId,
     },
     NegativeControlBindingMismatch {
         mapping_index: usize,

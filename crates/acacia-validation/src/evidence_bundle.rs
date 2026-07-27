@@ -49,6 +49,9 @@ impl EvidenceBundle {
         run: RunIdentity,
         mut mappings: Vec<EvidenceMapping>,
     ) -> Result<Self, EvidenceValidationError> {
+        for mapping in &mut mappings {
+            mapping.canonicalize();
+        }
         mappings.sort_by(|left, right| left.evidence_id.cmp(&right.evidence_id));
         let bundle = Self { run, mappings };
         bundle.validate().map(|()| bundle)

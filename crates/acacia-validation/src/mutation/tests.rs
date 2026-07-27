@@ -4,10 +4,18 @@ fn digest(label: &str) -> EvidenceDigest {
     EvidenceDigest::from_bytes(label.as_bytes())
 }
 
+fn mutation_id(value: &str) -> MutationId {
+    MutationId::parse(value).expect("valid mutation id")
+}
+
+fn control_id(value: &str) -> NegativeControlId {
+    NegativeControlId::parse(value).expect("valid control id")
+}
+
 fn evidence(outcome: MutationOutcome) -> MutationEvidence {
     MutationEvidence::new(
-        "drop-return-value-001",
-        digest("exact source inputs"),
+        mutation_id("drop-return-value-001"),
+        MutationSource::code_under_test(digest("exact source inputs")),
         digest("exact oracle inputs"),
         outcome,
     )
@@ -40,36 +48,36 @@ fn outcomes_are_distinct_and_only_caught_counts_as_detection() {
 fn evidence_digest_binds_mutation_source_oracle_and_outcome_exactly() {
     let baseline = evidence(MutationOutcome::Caught);
     let changed_mutation = MutationEvidence::new(
-        "drop-return-value-002",
-        baseline.source_digest().clone(),
+        mutation_id("drop-return-value-002"),
+        baseline.source().clone(),
         baseline.oracle_input_digest().clone(),
         baseline.outcome(),
     )
     .unwrap();
     let changed_source = MutationEvidence::new(
-        baseline.mutation_id(),
-        digest("changed source inputs"),
+        baseline.mutation_id().clone(),
+        MutationSource::code_under_test(digest("changed source inputs")),
         baseline.oracle_input_digest().clone(),
         baseline.outcome(),
     )
     .unwrap();
     let changed_oracle = MutationEvidence::new(
-        baseline.mutation_id(),
-        baseline.source_digest().clone(),
+        baseline.mutation_id().clone(),
+        baseline.source().clone(),
         digest("changed oracle inputs"),
         baseline.outcome(),
     )
     .unwrap();
     let changed_outcome = MutationEvidence::new(
-        baseline.mutation_id(),
-        baseline.source_digest().clone(),
+        baseline.mutation_id().clone(),
+        baseline.source().clone(),
         baseline.oracle_input_digest().clone(),
         MutationOutcome::Survived,
     )
     .unwrap();
     let transposed = MutationEvidence::new(
-        baseline.mutation_id(),
-        baseline.oracle_input_digest().clone(),
+        baseline.mutation_id().clone(),
+        MutationSource::code_under_test(baseline.oracle_input_digest().clone()),
         baseline.source_digest().clone(),
         baseline.outcome(),
     )
@@ -93,11 +101,11 @@ fn evidence_digest_binds_mutation_source_oracle_and_outcome_exactly() {
 #[test]
 fn evidence_expires_when_either_or_both_bound_inputs_change() {
     let evidence = evidence(MutationOutcome::Caught);
-    let changed_source = digest("changed source inputs");
+    let changed_source = MutationSource::code_under_test(digest("changed source inputs"));
     let changed_oracle = digest("changed oracle inputs");
 
     evidence
-        .validate_current_inputs(evidence.source_digest(), evidence.oracle_input_digest())
+        .validate_current_inputs(evidence.source(), evidence.oracle_input_digest())
         .expect("the exact bound inputs remain current");
     assert_eq!(
         evidence
@@ -109,7 +117,7 @@ fn evidence_expires_when_either_or_both_bound_inputs_change() {
     );
     assert_eq!(
         evidence
-            .validate_current_inputs(evidence.source_digest(), &changed_oracle)
+            .validate_current_inputs(evidence.source(), &changed_oracle)
             .unwrap_err(),
         MutationEvidenceError::Expired {
             changed: ExpiredMutationInput::OracleInput,
@@ -122,6 +130,48 @@ fn evidence_expires_when_either_or_both_bound_inputs_change() {
         MutationEvidenceError::Expired {
             changed: ExpiredMutationInput::SourceAndOracleInput,
         }
+    );
+}
+
+#[test]
+fn control_stimuli_have_distinct_recomputable_source_identities() {
+    let sign = MutationSource::control_stimulus(
+        control_id("gravity.wrong-sign"),
+        b"gravity-scale=1;gravity-vector=0,9.81,0",
+    );
+    let magnitude = MutationSource::control_stimulus(
+        control_id("gravity.wrong-magnitude"),
+        b"gravity-scale=0.99;gravity-vector=0,-9.81,0",
+    );
+    assert_ne!(sign.digest(), magnitude.digest());
+
+    let MutationSource::ControlStimulus(sign_stimulus) = &sign else {
+        panic!("fixture constructs a control stimulus");
+    };
+    assert!(sign_stimulus.matches_canonical_bytes(b"gravity-scale=1;gravity-vector=0,9.81,0"));
+    assert!(!sign_stimulus.matches_canonical_bytes(b"gravity-scale=1;gravity-vector=0,-9.81,0"));
+
+    let evidence = MutationEvidence::new(
+        mutation_id("gravity.inject-wrong-sign"),
+        sign.clone(),
+        digest("gravity oracle input"),
+        MutationOutcome::Caught,
+    )
+    .unwrap();
+    evidence
+        .validate_current_inputs(&sign, evidence.oracle_input_digest())
+        .unwrap();
+    assert_eq!(
+        evidence
+            .validate_current_inputs(&magnitude, evidence.oracle_input_digest())
+            .unwrap_err(),
+        MutationEvidenceError::Expired {
+            changed: ExpiredMutationInput::Source,
+        }
+    );
+    assert_eq!(
+        MutationEvidence::parse(&evidence.encode()).unwrap(),
+        evidence
     );
 }
 
@@ -168,8 +218,8 @@ fn outcome_relabeling_cannot_turn_nondetection_into_detection() {
         ));
 
         let honestly_reclassified = MutationEvidence::new(
-            evidence.mutation_id(),
-            evidence.source_digest().clone(),
+            evidence.mutation_id().clone(),
+            evidence.source().clone(),
             evidence.oracle_input_digest().clone(),
             MutationOutcome::Caught,
         )
@@ -189,7 +239,8 @@ fn tampered_or_malformed_digests_fail_validation() {
     ));
 
     let mut malformed = evidence(MutationOutcome::Caught);
-    malformed.source_digest = EvidenceDigest("sha256:NOT-CANONICAL".to_owned());
+    malformed.source =
+        MutationSource::code_under_test(EvidenceDigest("sha256:NOT-CANONICAL".to_owned()));
     assert_eq!(
         malformed.validate().unwrap_err(),
         MutationEvidenceError::InvalidDigest {
@@ -205,15 +256,15 @@ fn stale_evidence_cannot_be_refreshed_without_a_new_identity() {
     let new_source = digest("new source");
     let oracle = digest("oracle");
     let stale = MutationEvidence::new(
-        "remove-bound-check-001",
-        old_source.clone(),
+        mutation_id("remove-bound-check-001"),
+        MutationSource::code_under_test(old_source.clone()),
         oracle.clone(),
         MutationOutcome::Caught,
     )
     .unwrap();
     let refreshed = MutationEvidence::new(
-        "remove-bound-check-001",
-        new_source.clone(),
+        mutation_id("remove-bound-check-001"),
+        MutationSource::code_under_test(new_source.clone()),
         oracle.clone(),
         MutationOutcome::Caught,
     )
@@ -221,13 +272,16 @@ fn stale_evidence_cannot_be_refreshed_without_a_new_identity() {
 
     assert_ne!(stale.digest(), refreshed.digest());
     assert!(matches!(
-        stale.validate_current_inputs(&new_source, &oracle),
+        stale.validate_current_inputs(
+            &MutationSource::code_under_test(new_source.clone()),
+            &oracle
+        ),
         Err(MutationEvidenceError::Expired {
             changed: ExpiredMutationInput::Source,
         })
     ));
     assert!(matches!(
-        refreshed.validate_current_inputs(&old_source, &oracle),
+        refreshed.validate_current_inputs(&MutationSource::code_under_test(old_source), &oracle),
         Err(MutationEvidenceError::Expired {
             changed: ExpiredMutationInput::Source,
         })

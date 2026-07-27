@@ -2,7 +2,7 @@ use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EvidenceDefinitionId, RequirementId};
+use crate::{EvidenceDefinitionId, MutationId, NegativeControlId, OracleId, RequirementId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -163,6 +163,7 @@ pub enum SourceUse {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SourceProvenance {
     pub origin: String,
     pub revision: String,
@@ -174,8 +175,9 @@ pub struct SourceProvenance {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Oracle {
-    pub id: String,
+    pub id: OracleId,
     pub class: OracleClass,
     pub independence: OracleIndependence,
     pub strength: OracleStrength,
@@ -184,21 +186,26 @@ pub struct Oracle {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct NegativeControl {
-    pub id: String,
+    pub id: NegativeControlId,
+    pub oracle_id: OracleId,
+    pub mutation_id: MutationId,
     pub mutation: String,
     pub expected_detection: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RequiredEvidence {
     pub id: EvidenceDefinitionId,
-    pub oracle_id: String,
+    pub oracle_id: OracleId,
     pub environment: String,
     pub required: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Requirement {
     pub id: RequirementId,
     pub statement: String,
@@ -206,11 +213,12 @@ pub struct Requirement {
     pub sources: Vec<SourceProvenance>,
     pub oracles: Vec<Oracle>,
     pub evidence: Vec<RequiredEvidence>,
-    pub negative_control: Option<NegativeControl>,
+    pub negative_controls: Vec<NegativeControl>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[serde(deny_unknown_fields)]
 pub enum CatalogCompleteness {
     Complete {
         inventory: RequirementInventory,
@@ -228,6 +236,7 @@ impl CatalogCompleteness {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RequirementInventory {
     pub provenance: SourceProvenance,
     pub expected_requirement_ids: Vec<RequirementId>,

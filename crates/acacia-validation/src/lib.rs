@@ -43,7 +43,11 @@ pub use evidence_bundle::{
 pub use evidence_digest::EvidenceDigest;
 pub use evidence_error::{EvidenceIssue, EvidenceValidationError, ObservationKind};
 pub use evidence_target::TargetCardinality;
-pub use id::{EvidenceDefinitionId, EvidenceDefinitionIdError, RequirementId, RequirementIdError};
+pub use id::{
+    EvidenceDefinitionId, EvidenceDefinitionIdError, MutationId, MutationIdError,
+    NegativeControlId, NegativeControlIdError, OracleId, OracleIdError, RequirementId,
+    RequirementIdError,
+};
 pub use model::{
     CatalogCompleteness, NegativeControl, Oracle, OracleClass, OracleClassError,
     OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality,
@@ -51,7 +55,8 @@ pub use model::{
     ValidationOutcome, VerificationBoundary,
 };
 pub use mutation::{
-    ExpiredMutationInput, MutationEvidence, MutationEvidenceError, MutationOutcome,
+    ControlStimulus, ExpiredMutationInput, MutationEvidence, MutationEvidenceError,
+    MutationOutcome, MutationSource,
 };
 pub use projection::{
     ActionBinding, CatalogProjection, ProjectedAction, ProjectedEvidenceDefinition,
@@ -79,6 +84,8 @@ mod evidence_bundle_tests;
 mod evidence_tests;
 #[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod negative_control_tests;
 #[cfg(test)]
 mod projection_tests;
 #[cfg(test)]

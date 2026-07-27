@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
-    NegativeControl, Oracle, OracleClass, OracleIndependence, OracleStrength, RequiredEvidence,
-    RequirementCriticality, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
-    VerificationBoundary,
+    MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId,
+    OracleIndependence, OracleStrength, RequiredEvidence, RequirementCriticality, SourceAuthority,
+    SourceDisposition, SourceProvenance, SourceUse, VerificationBoundary,
 };
 
 fn shard_id(value: &str) -> DomainShardId {
@@ -19,6 +19,18 @@ fn requirement_id(value: &str) -> RequirementId {
 
 fn evidence_id(value: &str) -> EvidenceDefinitionId {
     EvidenceDefinitionId::parse(value).unwrap()
+}
+
+fn oracle_id(value: &str) -> OracleId {
+    OracleId::parse(value).unwrap()
+}
+
+fn control_id(value: &str) -> NegativeControlId {
+    NegativeControlId::parse(value).unwrap()
+}
+
+fn mutation_id(value: &str) -> MutationId {
+    MutationId::parse(value).unwrap()
 }
 
 fn source(document: &str) -> SourceProvenance {
@@ -40,7 +52,7 @@ fn requirement(id: &str, evidence: &str, document: &str) -> Requirement {
         criticality: RequirementCriticality::Required,
         sources: vec![source(document)],
         oracles: vec![Oracle {
-            id: "behavior".to_owned(),
+            id: oracle_id("behavior"),
             class: OracleClass::StateTransition,
             independence: OracleIndependence::IndependentlyDerived,
             strength: OracleStrength::Independent,
@@ -49,11 +61,11 @@ fn requirement(id: &str, evidence: &str, document: &str) -> Requirement {
         }],
         evidence: vec![RequiredEvidence {
             id: evidence_id(evidence),
-            oracle_id: "behavior".to_owned(),
+            oracle_id: oracle_id("behavior"),
             environment: "host".to_owned(),
             required: true,
         }],
-        negative_control: None,
+        negative_controls: Vec::new(),
     }
 }
 
@@ -513,11 +525,13 @@ fn shard_model_does_not_invent_critical_negative_controls() {
         "runtime.feature",
     );
     critical.criticality = RequirementCriticality::Critical;
-    critical.negative_control = Some(NegativeControl {
-        id: "known-bad".to_owned(),
+    critical.negative_controls = vec![NegativeControl {
+        id: control_id("known-bad"),
+        oracle_id: oracle_id("behavior"),
+        mutation_id: mutation_id("runtime.corrupt-transition"),
         mutation: "corrupt the state transition".to_owned(),
         expected_detection: "the independent oracle rejects it".to_owned(),
-    });
+    }];
     let shard = ValidationDomainShard::new(
         shard_id("runtime.critical"),
         vec![critical],

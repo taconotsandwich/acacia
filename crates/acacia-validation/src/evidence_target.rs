@@ -7,6 +7,7 @@ use crate::evidence_error::{
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TargetCardinality {
     pub(crate) scope: String,
     pub(crate) expected_count: usize,
