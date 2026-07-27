@@ -9,14 +9,12 @@
 //!
 //! ## What is verified
 //!
-//! The **compaction property** (the `instance_count` written by the compact pass
-//! equals the number of live particles, with `alive_indices` referencing them)
-//! is verified on a real device by `tests/gpu_compute.rs`, which also covers the
-//! 4-storage-buffer-limit fix (the pipeline would fail to create otherwise). The
-//! indirect draw and the full per-frame orchestration still cannot be runtime-
-//! verified in headless CI; everything here mirrors the engine's existing compute
-//! path (`acacia_render::gpu_cull`) and is split so the CPU-testable parts are
-//! isolated:
+//! The production compact kernels are built on a real device at the four-storage-
+//! buffer downlevel limit by
+//! `acacia-gpu-test-support/tests/downlevel_storage_buffers.rs`. That contract
+//! proves the shaped pipeline remains valid, but it does not claim the stronger
+//! alive-count result. Indirect draw and full per-frame orchestration remain
+//! outside the current runtime evidence; the CPU-testable parts are isolated:
 //!
 //! - [`buffers`]: buffer sizing math, the warm/cool [`BufferPool`] reuse, and
 //!   the packed [`ParticleGpu`] stride — unit-tested.

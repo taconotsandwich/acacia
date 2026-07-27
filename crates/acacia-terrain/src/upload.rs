@@ -241,12 +241,9 @@ pub fn allocate_terrain_textures(
     // `textureSampleLevel(..., 0.0)`) and the normal-derivative
     // information that mips would carry is meaningless after the
     // unit-vector decode step.
-    // `COPY_SRC` is included so the seed/upload assertions in this
-    // crate's tests can `copy_texture_to_buffer` and verify each
-    // array layer holds the expected packed-normal bytes. The runtime
-    // never copies out of this texture (the vertex shader samples it
-    // directly), and `COPY_SRC` carries no per-frame cost — wgpu only
-    // uses it to widen the set of legal layout transitions.
+    // `COPY_SRC` keeps a diagnostic/readback copy legal if one is requested.
+    // No current runtime path copies out of this texture (the vertex shader
+    // samples it directly), and the usage bit carries no per-frame copy cost.
     let terrain_normal = gpu.create_texture(&TextureDescriptor {
         label: Some("acacia.terrain.terrain_normal"),
         size: Extent3d {

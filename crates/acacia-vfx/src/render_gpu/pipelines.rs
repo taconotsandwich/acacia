@@ -140,10 +140,10 @@ impl VfxGpuPipelines {
     /// dispatch sequence into `encoder`, binding `buffers` and the already-filled
     /// `params_buffer`.
     ///
-    /// This is the single source of truth for the per-frame compute pipeline:
-    /// [`dispatch_emitter`] calls it in production, and the multi-frame GPU test
-    /// (`tests/gpu_compute.rs`) calls it directly so the path it verifies is the
-    /// exact path that ships.
+    /// This is the single source of truth for the production per-frame compute
+    /// dispatch. The current downlevel hardware contract builds the registered
+    /// shader variants and entry points, but does not execute this orchestration
+    /// path or claim a multi-frame result.
     ///
     /// ## Single-buffered, in-place, persistent (W4/G1 + W1/W3)
     ///

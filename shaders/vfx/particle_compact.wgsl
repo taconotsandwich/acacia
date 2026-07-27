@@ -1,9 +1,10 @@
 // GPU particle compaction kernel (Phase 2).
 //
-// HARDWARE-VERIFIED: the compaction property (instance_count after compact ==
-// live particles) is asserted on a real device by the
-// `crates/acacia-vfx/tests/gpu_compute.rs` integration test; the base WGSL is
-// also validated by the naga parse test (no device needed).
+// HARDWARE-VALIDATED: the production registry composes both entry points and
+// builds them on a real four-storage-buffer device in
+// `crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs`. That
+// checks pipeline shape, not the stronger live-particle result. The base WGSL
+// is also validated by the naga parse test (no device needed).
 //
 // One thread per particle slot. Implements the spec §10 atomic-append pattern,
 // folding the alive counter directly into the indirect draw args so the pass
