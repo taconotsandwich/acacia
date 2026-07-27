@@ -17,6 +17,9 @@ pub mod voice;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+#[cfg(test)]
+mod test_allocation;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VoiceId(pub u32);
 

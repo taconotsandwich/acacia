@@ -365,3 +365,62 @@
         assert!(mixer.active_voices.contains_key(&VoiceId(9)));
         assert!(output.iter().any(|&sample| sample != 0.0));
     }
+
+    #[test]
+    fn warmed_render_has_zero_allocations_and_exact_buffer_contract() {
+        use crate::test_allocation::measure_allocations;
+        use crate::voice::source::VoiceSource;
+
+        const FRAMES: usize = 4;
+        const CHANNELS: usize = 1;
+        const SAMPLE_RATE: u32 = 48_000;
+        const SENTINEL: f32 = 12_345.0;
+
+        let mut mixer = AudioMixerState::new_from_config(&AudioConfig::default());
+        mixer.apply_command(AudioCommand::PlayVoice {
+            voice_id: VoiceId(41),
+            source: VoiceSource::Buffer,
+            bus: BusId(0),
+            priority: 128,
+            clip_data: Arc::from([0.25f32, -0.5, 0.75, -1.0]),
+            clip_sample_rate: SAMPLE_RATE,
+            clip_channels: 1,
+            start_frame: 0,
+            fade_in_samples: 0,
+            volume: 0.5,
+            pitch: 1.0,
+            pan: 0.0,
+            looping: true,
+            spatial: None,
+        });
+        mixer.prepare_render(FRAMES, CHANNELS, SAMPLE_RATE, 1);
+
+        let mut output = [SENTINEL; FRAMES + 3];
+        mixer.render(&mut output, FRAMES, CHANNELS, SAMPLE_RATE);
+        assert_eq!(
+            output,
+            [0.125, -0.25, 0.375, -0.5, 0.0, 0.0, 0.0],
+            "warmup must produce the exact reference samples and clear the sentinel tail"
+        );
+
+        output.fill(SENTINEL);
+        let allocation_count =
+            measure_allocations(|| mixer.render(&mut output, FRAMES, CHANNELS, SAMPLE_RATE));
+
+        assert_eq!(
+            allocation_count, 0,
+            "the prepared steady-state audio callback must not allocate"
+        );
+        assert_eq!(
+            output,
+            [0.125, -0.25, 0.375, -0.5, 0.0, 0.0, 0.0],
+            "the warmed callback must reproduce every sample and clear every sentinel tail slot"
+        );
+
+        let mut stale_tail = output;
+        stale_tail[FRAMES] = SENTINEL;
+        assert_ne!(
+            stale_tail, output,
+            "the exact buffer oracle must detect one stale tail sample"
+        );
+    }
