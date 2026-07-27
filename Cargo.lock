@@ -81,7 +81,6 @@ dependencies = [
  "bytemuck",
  "glam 0.30.10",
  "half",
- "insta",
  "proptest",
  "serde",
  "thiserror 2.0.18",
@@ -315,7 +314,6 @@ dependencies = [
  "acacia-render",
  "glam 0.30.10",
  "hashbrown 0.17.1",
- "insta",
  "proptest",
  "serde",
  "serde_json",
@@ -342,7 +340,6 @@ dependencies = [
  "acacia-ecs",
  "compact_str",
  "crossbeam-channel",
- "insta",
  "serde",
  "serde_json",
  "tracing",
@@ -765,7 +762,6 @@ dependencies = [
  "acacia-rhi-wgpu",
  "bytemuck",
  "criterion",
- "insta",
  "pollster 1.0.0",
  "serde_json",
  "thiserror 2.0.18",
@@ -1120,7 +1116,6 @@ dependencies = [
  "glam 0.30.10",
  "half",
  "image",
- "image-compare",
  "insta",
  "serde",
  "serde_json",
@@ -1293,7 +1288,6 @@ dependencies = [
  "bitflags 2.13.0",
  "glam 0.30.10",
  "hashbrown 0.17.1",
- "insta",
  "serde",
  "serde_json",
  "smallvec",
@@ -1334,7 +1328,6 @@ dependencies = [
  "bitflags 2.13.0",
  "glam 0.30.10",
  "hashbrown 0.17.1",
- "insta",
  "serde",
  "serde_json",
  "smallvec",
@@ -1488,7 +1481,6 @@ dependencies = [
  "bytemuck",
  "glam 0.30.10",
  "half",
- "insta",
  "proptest",
  "serde",
  "toml 0.8.23",
@@ -1753,7 +1745,6 @@ dependencies = [
  "acacia-loader",
  "acacia-rhi",
  "acacia-rhi-wgpu",
- "insta",
  "naga",
  "serde_json",
  "thiserror 2.0.18",
@@ -1805,7 +1796,6 @@ dependencies = [
  "base64 0.22.1",
  "dirs",
  "hmac",
- "insta",
  "js-sys",
  "serde",
  "sha2",
@@ -6077,18 +6067,6 @@ dependencies = [
  "tiff",
  "zune-core",
  "zune-jpeg",
-]
-
-[[package]]
-name = "image-compare"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "176623a137baf75908084aff53578d6336cbd932bffaf12fabe26b343eb13338"
-dependencies = [
- "image",
- "itertools 0.14.0",
- "rayon",
- "thiserror 2.0.18",
 ]
 
 [[package]]

@@ -48,7 +48,6 @@ half.workspace = true
 insta.workspace = true
 serde_json.workspace = true
 image.workspace = true
-image-compare.workspace = true
 
 [[test]]
 name = "lighting_ibl_variant"

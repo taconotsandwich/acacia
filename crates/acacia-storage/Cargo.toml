@@ -20,5 +20,4 @@ js-sys.workspace = true
 web-sys = { workspace = true, features = ["Storage", "Window"] }
 
 [dev-dependencies]
-insta = { workspace = true }
 tempfile.workspace = true

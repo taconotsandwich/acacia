@@ -59,7 +59,6 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true
-insta.workspace = true
 half.workspace = true
 
 [[test]]

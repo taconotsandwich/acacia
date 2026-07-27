@@ -30,5 +30,4 @@ hashbrown.workspace = true
 acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-3d"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 serde_json.workspace = true
-insta.workspace = true
 uuid.workspace = true

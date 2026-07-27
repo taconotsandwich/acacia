@@ -26,7 +26,6 @@ thiserror.workspace = true
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
-insta.workspace = true
 serde_json.workspace = true
 
 [[test]]
