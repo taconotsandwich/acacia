@@ -14,7 +14,7 @@ use super::camera::spawn_editor_camera_2d;
 use super::camera::{EditorCamera, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::display::{create_frame_target, sync_display_resources};
 use super::readback::opaque_black;
-use super::{gizmo, grid, ViewportRenderer};
+use super::{gizmo, grid, ViewportGpuState, ViewportRenderer};
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
@@ -75,7 +75,11 @@ impl ViewportRenderer {
         let (gizmo_axes, gizmo_tips) = gizmo::spawn_gizmo_entities(&mut app);
         let grid_entity = grid::spawn_editor_grid(&mut app);
 
-        let gpu_ready = app.world.get_resource::<GpuDevice>().is_some();
+        let gpu_state = if app.world.get_resource::<GpuDevice>().is_some() {
+            ViewportGpuState::Ready
+        } else {
+            ViewportGpuState::Unavailable
+        };
 
         let target = create_frame_target(&mut app.world, width, height);
 
@@ -97,7 +101,7 @@ impl ViewportRenderer {
             target,
             width,
             height,
-            gpu_ready,
+            gpu_state,
             world_entities: Vec::new(),
             entity_to_node: HashMap::new(),
             import_store: None,

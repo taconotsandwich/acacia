@@ -14,25 +14,69 @@ fn at_origin() -> GlobalTransform3D {
 }
 
 #[test]
-fn live_presentation_uses_the_backend_neutral_readback_path() {
+fn live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture() {
     let mut renderer = ViewportRenderer::new(32, 16);
-    if !renderer.gpu_ready() {
+    if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;
     }
 
+    let before = renderer.debug_stats();
     let frame = renderer
         .render_presented()
         .expect("a GPU-backed viewport should produce a presentation image");
+    let pixels = frame
+        .image
+        .to_rgba8()
+        .expect("the current live viewport path presents CPU-readback pixels");
+    let after = renderer.debug_stats();
 
-    assert!(renderer.has_pending_readback());
+    assert!(!before.readback_pending);
+    assert_eq!(after.completed_readbacks, before.completed_readbacks);
+    assert!(after.readback_pending);
     assert_eq!(frame.image.size().width, 32);
     assert_eq!(frame.image.size().height, 16);
+    assert_eq!(pixels.as_bytes(), renderer.last_frame);
+    assert!(
+        frame.image.to_wgpu_29_texture().is_none(),
+        "a CPU-backed image must not be mistaken for the unimplemented direct GPU-texture path"
+    );
+}
+
+#[test]
+fn device_loss_freezes_the_last_completed_frame_instead_of_black() {
+    let mut renderer = ViewportRenderer::new(2, 1);
+    let accepted_frame = vec![12, 34, 56, 255, 78, 90, 123, 255];
+    let blackout = super::readback::opaque_black(2, 1);
+    assert_ne!(
+        accepted_frame, blackout,
+        "negative control must distinguish the accepted frame from the old blackout fallback"
+    );
+    renderer.last_frame.clone_from(&accepted_frame);
+    let state_before_control = renderer.gpu_state;
+
+    assert!(!renderer.apply_device_loss(false));
+    assert_eq!(renderer.gpu_state, state_before_control);
+    assert_eq!(renderer.last_frame, accepted_frame);
+
+    assert!(renderer.apply_device_loss(true));
+    let fallback = renderer
+        .render_presented()
+        .expect("device loss should publish the last completed CPU frame");
+    let pixels = fallback
+        .image
+        .to_rgba8()
+        .expect("device-loss fallback should remain CPU-backed");
+
+    assert_eq!(pixels.as_bytes(), accepted_frame);
+    assert_ne!(pixels.as_bytes(), blackout);
+    assert!(!renderer.has_pending_readback());
+    assert!(!renderer.gpu_ready());
 }
 
 #[test]
 fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     let mut renderer = ViewportRenderer::new(40, 20);
-    if !renderer.gpu_ready() {
+    if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;
     }
     let old_handle = renderer.target.texture;

@@ -5,8 +5,15 @@ use acacia_render::{Camera3D, CameraClearMode, Projection};
 
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
-use super::ViewportRenderer;
+use super::{ViewportGpuState, ViewportRenderer};
 use crate::viewport_contract::ViewportPresentation;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SurfaceUpdate {
+    Rendered,
+    Unavailable,
+    FrozenAfterDeviceLoss,
+}
 
 impl ViewportRenderer {
     /// Render one frame from the current editor camera and return the last
@@ -33,22 +40,22 @@ impl ViewportRenderer {
         &mut self,
         surface: RenderSurface,
     ) -> Option<ViewportPresentation> {
-        if self.update_surface(surface) {
-            if self.advance_surface_readback() {
-                self.completed_readbacks += 1;
+        match self.update_surface(surface) {
+            SurfaceUpdate::Rendered => {
+                if self.advance_surface_readback() {
+                    self.completed_readbacks += 1;
+                }
+                Some(self.readback_presentation())
             }
-            Some(self.readback_presentation())
-        } else {
-            None
+            SurfaceUpdate::FrozenAfterDeviceLoss => Some(self.readback_presentation()),
+            SurfaceUpdate::Unavailable => None,
         }
     }
 
     fn render_capture_with_surface(&mut self, surface: RenderSurface) -> Vec<u8> {
-        if !self.update_surface(surface) {
-            return self.presentable_frame();
-        }
-
-        if self.advance_surface_readback() {
+        if self.update_surface(surface) == SurfaceUpdate::Rendered
+            && self.advance_surface_readback()
+        {
             self.completed_readbacks += 1;
         }
         self.presentable_frame()
@@ -57,36 +64,46 @@ impl ViewportRenderer {
     fn advance_surface_readback(&mut self) -> bool {
         let width = self.width;
         let height = self.height;
-        let (app, pending_readback, last_frame) =
-            (&self.app, &mut self.pending_readback, &mut self.last_frame);
-        let gpu = app
-            .world
-            .get_resource::<GpuDevice>()
-            .expect("gpu_ready implies GpuDevice present");
-        let textures = app
-            .world
-            .get_resource::<TextureStore>()
-            .expect("GpuPlugin inserts TextureStore");
-        let texture = textures
-            .texture(self.target.texture)
-            .expect("frame target texture must be live");
-        let _span = acacia_profiler::scope::ScopeGuard::new("gpu_capture_readback");
-        let completed = poll_readback(pending_readback, last_frame, gpu);
-        if pending_readback.is_none() {
-            match start_texture_readback(gpu, texture, width, height) {
-                Ok(pending) => *pending_readback = Some(pending),
-                Err(err) => {
-                    tracing::warn!(target: "viewport", "failed to start viewport readback: {err}");
+        let (completed, device_lost) = {
+            let (app, pending_readback, last_frame) =
+                (&self.app, &mut self.pending_readback, &mut self.last_frame);
+            let gpu = app
+                .world
+                .get_resource::<GpuDevice>()
+                .expect("ready GPU state implies GpuDevice present");
+            let textures = app
+                .world
+                .get_resource::<TextureStore>()
+                .expect("GpuPlugin inserts TextureStore");
+            let texture = textures
+                .texture(self.target.texture)
+                .expect("frame target texture must be live");
+            let _span = acacia_profiler::scope::ScopeGuard::new("gpu_capture_readback");
+            let completed = poll_readback(pending_readback, last_frame, gpu);
+            if pending_readback.is_none() && !gpu.is_device_lost() {
+                match start_texture_readback(gpu, texture, width, height) {
+                    Ok(pending) => *pending_readback = Some(pending),
+                    Err(err) => {
+                        tracing::warn!(
+                            target: "viewport",
+                            "failed to start viewport readback: {err}"
+                        );
+                    }
                 }
             }
-        }
+            (completed, gpu.is_device_lost())
+        };
+        self.apply_device_loss(device_lost);
         completed
     }
 
-    fn update_surface(&mut self, surface: RenderSurface) -> bool {
+    fn update_surface(&mut self, surface: RenderSurface) -> SurfaceUpdate {
         self.current_surface = surface;
         if self.poisoned {
-            return false;
+            return SurfaceUpdate::Unavailable;
+        }
+        if self.gpu_state == ViewportGpuState::Lost || self.detect_device_loss() {
+            return SurfaceUpdate::FrozenAfterDeviceLoss;
         }
 
         match surface {
@@ -144,6 +161,9 @@ impl ViewportRenderer {
         {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
             if let Err(panic) = self.app.update_guarded() {
+                if self.detect_device_loss() {
+                    return SurfaceUpdate::FrozenAfterDeviceLoss;
+                }
                 tracing::error!(
                     target: "viewport",
                     "engine tick panicked, freezing viewport: {}",
@@ -151,15 +171,34 @@ impl ViewportRenderer {
                 );
                 self.poisoned = true;
                 self.last_frame = opaque_black(self.width, self.height);
-                return false;
+                return SurfaceUpdate::Unavailable;
             }
         }
 
-        if !self.gpu_ready {
-            self.last_frame = opaque_black(self.width, self.height);
-            return false;
+        if self.detect_device_loss() {
+            return SurfaceUpdate::FrozenAfterDeviceLoss;
         }
-        true
+        if self.gpu_state == ViewportGpuState::Unavailable {
+            return SurfaceUpdate::Unavailable;
+        }
+        SurfaceUpdate::Rendered
+    }
+
+    fn detect_device_loss(&mut self) -> bool {
+        let device_lost = self
+            .app
+            .world
+            .get_resource::<GpuDevice>()
+            .is_some_and(GpuDevice::is_device_lost);
+        self.apply_device_loss(device_lost)
+    }
+
+    pub(super) fn apply_device_loss(&mut self, device_lost: bool) -> bool {
+        if device_lost {
+            self.gpu_state = ViewportGpuState::Lost;
+            self.pending_readback = None;
+        }
+        device_lost
     }
 
     #[cfg(feature = "editor-package-acacia-render2d")]

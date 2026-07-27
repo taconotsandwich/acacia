@@ -9,14 +9,15 @@ use super::drawing::clear_rgba_rect;
 use super::drawing::draw_editor_2d_grid;
 use super::drawing::restore_rgba_rect;
 use super::readback::poll_readback;
-use super::{RenderSurface, ViewportRenderer};
+use super::{RenderSurface, ViewportGpuState, ViewportRenderer};
 use crate::viewport_contract::ViewportPresentation;
 
 impl ViewportRenderer {
-    /// Whether a GPU device was acquired. When false, `render()` returns an
-    /// opaque-black placeholder of the correct size.
+    /// Whether the viewport still has a usable GPU device. An initially
+    /// unavailable device yields the correctly sized black placeholder;
+    /// a device lost after presentation freezes the last completed frame.
     pub fn gpu_ready(&self) -> bool {
-        self.gpu_ready
+        self.gpu_state == ViewportGpuState::Ready
     }
 
     pub fn has_pending_readback(&self) -> bool {
@@ -24,17 +25,19 @@ impl ViewportRenderer {
     }
 
     pub fn poll_pending_frame(&mut self) -> Option<Vec<u8>> {
-        if !self.gpu_ready || self.pending_readback.is_none() {
+        if !self.gpu_ready() || self.pending_readback.is_none() {
             return None;
         }
-        let completed = {
+        let (completed, device_lost) = {
             let gpu = self
                 .app
                 .world
                 .get_resource::<GpuDevice>()
-                .expect("gpu_ready implies GpuDevice present");
-            poll_readback(&mut self.pending_readback, &mut self.last_frame, gpu)
+                .expect("ready GPU state implies GpuDevice present");
+            let completed = poll_readback(&mut self.pending_readback, &mut self.last_frame, gpu);
+            (completed, gpu.is_device_lost())
         };
+        self.apply_device_loss(device_lost);
         if completed {
             self.completed_readbacks += 1;
             Some(self.presentable_frame())
@@ -137,19 +140,24 @@ impl ViewportRenderer {
     /// by explicit captures and smoke tests; live presentation polls the same
     /// backend-independent readback path without waiting.
     pub fn wait_for_pending_readback(&mut self, timeout: Duration) -> Option<Vec<u8>> {
-        if !self.gpu_ready || self.pending_readback.is_none() {
+        if !self.gpu_ready() || self.pending_readback.is_none() {
             return None;
         }
         let deadline = std::time::Instant::now().checked_add(timeout)?;
         let completed = loop {
-            let completed = {
+            let (completed, device_lost) = {
                 let gpu = self
                     .app
                     .world
                     .get_resource::<GpuDevice>()
-                    .expect("gpu_ready implies GpuDevice present");
-                poll_readback(&mut self.pending_readback, &mut self.last_frame, gpu)
+                    .expect("ready GPU state implies GpuDevice present");
+                let completed =
+                    poll_readback(&mut self.pending_readback, &mut self.last_frame, gpu);
+                (completed, gpu.is_device_lost())
             };
+            if self.apply_device_loss(device_lost) {
+                break false;
+            }
             if completed {
                 break true;
             }

@@ -63,7 +63,7 @@ impl ViewportRenderer {
         }
 
         // Release the store's owner without explicitly destroying the texture.
-        // Slint may still hold a clone until it presents the replacement image.
+        // An in-flight GPU readback may still hold a clone until it completes.
         if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
             let _ = textures.release(self.target.texture);
         }

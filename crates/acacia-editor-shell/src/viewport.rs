@@ -3,8 +3,10 @@
 //! Builds a windowless `acacia` `App` with the shell's world-view plugin set,
 //! loads the editor's current node file into it, and
 //! renders it from an interactive editor camera to an offscreen `FrameTarget`.
-//! Live frames are imported into Slint from the shared wgpu device. CPU readback
-//! remains available only for explicit captures, smoke tests, and thumbnails.
+//! Live frames currently cross into Slint through one asynchronous GPU-to-CPU
+//! readback and a CPU-backed pixel buffer. At most one readback is in flight,
+//! and device loss freezes the last completed frame instead of fabricating a
+//! replacement. Direct GPU-texture import is not implemented.
 //!
 //! Geometry is loaded only from real node data and the project's import store.
 //! Missing meshes stay missing; the viewport reports that state instead of
@@ -97,6 +99,8 @@ use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_gizmos::GizmoAxis;
 use acacia_gizmos::GizmoTool;
 #[cfg(test)]
+use acacia_gpu_test_support::{gpu_probe_or_skip, GpuProbeFailure, GpuProbeFailureClass};
+#[cfg(test)]
 use acacia_node::{Transform2DData, Transform3DData};
 use acacia_render::config::{apply_authored_pipeline, PipelineConfig};
 use acacia_render::frame_target::FrameTarget;
@@ -129,6 +133,28 @@ use screen_camera_preview::ScreenCameraPreviewTarget;
 use crate::viewport_contract::TransformValues;
 use crate::viewport_contract::ViewportViewMode;
 
+#[cfg(test)]
+pub(super) fn gpu_readiness(ready: bool) -> Result<(), GpuProbeFailure> {
+    ready.then_some(()).ok_or_else(|| {
+        GpuProbeFailure::new(
+            GpuProbeFailureClass::AdapterUnavailable,
+            "editor viewport renderer has no GPU adapter",
+        )
+    })
+}
+
+#[cfg(test)]
+pub(super) fn gpu_ready_or_skip(ready: bool) -> bool {
+    gpu_probe_or_skip(gpu_readiness(ready)).is_some()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ViewportGpuState {
+    Unavailable,
+    Ready,
+    Lost,
+}
+
 pub struct ViewportRenderer {
     app: acacia_app::App,
     camera: Entity,
@@ -141,7 +167,7 @@ pub struct ViewportRenderer {
     target: FrameTarget,
     width: u32,
     height: u32,
-    gpu_ready: bool,
+    gpu_state: ViewportGpuState,
     /// Entities spawned by the most recent world load, despawned on the next
     /// `reload_world` so the viewport never accumulates stale geometry. The
     /// persistent editor camera (spawned in `new`) is never in this set.
