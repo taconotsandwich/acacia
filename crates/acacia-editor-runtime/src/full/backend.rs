@@ -124,6 +124,9 @@ impl PlayModeBackend for RuntimePlayBackend {
                 }
             }
             Self::configure_play_persistence(&mut app, project_root, self.user_paths.as_ref())?;
+            if let Some(timestep_secs) = self.controlled_timestep_secs {
+                install_controlled_timestep(&mut app, timestep_secs);
+            }
 
             // Translate the editor's authoring world (components keyed by name) into
             // the canonical descriptor-id form the runtime loader expects. Keep the
@@ -236,6 +239,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         self.ensure_drivable()?;
+        let controlled_timestep_secs = self.controlled_timestep_secs;
         for _ in 0..frames {
             #[cfg(feature = "editor-package-acacia-render")]
             let (viewport_width, viewport_height) = self.viewport_size();
@@ -253,6 +257,9 @@ impl PlayModeBackend for RuntimePlayBackend {
             // Stamp the frame number so captured logs carry it, then tick.
             if session.scripting.is_some() {
                 set_current_frame(session.frame + 1);
+            }
+            if let Some(timestep_secs) = controlled_timestep_secs {
+                advance_controlled_clock(&mut session.app, timestep_secs);
             }
             let frame_no = session.frame + 1;
             // Guard the tick: a panicking script must not abort the editor.
@@ -414,6 +421,40 @@ impl PlayModeBackend for RuntimePlayBackend {
                 .as_ref()
                 .is_some_and(|pending| pending.scripts_loaded)
     }
+}
+
+fn install_controlled_timestep(app: &mut acacia_app::App, timestep_secs: f32) {
+    if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
+        fixed.fixed_delta_secs = timestep_secs;
+        fixed.delta_secs = 0.0;
+        fixed.accumulator = 0.0;
+    } else {
+        app.world
+            .insert_resource(acacia_ecs::FixedTimestep::with_fixed_delta(timestep_secs));
+    }
+    #[cfg(feature = "editor-package-acacia-physics3d")]
+    if let Some(config) = app
+        .world
+        .get_resource_mut::<acacia_physics3d::Physics3DConfig>()
+    {
+        config.fixed_timestep = timestep_secs;
+    }
+    #[cfg(feature = "editor-package-acacia-physics2d")]
+    if let Some(config) = app
+        .world
+        .get_resource_mut::<acacia_physics2d::Physics2DConfig>()
+    {
+        config.fixed_timestep = timestep_secs;
+    }
+}
+
+fn advance_controlled_clock(app: &mut acacia_app::App, timestep_secs: f32) {
+    if let Some(time) = app.world.get_resource_mut::<acacia_app::Time>() {
+        time.advance_seconds_before_schedule(timestep_secs);
+    }
+    app.world
+        .resource_mut::<acacia_ecs::FixedTimestep>()
+        .delta_secs = timestep_secs;
 }
 
 /// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built

@@ -100,3 +100,43 @@ fn editor_play_stack_steps_physics_once_per_fixed_tick() {
         "body should fall under gravity, y was {subject_y}"
     );
 }
+
+#[test]
+fn controlled_timestep_changes_the_observed_physics_trajectory() {
+    let run = |timestep_secs| {
+        let world = falling_body_world(10.0);
+        let mut backend = RuntimePlayBackend::new();
+        backend.set_controlled_timestep(timestep_secs).unwrap();
+        backend.enter(&world, Path::new(".")).unwrap();
+        backend.step(60).unwrap();
+        body_y(&backend.snapshot().unwrap())
+    };
+
+    let sixty_hz_y = run(1.0 / 60.0);
+    let one_twenty_hz_y = run(1.0 / 120.0);
+
+    assert!(
+        sixty_hz_y < one_twenty_hz_y,
+        "60 one-sixtieth-second ticks must fall farther than 60 one-one-hundred-twentieth-second ticks: \
+         60 Hz y={sixty_hz_y}, 120 Hz y={one_twenty_hz_y}"
+    );
+    assert!(
+        one_twenty_hz_y < 10.0,
+        "the shorter controlled run must still execute real gravity, y={one_twenty_hz_y}"
+    );
+}
+
+#[test]
+fn controlled_timestep_rejects_non_physical_values_exactly() {
+    let mut backend = RuntimePlayBackend::new();
+    let PlayError::Backend(message) = backend
+        .set_controlled_timestep(0.0)
+        .expect_err("a zero runtime timestep must be rejected")
+    else {
+        panic!("zero timestep must produce a backend validation error");
+    };
+    assert_eq!(
+        message,
+        "controlled runtime timestep must be finite and between 0.00001 and 0.1 seconds, found 0"
+    );
+}
