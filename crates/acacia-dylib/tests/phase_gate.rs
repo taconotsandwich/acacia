@@ -451,6 +451,17 @@ fn test_reload_failure_keeps_old_library() {
     registry
         .load(&dylib_path)
         .expect("initial load should succeed");
+    let add_before_rejection = unsafe {
+        registry
+            .symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0")
+            .expect("old export lookup should succeed before reload")
+            .expect("old add export should exist before reload")
+    };
+    assert_eq!(
+        add_before_rejection(17, 25),
+        42,
+        "the original export must be callable before candidate validation"
+    );
 
     let err = registry
         .reload("test_plugin", &bad_path)
@@ -468,6 +479,26 @@ fn test_reload_failure_keeps_old_library() {
         .expect("old library should remain loaded");
     assert_eq!(meta.version, "0.1.0");
     assert!(registry.exports("test_plugin").is_ok());
+    let add_after_rejection = unsafe {
+        registry
+            .symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0")
+            .expect("old export lookup should succeed after failed reload")
+            .expect("old add export should remain present after failed reload")
+    };
+    assert!(
+        std::ptr::fn_addr_eq(add_before_rejection, add_after_rejection),
+        "failed candidate validation must retain the original export address"
+    );
+    assert_eq!(
+        add_before_rejection(-9, 14),
+        5,
+        "the pre-reload function pointer must remain callable after rejection"
+    );
+    assert_eq!(
+        add_after_rejection(81, -39),
+        42,
+        "the registry must still resolve and call the original export"
+    );
 }
 
 #[test]
