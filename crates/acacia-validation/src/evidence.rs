@@ -1,55 +1,21 @@
-use std::{
-    collections::BTreeSet,
-    fmt::{self, Write as _},
-};
-
-use sha2::{Digest, Sha256};
+use serde::{Deserialize, Serialize};
 
 use crate::{
+    evidence_digest::canonical_digest,
     evidence_error::{finish_validation, EvidenceIssue, EvidenceValidationError, ObservationKind},
-    evidence_validation::{
-        digest_is_well_formed, validate_bundle, validate_digest, validate_single_mapping,
-    },
-    RequirementId, ValidationOutcome,
+    evidence_validation::{digest_is_well_formed, validate_digest},
+    EvidenceBundle, EvidenceDefinitionId, EvidenceDigest, MutationEvidence, MutationOutcome,
+    RequirementId, RunProvenance, TargetCardinality, ValidationOutcome,
 };
 
-const DIGEST_PREFIX: &str = "sha256:";
-const SHA256_HEX_LEN: usize = 64;
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct EvidenceDigest(pub(crate) String);
-
-impl EvidenceDigest {
-    pub fn from_bytes(bytes: &[u8]) -> Self {
-        let digest = Sha256::digest(bytes);
-        format_digest(digest.as_slice())
-    }
-
-    pub fn parse(value: impl Into<String>) -> Result<Self, EvidenceValidationError> {
-        let digest = Self(value.into());
-        let mut issues = Vec::new();
-        validate_digest(&digest, "digest", None, None, &mut issues);
-        finish_validation(issues).map(|()| digest)
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Display for EvidenceDigest {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunIdentity {
     pub(crate) id: EvidenceDigest,
     pub(crate) invocation_id: String,
     pub(crate) subject_digest: EvidenceDigest,
     pub(crate) executor: String,
     pub(crate) environment: String,
+    pub(crate) provenance: RunProvenance,
 }
 
 impl RunIdentity {
@@ -58,6 +24,7 @@ impl RunIdentity {
         subject_digest: EvidenceDigest,
         executor: impl Into<String>,
         environment: impl Into<String>,
+        provenance: RunProvenance,
     ) -> Result<Self, EvidenceValidationError> {
         let mut run = Self {
             id: EvidenceDigest(String::new()),
@@ -65,6 +32,7 @@ impl RunIdentity {
             subject_digest,
             executor: executor.into(),
             environment: environment.into(),
+            provenance,
         };
         run.id = run.expected_id();
         let mut issues = Vec::new();
@@ -92,7 +60,12 @@ impl RunIdentity {
         &self.environment
     }
 
+    pub fn provenance(&self) -> &RunProvenance {
+        &self.provenance
+    }
+
     pub(crate) fn expected_id(&self) -> EvidenceDigest {
+        let provenance_digest = self.provenance.digest();
         canonical_digest(
             "acacia-validation-run",
             [
@@ -100,6 +73,7 @@ impl RunIdentity {
                 self.subject_digest.as_str().as_bytes(),
                 self.executor.as_bytes(),
                 self.environment.as_bytes(),
+                provenance_digest.as_str().as_bytes(),
             ],
         )
     }
@@ -115,6 +89,7 @@ impl RunIdentity {
             }
         }
         validate_digest(&self.subject_digest, "subject", None, None, issues);
+        self.provenance.validate_into(issues);
         validate_digest(&self.id, "run", None, None, issues);
         if digest_is_well_formed(&self.id) && self.id != self.expected_id() {
             issues.push(EvidenceIssue::RunIdentityDigestMismatch);
@@ -122,7 +97,7 @@ impl RunIdentity {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EvidenceArtifact {
     pub(crate) locator: String,
     pub(crate) media_type: String,
@@ -214,97 +189,8 @@ impl EvidenceArtifact {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TargetCardinality {
-    pub(crate) scope: String,
-    pub(crate) expected_count: usize,
-    pub(crate) observed_count: usize,
-    pub(crate) observed_targets: Vec<String>,
-}
-
-impl TargetCardinality {
-    pub fn new(
-        scope: impl Into<String>,
-        expected_count: usize,
-        observed_targets: Vec<String>,
-    ) -> Result<Self, EvidenceValidationError> {
-        let targets = Self {
-            scope: scope.into(),
-            expected_count,
-            observed_count: observed_targets.len(),
-            observed_targets,
-        };
-        let mut issues = Vec::new();
-        targets.validate_into(0, ObservationKind::Primary, &mut issues);
-        finish_validation(issues).map(|()| targets)
-    }
-
-    pub fn scope(&self) -> &str {
-        &self.scope
-    }
-
-    pub fn expected_count(&self) -> usize {
-        self.expected_count
-    }
-
-    pub fn observed_count(&self) -> usize {
-        self.observed_count
-    }
-
-    pub fn observed_targets(&self) -> &[String] {
-        &self.observed_targets
-    }
-
-    pub(crate) fn validate_into(
-        &self,
-        mapping_index: usize,
-        observation: ObservationKind,
-        issues: &mut Vec<EvidenceIssue>,
-    ) {
-        if self.scope.trim().is_empty() {
-            issues.push(EvidenceIssue::MissingTargetScope {
-                mapping_index,
-                observation,
-            });
-        }
-        if self.expected_count == 0 {
-            issues.push(EvidenceIssue::ZeroExpectedTargetCount {
-                mapping_index,
-                observation,
-            });
-        }
-        if self.observed_count != self.observed_targets.len() {
-            issues.push(EvidenceIssue::ObservedTargetCountMismatch {
-                mapping_index,
-                observation,
-                declared: self.observed_count,
-                actual: self.observed_targets.len(),
-            });
-        }
-        let mut seen = BTreeSet::new();
-        for (target_index, target) in self.observed_targets.iter().enumerate() {
-            if target.trim().is_empty() {
-                issues.push(EvidenceIssue::MissingObservedTarget {
-                    mapping_index,
-                    observation,
-                    target_index,
-                });
-            } else if !seen.insert(target) {
-                issues.push(EvidenceIssue::DuplicateObservedTarget {
-                    mapping_index,
-                    observation,
-                    target: target.clone(),
-                });
-            }
-        }
-    }
-
-    pub(crate) fn is_complete(&self) -> bool {
-        self.expected_count == self.observed_count
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum NegativeControlOutcome {
     Detected,
     Missed,
@@ -321,7 +207,61 @@ impl NegativeControlOutcome {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvidenceSubject {
+    definition_id: EvidenceDefinitionId,
+    requirement_id: RequirementId,
+    oracle_id: String,
+    environment: String,
+}
+
+impl EvidenceSubject {
+    pub fn new(
+        definition_id: EvidenceDefinitionId,
+        requirement_id: RequirementId,
+        oracle_id: impl Into<String>,
+        environment: impl Into<String>,
+    ) -> Result<Self, EvidenceValidationError> {
+        let subject = Self {
+            definition_id,
+            requirement_id,
+            oracle_id: oracle_id.into(),
+            environment: environment.into(),
+        };
+        let mut issues = Vec::new();
+        for (field, value) in [
+            ("oracle_id", subject.oracle_id.as_str()),
+            ("environment", subject.environment.as_str()),
+        ] {
+            if value.trim().is_empty() {
+                issues.push(EvidenceIssue::MissingMappingField {
+                    mapping_index: 0,
+                    field,
+                });
+            }
+        }
+        finish_validation(issues).map(|()| subject)
+    }
+
+    pub fn definition_id(&self) -> &EvidenceDefinitionId {
+        &self.definition_id
+    }
+
+    pub fn requirement_id(&self) -> &RequirementId {
+        &self.requirement_id
+    }
+
+    pub fn oracle_id(&self) -> &str {
+        &self.oracle_id
+    }
+
+    pub fn environment(&self) -> &str {
+        &self.environment
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum ObservationVerdict {
     Validation(ValidationOutcome),
     NegativeControl {
@@ -352,12 +292,14 @@ impl ObservationVerdict {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct EvidenceObservation {
     pub(crate) digest: EvidenceDigest,
     pub(crate) run_id: EvidenceDigest,
+    pub(crate) definition_id: EvidenceDefinitionId,
     pub(crate) requirement_id: RequirementId,
     pub(crate) oracle_id: String,
+    pub(crate) environment: String,
     pub(crate) verdict: ObservationVerdict,
     pub(crate) artifact: EvidenceArtifact,
     pub(crate) targets: TargetCardinality,
@@ -366,8 +308,7 @@ pub(crate) struct EvidenceObservation {
 impl EvidenceObservation {
     fn new(
         run_id: EvidenceDigest,
-        requirement_id: RequirementId,
-        oracle_id: String,
+        subject: &EvidenceSubject,
         verdict: ObservationVerdict,
         artifact: EvidenceArtifact,
         targets: TargetCardinality,
@@ -375,8 +316,10 @@ impl EvidenceObservation {
         let mut observation = Self {
             digest: EvidenceDigest(String::new()),
             run_id,
-            requirement_id,
-            oracle_id,
+            definition_id: subject.definition_id.clone(),
+            requirement_id: subject.requirement_id.clone(),
+            oracle_id: subject.oracle_id.clone(),
+            environment: subject.environment.clone(),
             verdict,
             artifact,
             targets,
@@ -393,8 +336,10 @@ impl EvidenceObservation {
         let verdict = self.verdict.label();
         let mut fields = vec![
             self.run_id.as_str().as_bytes(),
+            self.definition_id.as_str().as_bytes(),
             self.requirement_id.as_str().as_bytes(),
             self.oracle_id.as_bytes(),
+            self.environment.as_bytes(),
             verdict.as_bytes(),
             self.artifact.locator.as_bytes(),
             self.artifact.media_type.as_bytes(),
@@ -415,14 +360,17 @@ impl EvidenceObservation {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NegativeControlEvidence {
     pub(crate) id: String,
     pub(crate) outcome: NegativeControlOutcome,
     pub(crate) evidence_id: EvidenceDigest,
     pub(crate) run_id: EvidenceDigest,
+    pub(crate) definition_id: EvidenceDefinitionId,
     pub(crate) requirement_id: RequirementId,
     pub(crate) oracle_id: String,
+    pub(crate) environment: String,
+    pub(crate) mutation: MutationEvidence,
     pub(crate) observation: EvidenceObservation,
 }
 
@@ -438,14 +386,20 @@ impl NegativeControlEvidence {
     pub fn observation_digest(&self) -> &EvidenceDigest {
         &self.observation.digest
     }
+
+    pub fn mutation_evidence(&self) -> &MutationEvidence {
+        &self.mutation
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EvidenceMapping {
     pub(crate) evidence_id: EvidenceDigest,
     pub(crate) run_id: EvidenceDigest,
+    pub(crate) definition_id: EvidenceDefinitionId,
     pub(crate) requirement_id: RequirementId,
     pub(crate) oracle_id: String,
+    pub(crate) environment: String,
     pub(crate) outcome: ValidationOutcome,
     pub(crate) observation: EvidenceObservation,
     pub(crate) negative_control: Option<NegativeControlEvidence>,
@@ -454,17 +408,14 @@ pub struct EvidenceMapping {
 impl EvidenceMapping {
     pub fn new(
         run: &RunIdentity,
-        requirement_id: RequirementId,
-        oracle_id: impl Into<String>,
+        subject: EvidenceSubject,
         outcome: ValidationOutcome,
         artifact: EvidenceArtifact,
         targets: TargetCardinality,
     ) -> Result<Self, EvidenceValidationError> {
-        let oracle_id = oracle_id.into();
         let observation = EvidenceObservation::new(
             run.id.clone(),
-            requirement_id.clone(),
-            oracle_id.clone(),
+            &subject,
             ObservationVerdict::Validation(outcome),
             artifact,
             targets,
@@ -472,8 +423,10 @@ impl EvidenceMapping {
         let mut mapping = Self {
             evidence_id: EvidenceDigest(String::new()),
             run_id: run.id.clone(),
-            requirement_id,
-            oracle_id,
+            definition_id: subject.definition_id,
+            requirement_id: subject.requirement_id,
+            oracle_id: subject.oracle_id,
+            environment: subject.environment,
             outcome,
             observation,
             negative_control: None,
@@ -488,16 +441,25 @@ impl EvidenceMapping {
 
     pub fn with_negative_control(
         mut self,
-        control_id: impl Into<String>,
-        outcome: NegativeControlOutcome,
+        run: &RunIdentity,
+        mutation: MutationEvidence,
         artifact: EvidenceArtifact,
         targets: TargetCardinality,
     ) -> Result<Self, EvidenceValidationError> {
-        let control_id = control_id.into();
+        let control_id = mutation.mutation_id().to_owned();
+        let outcome = match mutation.outcome() {
+            MutationOutcome::Caught => NegativeControlOutcome::Detected,
+            MutationOutcome::Survived => NegativeControlOutcome::Missed,
+            MutationOutcome::Timeout | MutationOutcome::Unviable => NegativeControlOutcome::NotRun,
+        };
         let observation = EvidenceObservation::new(
             self.run_id.clone(),
-            self.requirement_id.clone(),
-            self.oracle_id.clone(),
+            &EvidenceSubject {
+                definition_id: self.definition_id.clone(),
+                requirement_id: self.requirement_id.clone(),
+                oracle_id: self.oracle_id.clone(),
+                environment: self.environment.clone(),
+            },
             ObservationVerdict::NegativeControl {
                 id: control_id.clone(),
                 outcome,
@@ -510,11 +472,18 @@ impl EvidenceMapping {
             outcome,
             evidence_id: self.evidence_id.clone(),
             run_id: self.run_id.clone(),
+            definition_id: self.definition_id.clone(),
             requirement_id: self.requirement_id.clone(),
             oracle_id: self.oracle_id.clone(),
+            environment: self.environment.clone(),
+            mutation,
             observation,
         });
-        validate_single_mapping(&self).map(|()| self)
+        let bundle = EvidenceBundle {
+            run: run.clone(),
+            mappings: vec![self.clone()],
+        };
+        bundle.validate().map(|()| self)
     }
 
     pub fn evidence_id(&self) -> &EvidenceDigest {
@@ -525,12 +494,20 @@ impl EvidenceMapping {
         &self.run_id
     }
 
+    pub fn definition_id(&self) -> &EvidenceDefinitionId {
+        &self.definition_id
+    }
+
     pub fn requirement_id(&self) -> &RequirementId {
         &self.requirement_id
     }
 
     pub fn oracle_id(&self) -> &str {
         &self.oracle_id
+    }
+
+    pub fn environment(&self) -> &str {
+        &self.environment
     }
 
     pub fn outcome(&self) -> ValidationOutcome {
@@ -558,74 +535,13 @@ impl EvidenceMapping {
             "acacia-validation-evidence",
             [
                 self.run_id.as_str().as_bytes(),
+                self.definition_id.as_str().as_bytes(),
                 self.requirement_id.as_str().as_bytes(),
                 self.oracle_id.as_bytes(),
+                self.environment.as_bytes(),
                 self.outcome.as_str().as_bytes(),
                 self.observation.digest.as_str().as_bytes(),
             ],
         )
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvidenceBundle {
-    pub(crate) run: RunIdentity,
-    pub(crate) mappings: Vec<EvidenceMapping>,
-}
-
-impl EvidenceBundle {
-    pub fn new(
-        run: RunIdentity,
-        mappings: Vec<EvidenceMapping>,
-    ) -> Result<Self, EvidenceValidationError> {
-        let bundle = Self { run, mappings };
-        bundle.validate().map(|()| bundle)
-    }
-
-    pub fn run(&self) -> &RunIdentity {
-        &self.run
-    }
-
-    pub fn mappings(&self) -> &[EvidenceMapping] {
-        &self.mappings
-    }
-
-    pub fn validate(&self) -> Result<(), EvidenceValidationError> {
-        validate_bundle(self)
-    }
-}
-pub(crate) fn digest_is_well_formed_local(digest: &EvidenceDigest) -> bool {
-    digest.0.strip_prefix(DIGEST_PREFIX).is_some_and(|hex| {
-        hex.len() == SHA256_HEX_LEN
-            && hex
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    })
-}
-
-pub(crate) fn canonical_digest<'a>(
-    domain: &str,
-    fields: impl IntoIterator<Item = &'a [u8]>,
-) -> EvidenceDigest {
-    let mut hasher = Sha256::new();
-    update_length_prefixed(&mut hasher, domain.as_bytes());
-    for field in fields {
-        update_length_prefixed(&mut hasher, field);
-    }
-    let digest = hasher.finalize();
-    format_digest(digest.as_slice())
-}
-
-fn update_length_prefixed(hasher: &mut Sha256, value: &[u8]) {
-    hasher.update((value.len() as u64).to_be_bytes());
-    hasher.update(value);
-}
-
-fn format_digest(bytes: &[u8]) -> EvidenceDigest {
-    let mut value = String::with_capacity(DIGEST_PREFIX.len() + bytes.len() * 2);
-    value.push_str(DIGEST_PREFIX);
-    for byte in bytes {
-        write!(&mut value, "{byte:02x}").expect("writing to a string cannot fail");
-    }
-    EvidenceDigest(value)
 }

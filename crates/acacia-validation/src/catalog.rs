@@ -1,11 +1,14 @@
 use std::{collections::BTreeMap, fmt};
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
-    CatalogCompleteness, OracleIndependence, Requirement, RequirementCriticality, RequirementId,
-    SourceAuthority, SourceUse,
+    CatalogCompleteness, EvidenceDefinitionId, OracleClass, OracleIndependence, OracleStrength,
+    Requirement, RequirementCriticality, RequirementId, SourceAuthority, SourceDisposition,
+    SourceUse, VerificationBoundary,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ValidationCatalog {
     pub scope: String,
     pub completeness: CatalogCompleteness,
@@ -25,14 +28,23 @@ impl ValidationCatalog {
         validate_completeness(&self.completeness, &self.requirements, &mut issues);
 
         let mut id_counts = BTreeMap::<&RequirementId, usize>::new();
+        let mut evidence_counts = BTreeMap::<&EvidenceDefinitionId, usize>::new();
         let complete = self.completeness.is_complete();
         for requirement in &self.requirements {
             *id_counts.entry(&requirement.id).or_default() += 1;
+            for evidence in &requirement.evidence {
+                *evidence_counts.entry(&evidence.id).or_default() += 1;
+            }
             validate_requirement(requirement, complete, &mut issues);
         }
         for (id, count) in id_counts {
             if count > 1 {
                 issues.push(CatalogIssue::DuplicateRequirementId { id: id.clone() });
+            }
+        }
+        for (id, count) in evidence_counts {
+            if count > 1 {
+                issues.push(CatalogIssue::DuplicateEvidenceDefinitionId { id: id.clone() });
             }
         }
 
@@ -112,6 +124,11 @@ pub enum CatalogIssue {
         id: RequirementId,
         source_index: usize,
     },
+    NonacceptedNormativeRequirementSource {
+        id: RequirementId,
+        source_index: usize,
+        disposition: SourceDisposition,
+    },
     CompleteRequirementLacksTrustedNormativeSource {
         id: RequirementId,
     },
@@ -127,8 +144,40 @@ pub enum CatalogIssue {
         oracle_index: usize,
         field: &'static str,
     },
+    OracleStrengthContradictsClass {
+        id: RequirementId,
+        oracle_id: String,
+        class: OracleClass,
+        strength: OracleStrength,
+    },
+    OracleIndependenceContradictsBoundary {
+        id: RequirementId,
+        oracle_id: String,
+    },
     CriticalRequirementLacksIndependentOracle {
         id: RequirementId,
+    },
+    CriticalRequirementLacksQualifiedOracle {
+        id: RequirementId,
+    },
+    MissingEvidenceDefinition {
+        id: RequirementId,
+    },
+    CompleteRequirementLacksRequiredEvidence {
+        id: RequirementId,
+    },
+    DuplicateEvidenceDefinitionId {
+        id: EvidenceDefinitionId,
+    },
+    MissingEvidenceField {
+        id: RequirementId,
+        evidence_index: usize,
+        field: &'static str,
+    },
+    EvidenceReferencesUnknownOracle {
+        id: RequirementId,
+        evidence_id: EvidenceDefinitionId,
+        oracle_id: String,
     },
     CriticalRequirementLacksNegativeControl {
         id: RequirementId,
@@ -252,10 +301,21 @@ fn validate_requirement(
                 source_index,
             });
         }
+        if source.source_use == SourceUse::Normative
+            && source.disposition != SourceDisposition::Accepted
+        {
+            issues.push(CatalogIssue::NonacceptedNormativeRequirementSource {
+                id: requirement.id.clone(),
+                source_index,
+                disposition: source.disposition,
+            });
+        }
     }
     if complete_catalog
         && !requirement.sources.iter().any(|source| {
-            source.source_use == SourceUse::Normative && source.authority.is_trusted()
+            source.source_use == SourceUse::Normative
+                && source.authority.is_trusted()
+                && source.disposition == SourceDisposition::Accepted
         })
     {
         issues.push(
@@ -288,12 +348,76 @@ fn validate_requirement(
                 field: "description",
             });
         }
+        let weak_semantic_class = matches!(
+            oracle.class,
+            OracleClass::Property
+                | OracleClass::RoundTrip
+                | OracleClass::StructuralInspection
+                | OracleClass::RegressionSnapshot
+        );
+        if weak_semantic_class && oracle.strength.qualifies_critical() {
+            issues.push(CatalogIssue::OracleStrengthContradictsClass {
+                id: requirement.id.clone(),
+                oracle_id: oracle.id.clone(),
+                class: oracle.class,
+                strength: oracle.strength,
+            });
+        }
+        if oracle.boundary == VerificationBoundary::ImplementationInternal
+            && oracle.independence != OracleIndependence::ImplementationCoupled
+        {
+            issues.push(CatalogIssue::OracleIndependenceContradictsBoundary {
+                id: requirement.id.clone(),
+                oracle_id: oracle.id.clone(),
+            });
+        }
     }
     for (oracle_id, count) in oracle_counts {
         if count > 1 {
             issues.push(CatalogIssue::DuplicateOracleId {
                 id: requirement.id.clone(),
                 oracle_id: oracle_id.to_owned(),
+            });
+        }
+    }
+
+    if requirement.evidence.is_empty() {
+        issues.push(CatalogIssue::MissingEvidenceDefinition {
+            id: requirement.id.clone(),
+        });
+    }
+    if complete_catalog
+        && !requirement
+            .evidence
+            .iter()
+            .any(|evidence| evidence.required)
+    {
+        issues.push(CatalogIssue::CompleteRequirementLacksRequiredEvidence {
+            id: requirement.id.clone(),
+        });
+    }
+    for (evidence_index, evidence) in requirement.evidence.iter().enumerate() {
+        for (field, value) in [
+            ("oracle_id", evidence.oracle_id.as_str()),
+            ("environment", evidence.environment.as_str()),
+        ] {
+            if value.trim().is_empty() {
+                issues.push(CatalogIssue::MissingEvidenceField {
+                    id: requirement.id.clone(),
+                    evidence_index,
+                    field,
+                });
+            }
+        }
+        if !requirement
+            .oracles
+            .iter()
+            .any(|oracle| oracle.id == evidence.oracle_id)
+        {
+            issues.push(CatalogIssue::EvidenceReferencesUnknownOracle {
+                id: requirement.id.clone(),
+                evidence_id: evidence.id.clone(),
+                oracle_id: evidence.oracle_id.clone(),
             });
         }
     }
@@ -305,6 +429,22 @@ fn validate_requirement(
             .any(|oracle| oracle.independence != OracleIndependence::ImplementationCoupled)
         {
             issues.push(CatalogIssue::CriticalRequirementLacksIndependentOracle {
+                id: requirement.id.clone(),
+            });
+        }
+        if !requirement.oracles.iter().any(|oracle| {
+            oracle.independence.is_independent()
+                && oracle.strength.qualifies_critical()
+                && oracle.boundary.qualifies_critical()
+                && !matches!(
+                    oracle.class,
+                    OracleClass::Property
+                        | OracleClass::RoundTrip
+                        | OracleClass::StructuralInspection
+                        | OracleClass::RegressionSnapshot
+                )
+        }) {
+            issues.push(CatalogIssue::CriticalRequirementLacksQualifiedOracle {
                 id: requirement.id.clone(),
             });
         }

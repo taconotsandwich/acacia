@@ -1,12 +1,12 @@
 use crate::{
-    CatalogCompleteness, NegativeControl, Oracle, OracleClass, OracleIndependence, Requirement,
-    RequirementCriticality, RequirementId, SourceAuthority, SourceProvenance, SourceUse,
-    ValidationCatalog,
+    CatalogCompleteness, EvidenceDefinitionId, NegativeControl, Oracle, OracleClass,
+    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality,
+    RequirementId, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
+    ValidationCatalog, VerificationBoundary,
 };
 
-const SPEC_REVISION: &str = "ed1216a3a9865626cec33f6ef5888456c6ec005e+dirty";
-
-pub fn representative_catalog() -> ValidationCatalog {
+pub fn representative_catalog(spec_revision: impl Into<String>) -> ValidationCatalog {
+    let spec_revision = spec_revision.into();
     ValidationCatalog {
         scope: "representative formal-validation requirements".to_owned(),
         completeness: CatalogCompleteness::Partial {
@@ -18,20 +18,21 @@ pub fn representative_catalog() -> ValidationCatalog {
             ],
         },
         requirements: vec![
-            pipeline_order_requirement(),
-            target_artifact_format_requirement(),
-            verification_boundary_requirement(),
+            pipeline_order_requirement(&spec_revision),
+            target_artifact_format_requirement(&spec_revision),
+            verification_boundary_requirement(&spec_revision),
         ],
     }
 }
 
-fn pipeline_order_requirement() -> Requirement {
+fn pipeline_order_requirement(spec_revision: &str) -> Requirement {
     Requirement {
         id: requirement_id("build.pipeline.stages-ordered"),
         statement: "Every build stage begins only after its declared predecessor completes."
             .to_owned(),
         criticality: RequirementCriticality::Critical,
         sources: vec![candidate_spec_source(
+            spec_revision,
             "6d_build-system.md",
             "Phase Gate: Build System / Pipeline stage ordering",
         )],
@@ -40,6 +41,8 @@ fn pipeline_order_requirement() -> Requirement {
                 id: "structured-stage-trace".to_owned(),
                 class: OracleClass::Scenario,
                 independence: OracleIndependence::ImplementationCoupled,
+                strength: OracleStrength::Behavioral,
+                boundary: VerificationBoundary::ImplementationInternal,
                 description: "Observe stage start and completion events from an instrumented fixture build."
                     .to_owned(),
             },
@@ -47,10 +50,17 @@ fn pipeline_order_requirement() -> Requirement {
                 id: "declared-order-model".to_owned(),
                 class: OracleClass::ReferenceModel,
                 independence: OracleIndependence::IndependentlyDerived,
+                strength: OracleStrength::Independent,
+                boundary: VerificationBoundary::IndependentReference,
                 description: "Compare the observed trace with a separately encoded stage partial-order model."
                     .to_owned(),
             },
         ],
+        evidence: vec![required_evidence(
+            "build.pipeline.stage-order",
+            "declared-order-model",
+            "headless",
+        )],
         negative_control: Some(NegativeControl {
             id: "swap-adjacent-stages".to_owned(),
             mutation: "Swap two dependent adjacent stages in the observed trace.".to_owned(),
@@ -59,13 +69,14 @@ fn pipeline_order_requirement() -> Requirement {
     }
 }
 
-fn target_artifact_format_requirement() -> Requirement {
+fn target_artifact_format_requirement(spec_revision: &str) -> Requirement {
     Requirement {
         id: requirement_id("build.artifact.matches-target-format"),
         statement: "A produced target artifact has the binary format and architecture declared by its target triple."
             .to_owned(),
         criticality: RequirementCriticality::Critical,
         sources: vec![candidate_spec_source(
+            spec_revision,
             "6d_build-system.md",
             "Phase Gate: Build System / Cross-compilation target correctness",
         )],
@@ -73,10 +84,17 @@ fn target_artifact_format_requirement() -> Requirement {
             id: "independent-object-parser".to_owned(),
             class: OracleClass::ExternalConformance,
             independence: OracleIndependence::ExternalAuthority,
+            strength: OracleStrength::Independent,
+            boundary: VerificationBoundary::ExternalAuthority,
             description:
                 "Inspect the artifact with an independently maintained object-format parser."
                     .to_owned(),
         }],
+        evidence: vec![required_evidence(
+            "build.artifact.target-format",
+            "independent-object-parser",
+            "host-toolchain",
+        )],
         negative_control: Some(NegativeControl {
             id: "mismatched-format-fixture".to_owned(),
             mutation: "Present a valid artifact for a different architecture or object format.".to_owned(),
@@ -85,7 +103,7 @@ fn target_artifact_format_requirement() -> Requirement {
     }
 }
 
-fn verification_boundary_requirement() -> Requirement {
+fn verification_boundary_requirement(spec_revision: &str) -> Requirement {
     Requirement {
         id: requirement_id("testing.phase-gate.boundary-explicit"),
         statement:
@@ -93,6 +111,7 @@ fn verification_boundary_requirement() -> Requirement {
                 .to_owned(),
         criticality: RequirementCriticality::Required,
         sources: vec![candidate_spec_source(
+            spec_revision,
             "the design notes",
             "Phase Gate Format / Verification Boundary",
         )],
@@ -100,22 +119,39 @@ fn verification_boundary_requirement() -> Requirement {
             id: "phase-gate-structure-inspection".to_owned(),
             class: OracleClass::StructuralInspection,
             independence: OracleIndependence::IndependentlyDerived,
+            strength: OracleStrength::Behavioral,
+            boundary: VerificationBoundary::PublicBehavior,
             description:
                 "Parse each accepted phase gate and require an explicit verification-boundary section."
                     .to_owned(),
         }],
+        evidence: vec![required_evidence(
+            "testing.phase-gate.boundary",
+            "phase-gate-structure-inspection",
+            "headless",
+        )],
         negative_control: None,
     }
 }
 
-fn candidate_spec_source(document: &str, locator: &str) -> SourceProvenance {
+fn candidate_spec_source(spec_revision: &str, document: &str, locator: &str) -> SourceProvenance {
     SourceProvenance {
         origin: "design-notes".to_owned(),
-        revision: SPEC_REVISION.to_owned(),
+        revision: spec_revision.to_owned(),
         document: document.to_owned(),
         locator: locator.to_owned(),
         authority: SourceAuthority::UntrustedCandidate,
-        source_use: SourceUse::Normative,
+        source_use: SourceUse::Contextual,
+        disposition: SourceDisposition::Disputed,
+    }
+}
+
+fn required_evidence(id: &str, oracle_id: &str, environment: &str) -> RequiredEvidence {
+    RequiredEvidence {
+        id: EvidenceDefinitionId::parse(id).expect("seeded evidence ids are valid"),
+        oracle_id: oracle_id.to_owned(),
+        environment: environment.to_owned(),
+        required: true,
     }
 }
 

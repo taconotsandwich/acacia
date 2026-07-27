@@ -1,0 +1,279 @@
+use std::collections::BTreeMap;
+
+use crate::{
+    ActionBinding, CatalogCompleteness, CatalogProjection, EvidenceDefinitionId, Oracle,
+    OracleClass, OracleIndependence, OracleStrength, ProjectionBindingKind, ProjectionBuildError,
+    ProjectionCacheError, ProjectionInput, RequiredEvidence, Requirement, RequirementCriticality,
+    RequirementId, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
+    ValidationCatalog, VerificationBoundary, VerifierCommand, VerifierStepBinding,
+};
+
+const STEP_ID: &str = "fast.runtime-contract";
+
+#[test]
+fn projection_derives_verifier_and_action_coverage_from_catalog_evidence() {
+    let catalog = catalog();
+    let projection =
+        CatalogProjection::build(&catalog, vec![step_binding()], vec![action_binding()]).unwrap();
+    let host_id = evidence_id("evidence.runtime.host");
+    let host = &projection.evidence()[&host_id];
+    assert_eq!(host.requirement_id, requirement_id());
+    assert_eq!(host.oracle_id, "runtime-reference");
+    assert_eq!(host.environment, "host");
+    assert!(host.required);
+    assert!(host.policy_digest.starts_with("sha256:"));
+
+    let step = projection.verifier_step(STEP_ID).unwrap();
+    assert_eq!(
+        step.evidence_ids,
+        vec![
+            evidence_id("evidence.runtime.host"),
+            evidence_id("evidence.runtime.loopback"),
+        ]
+    );
+    assert_eq!(
+        step.inputs
+            .iter()
+            .map(|input| input.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["fixture", "source"]
+    );
+    projection
+        .require_reusable_cache(&step.cache_record())
+        .unwrap();
+
+    let action = projection.action("runtime.enter-play").unwrap();
+    assert_eq!(
+        action.evidence_ids,
+        vec![evidence_id("evidence.runtime.host")]
+    );
+    assert_eq!(action.requirement_ids, vec![requirement_id()]);
+}
+
+#[test]
+fn verifier_steps_cannot_reference_unknown_evidence() {
+    let mut step = step_binding();
+    let unknown = evidence_id("evidence.runtime.unknown");
+    step.evidence_ids = vec![unknown.clone()];
+
+    let error = CatalogProjection::build(&catalog(), vec![step], vec![]).unwrap_err();
+    assert_eq!(
+        error,
+        ProjectionBuildError::UnknownEvidence {
+            kind: ProjectionBindingKind::VerifierStep,
+            id: STEP_ID.to_owned(),
+            evidence_id: unknown,
+        }
+    );
+}
+
+#[test]
+fn actions_cannot_reference_unknown_evidence() {
+    let unknown = evidence_id("evidence.action.unknown");
+    let action = ActionBinding {
+        action_id: "runtime.enter-play".to_owned(),
+        evidence_ids: vec![unknown.clone()],
+    };
+
+    let error =
+        CatalogProjection::build(&catalog(), vec![step_binding()], vec![action]).unwrap_err();
+    assert_eq!(
+        error,
+        ProjectionBuildError::UnknownEvidence {
+            kind: ProjectionBindingKind::Action,
+            id: "runtime.enter-play".to_owned(),
+            evidence_id: unknown,
+        }
+    );
+}
+
+#[test]
+fn duplicate_commands_are_rejected_even_when_they_claim_different_evidence() {
+    let first = VerifierStepBinding {
+        evidence_ids: vec![evidence_id("evidence.runtime.host")],
+        ..step_binding()
+    };
+    let second = VerifierStepBinding {
+        step_id: "full.runtime-contract".to_owned(),
+        evidence_ids: vec![evidence_id("evidence.runtime.loopback")],
+        ..step_binding()
+    };
+
+    let error = CatalogProjection::build(&catalog(), vec![first, second], vec![]).unwrap_err();
+    assert_eq!(
+        error,
+        ProjectionBuildError::DuplicateCommand {
+            first_step_id: STEP_ID.to_owned(),
+            duplicate_step_id: "full.runtime-contract".to_owned(),
+        }
+    );
+}
+
+#[test]
+fn oracle_policy_changes_reject_previously_recorded_cache_evidence() {
+    let initial = CatalogProjection::build(&catalog(), vec![step_binding()], vec![]).unwrap();
+    let record = initial.verifier_step(STEP_ID).unwrap().cache_record();
+    let initial_policy = initial.evidence()[&evidence_id("evidence.runtime.host")]
+        .policy_digest
+        .clone();
+
+    let mut changed_catalog = catalog();
+    changed_catalog.requirements[0].oracles[0].description =
+        "A separately derived state machine with stricter transition checks.".to_owned();
+    let changed = CatalogProjection::build(&changed_catalog, vec![step_binding()], vec![]).unwrap();
+    assert_ne!(
+        changed.evidence()[&evidence_id("evidence.runtime.host")].policy_digest,
+        initial_policy
+    );
+    assert!(matches!(
+        changed.require_reusable_cache(&record),
+        Err(ProjectionCacheError::Stale { step_id, .. }) if step_id == STEP_ID
+    ));
+}
+
+#[test]
+fn input_digest_changes_reject_previously_recorded_cache_evidence() {
+    let initial = CatalogProjection::build(&catalog(), vec![step_binding()], vec![]).unwrap();
+    let record = initial.verifier_step(STEP_ID).unwrap().cache_record();
+    let mut changed_step = step_binding();
+    changed_step
+        .inputs
+        .iter_mut()
+        .find(|input| input.name == "source")
+        .unwrap()
+        .digest = digest('c');
+    let changed = CatalogProjection::build(&catalog(), vec![changed_step], vec![]).unwrap();
+
+    assert!(matches!(
+        changed.require_reusable_cache(&record),
+        Err(ProjectionCacheError::Stale { step_id, .. }) if step_id == STEP_ID
+    ));
+}
+
+#[test]
+fn reference_order_does_not_create_a_false_cache_miss() {
+    let initial = CatalogProjection::build(&catalog(), vec![step_binding()], vec![]).unwrap();
+    let record = initial.verifier_step(STEP_ID).unwrap().cache_record();
+    let mut reordered = step_binding();
+    reordered.evidence_ids.reverse();
+    reordered.inputs.reverse();
+    let reordered_projection =
+        CatalogProjection::build(&catalog(), vec![reordered], vec![]).unwrap();
+
+    reordered_projection
+        .require_reusable_cache(&record)
+        .unwrap();
+}
+
+#[test]
+fn every_required_catalog_evidence_definition_needs_an_executing_step() {
+    let step = VerifierStepBinding {
+        evidence_ids: vec![evidence_id("evidence.runtime.host")],
+        ..step_binding()
+    };
+
+    let error = CatalogProjection::build(&catalog(), vec![step], vec![]).unwrap_err();
+    assert_eq!(
+        error,
+        ProjectionBuildError::UnboundRequiredEvidence(evidence_id("evidence.runtime.loopback"))
+    );
+}
+
+fn catalog() -> ValidationCatalog {
+    ValidationCatalog {
+        scope: "projection tests".to_owned(),
+        completeness: CatalogCompleteness::Partial {
+            rationale: "focused projection fixture".to_owned(),
+            omitted_scopes: vec!["unrelated product requirements".to_owned()],
+        },
+        requirements: vec![Requirement {
+            id: requirement_id(),
+            statement: "Runtime transitions follow the independently modeled state machine."
+                .to_owned(),
+            criticality: RequirementCriticality::Required,
+            sources: vec![SourceProvenance {
+                origin: "repository".to_owned(),
+                revision: "projection-fixture".to_owned(),
+                document: "runtime-contract.md".to_owned(),
+                locator: "runtime transitions".to_owned(),
+                authority: SourceAuthority::RepositoryContract,
+                source_use: SourceUse::Normative,
+                disposition: SourceDisposition::Accepted,
+            }],
+            oracles: vec![Oracle {
+                id: "runtime-reference".to_owned(),
+                class: OracleClass::StateTransition,
+                independence: OracleIndependence::IndependentlyDerived,
+                strength: OracleStrength::Independent,
+                boundary: VerificationBoundary::IndependentReference,
+                description: "A separately derived runtime transition model.".to_owned(),
+            }],
+            evidence: vec![
+                RequiredEvidence {
+                    id: evidence_id("evidence.runtime.host"),
+                    oracle_id: "runtime-reference".to_owned(),
+                    environment: "host".to_owned(),
+                    required: true,
+                },
+                RequiredEvidence {
+                    id: evidence_id("evidence.runtime.loopback"),
+                    oracle_id: "runtime-reference".to_owned(),
+                    environment: "seeded-loopback".to_owned(),
+                    required: true,
+                },
+            ],
+            negative_control: None,
+        }],
+    }
+}
+
+fn step_binding() -> VerifierStepBinding {
+    VerifierStepBinding {
+        step_id: STEP_ID.to_owned(),
+        command: VerifierCommand {
+            program: "cargo".to_owned(),
+            args: vec![
+                "test".to_owned(),
+                "-p".to_owned(),
+                "acacia-runtime".to_owned(),
+                "--test".to_owned(),
+                "runtime_contract".to_owned(),
+            ],
+            environment: BTreeMap::from([("RUST_TEST_THREADS".to_owned(), "1".to_owned())]),
+            working_directory: ".".to_owned(),
+        },
+        evidence_ids: vec![
+            evidence_id("evidence.runtime.loopback"),
+            evidence_id("evidence.runtime.host"),
+        ],
+        inputs: vec![
+            ProjectionInput {
+                name: "source".to_owned(),
+                digest: digest('a'),
+            },
+            ProjectionInput {
+                name: "fixture".to_owned(),
+                digest: digest('b'),
+            },
+        ],
+    }
+}
+
+fn action_binding() -> ActionBinding {
+    ActionBinding {
+        action_id: "runtime.enter-play".to_owned(),
+        evidence_ids: vec![evidence_id("evidence.runtime.host")],
+    }
+}
+
+fn requirement_id() -> RequirementId {
+    RequirementId::parse("ac.runtime.transitions").unwrap()
+}
+
+fn evidence_id(value: &str) -> EvidenceDefinitionId {
+    EvidenceDefinitionId::parse(value).unwrap()
+}
+
+fn digest(hex: char) -> String {
+    format!("sha256:{}", hex.to_string().repeat(64))
+}

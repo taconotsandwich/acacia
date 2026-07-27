@@ -5,8 +5,8 @@ use std::{
 
 use crate::{
     CatalogCompleteness, CatalogValidationError, EvidenceBundle, EvidenceDigest, EvidenceMapping,
-    EvidenceValidationError, NegativeControlOutcome, Requirement, RequirementCriticality,
-    RequirementId, ValidationCatalog, ValidationOutcome,
+    EvidenceValidationError, MutationOutcome, NegativeControlOutcome, Oracle, OracleClass,
+    Requirement, RequirementCriticality, RequirementId, ValidationCatalog, ValidationOutcome,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +75,10 @@ impl CatalogAssessment {
 pub enum AssessmentError {
     Catalog(CatalogValidationError),
     Evidence(EvidenceValidationError),
+    CatalogDigestMismatch {
+        expected: EvidenceDigest,
+        actual: EvidenceDigest,
+    },
 }
 
 impl fmt::Display for AssessmentError {
@@ -82,6 +86,10 @@ impl fmt::Display for AssessmentError {
         match self {
             Self::Catalog(error) => error.fmt(formatter),
             Self::Evidence(error) => error.fmt(formatter),
+            Self::CatalogDigestMismatch { expected, actual } => write!(
+                formatter,
+                "evidence binds catalog `{actual}` but assessment requires `{expected}`"
+            ),
         }
     }
 }
@@ -91,6 +99,7 @@ impl std::error::Error for AssessmentError {
         match self {
             Self::Catalog(error) => Some(error),
             Self::Evidence(error) => Some(error),
+            Self::CatalogDigestMismatch { .. } => None,
         }
     }
 }
@@ -111,6 +120,14 @@ impl ValidationCatalog {
     pub fn assess(&self, evidence: &EvidenceBundle) -> Result<CatalogAssessment, AssessmentError> {
         self.validate()?;
         evidence.validate()?;
+        let catalog_digest = self.digest()?;
+        let evidence_catalog = evidence.run().provenance().catalog_digest();
+        if evidence_catalog != &catalog_digest {
+            return Err(AssessmentError::CatalogDigestMismatch {
+                expected: catalog_digest,
+                actual: evidence_catalog.clone(),
+            });
+        }
         let mut mappings = BTreeMap::<&RequirementId, Vec<&EvidenceMapping>>::new();
         for mapping in evidence.mappings() {
             mappings
@@ -164,6 +181,37 @@ fn assess_requirement(
         .iter()
         .map(|oracle| (oracle.id.as_str(), oracle))
         .collect::<BTreeMap<_, _>>();
+    let definition_by_id = requirement
+        .evidence
+        .iter()
+        .map(|definition| (&definition.id, definition))
+        .collect::<BTreeMap<_, _>>();
+    let mut observed_definitions = BTreeSet::new();
+    for mapping in evidence {
+        let Some(definition) = definition_by_id.get(mapping.definition_id()) else {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                "evidence references a definition not declared by the requirement",
+            );
+        };
+        if !observed_definitions.insert(mapping.definition_id()) {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                "multiple mappings replay the same declared evidence definition",
+            );
+        }
+        if definition.oracle_id != mapping.oracle_id()
+            || definition.environment != mapping.environment()
+        {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                "evidence does not match its declared oracle and environment boundary",
+            );
+        }
+    }
     if evidence
         .iter()
         .any(|mapping| !oracle_by_id.contains_key(mapping.oracle_id()))
@@ -175,25 +223,42 @@ fn assess_requirement(
         );
     }
 
-    let outcomes = evidence
+    for outcome in [
+        ValidationOutcome::Failed,
+        ValidationOutcome::Disputed,
+        ValidationOutcome::Unavailable,
+        ValidationOutcome::Unsupported,
+        ValidationOutcome::ManualRequired,
+        ValidationOutcome::Skipped,
+        ValidationOutcome::NotRun,
+    ] {
+        if evidence.iter().any(|mapping| mapping.outcome() == outcome) {
+            return assessment(
+                requirement,
+                outcome,
+                "at least one declared evidence boundary reports this non-passing outcome",
+            );
+        }
+    }
+    if requirement
+        .evidence
         .iter()
-        .map(|mapping| mapping.outcome())
-        .collect::<BTreeSet<_>>();
-    if outcomes.len() != 1 {
+        .any(|definition| definition.required && !observed_definitions.contains(&definition.id))
+    {
+        return assessment(
+            requirement,
+            ValidationOutcome::NotRun,
+            "one or more required evidence/environment boundaries have no mapping",
+        );
+    }
+    if evidence
+        .iter()
+        .any(|mapping| mapping.outcome() != ValidationOutcome::Passed)
+    {
         return assessment(
             requirement,
             ValidationOutcome::Disputed,
-            "mapped evidence reports contradictory outcomes",
-        );
-    }
-    let outcome = *outcomes
-        .first()
-        .expect("non-empty evidence produces one or more outcomes");
-    if outcome != ValidationOutcome::Passed {
-        return assessment(
-            requirement,
-            outcome,
-            "all mapped evidence reports the same non-passing outcome",
+            "evidence uses an unknown execution outcome",
         );
     }
 
@@ -230,12 +295,32 @@ fn assess_requirement(
         }
         if control_evidence
             .iter()
-            .any(|(_, mapped)| mapped.outcome() == NegativeControlOutcome::Missed)
+            .any(|(_, mapped)| mapped.mutation_evidence().outcome() == MutationOutcome::Survived)
         {
             return assessment(
                 requirement,
                 ValidationOutcome::Failed,
                 "the declared negative control was not detected",
+            );
+        }
+        if control_evidence
+            .iter()
+            .any(|(_, mapped)| mapped.mutation_evidence().outcome() == MutationOutcome::Timeout)
+        {
+            return assessment(
+                requirement,
+                ValidationOutcome::NotRun,
+                "the declared mutation control timed out",
+            );
+        }
+        if control_evidence
+            .iter()
+            .any(|(_, mapped)| mapped.mutation_evidence().outcome() == MutationOutcome::Unviable)
+        {
+            return assessment(
+                requirement,
+                ValidationOutcome::Disputed,
+                "the declared mutation control was not viable",
             );
         }
 
@@ -248,7 +333,7 @@ fn assess_requirement(
             let independently_detected = evidence.iter().any(|mapping| {
                 oracle_by_id
                     .get(mapping.oracle_id())
-                    .is_some_and(|oracle| oracle.independence.is_independent())
+                    .is_some_and(|oracle| oracle_qualifies_critical(oracle))
                     && detected(mapping)
             });
             if !independently_detected {
@@ -269,7 +354,7 @@ fn assess_requirement(
         && !evidence.iter().any(|mapping| {
             oracle_by_id
                 .get(mapping.oracle_id())
-                .is_some_and(|oracle| oracle.independence.is_independent())
+                .is_some_and(|oracle| oracle_qualifies_critical(oracle))
         })
     {
         return assessment(
@@ -284,6 +369,19 @@ fn assess_requirement(
         ValidationOutcome::Passed,
         "digest-validated evidence satisfies the declared oracle policy",
     )
+}
+
+fn oracle_qualifies_critical(oracle: &Oracle) -> bool {
+    oracle.independence.is_independent()
+        && oracle.strength.qualifies_critical()
+        && oracle.boundary.qualifies_critical()
+        && !matches!(
+            oracle.class,
+            OracleClass::Property
+                | OracleClass::RoundTrip
+                | OracleClass::StructuralInspection
+                | OracleClass::RegressionSnapshot
+        )
 }
 
 fn assessment(

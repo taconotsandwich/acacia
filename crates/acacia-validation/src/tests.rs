@@ -1,58 +1,11 @@
 use crate::{
-    representative_catalog, CatalogCompleteness, CatalogIssue, EvidenceArtifact, EvidenceBundle,
-    EvidenceDigest, EvidenceMapping, NegativeControl, NegativeControlOutcome, Oracle, OracleClass,
-    OracleIndependence, Requirement, RequirementCriticality, RequirementId, RequirementIdError,
-    RequirementInventory, RunIdentity, SourceAuthority, SourceProvenance, SourceUse,
-    TargetCardinality, ValidationCatalog, ValidationOutcome,
+    CatalogCompleteness, CatalogIssue, EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId,
+    EvidenceDigest, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationOutcome,
+    NegativeControl, Oracle, OracleClass, OracleIndependence, OracleStrength, RequiredEvidence,
+    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity,
+    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, TargetCardinality,
+    ValidationCatalog, ValidationOutcome, VerificationBoundary,
 };
-
-#[test]
-fn requirement_ids_use_a_stable_machine_format() {
-    let id = RequirementId::parse("build.artifact.matches-target-format").unwrap();
-    assert_eq!(id.as_str(), "build.artifact.matches-target-format");
-
-    assert_eq!(
-        RequirementId::parse("too-short").unwrap_err(),
-        RequirementIdError::TooFewSegments
-    );
-    assert_eq!(
-        RequirementId::parse("Build.artifact.format").unwrap_err(),
-        RequirementIdError::InvalidCharacter('B')
-    );
-    assert_eq!(
-        RequirementId::parse("build..format").unwrap_err(),
-        RequirementIdError::EmptySegment
-    );
-}
-
-#[test]
-fn oracle_classes_use_a_stable_machine_format() {
-    assert_eq!(
-        OracleClass::ALL.map(OracleClass::as_str),
-        [
-            "property",
-            "reference-model",
-            "round-trip",
-            "structural-inspection",
-            "scenario",
-            "state-transition",
-            "metamorphic",
-            "regression-snapshot",
-            "external-conformance",
-            "human-review",
-        ]
-    );
-    for class in OracleClass::ALL {
-        assert_eq!(class.as_str().parse::<OracleClass>().unwrap(), class);
-    }
-    assert_eq!(
-        "self-confirming"
-            .parse::<OracleClass>()
-            .unwrap_err()
-            .to_string(),
-        "unknown oracle class `self-confirming`"
-    );
-}
 
 #[test]
 fn catalog_rejects_duplicate_requirement_ids() {
@@ -124,7 +77,7 @@ fn contradictory_and_unknown_evidence_mappings_are_disputed() {
     let requirement = representative_requirement("test.mapping.known-requirement");
     let catalog = complete_catalog(requirement);
     catalog.validate().unwrap();
-    let run = evidence_run("contradictory");
+    let run = evidence_run("contradictory", &catalog);
 
     let contradictory = catalog
         .assess(
@@ -204,6 +157,8 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
             id: "coupled-observation".to_owned(),
             class: OracleClass::Scenario,
             independence: OracleIndependence::ImplementationCoupled,
+            strength: OracleStrength::Behavioral,
+            boundary: VerificationBoundary::ImplementationInternal,
             description: "Exercise the implementation's ordinary success path.".to_owned(),
         },
     );
@@ -214,21 +169,23 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
     });
     let catalog = complete_catalog(requirement);
     catalog.validate().unwrap();
-    let run = evidence_run("critical-qualification");
+    let run = evidence_run("critical-qualification", &catalog);
 
     let coupled_mapping = mapping(
         &run,
         "test.mapping.critical-qualification",
         "coupled-observation",
         ValidationOutcome::Passed,
-    )
-    .with_negative_control(
+    );
+    let mutation = mutation_evidence(
+        &run,
+        &coupled_mapping,
         "known-bad-input",
-        NegativeControlOutcome::Detected,
-        artifact("coupled-control"),
-        targets(),
-    )
-    .unwrap();
+        MutationOutcome::Caught,
+    );
+    let coupled_mapping = coupled_mapping
+        .with_negative_control(&run, mutation, artifact("coupled-control"), targets())
+        .unwrap();
     let coupled_only = catalog
         .assess(&EvidenceBundle::new(run.clone(), vec![coupled_mapping]).unwrap())
         .unwrap();
@@ -248,14 +205,21 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
         "test.mapping.critical-qualification",
         "coupled-observation",
         ValidationOutcome::Passed,
-    )
-    .with_negative_control(
+    );
+    let mutation = mutation_evidence(
+        &run,
+        &coupled_with_control,
         "known-bad-input",
-        NegativeControlOutcome::Detected,
-        artifact("separate-coupled-control"),
-        targets(),
-    )
-    .unwrap();
+        MutationOutcome::Caught,
+    );
+    let coupled_with_control = coupled_with_control
+        .with_negative_control(
+            &run,
+            mutation,
+            artifact("separate-coupled-control"),
+            targets(),
+        )
+        .unwrap();
     let split_oracle_attack = catalog
         .assess(
             &EvidenceBundle::new(
@@ -276,14 +240,16 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
             "test.mapping.critical-qualification",
             "independent-model",
             ValidationOutcome::Passed,
-        )
-        .with_negative_control(
-            "known-bad-input",
-            control_outcome,
-            artifact(control_outcome.as_str()),
-            targets(),
-        )
-        .unwrap();
+        );
+        let mutation = mutation_evidence(&run, &mapping, "known-bad-input", control_outcome);
+        let mapping = mapping
+            .with_negative_control(
+                &run,
+                mutation,
+                artifact(control_outcome.as_str()),
+                targets(),
+            )
+            .unwrap();
         catalog
             .assess(&EvidenceBundle::new(run.clone(), vec![mapping]).unwrap())
             .unwrap()
@@ -291,12 +257,12 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
             .outcome
     };
     assert_eq!(
-        assess_independent_control(NegativeControlOutcome::Detected),
+        assess_independent_control(MutationOutcome::Caught),
         ValidationOutcome::Passed
     );
     assert_eq!(
-        assess_independent_control(NegativeControlOutcome::NotRun),
-        ValidationOutcome::Disputed
+        assess_independent_control(MutationOutcome::Timeout),
+        ValidationOutcome::NotRun
     );
 
     let missed_mapping = mapping(
@@ -304,14 +270,16 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
         "test.mapping.critical-qualification",
         "independent-model",
         ValidationOutcome::Passed,
-    )
-    .with_negative_control(
+    );
+    let mutation = mutation_evidence(
+        &run,
+        &missed_mapping,
         "known-bad-input",
-        NegativeControlOutcome::Missed,
-        artifact("missed-control"),
-        targets(),
-    )
-    .unwrap();
+        MutationOutcome::Survived,
+    );
+    let missed_mapping = missed_mapping
+        .with_negative_control(&run, mutation, artifact("missed-control"), targets())
+        .unwrap();
     let missed_control = catalog
         .assess(&EvidenceBundle::new(run, vec![missed_mapping]).unwrap())
         .unwrap();
@@ -336,62 +304,6 @@ fn outcome_vocabulary_is_explicit_and_stable() {
             "disputed",
         ]
     );
-}
-
-#[test]
-fn representative_seed_is_valid_but_cannot_claim_complete_scope() {
-    let catalog = representative_catalog();
-    catalog.validate().unwrap();
-    assert!(!catalog.completeness.is_complete());
-    assert!(catalog.requirements.iter().all(|requirement| {
-        requirement
-            .sources
-            .iter()
-            .all(|source| source.authority == SourceAuthority::UntrustedCandidate)
-    }));
-
-    let run = evidence_run("representative-seed");
-    let evidence = catalog
-        .requirements
-        .iter()
-        .map(|requirement| {
-            let independent_oracle = requirement
-                .oracles
-                .iter()
-                .find(|oracle| oracle.independence.is_independent())
-                .unwrap();
-            let mapping = EvidenceMapping::new(
-                &run,
-                requirement.id.clone(),
-                independent_oracle.id.clone(),
-                ValidationOutcome::Passed,
-                artifact(requirement.id.as_str()),
-                targets(),
-            )
-            .unwrap();
-            if let Some(control) = &requirement.negative_control {
-                mapping
-                    .with_negative_control(
-                        control.id.clone(),
-                        NegativeControlOutcome::Detected,
-                        artifact(&control.id),
-                        targets(),
-                    )
-                    .unwrap()
-            } else {
-                mapping
-            }
-        })
-        .collect::<Vec<_>>();
-    let evidence = EvidenceBundle::new(run, evidence).unwrap();
-    let assessment = catalog.assess(&evidence).unwrap();
-
-    assert!(assessment
-        .requirements
-        .iter()
-        .all(|requirement| requirement.outcome == ValidationOutcome::Passed));
-    assert_eq!(assessment.outcome(), ValidationOutcome::NotRun);
-    assert!(!assessment.qualifies_scope());
 }
 
 #[test]
@@ -441,7 +353,8 @@ fn complete_catalog_requires_an_exact_trusted_inventory_before_assessment() {
         CatalogIssue::CatalogRequirementMissingFromInventory { id }
             if id.as_str() == "test.catalog.inventory-member"
     )));
-    let empty_evidence = EvidenceBundle::new(evidence_run("invalid-catalog"), Vec::new()).unwrap();
+    let empty_evidence =
+        EvidenceBundle::new(unbound_evidence_run("invalid-catalog"), Vec::new()).unwrap();
     assert!(
         catalog.assess(&empty_evidence).is_err(),
         "invalid completeness metadata must not yield a qualifying assessment"
@@ -479,11 +392,12 @@ fn complete_catalog_allows_candidate_context_beside_a_trusted_normative_source()
         locator: "context only".to_owned(),
         authority: SourceAuthority::UntrustedCandidate,
         source_use: SourceUse::Contextual,
+        disposition: SourceDisposition::Disputed,
     });
     let catalog = complete_catalog(requirement);
     catalog.validate().unwrap();
 
-    let run = evidence_run("trusted-with-context");
+    let run = evidence_run("trusted-with-context", &catalog);
     let evidence = EvidenceBundle::new(
         run.clone(),
         vec![mapping(
@@ -549,6 +463,7 @@ fn complete_completeness(expected_requirement_ids: Vec<RequirementId>) -> Catalo
                 locator: "complete_completeness".to_owned(),
                 authority: SourceAuthority::RepositoryContract,
                 source_use: SourceUse::Normative,
+                disposition: SourceDisposition::Accepted,
             },
             expected_requirement_ids,
         },
@@ -567,23 +482,44 @@ fn representative_requirement(id: &str) -> Requirement {
             locator: id.to_owned(),
             authority: SourceAuthority::RepositoryContract,
             source_use: SourceUse::Normative,
+            disposition: SourceDisposition::Accepted,
         }],
         oracles: vec![Oracle {
             id: "independent-model".to_owned(),
             class: OracleClass::ReferenceModel,
             independence: OracleIndependence::IndependentlyDerived,
+            strength: OracleStrength::Independent,
+            boundary: VerificationBoundary::IndependentReference,
             description: "Compare with a separately encoded expected result.".to_owned(),
+        }],
+        evidence: vec![RequiredEvidence {
+            id: EvidenceDefinitionId::parse(format!("evidence.{}", id.replace('.', "-"))).unwrap(),
+            oracle_id: "independent-model".to_owned(),
+            environment: "unit-test".to_owned(),
+            required: true,
         }],
         negative_control: None,
     }
 }
 
-fn evidence_run(invocation: &str) -> RunIdentity {
+fn evidence_run(invocation: &str, catalog: &ValidationCatalog) -> RunIdentity {
     RunIdentity::new(
         invocation,
         EvidenceDigest::from_bytes(b"test source tree"),
         "acacia-validation-tests",
         "unit-test",
+        crate::provenance::test_run_provenance_with_catalog(catalog.digest().unwrap()),
+    )
+    .unwrap()
+}
+
+fn unbound_evidence_run(invocation: &str) -> RunIdentity {
+    RunIdentity::new(
+        invocation,
+        EvidenceDigest::from_bytes(b"test source tree"),
+        "acacia-validation-tests",
+        "unit-test",
+        crate::provenance::test_run_provenance(),
     )
     .unwrap()
 }
@@ -609,11 +545,32 @@ fn mapping(
 ) -> EvidenceMapping {
     EvidenceMapping::new(
         run,
-        requirement_id(requirement),
-        oracle_id,
+        EvidenceSubject::new(
+            EvidenceDefinitionId::parse(format!("evidence.{}", requirement.replace('.', "-")))
+                .unwrap(),
+            requirement_id(requirement),
+            oracle_id,
+            "unit-test",
+        )
+        .unwrap(),
         outcome,
         artifact(&format!("{requirement}-{oracle_id}-{}", outcome.as_str())),
         targets(),
+    )
+    .unwrap()
+}
+
+fn mutation_evidence(
+    run: &RunIdentity,
+    mapping: &EvidenceMapping,
+    mutation_id: &str,
+    outcome: MutationOutcome,
+) -> MutationEvidence {
+    MutationEvidence::new(
+        mutation_id,
+        run.subject_digest().clone(),
+        mapping.observation_digest().clone(),
+        outcome,
     )
     .unwrap()
 }

@@ -13,6 +13,10 @@ pub enum EvidenceIssue {
     MissingRunField {
         field: &'static str,
     },
+    DuplicateRunProvenanceEntry {
+        collection: &'static str,
+        value: String,
+    },
     InvalidDigest {
         component: &'static str,
         mapping_index: Option<usize>,
@@ -20,6 +24,9 @@ pub enum EvidenceIssue {
     },
     RunIdentityDigestMismatch,
     MappingRunMismatch {
+        mapping_index: usize,
+    },
+    MappingEnvironmentMismatch {
         mapping_index: usize,
     },
     MissingMappingField {
@@ -91,6 +98,18 @@ pub enum EvidenceIssue {
         field: &'static str,
     },
     NegativeControlTargetMismatch {
+        mapping_index: usize,
+    },
+    InvalidMutationEvidence {
+        mapping_index: usize,
+    },
+    MutationSourceMismatch {
+        mapping_index: usize,
+    },
+    MutationOracleInputMismatch {
+        mapping_index: usize,
+    },
+    MutationOutcomeMismatch {
         mapping_index: usize,
     },
     DuplicateEvidenceId {

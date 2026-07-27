@@ -1,0 +1,339 @@
+use crate::{
+    CatalogCompleteness, CatalogIssue, CatalogParseError, EvidenceArtifact, EvidenceBundle,
+    EvidenceDefinitionId, EvidenceDigest, EvidenceIssue, EvidenceMapping, EvidenceSubject,
+    NegativeControl, Oracle, OracleClass, OracleIndependence, OracleStrength, RequiredEvidence,
+    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity,
+    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, TargetCardinality,
+    ValidationCatalog, ValidationOutcome, VerificationBoundary,
+};
+
+#[test]
+fn catalog_json_round_trips_only_in_canonical_order() {
+    let catalog = catalog(vec![
+        requirement("test.catalog.second"),
+        requirement("test.catalog.first"),
+    ]);
+    let encoded = catalog.encode_json().unwrap();
+    let parsed = ValidationCatalog::parse_json(&encoded).unwrap();
+
+    assert_eq!(
+        parsed
+            .requirements
+            .iter()
+            .map(|requirement| requirement.id.as_str())
+            .collect::<Vec<_>>(),
+        ["test.catalog.first", "test.catalog.second"]
+    );
+    let noncanonical = encoded.replacen(',', ", ", 1);
+    assert!(matches!(
+        ValidationCatalog::parse_json(&noncanonical),
+        Err(CatalogParseError::Noncanonical)
+    ));
+}
+
+#[test]
+fn normative_sources_must_be_explicitly_accepted() {
+    for disposition in [
+        SourceDisposition::RejectedStale,
+        SourceDisposition::Contradictory,
+        SourceDisposition::Disputed,
+    ] {
+        let mut requirement = requirement("test.source.explicit-disposition");
+        requirement.sources[0].disposition = disposition;
+        let error = catalog(vec![requirement]).validate().unwrap_err();
+        assert!(error.issues().iter().any(|issue| matches!(
+            issue,
+            CatalogIssue::NonacceptedNormativeRequirementSource {
+                disposition: actual,
+                ..
+            } if *actual == disposition
+        )));
+    }
+}
+
+#[test]
+fn weak_or_self_referential_oracles_cannot_claim_independent_strength() {
+    for class in [
+        OracleClass::Property,
+        OracleClass::RoundTrip,
+        OracleClass::StructuralInspection,
+        OracleClass::RegressionSnapshot,
+    ] {
+        let mut requirement = requirement("test.oracle.strength-contract");
+        requirement.oracles[0].class = class;
+        requirement.oracles[0].strength = OracleStrength::Proof;
+        let error = catalog(vec![requirement]).validate().unwrap_err();
+        assert!(error.issues().iter().any(|issue| matches!(
+            issue,
+            CatalogIssue::OracleStrengthContradictsClass {
+                class: actual,
+                strength: OracleStrength::Proof,
+                ..
+            } if *actual == class
+        )));
+    }
+}
+
+#[test]
+fn implementation_internal_observation_cannot_claim_independence() {
+    let mut requirement = requirement("test.oracle.boundary-contract");
+    requirement.oracles[0].boundary = VerificationBoundary::ImplementationInternal;
+    let error = catalog(vec![requirement]).validate().unwrap_err();
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::OracleIndependenceContradictsBoundary { .. }
+    )));
+}
+
+#[test]
+fn critical_claim_needs_strength_independence_and_a_real_boundary() {
+    let mut requirement = requirement("test.oracle.critical-contract");
+    requirement.criticality = RequirementCriticality::Critical;
+    requirement.oracles[0].class = OracleClass::Property;
+    requirement.oracles[0].strength = OracleStrength::Behavioral;
+    requirement.negative_control = Some(NegativeControl {
+        id: "wrong-result".to_owned(),
+        mutation: "replace the expected result".to_owned(),
+        expected_detection: "the oracle rejects the replacement".to_owned(),
+    });
+    let error = catalog(vec![requirement]).validate().unwrap_err();
+    assert!(error.issues().iter().any(|issue| matches!(
+        issue,
+        CatalogIssue::CriticalRequirementLacksQualifiedOracle { .. }
+    )));
+}
+
+#[test]
+fn evidence_definition_ids_are_globally_unique() {
+    let first = requirement("test.evidence.first-owner");
+    let mut second = requirement("test.evidence.second-owner");
+    second.evidence[0].id = first.evidence[0].id.clone();
+    let error = catalog(vec![first, second]).validate().unwrap_err();
+    assert!(error
+        .issues()
+        .iter()
+        .any(|issue| matches!(issue, CatalogIssue::DuplicateEvidenceDefinitionId { .. })));
+}
+
+#[test]
+fn one_run_cannot_impersonate_every_required_evidence_environment() {
+    let mut requirement = requirement("test.evidence.all-environments");
+    requirement.evidence.push(RequiredEvidence {
+        id: evidence_id("test.evidence.all-environments.gpu"),
+        oracle_id: "independent-model".to_owned(),
+        environment: "gpu".to_owned(),
+        required: true,
+    });
+    let catalog = catalog(vec![requirement.clone()]);
+    catalog.validate().unwrap();
+    let run = run(&catalog);
+
+    let headless = mapping(
+        &run,
+        &requirement,
+        &requirement.evidence[0],
+        ValidationOutcome::Passed,
+        "headless passed",
+    );
+    let missing_gpu = catalog
+        .assess(&EvidenceBundle::new(run.clone(), vec![headless.clone()]).unwrap())
+        .unwrap();
+    assert_eq!(
+        missing_gpu.requirements[0].outcome,
+        ValidationOutcome::NotRun
+    );
+
+    let substituted_gpu = EvidenceMapping::new(
+        &run,
+        EvidenceSubject::new(
+            requirement.evidence[1].id.clone(),
+            requirement.id.clone(),
+            requirement.evidence[1].oracle_id.clone(),
+            requirement.evidence[1].environment.clone(),
+        )
+        .unwrap(),
+        ValidationOutcome::Passed,
+        artifact("gpu passed on a headless run"),
+        targets(),
+    );
+    let error = substituted_gpu.unwrap_err();
+    assert!(error
+        .issues()
+        .contains(&EvidenceIssue::MappingEnvironmentMismatch { mapping_index: 0 }));
+
+    let gpu_run = run_in_environment(&catalog, "gpu");
+    let unavailable_gpu = mapping(
+        &gpu_run,
+        &requirement,
+        &requirement.evidence[1],
+        ValidationOutcome::Unavailable,
+        "gpu unavailable",
+    );
+    let unavailable = catalog
+        .assess(&EvidenceBundle::new(gpu_run, vec![unavailable_gpu]).unwrap())
+        .unwrap();
+    assert_eq!(
+        unavailable.requirements[0].outcome,
+        ValidationOutcome::Unavailable
+    );
+}
+
+#[test]
+fn evidence_cannot_substitute_definition_or_environment_identity() {
+    let requirement = requirement("test.evidence.no-substitution");
+    let catalog = catalog(vec![requirement.clone()]);
+    let run = run(&catalog);
+
+    let wrong_definition = EvidenceMapping::new(
+        &run,
+        EvidenceSubject::new(
+            evidence_id("test.evidence.unknown-definition"),
+            requirement.id.clone(),
+            "independent-model",
+            "headless",
+        )
+        .unwrap(),
+        ValidationOutcome::Passed,
+        artifact("wrong definition"),
+        targets(),
+    )
+    .unwrap();
+    let assessment = catalog
+        .assess(&EvidenceBundle::new(run.clone(), vec![wrong_definition]).unwrap())
+        .unwrap();
+    assert_eq!(
+        assessment.requirements[0].outcome,
+        ValidationOutcome::Disputed
+    );
+
+    let error = EvidenceMapping::new(
+        &run,
+        EvidenceSubject::new(
+            requirement.evidence[0].id.clone(),
+            requirement.id.clone(),
+            "independent-model",
+            "different-host",
+        )
+        .unwrap(),
+        ValidationOutcome::Passed,
+        artifact("wrong environment"),
+        targets(),
+    )
+    .unwrap_err();
+    assert!(error
+        .issues()
+        .contains(&EvidenceIssue::MappingEnvironmentMismatch { mapping_index: 0 }));
+}
+
+fn requirement(id: &str) -> Requirement {
+    let requirement_id = RequirementId::parse(id).unwrap();
+    Requirement {
+        id: requirement_id,
+        statement: "A formal policy fixture.".to_owned(),
+        criticality: RequirementCriticality::Required,
+        sources: vec![SourceProvenance {
+            origin: "acacia".to_owned(),
+            revision: "fixture-revision".to_owned(),
+            document: "catalog_policy_tests.rs".to_owned(),
+            locator: id.to_owned(),
+            authority: SourceAuthority::RepositoryContract,
+            source_use: SourceUse::Normative,
+            disposition: SourceDisposition::Accepted,
+        }],
+        oracles: vec![Oracle {
+            id: "independent-model".to_owned(),
+            class: OracleClass::ReferenceModel,
+            independence: OracleIndependence::IndependentlyDerived,
+            strength: OracleStrength::Independent,
+            boundary: VerificationBoundary::IndependentReference,
+            description: "Compare against an independently encoded model.".to_owned(),
+        }],
+        evidence: vec![RequiredEvidence {
+            id: evidence_id(&format!("{id}.headless")),
+            oracle_id: "independent-model".to_owned(),
+            environment: "headless".to_owned(),
+            required: true,
+        }],
+        negative_control: None,
+    }
+}
+
+fn catalog(requirements: Vec<Requirement>) -> ValidationCatalog {
+    let expected_requirement_ids = requirements
+        .iter()
+        .map(|requirement| requirement.id.clone())
+        .collect();
+    ValidationCatalog {
+        scope: "formal catalog policy fixture".to_owned(),
+        completeness: CatalogCompleteness::Complete {
+            inventory: RequirementInventory {
+                provenance: SourceProvenance {
+                    origin: "acacia".to_owned(),
+                    revision: "fixture-revision".to_owned(),
+                    document: "catalog_policy_tests.rs".to_owned(),
+                    locator: "catalog".to_owned(),
+                    authority: SourceAuthority::RepositoryContract,
+                    source_use: SourceUse::Normative,
+                    disposition: SourceDisposition::Accepted,
+                },
+                expected_requirement_ids,
+            },
+        },
+        requirements,
+    }
+}
+
+fn mapping(
+    run: &RunIdentity,
+    requirement: &Requirement,
+    definition: &RequiredEvidence,
+    outcome: ValidationOutcome,
+    label: &str,
+) -> EvidenceMapping {
+    EvidenceMapping::new(
+        run,
+        EvidenceSubject::new(
+            definition.id.clone(),
+            requirement.id.clone(),
+            definition.oracle_id.clone(),
+            definition.environment.clone(),
+        )
+        .unwrap(),
+        outcome,
+        artifact(label),
+        targets(),
+    )
+    .unwrap()
+}
+
+fn run(catalog: &ValidationCatalog) -> RunIdentity {
+    run_in_environment(catalog, "headless")
+}
+
+fn run_in_environment(catalog: &ValidationCatalog, environment: &str) -> RunIdentity {
+    RunIdentity::new(
+        "catalog-policy",
+        EvidenceDigest::from_bytes(b"source"),
+        "acacia-validation-tests",
+        environment,
+        crate::provenance::test_run_provenance_with_catalog(catalog.digest().unwrap()),
+    )
+    .unwrap()
+}
+
+fn artifact(label: &str) -> EvidenceArtifact {
+    EvidenceArtifact::new(
+        format!("memory://{label}"),
+        "application/vnd.acacia.validation-test",
+        label.as_bytes().to_vec(),
+    )
+    .unwrap()
+}
+
+fn targets() -> TargetCardinality {
+    TargetCardinality::new("test-case", 1, vec!["case-001".to_owned()]).unwrap()
+}
+
+fn evidence_id(value: &str) -> EvidenceDefinitionId {
+    EvidenceDefinitionId::parse(value).unwrap()
+}

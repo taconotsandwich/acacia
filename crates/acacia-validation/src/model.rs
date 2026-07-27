@@ -1,15 +1,19 @@
 use std::{fmt, str::FromStr};
 
-use crate::RequirementId;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use crate::{EvidenceDefinitionId, RequirementId};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum RequirementCriticality {
     Advisory,
     Required,
     Critical,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum OracleClass {
     Property,
     ReferenceModel,
@@ -79,7 +83,8 @@ impl fmt::Display for OracleClassError {
 
 impl std::error::Error for OracleClassError {}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum OracleIndependence {
     ImplementationCoupled,
     IndependentlyDerived,
@@ -93,7 +98,42 @@ impl OracleIndependence {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OracleStrength {
+    Proof,
+    Independent,
+    Behavioral,
+    Regression,
+    Manual,
+}
+
+impl OracleStrength {
+    pub fn qualifies_critical(self) -> bool {
+        matches!(self, Self::Proof | Self::Independent)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum VerificationBoundary {
+    ImplementationInternal,
+    PublicBehavior,
+    CrossProcess,
+    CrossLanguage,
+    IndependentReference,
+    ExternalAuthority,
+    HumanJudgment,
+}
+
+impl VerificationBoundary {
+    pub fn qualifies_critical(self) -> bool {
+        !matches!(self, Self::ImplementationInternal)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum SourceAuthority {
     RepositoryContract,
     ExternalStandard,
@@ -106,13 +146,23 @@ impl SourceAuthority {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SourceDisposition {
+    Accepted,
+    RejectedStale,
+    Contradictory,
+    Disputed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum SourceUse {
     Normative,
     Contextual,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceProvenance {
     pub origin: String,
     pub revision: String,
@@ -120,34 +170,47 @@ pub struct SourceProvenance {
     pub locator: String,
     pub authority: SourceAuthority,
     pub source_use: SourceUse,
+    pub disposition: SourceDisposition,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Oracle {
     pub id: String,
     pub class: OracleClass,
     pub independence: OracleIndependence,
+    pub strength: OracleStrength,
+    pub boundary: VerificationBoundary,
     pub description: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NegativeControl {
     pub id: String,
     pub mutation: String,
     pub expected_detection: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RequiredEvidence {
+    pub id: EvidenceDefinitionId,
+    pub oracle_id: String,
+    pub environment: String,
+    pub required: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Requirement {
     pub id: RequirementId,
     pub statement: String,
     pub criticality: RequirementCriticality,
     pub sources: Vec<SourceProvenance>,
     pub oracles: Vec<Oracle>,
+    pub evidence: Vec<RequiredEvidence>,
     pub negative_control: Option<NegativeControl>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum CatalogCompleteness {
     Complete {
         inventory: RequirementInventory,
@@ -164,13 +227,14 @@ impl CatalogCompleteness {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RequirementInventory {
     pub provenance: SourceProvenance,
     pub expected_requirement_ids: Vec<RequirementId>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum ValidationOutcome {
     Passed,
     Failed,

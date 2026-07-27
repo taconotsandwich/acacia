@@ -1,28 +1,89 @@
 mod assessment;
 mod catalog;
+mod catalog_digest;
+mod completeness;
+mod domain_shard;
 mod evidence;
+mod evidence_bundle;
+mod evidence_digest;
 mod evidence_error;
+mod evidence_target;
 mod evidence_validation;
 mod id;
 mod model;
+mod mutation;
+mod projection;
+mod provenance;
 mod seed;
+mod specification;
 
 pub use assessment::{AssessmentError, CatalogAssessment, RequirementAssessment};
 pub use catalog::{CatalogIssue, CatalogValidationError, ValidationCatalog};
-pub use evidence::{
-    EvidenceArtifact, EvidenceBundle, EvidenceDigest, EvidenceMapping, NegativeControlEvidence,
-    NegativeControlOutcome, RunIdentity, TargetCardinality,
+pub use catalog_digest::CatalogParseError;
+pub use completeness::{
+    CompletenessExclusion, CompletenessFinding, CompletenessFindingKind, CompletenessInputError,
+    CompletenessInventory, CompletenessInventoryParseError, CompletenessRatchet,
+    CompletenessReport, CompletenessSubject, ConfigurationIdentity, ConfigurationReachability,
+    CoverageMapping, EvidenceRegistration, WorkspaceSubject,
 };
+pub use domain_shard::{
+    merge_domain_shards, DomainShardId, DomainShardIdError, DomainShardIssue,
+    DomainShardMergeError, DomainShardMergeIssue, DomainShardParseError,
+    DomainShardValidationError, GherkinScenarioBinding, GherkinScenarioId, GherkinScenarioIdError,
+    ValidationDomainShard,
+};
+pub use evidence::{
+    EvidenceArtifact, EvidenceMapping, EvidenceSubject, NegativeControlEvidence,
+    NegativeControlOutcome, RunIdentity,
+};
+pub use evidence_bundle::{
+    EvidenceBundle, EvidenceBundleParseError, EvidenceBundleSet, EvidenceBundleSetParseError,
+    EvidenceMergeError, EvidenceMergeMode,
+};
+pub use evidence_digest::EvidenceDigest;
 pub use evidence_error::{EvidenceIssue, EvidenceValidationError, ObservationKind};
-pub use id::{RequirementId, RequirementIdError};
+pub use evidence_target::TargetCardinality;
+pub use id::{EvidenceDefinitionId, EvidenceDefinitionIdError, RequirementId, RequirementIdError};
 pub use model::{
     CatalogCompleteness, NegativeControl, Oracle, OracleClass, OracleClassError,
-    OracleIndependence, Requirement, RequirementCriticality, RequirementInventory, SourceAuthority,
-    SourceProvenance, SourceUse, ValidationOutcome,
+    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality,
+    RequirementInventory, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
+    ValidationOutcome, VerificationBoundary,
+};
+pub use mutation::{
+    ExpiredMutationInput, MutationEvidence, MutationEvidenceError, MutationOutcome,
+};
+pub use projection::{
+    ActionBinding, CatalogProjection, ProjectedAction, ProjectedEvidenceDefinition,
+    ProjectedVerifierStep, ProjectionBindingKind, ProjectionBuildError, ProjectionCacheError,
+    ProjectionCacheRecord, ProjectionInput, VerifierCommand, VerifierStepBinding,
+};
+pub use provenance::{
+    GitCommit, GitCommitError, NamedDigest, RepositoryState, RunProvenance, RunProvenanceInput,
+    RunProvenanceParseError, ToolVersion,
 };
 pub use seed::representative_catalog;
+pub use specification::{
+    CandidatePresence, CandidateVersion, DecisionRecord, SpecificationCandidate,
+    SpecificationCandidateId, SpecificationCandidateLocation, SpecificationCandidateRecord,
+    SpecificationReconciliation, SpecificationScanError, SpecificationScanner,
+    SpecificationSnapshot, SpecificationSnapshotSource, SpecificationTriageDecision,
+    SpecificationTriageError, SpecificationTriageLedger, SpecificationTriageState,
+};
 
 #[cfg(test)]
+mod catalog_policy_tests;
+#[cfg(test)]
+mod evidence_bundle_tests;
+#[cfg(test)]
 mod evidence_tests;
+#[cfg(test)]
+mod model_tests;
+#[cfg(test)]
+mod projection_tests;
+#[cfg(test)]
+mod seed_tests;
+#[cfg(test)]
+mod specification_tests;
 #[cfg(test)]
 mod tests;
