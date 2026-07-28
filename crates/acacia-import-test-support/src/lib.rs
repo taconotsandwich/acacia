@@ -89,3 +89,6 @@ pub fn test_execute_request(
     )
     .unwrap()
 }
+
+#[cfg(test)]
+mod tests;

@@ -980,6 +980,8 @@ name = "acacia-import-test-support"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-core",
+ "tempfile",
 ]
 
 [[package]]
