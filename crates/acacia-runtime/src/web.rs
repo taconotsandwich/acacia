@@ -12,6 +12,8 @@ mod managed;
 use crate::persistence::configure_persistence;
 #[cfg(feature = "scripting")]
 use crate::retain_managed_pinvoke_exports;
+#[cfg(feature = "scripting")]
+use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
 use crate::{
     asset_data::mount_asset_data_web,
     logging::init_logging,
@@ -20,8 +22,6 @@ use crate::{
     world_boot::{apply_project_renderer_merge, load_startup_node_bytes},
     RuntimeConfig, RuntimeError,
 };
-#[cfg(feature = "scripting")]
-use crate::{install_pending_script_attach_pass, route_pending_scripts};
 
 use boot_data::load_web_boot_data;
 #[cfg(feature = "scripting")]
@@ -182,7 +182,10 @@ async fn build_web_app(
 
         #[cfg(feature = "scripting")]
         {
-            route_pending_scripts(&mut app.world).map_err(RuntimeError::Web)?;
+            // Same D6 policy as the native players: unroutable authored scripts
+            // warn once and are skipped, integrity failures fail the boot.
+            let routing = route_pending_scripts(&mut app.world);
+            absorb_unroutable_scripts(&mut app.world, routing).map_err(RuntimeError::Web)?;
             acacia_script_cs::reconcile_managed_lifecycle_graph(app);
             install_pending_script_attach_pass(app);
         }

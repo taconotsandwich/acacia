@@ -220,7 +220,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
 }
 
 #[test]
-fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
+fn attach_pending_managed_scripts_reports_zero_created_as_missing_instances() {
     unsafe extern "C" fn fake_enter(
         _buf_ptr: *const u8,
         _buf_len: i32,
@@ -255,11 +255,15 @@ fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
     assert_eq!(report.attempted, 1);
     assert_eq!(report.attached, 0);
     assert_eq!(report.failed, 1);
+    assert_eq!(
+        report.missing_scripts, 1,
+        "a batch the managed host answered with no instances is a missing-script outcome"
+    );
     assert_eq!(report.attempted_names, vec!["Game.Scripts.Spawned"]);
     assert_eq!(
         report.failed_details,
         vec![format!(
-            "Game.Scripts.Spawned on entity {entity_bits:#x}: managed play enter returned non-positive created count 0"
+            "Game.Scripts.Spawned on entity {entity_bits:#x}: managed play enter did not return an instance"
         )]
     );
     assert!(world
@@ -285,6 +289,10 @@ fn attach_pending_managed_scripts_reports_missing_runtime_as_failed() {
     assert_eq!(report.attempted, 1);
     assert_eq!(report.attached, 0);
     assert_eq!(report.failed, 1);
+    assert_eq!(
+        report.missing_scripts, 0,
+        "an absent scripting runtime is an integrity failure, not a missing script"
+    );
     assert_eq!(
         report.failed_details,
         vec![format!(

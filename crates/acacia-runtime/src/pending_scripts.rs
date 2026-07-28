@@ -17,6 +17,14 @@ pub(crate) struct ManagedScriptAttachReport {
     pub(crate) failed: usize,
     pub(crate) attempted_names: Vec<String>,
     pub(crate) failed_details: Vec<String>,
+    /// How many of `failed` are authored scripts the managed host had no
+    /// factory for -- it warned and skipped them, so no instance came back.
+    /// Counted apart from the total because that outcome is recoverable: the
+    /// player warns once and keeps booting, while every other failure names a
+    /// broken engine contract and stays fatal. Counting the recoverable bucket
+    /// (rather than the fatal one) keeps a newly added failure path fatal by
+    /// default.
+    pub(crate) missing_scripts: usize,
 }
 
 /// Instantiate and attach managed scripts authored in node data, consuming the
@@ -67,6 +75,7 @@ pub(crate) fn attach_pending_managed_scripts_report(
         failed: ordering_failure_count,
         attempted_names,
         failed_details,
+        missing_scripts: 0,
     };
 
     if entries.is_empty() {

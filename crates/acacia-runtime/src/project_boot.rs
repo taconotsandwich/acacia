@@ -11,14 +11,14 @@ use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-render")]
 use crate::world_boot::apply_project_renderer_merge;
 use crate::StartupFailure;
+#[cfg(any(feature = "scripting", feature = "scripting-rs"))]
+use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
 use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
     project_time::configure_fixed_timestep,
     world_boot::load_startup_node,
     RuntimeConfig,
 };
-#[cfg(any(feature = "scripting", feature = "scripting-rs"))]
-use crate::{install_pending_script_attach_pass, route_pending_scripts};
 
 pub(crate) fn load_project(app: &mut App) -> Option<(std::path::PathBuf, RuntimeConfig)> {
     load_discovered_project(app, discover_data_dir())
@@ -176,10 +176,19 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
         StartupFailure::record(app, format!("failed to load startup world: {err}"));
         return;
     }
+    // Unity parity: an authored script the engine cannot place -- deleted,
+    // renamed, or owned by no selected script host -- warns once through the
+    // per-frame diagnostic and is skipped, keeping its authored fields on the
+    // entity for a later retry. One such script must not brick a shipped
+    // player, so only integrity failures (FFI, managed-call, response protocol,
+    // an absent scripting runtime) record a startup failure here.
     #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
-    if let Err(err) = route_pending_scripts(&mut app.world) {
-        StartupFailure::record(app, err);
-        return;
+    {
+        let routing = route_pending_scripts(&mut app.world);
+        if let Err(err) = absorb_unroutable_scripts(&mut app.world, routing) {
+            StartupFailure::record(app, err);
+            return;
+        }
     }
     // Node assets spawned at runtime carry the same PendingScriptFields the
     // boot pass above drains; drain again at end of frame so their authored
@@ -235,7 +244,7 @@ fn validate_data_dir(data_dir: &std::path::Path) -> Result<(), String> {
 }
 
 #[cfg(test)]
-fn encode_minimal_runtime_manifest() -> Vec<u8> {
+pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
     use acacia_loader::{
         GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
     };
@@ -262,7 +271,7 @@ fn encode_minimal_runtime_manifest() -> Vec<u8> {
 }
 
 #[cfg(test)]
-fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
+pub(crate) fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
     let Some((data_dir, config)) = load_project_from_data_dir(app, data_dir.to_path_buf()) else {
         return;
     };

@@ -54,16 +54,19 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         record_pending_script_attach_failures(report, entries, "managed play enter failed");
         return ManagedScriptAttachScopeResult::default();
     }
-    if let Err(error) = validate_managed_play_response_shape(created, out_len, entries.len()) {
-        tracing::error!(%error, "managed play enter returned an invalid response");
-        report.failed += entries.len();
-        record_pending_script_attach_failures(report, entries, &error);
-        if created > 0 {
-            report_managed_play_response_fatal(error);
+    let record_count = match validate_managed_play_response_shape(created, out_len, entries.len()) {
+        Ok(record_count) => record_count,
+        Err(error) => {
+            tracing::error!(%error, "managed play enter returned an invalid response");
+            report.failed += entries.len();
+            record_pending_script_attach_failures(report, entries, &error);
+            if created > 0 {
+                report_managed_play_response_fatal(error);
+            }
+            return ManagedScriptAttachScopeResult::default();
         }
-        return ManagedScriptAttachScopeResult::default();
-    }
-    if out_ptr.is_null() {
+    };
+    if record_count > 0 && out_ptr.is_null() {
         let error = "managed play enter returned a null response pointer".to_owned();
         tracing::error!(%error, "managed play enter returned an invalid response");
         report.failed += entries.len();
@@ -72,21 +75,28 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         return ManagedScriptAttachScopeResult::default();
     }
 
-    let response =
-        unsafe { std::slice::from_raw_parts_mut(out_ptr.cast::<u8>(), out_len as usize) };
+    // A batch whose scripts the managed host all skipped answers with no
+    // records, and the host is free to answer that with a null pointer.
+    let response: &mut [u8] = if record_count == 0 {
+        &mut []
+    } else {
+        unsafe { std::slice::from_raw_parts_mut(out_ptr.cast::<u8>(), out_len as usize) }
+    };
     let mut pending = pending_script_attach_keys(entries);
-    let response_validation = world
-        .get_resource::<acacia_scripting_core::ScriptTypeMap>()
-        .ok_or_else(|| "no managed script type registry is loaded".to_owned())
-        .and_then(|script_types| {
-            validate_managed_play_response_records(response, &pending, script_types)
-        });
-    if let Err(error) = response_validation {
-        tracing::error!(%error, "managed play enter returned an invalid response");
-        report.failed += entries.len();
-        record_pending_script_attach_failures(report, entries, &error);
-        report_managed_play_response_fatal(error);
-        return ManagedScriptAttachScopeResult::default();
+    if !response.is_empty() {
+        let response_validation = world
+            .get_resource::<acacia_scripting_core::ScriptTypeMap>()
+            .ok_or_else(|| "no managed script type registry is loaded".to_owned())
+            .and_then(|script_types| {
+                validate_managed_play_response_records(response, &pending, script_types)
+            });
+        if let Err(error) = response_validation {
+            tracing::error!(%error, "managed play enter returned an invalid response");
+            report.failed += entries.len();
+            record_pending_script_attach_failures(report, entries, &error);
+            report_managed_play_response_fatal(error);
+            return ManagedScriptAttachScopeResult::default();
+        }
     }
 
     let mut returned = Vec::new();
@@ -108,6 +118,10 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         ));
     }
 
+    // The managed host warns and skips an authored script it has no factory for
+    // -- deleted or renamed since the node was authored -- so its request comes
+    // back unanswered. Individually recoverable, unlike every other failure
+    // here: the fields stay pending and the player keeps running.
     let mut result = ManagedScriptAttachScopeResult::default();
     for PendingScriptAttachKey {
         entity_bits,
@@ -116,9 +130,13 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
     } in pending
     {
         result.failed += 1;
+        report.missing_scripts += 1;
         report.failed_details.push(format!(
             "{script_name} on entity {entity_bits:#x}: managed play enter did not return an instance"
         ));
+    }
+    if returned.is_empty() {
+        return result;
     }
 
     let requests = returned

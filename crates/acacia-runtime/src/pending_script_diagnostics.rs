@@ -2,6 +2,21 @@ use acacia_app::App;
 
 struct PendingScriptAttachPass;
 
+/// Why a pending-script routing pass failed.
+///
+/// `Unroutable` names authored scripts the engine could not place: a script
+/// deleted or renamed since the node was authored, or one no selected script
+/// host owns. Those are individually recoverable -- the managed host already
+/// warns and skips them -- so the engine warns once, leaves the authored fields
+/// on the entity, and keeps going. `Fatal` names a broken engine contract:
+/// FFI, managed-call, or response-protocol failure, an absent scripting
+/// runtime, or a required-script graph that cannot be ordered. Those still stop
+/// a player at boot.
+pub(crate) enum PendingScriptRoutingError {
+    Unroutable(String),
+    Fatal(String),
+}
+
 #[derive(Default)]
 struct PendingScriptDiagnosticState {
     last_reported: Option<String>,
@@ -19,8 +34,35 @@ pub fn install_pending_script_attach_pass(app: &mut App) {
 }
 
 fn run_pending_script_attach_pass(world: &mut acacia_ecs::World) {
-    let diagnostic = super::route_pending_scripts(world).err();
+    let diagnostic = super::route_pending_scripts(world)
+        .err()
+        .map(routing_detail);
     report_changed_diagnostic(world, diagnostic);
+}
+
+fn routing_detail(error: PendingScriptRoutingError) -> String {
+    match error {
+        PendingScriptRoutingError::Unroutable(detail)
+        | PendingScriptRoutingError::Fatal(detail) => detail,
+    }
+}
+
+/// Apply the boot policy for a routing outcome: an unroutable authored script
+/// is reported through the same warn-once diagnostic the per-frame pass uses --
+/// so boot and frame report identically and dedupe against each other -- and
+/// the boot continues. Anything fatal is handed back for the caller to fail on.
+pub(crate) fn absorb_unroutable_scripts(
+    world: &mut acacia_ecs::World,
+    outcome: Result<(), PendingScriptRoutingError>,
+) -> Result<(), String> {
+    match outcome {
+        Ok(()) => Ok(()),
+        Err(PendingScriptRoutingError::Unroutable(detail)) => {
+            report_changed_diagnostic(world, Some(detail));
+            Ok(())
+        }
+        Err(PendingScriptRoutingError::Fatal(detail)) => Err(detail),
+    }
 }
 
 fn report_changed_diagnostic(world: &mut acacia_ecs::World, diagnostic: Option<String>) {
@@ -206,6 +248,69 @@ mod tests {
         app.run_once();
         app.update();
         app.update();
+    }
+
+    /// A player data directory carrying one entity whose authored script no
+    /// script host owns -- the shape a shipped game takes when a script is
+    /// deleted or renamed after the node was authored. Boot is left to the
+    /// caller so the diagnostic subscriber can observe it.
+    fn staged_boot_app(script_name: &str) -> (App, acacia_core::Entity, tempfile::TempDir) {
+        let data_dir = tempfile::tempdir().expect("boot fixture needs a data directory");
+        std::fs::write(
+            data_dir.path().join("runtime.bin"),
+            crate::project_boot::encode_minimal_runtime_manifest(),
+        )
+        .expect("boot fixture needs a runtime manifest");
+        std::fs::write(
+            data_dir.path().join("catalog.bin"),
+            acacia_loader::BinaryCatalog::encode(&[], &[]),
+        )
+        .expect("boot fixture needs an asset catalog");
+
+        let mut app = App::new();
+        app.add_plugins(acacia_app::MinimalPlugins);
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        acacia_scripting_core::PendingScriptFields::register(&mut app.world);
+        let entity = app.world.spawn();
+        let mut pending = acacia_scripting_core::PendingScriptFields::default();
+        pending.insert_authored_fields(script_name.to_owned(), Vec::new());
+        app.world.add_component(entity, pending);
+        (app, entity, data_dir)
+    }
+
+    #[test]
+    fn boot_warns_once_and_skips_an_unroutable_authored_script() {
+        let (mut app, entity, data_dir) = staged_boot_app("Game.Deleted");
+
+        let errors = capture_errors(|| {
+            crate::project_boot::boot_project_from_data_dir(&mut app, data_dir.path());
+        });
+
+        assert!(
+            app.world.get_resource::<crate::StartupFailure>().is_none(),
+            "one missing authored script must not fail a shipped player's boot"
+        );
+        assert_eq!(errors.len(), 1);
+        assert_pending_diagnostic(&errors[0], &unrouted_detail("Game.Deleted", entity));
+        let pending = app
+            .world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .expect("a skipped script must keep its authored fields");
+        assert!(pending.scripts.contains_key("Game.Deleted"));
+    }
+
+    #[test]
+    fn boot_and_frame_passes_report_one_unroutable_script_once() {
+        let (mut app, entity, data_dir) = staged_boot_app("Game.Renamed");
+
+        let errors = capture_errors(|| {
+            crate::project_boot::boot_project_from_data_dir(&mut app, data_dir.path());
+            app.run_once();
+            app.update();
+        });
+
+        assert_eq!(errors.len(), 1);
+        assert_pending_diagnostic(&errors[0], &unrouted_detail("Game.Renamed", entity));
     }
 
     #[test]

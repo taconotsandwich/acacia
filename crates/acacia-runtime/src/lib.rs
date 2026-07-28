@@ -265,6 +265,22 @@ pub use managed_scripts::{
     )
 ))]
 pub use pending_script_diagnostics::install_pending_script_attach_pass;
+#[cfg(any(
+    all(not(target_arch = "wasm32"), feature = "scripting-rs"),
+    all(
+        feature = "scripting",
+        any(
+            not(target_arch = "wasm32"),
+            all(
+                target_arch = "wasm32",
+                feature = "acacia-render",
+                feature = "internal-window",
+                not(feature = "server")
+            )
+        )
+    )
+))]
+pub(crate) use pending_script_diagnostics::{absorb_unroutable_scripts, PendingScriptRoutingError};
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
 pub use rust_scripts::NativeScriptHost;
 #[cfg(all(
@@ -290,9 +306,13 @@ pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge
         )
     )
 ))]
-fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), String> {
+fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScriptRoutingError> {
+    // Native Rust scripts only stage names the compiled-in registry already
+    // owns, so a failure here is never a missing script: it is a mis-ordered
+    // boot (the blob column is not registered yet) or a payload the script's own
+    // deserializer rejected. Both stay fatal.
     #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
-    rust_scripts::route_pending_native_scripts(world)?;
+    rust_scripts::route_pending_native_scripts(world).map_err(PendingScriptRoutingError::Fatal)?;
 
     #[cfg(all(
         feature = "scripting",
@@ -314,14 +334,23 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), String> {
             } else {
                 report.failed_details.join("; ")
             };
-            return Err(format!(
+            let detail = format!(
                 "failed to attach {}/{} authored managed scripts: {details}",
                 report.failed, report.attempted
-            ));
+            );
+            // Only a batch whose every failure was a script the managed host
+            // has no factory for is recoverable; one integrity failure among
+            // them makes the whole pass fatal.
+            return Err(if report.failed == report.missing_scripts {
+                PendingScriptRoutingError::Unroutable(detail)
+            } else {
+                PendingScriptRoutingError::Fatal(detail)
+            });
         }
     }
 
     pending_script_diagnostics::reject_unrouted_script_fields(world)
+        .map_err(PendingScriptRoutingError::Unroutable)
 }
 
 pub fn build_app() -> App {

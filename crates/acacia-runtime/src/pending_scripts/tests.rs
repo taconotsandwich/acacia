@@ -22,6 +22,31 @@ fn managed_play_response_shape_rejects_noncanonical_lengths() {
 }
 
 #[test]
+fn managed_play_response_shape_accepts_an_all_missing_batch() {
+    assert_eq!(
+        validate_managed_play_response_shape(0, 0, 3)
+            .expect("a batch whose scripts are all missing answers with no records"),
+        0
+    );
+
+    let error = validate_managed_play_response_shape(0, 32, 1)
+        .expect_err("records without a created count must be rejected");
+    assert!(error.contains("does not match response record count 1"));
+
+    let error = validate_managed_play_response_shape(1, 0, 1)
+        .expect_err("a created count without records must be rejected");
+    assert!(error.contains("does not match response record count 0"));
+
+    let error = validate_managed_play_response_shape(-1, 0, 1)
+        .expect_err("a negative created count must be rejected");
+    assert!(error.contains("negative created count -1"));
+
+    let error = validate_managed_play_response_shape(0, -32, 1)
+        .expect_err("a negative response length must be rejected");
+    assert!(error.contains("negative response length -32"));
+}
+
+#[test]
 fn managed_play_response_shape_rejects_count_mismatches() {
     let error = validate_managed_play_response_shape(2, 32, 2)
         .expect_err("created count must equal record count");

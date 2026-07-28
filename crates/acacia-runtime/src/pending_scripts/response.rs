@@ -52,19 +52,26 @@ pub(super) fn pending_script_attach_keys(
         .collect()
 }
 
+/// Check a managed play-enter response against the batch it answers.
+///
+/// An empty response (`created == 0`, `response_len == 0`) is canonical: the
+/// managed host warns and skips every authored script it has no factory for, so
+/// a batch whose scripts are all missing legitimately comes back with no
+/// records. Only counts that disagree with each other or overrun the request
+/// are malformed.
 pub(super) fn validate_managed_play_response_shape(
     created: i32,
     response_len: i32,
     requested: usize,
 ) -> Result<usize, String> {
-    if created <= 0 {
+    if created < 0 {
         return Err(format!(
-            "managed play enter returned non-positive created count {created}"
+            "managed play enter returned negative created count {created}"
         ));
     }
-    if response_len <= 0 {
+    if response_len < 0 {
         return Err(format!(
-            "managed play enter returned non-positive response length {response_len}"
+            "managed play enter returned negative response length {response_len}"
         ));
     }
 
