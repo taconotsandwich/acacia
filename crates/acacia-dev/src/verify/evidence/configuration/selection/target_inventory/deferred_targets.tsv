@@ -44,7 +44,6 @@ acacia-core:lib	Not yet assigned to an exact-evidence verifier step; deferred to
 acacia-derive:doc:acacia_derive	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-derive:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-dev-bundle:doc:acacia_dev_bundle	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-dev-bundle:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-dylib:doc:acacia_dylib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-dylib:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-dylib:test:phase_gate [required-features=loader]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.

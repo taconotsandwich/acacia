@@ -64,6 +64,8 @@ pub(crate) fn release_steps() -> Vec<Step> {
             )],
         )
         .with_timeout(Duration::from_secs(180)),
+        real_macos_distribution_step(),
+        real_unix_tarball_step(),
         libtest_step(
             "release.editor-build-streaming",
             "editor build route streaming tests",
@@ -126,6 +128,68 @@ pub(crate) fn release_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(600)),
     ]
+}
+
+fn real_macos_distribution_step() -> Step {
+    const TEST: &str =
+        "dev_bundle::package::tests::ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg";
+    required_libtest_step(
+        "release.real-macos-signing-dmg",
+        "real macOS signing and DMG verification",
+        vec![
+            "test",
+            "-p",
+            "acacia-dev-bundle",
+            "--lib",
+            TEST,
+            "--",
+            "--exact",
+            "--test-threads=1",
+        ],
+        "macos-codesign-hdiutil",
+        LibtestSelection::new(Some(TEST), true, false),
+        vec![
+            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST], 1)
+                .with_passed_inventory_digest(
+                    "d637ccee73cd70b049f50799cd4009466a95a5cdcf65e61e0a7fb1dfbc9b0650",
+                ),
+        ],
+    )
+    .with_env("RUST_TEST_THREADS", "1")
+    .requiring_host(HostPlatform::MacOsAarch64)
+    .no_cache()
+    .with_timeout(Duration::from_secs(900))
+}
+
+fn real_unix_tarball_step() -> Step {
+    const TEST: &str =
+        "dev_bundle::package::tests::tarball_has_versioned_dir_real_exec_files_and_no_symlinks";
+    required_libtest_step(
+        "release.real-unix-tarball",
+        "real Unix tarball production and verification",
+        vec![
+            "test",
+            "-p",
+            "acacia-dev-bundle",
+            "--lib",
+            TEST,
+            "--",
+            "--exact",
+            "--test-threads=1",
+        ],
+        "unix-tar",
+        LibtestSelection::new(Some(TEST), true, false),
+        vec![
+            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST], 1)
+                .with_passed_inventory_digest(
+                    "bbc6bf3809fa8098cd5c12099d96b86203c79f6d58007dfbadabe92d2cb104ef",
+                ),
+        ],
+    )
+    .with_env("RUST_TEST_THREADS", "1")
+    .requiring_host(HostPlatform::UnixDesktop)
+    .no_cache()
+    .with_timeout(Duration::from_secs(300))
 }
 
 pub(crate) fn dedup_steps(steps: Vec<Step>) -> Vec<Step> {

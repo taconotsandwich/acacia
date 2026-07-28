@@ -40,6 +40,7 @@ pub(crate) enum StepKind {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HostPlatform {
     LinuxX86_64,
+    MacOsAarch64,
     UnixDesktop,
 }
 
@@ -148,8 +149,9 @@ impl Step {
             StepKind::Command => return,
             StepKind::HostRequired(HostPlatform::LinuxX86_64)
             | StepKind::UiSessionRequired(UiPlatform::LinuxKde) => ModeledHostScope::LinuxX86_64,
+            StepKind::HostRequired(HostPlatform::MacOsAarch64)
+            | StepKind::UiSessionRequired(UiPlatform::MacOs) => ModeledHostScope::MacosAarch64,
             StepKind::HostRequired(HostPlatform::UnixDesktop) => ModeledHostScope::UnixDesktop,
-            StepKind::UiSessionRequired(UiPlatform::MacOs) => ModeledHostScope::MacosAarch64,
         };
         self.evidence_policy.retain_libtest_hosts(scope);
     }
@@ -217,6 +219,7 @@ impl Step {
         let marker = match self.kind {
             StepKind::Command => "",
             StepKind::HostRequired(HostPlatform::LinuxX86_64) => "[requires-linux-x86_64] ",
+            StepKind::HostRequired(HostPlatform::MacOsAarch64) => "[requires-macos-aarch64] ",
             StepKind::HostRequired(HostPlatform::UnixDesktop) => "[requires-unix-desktop] ",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "[requires-linux-kde-gui] ",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "[requires-macos-gui] ",
@@ -309,6 +312,7 @@ impl Step {
         match self.kind {
             StepKind::Command => "headless",
             StepKind::HostRequired(HostPlatform::LinuxX86_64) => "linux-x86_64",
+            StepKind::HostRequired(HostPlatform::MacOsAarch64) => "macos-aarch64",
             StepKind::HostRequired(HostPlatform::UnixDesktop) => "unix-desktop",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "linux-kde-gui",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "macos-gui",

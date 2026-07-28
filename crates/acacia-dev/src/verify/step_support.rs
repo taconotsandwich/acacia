@@ -43,6 +43,16 @@ pub(super) fn host_unavailable(platform: HostPlatform) -> Option<String> {
             std::env::consts::OS,
             std::env::consts::ARCH
         )),
+        HostPlatform::MacOsAarch64
+            if cfg!(all(target_os = "macos", target_arch = "aarch64")) =>
+        {
+            None
+        }
+        HostPlatform::MacOsAarch64 => Some(format!(
+            "requires an Apple Silicon macOS host; current host is {} {}",
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        )),
         HostPlatform::UnixDesktop
             if cfg!(any(
                 all(target_os = "macos", target_arch = "aarch64"),

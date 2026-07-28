@@ -25,6 +25,7 @@ include!("tests/verifier_identity.rs");
 include!("tests/prewarm.rs");
 include!("tests/editor_tiers.rs");
 include!("tests/default_feature_isolation.rs");
+include!("tests/distribution_artifacts.rs");
 include!("tests/tiers.rs");
 include!("tests/coverage.rs");
 include!("tests/platform.rs");

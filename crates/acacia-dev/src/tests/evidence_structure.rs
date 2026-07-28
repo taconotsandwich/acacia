@@ -343,7 +343,8 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
                 StepKind::HostRequired(HostPlatform::UnixDesktop) => Some([true, true, false]),
                 StepKind::HostRequired(HostPlatform::LinuxX86_64)
                 | StepKind::UiSessionRequired(UiPlatform::LinuxKde) => Some([false, true, false]),
-                StepKind::UiSessionRequired(UiPlatform::MacOs) => Some([true, false, false]),
+                StepKind::HostRequired(HostPlatform::MacOsAarch64)
+                | StepKind::UiSessionRequired(UiPlatform::MacOs) => Some([true, false, false]),
             };
             for suite in &target.required_suites {
                 suite_inventories
