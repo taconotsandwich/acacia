@@ -516,9 +516,11 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                     "app::background_work::model_thumbnails::tests::gpu_tests::framed_model_thumbnail_renders_non_blank",
                 ],
                 2,
-            ),
+            )
+            .unix_only(),
             600,
-        ),
+        )
+        .requiring_host(HostPlatform::UnixDesktop),
         required_gpu_step(
             "gpu.scripting-ffi-readback",
             "scripting FFI GPU readback contract",
