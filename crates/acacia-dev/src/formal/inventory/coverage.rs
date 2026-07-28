@@ -217,6 +217,7 @@ mod tests {
             target_kind: target_kind.to_owned(),
             kind,
             required_features: BTreeSet::new(),
+            source_feature_gate: None,
             tested_by_default: true,
             benched_by_default: false,
             uses_libtest_harness,

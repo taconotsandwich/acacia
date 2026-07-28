@@ -8,43 +8,63 @@ use crate::verify::{
 
 use super::target_class;
 
-pub(super) fn required_feature_configurations(
+pub(super) fn feature_configurations(
     steps: &[Step],
     targets: &CargoInventory,
 ) -> Result<Vec<ConfigurationReachability>, String> {
     let mut configurations = Vec::new();
     for (package_name, package) in &targets.packages {
-        for target in package
-            .targets
-            .iter()
-            .filter(|target| !target.required_features.is_empty())
-        {
-            let required = target
-                .required_features
+        for target in &package.targets {
+            let reachable = steps
                 .iter()
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("+");
-            let identity = ConfigurationIdentity::new(
-                package_name.clone(),
-                format!(
-                    "{}:{}:{}",
-                    target_class(&target.kind),
-                    target.target_kind,
-                    target.name
-                ),
-                format!("required={required}"),
-            )
-            .map_err(|error| error.to_string())?;
-            configurations.push(ConfigurationReachability::new(
-                identity,
-                steps
+                .any(|step| step_reaches_target(step, package_name, package, target));
+            if !target.required_features.is_empty() {
+                let required = target
+                    .required_features
                     .iter()
-                    .any(|step| step_reaches_target(step, package_name, package, target)),
-            ));
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("+");
+                configurations.push(configuration(
+                    package_name,
+                    target,
+                    format!("required={required}"),
+                    reachable,
+                )?);
+            }
+            if let Some(predicate) = target.source_feature_gate.as_ref().filter(|predicate| {
+                !predicate.is_implied_by_required_features(&target.required_features)
+            }) {
+                configurations.push(configuration(
+                    package_name,
+                    target,
+                    format!("source={}", predicate.canonical()),
+                    reachable,
+                )?);
+            }
         }
     }
     Ok(configurations)
+}
+
+fn configuration(
+    package_name: &str,
+    target: &InventoryTarget,
+    feature_set: String,
+    reachable: bool,
+) -> Result<ConfigurationReachability, String> {
+    let identity = ConfigurationIdentity::new(
+        package_name,
+        format!(
+            "{}:{}:{}",
+            target_class(&target.kind),
+            target.target_kind,
+            target.name
+        ),
+        feature_set,
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(ConfigurationReachability::new(identity, reachable))
 }
 
 fn step_reaches_target(
@@ -76,7 +96,7 @@ fn step_reaches_target(
     exact_package(&selection).is_some_and(|selected| selected == package_name)
         && selection_reaches_target(command, &selection, target)
         && enabled_features(package_name, package, &selection.cargo)
-            .is_ok_and(|active| active.is_superset(&target.required_features))
+            .is_ok_and(|active| target.feature_configuration_matches(&active))
 }
 
 fn policy_uses_custom_harness(policy: &EvidencePolicy) -> bool {
@@ -224,6 +244,7 @@ mod tests {
             .to_owned(),
             kind,
             required_features: BTreeSet::from(["gated".to_owned()]),
+            source_feature_gate: None,
             tested_by_default: true,
             benched_by_default: false,
             uses_libtest_harness,
@@ -418,5 +439,104 @@ mod tests {
         );
 
         assert!(!step_reaches_target(&step, "fixture", &package, &target));
+    }
+
+    #[test]
+    fn live_source_feature_configurations_are_distinct_and_canonical() {
+        let inventory =
+            CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
+        let configurations = feature_configurations(&[], &inventory).unwrap();
+        let source = configurations
+            .iter()
+            .filter(|configuration| {
+                configuration
+                    .identity()
+                    .configuration()
+                    .starts_with("source=")
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            source.len(),
+            32,
+            "35 feature-gated roots minus three source predicates implied by Cargo required-features"
+        );
+        for (package, target, label) in [
+            (
+                "acacia-tilemap",
+                "integration-test:test:headless_asset_server",
+                "source=all(+physics-2d,-render)",
+            ),
+            (
+                "acacia-model-import",
+                "integration-test:test:static_emit",
+                "source=all(+mesh,-animation)",
+            ),
+        ] {
+            assert!(source.iter().any(|configuration| {
+                let identity = configuration.identity();
+                identity.package() == package
+                    && identity.target() == target
+                    && identity.configuration() == label
+            }));
+        }
+        assert!(!source.iter().any(|configuration| {
+            let identity = configuration.identity();
+            identity.package() == "acacia-shader"
+                && identity.target().ends_with(":shader_phase_gate")
+        }));
+    }
+
+    #[test]
+    fn live_inverse_source_gate_controls_formal_reachability() {
+        let inventory =
+            CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
+        let package = &inventory.packages["acacia-tilemap"];
+        let target = package
+            .targets
+            .iter()
+            .find(|target| target.name == "headless_asset_server")
+            .expect("headless tilemap suite");
+        let reachable = Step::command(
+            "fixture.tilemap-headless",
+            "tilemap headless inverse",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "--test",
+                "headless_asset_server",
+                "--no-default-features",
+                "--features",
+                "physics-2d",
+            ],
+        );
+        assert!(step_reaches_target(
+            &reachable,
+            "acacia-tilemap",
+            package,
+            target
+        ));
+
+        let default_render = Step::command(
+            "fixture.tilemap-default-render",
+            "tilemap default render",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "--test",
+                "headless_asset_server",
+                "--features",
+                "physics-2d",
+            ],
+        );
+        assert!(!step_reaches_target(
+            &default_render,
+            "acacia-tilemap",
+            package,
+            target
+        ));
     }
 }

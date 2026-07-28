@@ -25,6 +25,7 @@ fn fixture_test(name: &str, custom: bool) -> InventoryTarget {
             InventoryKind::IntegrationTest
         },
         required_features: BTreeSet::from(["gated".to_string()]),
+        source_feature_gate: None,
         tested_by_default: true,
         benched_by_default: false,
         uses_libtest_harness: !custom,
@@ -49,15 +50,6 @@ fn verifier_cargo_targets_match_workspace_metadata() {
     let root = crate::workspace_root().expect("workspace root");
     let inventory = CargoInventory::workspace(&root).expect("workspace Cargo target inventory");
     let steps = all_steps();
-    inventory
-        .validate_test_catalog(&steps)
-        .expect("already-loaded Cargo inventory validates the complete catalog");
-    let errors = validate_catalog(&inventory, &steps);
-    assert!(
-        errors.is_empty(),
-        "verifier Cargo target inventory mismatches:\n{}",
-        errors.join("\n")
-    );
     let omissions = omissions::target_omissions(&inventory, &steps);
     assert!(
         omissions.windows(2).all(|pair| pair[0] < pair[1]),
@@ -68,6 +60,15 @@ fn verifier_cargo_targets_match_workspace_metadata() {
         deferral_errors.is_empty(),
         "deferred Cargo target ledger mismatches:\n{}",
         deferral_errors.join("\n")
+    );
+    inventory
+        .validate_test_catalog(&steps)
+        .expect("already-loaded Cargo inventory validates the complete catalog");
+    let errors = validate_catalog(&inventory, &steps);
+    assert!(
+        errors.is_empty(),
+        "verifier Cargo target inventory mismatches:\n{}",
+        errors.join("\n")
     );
 }
 
@@ -83,6 +84,166 @@ fn inventory_rejects_missing_required_features() {
     assert!(errors
         .iter()
         .any(|error| error.contains("requires features")));
+}
+
+fn source_gated_live_step(
+    id: &'static str,
+    package: &'static str,
+    target: &'static str,
+    args: Vec<&'static str>,
+    expected_count: usize,
+) -> Step {
+    Step::command(id, "source-gated target fixture", "cargo", args).with_evidence(
+        EvidencePolicy::libtest(
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                package,
+                CargoTestTarget::IntegrationTest(target),
+                vec!["sentinel"],
+                expected_count,
+            )],
+        ),
+    )
+}
+
+#[test]
+fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
+    let inventory =
+        CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live Cargo inventory");
+    for (package, target, expected_gate, valid_args, invalid_args) in [
+        (
+            "acacia-tilemap",
+            "headless_asset_server",
+            "all(+physics-2d,-render)",
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "--test",
+                "headless_asset_server",
+                "--no-default-features",
+                "--features",
+                "physics-2d",
+            ],
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "--test",
+                "headless_asset_server",
+                "--features",
+                "physics-2d",
+            ],
+        ),
+        (
+            "acacia-model-import",
+            "static_emit",
+            "all(+mesh,-animation)",
+            vec![
+                "test",
+                "-p",
+                "acacia-model-import",
+                "--test",
+                "static_emit",
+                "--no-default-features",
+                "--features",
+                "mesh",
+            ],
+            vec![
+                "test",
+                "-p",
+                "acacia-model-import",
+                "--test",
+                "static_emit",
+                "--features",
+                "mesh,animation",
+            ],
+        ),
+    ] {
+        let metadata_target = inventory.packages[package]
+            .targets
+            .iter()
+            .find(|candidate| candidate.name == target)
+            .expect("live source-gated target");
+        assert_eq!(
+            metadata_target
+                .source_feature_gate
+                .as_ref()
+                .map(FeaturePredicate::canonical)
+                .as_deref(),
+            Some(expected_gate)
+        );
+
+        let valid = source_gated_live_step("fixture.source-valid", package, target, valid_args, 1);
+        assert!(
+            validate_catalog(&inventory, &[valid]).is_empty(),
+            "{package}/{target} exact inverse configuration must be reachable"
+        );
+
+        let disabled =
+            source_gated_live_step("fixture.source-disabled", package, target, invalid_args, 0);
+        let errors = validate_catalog(&inventory, &[disabled]);
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("disabled by source feature cfg")),
+            "a zero-count claim cannot cover cfg-disabled {package}/{target}: {errors:?}"
+        );
+    }
+}
+
+#[test]
+fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
+    let roots = CargoInventory::workspace_source_cfg_roots(&crate::workspace_root().unwrap())
+        .expect("live source cfg roots");
+    assert_eq!(roots.len(), 36);
+    assert_eq!(
+        roots
+            .iter()
+            .filter(|(_, _, predicate)| predicate.is_some())
+            .count(),
+        35
+    );
+    assert_eq!(
+        roots
+            .iter()
+            .find(|(package, target, _)| {
+                package == "acacia-dev" && target == "backend_conformance"
+            })
+            .map(|(_, _, predicate)| predicate.as_ref()),
+        Some(None)
+    );
+    let model_dirty = roots
+        .iter()
+        .find(|(package, target, _)| package == "acacia-import" && target == "model_dirty_tracking")
+        .and_then(|(_, _, predicate)| predicate.as_ref())
+        .expect("model dirty source predicate");
+    assert_eq!(
+        model_dirty.canonical(),
+        "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation,+acacia-import-gltf)))"
+    );
+    for enabled in [
+        BTreeSet::from([
+            "acacia-import-obj".to_owned(),
+            "import-worker-fixtures".to_owned(),
+        ]),
+        BTreeSet::from([
+            "acacia-animation".to_owned(),
+            "acacia-import-gltf".to_owned(),
+            "import-worker-fixtures".to_owned(),
+        ]),
+    ] {
+        assert!(model_dirty.matches(&enabled), "{enabled:?}");
+    }
+    for disabled in [
+        BTreeSet::from(["acacia-import-obj".to_owned()]),
+        BTreeSet::from([
+            "acacia-import-gltf".to_owned(),
+            "import-worker-fixtures".to_owned(),
+        ]),
+    ] {
+        assert!(!model_dirty.matches(&disabled), "{disabled:?}");
+    }
 }
 
 #[test]
@@ -243,6 +404,7 @@ fn selection_target(
         target_kind: target_kind.to_owned(),
         kind,
         required_features: BTreeSet::new(),
+        source_feature_gate: None,
         tested_by_default,
         benched_by_default,
         uses_libtest_harness,

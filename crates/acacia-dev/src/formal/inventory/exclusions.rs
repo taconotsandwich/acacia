@@ -277,6 +277,7 @@ mod tests {
             target_kind: "custom-build".to_owned(),
             kind: InventoryKind::CustomBuild,
             required_features: BTreeSet::new(),
+            source_feature_gate: None,
             tested_by_default: false,
             benched_by_default: false,
             uses_libtest_harness: false,

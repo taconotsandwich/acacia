@@ -391,10 +391,6 @@ fn tilemap_filtered_suites(
             "acacia-tilemap",
             CargoTestTarget::IntegrationTest("end_to_end"),
         ),
-        empty_libtest_suite(
-            "acacia-tilemap",
-            CargoTestTarget::IntegrationTest("headless_asset_server"),
-        ),
     ]
 }
 

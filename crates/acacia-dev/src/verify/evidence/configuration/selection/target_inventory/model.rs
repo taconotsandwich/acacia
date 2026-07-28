@@ -3,9 +3,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use cargo_metadata::{MetadataCommand, Package, Target, TargetKind};
+use cargo_metadata::{Metadata, MetadataCommand, Package, Target, TargetKind};
 
 use crate::verify::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
+
+#[path = "model/feature_gate.rs"]
+mod feature_gate;
+pub(crate) use feature_gate::FeaturePredicate;
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum InventoryKind {
@@ -25,10 +29,21 @@ pub(crate) struct InventoryTarget {
     pub(crate) target_kind: String,
     pub(crate) kind: InventoryKind,
     pub(crate) required_features: BTreeSet<String>,
+    pub(crate) source_feature_gate: Option<FeaturePredicate>,
     pub(crate) tested_by_default: bool,
     pub(crate) benched_by_default: bool,
     pub(crate) uses_libtest_harness: bool,
     pub(crate) doctest: bool,
+}
+
+impl InventoryTarget {
+    pub(crate) fn feature_configuration_matches(&self, enabled: &BTreeSet<String>) -> bool {
+        self.required_features.is_subset(enabled)
+            && self
+                .source_feature_gate
+                .as_ref()
+                .is_none_or(|predicate| predicate.matches(enabled))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -46,27 +61,7 @@ pub(crate) struct CargoInventory {
 
 impl CargoInventory {
     pub(crate) fn workspace(root: &Path) -> Result<Self, String> {
-        let mut metadata_command = MetadataCommand::new();
-        metadata_command.manifest_path(root.join("Cargo.toml"));
-        metadata_command.no_deps();
-        let mut command = metadata_command.cargo_command();
-        let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT)
-            .map_err(|error| format!("read Cargo workspace metadata: {error}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "read Cargo workspace metadata: cargo metadata failed with {}: {}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
-        }
-        let stdout = std::str::from_utf8(&output.stdout)
-            .map_err(|error| format!("read Cargo workspace metadata as UTF-8: {error}"))?;
-        let json = stdout
-            .lines()
-            .find(|line| line.starts_with('{'))
-            .ok_or_else(|| "read Cargo workspace metadata: output contained no JSON".to_owned())?;
-        let metadata = MetadataCommand::parse(json)
-            .map_err(|error| format!("read Cargo workspace metadata: {error}"))?;
+        let metadata = workspace_metadata(root)?;
         let workspace_packages = metadata
             .packages
             .iter()
@@ -96,17 +91,45 @@ impl CargoInventory {
         Ok(inventory)
     }
 
+    #[cfg(test)]
+    pub(crate) fn workspace_source_cfg_roots(
+        root: &Path,
+    ) -> Result<Vec<(String, String, Option<FeaturePredicate>)>, String> {
+        let metadata = workspace_metadata(root)?;
+        let mut roots = Vec::new();
+        for package in metadata
+            .packages
+            .iter()
+            .filter(|package| metadata.workspace_members.contains(&package.id))
+        {
+            let features = package.features.keys().cloned().collect::<BTreeSet<_>>();
+            for target in &package.targets {
+                let parsed = FeaturePredicate::load(target.src_path.as_std_path(), &features)?;
+                if parsed.has_crate_cfg {
+                    roots.push((
+                        package.name.to_string(),
+                        target.name.clone(),
+                        parsed.predicate,
+                    ));
+                }
+            }
+        }
+        roots.sort();
+        Ok(roots)
+    }
+
     fn insert_package(
         &mut self,
         package: &Package,
         workspace_features: &BTreeMap<String, WorkspacePackageFeatures>,
     ) -> Result<(), String> {
         let settings = ManifestTargetSettings::load(package)?;
+        let package_features = package.features.keys().cloned().collect::<BTreeSet<_>>();
         let targets = package
             .targets
             .iter()
-            .map(|target| inventory_target(target, &settings))
-            .collect::<Vec<_>>();
+            .map(|target| inventory_target(target, &settings, &package_features))
+            .collect::<Result<Vec<_>, _>>()?;
         for custom in &settings.custom_test_harnesses {
             if !targets
                 .iter()
@@ -141,6 +164,29 @@ impl CargoInventory {
         }
         Ok(())
     }
+}
+
+fn workspace_metadata(root: &Path) -> Result<Metadata, String> {
+    let mut metadata_command = MetadataCommand::new();
+    metadata_command.manifest_path(root.join("Cargo.toml"));
+    metadata_command.no_deps();
+    let mut command = metadata_command.cargo_command();
+    let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT)
+        .map_err(|error| format!("read Cargo workspace metadata: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "read Cargo workspace metadata: cargo metadata failed with {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let stdout = std::str::from_utf8(&output.stdout)
+        .map_err(|error| format!("read Cargo workspace metadata as UTF-8: {error}"))?;
+    let json = stdout
+        .lines()
+        .find(|line| line.starts_with('{'))
+        .ok_or_else(|| "read Cargo workspace metadata: output contained no JSON".to_owned())?;
+    MetadataCommand::parse(json).map_err(|error| format!("read Cargo workspace metadata: {error}"))
 }
 
 struct WorkspacePackageFeatures {
@@ -364,7 +410,11 @@ fn dependency_available_features(
     dependencies
 }
 
-fn inventory_target(target: &Target, settings: &ManifestTargetSettings) -> InventoryTarget {
+fn inventory_target(
+    target: &Target,
+    settings: &ManifestTargetSettings,
+    package_features: &BTreeSet<String>,
+) -> Result<InventoryTarget, String> {
     let mut target_kinds = target
         .kind
         .iter()
@@ -394,16 +444,18 @@ fn inventory_target(target: &Target, settings: &ManifestTargetSettings) -> Inven
     };
     let benched_by_default = settings.benched_by_default(&kind, &target.name);
     let uses_libtest_harness = settings.uses_libtest_harness(&kind, &target.name);
-    InventoryTarget {
+    let source_gate = FeaturePredicate::load(target.src_path.as_std_path(), package_features)?;
+    Ok(InventoryTarget {
         name: target.name.clone(),
         target_kind,
         kind,
         required_features: target.required_features.iter().cloned().collect(),
+        source_feature_gate: source_gate.predicate,
         tested_by_default: target.test,
         benched_by_default,
         uses_libtest_harness,
         doctest: target.doctest,
-    }
+    })
 }
 
 fn is_library_kind(kind: &TargetKind) -> bool {

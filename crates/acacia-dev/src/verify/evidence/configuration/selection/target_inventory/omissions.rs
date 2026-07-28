@@ -7,6 +7,7 @@ struct CoverageTarget {
     package: String,
     target: ExecutingTarget,
     required_features: BTreeSet<String>,
+    source_feature_gate: Option<FeaturePredicate>,
 }
 
 pub(super) fn validate_deferred_target_ledger(
@@ -91,6 +92,7 @@ pub(super) fn target_omissions(inventory: &CargoInventory, steps: &[Step]) -> Ve
                     package: package_name.clone(),
                     target: identity,
                     required_features: target.required_features.clone(),
+                    source_feature_gate: target.source_feature_gate.clone(),
                 });
             }
             if target.kind == InventoryKind::Library && target.doctest {
@@ -98,6 +100,7 @@ pub(super) fn target_omissions(inventory: &CargoInventory, steps: &[Step]) -> Ve
                     package: package_name.clone(),
                     target: ExecutingTarget::DocTests(target.name.clone()),
                     required_features: target.required_features.clone(),
+                    source_feature_gate: target.source_feature_gate.clone(),
                 });
             }
         }
@@ -144,16 +147,18 @@ pub(super) fn target_omissions(inventory: &CargoInventory, steps: &[Step]) -> Ve
             explicitly_selected_targets(package, &enabled, &selection.cargo)
         };
         for target in targets {
-            let required_features = package
+            let metadata_target = package
                 .targets
                 .iter()
-                .find(|metadata_target| target_matches(&target, metadata_target))
-                .map(|metadata_target| metadata_target.required_features.clone())
-                .unwrap_or_default();
+                .find(|metadata_target| target_matches(&target, metadata_target));
             covered.insert(CoverageTarget {
                 package: package_name.to_string(),
                 target,
-                required_features,
+                required_features: metadata_target
+                    .map(|target| target.required_features.clone())
+                    .unwrap_or_default(),
+                source_feature_gate: metadata_target
+                    .and_then(|target| target.source_feature_gate.clone()),
             });
         }
     }
@@ -205,8 +210,13 @@ fn coverage_target_label(target: &CoverageTarget) -> String {
                 .join(",")
         )
     };
+    let source_suffix = target
+        .source_feature_gate
+        .as_ref()
+        .map(|predicate| format!(" [source-cfg={}]", predicate.canonical()))
+        .unwrap_or_default();
     format!(
-        "{}:{}{feature_suffix}",
+        "{}:{}{feature_suffix}{source_suffix}",
         target.package,
         executing_target_label(&target.target)
     )

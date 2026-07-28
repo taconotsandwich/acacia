@@ -15,7 +15,9 @@ use crate::verify::{
 
 #[path = "target_inventory/model.rs"]
 mod model;
-pub(crate) use model::{CargoInventory, InventoryKind, InventoryPackage, InventoryTarget};
+pub(crate) use model::{
+    CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
+};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum ExecutingTarget {
@@ -284,6 +286,18 @@ fn validate_libtest_target(
                         metadata_target.required_features
                     ));
                 }
+                if let Some(predicate) = metadata_target
+                    .source_feature_gate
+                    .as_ref()
+                    .filter(|predicate| !predicate.matches(enabled))
+                {
+                    errors.push(format!(
+                        "{}: suite {} is disabled by source feature cfg `{}`, enabled features are {enabled:?}",
+                        step.id.as_str(),
+                        suite.target.descriptor(),
+                        predicate.canonical()
+                    ));
+                }
             }
             Err(error) => errors.push(format!("{}: {error}", step.id.as_str())),
         }
@@ -359,7 +373,7 @@ fn default_executing_targets(
 ) -> BTreeSet<ExecutingTarget> {
     let mut selected = BTreeSet::new();
     for target in &package.targets {
-        if !target.tested_by_default || !target.required_features.is_subset(enabled) {
+        if !target.tested_by_default || !target.feature_configuration_matches(enabled) {
             continue;
         }
         match resolved_target_identity(target) {
@@ -404,7 +418,7 @@ fn validate_named_selectors(
     }
     if selection.targets.iter().any(|selector| {
         package.targets.iter().any(|target| {
-            target.required_features.is_subset(enabled)
+            target.feature_configuration_matches(enabled)
                 && matches!(
                     resolved_target(selector, target),
                     ResolvedTargetSelection::Unsupported(_)
@@ -434,7 +448,7 @@ fn explicitly_selected_targets(
     let mut selected = BTreeSet::new();
     for selector in &selection.targets {
         for target in &package.targets {
-            if !target.required_features.is_subset(enabled) {
+            if !target.feature_configuration_matches(enabled) {
                 continue;
             }
             match resolved_target(selector, target) {

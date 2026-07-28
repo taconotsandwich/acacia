@@ -464,7 +464,6 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
             vec![
                 CargoTestTarget::Lib,
                 CargoTestTarget::IntegrationTest("end_to_end"),
-                CargoTestTarget::IntegrationTest("headless_asset_server"),
             ],
         ),
         (
@@ -472,7 +471,6 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
             vec![
                 CargoTestTarget::Lib,
                 CargoTestTarget::IntegrationTest("end_to_end"),
-                CargoTestTarget::IntegrationTest("headless_asset_server"),
             ],
         ),
         (
@@ -480,7 +478,6 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
             vec![
                 CargoTestTarget::Lib,
                 CargoTestTarget::IntegrationTest("end_to_end"),
-                CargoTestTarget::IntegrationTest("headless_asset_server"),
             ],
         ),
         (

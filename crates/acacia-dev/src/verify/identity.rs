@@ -253,6 +253,12 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("evidence/configuration/selection/target_inventory/model.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/model/feature_gate.rs",
+        include_str!(
+            "evidence/configuration/selection/target_inventory/model/feature_gate.rs"
+        ),
+    ),
+    (
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/omissions.rs",
         include_str!("evidence/configuration/selection/target_inventory/omissions.rs"),
     ),
