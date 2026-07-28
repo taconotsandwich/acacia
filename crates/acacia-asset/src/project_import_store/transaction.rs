@@ -38,6 +38,7 @@ pub struct ProjectImportWrite {
     layout: StoreLayout,
     transaction_id: String,
     base_generation_sha256: Option<Sha256Digest>,
+    published_generation_sha256: Option<Sha256Digest>,
     staging_root: PathBuf,
     registry: AssetRegistry,
     manifests: BTreeMap<String, ImportManifest>,
@@ -53,6 +54,7 @@ pub struct ProjectImportWrite {
 pub(crate) enum ProjectImportCommitFault {
     AfterGenerationPublication = 1,
     AfterHeadReplacement = 2,
+    PublishedGenerationRemoval = 3,
 }
 
 pub struct ProjectImportSavepoint {
@@ -104,6 +106,44 @@ impl ProjectImportCommitLease {
         generation_sha256: Option<&Sha256Digest>,
     ) -> Result<ProjectImportStore, AssetRegistryError> {
         match self.restore_head_for_recovery_retaining_lease(generation_sha256) {
+            Ok((store, _lease)) => Ok(store),
+            Err(failure) => {
+                let (error, _lease) = failure.into_error_and_lease();
+                Err(error)
+            }
+        }
+    }
+
+    pub fn rollback_published_generation_retaining_lease(
+        mut self,
+        generation_sha256: Option<&Sha256Digest>,
+    ) -> Result<(ProjectImportStore, Self), ProjectImportCommitFailure> {
+        let store = match self
+            .write
+            .restore_head_for_recovery_inner(generation_sha256)
+        {
+            Ok(store) => store,
+            Err(error) => {
+                return Err(ProjectImportCommitFailure {
+                    error,
+                    lease: Box::new(self),
+                })
+            }
+        };
+        match self.write.remove_published_generation_after_rollback() {
+            Ok(()) => Ok((store, self)),
+            Err(error) => Err(ProjectImportCommitFailure {
+                error,
+                lease: Box::new(self),
+            }),
+        }
+    }
+
+    pub fn rollback_published_generation(
+        self,
+        generation_sha256: Option<&Sha256Digest>,
+    ) -> Result<ProjectImportStore, AssetRegistryError> {
+        match self.rollback_published_generation_retaining_lease(generation_sha256) {
             Ok((store, _lease)) => Ok(store),
             Err(failure) => {
                 let (error, _lease) = failure.into_error_and_lease();
@@ -170,6 +210,7 @@ impl ProjectImportWrite {
             layout,
             transaction_id,
             base_generation_sha256,
+            published_generation_sha256: None,
             staging_root,
             registry: snapshot.registry,
             manifests: snapshot.manifests,

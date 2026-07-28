@@ -7,10 +7,11 @@ impl ProjectImportWrite {
             Ok((store, _lease)) => Ok(store),
             Err(failure) => {
                 let (cause, lease) = failure.into_error_and_lease();
-                match lease.restore_head_for_recovery(base_generation_sha256.as_ref()) {
+                match lease.rollback_published_generation(base_generation_sha256.as_ref()) {
                     Ok(_) => Err(cause),
                     Err(recovery) => Err(AssetRegistryError::Import(format!(
-                        "{cause}; failed to restore project import HEAD after commit failure: \
+                        "{cause}; failed to restore project import HEAD after commit failure or \
+                         remove its published generation: \
                          target {}, recovery error: {recovery}",
                         display_generation(base_generation_sha256.as_ref())
                     ))),
@@ -20,7 +21,7 @@ impl ProjectImportWrite {
     }
 
     pub fn commit_retaining_lease(
-        self,
+        mut self,
     ) -> Result<(ProjectImportStore, ProjectImportCommitLease), ProjectImportCommitFailure> {
         let result = self.commit_inner();
         let lease = ProjectImportCommitLease { write: self };
@@ -37,7 +38,7 @@ impl ProjectImportWrite {
         Ok(self.generation_plan()?.generation_sha256)
     }
 
-    fn commit_inner(&self) -> Result<ProjectImportStore, AssetRegistryError> {
+    fn commit_inner(&mut self) -> Result<ProjectImportStore, AssetRegistryError> {
         let plan = self.generation_plan()?;
         let staged_generation = self.stage_generation(
             &plan.generation_sha256,
@@ -224,7 +225,7 @@ impl ProjectImportWrite {
     }
 
     fn publish_generation(
-        &self,
+        &mut self,
         generation_sha256: &Sha256Digest,
         staged_generation: &Path,
     ) -> Result<bool, AssetRegistryError> {
@@ -235,6 +236,7 @@ impl ProjectImportWrite {
             return Ok(false);
         }
         std::fs::rename(staged_generation, &destination)?;
+        self.published_generation_sha256 = Some(generation_sha256.clone());
         if let Err(error) = sync_directory(&self.layout.generations()) {
             return Err(self.rollback_unactivated_generation(generation_sha256, true, error));
         }
@@ -242,7 +244,7 @@ impl ProjectImportWrite {
     }
 
     fn rollback_unactivated_generation(
-        &self,
+        &mut self,
         generation_sha256: &Sha256Digest,
         published: bool,
         cause: AssetRegistryError,
@@ -255,12 +257,54 @@ impl ProjectImportWrite {
             .map_err(AssetRegistryError::from)
             .and_then(|_| sync_directory(&self.layout.generations()));
         match cleanup {
-            Ok(()) => cause,
+            Ok(()) => {
+                self.published_generation_sha256 = None;
+                cause
+            }
             Err(cleanup) => AssetRegistryError::Import(format!(
                 "{cause}; failed to remove unactivated generation {}: {cleanup}",
                 generation.display()
             )),
         }
+    }
+
+    pub(super) fn remove_published_generation_after_rollback(
+        &mut self,
+    ) -> Result<(), AssetRegistryError> {
+        let Some(generation_sha256) = self.published_generation_sha256.as_ref() else {
+            return Ok(());
+        };
+        let current = load_current(&self.layout)?;
+        if current.generation_sha256() == Some(generation_sha256) {
+            return Err(AssetRegistryError::Import(format!(
+                "cannot remove rolled-back generation '{}' while project import HEAD references it",
+                generation_sha256
+            )));
+        }
+        let generation = self.layout.generation(generation_sha256);
+        match std::fs::remove_dir_all(&generation) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        #[cfg(test)]
+        if self
+            .commit_fault
+            .compare_exchange(
+                ProjectImportCommitFault::PublishedGenerationRemoval as u8,
+                0,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            )
+            .is_ok()
+        {
+            return Err(AssetRegistryError::Import(
+                "injected failure after rolled-back generation removal".to_string(),
+            ));
+        }
+        sync_directory(&self.layout.generations())?;
+        self.published_generation_sha256 = None;
+        Ok(())
     }
 
     fn fail_after_generation_publication(&self) -> Result<(), AssetRegistryError> {

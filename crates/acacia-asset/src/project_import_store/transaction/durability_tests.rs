@@ -38,6 +38,9 @@ fn ordinary_commit_restores_its_base_after_head_replacement_failure() {
         .registry_mut()
         .register_authored_source("assets/indeterminate.bin", "TestAsset")
         .expect("register candidate source");
+    let candidate_generation = candidate
+        .candidate_generation_sha256()
+        .expect("candidate generation");
 
     let error = match candidate.commit_with_fault(ProjectImportCommitFault::AfterHeadReplacement) {
         Ok(_) => panic!("post-HEAD fault must not report a durable commit"),
@@ -53,6 +56,13 @@ fn ordinary_commit_restores_its_base_after_head_replacement_failure() {
         .registry()
         .lookup_by_path("assets/indeterminate.bin")
         .is_none());
+    assert!(
+        !StoreLayout::resolve(project.path())
+            .expect("store layout")
+            .generation(&candidate_generation)
+            .exists(),
+        "ordinary commit recovery must remove its newly published candidate generation"
+    );
 }
 
 #[test]
@@ -219,6 +229,188 @@ fn indeterminate_commit_retains_writer_lease_until_head_recovery() {
         ProjectImportStore::open(project.path())
             .expect("reopen recovered store")
             .generation_sha256(),
+        Some(&initial_generation)
+    );
+}
+
+#[test]
+fn rollback_removes_the_generation_published_by_its_commit_lease() {
+    let project = tempfile::tempdir().expect("project");
+    let initial = ProjectImportStore::begin_write(project.path())
+        .expect("initial write")
+        .commit()
+        .expect("commit initial generation");
+    let initial_generation = initial
+        .generation_sha256()
+        .expect("initial generation")
+        .clone();
+    let mut candidate = ProjectImportStore::begin_write(project.path()).expect("candidate write");
+    candidate
+        .registry_mut()
+        .register_authored_source("assets/candidate.bin", "TestAsset")
+        .expect("register candidate source");
+    let candidate_generation = candidate
+        .candidate_generation_sha256()
+        .expect("candidate generation");
+    let (_candidate, lease) = candidate
+        .commit_retaining_lease()
+        .unwrap_or_else(|_| panic!("commit candidate while retaining its lease"));
+    assert!(lease
+        .write
+        .layout
+        .generation(&candidate_generation)
+        .is_dir());
+
+    let (restored, lease) = lease
+        .rollback_published_generation_retaining_lease(Some(&initial_generation))
+        .unwrap_or_else(|_| panic!("roll back candidate generation"));
+
+    assert_eq!(
+        restored.generation_sha256(),
+        Some(&initial_generation),
+        "rollback must restore the captured generation"
+    );
+    assert!(
+        !lease
+            .write
+            .layout
+            .generation(&candidate_generation)
+            .exists(),
+        "rollback must remove an immutable generation newly published by this lease"
+    );
+}
+
+#[test]
+fn rollback_preserves_a_preexisting_content_addressed_generation() {
+    let project = tempfile::tempdir().expect("project");
+    let initial = ProjectImportStore::begin_write(project.path())
+        .expect("initial write")
+        .commit()
+        .expect("commit initial generation");
+    let initial_generation = initial
+        .generation_sha256()
+        .expect("initial generation")
+        .clone();
+    let mut first_candidate =
+        ProjectImportStore::begin_write(project.path()).expect("first candidate write");
+    first_candidate
+        .registry_mut()
+        .register_authored_source("assets/shared.bin", "TestAsset")
+        .expect("register shared candidate source");
+    let first_candidate = first_candidate
+        .commit()
+        .expect("publish shared candidate generation");
+    let candidate_generation = first_candidate
+        .generation_sha256()
+        .expect("candidate generation")
+        .clone();
+    ProjectImportStore::restore_head_for_recovery(project.path(), Some(&initial_generation))
+        .expect("restore initial generation");
+
+    let mut repeated_candidate =
+        ProjectImportStore::begin_write(project.path()).expect("repeated candidate write");
+    *repeated_candidate.registry_mut() = first_candidate.registry().clone();
+    assert_eq!(
+        repeated_candidate
+            .candidate_generation_sha256()
+            .expect("predict repeated candidate"),
+        candidate_generation
+    );
+    let (_candidate, lease) = repeated_candidate
+        .commit_retaining_lease()
+        .unwrap_or_else(|_| panic!("activate preexisting candidate"));
+    let (restored, lease) = lease
+        .rollback_published_generation_retaining_lease(Some(&initial_generation))
+        .unwrap_or_else(|_| panic!("roll back preexisting candidate"));
+
+    assert_eq!(restored.generation_sha256(), Some(&initial_generation));
+    assert!(
+        lease
+            .write
+            .layout
+            .generation(&candidate_generation)
+            .is_dir(),
+        "rollback must not remove a generation that this lease did not publish"
+    );
+    drop(lease);
+    let restored_candidate =
+        ProjectImportStore::restore_head_for_recovery(project.path(), Some(&candidate_generation))
+            .expect("preexisting candidate remains loadable");
+    assert!(restored_candidate
+        .registry()
+        .lookup_by_path("assets/shared.bin")
+        .is_some());
+}
+
+#[test]
+fn failed_generation_cleanup_retains_the_writer_lease_for_retry() {
+    let project = tempfile::tempdir().expect("project");
+    let initial = ProjectImportStore::begin_write(project.path())
+        .expect("initial write")
+        .commit()
+        .expect("commit initial generation");
+    let initial_generation = initial
+        .generation_sha256()
+        .expect("initial generation")
+        .clone();
+    let mut candidate = ProjectImportStore::begin_write(project.path()).expect("candidate write");
+    candidate
+        .registry_mut()
+        .register_authored_source("assets/retry.bin", "TestAsset")
+        .expect("register candidate source");
+    let candidate_generation = candidate
+        .candidate_generation_sha256()
+        .expect("candidate generation");
+    let (_candidate, lease) = candidate
+        .commit_retaining_lease()
+        .unwrap_or_else(|_| panic!("commit candidate while retaining its lease"));
+    lease.write.commit_fault.store(
+        ProjectImportCommitFault::PublishedGenerationRemoval as u8,
+        Ordering::Release,
+    );
+
+    let failure =
+        match lease.rollback_published_generation_retaining_lease(Some(&initial_generation)) {
+            Ok(_) => panic!("injected generation cleanup failure must remain pending"),
+            Err(failure) => failure,
+        };
+    let (error, lease) = failure.into_error_and_lease();
+    assert!(error
+        .to_string()
+        .contains("injected failure after rolled-back generation removal"));
+    assert!(
+        !lease
+            .write
+            .layout
+            .generation(&candidate_generation)
+            .exists(),
+        "the retained lease must make parent-directory sync retriable after child removal"
+    );
+    assert_eq!(
+        load_current(&lease.write.layout)
+            .expect("HEAD restored before cleanup sync failure")
+            .generation_sha256(),
+        Some(&initial_generation)
+    );
+    assert!(matches!(
+        ProjectImportStore::begin_write(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
+    ));
+
+    let (restored, lease) = lease
+        .rollback_published_generation_retaining_lease(Some(&initial_generation))
+        .unwrap_or_else(|_| panic!("retry rolled-back generation cleanup"));
+    assert_eq!(restored.generation_sha256(), Some(&initial_generation));
+    assert!(!lease
+        .write
+        .layout
+        .generation(&candidate_generation)
+        .exists());
+    drop(lease);
+    let next_write =
+        ProjectImportStore::begin_write(project.path()).expect("writer after cleanup retry");
+    assert_eq!(
+        next_write.base_generation_sha256(),
         Some(&initial_generation)
     );
 }
