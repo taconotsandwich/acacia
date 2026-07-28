@@ -27,9 +27,10 @@ acacia-vfx = { path = "../acacia-vfx" }
 acacia-window = { path = "../acacia-window" }
 
 [dev-dependencies]
-acacia-audio = { path = "../acacia-audio" }
+acacia-audio = { path = "../acacia-audio", features = ["authoring", "dimension-3d"] }
 acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["authoring"] }
 glam.workspace = true
 uuid.workspace = true
