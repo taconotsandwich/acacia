@@ -1,0 +1,316 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io,
+    os::unix::process::CommandExt,
+    process::{Child, Command},
+    sync::{
+        atomic::{AtomicI32, AtomicU64, Ordering},
+        Once,
+    },
+    thread,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+const SPAWNING: i32 = -1;
+const CONTAINMENT_ENV: &str = "ACACIA_VERIFY_PROCESS_TOKEN";
+const DISCOVERY_POLL_INTERVAL: Duration = Duration::from_millis(5);
+const STABLE_DISCOVERY_PASSES: usize = 2;
+
+static ACTIVE_PROCESS_GROUP: AtomicI32 = AtomicI32::new(0);
+static PENDING_SIGNAL: AtomicI32 = AtomicI32::new(0);
+static TOKEN_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+static INSTALL_HANDLERS: Once = Once::new();
+static INSTALL_ERROR: AtomicI32 = AtomicI32::new(0);
+
+extern "C" fn record_termination_signal(signal: libc::c_int) {
+    PENDING_SIGNAL.store(signal, Ordering::SeqCst);
+    let process_group = ACTIVE_PROCESS_GROUP.load(Ordering::SeqCst);
+    if process_group == 0 {
+        unsafe {
+            libc::_exit(128 + signal);
+        }
+    }
+    if process_group > 0 {
+        unsafe {
+            libc::kill(-process_group, libc::SIGSTOP);
+        }
+    }
+}
+
+pub(super) fn prepare(command: &mut Command) -> io::Result<String> {
+    install_handlers()?;
+    PENDING_SIGNAL.store(0, Ordering::SeqCst);
+    ACTIVE_PROCESS_GROUP.store(SPAWNING, Ordering::SeqCst);
+    let marker = containment_marker();
+    command.env(CONTAINMENT_ENV, &marker);
+    command.process_group(0);
+    Ok(marker)
+}
+
+fn install_handlers() -> io::Result<()> {
+    INSTALL_HANDLERS.call_once(|| unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = record_termination_signal as *const () as usize;
+        libc::sigemptyset(&mut action.sa_mask);
+        action.sa_flags = libc::SA_RESTART;
+        for signal in [libc::SIGHUP, libc::SIGINT, libc::SIGQUIT, libc::SIGTERM] {
+            if libc::sigaction(signal, &action, std::ptr::null_mut()) != 0 {
+                INSTALL_ERROR.store(
+                    io::Error::last_os_error().raw_os_error().unwrap_or(-1),
+                    Ordering::SeqCst,
+                );
+                break;
+            }
+        }
+    });
+    let error = INSTALL_ERROR.load(Ordering::SeqCst);
+    if error == 0 {
+        Ok(())
+    } else if error > 0 {
+        Err(io::Error::from_raw_os_error(error))
+    } else {
+        Err(io::Error::other("install verifier signal handlers"))
+    }
+}
+
+fn containment_marker() -> String {
+    let sequence = TOKEN_SEQUENCE.fetch_add(1, Ordering::SeqCst);
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    format!(
+        "acacia-verify-{}-{sequence}-{timestamp}",
+        std::process::id()
+    )
+}
+
+pub(super) fn register(child: &Child, marker: String) -> Containment {
+    let process_group = child.id() as i32;
+    ACTIVE_PROCESS_GROUP.store(process_group, Ordering::SeqCst);
+    if pending_signal().is_some() {
+        unsafe {
+            libc::kill(-process_group, libc::SIGSTOP);
+        }
+    }
+    Containment {
+        root_pid: process_group,
+        process_group,
+        marker,
+        known: BTreeSet::from([process_group]),
+        #[cfg(test)]
+        snapshot_command_factory: None,
+    }
+}
+
+pub(super) fn spawn_failed() -> io::Result<Option<i32>> {
+    ACTIVE_PROCESS_GROUP
+        .compare_exchange(SPAWNING, 0, Ordering::SeqCst, Ordering::SeqCst)
+        .map_err(|actual| {
+            io::Error::other(format!(
+                "verifier spawning state changed unexpectedly to {actual}"
+            ))
+        })?;
+    Ok(take_pending_signal())
+}
+
+pub(super) fn pending_signal() -> Option<i32> {
+    match PENDING_SIGNAL.load(Ordering::SeqCst) {
+        0 => None,
+        signal => Some(signal),
+    }
+}
+
+fn take_pending_signal() -> Option<i32> {
+    match PENDING_SIGNAL.swap(0, Ordering::SeqCst) {
+        0 => None,
+        signal => Some(signal),
+    }
+}
+
+pub(super) struct Containment {
+    root_pid: i32,
+    process_group: i32,
+    marker: String,
+    known: BTreeSet<i32>,
+    #[cfg(test)]
+    snapshot_command_factory: Option<fn() -> Command>,
+}
+
+impl Containment {
+    pub(super) fn freeze_and_terminate(&mut self, deadline: Instant) -> io::Result<()> {
+        signal_group(self.process_group, libc::SIGSTOP)?;
+        let mut stable_passes = 0;
+        while stable_passes < STABLE_DISCOVERY_PASSES {
+            if Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "timed out discovering verifier child descendants",
+                ));
+            }
+            let records = self.process_snapshot(deadline)?;
+            let discovered = discover_descendants(self.root_pid, &self.known, &records);
+            let previous_len = self.known.len();
+            self.known.extend(discovered);
+            for process_id in &self.known {
+                signal_process(*process_id, libc::SIGSTOP)?;
+            }
+            if self.known.len() == previous_len {
+                stable_passes += 1;
+            } else {
+                stable_passes = 0;
+            }
+            thread::sleep(
+                DISCOVERY_POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
+            );
+        }
+
+        for process_id in self.known.iter().rev() {
+            signal_process(*process_id, libc::SIGKILL)?;
+        }
+        signal_group(self.process_group, libc::SIGKILL)
+    }
+
+    pub(super) fn prove_gone(&mut self, deadline: Instant) -> io::Result<()> {
+        loop {
+            let records = self.process_snapshot(deadline)?;
+            let discovered = discover_descendants(self.root_pid, &self.known, &records);
+            self.known.extend(discovered);
+            let remaining = records
+                .iter()
+                .filter(|record| record.marked || self.known.contains(&record.pid))
+                .map(|record| record.pid)
+                .collect::<Vec<_>>();
+            if remaining.is_empty() {
+                return Ok(());
+            }
+            for process_id in remaining {
+                signal_process(process_id, libc::SIGKILL)?;
+            }
+            if Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "verifier child descendants did not terminate",
+                ));
+            }
+            thread::sleep(
+                DISCOVERY_POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
+            );
+        }
+    }
+
+    pub(super) fn complete_registration(&self) -> io::Result<Option<i32>> {
+        ACTIVE_PROCESS_GROUP
+            .compare_exchange(self.process_group, 0, Ordering::SeqCst, Ordering::SeqCst)
+            .map_err(|actual| {
+                io::Error::other(format!(
+                    "active verifier process group changed unexpectedly to {actual}"
+                ))
+            })?;
+        Ok(take_pending_signal())
+    }
+
+    fn process_snapshot(&self, deadline: Instant) -> io::Result<Vec<ProcessRecord>> {
+        #[cfg(test)]
+        if let Some(factory) = self.snapshot_command_factory {
+            return process_snapshot_from(&mut factory(), &self.marker, deadline);
+        }
+        let mut command = Command::new("/bin/ps");
+        command.args(["eww", "-axo", "pid=,ppid=,command="]);
+        process_snapshot_from(&mut command, &self.marker, deadline)
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_snapshot_command_factory(&mut self, factory: fn() -> Command) {
+        self.snapshot_command_factory = Some(factory);
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ProcessRecord {
+    pid: i32,
+    parent: i32,
+    marked: bool,
+}
+
+fn process_snapshot_from(
+    command: &mut Command,
+    marker: &str,
+    deadline: Instant,
+) -> io::Result<Vec<ProcessRecord>> {
+    let output = super::run_direct_captured_command_until(command, deadline)?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!(
+            "process inventory failed with {}",
+            output.status
+        )));
+    }
+    let marker_field = format!("{CONTAINMENT_ENV}={marker}");
+    let mut records = Vec::new();
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut fields = line.split_whitespace();
+        let Some(pid) = fields.next().and_then(|field| field.parse::<i32>().ok()) else {
+            continue;
+        };
+        let Some(parent) = fields.next().and_then(|field| field.parse::<i32>().ok()) else {
+            continue;
+        };
+        records.push(ProcessRecord {
+            pid,
+            parent,
+            marked: fields.any(|field| field == marker_field),
+        });
+    }
+    Ok(records)
+}
+
+fn discover_descendants(
+    root_pid: i32,
+    known: &BTreeSet<i32>,
+    records: &[ProcessRecord],
+) -> BTreeSet<i32> {
+    let by_parent =
+        records
+            .iter()
+            .fold(BTreeMap::<i32, Vec<i32>>::new(), |mut children, record| {
+                children.entry(record.parent).or_default().push(record.pid);
+                children
+            });
+    let mut discovered = records
+        .iter()
+        .filter(|record| record.marked || record.pid == root_pid || known.contains(&record.pid))
+        .map(|record| record.pid)
+        .collect::<BTreeSet<_>>();
+    let mut frontier = discovered.iter().copied().collect::<Vec<_>>();
+    while let Some(parent) = frontier.pop() {
+        for child in by_parent.get(&parent).into_iter().flatten() {
+            if discovered.insert(*child) {
+                frontier.push(*child);
+            }
+        }
+    }
+    discovered.remove(&(std::process::id() as i32));
+    discovered.retain(|process_id| *process_id > 1);
+    discovered
+}
+
+fn signal_group(process_group: i32, signal: i32) -> io::Result<()> {
+    signal_target(-process_group, signal)
+}
+
+fn signal_process(process_id: i32, signal: i32) -> io::Result<()> {
+    signal_target(process_id, signal)
+}
+
+fn signal_target(target: i32, signal: i32) -> io::Result<()> {
+    let result = unsafe { libc::kill(target, signal) };
+    if result == 0 {
+        return Ok(());
+    }
+    let error = io::Error::last_os_error();
+    if error.raw_os_error() == Some(libc::ESRCH) {
+        Ok(())
+    } else {
+        Err(error)
+    }
+}

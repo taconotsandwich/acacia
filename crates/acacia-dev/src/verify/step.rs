@@ -7,8 +7,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use wait_timeout::ChildExt;
-
 use crate::{
     process_helpers::{exit_status_label, step_log_paths},
     ui_session::ui_session_unavailable,
@@ -21,6 +19,7 @@ use super::{
     },
     cache::file_digest,
     evidence::{EvidencePolicy, StepId},
+    process::spawn_isolated_process,
     report::{StepOutcome, StepReport},
 };
 
@@ -349,23 +348,58 @@ impl Step {
             command.stdout(Stdio::from(stdout));
             command.stderr(Stdio::from(stderr));
         }
-        isolate_process_group(&mut command);
-        let mut child = command.spawn().map_err(|err| {
-            format!(
-                "failed to start '{}': {err} ({})",
-                self.name,
-                self.display_with_timeout(config.timeout)
-            )
-        })?;
-        let wait_result = child.wait_timeout(config.timeout);
-        let status = match wait_result {
-            Err(err) => {
-                terminate_process_group(&mut child);
-                return Err(format!("failed while waiting for '{}': {err}", self.name));
+        let execution_deadline = started + config.timeout;
+        let mut child = match spawn_isolated_process(&mut command, execution_deadline) {
+            Ok(child) => child,
+            Err(error) if error.kind() == std::io::ErrorKind::TimedOut => {
+                return Ok(self.report(
+                    started.elapsed(),
+                    StepOutcome::TimedOut(config.timeout),
+                    log_paths.as_ref().map(|(stdout, _)| stdout.clone()),
+                    log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
+                    None,
+                ));
             }
-            Ok(Some(status)) => status,
+            Err(error) => {
+                return Err(format!(
+                    "failed to start '{}': {error} ({})",
+                    self.name,
+                    self.display_with_timeout(config.timeout)
+                ));
+            }
+        };
+        let wait_result = child.wait_until(execution_deadline);
+        let status = match wait_result {
+            Err(wait_error) => {
+                if wait_error.kind() == std::io::ErrorKind::Interrupted {
+                    drop(child);
+                    return Err(format!(
+                        "'{}' was interrupted after its child tree was cleaned: {wait_error}",
+                        self.name
+                    ));
+                }
+                let cleanup_error = child.finish().err();
+                drop(child);
+                return Err(match cleanup_error {
+                    Some(cleanup_error) => format!(
+                        "failed while waiting for '{}': {wait_error}; cleanup also failed: {cleanup_error}",
+                        self.name
+                    ),
+                    None => format!("failed while waiting for '{}': {wait_error}", self.name),
+                });
+            }
+            Ok(Some(status)) => {
+                child
+                    .finish()
+                    .map_err(|error| format!("failed to clean up '{}': {error}", self.name))?;
+                drop(child);
+                status
+            }
             Ok(None) => {
-                terminate_process_group(&mut child);
+                child
+                    .finish()
+                    .map_err(|error| format!("failed to clean up '{}': {error}", self.name))?;
+                drop(child);
                 return Ok(self.report(
                     started.elapsed(),
                     StepOutcome::TimedOut(config.timeout),
@@ -465,31 +499,6 @@ fn read_log(path: Option<&Path>) -> Result<Option<String>, String> {
             .map_err(|error| format!("read verifier log {}: {error}", path.display()))
     })
     .transpose()
-}
-
-pub(super) fn isolate_process_group(command: &mut Command) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = command;
-    }
-}
-
-pub(super) fn terminate_process_group(child: &mut std::process::Child) {
-    #[cfg(unix)]
-    {
-        let process_group = -(child.id() as i32);
-        // SAFETY: the child was spawned as the leader of a fresh process group.
-        unsafe {
-            libc::kill(process_group, libc::SIGKILL);
-        }
-    }
-    let _ = child.kill();
-    let _ = child.wait();
 }
 
 fn host_unavailable(platform: HostPlatform) -> Option<String> {

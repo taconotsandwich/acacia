@@ -82,7 +82,7 @@ fn run(args: Vec<String>, mode: VerifyMode) -> Result<(), String> {
             reusable.contains(step.name) || step.unavailable_reason().is_some()
         });
         if !commands.is_empty() {
-            run_prewarm(&commands, &root, &log_dir, options.json);
+            run_prewarm(&commands, &root, &log_dir, options.json)?;
         }
     }
 

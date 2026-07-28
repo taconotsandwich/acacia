@@ -4,6 +4,8 @@ use acacia_engine_packages::feature_sync::resolve_editor_build_plan;
 include!("tests/support.rs");
 include!("tests/cli.rs");
 include!("tests/runner.rs");
+include!("tests/process.rs");
+include!("tests/process_signals.rs");
 include!("tests/evidence.rs");
 include!("tests/artifacts.rs");
 include!("tests/cache.rs");

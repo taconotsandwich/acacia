@@ -6,14 +6,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use wait_timeout::ChildExt;
-
 use crate::process_helpers::prewarm_log_paths;
 
-use super::{
-    artifact::resolve_workspace_path,
-    step::{isolate_process_group, terminate_process_group, Step},
-};
+use super::{artifact::resolve_workspace_path, process::spawn_isolated_process, step::Step};
 
 // A compile on a cold cache can run for many minutes; keep the cap generous so
 // prewarm only ever aborts on a genuinely stuck build, never on a slow compile.
@@ -155,11 +150,17 @@ fn head_before_separator<'a>(args: &'a [&'a str]) -> &'a [&'a str] {
     &args[..end]
 }
 
-pub(crate) fn run_prewarm(commands: &[PrewarmCommand], root: &Path, log_dir: &Path, quiet: bool) {
+pub(crate) fn run_prewarm(
+    commands: &[PrewarmCommand],
+    root: &Path,
+    log_dir: &Path,
+    quiet: bool,
+) -> Result<(), String> {
     let total = commands.len();
     for (index, command) in commands.iter().enumerate() {
-        run_one(command, index, total, root, log_dir, quiet);
+        run_one(command, index, total, root, log_dir, quiet)?;
     }
+    Ok(())
 }
 
 fn run_one(
@@ -169,7 +170,7 @@ fn run_one(
     root: &Path,
     log_dir: &Path,
     quiet: bool,
-) {
+) -> Result<(), String> {
     let started = Instant::now();
     let line = command.command_line();
     let (stdout_log, stderr_log) = prewarm_log_paths(log_dir, index, &command.slug_source());
@@ -177,7 +178,7 @@ fn run_one(
         (Ok(stdout), Ok(stderr)) => (stdout, stderr),
         _ => {
             eprintln!("prewarm: skipping {line}: could not open its log files");
-            return;
+            return Ok(());
         }
     };
     let mut process = Command::new("cargo");
@@ -191,22 +192,35 @@ fn run_one(
             Ok(path) => path,
             Err(error) => {
                 eprintln!("prewarm: skipping {line}: invalid workspace environment: {error}");
-                return;
+                return Ok(());
             }
         };
         process.env(key, path);
     }
     process.stdout(Stdio::from(stdout));
     process.stderr(Stdio::from(stderr));
-    isolate_process_group(&mut process);
-    let mut child = match process.spawn() {
+    let deadline = started + PREWARM_TIMEOUT;
+    let mut child = match spawn_isolated_process(&mut process, deadline) {
         Ok(child) => child,
         Err(err) => {
+            if err.kind() == std::io::ErrorKind::Interrupted {
+                return Err(format!("prewarm interrupted before starting {line}: {err}"));
+            }
             eprintln!("prewarm: could not start {line}: {err}");
-            return;
+            return Ok(());
         }
     };
-    match child.wait_timeout(PREWARM_TIMEOUT) {
+    let wait_result = child.wait_until(deadline);
+    let interrupted = matches!(
+        &wait_result,
+        Err(error) if error.kind() == std::io::ErrorKind::Interrupted
+    );
+    let cleanup_result = if interrupted { Ok(()) } else { child.finish() };
+    drop(child);
+    if let Err(error) = cleanup_result {
+        return Err(format!("prewarm {line} could not be cleaned up: {error}"));
+    }
+    match wait_result {
         Ok(Some(status)) if status.success() => {
             if !quiet {
                 println!(
@@ -220,15 +234,17 @@ fn run_one(
             eprintln!("prewarm: {line} did not build cleanly ({status}); the step will report it");
         }
         Ok(None) => {
-            terminate_process_group(&mut child);
             eprintln!(
                 "prewarm: {line} exceeded {}s; the step will report it",
                 PREWARM_TIMEOUT.as_secs()
             );
         }
         Err(err) => {
-            terminate_process_group(&mut child);
+            if err.kind() == std::io::ErrorKind::Interrupted {
+                return Err(format!("prewarm interrupted after cleaning {line}: {err}"));
+            }
             eprintln!("prewarm: {line} could not be awaited: {err}");
         }
     }
+    Ok(())
 }
