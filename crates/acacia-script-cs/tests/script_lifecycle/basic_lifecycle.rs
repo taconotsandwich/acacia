@@ -4,21 +4,16 @@ fn managed_runtime_init_succeeds() {
 }
 
 #[test]
-fn assets_load_data_ref_loads_acaciadata_from_asset_database() {
+fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
     use acacia_script_cs::data_dispatch::{DataDispatcher, DataLoadFn};
-    use acacia_script_cs::ffi::asset_database::{
-        clear_project_assets_path, set_project_assets_path, update_asset_database,
-    };
     use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
 
-    struct AssetDbGuard {
+    struct AssetCacheGuard {
         root: std::path::PathBuf,
     }
 
-    impl Drop for AssetDbGuard {
+    impl Drop for AssetCacheGuard {
         fn drop(&mut self) {
-            update_asset_database(vec![]);
-            clear_project_assets_path();
             let _ = std::fs::remove_dir_all(&self.root);
         }
     }
@@ -43,29 +38,41 @@ fn assets_load_data_ref_loads_acaciadata_from_asset_database() {
 
     let asset_id = acacia_core::AssetId::new();
     let root = std::env::temp_dir().join(format!("acacia-data-e2e-{asset_id}"));
-    let assets_dir = root.join("assets");
-    let data_path = assets_dir.join("Data").join("test_stats.acaciadata");
-    let _guard = AssetDbGuard { root };
+    let cache_file = "test_stats.acaciadata";
+    let data_path = root.join(cache_file);
+    let _guard = AssetCacheGuard { root: root.clone() };
 
-    std::fs::create_dir_all(
-        data_path
-            .parent()
-            .expect("data asset path must have a parent"),
-    )
-    .expect("data asset directory must be created");
-    std::fs::write(
-        &data_path,
-        "type = \"TestStats\"\nDamage = 25.5\nLevel = 7\nName = \"Sword\"",
-    )
-    .expect("data asset fixture must be written");
+    std::fs::create_dir_all(&root).expect("data asset cache directory must be created");
+    let value = acacia_binary::Value::Table(
+        [
+            (
+                "Damage".to_string(),
+                acacia_binary::Value::Float(25.5),
+            ),
+            ("Level".to_string(), acacia_binary::Value::Integer(7)),
+            (
+                "Name".to_string(),
+                acacia_binary::Value::String("Sword".to_string()),
+            ),
+            (
+                "type".to_string(),
+                acacia_binary::Value::String("TestStats".to_string()),
+            ),
+        ]
+        .into_iter()
+        .collect(),
+    );
+    std::fs::write(&data_path, acacia_binary::binary_value::encode(&value))
+        .expect("baked data asset fixture must be written");
 
-    set_project_assets_path(assets_dir);
-    update_asset_database(vec![(
-        asset_id.to_string(),
-        "Data/test_stats.acaciadata".to_string(),
-    )]);
+    let mut catalog = acacia_loader::DevelopmentCatalog::new();
+    catalog.register(asset_id, "TestStats", cache_file, None);
+    let mut server = acacia_loader::AssetServer::new();
+    server.add_catalog(catalog);
+    server.add_provider(acacia_loader::DevelopmentProvider::new(&root));
 
     let mut world = World::new();
+    world.insert_resource(server);
     world.insert_resource(DataDispatcher {
         load: Some(data_load_fn),
         evict: None,
@@ -133,9 +140,13 @@ dimension = "general"
     acacia_node::register_node_runtime_components(&mut world);
     world.insert_resource(acacia_node::NodeComponentRegistry::default());
 
+    let node_file = acacia_node::parse_node_file(&toml)
+        .expect("authored node fixture must satisfy the source schema");
+    let packed = acacia_node::binary::write_binary(&node_file)
+        .expect("authored node fixture must bake into the runtime format");
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
-    let handle = server.load_from_bytes::<acacia_node::NodeAsset>(asset_id, toml.as_bytes());
+    let handle = server.load_from_bytes::<acacia_node::NodeAsset>(asset_id, &packed);
     assert_eq!(handle.state(), HandleState::Loaded);
     world.insert_resource(server);
 

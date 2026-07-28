@@ -1603,6 +1603,7 @@ dependencies = [
 name = "acacia-script-cs"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",

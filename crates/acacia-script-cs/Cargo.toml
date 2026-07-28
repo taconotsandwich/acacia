@@ -147,8 +147,9 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = 
 libloading = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
