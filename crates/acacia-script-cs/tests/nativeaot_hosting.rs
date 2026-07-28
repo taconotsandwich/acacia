@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
+use acacia_script_cs::hosting::nativeaot::{NativeAotRuntime, MANAGED_ABI_V1};
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
@@ -59,7 +59,7 @@ fn nativeaot_version() {
     let lib = build_nativeaot();
     let runtime = NativeAotRuntime::load(&lib).unwrap();
     let version = unsafe { (runtime.version)() };
-    assert_eq!(version, 4);
+    assert_eq!(version, MANAGED_ABI_V1);
 }
 
 #[test]
