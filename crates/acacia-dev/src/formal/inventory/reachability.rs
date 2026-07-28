@@ -457,8 +457,8 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(
             source.len(),
-            32,
-            "35 feature-gated roots minus three source predicates implied by Cargo required-features"
+            20,
+            "35 feature-gated roots minus 15 source predicates implied by Cargo required-features"
         );
         for (package, target, label) in [
             (

@@ -124,7 +124,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-tween",
                 "--no-default-features",
                 "--features",
-                "dimension-3d",
+                "dimension-3d,ffi-test-support",
                 "--test",
                 "ffi_tests",
                 "--no-run",
