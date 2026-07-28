@@ -11,7 +11,7 @@ use crate::{
 use super::layout::{
     object_path, optional_metadata, require_directory, require_file, StoreLayout, GENERATIONS_DIR,
     GENERATION_FILE, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR, OBJECTS_DIR, REGISTRY_FILE, SHA256_DIR,
-    STAGING_DIR,
+    STAGING_DIR, WRITE_FENCE_MARKER_FILE,
 };
 use super::schema::{GenerationFile, HeadFile};
 use super::secure_fs::open_confined_regular_file;
@@ -244,7 +244,7 @@ pub(super) fn read_output_bytes(
     Ok(bytes)
 }
 
-fn fresh(layout: &StoreLayout) -> ProjectImportStore {
+pub(super) fn fresh(layout: &StoreLayout) -> ProjectImportStore {
     ProjectImportStore::from_parts(
         layout.root.clone(),
         None,
@@ -257,6 +257,7 @@ fn validate_root_entries(layout: &StoreLayout) -> Result<(), AssetRegistryError>
     let allowed = BTreeSet::from([
         OsString::from(HEAD_FILE),
         OsString::from(LOCK_FILE),
+        OsString::from(WRITE_FENCE_MARKER_FILE),
         OsString::from(GENERATIONS_DIR),
         OsString::from(OBJECTS_DIR),
         OsString::from(STAGING_DIR),
@@ -304,7 +305,7 @@ fn validate_objects_entries(layout: &StoreLayout) -> Result<(), AssetRegistryErr
     }
     for entry in std::fs::read_dir(&objects)? {
         let entry = entry?;
-        if entry.file_name() != OsString::from(SHA256_DIR) {
+        if entry.file_name() != SHA256_DIR {
             return Err(AssetRegistryError::Import(format!(
                 "unknown project import object algorithm entry {}",
                 entry.path().display()

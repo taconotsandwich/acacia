@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use acacia_core::AssetId;
 
 use super::schema::{GenerationFile, HeadFile};
+use super::transaction::ProjectImportCommitFault;
 use super::*;
 use crate::{
     hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
@@ -88,6 +89,45 @@ fn first_output_path(store: &ProjectImportStore, target: &ImportTarget) -> PathB
         .first()
         .expect("manifest output");
     store.object_path(&output.object_sha256)
+}
+
+fn store_tree(project: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
+    fn visit(
+        root: &std::path::Path,
+        directory: &std::path::Path,
+        entries: &mut Vec<(String, Option<Vec<u8>>)>,
+    ) {
+        let mut children = std::fs::read_dir(directory)
+            .expect("read store directory")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("read store entries");
+        children.sort_by_key(std::fs::DirEntry::file_name);
+        for child in children {
+            let path = child.path();
+            let relative = path
+                .strip_prefix(root)
+                .expect("store-relative path")
+                .to_string_lossy()
+                .replace('\\', "/");
+            if child.file_type().expect("entry type").is_dir() {
+                entries.push((relative, None));
+                visit(root, &path, entries);
+            } else {
+                entries.push((
+                    relative,
+                    Some(std::fs::read(path).expect("read store file")),
+                ));
+            }
+        }
+    }
+
+    let root = ProjectImportStore::open(project)
+        .expect("open store")
+        .root()
+        .to_path_buf();
+    let mut entries = Vec::new();
+    visit(&root, &root, &mut entries);
+    entries
 }
 
 #[test]
@@ -187,35 +227,14 @@ fn target_update_preserves_other_manifest_and_registry_only_changes() {
 }
 
 #[test]
-fn writers_serialize_until_the_current_writer_drops() {
-    use std::sync::mpsc;
-    use std::time::Duration;
-
+fn a_second_writer_fails_closed_until_the_current_writer_drops() {
     let project = tempfile::tempdir().expect("project");
     let first = ProjectImportStore::begin_write(project.path()).expect("first writer");
-    let project_root = project.path().to_owned();
-    let (attempting_tx, attempting_rx) = mpsc::channel();
-    let (finished_tx, finished_rx) = mpsc::channel();
-    let second_thread = std::thread::spawn(move || {
-        attempting_tx.send(()).expect("announce second writer");
-        let result = ProjectImportStore::begin_write(&project_root)
-            .and_then(ProjectImportWrite::commit)
-            .map(|_| ())
-            .map_err(|error| error.to_string());
-        finished_tx.send(result).expect("report second writer");
-    });
-
-    attempting_rx.recv().expect("second writer is attempting");
     assert!(matches!(
-        finished_rx.recv_timeout(Duration::from_millis(100)),
-        Err(mpsc::RecvTimeoutError::Timeout)
+        ProjectImportStore::begin_write(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
     ));
     drop(first);
-    finished_rx
-        .recv_timeout(Duration::from_secs(5))
-        .expect("second writer unblocks")
-        .expect("second writer succeeds");
-    second_thread.join().expect("second writer thread");
     ProjectImportStore::begin_write(project.path()).expect("writer after commit");
 }
 
@@ -437,6 +456,41 @@ fn commit_rejects_missing_object_reference() {
         .expect("failed commit leaves fresh store")
         .generation_sha256()
         .is_none());
+}
+
+#[test]
+fn failure_after_generation_publication_restores_the_exact_store_tree() {
+    let project = tempfile::tempdir().expect("project");
+    let mut initial = ProjectImportStore::begin_write(project.path()).expect("initial write");
+    initial
+        .registry_mut()
+        .register_authored_source("assets/first.bin", "TestAsset")
+        .expect("register initial source");
+    let base = initial.commit().expect("commit initial generation");
+    let base_generation = base.generation_sha256().cloned();
+    let base_tree = store_tree(project.path());
+
+    let mut candidate = ProjectImportStore::begin_write(project.path()).expect("candidate write");
+    candidate
+        .registry_mut()
+        .register_authored_source("assets/second.bin", "TestAsset")
+        .expect("register candidate source");
+    let error =
+        match candidate.commit_with_fault(ProjectImportCommitFault::AfterGenerationPublication) {
+            Ok(_) => panic!("pre-HEAD fault must leave the candidate uncommitted"),
+            Err(error) => error,
+        };
+
+    assert!(error
+        .to_string()
+        .contains("injected failure after generation publication"));
+    let reopened = ProjectImportStore::open(project.path()).expect("reopen base generation");
+    assert_eq!(reopened.generation_sha256(), base_generation.as_ref());
+    assert!(reopened
+        .registry()
+        .lookup_by_path("assets/second.bin")
+        .is_none());
+    assert_eq!(store_tree(project.path()), base_tree);
 }
 
 #[test]

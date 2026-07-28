@@ -7,6 +7,7 @@ use crate::{
     AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ImportTarget, Sha256Digest,
 };
 
+mod fence;
 mod garbage_collection;
 mod layout;
 mod read;
@@ -14,9 +15,10 @@ mod schema;
 mod secure_fs;
 mod transaction;
 
+pub use fence::ProjectImportWriteFence;
 pub use transaction::{
-    ProjectImportPreparedOutput, ProjectImportPreparedSavepoint, ProjectImportSavepoint,
-    ProjectImportWrite,
+    ProjectImportCommitFailure, ProjectImportCommitLease, ProjectImportPreparedOutput,
+    ProjectImportPreparedSavepoint, ProjectImportSavepoint, ProjectImportWrite,
 };
 
 /// One structurally validated immutable project-import generation.
@@ -34,7 +36,14 @@ pub struct ProjectImportStore {
 impl ProjectImportStore {
     pub fn open(project_root: impl AsRef<Path>) -> Result<Self, AssetRegistryError> {
         let layout = layout::StoreLayout::resolve(project_root.as_ref())?;
-        read::load_current(&layout)
+        let fence = fence::ProjectImportFenceGuard::acquire_shared(&layout)?;
+        let result = if fence.is_some() {
+            read::load_current(&layout)
+        } else {
+            Ok(read::fresh(&layout))
+        };
+        drop(fence);
+        result
     }
 
     pub fn open_generation(
@@ -42,13 +51,38 @@ impl ProjectImportStore {
         generation_sha256: &Sha256Digest,
     ) -> Result<Self, AssetRegistryError> {
         let layout = layout::StoreLayout::resolve(project_root.as_ref())?;
-        read::load_exact(&layout, generation_sha256)
+        let fence = fence::ProjectImportFenceGuard::acquire_shared(&layout)?;
+        let result = if fence.is_some() {
+            read::load_exact(&layout, generation_sha256)
+        } else {
+            Err(AssetRegistryError::Import(format!(
+                "project import store {} does not exist",
+                layout.root.display()
+            )))
+        };
+        drop(fence);
+        result
     }
 
     pub fn begin_write(
         project_root: impl AsRef<Path>,
     ) -> Result<ProjectImportWrite, AssetRegistryError> {
         ProjectImportWrite::begin(project_root.as_ref())
+    }
+
+    pub fn acquire_write_fence(
+        project_root: impl AsRef<Path>,
+    ) -> Result<ProjectImportWriteFence, AssetRegistryError> {
+        ProjectImportWriteFence::acquire(project_root.as_ref())
+    }
+
+    pub fn restore_head_for_recovery(
+        project_root: impl AsRef<Path>,
+        generation_sha256: Option<&Sha256Digest>,
+    ) -> Result<Self, AssetRegistryError> {
+        ProjectImportWrite::begin(project_root.as_ref())?
+            .into_commit_lease()
+            .restore_head_for_recovery(generation_sha256)
     }
 
     pub fn root(&self) -> &Path {
@@ -129,6 +163,8 @@ impl ProjectImportStore {
     }
 }
 
+#[cfg(test)]
+mod fence_tests;
 #[cfg(test)]
 mod garbage_collection_tests;
 #[cfg(test)]

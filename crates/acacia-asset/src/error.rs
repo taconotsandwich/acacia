@@ -46,6 +46,26 @@ pub enum AssetRegistryError {
         #[source]
         source: std::io::Error,
     },
+    #[cfg(any(feature = "authoring", test))]
+    #[error("failed to open project import write fence at {path}: {source}")]
+    ImportWriteFenceOpen {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[cfg(any(feature = "authoring", test))]
+    #[error("failed to acquire project import write fence at {path}: {source}")]
+    ImportWriteFenceAcquire {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[cfg(any(feature = "authoring", test))]
+    #[error("project import writes are blocked by an active project fence at {path}")]
+    ImportWriteFenceBusy { path: PathBuf },
+    #[cfg(any(feature = "authoring", test))]
+    #[error("project import recovery remains pending at {path}")]
+    ImportRecoveryPending { path: PathBuf },
     #[error("unsupported {kind} schema version: {version}; expected {expected}")]
     UnsupportedSchema {
         kind: &'static str,

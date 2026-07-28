@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{File, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use acacia_core::AssetId;
 use sha2::{Digest, Sha256};
@@ -12,16 +13,26 @@ use crate::{
     ImporterCatalog, Sha256Digest,
 };
 
+use super::fence::{ExclusiveFenceInner, ProjectImportFenceGuard};
 use super::layout::{
-    create_confined_directory, optional_metadata, require_confined_directory, require_file,
-    sync_directory, StoreLayout, GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE,
+    create_confined_directory, optional_metadata, require_confined_directory, sync_directory,
+    StoreLayout, GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE,
 };
-use super::read::{load_current, load_generation, validated_output_path};
+use super::read::{load_current, load_exact, load_generation, validated_output_path};
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
     hash_confined_regular_file, open_confined_regular_file, validate_relative_components,
 };
 use super::ProjectImportStore;
+
+#[path = "transaction/commit.rs"]
+mod commit;
+#[cfg(test)]
+#[path = "transaction/durability_tests.rs"]
+mod durability_tests;
+#[cfg(test)]
+#[path = "transaction/recovery_tests.rs"]
+mod recovery_tests;
 
 pub struct ProjectImportWrite {
     layout: StoreLayout,
@@ -31,7 +42,17 @@ pub struct ProjectImportWrite {
     registry: AssetRegistry,
     manifests: BTreeMap<String, ImportManifest>,
     object_publication_started: AtomicBool,
-    _lock: File,
+    #[cfg(test)]
+    commit_fault: std::sync::atomic::AtomicU8,
+    _write_fence: ProjectImportFenceGuard,
+}
+
+#[cfg(test)]
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ProjectImportCommitFault {
+    AfterGenerationPublication = 1,
+    AfterHeadReplacement = 2,
 }
 
 pub struct ProjectImportSavepoint {
@@ -52,44 +73,93 @@ pub struct ProjectImportPreparedOutput {
     object_sha256: Sha256Digest,
 }
 
+pub struct ProjectImportCommitLease {
+    write: ProjectImportWrite,
+}
+
+pub struct ProjectImportCommitFailure {
+    error: AssetRegistryError,
+    lease: Box<ProjectImportCommitLease>,
+}
+
+impl ProjectImportCommitLease {
+    pub fn restore_head_for_recovery_retaining_lease(
+        self,
+        generation_sha256: Option<&Sha256Digest>,
+    ) -> Result<(ProjectImportStore, Self), ProjectImportCommitFailure> {
+        match self
+            .write
+            .restore_head_for_recovery_inner(generation_sha256)
+        {
+            Ok(store) => Ok((store, self)),
+            Err(error) => Err(ProjectImportCommitFailure {
+                error,
+                lease: Box::new(self),
+            }),
+        }
+    }
+
+    pub fn restore_head_for_recovery(
+        self,
+        generation_sha256: Option<&Sha256Digest>,
+    ) -> Result<ProjectImportStore, AssetRegistryError> {
+        match self.restore_head_for_recovery_retaining_lease(generation_sha256) {
+            Ok((store, _lease)) => Ok(store),
+            Err(failure) => {
+                let (error, _lease) = failure.into_error_and_lease();
+                Err(error)
+            }
+        }
+    }
+}
+
+impl ProjectImportCommitFailure {
+    pub fn from_error_and_lease(
+        error: AssetRegistryError,
+        lease: ProjectImportCommitLease,
+    ) -> Self {
+        Self {
+            error,
+            lease: Box::new(lease),
+        }
+    }
+
+    pub fn into_error_and_lease(self) -> (AssetRegistryError, ProjectImportCommitLease) {
+        (self.error, *self.lease)
+    }
+}
+
 struct PreparedObject {
     source: PathBuf,
     output: ProjectImportPreparedOutput,
+}
+
+struct ProjectImportGenerationPlan {
+    registry_source: String,
+    manifest_sources: Vec<(String, String)>,
+    descriptor: GenerationFile,
+    generation_sha256: Sha256Digest,
 }
 
 impl ProjectImportWrite {
     pub(super) fn begin(project_root: &Path) -> Result<Self, AssetRegistryError> {
         let layout = StoreLayout::resolve(project_root)?;
         layout.create_root()?;
-        let lock_path = layout.lock();
-        match std::fs::symlink_metadata(&lock_path) {
-            Ok(metadata) if metadata.file_type().is_file() => {}
-            Ok(_) => {
-                return Err(AssetRegistryError::Import(format!(
-                    "project import writer lock {} is not a regular file",
-                    lock_path.display()
-                )))
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-        let lock = OpenOptions::new()
-            .create(true)
-            .read(true)
-            .write(true)
-            .truncate(false)
-            .open(&lock_path)
-            .map_err(|source| AssetRegistryError::ImportWriterLeaseOpen {
-                path: lock_path.clone(),
-                source,
-            })?;
-        require_file(&lock_path, "project import writer lock")?;
-        lock.lock()
-            .map_err(|source| AssetRegistryError::ImportWriterLeaseAcquire {
-                path: lock_path.clone(),
-                source,
-            })?;
+        let write_fence = ProjectImportFenceGuard::acquire_writer(&layout)?;
+        Self::begin_locked(layout, write_fence)
+    }
 
+    pub(super) fn begin_fenced(
+        fence: Arc<ExclusiveFenceInner>,
+    ) -> Result<Self, AssetRegistryError> {
+        let layout = fence.layout.clone();
+        Self::begin_locked(layout, ProjectImportFenceGuard::fenced(fence))
+    }
+
+    fn begin_locked(
+        layout: StoreLayout,
+        write_fence: ProjectImportFenceGuard,
+    ) -> Result<Self, AssetRegistryError> {
         let snapshot = load_current(&layout)?;
         let base_generation_sha256 = snapshot.generation_sha256.clone();
         let transaction_id = AssetId::new().to_string();
@@ -104,7 +174,9 @@ impl ProjectImportWrite {
             registry: snapshot.registry,
             manifests: snapshot.manifests,
             object_publication_started: AtomicBool::new(false),
-            _lock: lock,
+            #[cfg(test)]
+            commit_fault: std::sync::atomic::AtomicU8::new(0),
+            _write_fence: write_fence,
         })
     }
 
@@ -112,8 +184,19 @@ impl ProjectImportWrite {
         &self.transaction_id
     }
 
+    pub fn into_commit_lease(self) -> ProjectImportCommitLease {
+        ProjectImportCommitLease { write: self }
+    }
+
     pub fn base_generation_sha256(&self) -> Option<&Sha256Digest> {
         self.base_generation_sha256.as_ref()
+    }
+
+    pub fn open_generation(
+        &self,
+        generation_sha256: &Sha256Digest,
+    ) -> Result<ProjectImportStore, AssetRegistryError> {
+        load_exact(&self.layout, generation_sha256)
     }
 
     pub fn require_base_generation(
@@ -316,132 +399,6 @@ impl ProjectImportWrite {
         }
         Ok(())
     }
-
-    pub fn commit(self) -> Result<ProjectImportStore, AssetRegistryError> {
-        let registry_source = self.registry.to_toml()?;
-        let registry_sha256 = hash_bytes(registry_source.as_bytes());
-        let mut manifest_sources = Vec::with_capacity(self.manifests.len());
-        let mut descriptor_entries = Vec::with_capacity(self.manifests.len());
-        for (target_key, manifest) in &self.manifests {
-            if manifest.target().cache_key() != *target_key {
-                return Err(AssetRegistryError::Import(format!(
-                    "manifest map key '{target_key}' does not match target '{}'",
-                    manifest.target().cache_key()
-                )));
-            }
-            self.validate_manifest_outputs(manifest)?;
-            let source = manifest.to_toml()?;
-            let manifest_sha256 = hash_bytes(source.as_bytes());
-            descriptor_entries.push(GenerationManifest {
-                target_key: target_key.clone(),
-                target: manifest.target().clone(),
-                manifest_sha256,
-            });
-            manifest_sources.push((target_key.clone(), source));
-        }
-        let descriptor = GenerationFile::new(registry_sha256, descriptor_entries)?;
-        let generation_sha256 = descriptor.sha256()?;
-        let staged_generation = self.stage_generation(
-            &generation_sha256,
-            &descriptor,
-            &registry_source,
-            &manifest_sources,
-        )?;
-
-        self.publish_generation(&generation_sha256, &staged_generation)?;
-        self.write_head(&generation_sha256)?;
-        load_generation(&self.layout, &generation_sha256)
-    }
-
-    pub fn activate_generation(
-        self,
-        expected_generation_sha256: &Sha256Digest,
-        generation_sha256: &Sha256Digest,
-        catalog: &ImporterCatalog,
-    ) -> Result<ProjectImportStore, AssetRegistryError> {
-        self.require_base_generation(expected_generation_sha256)?;
-        let candidate = load_generation(&self.layout, generation_sha256)?;
-        catalog.validate_registry(candidate.registry())?;
-        self.write_head(generation_sha256)?;
-        load_generation(&self.layout, generation_sha256)
-    }
-
-    fn validate_manifest_outputs(
-        &self,
-        manifest: &ImportManifest,
-    ) -> Result<(), AssetRegistryError> {
-        for record in manifest.all_records() {
-            for output in &record.outputs {
-                validated_output_path(&self.layout.root, output)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn stage_generation(
-        &self,
-        generation_sha256: &Sha256Digest,
-        descriptor: &GenerationFile,
-        registry_source: &str,
-        manifests: &[(String, String)],
-    ) -> Result<PathBuf, AssetRegistryError> {
-        let generation = self
-            .staging_root
-            .join("generation")
-            .join(generation_sha256.as_str());
-        let manifest_dir = generation.join(MANIFESTS_DIR);
-        create_confined_directory(&self.layout.project_root, &manifest_dir)?;
-        write_exclusive(
-            &generation.join(GENERATION_FILE),
-            &descriptor.canonical_bytes()?,
-        )?;
-        write_exclusive(&generation.join(REGISTRY_FILE), registry_source.as_bytes())?;
-        for (target_key, source) in manifests {
-            write_exclusive(
-                &manifest_dir.join(format!("{target_key}.toml")),
-                source.as_bytes(),
-            )?;
-        }
-        sync_directory(&manifest_dir)?;
-        sync_directory(&generation)?;
-        Ok(generation)
-    }
-
-    fn publish_generation(
-        &self,
-        generation_sha256: &Sha256Digest,
-        staged_generation: &Path,
-    ) -> Result<(), AssetRegistryError> {
-        create_confined_directory(&self.layout.project_root, &self.layout.generations())?;
-        let destination = self.layout.generation(generation_sha256);
-        if optional_metadata(&destination)?.is_some() {
-            load_generation(&self.layout, generation_sha256)?;
-            return Ok(());
-        }
-        std::fs::rename(staged_generation, &destination)?;
-        sync_directory(&self.layout.generations())?;
-        Ok(())
-    }
-
-    fn write_head(&self, generation_sha256: &Sha256Digest) -> Result<(), AssetRegistryError> {
-        let head = HeadFile::new(generation_sha256.clone());
-        let staged_head = self.staging_root.join("HEAD");
-        write_exclusive(&staged_head, &head.canonical_bytes()?)?;
-        let destination = self.layout.head();
-        match std::fs::symlink_metadata(&destination) {
-            Ok(metadata) if metadata.file_type().is_file() => {}
-            Ok(_) => {
-                return Err(AssetRegistryError::Import(format!(
-                    "project import HEAD {} is not a regular file",
-                    destination.display()
-                )))
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-        replace_file(&staged_head, &destination)?;
-        sync_directory(&self.layout.root)
-    }
 }
 
 impl ProjectImportSavepoint {
@@ -538,47 +495,6 @@ fn validate_savepoint_directory_chain(
     require_confined_directory(&savepoint.layout.project_root, &savepoint.output_dir)
 }
 
-#[cfg(not(windows))]
 fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
-    std::fs::rename(source, destination)
-}
-
-#[cfg(windows)]
-fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-
-    const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
-    const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn MoveFileExW(
-            existing_file_name: *const u16,
-            new_file_name: *const u16,
-            flags: u32,
-        ) -> i32;
-    }
-
-    let source = source
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-    let destination = destination
-        .as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect::<Vec<_>>();
-    let result = unsafe {
-        MoveFileExW(
-            source.as_ptr(),
-            destination.as_ptr(),
-            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
-        )
-    };
-    if result == 0 {
-        Err(std::io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
+    crate::durable_fs::replace(source, destination)
 }

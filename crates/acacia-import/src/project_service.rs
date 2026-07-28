@@ -221,11 +221,9 @@ impl ProjectImportService {
         write
             .require_base_generation(expected_generation_sha256)
             .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;
-        let candidate =
-            ProjectImportStore::open_generation(&self.inner.project_root, generation_sha256)
-                .map_err(|error| {
-                    self.publication_failure(ImportFailureKind::StoreRejected, error)
-                })?;
+        let candidate = write
+            .open_generation(generation_sha256)
+            .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;
         catalog
             .validate_registry(candidate.registry())
             .map_err(|error| self.publication_failure(ImportFailureKind::StoreRejected, error))?;

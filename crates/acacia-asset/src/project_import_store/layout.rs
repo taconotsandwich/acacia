@@ -4,6 +4,7 @@ use crate::{AssetRegistryError, Sha256Digest};
 
 pub(super) const HEAD_FILE: &str = "assets.registry";
 pub(super) const LOCK_FILE: &str = ".writer.lock";
+pub(super) const WRITE_FENCE_MARKER_FILE: &str = ".write-fence";
 pub(super) const GENERATIONS_DIR: &str = "generations";
 pub(super) const MANIFESTS_DIR: &str = "manifests";
 pub(super) const OBJECTS_DIR: &str = "objects";
@@ -56,6 +57,10 @@ impl StoreLayout {
 
     pub(super) fn lock(&self) -> PathBuf {
         self.root.join(LOCK_FILE)
+    }
+
+    pub(super) fn write_fence_marker(&self) -> PathBuf {
+        self.root.join(WRITE_FENCE_MARKER_FILE)
     }
 
     pub(super) fn generations(&self) -> PathBuf {
@@ -219,22 +224,7 @@ pub(super) fn require_confined_directory(
     Ok(())
 }
 
-#[cfg(not(windows))]
 pub(super) fn sync_directory(path: &Path) -> Result<(), AssetRegistryError> {
-    std::fs::File::open(path)?.sync_all()?;
-    Ok(())
-}
-
-#[cfg(windows)]
-pub(super) fn sync_directory(path: &Path) -> Result<(), AssetRegistryError> {
-    use std::os::windows::fs::OpenOptionsExt;
-
-    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-
-    std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(path)?
-        .sync_all()?;
+    crate::durable_fs::sync_directory(path)?;
     Ok(())
 }

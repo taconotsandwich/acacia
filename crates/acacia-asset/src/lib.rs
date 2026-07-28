@@ -1,5 +1,7 @@
 #[cfg(any(feature = "authoring", test))]
 pub mod acaciadata;
+#[cfg(any(feature = "authoring", test))]
+pub mod durable_fs;
 pub mod error;
 pub mod group;
 #[cfg(any(feature = "authoring", test))]
@@ -64,8 +66,9 @@ pub use node_instance::ProjectNodeInstanceSourceResolver;
 pub use node_instance::ResolvedNodeInstanceSource;
 #[cfg(any(feature = "authoring", test))]
 pub use project_import_store::{
-    ProjectImportPreparedOutput, ProjectImportPreparedSavepoint, ProjectImportSavepoint,
-    ProjectImportStore, ProjectImportWrite,
+    ProjectImportCommitFailure, ProjectImportCommitLease, ProjectImportPreparedOutput,
+    ProjectImportPreparedSavepoint, ProjectImportSavepoint, ProjectImportStore, ProjectImportWrite,
+    ProjectImportWriteFence,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use registry::{AssetRegistry, ImporterBinding, RegistryEntry, REGISTRY_SCHEMA};

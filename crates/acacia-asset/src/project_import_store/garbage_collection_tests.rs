@@ -191,7 +191,8 @@ fn collector_keeps_every_generation_target_and_removes_only_orphans() {
         0
     );
 
-    let retained_first = ProjectImportStore::open_generation(project.path(), &first_generation)
+    let retained_first = collector
+        .open_generation(&first_generation)
         .expect("open retained first generation");
     assert_eq!(
         retained_first
@@ -317,42 +318,25 @@ fn symlinked_digest_prefix_prevents_deletion_and_preserves_outside_bytes() {
 }
 
 #[test]
-fn second_collector_waits_for_the_writer_lease() {
-    use std::sync::mpsc;
-    use std::time::Duration;
-
+fn second_collector_fails_closed_until_the_writer_lease_is_released() {
     let project = tempfile::tempdir().expect("project");
     let mut orphans = publish_orphans(project.path(), &[("orphan.bin", b"orphan")]);
     let (_, orphan_path) = orphans.pop().expect("orphan");
     let first = ProjectImportStore::begin_write(project.path()).expect("first collector");
-    let project_root = project.path().to_owned();
-    let (attempting_tx, attempting_rx) = mpsc::channel();
-    let (finished_tx, finished_rx) = mpsc::channel();
-    let second_thread = std::thread::spawn(move || {
-        attempting_tx.send(()).expect("announce second collector");
-        let result = ProjectImportStore::begin_write(&project_root)
-            .and_then(|mut write| write.collect_unreferenced_objects())
-            .map_err(|error| error.to_string());
-        finished_tx.send(result).expect("report second collector");
-    });
-
-    attempting_rx
-        .recv()
-        .expect("second collector is attempting");
     assert!(matches!(
-        finished_rx.recv_timeout(Duration::from_millis(100)),
-        Err(mpsc::RecvTimeoutError::Timeout)
+        ProjectImportStore::begin_write(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
     ));
     assert!(orphan_path.is_file());
     drop(first);
+    let mut second =
+        ProjectImportStore::begin_write(project.path()).expect("second collector after release");
     assert_eq!(
-        finished_rx
-            .recv_timeout(Duration::from_secs(5))
-            .expect("second collector unblocks")
+        second
+            .collect_unreferenced_objects()
             .expect("second collector succeeds"),
         1
     );
-    second_thread.join().expect("second collector thread");
     assert!(!orphan_path.exists());
 }
 
