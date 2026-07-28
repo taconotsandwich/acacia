@@ -139,7 +139,13 @@ fn enter_round_trips_render3d_components_in_headless_play() {
             .id,
     );
 
+    let before_step = backend.snapshot().unwrap();
+    backend.step(1).unwrap();
     let snapshot = backend.snapshot().unwrap();
+    assert_eq!(
+        snapshot, before_step,
+        "headless Render3D systems must not mutate the authored snapshot while preserving descriptors"
+    );
     let components = &snapshot.nodes[0].components;
     assert!(
         components.get(camera_key.as_str()).is_some(),
