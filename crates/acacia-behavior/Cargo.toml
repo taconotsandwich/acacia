@@ -10,4 +10,4 @@ acacia-core = { path = "../acacia-core" }
 thiserror.workspace = true
 
 [dev-dependencies]
-acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed"] }
