@@ -12,8 +12,7 @@ fn project_with_aseprite_source(
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    crate::host::write_engine_packages(&project_dir, &["acacia-import-aseprite".to_string()])
-        .unwrap();
+    enable_test_engine_package(&project_dir, "acacia-import-aseprite");
     service.reload_importers().unwrap();
     let source_file = project_dir.join("assets/sprites/hero.aseprite");
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
