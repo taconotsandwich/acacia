@@ -116,12 +116,12 @@ fn execute_request_can_be_created() {
     let id = AssetId::new();
     let request = execute_request(
         id,
-        "assets/test.bin",
+        "/project/assets/test.bin",
         "/project/.acacia/imports/staging",
         AssetKey::project("assets/test.bin").unwrap(),
         BTreeMap::new(),
     );
-    assert_eq!(request.source_path(), "assets/test.bin");
+    assert_eq!(request.source_path(), "/project/assets/test.bin");
     assert_eq!(request.output_dir(), "/project/.acacia/imports/staging");
     assert!(request.asset_dependencies().is_empty());
     assert_eq!(request.target().role(), crate::ImportRole::Editor);
@@ -132,7 +132,7 @@ fn execute_request_output_path_joins_output_directory() {
     let id = AssetId::new();
     let request = execute_request(
         id,
-        "src.bin",
+        "/project/assets/src.bin",
         "/tmp/output",
         AssetKey::project("assets/src.bin").unwrap(),
         BTreeMap::new(),

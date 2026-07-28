@@ -17,11 +17,13 @@ mod tests {
     fn resolved(raw: ModelImportSettings) -> ResolvedModelImportSettings {
         let asset_id = AssetId::new();
         let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
+        let asset_root = std::env::temp_dir();
+        let source_path = asset_root.join("model.gltf");
         let request = ImportAnalyzeRequest::new(
             asset_id,
             source_key.clone(),
-            "model.gltf",
-            std::env::temp_dir().to_string_lossy().to_string(),
+            source_path.to_string_lossy().into_owned(),
+            asset_root.to_string_lossy().into_owned(),
             acacia_asset::ImporterSettings::empty(),
             acacia_asset::ImportTarget::default(),
             [(source_key, asset_id)].into_iter().collect(),
@@ -52,7 +54,7 @@ mod tests {
         let ctx = ImportExecuteRequest::new(
             identity,
             request.source_path(),
-            std::env::temp_dir().to_string_lossy(),
+            asset_root.to_string_lossy(),
             request.asset_root(),
         )
         .unwrap();
