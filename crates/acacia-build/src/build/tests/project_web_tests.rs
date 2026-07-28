@@ -297,6 +297,86 @@ fn web_browser_exports_use_uniform_reverse_dispatch() {
     assert!(!generated.contains("unsafe"));
 }
 
+fn csharp_jsexport_method_names(generated: &str) -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    let mut lines = generated.lines();
+    while let Some(line) = lines.next() {
+        if line.trim() != "[JSExport]" {
+            continue;
+        }
+        let signature = lines
+            .next()
+            .expect("every [JSExport] attribute must be followed by a method signature");
+        let head = signature
+            .split_once('(')
+            .expect("a [JSExport] method signature must open a parameter list")
+            .0;
+        let name = head
+            .rsplit_once(' ')
+            .expect("a [JSExport] method signature must name a method")
+            .1;
+        names.insert(name.to_owned());
+    }
+    names
+}
+
+fn js_resolved_managed_export_names(generated: &str) -> std::collections::BTreeSet<String> {
+    let body = generated
+        .split_once("function resolveManagedExports(")
+        .expect("web bridge JS must define resolveManagedExports")
+        .1;
+    let list = body
+        .split_once("const names = [")
+        .expect("resolveManagedExports must declare its managed export name list")
+        .1
+        .split_once("];")
+        .expect("the managed export name list must terminate")
+        .0;
+    list.split(',')
+        .filter_map(|entry| {
+            entry
+                .trim()
+                .strip_prefix('"')?
+                .strip_suffix('"')
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+#[test]
+fn web_browser_export_names_agree_between_js_and_csharp() {
+    let model = acacia_bindgen::ApiModel::load_str(
+        r#"
+        [[types]]
+        name = "i32"
+        kind = "primitive"
+    "#,
+    )
+    .unwrap();
+    let generated_js = acacia_bindgen::emit_web_bridge::emit_web_bridge_js(&model);
+    let js_names = js_resolved_managed_export_names(&generated_js);
+    let csharp_names = csharp_jsexport_method_names(&emit_web_browser_exports_cs());
+
+    assert!(
+        !csharp_names.is_empty(),
+        "generated browser exports declared no [JSExport] methods"
+    );
+    let missing_from_js: Vec<&str> = csharp_names
+        .difference(&js_names)
+        .map(String::as_str)
+        .collect();
+    let missing_from_csharp: Vec<&str> = js_names
+        .difference(&csharp_names)
+        .map(String::as_str)
+        .collect();
+    assert!(
+        missing_from_js.is_empty() && missing_from_csharp.is_empty(),
+        "browser bridge export sets diverged: \
+         C# [JSExport] methods missing from the JS resolveManagedExports list: {missing_from_js:?}; \
+         JS resolved names missing from the generated C# [JSExport] methods: {missing_from_csharp:?}"
+    );
+}
+
 #[test]
 fn web_bundle_project_policy_writes_fixed_canvas_size() {
     let dir = tempfile::tempdir().unwrap();
