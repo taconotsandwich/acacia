@@ -1,5 +1,9 @@
 use std::path::Path;
 
+#[cfg(test)]
+#[path = "../../../acacia-engine-packages/src/managed/test_fixture.rs"]
+mod managed_engine_test_fixture;
+
 use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{App, ConsolePlugin, LayerSettings, MinimalPlugins};
 #[cfg(feature = "editor-package-acacia-render3d")]
@@ -127,6 +131,8 @@ pub(super) fn setup_scripting(
     app: &mut App,
     scripts_dir: &Path,
 ) -> Result<Option<ScriptingState>, String> {
+    check_editor_managed_engine(scripts_dir)?;
+
     // Capture C# Debug.Log output for the editor console. The collector is
     // process-global, but each play session installs its own receiver.
     let receiver = init_log_collector();
@@ -136,5 +142,70 @@ pub(super) fn setup_scripting(
         Ok(true) => Ok(Some(ScriptingState { last_log_id: 0 })),
         Ok(false) => Ok(None),
         Err(err) => Err(err.to_string()),
+    }
+}
+
+// Editor play hosts the project's scripts against the `Acacia.Engine.dll`
+// staged next to them, and drives reload through `Acacia.Engine.ReloadBridge` --
+// a type only the `-p:AcaciaEditor=true` build compiles in. A stale non-editor
+// build otherwise loads fine and fails much later as a raw TypeLoad inside the
+// managed bootstrap, so diagnose the flavor here. An absent assembly is left to
+// `setup_managed_play`, which distinguishes "no managed code to run" from a
+// genuinely missing engine assembly.
+fn check_editor_managed_engine(scripts_dir: &Path) -> Result<(), String> {
+    let engine_dll = scripts_dir.join("Acacia.Engine.dll");
+    if !engine_dll.is_file()
+        || acacia_engine_packages::is_editor_managed_engine_assembly(&engine_dll)
+    {
+        return Ok(());
+    }
+    Err(format!(
+        "{} was found but is not an editor build of Acacia.Engine \
+         (Acacia.Engine.ReloadBridge is missing); rebuild it with -p:AcaciaEditor=true",
+        engine_dll.display()
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_a_staged_non_editor_managed_engine() {
+        let temp = tempfile::tempdir().expect("create scripts fixture");
+        std::fs::write(
+            temp.path().join("Acacia.Engine.dll"),
+            managed_engine_test_fixture::managed_pe_fixture(
+                "Acacia.Engine",
+                Some(("Acacia.Engine", "RuntimeBridge")),
+            ),
+        )
+        .expect("write non-editor engine fixture");
+
+        let error = check_editor_managed_engine(temp.path())
+            .expect_err("a non-editor engine assembly must not reach CoreCLR hosting");
+
+        assert!(error.contains("Acacia.Engine.ReloadBridge"), "{error}");
+        assert!(error.contains("-p:AcaciaEditor=true"), "{error}");
+        assert!(!error.contains("not found"), "{error}");
+    }
+
+    #[test]
+    fn accepts_a_staged_editor_managed_engine() {
+        let temp = tempfile::tempdir().expect("create scripts fixture");
+        std::fs::write(
+            temp.path().join("Acacia.Engine.dll"),
+            managed_engine_test_fixture::editor_managed_engine_fixture(),
+        )
+        .expect("write editor engine fixture");
+
+        assert!(check_editor_managed_engine(temp.path()).is_ok());
+    }
+
+    #[test]
+    fn leaves_an_absent_managed_engine_to_the_play_loader() {
+        let temp = tempfile::tempdir().expect("create scripts fixture");
+
+        assert!(check_editor_managed_engine(temp.path()).is_ok());
     }
 }

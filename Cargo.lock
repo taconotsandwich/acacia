@@ -570,6 +570,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-play",
  "acacia-editor-protocol",
+ "acacia-engine-packages",
  "acacia-gpu",
  "acacia-graph-view",
  "acacia-input",
