@@ -47,14 +47,11 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
 
     let type_name = "ScriptTestAssembly.AggregateLifecycleScript";
     let type_id = managed_script_type_id(type_name);
-    let metadata = acacia_scripting_core::field_map::load_field_map(
-        &woven_metadata_dir(&assembly_dll).join("field_map.bin"),
-    )
-    .expect("field_map.bin emitted for the woven fixture must load");
-    let entries = metadata.script_types.clone();
-    let field_entry = entries
-        .iter()
-        .find(|entry| entry.type_id == type_id.0)
+    let metadata_dir = woven_metadata_dir(&assembly_dll);
+    let field_map = acacia_scripting_core::field_map::load_named_field_map(&metadata_dir)
+        .expect("paired field metadata emitted for the woven fixture must load");
+    let field_entry = field_map
+        .get_by_id(type_id.0)
         .expect("real Weaver output must contain AggregateLifecycleScript")
         .clone();
     for name in [
@@ -100,7 +97,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
     world.insert_resource(ScriptTypeMap::new());
-    world.insert_resource(FieldMapResource::from_metadata(metadata.clone()));
+    insert_script_field_metadata(&mut world, field_map);
     acacia_script_cs::systems::install_script_clone_observer(&mut world);
 
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
@@ -265,7 +262,11 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let mut loaded_world = World::new();
     insert_dispatcher(&mut loaded_world, proxy_dispatcher(runtime, &assembly_dll));
     loaded_world.insert_resource(ScriptTypeMap::new());
-    loaded_world.insert_resource(FieldMapResource::from_metadata(metadata));
+    insert_script_field_metadata(
+        &mut loaded_world,
+        acacia_scripting_core::field_map::load_named_field_map(&metadata_dir)
+            .expect("paired field metadata must reload for the fresh world"),
+    );
     acacia_node::register_node_runtime_components(&mut loaded_world);
     {
         let _world_scope =

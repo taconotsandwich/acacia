@@ -15,7 +15,7 @@ use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptReferenceFieldRegistry};
 
 type TestSerializationInitFn = unsafe extern "C" fn() -> i32;
 type VerifySerializerCompositionFn = unsafe extern "C" fn() -> i32;
