@@ -166,6 +166,67 @@ fn coreclr_source_generator_restore_is_isolated_from_entry_restore() {
 }
 
 #[test]
+fn coreclr_injection_fails_when_the_scripts_dir_owns_directory_build_targets() {
+    // acacia build owns Directory.Build.targets in the scripts dir: it is how the
+    // Acacia source generator is attached as an analyzer. A user-authored file
+    // there would silently displace the analyzer, so every injection path refuses
+    // to build rather than compile the game unpoliced.
+    let dir = tempfile::tempdir().unwrap();
+    let scripts_dir = dir.path().join("assets/scripts");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let csproj = scripts_dir.join("GameAssembly.csproj");
+    std::fs::write(&csproj, "<Project />").unwrap();
+    let user_targets = scripts_dir.join("Directory.Build.targets");
+    std::fs::write(&user_targets, "<Project />").unwrap();
+
+    let error = inject_source_generator_targets(&csproj)
+        .err()
+        .expect("a user-authored Directory.Build.targets must fail the script build");
+
+    let message = error.to_string();
+    assert!(
+        message.contains(&user_targets.display().to_string()),
+        "error must name the conflicting targets file:\n{message}"
+    );
+    assert!(
+        message.contains("Directory.Build.targets"),
+        "error must name the file acacia build owns:\n{message}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&user_targets).unwrap(),
+        "<Project />",
+        "a user-authored targets file must never be overwritten"
+    );
+}
+
+#[test]
+fn coreclr_injection_reclaims_a_leftover_generated_targets_file() {
+    // A build that dies before cleanup leaves its own generated targets behind.
+    // The next build must recognize it as ours and overwrite it, not report it as
+    // a user-authored file.
+    let dir = tempfile::tempdir().unwrap();
+    let scripts_dir = dir.path().join("assets/scripts");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let csproj = scripts_dir.join("GameAssembly.csproj");
+    std::fs::write(&csproj, "<Project />").unwrap();
+
+    let crashed = inject_source_generator_targets(&csproj).unwrap();
+    let leftover = crashed.path.clone().unwrap();
+    drop(crashed);
+    assert!(leftover.exists());
+
+    let injected = inject_source_generator_targets(&csproj).unwrap();
+    let targets_path = injected.path.clone().unwrap();
+    assert_eq!(targets_path, leftover);
+    assert!(std::fs::read_to_string(&targets_path)
+        .unwrap()
+        .contains("Acacia.SourceGenerator.csproj"));
+
+    injected.cleanup().unwrap();
+    assert!(!targets_path.exists());
+}
+
+#[test]
 fn coreclr_publish_size_knobs_are_gated_overridable_and_default_to_readytorun() {
     // The size-focused CoreCLR publish knobs live in the injected
     // Directory.Build.targets, gated on the AcaciaSelfContainedPublish marker that

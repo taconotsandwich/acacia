@@ -100,7 +100,9 @@ use managed::step_compile_csharp;
 #[cfg(test)]
 use managed_msbuild::msbuild_property_arg;
 #[cfg(test)]
-use managed_source_generator::inject_source_generator_targets_with_extra_compile;
+use managed_source_generator::{
+    inject_source_generator_targets, inject_source_generator_targets_with_extra_compile,
+};
 use native_plugins::step_build_native_plugins;
 use packages::step_resolve_packages;
 use runtime::step_compile_runtime;
