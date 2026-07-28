@@ -102,6 +102,15 @@ fn skybox_depth_stencil(
     }
 }
 
+fn skybox_multisample_state(
+    target_settings: &RenderTargetSettings,
+) -> acacia_gpu::api::MultisampleState {
+    acacia_gpu::api::MultisampleState {
+        count: target_settings.sample_count(),
+        ..Default::default()
+    }
+}
+
 /// ECS resource holding the GPU pipeline and bind group for the skybox pass.
 ///
 /// Created at initialization time when the GPU device is available and a
@@ -147,7 +156,6 @@ impl SkyboxPipelineRes {
     ) -> Result<Self, ShaderError> {
         let hdr_format = target_settings.hdr_format;
         let depth_format = target_settings.depth_format;
-        let sample_count = target_settings.sample_count();
         let bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("skybox"),
@@ -261,10 +269,7 @@ impl SkyboxPipelineRes {
                 ..Default::default()
             },
             depth_stencil: Some(skybox_depth_stencil(depth_format)),
-            multisample: acacia_gpu::api::MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
+            multisample: skybox_multisample_state(target_settings),
             multiview_mask: None,
             cache: None,
         })?;
@@ -376,11 +381,11 @@ mod tests {
     }
 
     #[test]
-    fn skybox_pipeline_uses_sanitized_sample_count() {
+    fn skybox_pipeline_uses_supported_sample_count() {
         let settings = RenderTargetSettings {
-            sample_count: 3,
+            sample_count: 4,
             ..Default::default()
         };
-        assert_eq!(settings.sample_count(), 1);
+        assert_eq!(skybox_multisample_state(&settings).count, 4);
     }
 }

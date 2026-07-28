@@ -190,10 +190,10 @@ double_sided = false
 }
 
 #[test]
-fn load_invalid_toml_fails() {
-    let toml = b"this is not valid toml {{{{";
+fn load_invalid_binary_fails() {
+    let bytes = b"this is not a binary material";
     let mut ctx = LoadContext::new(AssetId::new());
-    let result = MaterialLoader.load(&bake(toml), &mut ctx);
+    let result = MaterialLoader.load(bytes, &mut ctx);
     assert!(result.is_err());
     match result.unwrap_err() {
         AssetError::Deserialize(_) => {}
