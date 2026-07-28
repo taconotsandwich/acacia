@@ -153,6 +153,14 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
             "jobs: JobDomain,",
             "scripts: ScriptDomain,",
             "play: PlayDomain,",
+            "pending_package_refresh_recovery: Option<project::PendingPackageRefreshRecovery>,",
+            "package_refresh_recovery_error: Option<String>,",
+            "#[cfg(test)]",
+            "package_refresh_commit_marker_fault: bool,",
+            "#[cfg(test)]",
+            "package_refresh_commit_marker_sync_fault: bool,",
+            "#[cfg(test)]",
+            "package_refresh_retirement_fault: bool,",
         ]
     );
     assert!(aggregate.contains("pub struct InspectorEditorDescriptor"));

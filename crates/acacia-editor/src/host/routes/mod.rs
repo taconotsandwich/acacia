@@ -1,4 +1,4 @@
-use acacia_editor_protocol::routes::HostRoute;
+use acacia_editor_protocol::routes::{ApplicationRoute, HostRoute, JobsRoute};
 
 use crate::session::EditorSession;
 
@@ -25,6 +25,15 @@ pub(super) fn dispatch(
     route: HostRoute,
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
+    if session.package_refresh_recovery_pending() && !allowed_during_package_recovery(&route) {
+        return EditorHostResponse::error(
+            acacia_editor_protocol::EditorHostErrorKind::State,
+            format!(
+                "Project operation is unavailable until package refresh recovery succeeds: {}",
+                session.package_refresh_recovery_message()
+            ),
+        );
+    }
     match route {
         HostRoute::Headless(route) => headless::dispatch(session, route, request),
         HostRoute::Application(route) => application::dispatch(session, route, request),
@@ -47,4 +56,19 @@ pub(super) fn dispatch(
         ),
         HostRoute::Jobs(route) => jobs::dispatch(session, route, request),
     }
+}
+
+fn allowed_during_package_recovery(route: &HostRoute) -> bool {
+    matches!(
+        route,
+        HostRoute::Packages(_)
+            | HostRoute::Diagnostics(_)
+            | HostRoute::Inspection(_)
+            | HostRoute::Jobs(JobsRoute::SessionJobsList)
+            | HostRoute::Application(
+                ApplicationRoute::EditorApplicationSession
+                    | ApplicationRoute::EditorApplicationPlayModeState
+                    | ApplicationRoute::EditorApplicationPlayStateSnapshot
+            )
+    )
 }

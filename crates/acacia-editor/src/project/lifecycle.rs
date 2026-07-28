@@ -9,7 +9,8 @@ use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 use super::{
     canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
     load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
-    merge_native_behaviors, project_import_service_for_project, refresh_data_asset_type_names,
+    merge_native_behaviors, project_import_service_for_project,
+    recover_interrupted_package_refresh, refresh_data_asset_type_names,
     report_descriptor_manifest_status, resolve_engine_paths, script_manifest_console_level,
     writable_project_relative_file, EditorProjectError,
 };
@@ -25,6 +26,8 @@ pub fn open_project_into_state(
     path: impl AsRef<Path>,
 ) -> Result<(LoadedProjectInfo, ProjectImportService), EditorProjectError> {
     let project_dir = normalize_project_dir(path.as_ref())?;
+    recover_interrupted_package_refresh(&project_dir)
+        .map_err(EditorProjectError::PackageRefreshRecovery)?;
     let manifest = ProjectManifest::load(&project_dir)?;
     let import_service = project_import_service_for_project(&project_dir)?;
     let project_name = manifest.project.name.clone();

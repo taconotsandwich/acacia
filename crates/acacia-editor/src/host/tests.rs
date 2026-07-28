@@ -75,6 +75,12 @@ mod live_transforms;
 mod node_assets;
 #[path = "tests/nodes.rs"]
 mod nodes;
+#[path = "tests/package_test_support.rs"]
+mod package_test_support;
+#[path = "tests/project_package_recovery.rs"]
+mod project_package_recovery;
+#[path = "tests/project_package_transaction.rs"]
+mod project_package_transaction;
 #[path = "tests/project_packages.rs"]
 mod project_packages;
 #[path = "tests/references.rs"]

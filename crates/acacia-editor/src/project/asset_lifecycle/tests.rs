@@ -49,6 +49,48 @@ fn write_bound_sources(project_dir: &Path, service: &ProjectImportService, sourc
     write.commit().expect("publish asset registry");
 }
 
+#[test]
+fn prepared_registry_refresh_materializes_candidate_assets_without_publishing_head() {
+    let project_dir = tempfile::tempdir().expect("project");
+    let project_root = project_dir
+        .path()
+        .canonicalize()
+        .expect("canonical project");
+    let source = project_root.join("assets/candidate.lifecycletest");
+    std::fs::create_dir_all(source.parent().expect("asset parent")).expect("create assets");
+    std::fs::write(&source, b"candidate").expect("write candidate source");
+    let service = fixture_worker_service(&project_root, &[EDITOR_LIFECYCLE_PACKAGE]);
+
+    let prepared =
+        prepare_asset_registry_refresh(&service, &project_root).expect("prepare registry refresh");
+
+    assert!(
+        prepared.changed,
+        "a newly discovered package-owned source must retain a staged write"
+    );
+    assert!(prepared
+        .assets
+        .iter()
+        .any(|asset| asset.path == "assets/candidate.lifecycletest"));
+    assert!(prepared
+        .write
+        .registry()
+        .lookup_by_path("assets/candidate.lifecycletest")
+        .is_some());
+    assert!(matches!(
+        ProjectImportStore::open(&project_root),
+        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
+    ));
+    drop(prepared);
+    assert!(
+        ProjectImportStore::open(&project_root)
+            .expect("open store after prepared write release")
+            .generation_sha256()
+            .is_none(),
+        "preparation must not publish the candidate generation"
+    );
+}
+
 fn imported_multi_output_project() -> (
     tempfile::TempDir,
     PathBuf,

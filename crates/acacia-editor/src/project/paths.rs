@@ -1,4 +1,5 @@
 use std::path::{Component, Path, PathBuf};
+use std::{fs::OpenOptions, io::Write};
 
 use acacia_asset::{registry::RegistryEntry, AssetKey};
 use acacia_core::AssetId;
@@ -70,7 +71,7 @@ fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
     }
 }
 
-pub(super) fn write_project_file_atomically(
+pub(crate) fn write_project_file_atomically(
     path: &Path,
     contents: &[u8],
 ) -> Result<(), EditorProjectError> {
@@ -82,15 +83,22 @@ pub(super) fn write_project_file_atomically(
         .file_name()
         .and_then(|value| value.to_str())
         .unwrap_or("file");
-    let tmp_path = path.with_file_name(format!(
-        ".{file_name}.{}.tmp",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|duration| duration.as_nanos())
-            .unwrap_or_default()
-    ));
+    let tmp_path = path.with_file_name(format!(".{file_name}.{}.tmp", AssetId::new()));
+    let write = (|| {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp_path)?;
+        file.write_all(contents)?;
+        file.sync_all()?;
+        acacia_asset::durable_fs::replace(&tmp_path, path)?;
+        if let Some(parent) = path.parent() {
+            acacia_asset::durable_fs::sync_directory(parent)?;
+        }
+        Ok::<(), std::io::Error>(())
+    })();
 
-    match std::fs::write(&tmp_path, contents).and_then(|_| std::fs::rename(&tmp_path, path)) {
+    match write {
         Ok(()) => Ok(()),
         Err(err) => {
             let _ = std::fs::remove_file(tmp_path);

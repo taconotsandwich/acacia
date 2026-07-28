@@ -187,6 +187,14 @@ pub struct EditorSession {
     jobs: JobDomain,
     scripts: ScriptDomain,
     play: PlayDomain,
+    pending_package_refresh_recovery: Option<project::PendingPackageRefreshRecovery>,
+    package_refresh_recovery_error: Option<String>,
+    #[cfg(test)]
+    package_refresh_commit_marker_fault: bool,
+    #[cfg(test)]
+    package_refresh_commit_marker_sync_fault: bool,
+    #[cfg(test)]
+    package_refresh_retirement_fault: bool,
 }
 
 impl Default for EditorSession {
@@ -200,6 +208,14 @@ impl Default for EditorSession {
             jobs: JobDomain::default(),
             scripts: ScriptDomain::default(),
             play: PlayDomain::default(),
+            pending_package_refresh_recovery: None,
+            package_refresh_recovery_error: None,
+            #[cfg(test)]
+            package_refresh_commit_marker_fault: false,
+            #[cfg(test)]
+            package_refresh_commit_marker_sync_fault: false,
+            #[cfg(test)]
+            package_refresh_retirement_fault: false,
         }
     }
 }
@@ -291,6 +307,36 @@ impl EditorSession {
         self.extensions.set_component_manifest_resolver(resolver);
     }
 
+    #[cfg(test)]
+    pub(crate) fn inject_package_refresh_commit_marker_fault(&mut self) {
+        self.package_refresh_commit_marker_fault = true;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_package_refresh_commit_marker_fault(&mut self) -> bool {
+        std::mem::take(&mut self.package_refresh_commit_marker_fault)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn inject_package_refresh_commit_marker_sync_fault(&mut self) {
+        self.package_refresh_commit_marker_sync_fault = true;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_package_refresh_commit_marker_sync_fault(&mut self) -> bool {
+        std::mem::take(&mut self.package_refresh_commit_marker_sync_fault)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn inject_package_refresh_retirement_fault(&mut self) {
+        self.package_refresh_retirement_fault = true;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_package_refresh_retirement_fault(&mut self) -> bool {
+        std::mem::take(&mut self.package_refresh_retirement_fault)
+    }
+
     pub(crate) fn resolved_component_manifest(
         &self,
         path: &Path,
@@ -318,7 +364,20 @@ impl EditorSession {
 
     /// The one project-scoped import service shared by manual editor actions,
     /// host routes, and the shell's background import worker.
+    pub fn package_refresh_recovery_pending(&self) -> bool {
+        self.pending_package_refresh_recovery.is_some()
+            || self.package_refresh_recovery_error.is_some()
+    }
+
     pub fn project_import_service(&self) -> Result<ProjectImportService, EditorProjectError> {
+        if let Some(pending) = self.pending_package_refresh_recovery.as_ref() {
+            return Err(EditorProjectError::PackageRefreshRecovery(
+                pending.message(),
+            ));
+        }
+        if let Some(error) = self.package_refresh_recovery_error.as_ref() {
+            return Err(EditorProjectError::PackageRefreshRecovery(error.clone()));
+        }
         self.workspace
             .import_service()
             .ok_or(EditorProjectError::NoOpenProject)
@@ -415,6 +474,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         EditorProjectError::Manifest(_)
         | EditorProjectError::Project(_)
         | EditorProjectError::Node(_)
+        | EditorProjectError::PackageRefreshRecovery(_)
         | EditorProjectError::NoOpenProject
         | EditorProjectError::NoStartupWorld => EditorCommandErrorKind::Project,
     }

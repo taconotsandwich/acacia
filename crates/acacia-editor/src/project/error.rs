@@ -191,6 +191,9 @@ pub enum EditorProjectError {
     #[error("package script build graph is invalid: {0}")]
     PackageScriptsInvalid(String),
 
+    #[error("package refresh recovery failed: {0}")]
+    PackageRefreshRecovery(String),
+
     #[error("compiled script manifest was not found: {0}")]
     BehaviorManifestUnavailable(String),
 

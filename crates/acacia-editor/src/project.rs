@@ -88,6 +88,8 @@ mod lifecycle;
 mod material_inspector;
 #[path = "project/node_asset.rs"]
 mod node_asset;
+#[path = "project/package_manifest_refresh.rs"]
+mod package_manifest_refresh;
 #[path = "project/paths.rs"]
 mod paths;
 #[path = "project/scripts.rs"]
@@ -124,9 +126,11 @@ pub(super) use asset_lifecycle::{
     asset_entries_from_import_transaction, asset_entries_from_store,
     asset_entry_from_registry_entry, begin_journaled_asset_write, commit_project_asset_write,
     committed_generation, import_project_file, load_asset_registry, load_asset_registry_with_scan,
-    load_data_asset_manifest, project_import_service_for_project, refresh_data_asset_type_names,
+    load_data_asset_manifest, prepare_asset_registry_refresh_with_write,
+    project_import_service_for_project, refresh_data_asset_type_names,
     register_project_source_asset, stale_source_paths_from_assets,
-    validate_asset_registry_for_project, AssetLifecycleScan,
+    validate_asset_registry_for_project, AssetLifecycleScan, AssetRegistryRefreshFailure,
+    PreparedAssetRegistryRefresh,
 };
 pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};
 pub use build::{
@@ -175,6 +179,10 @@ pub use lifecycle::{
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
+pub(crate) use package_manifest_refresh::{
+    recover_interrupted_package_refresh, PackageManifestRefresh, PackageRefreshRecoveryOutcome,
+    PendingPackageRefreshRecovery,
+};
 #[cfg(test)]
 use paths::apply_asset_file_moves;
 #[cfg(any(
@@ -182,6 +190,7 @@ use paths::apply_asset_file_moves;
     feature = "editor-package-acacia-timeline"
 ))]
 use paths::resolve_asset_source_file;
+pub(crate) use paths::write_project_file_atomically;
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
 pub use scripts::create_project_script_asset;
 #[cfg(test)]

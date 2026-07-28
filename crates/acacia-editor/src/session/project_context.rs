@@ -13,6 +13,8 @@ use crate::{
 pub enum ProjectReplacementError {
     #[error("project replacement is unavailable while play mode is active")]
     ActivePlay,
+    #[error("project replacement is unavailable while package refresh recovery is pending")]
+    PackageRefreshRecoveryPending,
     #[error(transparent)]
     Project(Box<EditorProjectError>),
     #[error("component manifest resolution failed: {0}")]
@@ -36,6 +38,46 @@ pub(crate) struct PreparedProjectReplacement {
     project: LoadedProjectInfo,
     resolved_component_manifest: Option<DescriptorManifest>,
     created_project_dir: Option<PathBuf>,
+}
+
+pub(crate) struct PreparedPackageRefresh {
+    asset_registry: project::PreparedAssetRegistryRefresh,
+    import_service: ProjectImportService,
+    resolved_component_manifest: Option<DescriptorManifest>,
+}
+
+pub(crate) struct CommittedPackageRefresh {
+    assets: Vec<crate::state::AssetEntry>,
+    import_service: ProjectImportService,
+    resolved_component_manifest: Option<DescriptorManifest>,
+    generation_sha256: Option<acacia_asset::Sha256Digest>,
+    import_lease: Option<acacia_asset::ProjectImportCommitLease>,
+}
+
+impl PreparedPackageRefresh {
+    pub(crate) fn base_generation_sha256(&self) -> Option<&acacia_asset::Sha256Digest> {
+        self.asset_registry.base_generation_sha256()
+    }
+
+    pub(crate) fn expected_generation_sha256(
+        &self,
+    ) -> Result<Option<acacia_asset::Sha256Digest>, String> {
+        self.asset_registry
+            .expected_generation_sha256()
+            .map_err(|error| error.to_string())
+    }
+}
+
+impl CommittedPackageRefresh {
+    pub(crate) fn generation_sha256(&self) -> Option<&acacia_asset::Sha256Digest> {
+        self.generation_sha256.as_ref()
+    }
+
+    pub(crate) fn take_import_lease(&mut self) -> acacia_asset::ProjectImportCommitLease {
+        self.import_lease
+            .take()
+            .expect("committed package refresh retains its import lease")
+    }
 }
 
 impl PreparedProjectReplacement {
@@ -133,6 +175,8 @@ impl EditorSession {
     pub fn preflight_project_replacement(&self) -> Result<(), ProjectReplacementError> {
         if self.play_session_state().is_active() || self.play_backend_active() {
             Err(ProjectReplacementError::ActivePlay)
+        } else if self.package_refresh_recovery_pending() {
+            Err(ProjectReplacementError::PackageRefreshRecoveryPending)
         } else {
             Ok(())
         }
@@ -240,6 +284,160 @@ impl EditorSession {
             self.set_component_manifest(manifest);
         }
         Ok(())
+    }
+
+    pub(crate) fn preflight_package_refresh(&self) -> Result<(), String> {
+        if self.package_refresh_recovery_pending() {
+            return Err(self.package_refresh_recovery_message());
+        }
+        if self.play_session_state().is_active() || self.play_backend_active() {
+            return Err("package changes are unavailable while play mode is active".to_string());
+        }
+        if self.jobs().iter().any(|job| {
+            job.kind == super::EditorJobKind::ImportAssets
+                && matches!(
+                    job.status,
+                    super::EditorJobStatus::Queued | super::EditorJobStatus::Running
+                )
+        }) {
+            return Err(
+                "package changes are unavailable while asset imports are queued or running"
+                    .to_string(),
+            );
+        }
+        if self.workspace.state.snapshot().dirty_state.asset_registry {
+            return Err(
+                "package changes require the asset registry to have no unsaved edits".to_string(),
+            );
+        }
+        Ok(())
+    }
+
+    pub(crate) fn retain_pending_package_refresh_recovery(
+        &mut self,
+        pending: project::PendingPackageRefreshRecovery,
+    ) {
+        debug_assert!(self.pending_package_refresh_recovery.is_none());
+        self.pending_package_refresh_recovery = Some(pending);
+    }
+
+    pub(crate) fn record_package_refresh_recovery_error(&mut self, error: String) {
+        self.package_refresh_recovery_error = Some(error);
+    }
+
+    pub(crate) fn clear_package_refresh_recovery_error(&mut self) {
+        self.package_refresh_recovery_error = None;
+    }
+
+    pub(crate) fn package_refresh_recovery_message(&self) -> String {
+        if let Some(pending) = self.pending_package_refresh_recovery.as_ref() {
+            pending.message()
+        } else {
+            self.package_refresh_recovery_error
+                .clone()
+                .unwrap_or_else(|| "package refresh recovery is pending".to_string())
+        }
+    }
+
+    pub(crate) fn retry_pending_package_refresh_recovery(&mut self) -> Result<(), String> {
+        let Some(pending) = self.pending_package_refresh_recovery.take() else {
+            return Ok(());
+        };
+        match pending.retry() {
+            Ok(()) => Ok(()),
+            Err(pending) => {
+                let message = pending.message();
+                self.pending_package_refresh_recovery = Some(pending);
+                Err(message)
+            }
+        }
+    }
+
+    pub(crate) fn prepare_package_refresh(
+        &self,
+        transaction: &project::PackageManifestRefresh,
+    ) -> Result<PreparedPackageRefresh, String> {
+        let import_write = transaction.begin_import_write()?;
+        self.prepare_package_refresh_with_write(import_write)
+    }
+
+    fn prepare_package_refresh_with_write(
+        &self,
+        import_write: acacia_asset::ProjectImportWrite,
+    ) -> Result<PreparedPackageRefresh, String> {
+        let project_path = PathBuf::from(self.project_path());
+        if project_path.as_os_str().is_empty() {
+            return Err(EditorProjectError::NoOpenProject.to_string());
+        }
+        let import_service = project::project_import_service_for_project(&project_path)
+            .map_err(|err| err.to_string())?;
+        let asset_registry = project::prepare_asset_registry_refresh_with_write(
+            &import_service,
+            &project_path,
+            import_write,
+        )
+        .map_err(|err| err.to_string())?;
+        let resolved_component_manifest = self.resolved_component_manifest(&project_path)?;
+        Ok(PreparedPackageRefresh {
+            asset_registry,
+            import_service,
+            resolved_component_manifest,
+        })
+    }
+
+    pub(crate) fn reload_package_refresh_state(&mut self) -> Result<(), String> {
+        let project_path = PathBuf::from(self.project_path());
+        if project_path.as_os_str().is_empty() {
+            return Err(EditorProjectError::NoOpenProject.to_string());
+        }
+        let import_write = acacia_asset::ProjectImportStore::begin_write(&project_path)
+            .map_err(|error| error.to_string())?;
+        let PreparedPackageRefresh {
+            asset_registry,
+            import_service,
+            resolved_component_manifest,
+        } = self.prepare_package_refresh_with_write(import_write)?;
+        let assets = asset_registry
+            .commit(&import_service)
+            .map_err(|error| error.to_string())?;
+        self.workspace.state.set_assets_preserving_history(assets);
+        self.workspace.replace_import_service(import_service);
+        if let Some(manifest) = resolved_component_manifest {
+            self.set_component_manifest(manifest);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn persist_package_refresh(
+        &self,
+        refresh: PreparedPackageRefresh,
+    ) -> Result<CommittedPackageRefresh, project::AssetRegistryRefreshFailure> {
+        let (assets, generation_sha256, import_lease) = refresh
+            .asset_registry
+            .commit_retaining_lease(&refresh.import_service)?;
+        Ok(CommittedPackageRefresh {
+            assets,
+            import_service: refresh.import_service,
+            resolved_component_manifest: refresh.resolved_component_manifest,
+            generation_sha256,
+            import_lease: Some(import_lease),
+        })
+    }
+
+    pub(crate) fn install_package_refresh(&mut self, refresh: CommittedPackageRefresh) {
+        let CommittedPackageRefresh {
+            assets,
+            import_service,
+            resolved_component_manifest,
+            generation_sha256: _,
+            import_lease,
+        } = refresh;
+        self.workspace.state.set_assets_preserving_history(assets);
+        self.workspace.replace_import_service(import_service);
+        if let Some(manifest) = resolved_component_manifest {
+            self.set_component_manifest(manifest);
+        }
+        drop(import_lease);
     }
 
     pub fn snapshot(&self) -> EditorPanelSnapshot {

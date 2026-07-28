@@ -167,6 +167,10 @@ impl WorkspaceDomain {
         self.import_service.clone()
     }
 
+    pub(super) fn replace_import_service(&mut self, import_service: ProjectImportService) {
+        self.import_service = Some(import_service);
+    }
+
     pub(super) fn record_asset_operation(&mut self, operation: project::AssetFilesystemOperation) {
         self.history.record_asset(operation);
     }

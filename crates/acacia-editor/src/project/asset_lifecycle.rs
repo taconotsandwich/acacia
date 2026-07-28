@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
-    ImportManifest, ImporterCatalog, ProjectImportStore,
+    ImportManifest, ImporterCatalog, ProjectImportStore, ProjectImportWrite,
 };
 use acacia_import::{
     ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction,
@@ -42,19 +42,159 @@ pub(crate) fn load_asset_registry(
     load_asset_registry_with_scan(service, project_dir, AssetLifecycleScan::Fast)
 }
 
+pub(crate) struct PreparedAssetRegistryRefresh {
+    assets: Vec<AssetEntry>,
+    write: ProjectImportWrite,
+    changed: bool,
+}
+
+pub(crate) struct AssetRegistryRefreshFailure {
+    message: String,
+    lease: Box<acacia_asset::ProjectImportCommitLease>,
+}
+
+impl AssetRegistryRefreshFailure {
+    pub(crate) fn into_message_and_lease(self) -> (String, acacia_asset::ProjectImportCommitLease) {
+        (self.message, *self.lease)
+    }
+}
+
+impl PreparedAssetRegistryRefresh {
+    pub(crate) fn base_generation_sha256(&self) -> Option<&acacia_asset::Sha256Digest> {
+        self.write.base_generation_sha256()
+    }
+
+    pub(crate) fn expected_generation_sha256(
+        &self,
+    ) -> Result<Option<acacia_asset::Sha256Digest>, EditorProjectError> {
+        if self.changed {
+            self.write
+                .candidate_generation_sha256()
+                .map(Some)
+                .map_err(EditorProjectError::from)
+        } else {
+            Ok(self.write.base_generation_sha256().cloned())
+        }
+    }
+
+    pub(crate) fn commit(
+        self,
+        service: &ProjectImportService,
+    ) -> Result<Vec<AssetEntry>, EditorProjectError> {
+        let Self {
+            assets,
+            write,
+            changed,
+        } = self;
+        let store = if changed {
+            commit_project_asset_write(service, write)?
+        } else if let Some(base_generation_sha256) = write.base_generation_sha256().cloned() {
+            let store = write.open_generation(&base_generation_sha256)?;
+            drop(write);
+            store
+        } else {
+            write.commit()?
+        };
+        drop(store);
+        Ok(assets)
+    }
+
+    pub(crate) fn commit_retaining_lease(
+        self,
+        service: &ProjectImportService,
+    ) -> Result<
+        (
+            Vec<AssetEntry>,
+            Option<acacia_asset::Sha256Digest>,
+            acacia_asset::ProjectImportCommitLease,
+        ),
+        AssetRegistryRefreshFailure,
+    > {
+        let Self {
+            assets,
+            write,
+            changed,
+        } = self;
+        if changed {
+            if let Err(error) = validate_asset_registry_for_project(service, write.registry()) {
+                return Err(AssetRegistryRefreshFailure {
+                    message: error.to_string(),
+                    lease: Box::new(write.into_commit_lease()),
+                });
+            }
+        }
+        let (store, lease) = if changed || write.base_generation_sha256().is_none() {
+            match write.commit_retaining_lease() {
+                Ok(committed) => committed,
+                Err(failure) => {
+                    let (error, lease) = failure.into_error_and_lease();
+                    return Err(AssetRegistryRefreshFailure {
+                        message: error.to_string(),
+                        lease: Box::new(lease),
+                    });
+                }
+            }
+        } else {
+            let base_generation_sha256 = write
+                .base_generation_sha256()
+                .expect("unchanged prepared refresh has a captured base generation")
+                .clone();
+            let store = match write.open_generation(&base_generation_sha256) {
+                Ok(store) => store,
+                Err(error) => {
+                    return Err(AssetRegistryRefreshFailure {
+                        message: error.to_string(),
+                        lease: Box::new(write.into_commit_lease()),
+                    })
+                }
+            };
+            (store, write.into_commit_lease())
+        };
+        Ok((assets, store.generation_sha256().cloned(), lease))
+    }
+}
+
+pub(crate) fn prepare_asset_registry_refresh(
+    service: &ProjectImportService,
+    project_dir: &Path,
+) -> Result<PreparedAssetRegistryRefresh, EditorProjectError> {
+    let write = ProjectImportStore::begin_write(project_dir)?;
+    prepare_asset_registry_refresh_with_write(service, project_dir, write)
+}
+
+pub(crate) fn prepare_asset_registry_refresh_with_write(
+    service: &ProjectImportService,
+    project_dir: &Path,
+    mut write: ProjectImportWrite,
+) -> Result<PreparedAssetRegistryRefresh, EditorProjectError> {
+    let changed = reconcile_source_assets(project_dir, write.registry_mut(), service)?;
+    let assets = asset_entries_from_write(service, project_dir, &write)?;
+    Ok(PreparedAssetRegistryRefresh {
+        assets,
+        write,
+        changed,
+    })
+}
+
 pub(crate) fn load_asset_registry_with_scan(
     service: &ProjectImportService,
     project_dir: &Path,
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    if scan == AssetLifecycleScan::Fast {
+        return prepare_asset_registry_refresh(service, project_dir)?.commit(service);
+    }
     let mut write = ProjectImportStore::begin_write(project_dir)?;
     let changed = reconcile_source_assets(project_dir, write.registry_mut(), service)?;
     let store = if changed {
         commit_project_asset_write(service, write)?
-    } else {
-        let store = ProjectImportStore::open(project_dir)?;
+    } else if let Some(base_generation_sha256) = write.base_generation_sha256().cloned() {
+        let store = write.open_generation(&base_generation_sha256)?;
         drop(write);
         store
+    } else {
+        drop(write);
+        ProjectImportStore::open(project_dir)?
     };
     asset_entries_from_store(service, project_dir, &store, scan)
 }
@@ -285,6 +425,24 @@ pub(crate) fn asset_entries_from_store(
             ),
         ),
     }
+}
+
+fn asset_entries_from_write(
+    service: &ProjectImportService,
+    project_dir: &Path,
+    write: &ProjectImportWrite,
+) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    let catalog = service.catalog_snapshot()?;
+    catalog.validate_registry(write.registry())?;
+    let empty_manifest = ImportManifest::new(service.target().clone());
+    let import_manifest = write.manifest(service.target()).unwrap_or(&empty_manifest);
+    asset_entries_from_registry_with_context(
+        project_dir,
+        write.registry(),
+        import_manifest,
+        &catalog,
+        AssetLifecycleScanContext::Fast,
+    )
 }
 
 pub(crate) fn asset_entries_from_import_transaction(
