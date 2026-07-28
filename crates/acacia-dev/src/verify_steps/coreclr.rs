@@ -31,10 +31,19 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
                 "--",
                 "--exact",
             ],
-            Some("built_editor_engine_reports_managed_abi_v1"),
-            vec!["built_editor_engine_reports_managed_abi_v1"],
-            1,
+            LibtestSelection::new(
+                Some("built_editor_engine_reports_managed_abi_v1"),
+                true,
+                false,
+            ),
+            vec![LibtestSuite::new(
+                "acacia-script-cs",
+                CargoTestTarget::IntegrationTest("script_lifecycle"),
+                vec!["built_editor_engine_reports_managed_abi_v1"],
+                1,
+            )],
         )
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(600)),
     ]);
     steps
@@ -74,6 +83,7 @@ pub(crate) fn coreclr_no_run_step(
         ],
     )
     .with_evidence(EvidencePolicy::CompileOnly)
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(180))
 }
 
@@ -98,10 +108,15 @@ pub(crate) fn isolated_coreclr_step(
             "--exact",
             "--test-threads=1",
         ],
-        Some(test_name),
-        vec![test_name],
-        1,
+        LibtestSelection::new(Some(test_name), true, true),
+        vec![LibtestSuite::new(
+            "acacia-editor-runtime",
+            CargoTestTarget::IntegrationTest(test_file),
+            vec![test_name],
+            1,
+        )],
     )
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_env("RUST_TEST_THREADS", "1")
     .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")
     .with_timeout(Duration::from_secs(300))

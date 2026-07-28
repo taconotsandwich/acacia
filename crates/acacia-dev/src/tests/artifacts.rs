@@ -62,8 +62,8 @@ fn workspace_environment_paths_are_resolved_absolutely() {
 #[test]
 fn successful_process_without_declared_artifact_fails() {
     let temp = tempfile::tempdir().unwrap();
-    let step =
-        test_step("missing artifact", "true", vec![]).producing_workspace_artifact("target/missing");
+    let step = test_step("missing artifact", "true", vec![])
+        .producing_workspace_artifact("target/missing");
 
     let report = step
         .run(
@@ -105,6 +105,72 @@ fn stale_preexisting_artifact_does_not_satisfy_a_noop_producer() {
 
     assert!(matches!(report.outcome, StepOutcome::Failed(_)));
     assert!(!artifact.exists(), "the stale artifact must be removed");
+}
+
+#[cfg(unix)]
+#[test]
+fn stale_trx_evidence_does_not_satisfy_a_successful_dotnet_process() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let bin = temp.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake_dotnet = bin.join("dotnet");
+    std::fs::write(&fake_dotnet, b"#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&fake_dotnet, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path: &'static str = Box::leak(bin.to_str().unwrap().to_owned().into_boxed_str());
+
+    const TRX_DIRECTORY: &str = "target/acacia-dev/dotnet-test-results/stale-evidence";
+    const TRX_PATH: &str = "target/acacia-dev/dotnet-test-results/stale-evidence/results.trx";
+    let stale = temp.path().join(TRX_PATH);
+    std::fs::create_dir_all(stale.parent().unwrap()).unwrap();
+    std::fs::write(&stale, b"<TestRun />").unwrap();
+    let command = DotnetTestCommand::new(
+        "Tests.csproj",
+        None,
+        None,
+        Vec::new(),
+        DotnetTrxArtifact::new(TRX_DIRECTORY, TRX_PATH),
+    );
+    let args = command.args();
+    let step = Step::command(
+        "test.stale-trx-evidence",
+        "stale TRX evidence",
+        "dotnet",
+        args,
+    )
+    .with_evidence(EvidencePolicy::dotnet_test(
+        command,
+        vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
+        1,
+        None,
+    ))
+    .producing_workspace_evidence(TRX_PATH)
+    .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
+    .with_env("PATH", path);
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    let StepOutcome::Failed(message) = report.outcome else {
+        panic!("a stale TRX artifact must not qualify a successful process");
+    };
+    assert!(
+        message.contains("declared artifact was not produced"),
+        "{message}"
+    );
+    assert!(
+        !stale.exists(),
+        "the stale TRX must be removed before execution"
+    );
 }
 
 #[cfg(unix)]
@@ -164,8 +230,8 @@ fn executable_requirement_accepts_only_a_valid_worker() {
     std::fs::create_dir_all(artifact.parent().unwrap()).unwrap();
     std::fs::write(&artifact, b"worker").unwrap();
     std::fs::set_permissions(&artifact, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let step =
-        test_step("valid executable", "true", vec![]).requiring_workspace_executable("target/worker");
+    let step = test_step("valid executable", "true", vec![])
+        .requiring_workspace_executable("target/worker");
 
     let report = step
         .run(
@@ -184,8 +250,8 @@ fn executable_requirement_accepts_only_a_valid_worker() {
 #[test]
 fn missing_required_artifact_fails_before_starting_the_process() {
     let temp = tempfile::tempdir().unwrap();
-    let step =
-        test_step("requires worker", "false", vec![]).requiring_workspace_artifact("target/missing");
+    let step = test_step("requires worker", "false", vec![])
+        .requiring_workspace_artifact("target/missing");
 
     let report = step
         .run(
@@ -241,12 +307,8 @@ fn required_artifact_deletion_invalidates_a_successful_process() {
     let artifact = temp.path().join("target/input");
     std::fs::create_dir_all(artifact.parent().unwrap()).unwrap();
     std::fs::write(&artifact, b"before").unwrap();
-    let step = test_step(
-        "deleting consumer",
-        "sh",
-        vec!["-c", "rm target/input"],
-    )
-    .requiring_workspace_artifact("target/input");
+    let step = test_step("deleting consumer", "sh", vec!["-c", "rm target/input"])
+        .requiring_workspace_artifact("target/input");
 
     let report = step
         .run(
@@ -350,8 +412,8 @@ fn workspace_artifact_paths_reject_symlinks_that_stay_inside_the_workspace() {
     std::fs::create_dir_all(artifact.parent().unwrap()).unwrap();
     std::fs::write(&artifact, b"worker").unwrap();
     symlink(&artifact, temp.path().join("linked-worker")).unwrap();
-    let step = test_step("in-tree symlink", "true", vec![])
-        .requiring_workspace_artifact("linked-worker");
+    let step =
+        test_step("in-tree symlink", "true", vec![]).requiring_workspace_artifact("linked-worker");
 
     let report = step
         .run(

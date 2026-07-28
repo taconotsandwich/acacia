@@ -53,10 +53,11 @@ fn verify_options_reject_multiple_tiers() {
 fn compact_tier_catalog_lists_metadata_without_expanding_steps() {
     let catalog = format_tier_catalog();
 
-    assert_eq!(catalog.lines().count(), 27);
+    assert_eq!(catalog.lines().count(), 25);
     assert!(catalog.contains("fast"));
     assert!(catalog.contains("Baseline formatting, lint, unit, and binding checks"));
-    assert!(catalog.contains("all-strict"));
+    assert!(!catalog.contains("all-strict"));
+    assert!(!catalog.contains("android"));
     assert!(!catalog.contains("build-matrix"));
     assert!(!catalog.contains("device-smoke"));
     assert!(!catalog.contains("verify-"));
@@ -174,6 +175,7 @@ fn compact_failed_step_status_includes_its_log_paths() {
 fn compact_successful_summary_prints_only_the_final_log_directory() {
     let summary = VerifySummary {
         tier: VerifyTier::Fast,
+        mode: VerifyMode::Check,
         duration: Duration::from_secs(2),
         log_dir: PathBuf::from("target/logs"),
         reports: vec![StepReport {
@@ -225,6 +227,7 @@ fn summary_states_the_cached_count_only_when_steps_were_reused() {
     };
     let summarize = |reports: Vec<StepReport>| VerifySummary {
         tier: VerifyTier::Fast,
+        mode: VerifyMode::Check,
         duration: Duration::from_secs(2),
         log_dir: PathBuf::from("target/logs"),
         reports,
@@ -252,22 +255,46 @@ fn summary_states_the_cached_count_only_when_steps_were_reused() {
 }
 
 #[test]
-fn filters_verify_steps_by_name_command_and_args() {
+fn filters_verify_steps_only_by_stable_id() {
     let steps = vec![
-        test_step("alpha unit", "cargo", vec!["test", "alpha"]),
-        test_step("beta render", "cargo", vec!["test", "viewport_render"]),
-        test_step("gamma shell", "sh", vec!["-c", "true"]),
+        Step::command(
+            "filter.alpha",
+            "display-only-selector",
+            "program-only-selector",
+            vec!["argument-only-selector"],
+        ),
+        Step::command(
+            "filter.beta",
+            "unrelated display",
+            "unrelated-program",
+            vec!["unrelated-argument"],
+        ),
     ];
 
-    let only = filter_steps(steps.clone(), &["viewport".into()], &[]).unwrap();
+    let only = filter_steps(steps.clone(), &["FILTER.ALPHA".into()], &[]).unwrap();
     assert_eq!(only.len(), 1);
-    assert_eq!(only[0].name, "beta render");
+    assert_eq!(only[0].id.as_str(), "filter.alpha");
 
-    let skipped = filter_steps(steps.clone(), &[], &["cargo".into()]).unwrap();
+    let skipped = filter_steps(steps.clone(), &[], &["filter.alpha".into()]).unwrap();
     assert_eq!(skipped.len(), 1);
-    assert_eq!(skipped[0].name, "gamma shell");
+    assert_eq!(skipped[0].id.as_str(), "filter.beta");
 
-    assert!(filter_steps(steps, &["missing".into()], &[]).is_err());
+    for unstable_text in [
+        "display-only-selector",
+        "program-only-selector",
+        "argument-only-selector",
+    ] {
+        assert!(
+            filter_steps(steps.clone(), &[unstable_text.into()], &[]).is_err(),
+            "unstable step text `{unstable_text}` selected a step"
+        );
+        let unchanged = filter_steps(steps.clone(), &[], &[unstable_text.into()]).unwrap();
+        assert_eq!(
+            unchanged.len(),
+            steps.len(),
+            "unstable step text `{unstable_text}` skipped a step"
+        );
+    }
 }
 
 #[test]
@@ -280,6 +307,12 @@ fn verify_plan_json_describes_selected_steps() {
 
     assert_eq!(plan["tier"], "gpu");
     assert_eq!(plan["mode"], "plan");
+    assert_eq!(
+        plan["host"],
+        current_host_triple()
+            .map(serde_json::Value::from)
+            .unwrap_or_default()
+    );
     assert_eq!(plan["steps"].as_array().unwrap().len(), 1);
     assert_eq!(plan["steps"][0]["timeoutSeconds"], 12);
     assert_eq!(plan["steps"][0]["requires"], "headless");
@@ -324,13 +357,17 @@ fn linux_x86_64_host_requirement_reports_unavailable_elsewhere() {
         )
         .unwrap();
 
-    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+    if cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    )) {
         assert_eq!(report.outcome, StepOutcome::Passed);
     } else {
         assert_eq!(
             report.outcome,
             StepOutcome::Unavailable(format!(
-                "requires an x86_64 Linux host; current host is {} {}",
+                "requires an x86_64 GNU/Linux host; current host is {} {}",
                 std::env::consts::OS,
                 std::env::consts::ARCH
             ))

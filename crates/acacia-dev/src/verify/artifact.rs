@@ -17,7 +17,50 @@ pub(crate) struct WorkspaceArtifact {
     pub(crate) kind: ArtifactKind,
 }
 
+pub(crate) fn validate_artifact_declarations(
+    produced: &[WorkspaceArtifact],
+    evidence: &[WorkspaceArtifact],
+    required: &[WorkspaceArtifact],
+) -> Result<(), String> {
+    let mut roles_by_path = BTreeMap::new();
+    for (role, artifacts) in [
+        ("produced", produced),
+        ("evidence", evidence),
+        ("required", required),
+    ] {
+        for artifact in artifacts {
+            validate_workspace_relative_path(artifact.path)
+                .map_err(|reason| format!("{role} artifact `{}`: {reason}", artifact.path))?;
+            let portable_key = artifact.path.to_ascii_lowercase();
+            if let Some((previous_role, previous_path)) =
+                roles_by_path.insert(portable_key, (role, artifact.path))
+            {
+                if previous_role == role {
+                    return Err(format!(
+                        "duplicate {role} artifact paths `{previous_path}` and `{}`",
+                        artifact.path,
+                    ));
+                }
+                return Err(format!(
+                    "artifact paths `{previous_path}` and `{}` identify the same portable workspace path and are declared as both {previous_role} and {role}",
+                    artifact.path,
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
+    validate_workspace_relative_path(relative_path)?;
+    let relative = Path::new(relative_path);
+    let resolved = root.join(relative);
+    ensure_existing_ancestor_within_root(root, &resolved)?;
+    ensure_no_symlink_components(root, relative)?;
+    Ok(resolved)
+}
+
+fn validate_workspace_relative_path(relative_path: &str) -> Result<(), String> {
     let relative = Path::new(relative_path);
     if relative.is_absolute()
         || relative.components().any(|component| {
@@ -31,10 +74,27 @@ pub(crate) fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result
             "workspace artifact path must stay beneath the workspace: {relative_path}"
         ));
     }
-    let resolved = root.join(relative);
-    ensure_existing_ancestor_within_root(root, &resolved)?;
-    ensure_no_symlink_components(root, relative)?;
-    Ok(resolved)
+    let normalized = relative
+        .components()
+        .fold(PathBuf::new(), |mut path, component| {
+            if let Component::Normal(name) = component {
+                path.push(name);
+            }
+            path
+        });
+    if relative_path.is_empty()
+        || relative_path.contains('\\')
+        || relative_path.as_bytes().contains(&0)
+        || relative
+            .components()
+            .any(|component| !matches!(component, Component::Normal(_)))
+        || normalized.to_str() != Some(relative_path)
+    {
+        return Err(format!(
+            "workspace artifact path must be nonempty, canonical, and workspace-relative: {relative_path:?}"
+        ));
+    }
+    Ok(())
 }
 
 fn ensure_no_symlink_components(root: &Path, relative: &Path) -> Result<(), String> {
@@ -100,6 +160,21 @@ pub(crate) fn validate_artifact(
     root: &Path,
     artifact: &WorkspaceArtifact,
 ) -> Result<PathBuf, String> {
+    validate_artifact_content(root, artifact, false)
+}
+
+pub(crate) fn validate_output_artifact(
+    root: &Path,
+    artifact: &WorkspaceArtifact,
+) -> Result<PathBuf, String> {
+    validate_artifact_content(root, artifact, true)
+}
+
+pub(crate) fn validate_artifact_content(
+    root: &Path,
+    artifact: &WorkspaceArtifact,
+    output: bool,
+) -> Result<PathBuf, String> {
     let path = resolve_workspace_path(root, artifact.path)?;
     let metadata = path
         .metadata()
@@ -107,10 +182,10 @@ pub(crate) fn validate_artifact(
     if !metadata.is_file() {
         return Err(format!("{} is not a file", path.display()));
     }
+    if (output || artifact.kind == ArtifactKind::Executable) && metadata.len() == 0 {
+        return Err(format!("{} is empty", path.display()));
+    }
     if artifact.kind == ArtifactKind::Executable {
-        if metadata.len() == 0 {
-            return Err(format!("{} is empty", path.display()));
-        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

@@ -2,6 +2,124 @@ use std::path::Path;
 
 use crate::{run_status, workspace_root};
 
+/// Packages that can be linted on every supported runtime/game host without
+/// pulling an editor product into their dependency graph.
+pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
+    "acacia",
+    "acacia-animation",
+    "acacia-api-desc",
+    "acacia-api-manifest",
+    "acacia-app",
+    "acacia-aseprite",
+    "acacia-asset",
+    "acacia-audio",
+    "acacia-behavior",
+    "acacia-benchmark-support",
+    "acacia-binary",
+    "acacia-bindgen",
+    "acacia-build",
+    "acacia-cli",
+    "acacia-cloth",
+    "acacia-collections",
+    "acacia-console",
+    "acacia-core",
+    "acacia-derive",
+    "acacia-dev-bundle",
+    "acacia-dylib",
+    "acacia-ecs",
+    "acacia-editor-manifest",
+    "acacia-editor-play",
+    "acacia-editor-protocol",
+    "acacia-editor-test-support",
+    "acacia-engine-packages",
+    "acacia-fbx",
+    "acacia-gizmos",
+    "acacia-gltf",
+    "acacia-gpu",
+    "acacia-gpu-test-support",
+    "acacia-graph",
+    "acacia-graph-view",
+    "acacia-graph-view-build",
+    "acacia-graph-view-ui",
+    "acacia-http",
+    "acacia-image",
+    "acacia-import",
+    "acacia-import-cli",
+    "acacia-import-protocol",
+    "acacia-import-support",
+    "acacia-import-test-support",
+    "acacia-input",
+    "acacia-launcher",
+    "acacia-light",
+    "acacia-light2d",
+    "acacia-line",
+    "acacia-loader",
+    "acacia-material",
+    "acacia-mesh",
+    "acacia-model-import",
+    "acacia-navigation",
+    "acacia-net",
+    "acacia-net-derive",
+    "acacia-node",
+    "acacia-obj",
+    "acacia-paths",
+    "acacia-physics2d",
+    "acacia-physics2d-rapier",
+    "acacia-physics3d",
+    "acacia-physics3d-rapier",
+    "acacia-pkg",
+    "acacia-post",
+    "acacia-profiler",
+    "acacia-project",
+    "acacia-reflect",
+    "acacia-render",
+    "acacia-render2d",
+    "acacia-rhi",
+    "acacia-rhi-metal",
+    "acacia-rhi-wgpu",
+    "acacia-run",
+    "acacia-runtime",
+    "acacia-script-cs",
+    "acacia-script-rs",
+    "acacia-script-rs-derive",
+    "acacia-scripting-build",
+    "acacia-scripting-core",
+    "acacia-scripting-ffi",
+    "acacia-shader",
+    "acacia-shader-aot",
+    "acacia-skybox",
+    "acacia-storage",
+    "acacia-terrain",
+    "acacia-terrain-import",
+    "acacia-tilemap",
+    "acacia-tween",
+    "acacia-ufbx",
+    "acacia-ui",
+    "acacia-ui-controls",
+    "acacia-ui-core",
+    "acacia-ui-layout",
+    "acacia-ui-paint",
+    "acacia-ui-style",
+    "acacia-ui-text",
+    "acacia-validation",
+    "acacia-vfx",
+    "acacia-video",
+    "acacia-wgsl-minify",
+    "acacia-window",
+    "acacia-winit",
+];
+
+/// Editor products and workspace packages whose all-targets build reaches one.
+pub(crate) const EDITOR_PACKAGES: &[&str] = &[
+    "acacia-acceptance",
+    "acacia-dev",
+    "acacia-editor",
+    "acacia-editor-cli",
+    "acacia-editor-mcp",
+    "acacia-editor-runtime",
+    "acacia-editor-shell",
+];
+
 /// Crates whose warnings are still ratcheting: they carry known,
 /// user-deferred lints under their default (authoring-off) feature set.
 const DIRTY_CRATES: &[&str] = &["acacia-render", "acacia-vfx"];
@@ -18,99 +136,216 @@ pub(crate) fn warnings(args: Vec<String>) -> Result<(), String> {
     let root = workspace_root()?;
 
     println!();
-    println!("==> Run A: clippy --workspace, denying every warning outside the ratchet");
+    println!("==> Run A: clippy on clean runtime/game packages");
     run_clippy(
         &root,
-        "run A (clean-crate workspace)",
-        &clean_workspace_args(),
+        "run A (clean runtime/game packages)",
+        &runtime_clean_clippy_args(),
     )?;
 
     println!();
-    println!("==> Run B: clippy on the ratchet crates with authoring features on");
+    println!("==> Run B: clippy on runtime/game ratchet packages with authoring enabled");
     run_clippy(
         &root,
-        "run B (ratchet crates, authoring on)",
-        &dirty_crate_args(),
+        "run B (runtime/game ratchet packages, authoring on)",
+        &runtime_dirty_clippy_args(),
     )?;
 
+    if cfg!(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_env = "gnu"
+        )
+    )) {
+        println!();
+        println!("==> Run C: clippy on editor products and their workspace consumers");
+        run_clippy(&root, "run C (editor packages)", &editor_clippy_args())?;
+    }
+
     println!();
-    println!("clippy warnings ratchet: no warnings across the clean-crate set");
+    println!("workspace warnings ratchet: no warnings in the packages supported by this host");
     Ok(())
 }
 
-/// Run A: deny all warnings across the whole workspace except the crates that
-/// still carry deferred lints. Builds the `--exclude` flags from `DIRTY_CRATES`.
-fn clean_workspace_args() -> Vec<String> {
-    let mut args = vec!["clippy".to_string(), "--workspace".to_string()];
-    for crate_name in DIRTY_CRATES {
-        args.push("--exclude".to_string());
-        args.push((*crate_name).to_string());
-    }
-    args.push("--all-targets".to_string());
-    args.push("--locked".to_string());
-    args.push("--".to_string());
-    args.push("-D".to_string());
-    args.push("warnings".to_string());
-    args
+/// Run A: deny warnings in every runtime/game package except the two packages
+/// with deferred warnings.
+pub(crate) fn runtime_clean_clippy_args() -> Vec<&'static str> {
+    clippy_args(
+        RUNTIME_PACKAGES
+            .iter()
+            .copied()
+            .filter(|package| !DIRTY_CRATES.contains(package)),
+        std::iter::empty(),
+    )
 }
 
 /// Run B: deny all warnings in the ratchet crates with their carve-out features
 /// enabled, so the deferred lints stay quiet while everything else is denied.
-/// Builds the `-p` and `--features` flags from the consts.
-fn dirty_crate_args() -> Vec<String> {
-    let mut args = vec!["clippy".to_string()];
-    for crate_name in DIRTY_CRATES {
-        args.push("-p".to_string());
-        args.push((*crate_name).to_string());
+pub(crate) fn runtime_dirty_clippy_args() -> Vec<&'static str> {
+    clippy_args(
+        DIRTY_CRATES.iter().copied(),
+        DIRTY_CRATE_FEATURES.iter().copied(),
+    )
+}
+
+/// Run C: deny warnings in editor products and workspace packages whose
+/// all-targets build reaches them. The verifier gates this command to Unix.
+pub(crate) fn editor_clippy_args() -> Vec<&'static str> {
+    clippy_args(EDITOR_PACKAGES.iter().copied(), std::iter::empty())
+}
+
+fn clippy_args(
+    packages: impl IntoIterator<Item = &'static str>,
+    features: impl IntoIterator<Item = &'static str>,
+) -> Vec<&'static str> {
+    let mut args = vec!["clippy"];
+    for package in packages {
+        args.extend(["-p", package]);
     }
-    args.push("--all-targets".to_string());
-    args.push("--locked".to_string());
-    for feature in DIRTY_CRATE_FEATURES {
-        args.push("--features".to_string());
-        args.push((*feature).to_string());
+    args.extend(["--all-targets", "--locked"]);
+    for feature in features {
+        args.extend(["--features", feature]);
     }
-    args.push("--".to_string());
-    args.push("-D".to_string());
-    args.push("warnings".to_string());
+    args.extend(["--", "-D", "warnings"]);
     args
 }
 
-fn run_clippy(root: &Path, label: &str, args: &[String]) -> Result<(), String> {
-    run_status(root, "cargo", args).map_err(|err| format!("clippy warnings ratchet {label}: {err}"))
+fn run_clippy(root: &Path, label: &str, args: &[&str]) -> Result<(), String> {
+    let owned_args = args.iter().map(ToString::to_string).collect::<Vec<_>>();
+    run_status(root, "cargo", &owned_args)
+        .map_err(|err| format!("workspace warnings ratchet {label}: {err}"))
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{BTreeSet, HashMap};
+
     use super::*;
 
-    fn contains_pair(args: &[String], first: &str, second: &str) -> bool {
+    fn contains_pair(args: &[&str], first: &str, second: &str) -> bool {
         args.windows(2)
             .any(|pair| pair[0] == first && pair[1] == second)
+    }
+
+    fn selected_packages(args: &[&'static str]) -> BTreeSet<&'static str> {
+        args.windows(2)
+            .filter_map(|pair| (pair[0] == "-p").then_some(pair[1]))
+            .collect()
     }
 
     #[test]
     fn ratchet_consts_are_non_empty() {
         assert!(!DIRTY_CRATES.is_empty());
         assert!(!DIRTY_CRATE_FEATURES.is_empty());
+        assert!(!RUNTIME_PACKAGES.is_empty());
+        assert!(!EDITOR_PACKAGES.is_empty());
+
+        let runtime = RUNTIME_PACKAGES.iter().copied().collect::<BTreeSet<_>>();
+        let editor = EDITOR_PACKAGES.iter().copied().collect::<BTreeSet<_>>();
+        assert!(
+            runtime.is_disjoint(&editor),
+            "runtime and editor warning inventories must not overlap"
+        );
+        for package in DIRTY_CRATES {
+            assert!(
+                runtime.contains(package),
+                "ratchet package {package} must be in the runtime inventory"
+            );
+        }
+
+        let root = workspace_root().expect("workspace root should resolve");
+        let metadata = cargo_metadata::MetadataCommand::new()
+            .current_dir(root)
+            .exec()
+            .expect("cargo metadata should describe warning inventory");
+        let workspace = metadata
+            .packages
+            .iter()
+            .filter(|package| metadata.workspace_members.contains(&package.id))
+            .map(|package| package.name.as_ref())
+            .collect::<BTreeSet<_>>();
+        let inventory = runtime.union(&editor).copied().collect::<BTreeSet<_>>();
+        assert_eq!(
+            inventory, workspace,
+            "warning inventories must classify every workspace package exactly once"
+        );
+
+        let names = metadata
+            .packages
+            .iter()
+            .map(|package| (package.id.clone(), package.name.as_ref()))
+            .collect::<HashMap<_, _>>();
+        let nodes = metadata
+            .resolve
+            .as_ref()
+            .expect("cargo metadata should include a resolved graph")
+            .nodes
+            .iter()
+            .map(|node| (node.id.clone(), node))
+            .collect::<HashMap<_, _>>();
+        for package in metadata
+            .packages
+            .iter()
+            .filter(|package| runtime.contains(package.name.as_ref()))
+        {
+            let node = nodes
+                .get(&package.id)
+                .expect("workspace package should appear in the resolved graph");
+            let editor_dependencies = node
+                .deps
+                .iter()
+                .filter_map(|dependency| names.get(&dependency.pkg).copied())
+                .filter(|dependency| editor.contains(dependency))
+                .collect::<Vec<_>>();
+            assert!(
+                editor_dependencies.is_empty(),
+                "runtime warning package {} reaches editor packages directly: {editor_dependencies:?}",
+                package.name
+            );
+        }
     }
 
     #[test]
     fn clean_workspace_run_excludes_every_ratchet_crate() {
-        let args = clean_workspace_args();
-        assert!(args.contains(&"--workspace".to_string()));
-        for crate_name in DIRTY_CRATES {
+        let args = runtime_clean_clippy_args();
+        let selected = selected_packages(&args);
+        assert!(!args.contains(&"--workspace"));
+        assert!(!args.contains(&"--exclude"));
+        for package in RUNTIME_PACKAGES {
+            if DIRTY_CRATES.contains(package) {
+                assert!(
+                    !selected.contains(package),
+                    "run A must leave ratchet package {package} to run B"
+                );
+            } else {
+                assert!(
+                    selected.contains(package),
+                    "run A is missing runtime package {package}"
+                );
+            }
+        }
+        for package in EDITOR_PACKAGES {
             assert!(
-                contains_pair(&args, "--exclude", crate_name),
-                "run A is missing --exclude {crate_name}"
+                !selected.contains(package),
+                "run A must not compile editor package {package}"
             );
         }
-        assert!(!args.contains(&"--features".to_string()));
+        assert!(!args.contains(&"--features"));
+        assert!(args.contains(&"--all-targets"));
+        assert!(args.contains(&"--locked"));
         assert!(contains_pair(&args, "-D", "warnings"));
     }
 
     #[test]
     fn dirty_run_targets_ratchet_crates_with_their_features() {
-        let args = dirty_crate_args();
+        let args = runtime_dirty_clippy_args();
+        let selected = selected_packages(&args);
+        assert_eq!(
+            selected,
+            DIRTY_CRATES.iter().copied().collect::<BTreeSet<_>>()
+        );
         for crate_name in DIRTY_CRATES {
             assert!(
                 contains_pair(&args, "-p", crate_name),
@@ -123,7 +358,18 @@ mod tests {
                 "run B is missing --features {feature}"
             );
         }
-        assert!(!args.contains(&"--exclude".to_string()));
+        assert!(!args.contains(&"--workspace"));
+        assert!(!args.contains(&"--exclude"));
         assert!(contains_pair(&args, "-D", "warnings"));
+
+        let editor_args = editor_clippy_args();
+        assert_eq!(
+            selected_packages(&editor_args),
+            EDITOR_PACKAGES.iter().copied().collect::<BTreeSet<_>>()
+        );
+        assert!(!editor_args.contains(&"--workspace"));
+        assert!(!editor_args.contains(&"--exclude"));
+        assert!(!editor_args.contains(&"--features"));
+        assert!(contains_pair(&editor_args, "-D", "warnings"));
     }
 }

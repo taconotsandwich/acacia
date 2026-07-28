@@ -15,13 +15,20 @@ use crate::{
 use super::{
     artifact::{
         clear_produced_artifacts, required_artifacts_unchanged, resolve_workspace_path,
-        snapshot_artifact_digests, validate_artifact, ArtifactKind, WorkspaceArtifact,
+        snapshot_artifact_digests, validate_artifact_content, validate_artifact_declarations,
+        validate_output_artifact, ArtifactKind, WorkspaceArtifact,
     },
     cache::file_digest,
-    evidence::{EvidencePolicy, StepId},
+    evidence::{
+        current_host_triple, is_test_command, EvidenceArtifact, EvidencePolicy, ModeledHostScope,
+        StepId,
+    },
     process::spawn_isolated_process,
     report::{StepOutcome, StepReport},
+    step_support::{host_unavailable, read_evidence_artifacts, read_log},
 };
+
+mod review;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum StepKind {
@@ -33,6 +40,7 @@ pub(crate) enum StepKind {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HostPlatform {
     LinuxX86_64,
+    UnixDesktop,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -50,12 +58,12 @@ pub(crate) struct Step {
     pub(crate) env: Vec<(&'static str, &'static str)>,
     pub(crate) workspace_env: Vec<(&'static str, &'static str)>,
     pub(crate) produced_artifacts: Vec<WorkspaceArtifact>,
+    pub(crate) evidence_artifacts: Vec<WorkspaceArtifact>,
     pub(crate) required_artifacts: Vec<WorkspaceArtifact>,
     pub(crate) kind: StepKind,
     pub(crate) evidence_policy: EvidencePolicy,
     pub(crate) timeout: Duration,
-    // Steps that depend on a GPU adapter or a live window must re-run every time;
-    // same-tree caching would wrongly skip them.
+    // GPU or live-window steps must re-run because same-tree caching would skip them.
     pub(crate) no_cache: bool,
 }
 
@@ -74,6 +82,7 @@ impl Step {
             env: Vec::new(),
             workspace_env: Vec::new(),
             produced_artifacts: Vec::new(),
+            evidence_artifacts: Vec::new(),
             required_artifacts: Vec::new(),
             kind: StepKind::Command,
             evidence_policy: EvidencePolicy::MaintenanceCommand,
@@ -97,6 +106,7 @@ impl Step {
             env: Vec::new(),
             workspace_env: Vec::new(),
             produced_artifacts: Vec::new(),
+            evidence_artifacts: Vec::new(),
             required_artifacts: Vec::new(),
             kind: StepKind::UiSessionRequired(platform),
             evidence_policy: EvidencePolicy::MaintenanceCommand,
@@ -107,6 +117,7 @@ impl Step {
 
     pub(crate) fn requiring_host(mut self, platform: HostPlatform) -> Self {
         self.kind = StepKind::HostRequired(platform);
+        self.retain_evidence_for_kind();
         self
     }
 
@@ -116,11 +127,34 @@ impl Step {
     }
 
     pub(crate) fn with_evidence(mut self, evidence_policy: EvidencePolicy) -> Self {
+        if self.program == "cargo" && evidence_policy.is_libtest() {
+            self.env.retain(|(key, _)| *key != "CARGO_BUILD_TARGET");
+            if let Some(target) = current_host_triple() {
+                self.env.push(("CARGO_BUILD_TARGET", target));
+            }
+        }
         self.evidence_policy = evidence_policy;
+        self.retain_evidence_for_kind();
         self
     }
 
-    pub(super) fn with_env(mut self, key: &'static str, value: &'static str) -> Self {
+    pub(crate) fn with_artifact_evidence(self) -> Self {
+        let evidence = EvidencePolicy::artifact_inspection(self.program, self.args.clone());
+        self.with_evidence(evidence)
+    }
+
+    fn retain_evidence_for_kind(&mut self) {
+        let scope = match self.kind {
+            StepKind::Command => return,
+            StepKind::HostRequired(HostPlatform::LinuxX86_64)
+            | StepKind::UiSessionRequired(UiPlatform::LinuxKde) => ModeledHostScope::LinuxX86_64,
+            StepKind::HostRequired(HostPlatform::UnixDesktop) => ModeledHostScope::UnixDesktop,
+            StepKind::UiSessionRequired(UiPlatform::MacOs) => ModeledHostScope::MacosAarch64,
+        };
+        self.evidence_policy.retain_libtest_hosts(scope);
+    }
+
+    pub(crate) fn with_env(mut self, key: &'static str, value: &'static str) -> Self {
         self.env.push((key, value));
         self
     }
@@ -150,6 +184,14 @@ impl Step {
         self
     }
 
+    pub(crate) fn producing_workspace_evidence(mut self, relative_path: &'static str) -> Self {
+        self.evidence_artifacts.push(WorkspaceArtifact {
+            path: relative_path,
+            kind: ArtifactKind::File,
+        });
+        self
+    }
+
     pub(crate) fn requiring_workspace_artifact(mut self, relative_path: &'static str) -> Self {
         self.required_artifacts.push(WorkspaceArtifact {
             path: relative_path,
@@ -175,6 +217,7 @@ impl Step {
         let marker = match self.kind {
             StepKind::Command => "",
             StepKind::HostRequired(HostPlatform::LinuxX86_64) => "[requires-linux-x86_64] ",
+            StepKind::HostRequired(HostPlatform::UnixDesktop) => "[requires-unix-desktop] ",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "[requires-linux-kde-gui] ",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "[requires-macos-gui] ",
         };
@@ -194,13 +237,22 @@ impl Step {
         words
     }
 
-    pub(crate) fn fingerprint_salt(&self) -> String {
+    pub(crate) fn fingerprint_salt(&self, effective_timeout: Duration) -> String {
         let mut fields = self.command_words();
         fields.push(format!("step_id={}", self.id.as_str()));
         fields.push(format!("evidence={}", self.evidence_policy.descriptor()));
+        fields.push(format!(
+            "effective_timeout_nanos={}",
+            effective_timeout.as_nanos()
+        ));
         fields.extend(
             self.produced_artifacts.iter().map(|artifact| {
                 format!("produces:{:?}=<workspace>/{}", artifact.kind, artifact.path)
+            }),
+        );
+        fields.extend(
+            self.evidence_artifacts.iter().map(|artifact| {
+                format!("evidence:{:?}=<workspace>/{}", artifact.kind, artifact.path)
             }),
         );
         fields.extend(
@@ -217,10 +269,11 @@ impl Step {
         let mut digests = BTreeMap::new();
         for (role, artifacts) in [
             ("produced", self.produced_artifacts.as_slice()),
+            ("evidence", self.evidence_artifacts.as_slice()),
             ("required", self.required_artifacts.as_slice()),
         ] {
             for artifact in artifacts {
-                let path = validate_artifact(root, artifact).ok()?;
+                let path = validate_artifact_content(root, artifact, role != "required").ok()?;
                 let digest = file_digest(root, &path)?;
                 digests.insert(
                     format!("{role}:{:?}:{}", artifact.kind, artifact.path),
@@ -231,13 +284,16 @@ impl Step {
         Some(digests)
     }
 
-    pub(super) fn cache_eligible(&self) -> bool {
+    pub(crate) fn cache_eligible(&self) -> bool {
         !self.no_cache
+            && !is_test_command(self.program, &self.args)
+            && !self.evidence_policy.requires_fresh_execution()
     }
 
     pub(super) fn produced_artifact_words(&self) -> Vec<String> {
         self.produced_artifacts
             .iter()
+            .chain(&self.evidence_artifacts)
             .map(|artifact| format!("<workspace>/{}", artifact.path))
             .collect()
     }
@@ -253,6 +309,7 @@ impl Step {
         match self.kind {
             StepKind::Command => "headless",
             StepKind::HostRequired(HostPlatform::LinuxX86_64) => "linux-x86_64",
+            StepKind::HostRequired(HostPlatform::UnixDesktop) => "unix-desktop",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "linux-kde-gui",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "macos-gui",
         }
@@ -273,6 +330,13 @@ impl Step {
                 self.id.as_str()
             ));
         }
+        if let Err(reason) = validate_artifact_declarations(
+            &self.produced_artifacts,
+            &self.evidence_artifacts,
+            &self.required_artifacts,
+        ) {
+            return Some(format!("invalid workspace artifact declarations: {reason}"));
+        }
         if self.evidence_policy.required_capability() == Some("gpu-adapter")
             && !self.env.contains(&("ACACIA_REQUIRE_GPU", "1"))
         {
@@ -280,6 +344,70 @@ impl Step {
                 "gpu-adapter evidence requires ACACIA_REQUIRE_GPU=1 so unavailability fails"
                     .to_string(),
             );
+        }
+        if self.evidence_policy.is_libtest() {
+            let Some(expected_target) = current_host_triple() else {
+                return Some(
+                    "exact libtest evidence is unsupported on this unmodeled build host"
+                        .to_string(),
+                );
+            };
+            let declared = self
+                .env
+                .iter()
+                .filter(|(key, _)| key.eq_ignore_ascii_case("CARGO_BUILD_TARGET"))
+                .map(|(_, value)| *value)
+                .collect::<Vec<_>>();
+            let workspace_declarations = self
+                .workspace_env
+                .iter()
+                .filter(|(key, _)| key.eq_ignore_ascii_case("CARGO_BUILD_TARGET"))
+                .count();
+            if declared.as_slice() != [expected_target] || workspace_declarations != 0 {
+                return Some(format!(
+                    "exact libtest evidence requires one CARGO_BUILD_TARGET={expected_target}; found env {declared:?} and {workspace_declarations} workspace declarations"
+                ));
+            }
+        }
+        if self.evidence_policy.is_dotnet_test() {
+            let declared = self
+                .env
+                .iter()
+                .filter(|(key, _)| key.eq_ignore_ascii_case("DOTNET_CLI_UI_LANGUAGE"))
+                .map(|(_, value)| *value)
+                .collect::<Vec<_>>();
+            let workspace_declarations = self
+                .workspace_env
+                .iter()
+                .filter(|(key, _)| key.eq_ignore_ascii_case("DOTNET_CLI_UI_LANGUAGE"))
+                .count();
+            if declared.as_slice() != ["en-US"] || workspace_declarations != 0 {
+                return Some(format!(
+                    "dotnet test evidence requires one DOTNET_CLI_UI_LANGUAGE=en-US; found env {declared:?} and {workspace_declarations} workspace declarations"
+                ));
+            }
+        }
+        let required_artifacts = self
+            .required_artifacts
+            .iter()
+            .map(|artifact| artifact.path)
+            .collect::<Vec<_>>();
+        let evidence_artifacts = self
+            .evidence_artifacts
+            .iter()
+            .map(|artifact| artifact.path)
+            .collect::<Vec<_>>();
+        if let Some(reason) = self
+            .evidence_policy
+            .evidence_artifact_path_error(&evidence_artifacts)
+        {
+            return Some(format!("invalid evidence policy: {reason}"));
+        }
+        if let Some(reason) = self
+            .evidence_policy
+            .artifact_required_path_error(&required_artifacts)
+        {
+            return Some(format!("invalid evidence policy: {reason}"));
         }
         self.evidence_policy
             .configuration_error(
@@ -328,9 +456,11 @@ impl Step {
             }
         };
         clear_produced_artifacts(root, &self.produced_artifacts)?;
+        clear_produced_artifacts(root, &self.evidence_artifacts)?;
         let log_paths = config
             .log_dir
             .map(|log_dir| step_log_paths(log_dir, config.index, self.id.as_str()));
+        let review_path = review::prepare(self, config)?;
         let mut command = Command::new(self.program);
         command.current_dir(root);
         command.args(self.args.iter().map(OsStr::new));
@@ -424,7 +554,8 @@ impl Step {
             let invalid = self
                 .produced_artifacts
                 .iter()
-                .find_map(|artifact| validate_artifact(root, artifact).err());
+                .chain(&self.evidence_artifacts)
+                .find_map(|artifact| validate_output_artifact(root, artifact).err());
             if let Some(reason) = invalid {
                 (
                     StepOutcome::Failed(format!("declared artifact was not produced: {reason}")),
@@ -437,28 +568,37 @@ impl Step {
                             .map(|stderr| (stdout, stderr))
                     },
                 );
-                match logs {
+                let inputs = logs.and_then(|(stdout, stderr)| {
+                    read_evidence_artifacts(root, &self.evidence_artifacts)
+                        .map(|artifacts| (stdout, stderr, artifacts))
+                });
+                match inputs {
                     Err(reason) => (
-                        StepOutcome::Failed(format!("evidence logs could not be read: {reason}")),
+                        StepOutcome::Failed(format!("evidence inputs could not be read: {reason}")),
                         None,
                     ),
-                    Ok((stdout, stderr)) => match self.evidence_policy.qualify(
-                        stdout.as_deref(),
-                        stderr.as_deref(),
-                        self.produced_artifacts.len(),
-                        self.required_artifacts.len(),
-                    ) {
-                        Ok(detail) => (StepOutcome::Passed, Some(detail)),
-                        Err(reason) => (
-                            StepOutcome::Failed(format!("evidence did not qualify: {reason}")),
-                            None,
-                        ),
-                    },
+                    Ok((stdout, stderr, artifacts)) => {
+                        let artifacts = artifacts
+                            .iter()
+                            .map(|(path, bytes)| EvidenceArtifact {
+                                path,
+                                bytes: bytes.as_slice(),
+                            })
+                            .collect::<Vec<_>>();
+                        review::qualify(
+                            &self.evidence_policy,
+                            stdout.as_deref(),
+                            stderr.as_deref(),
+                            &artifacts,
+                            self.produced_artifacts.len(),
+                            self.required_artifacts.len(),
+                            review_path.as_deref(),
+                        )
+                    }
                 }
             }
         } else {
             let label = exit_status_label(status);
-            terminate_process_group(&mut child);
             (StepOutcome::Failed(label), None)
         };
         Ok(self.report(
@@ -489,26 +629,6 @@ impl Step {
             stdout_log,
             stderr_log,
         }
-    }
-}
-
-fn read_log(path: Option<&Path>) -> Result<Option<String>, String> {
-    path.map(|path| {
-        std::fs::read(path)
-            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-            .map_err(|error| format!("read verifier log {}: {error}", path.display()))
-    })
-    .transpose()
-}
-
-fn host_unavailable(platform: HostPlatform) -> Option<String> {
-    match platform {
-        HostPlatform::LinuxX86_64 if cfg!(all(target_os = "linux", target_arch = "x86_64")) => None,
-        HostPlatform::LinuxX86_64 => Some(format!(
-            "requires an x86_64 Linux host; current host is {} {}",
-            std::env::consts::OS,
-            std::env::consts::ARCH
-        )),
     }
 }
 

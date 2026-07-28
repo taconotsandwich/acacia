@@ -10,10 +10,15 @@ pub(super) fn ui_session_unavailable(platform: UiPlatform) -> Option<String> {
 }
 
 pub(super) fn linux_kde_session_unavailable() -> Option<String> {
-    if !cfg!(target_os = "linux") {
+    if !cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    )) {
         return Some(format!(
-            "Linux UI validation is not implemented for {}",
-            env::consts::OS
+            "Linux UI validation requires x86_64 GNU/Linux, not {} {}",
+            env::consts::OS,
+            env::consts::ARCH
         ));
     }
 
@@ -62,10 +67,11 @@ pub(super) fn linux_kde_session_unavailable_from(
 }
 
 pub(super) fn macos_gui_session_unavailable() -> Option<String> {
-    if !cfg!(target_os = "macos") {
+    if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         return Some(format!(
-            "macOS UI validation is not implemented for {}",
-            env::consts::OS
+            "macOS UI validation requires Apple Silicon macOS, not {} {}",
+            env::consts::OS,
+            env::consts::ARCH
         ));
     }
 

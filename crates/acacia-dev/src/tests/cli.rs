@@ -23,9 +23,7 @@ fn parses_verify_tiers() {
         ("quality", VerifyTier::Quality),
         ("mac", VerifyTier::Mac),
         ("linux", VerifyTier::Linux),
-        ("android", VerifyTier::Android),
         ("all", VerifyTier::AllAvailable),
-        ("all-strict", VerifyTier::AllStrict),
     ] {
         assert_eq!(VerifyTier::parse(name).unwrap(), expected, "{name}");
     }
@@ -40,6 +38,8 @@ fn parses_verify_tiers() {
         "all-available",
         "build-matrix",
         "device-smoke",
+        "android",
+        "all-strict",
     ] {
         assert!(
             VerifyTier::parse(non_canonical).is_err(),
@@ -270,9 +270,30 @@ fn fast_tier_is_a_baseline_repository_gate() {
         line_cap.args,
         vec!["run", "-p", "acacia-dev", "--", "line-cap"]
     );
+    assert_eq!(
+        line_cap.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
     assert!(steps
         .iter()
         .any(|step| step.name == "editor baseline clippy"));
+    let game_cli_clippy = steps
+        .iter()
+        .find(|step| step.name == "game CLI baseline clippy")
+        .expect("fast verification must lint the cross-platform game CLI");
+    assert_eq!(game_cli_clippy.kind, StepKind::Command);
+    assert!(game_cli_clippy.args.contains(&"acacia-cli"));
+    assert!(!game_cli_clippy.args.contains(&"acacia-dev"));
+    let dev_clippy = steps
+        .iter()
+        .find(|step| step.name == "dev tooling baseline clippy")
+        .expect("fast verification must lint the dev tooling on its supported hosts");
+    assert_eq!(
+        dev_clippy.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
+    assert!(dev_clippy.args.contains(&"acacia-dev"));
+    assert!(!dev_clippy.args.contains(&"acacia-cli"));
     assert!(steps
         .iter()
         .any(|step| step.name == "editor crate unit and integration tests"));
@@ -292,7 +313,7 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .env
         .contains(&("ACACIA_REQUIRE_NATIVE_FFI", "1")));
     assert!(
-        managed_engine.no_cache,
+        !managed_engine.cache_eligible() && !managed_engine.no_cache,
         "native FFI qualification must execute on every green gate run"
     );
     let browser_network = steps
@@ -307,7 +328,19 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert!(steps
         .iter()
         .any(|step| step.name == "C# Engine package surface verification"));
-    assert!(steps.iter().any(|step| step.name == "C# Editor tests"));
+    let managed_editor = steps
+        .iter()
+        .find(|step| step.name == "C# Editor tests")
+        .expect("fast verification must exercise managed editor tests");
+    assert_eq!(
+        managed_editor.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
+    assert!(
+        !managed_editor.cache_eligible() && !managed_editor.no_cache,
+        "the managed editor suite's nested native build must execute on every green gate run"
+    );
+    assert_eq!(managed_editor.timeout, Duration::from_secs(900));
     let tool_restore = steps
         .iter()
         .position(|step| step.name == "pinned dotnet tool restore")
@@ -323,15 +356,20 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .env
         .contains(&("ACACIA_REQUIRE_ILVERIFY", "1")));
     assert!(
-        steps[managed_weaver].no_cache,
+        !steps[managed_weaver].cache_eligible() && !steps[managed_weaver].no_cache,
         "IL verification must execute on every green gate run"
     );
-    assert!(steps
-        .iter()
-        .any(|step| step.name == "generated FFI binding consistency"));
-    assert!(steps
-        .iter()
-        .any(|step| step.name == "engine package catalog consistency"));
+    for name in [
+        "dev runner unit tests",
+        "generated FFI binding consistency",
+        "engine package catalog consistency",
+    ] {
+        let step = steps
+            .iter()
+            .find(|step| step.name == name)
+            .unwrap_or_else(|| panic!("fast verification must contain {name}"));
+        assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
+    }
 }
 
 #[test]

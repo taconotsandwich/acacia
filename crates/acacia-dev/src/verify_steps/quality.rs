@@ -2,7 +2,9 @@ pub(crate) fn quality_steps() -> Vec<Step> {
     vec![
         quality_dependency_contract_step(),
         quality_managed_abi_contract_step(),
-        quality_warnings_step(),
+        quality_runtime_clean_warnings_step(),
+        quality_runtime_ratchet_warnings_step(),
+        quality_editor_warnings_step(),
         quality_machete_step(),
         quality_deny_step(),
     ]
@@ -13,11 +15,19 @@ fn quality_dependency_contract_step() -> Step {
         "quality.dependency-contract",
         "workspace dependency boundary contract",
         vec!["test", "-p", "acacia-dev", "--test", "dependency_contract"],
-        None,
-        vec![],
-        1,
+        LibtestSelection::new(None, false, false),
+        vec![LibtestSuite::new(
+            "acacia-dev",
+            CargoTestTarget::IntegrationTest("dependency_contract"),
+            vec![
+                "editor_mcp_tests_request_only_the_fixture_editor_feature",
+                "runtime_facing_crates_exclude_the_editor",
+            ],
+            6,
+        )],
     )
-    .with_timeout(Duration::from_secs(120))
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(300))
 }
 
 fn quality_managed_abi_contract_step() -> Step {
@@ -31,23 +41,51 @@ fn quality_managed_abi_contract_step() -> Step {
             "--test",
             "managed_abi_contract",
         ],
-        None,
-        vec![
-            "checked_in_managed_abi_matches_descriptor_manifest",
-            "signature_validator_rejects_same_width_calling_convention_drift",
-        ],
-        2,
+        LibtestSelection::new(None, false, false),
+        vec![LibtestSuite::new(
+            "acacia-bindgen",
+            CargoTestTarget::IntegrationTest("managed_abi_contract"),
+            vec![
+                "checked_in_managed_abi_matches_descriptors_and_retained_exports",
+                "signature_validator_rejects_same_width_calling_convention_drift",
+            ],
+            6,
+        )],
     )
     .with_timeout(Duration::from_secs(300))
 }
 
-fn quality_warnings_step() -> Step {
+fn quality_runtime_clean_warnings_step() -> Step {
     Step::command(
-        "quality.warnings-ratchet",
-        "clippy warnings ratchet",
+        "quality.warnings-runtime-clean",
+        "runtime and game clean-package warnings",
         "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "warnings"],
+        crate::warnings::runtime_clean_clippy_args(),
     )
+    .no_cache()
+    .with_timeout(Duration::from_secs(1_800))
+}
+
+fn quality_runtime_ratchet_warnings_step() -> Step {
+    Step::command(
+        "quality.warnings-runtime-ratchet",
+        "runtime and game deferred-warnings ratchet",
+        "cargo",
+        crate::warnings::runtime_dirty_clippy_args(),
+    )
+    .no_cache()
+    .with_timeout(Duration::from_secs(1_800))
+}
+
+fn quality_editor_warnings_step() -> Step {
+    Step::command(
+        "quality.warnings-editor",
+        "editor warnings",
+        "cargo",
+        crate::warnings::editor_clippy_args(),
+    )
+    .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(1_800))
 }
 
@@ -58,6 +96,8 @@ fn quality_machete_step() -> Step {
         "cargo",
         vec!["run", "-p", "acacia-dev", "--", "machete"],
     )
+    .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(300))
 }
 
@@ -68,5 +108,7 @@ fn quality_deny_step() -> Step {
         "cargo",
         vec!["run", "-p", "acacia-dev", "--", "deny"],
     )
+    .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
 }

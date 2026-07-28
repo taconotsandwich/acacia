@@ -11,6 +11,14 @@ pub(super) fn step_log_paths(log_dir: &Path, index: usize, name: &str) -> (PathB
     )
 }
 
+pub(super) fn step_inventory_path(log_dir: &Path, index: usize, name: &str) -> PathBuf {
+    log_dir.join(format!(
+        "{:02}-{}.passed-inventory.json",
+        index + 1,
+        step_slug(name)
+    ))
+}
+
 pub(super) fn prewarm_log_paths(log_dir: &Path, index: usize, label: &str) -> (PathBuf, PathBuf) {
     let slug = step_slug(label);
     (

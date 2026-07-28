@@ -2,10 +2,14 @@ use std::{fmt::Write, path::PathBuf, time::Duration};
 
 use serde_json::{json, Value};
 
-use super::options::VerifyTier;
+use super::{
+    evidence::current_host_triple,
+    options::{VerifyMode, VerifyTier},
+};
 
 pub(crate) struct VerifySummary {
     pub(crate) tier: VerifyTier,
+    pub(crate) mode: VerifyMode,
     pub(crate) duration: Duration,
     pub(crate) log_dir: PathBuf,
     pub(crate) reports: Vec<StepReport>,
@@ -33,7 +37,8 @@ impl VerifySummary {
             .map(|report| format!("{} {}", report.name, report.outcome.label()))
             .collect::<Vec<_>>();
         format!(
-            "check {} failed after {:.1?}: {}",
+            "{} {} failed after {:.1?}: {}",
+            self.mode.name(),
             self.tier.name(),
             self.duration,
             failures.join(", ")
@@ -43,6 +48,8 @@ impl VerifySummary {
     pub(crate) fn to_json(&self) -> Value {
         json!({
             "tier": self.tier.name(),
+            "mode": self.mode.name(),
+            "host": current_host_triple(),
             "passed": self.passed(),
             "durationMs": self.duration.as_millis(),
             "logDir": self.log_dir.display().to_string(),
@@ -104,16 +111,13 @@ pub(crate) fn format_step_report(report: &StepReport, index: usize, total: usize
     output
 }
 
-pub(super) fn print_step_report(report: &StepReport, index: usize, total: usize) {
-    print!("{}", format_step_report(report, index, total));
-}
-
 pub(crate) fn format_summary(summary: &VerifySummary) -> String {
     let mut output = String::new();
     if summary.passed() {
         let _ = writeln!(
             output,
-            "check {} passed in {:.1?}",
+            "{} {} passed in {:.1?}",
+            summary.mode.name(),
             summary.tier.name(),
             summary.duration
         );
@@ -133,11 +137,6 @@ pub(crate) fn format_summary(summary: &VerifySummary) -> String {
     }
     let _ = writeln!(output, "logs: {}", summary.log_dir.display());
     output
-}
-
-pub(super) fn print_summary(summary: &VerifySummary) {
-    println!();
-    print!("{}", format_summary(summary));
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

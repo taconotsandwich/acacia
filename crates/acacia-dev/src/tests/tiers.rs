@@ -3,12 +3,16 @@ fn shell_viewport_model_link_has_the_editor_shell_timeout() {
     let steps = gpu_shell_steps();
     assert_eq!(steps.len(), 1);
     assert_eq!(steps[0].timeout, Duration::from_secs(600));
+    assert_eq!(
+        steps[0].kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
 }
 
 #[test]
 fn tilemap_tier_covers_viewport_prep_collision_and_shader_contracts() {
     let steps = tilemap_steps();
-    assert_eq!(steps.len(), 6);
+    assert_eq!(steps.len(), 7);
     assert!(steps
         .iter()
         .any(|step| step.args.contains(&"visible_range")));
@@ -17,9 +21,9 @@ fn tilemap_tier_covers_viewport_prep_collision_and_shader_contracts() {
         .args
         .contains(&"isometric_cell_from_local_picks_the_containing_diamond")));
     assert!(steps.iter().any(|step| step.args.contains(&"end_to_end")));
-    assert!(steps
-        .iter()
-        .any(|step| step.args.contains(&"collision_integration")));
+    for target in ["collision_integration", "collision_invalidation"] {
+        assert!(steps.iter().any(|step| step.args.contains(&target)));
+    }
     assert!(steps.iter().any(|step| step.args.contains(&"shader_parse")));
 }
 
@@ -27,23 +31,21 @@ fn tilemap_tier_covers_viewport_prep_collision_and_shader_contracts() {
 fn physics_tier_gates_all_four_backend_crates() {
     let steps = physics_steps();
     assert_eq!(steps.len(), 4);
-    for crate_name in [
-        "acacia-physics3d",
-        "acacia-physics2d",
-        "acacia-physics3d-rapier",
-        "acacia-physics2d-rapier",
+    for expected_args in [
+        vec!["test", "-p", "acacia-physics3d"],
+        vec!["test", "-p", "acacia-physics2d"],
+        vec!["test", "-p", "acacia-physics3d-rapier"],
+        vec!["test", "-p", "acacia-physics2d-rapier"],
     ] {
         assert!(
-            steps
-                .iter()
-                .any(|step| step.args == vec!["test", "-p", crate_name]),
-            "physics tier missing test step for {crate_name}"
+            steps.iter().any(|step| step.args == expected_args),
+            "physics tier missing test step {expected_args:?}"
         );
     }
     assert_eq!(VerifyTier::Physics.steps(), physics_steps());
     assert!(headless_validation_steps()
         .iter()
-        .any(|step| step.args == vec!["test", "-p", "acacia-physics3d-rapier"]));
+        .any(|step| { step.args == vec!["test", "-p", "acacia-physics3d-rapier"] }));
 }
 
 #[test]
@@ -64,11 +66,16 @@ fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
             "feature_contract",
         ]
     );
+    assert_eq!(
+        contract.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
     let step = steps
         .iter()
         .find(|step| step.id.as_str() == "acceptance.deterministic-scenarios")
         .expect("acceptance tier must execute deterministic scenarios");
     assert_eq!(step.program, "cargo");
+    assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
     assert_eq!(
         step.args,
         vec![
@@ -91,18 +98,14 @@ fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
     );
     assert_eq!(harness.count_prefix, "selected=");
     assert_eq!(harness.minimum_count, 4);
-    assert!(step
-        .workspace_env
-        .contains(&(
-            "ACACIA_ACCEPTANCE_FEATURES",
-            "crates/acacia-acceptance/tests/features"
-        )));
-    assert!(step
-        .workspace_env
-        .contains(&(
-            "ACACIA_ACCEPTANCE_EVIDENCE",
-            "target/acacia-dev/evidence/acceptance.tsv"
-        )));
+    assert!(step.workspace_env.contains(&(
+        "ACACIA_ACCEPTANCE_FEATURES",
+        "crates/acacia-acceptance/tests/features"
+    )));
+    assert!(step.workspace_env.contains(&(
+        "ACACIA_ACCEPTANCE_EVIDENCE",
+        "target/acacia-dev/evidence/acceptance.tsv"
+    )));
     assert_eq!(step.produced_artifacts.len(), 1);
     assert_eq!(
         step.produced_artifacts[0].path,
@@ -116,7 +119,6 @@ fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
     for tier in [
         VerifyTier::Mac,
         VerifyTier::Linux,
-        VerifyTier::Android,
         VerifyTier::AllAvailable,
     ] {
         assert!(
@@ -173,8 +175,10 @@ fn feature_isolation_checks_single_dimension_editor_runtime() {
         "editor-package-acacia-editor,editor-package-acacia-physics2d",
         "editor-package-acacia-editor,editor-package-acacia-physics3d",
     ] {
-        assert!(
-            steps.iter().any(|step| step.args
+        let step = steps
+            .iter()
+            .find(|step| {
+                step.args
                 == vec![
                     "check",
                     "-p",
@@ -182,9 +186,12 @@ fn feature_isolation_checks_single_dimension_editor_runtime() {
                     "--no-default-features",
                     "--features",
                     features,
-                ]),
-            "feature isolation missing single-dimension editor-runtime check for {features}"
-        );
+                ]
+            })
+            .unwrap_or_else(|| {
+                panic!("feature isolation missing single-dimension editor-runtime check for {features}")
+            });
+        assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
     }
 }
 
@@ -207,20 +214,21 @@ fn feature_isolation_wasm_render_builds_exclude_default_scripting() {
 }
 
 #[test]
-fn tilemap_collision_integration_runs_with_physics_feature_enabled() {
-    let collision = tilemap_steps()
-        .into_iter()
-        .find(|step| step.name == "tilemap collision integration tests")
-        .expect("tilemap tier must gate collision_integration");
-    assert!(collision.args.contains(&"collision_integration"));
-    assert!(
-        collision.args.contains(&"--features") && collision.args.contains(&"physics-2d"),
-        "collision_integration must run with physics-2d so the #![cfg]-gated tests execute"
-    );
+fn tilemap_collision_targets_run_with_physics_feature_enabled() {
+    for target in ["collision_integration", "collision_invalidation"] {
+        let collision = tilemap_steps()
+            .into_iter()
+            .find(|step| step.args.contains(&target))
+            .unwrap_or_else(|| panic!("tilemap tier must gate {target}"));
+        assert!(
+            collision.args.contains(&"--features") && collision.args.contains(&"physics-2d"),
+            "{target} must run with physics-2d so its feature-gated tests execute"
+        );
+    }
 }
 
 #[test]
-fn heavy_and_ui_steps_are_process_isolated_with_timeouts() {
+fn heavy_and_ui_steps_use_cargo_with_explicit_timeouts() {
     for step in gpu_steps()
         .into_iter()
         .chain(replay_steps())
@@ -233,8 +241,6 @@ fn heavy_and_ui_steps_are_process_isolated_with_timeouts() {
         .chain(dogfood_steps())
         .chain(dogfood_runtime_steps())
         .chain(release_steps())
-        .chain(build_matrix_steps())
-        .chain(device_smoke_steps())
     {
         assert_eq!(step.program, "cargo");
         assert!(step.timeout >= Duration::from_secs(60), "{}", step.name);
@@ -269,12 +275,23 @@ fn platform_aggregate_tiers_keep_native_requirements_scoped() {
         .iter()
         .any(|step| step.kind == StepKind::UiSessionRequired(UiPlatform::MacOs)));
 
-    let android = VerifyTier::Android.steps();
-    assert_eq!(android, headless_validation_steps());
+    assert_eq!(
+        VerifyTier::Mac.host_requirement_error().is_none(),
+        cfg!(all(target_os = "macos", target_arch = "aarch64"))
+    );
+    assert_eq!(
+        VerifyTier::Linux.host_requirement_error().is_none(),
+        cfg!(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_env = "gnu"
+        ))
+    );
+
 }
 
 #[test]
-fn aggregate_platform_tiers_tolerate_unavailable_requirements() {
+fn only_all_available_tolerates_unavailable_requirements() {
     let report = StepReport {
         id: "test.missing-platform".to_string(),
         name: "missing platform".to_string(),
@@ -287,27 +304,22 @@ fn aggregate_platform_tiers_tolerate_unavailable_requirements() {
         stderr_log: None,
     };
 
-    for tier in [
-        VerifyTier::Mac,
-        VerifyTier::Linux,
-        VerifyTier::Android,
-        VerifyTier::AllAvailable,
-    ] {
-        let summary = VerifySummary {
-            tier,
-            duration: Duration::from_millis(1),
-            log_dir: PathBuf::from("target/test"),
-            reports: vec![report.clone()],
-        };
-        assert!(
-            summary.passed(),
-            "{tier:?} should tolerate unavailable requirements"
-        );
-    }
+    let tier = VerifyTier::AllAvailable;
+    let summary = VerifySummary {
+        tier,
+        mode: VerifyMode::Check,
+        duration: Duration::from_millis(1),
+        log_dir: PathBuf::from("target/test"),
+        reports: vec![report],
+    };
+    assert!(
+        summary.passed(),
+        "{tier:?} should tolerate unavailable requirements"
+    );
 }
 
 #[test]
-fn focused_dogfood_and_all_strict_require_every_host_requirement() {
+fn focused_and_platform_tiers_require_their_host_requirements() {
     let report = StepReport {
         id: "test.missing-platform".to_string(),
         name: "missing platform".to_string(),
@@ -320,9 +332,10 @@ fn focused_dogfood_and_all_strict_require_every_host_requirement() {
         stderr_log: None,
     };
 
-    for tier in [VerifyTier::Dogfood, VerifyTier::AllStrict] {
+    for tier in [VerifyTier::Dogfood, VerifyTier::Mac, VerifyTier::Linux] {
         let summary = VerifySummary {
             tier,
+            mode: VerifyMode::Check,
             duration: Duration::from_millis(1),
             log_dir: PathBuf::from("target/test"),
             reports: vec![report.clone()],
@@ -479,25 +492,39 @@ fn release_tier_covers_build_contracts_before_release_builds() {
     assert!(steps
         .iter()
         .any(|step| step.args == vec!["build", "-p", "acacia-cli", "--release"]));
-    assert!(steps.iter().any(|step| step.args
-        == vec![
-            "build",
-            "-p",
-            "acacia-cli",
-            "--release",
-            "--no-default-features",
-            "--features",
-            "full"
-        ]));
-    assert!(steps
+    let full_cli = steps
         .iter()
-        .any(|step| step.args == vec!["build", "-p", "acacia-editor-shell", "--release"]));
+        .find(|step| {
+            step.args
+                == vec![
+                    "build",
+                    "-p",
+                    "acacia-cli",
+                    "--release",
+                    "--no-default-features",
+                    "--features",
+                    "full",
+                ]
+        })
+        .expect("release tier must build the full CLI feature closure");
+    assert_eq!(
+        full_cli.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
+    let editor_shell = steps
+        .iter()
+        .find(|step| step.args == vec!["build", "-p", "acacia-editor-shell", "--release"])
+        .expect("release tier must build the editor shell");
+    assert_eq!(
+        editor_shell.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
 }
 
 #[test]
 fn quality_tier_gates_architecture_and_supply_chain() {
     let steps = quality_steps();
-    assert_eq!(steps.len(), 5);
+    assert_eq!(steps.len(), 7);
     assert!(steps
         .iter()
         .any(|step| step.args.contains(&"dependency_contract")));
@@ -506,20 +533,94 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             && step.args.contains(&"--test")
             && step.args.contains(&"managed_abi_contract")
     }));
-    assert!(steps.iter().any(|step| step.args.contains(&"warnings")));
-    assert!(steps.iter().any(|step| step.args.contains(&"machete")));
-    assert!(steps.iter().any(|step| step.args.contains(&"deny")));
+    let runtime_clean = steps
+        .iter()
+        .find(|step| step.id.as_str() == "quality.warnings-runtime-clean")
+        .expect("quality tier must lint clean runtime/game packages");
+    let runtime_ratchet = steps
+        .iter()
+        .find(|step| step.id.as_str() == "quality.warnings-runtime-ratchet")
+        .expect("quality tier must lint deferred-warning runtime/game packages");
+    let editor = steps
+        .iter()
+        .find(|step| step.id.as_str() == "quality.warnings-editor")
+        .expect("quality tier must lint editor packages");
+    for step in [runtime_clean, runtime_ratchet, editor] {
+        assert_eq!(step.program, "cargo");
+        assert_eq!(step.args.first(), Some(&"clippy"));
+        assert!(!step.args.contains(&"run"));
+        assert!(step.args.windows(2).any(|pair| pair == ["-D", "warnings"]));
+    }
+    assert_eq!(runtime_clean.kind, StepKind::Command);
+    assert!(runtime_clean
+        .args
+        .windows(2)
+        .any(|pair| pair == ["-p", "acacia-runtime"]));
+    assert!(!runtime_clean.args.windows(2).any(|pair| {
+        pair[0] == "-p"
+            && matches!(
+                pair[1],
+                "acacia-editor"
+                    | "acacia-editor-cli"
+                    | "acacia-editor-mcp"
+                    | "acacia-editor-runtime"
+                    | "acacia-editor-shell"
+            )
+    }));
+    assert_eq!(runtime_ratchet.kind, StepKind::Command);
+    for package in ["acacia-render", "acacia-vfx"] {
+        assert!(runtime_ratchet
+            .args
+            .windows(2)
+            .any(|pair| pair == ["-p", package]));
+    }
+    assert!(runtime_ratchet
+        .args
+        .windows(2)
+        .any(|pair| pair == ["--features", "authoring"]));
+    assert_eq!(
+        editor.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
+    for package in [
+        "acacia-acceptance",
+        "acacia-dev",
+        "acacia-editor",
+        "acacia-editor-cli",
+        "acacia-editor-mcp",
+        "acacia-editor-runtime",
+        "acacia-editor-shell",
+    ] {
+        assert!(editor.args.windows(2).any(|pair| pair == ["-p", package]));
+    }
+    for id in [
+        "quality.dependency-contract",
+        "quality.cargo-machete",
+        "quality.cargo-deny",
+    ] {
+        let step = steps
+            .iter()
+            .find(|step| step.id.as_str() == id)
+            .unwrap_or_else(|| panic!("quality tier must contain {id}"));
+        assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
+    }
+    for (id, subcommand) in [
+        ("quality.cargo-machete", "machete"),
+        ("quality.cargo-deny", "deny"),
+    ] {
+        let step = steps
+            .iter()
+            .find(|step| step.id.as_str() == id)
+            .unwrap_or_else(|| panic!("quality tier must contain {id}"));
+        assert_eq!(step.args, vec!["run", "-p", "acacia-dev", "--", subcommand]);
+        assert!(
+            step.no_cache,
+            "{id} consumes an independently changing external tool or policy database"
+        );
+        assert!(
+            !step.cache_eligible(),
+            "{id} must execute instead of reusing a historical external-tool result"
+        );
+    }
     assert_eq!(VerifyTier::Quality.steps(), quality_steps());
-}
-
-#[test]
-fn build_matrix_tier_has_no_sample_backed_player_targets() {
-    let steps = build_matrix_steps();
-    assert!(steps.is_empty());
-}
-
-#[test]
-fn device_smoke_tier_has_no_sample_backed_launches() {
-    let steps = device_smoke_steps();
-    assert!(steps.is_empty());
 }

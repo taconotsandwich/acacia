@@ -1,12 +1,21 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     ffi::{OsStr, OsString},
-    io::Write,
+    fmt::Write as FmtWrite,
+    io::Read,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
 };
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use super::{
+    identity::compiled_verifier_identity,
+    process::{run_captured_command, VERIFIER_HELPER_TIMEOUT},
+};
+
+const ENVIRONMENT_FILE_INPUTS: &[(&str, &str)] = &[("cargo", "ACACIA_SHADER_LIBRARY_PATH")];
 
 // Fingerprints are content-based on purpose: the HEAD commit sha never enters the
 // hash, so a reword or a commit that leaves the pathspecs untouched keeps its hits.
@@ -37,48 +46,7 @@ impl FingerprintMemo {
 }
 
 fn scope_digest(root: &Path, pathspecs: &[String]) -> Option<String> {
-    let tree = git_output(root, &scoped_args(&["ls-tree", "-r", "HEAD"], pathspecs))?;
-    let diff = git_output(root, &scoped_args(&["diff", "HEAD"], pathspecs))?;
-    let untracked = git_output(
-        root,
-        &scoped_args(
-            &["ls-files", "--others", "--exclude-standard", "-z"],
-            pathspecs,
-        ),
-    )?;
-
-    let mut buffer = Vec::new();
-    buffer.extend_from_slice(&tree);
-    buffer.push(0);
-    buffer.extend_from_slice(&diff);
-    buffer.push(0);
-
-    let mut paths: Vec<&str> = Vec::new();
-    for bytes in untracked.split(|byte| *byte == 0) {
-        if bytes.is_empty() {
-            continue;
-        }
-        paths.push(std::str::from_utf8(bytes).ok()?);
-    }
-    if !paths.is_empty() {
-        let mut args = Vec::with_capacity(paths.len() + 1);
-        args.push("hash-object");
-        args.extend(paths.iter().copied());
-        let hashes_raw = git_output(root, &args)?;
-        let hashes: Vec<&str> = std::str::from_utf8(&hashes_raw).ok()?.lines().collect();
-        // git hash-object emits one blob sha per input path, in order; pairing must hold.
-        if hashes.len() != paths.len() {
-            return None;
-        }
-        for (path, hash) in paths.iter().zip(hashes.iter()) {
-            buffer.extend_from_slice(path.as_bytes());
-            buffer.push(0);
-            buffer.extend_from_slice(hash.as_bytes());
-            buffer.push(0);
-        }
-    }
-
-    git_hash_object_stdin(root, &buffer)
+    source_identity(root, pathspecs).ok()
 }
 
 fn scoped_args<'a>(args: &[&'a str], pathspecs: &'a [String]) -> Vec<&'a str> {
@@ -103,22 +71,7 @@ impl ToolIdentityMemo {
 }
 
 pub(crate) fn qualification_implementation_identity(root: &Path) -> Option<String> {
-    const SOURCES: [(&str, &str); 6] = [
-        ("artifact", include_str!("artifact.rs")),
-        ("cache", include_str!("cache.rs")),
-        ("evidence", include_str!("evidence.rs")),
-        ("libtest", include_str!("evidence/libtest.rs")),
-        ("runner", include_str!("runner.rs")),
-        ("step", include_str!("step.rs")),
-    ];
-    let mut bytes = Vec::new();
-    for (name, source) in SOURCES {
-        bytes.extend_from_slice(&(name.len() as u64).to_be_bytes());
-        bytes.extend_from_slice(name.as_bytes());
-        bytes.extend_from_slice(&(source.len() as u64).to_be_bytes());
-        bytes.extend_from_slice(source.as_bytes());
-    }
-    git_hash_object_stdin(root, &bytes)
+    git_hash_object_stdin(root, compiled_verifier_identity().as_bytes())
 }
 
 fn tool_identity(program: &str) -> String {
@@ -156,7 +109,9 @@ pub(crate) fn tool_identity_with(
 }
 
 fn probe_version(program: &OsStr, args: &[&str]) -> String {
-    let output = Command::new(program).args(args).output();
+    let mut command = Command::new(program);
+    command.args(args);
+    let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT);
     match output {
         Ok(output) => format!(
             "executable={program:?};args={args:?};status={:?};stdout={:?};stderr={:?}",
@@ -175,16 +130,23 @@ pub(crate) fn inherited_environment_identity(program: &str, overridden: &[&str])
 }
 
 pub(crate) fn inherited_environment_identity_from(
-    program: &str,
+    _program: &str,
     overridden: &[&str],
     variables: impl IntoIterator<Item = (OsString, OsString)>,
 ) -> String {
     let mut fields = variables
         .into_iter()
         .filter_map(|(key, value)| {
-            let name = key.to_str()?;
-            (!overridden.contains(&name) && is_behavior_environment(program, name))
-                .then(|| format!("{name}={value:?}"))
+            let is_overridden = key.to_str().is_some_and(|name| {
+                overridden.iter().any(|overridden| {
+                    if cfg!(windows) {
+                        overridden.eq_ignore_ascii_case(name)
+                    } else {
+                        *overridden == name
+                    }
+                })
+            });
+            (!is_overridden).then(|| format!("{key:?}={value:?}"))
         })
         .collect::<Vec<_>>();
     fields.sort();
@@ -195,69 +157,195 @@ pub(crate) fn inherited_environment_identity_from(
     }
 }
 
-fn is_behavior_environment(program: &str, name: &str) -> bool {
-    const COMMON: &[&str] = &[
-        "CI",
-        "HOME",
-        "USERPROFILE",
-        "PATH",
-        "TMPDIR",
-        "LANG",
-        "LC_ALL",
-        "TZ",
-        "LD_LIBRARY_PATH",
-        "DYLD_LIBRARY_PATH",
-        "SDKROOT",
-        "MACOSX_DEPLOYMENT_TARGET",
-        "DISPLAY",
-        "WAYLAND_DISPLAY",
-        "XDG_RUNTIME_DIR",
-        "XDG_SESSION_TYPE",
-    ];
-    if COMMON.contains(&name) || name.starts_with("ACACIA_") {
-        return true;
+pub(crate) fn environment_file_identity(
+    root: &Path,
+    program: &str,
+    env: &[(&str, &str)],
+    workspace_env: &[(&str, &str)],
+) -> Option<String> {
+    environment_file_identity_from(root, program, env, workspace_env, std::env::vars_os())
+}
+
+pub(crate) fn environment_file_identity_from(
+    root: &Path,
+    program: &str,
+    env: &[(&str, &str)],
+    workspace_env: &[(&str, &str)],
+    variables: impl IntoIterator<Item = (OsString, OsString)>,
+) -> Option<String> {
+    let variables = variables.into_iter().collect::<Vec<_>>();
+    let mut fields = Vec::new();
+    for (_, name) in ENVIRONMENT_FILE_INPUTS
+        .iter()
+        .copied()
+        .filter(|(owner, _)| *owner == program)
+    {
+        let mut value = variables
+            .iter()
+            .find(|(key, _)| environment_key_matches(key, name))
+            .map(|(_, value)| value.clone());
+        for (key, explicit) in env.iter().copied() {
+            if environment_key_matches(OsStr::new(key), name) {
+                value = Some(OsString::from(explicit));
+            }
+        }
+        for (key, relative_path) in workspace_env.iter().copied() {
+            if environment_key_matches(OsStr::new(key), name) {
+                value = Some(root.join(relative_path).into_os_string());
+            }
+        }
+        let Some(value) = value else {
+            continue;
+        };
+        let path = PathBuf::from(&value);
+        let resolved = if path.is_absolute() {
+            path
+        } else {
+            root.join(path)
+        };
+        let digest = file_digest(root, &resolved)?;
+        fields.push(format!("{name}={value:?};content={digest}"));
     }
-    match program {
-        "cargo" => {
-            name.starts_with("CARGO_")
-                || name.starts_with("RUST")
-                || matches!(
-                    name,
-                    "CC" | "CXX" | "AR" | "CFLAGS" | "CXXFLAGS" | "LLVM_CONFIG_PATH"
-                )
-        }
-        "dotnet" => {
-            name.starts_with("DOTNET_") || name.starts_with("NUGET_") || name.starts_with("MSBUILD")
-        }
-        _ => false,
+    if fields.is_empty() {
+        Some("environment-file-inputs=<none>".to_string())
+    } else {
+        Some(format!("environment-file-inputs={}", fields.join("\n")))
     }
 }
 
-fn git_output(root: &Path, args: &[&str]) -> Option<Vec<u8>> {
-    let output = Command::new("git")
-        .current_dir(root)
-        .args(args)
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    if output.status.success() {
-        Some(output.stdout)
-    } else {
-        None
+fn environment_key_matches(key: &OsStr, expected: &str) -> bool {
+    key.to_str().is_some_and(|key| {
+        if cfg!(windows) {
+            key.eq_ignore_ascii_case(expected)
+        } else {
+            key == expected
+        }
+    })
+}
+
+pub(crate) fn whole_tree_source_identity(root: &Path) -> Result<String, String> {
+    source_identity(root, &[String::from(".")])
+}
+
+fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> {
+    let args = scoped_args(
+        &[
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "-z",
+        ],
+        pathspecs,
+    );
+    let mut command = Command::new("git");
+    command.current_dir(root).args(args);
+    let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT)
+        .map_err(|error| format!("list Git-visible source inputs: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "list Git-visible source inputs failed with {}",
+            output.status
+        ));
     }
+
+    let mut paths = BTreeSet::new();
+    for bytes in output.stdout.split(|byte| *byte == 0) {
+        if bytes.is_empty() {
+            continue;
+        }
+        let path = std::str::from_utf8(bytes)
+            .map_err(|_| "Git-visible source path is not UTF-8".to_string())?;
+        paths.insert(path.to_string());
+    }
+
+    let mut hasher = Sha256::new();
+    hasher.update(b"acacia-whole-tree-source-v1\0");
+    for relative in paths {
+        update_digest_field(&mut hasher, relative.as_bytes());
+        update_source_path(&mut hasher, &root.join(&relative))?;
+    }
+    Ok(finish_sha256(hasher))
+}
+
+fn update_source_path(hasher: &mut Sha256, path: &Path) -> Result<(), String> {
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            update_digest_field(hasher, b"missing");
+            return Ok(());
+        }
+        Err(error) => return Err(format!("inspect source input {}: {error}", path.display())),
+    };
+
+    let file_type = metadata.file_type();
+    if file_type.is_symlink() {
+        update_digest_field(hasher, b"symlink");
+        let target = std::fs::read_link(path)
+            .map_err(|error| format!("read source symlink {}: {error}", path.display()))?;
+        update_digest_field(hasher, target.as_os_str().as_encoded_bytes());
+        return Ok(());
+    }
+    if !file_type.is_file() {
+        return Err(format!(
+            "Git-visible source input is not a file or symlink: {}",
+            path.display()
+        ));
+    }
+
+    update_digest_field(hasher, b"file");
+    update_digest_field(hasher, &source_file_mode(&metadata).to_be_bytes());
+    let content = file_sha256(path)?;
+    update_digest_field(hasher, &content);
+    Ok(())
+}
+
+#[cfg(unix)]
+fn source_file_mode(metadata: &std::fs::Metadata) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+
+    metadata.permissions().mode() & 0o111
+}
+
+#[cfg(not(unix))]
+fn source_file_mode(_metadata: &std::fs::Metadata) -> u32 {
+    0
+}
+
+fn file_sha256(path: &Path) -> Result<[u8; 32], String> {
+    let mut file = std::fs::File::open(path)
+        .map_err(|error| format!("read source input {}: {error}", path.display()))?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    loop {
+        let count = file
+            .read(&mut buffer)
+            .map_err(|error| format!("read source input {}: {error}", path.display()))?;
+        if count == 0 {
+            break;
+        }
+        hasher.update(&buffer[..count]);
+    }
+    Ok(hasher.finalize().into())
+}
+
+fn update_digest_field(hasher: &mut Sha256, value: &[u8]) {
+    hasher.update((value.len() as u64).to_be_bytes());
+    hasher.update(value);
+}
+
+fn finish_sha256(hasher: Sha256) -> String {
+    let mut encoded = String::with_capacity(64);
+    for byte in hasher.finalize() {
+        write!(&mut encoded, "{byte:02x}").expect("writing to a String cannot fail");
+    }
+    encoded
 }
 
 fn git_hash_object_stdin(root: &Path, data: &[u8]) -> Option<String> {
-    let mut child = Command::new("git")
-        .current_dir(root)
-        .args(["hash-object", "--stdin"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    child.stdin.take()?.write_all(data).ok()?;
-    let output = child.wait_with_output().ok()?;
+    let mut command = Command::new("git");
+    command.current_dir(root).args(["hash-object", "--stdin"]);
+    let output = run_captured_command(&mut command, Some(data), VERIFIER_HELPER_TIMEOUT).ok()?;
     if !output.status.success() {
         return None;
     }
@@ -380,13 +468,12 @@ impl StepCache {
 }
 
 pub(super) fn file_digest(root: &Path, path: &Path) -> Option<String> {
-    let output = Command::new("git")
+    let mut command = Command::new("git");
+    command
         .current_dir(root)
         .args(["hash-object", "--no-filters"])
-        .arg(path)
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+        .arg(path);
+    let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT).ok()?;
     if !output.status.success() {
         return None;
     }

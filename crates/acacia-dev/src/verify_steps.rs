@@ -1,34 +1,49 @@
 use std::time::Duration;
 
-use super::{CargoTestTarget, EvidencePolicy, HostPlatform, Step, UiPlatform};
+use super::{
+    CargoTestTarget, DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact, EvidencePolicy,
+    HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite, Step,
+    UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
+};
 
 fn libtest_step(
     id: &'static str,
     name: &'static str,
     args: Vec<&'static str>,
-    filter: Option<&'static str>,
-    required_tests: Vec<&'static str>,
-    minimum_executed: usize,
+    selection: LibtestSelection,
+    required_suites: Vec<LibtestSuite>,
 ) -> Step {
-    let package = option_value(&args, "-p")
-        .or_else(|| option_value(&args, "--package"))
-        .expect("verifier libtest steps must name one package");
-    let target = if args.contains(&"--lib") {
-        CargoTestTarget::Lib
-    } else if let Some(name) = option_value(&args, "--test") {
-        CargoTestTarget::IntegrationTest(name)
-    } else if let Some(name) = option_value(&args, "--bin") {
-        CargoTestTarget::Bin(name)
-    } else {
-        CargoTestTarget::Default
-    };
-    Step::command(id, name, "cargo", args).with_evidence(EvidencePolicy::libtest(
-        package,
-        target,
-        filter,
+    let required_suites = pending_passed_inventories(required_suites);
+    Step::command(id, name, "cargo", args)
+        .with_evidence(EvidencePolicy::libtest(selection, required_suites))
+}
+
+fn pending_passed_inventories(suites: Vec<LibtestSuite>) -> Vec<LibtestSuite> {
+    suites
+        .into_iter()
+        .map(|suite| suite.with_pending_passed_inventory_digest(PENDING_PASSED_INVENTORY_DIGEST))
+        .collect()
+}
+
+fn dotnet_test_step(
+    id: &'static str,
+    name: &'static str,
+    command: DotnetTestCommand,
+    required_tests: Vec<DotnetTestIdentity>,
+    expected_executed: usize,
+    passed_inventory_digest: Option<&'static str>,
+) -> Step {
+    let trx_path = command.trx.path;
+    let args = command.args();
+    let evidence = EvidencePolicy::dotnet_test(
+        command,
         required_tests,
-        minimum_executed,
-    ))
+        expected_executed,
+        passed_inventory_digest,
+    );
+    Step::command(id, name, "dotnet", args)
+        .with_evidence(evidence)
+        .producing_workspace_evidence(trx_path)
 }
 
 fn required_libtest_step(
@@ -36,31 +51,13 @@ fn required_libtest_step(
     name: &'static str,
     args: Vec<&'static str>,
     capability: &'static str,
-    filter: Option<&'static str>,
-    required_tests: Vec<&'static str>,
-    minimum_executed: usize,
+    selection: LibtestSelection,
+    required_suites: Vec<LibtestSuite>,
 ) -> Step {
-    let package = option_value(&args, "-p")
-        .or_else(|| option_value(&args, "--package"))
-        .expect("verifier libtest steps must name one package");
-    let target = if args.contains(&"--lib") {
-        CargoTestTarget::Lib
-    } else if let Some(name) = option_value(&args, "--test") {
-        CargoTestTarget::IntegrationTest(name)
-    } else if let Some(name) = option_value(&args, "--bin") {
-        CargoTestTarget::Bin(name)
-    } else {
-        CargoTestTarget::Default
-    };
-    let step =
-        Step::command(id, name, "cargo", args).with_evidence(EvidencePolicy::required_libtest(
-            capability,
-            package,
-            target,
-            filter,
-            required_tests,
-            minimum_executed,
-        ));
+    let required_suites = pending_passed_inventories(required_suites);
+    let step = Step::command(id, name, "cargo", args).with_evidence(
+        EvidencePolicy::required_libtest(capability, selection, required_suites),
+    );
     if capability == "gpu-adapter" {
         step.with_env("ACACIA_REQUIRE_GPU", "1")
     } else {
@@ -73,44 +70,26 @@ fn required_ui_libtest_step(
     name: &'static str,
     platform: UiPlatform,
     args: Vec<&'static str>,
-    filter: Option<&'static str>,
-    required_tests: Vec<&'static str>,
-    minimum_executed: usize,
+    selection: LibtestSelection,
+    required_suites: Vec<LibtestSuite>,
 ) -> Step {
+    let required_suites = pending_passed_inventories(required_suites);
     let capability = match platform {
         UiPlatform::LinuxKde => "linux-kde-gui",
         UiPlatform::MacOs => "macos-gui",
     };
-    let package = option_value(&args, "-p")
-        .or_else(|| option_value(&args, "--package"))
-        .expect("verifier libtest steps must name one package");
-    let target = if args.contains(&"--lib") {
-        CargoTestTarget::Lib
-    } else if let Some(name) = option_value(&args, "--test") {
-        CargoTestTarget::IntegrationTest(name)
-    } else if let Some(name) = option_value(&args, "--bin") {
-        CargoTestTarget::Bin(name)
-    } else {
-        CargoTestTarget::Default
-    };
     Step::ui(id, name, platform, "cargo", args).with_evidence(EvidencePolicy::required_libtest(
         capability,
-        package,
-        target,
-        filter,
-        required_tests,
-        minimum_executed,
+        selection,
+        required_suites,
     ))
-}
-
-fn option_value(args: &[&'static str], option: &str) -> Option<&'static str> {
-    args.windows(2)
-        .find_map(|pair| (pair[0] == option).then_some(pair[1]))
 }
 
 include!("verify_steps/baseline.rs");
 include!("verify_steps/coreclr.rs");
 include!("verify_steps/editor.rs");
+include!("verify_steps/managed_tests.rs");
+include!("verify_steps/package_tests.rs");
 include!("verify_steps/platform.rs");
 include!("verify_steps/isolation.rs");
 include!("verify_steps/release.rs");

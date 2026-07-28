@@ -22,8 +22,6 @@ pub(crate) fn all_steps() -> Vec<Step> {
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
     steps.extend(release_steps());
-    steps.extend(build_matrix_steps());
-    steps.extend(device_smoke_steps());
     dedup_steps(steps)
 }
 
@@ -41,13 +39,10 @@ pub(crate) fn linux_steps() -> Vec<Step> {
     dedup_steps(steps)
 }
 
-pub(crate) fn android_steps() -> Vec<Step> {
-    headless_validation_steps()
-}
-
 pub(crate) fn fast_steps() -> Vec<Step> {
     vec![
         Step::command("fast.rustfmt", "rustfmt check", "cargo", vec!["fmt", "--check"])
+            .no_cache()
             .with_timeout(Duration::from_secs(120)),
         Step::command(
             "fast.line-cap",
@@ -55,7 +50,38 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "cargo",
             vec!["run", "-p", "acacia-dev", "--", "line-cap"],
         )
+        .no_cache()
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(120)),
+        Step::command(
+            "fast.game-cli-clippy",
+            "game CLI baseline clippy",
+            "cargo",
+            vec![
+                "clippy",
+                "--no-deps",
+                "-p",
+                "acacia-cli",
+                "--all-targets",
+            ],
+        )
+        .no_cache()
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "fast.dev-cli-clippy",
+            "dev tooling baseline clippy",
+            "cargo",
+            vec![
+                "clippy",
+                "--no-deps",
+                "-p",
+                "acacia-dev",
+                "--all-targets",
+            ],
+        )
+        .no_cache()
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(600)),
         Step::command(
             "fast.editor-clippy",
             "editor baseline clippy",
@@ -63,10 +89,6 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             vec![
                 "clippy",
                 "--no-deps",
-                "-p",
-                "acacia-dev",
-                "-p",
-                "acacia-cli",
                 "-p",
                 "acacia-editor",
                 "-p",
@@ -76,34 +98,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--all-targets",
             ],
         )
+        .no_cache()
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(600)),
-        libtest_step(
-            "fast.dev-tests",
-            "dev runner unit tests",
-            vec!["test", "-p", "acacia-dev"],
-            None,
-            vec![],
-            1,
-        )
-        .with_timeout(Duration::from_secs(90)),
+        dev_test_step(),
         import_fixture_worker_step(),
-        libtest_step(
-            "fast.import-format-contracts",
-            "default-feature import format contracts",
-            vec![
-                "test",
-                "-p",
-                "acacia-import-cli",
-                "--no-default-features",
-            ],
-            None,
-            vec![
-                "import_model::tests::stage_external_model_rejects_unsupported_extension",
-                "rejects_unsupported_extension",
-            ],
-            2,
-        )
-        .with_timeout(Duration::from_secs(180)),
+        import_format_contract_step(),
         libtest_step(
             "fast.sprite-atlas-option-rejection",
             "sprite atlas option rejection contract",
@@ -116,39 +116,25 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--",
                 "--exact",
             ],
-            Some(
-                "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
+            LibtestSelection::new(
+                Some(
+                    "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
+                ),
+                true,
+                false,
             ),
-            vec![
-                "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
-            ],
-            1,
+            vec![LibtestSuite::new(
+                "acacia-import",
+                CargoTestTarget::Lib,
+                vec![
+                    "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
+                ],
+                1,
+            )],
         )
         .with_timeout(Duration::from_secs(180)),
-        fixture_backed_editor_test(
-            "fast.editor-tests",
-            "editor crate unit and integration tests",
-            vec![
-                "test",
-                "-p",
-                "acacia-editor",
-                "--features",
-                "import-worker-fixtures",
-            ],
-            None,
-            vec![],
-            1,
-            Duration::from_secs(240),
-        ),
-        libtest_step(
-            "fast.editor-runtime-tests",
-            "editor runtime ordinary tests",
-            vec!["test", "-p", "acacia-editor-runtime"],
-            None,
-            vec![],
-            1,
-        )
-        .with_timeout(Duration::from_secs(240)),
+        editor_package_test_step(),
+        editor_runtime_package_test_step(),
         libtest_step(
             "fast.managed-engine-sniff",
             "editor managed engine assembly sniff",
@@ -159,15 +145,19 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--lib",
                 "managed::tests::",
             ],
-            Some("managed::tests::"),
-            vec![
-                "managed::tests::accepts_managed_pe_with_exact_editor_engine_identity",
-                "managed::tests::rejects_marker_text_disguised_as_a_dll",
-                "managed::tests::rejects_managed_engine_without_reload_bridge",
-                "managed::tests::rejects_reload_bridge_from_another_assembly",
-                "managed::tests::path_validator_fails_closed_for_missing_and_truncated_files",
-            ],
-            5,
+            LibtestSelection::new(Some("managed::tests::"), false, false),
+            vec![LibtestSuite::new(
+                "acacia-engine-packages",
+                CargoTestTarget::Lib,
+                vec![
+                    "managed::tests::accepts_managed_pe_with_exact_editor_engine_identity",
+                    "managed::tests::rejects_marker_text_disguised_as_a_dll",
+                    "managed::tests::rejects_managed_engine_without_reload_bridge",
+                    "managed::tests::rejects_reload_bridge_from_another_assembly",
+                    "managed::tests::path_validator_fails_closed_for_missing_and_truncated_files",
+                ],
+                5,
+            )],
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -183,33 +173,73 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--lib",
                 "pending_script_diagnostics::tests::",
             ],
-            Some("pending_script_diagnostics::tests::"),
-            vec![
-                "pending_script_diagnostics::tests::stable_unroutable_pending_script_reports_exactly_one_error_over_three_frames",
-                "pending_script_diagnostics::tests::unrelated_error_does_not_match_the_pending_script_diagnostic_contract",
-                "pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry",
-                "pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems",
-                "pending_script_diagnostics::tests::changed_or_cleared_diagnostic_reports_again",
-            ],
-            5,
+            LibtestSelection::new(
+                Some("pending_script_diagnostics::tests::"),
+                false,
+                false,
+            ),
+            vec![LibtestSuite::new(
+                "acacia-runtime",
+                CargoTestTarget::Lib,
+                vec![
+                    "pending_script_diagnostics::tests::stable_unroutable_pending_script_reports_exactly_one_error_over_three_frames",
+                    "pending_script_diagnostics::tests::unrelated_error_does_not_match_the_pending_script_diagnostic_contract",
+                    "pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry",
+                    "pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems",
+                    "pending_script_diagnostics::tests::changed_or_cleared_diagnostic_reports_again",
+                ],
+                5,
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
-        libtest_step(
+        Step::command(
             "fast.editor-shell-tests",
             "editor shell unit tests",
+            "cargo",
             vec![
                 "test",
                 "-p",
                 "acacia-editor-shell",
                 "--bin",
                 "acacia-editor-shell",
+                "--features",
+                "import-worker-fixtures",
                 "--",
                 "--test-threads=1",
             ],
-            None,
-            vec![],
-            1,
         )
+        .with_evidence(EvidencePolicy::libtest(
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-editor-shell",
+                CargoTestTarget::Bin("acacia-editor-shell"),
+                vec![
+                    "tests::help_text_is_stable",
+                    "app::screenshot_harness::callback::headless_slint_callback_drives_exact_control_state_transition",
+                    "app::screenshot_harness::callback::deferred_inspector_blur_never_commits_to_an_equal_value_replacement_target",
+                    "app::screenshot_harness::package_forwarding::floating_package_forwarders_match_the_compiled_action_surface_inventory",
+                    "app::screenshot_harness::surface_placement::node_active_toggle_is_reachable_only_from_the_inspector_header",
+                    "app::tests::inspector_wiring::equal_value_selection_swap_keeps_edits_on_the_captured_identity",
+                    "app::tests::inspector_wiring::inspector_authoring_matches_the_shared_world_driver_contract",
+                    "app::tests::inspector_wiring::missing_inspector_target_fails_without_mutating_the_live_selection",
+                    "app::tests::package_action_surfaces::compiled_package_action_surfaces_match_exact_editor_features",
+                    "app::tests::package_action_surfaces::node_asset_inspector_capability_is_core_owned_and_always_compiled",
+                    "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
+                    "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
+                ],
+                741,
+            )
+            .with_expected_ignored(vec![
+                "app::screenshot_harness::build::render_build_panel_screenshot",
+                "app::screenshot_harness::editor::render_editor_screenshot",
+            ])
+            .with_passed_inventory_digest(PENDING_PASSED_INVENTORY_DIGEST)
+            .unix_only(),
+            ],
+        ))
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(600)),
         editor_cli_test_step(),
@@ -217,48 +247,23 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "fast.editor-mcp-tests",
             "MCP protocol tests",
             vec!["test", "-p", "acacia-editor-mcp"],
-            None,
-            vec![],
-            1,
+            LibtestSelection::new(None, false, false).with_package_wide(true),
+            vec![LibtestSuite::new(
+                "acacia-editor-mcp",
+                CargoTestTarget::Bin("acacia-editor-mcp"),
+                vec!["tests::initialize_echoes_protocol_version_and_advertises_tools"],
+                13,
+            )
+            .with_passed_inventory_digest(
+                "d9e4dd88c0280ba53b96b4d3be95e6f7560bfa490bcfbd11ddafbd53aa89c625",
+            )],
         )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_timeout(Duration::from_secs(180)),
-        Step::command(
-            "fast.dotnet-engine-tests",
-            "C# Engine tests",
-            "dotnet",
-            vec![
-                "test",
-                "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
-                "--nologo",
-            ],
-        )
-        .with_evidence(EvidencePolicy::custom_harness(
-            "Passed!", "Passed:", 1,
-        ))
-        .with_env("ACACIA_REQUIRE_NATIVE_FFI", "1")
-        .no_cache()
-        .with_timeout(Duration::from_secs(300)),
-        Step::command(
-            "fast.dotnet-browser-network-tests",
-            "C# Engine browser network contract tests",
-            "dotnet",
-            vec![
-                "test",
-                "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
-                "--nologo",
-                "--artifacts-path",
-                "target/acacia-dev/managed-browser-network-contract",
-                "--filter",
-                "FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_",
-                "-p:AcaciaBrowser=true",
-                "-p:AcaciaSkipNativeBuild=true",
-                "-p:SkipCargoBuildForTests=true",
-            ],
-        )
-        .with_evidence(EvidencePolicy::custom_harness(
-            "Passed!", "Passed:", 1,
-        ))
-        .with_timeout(Duration::from_secs(300)),
+        dotnet_engine_test_step(),
+        dotnet_browser_network_test_step(),
         Step::command(
             "fast.dotnet-input-package-build",
             "C# Engine input-only package build",
@@ -272,7 +277,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT",
             ],
         )
-        .with_evidence(EvidencePolicy::ArtifactInspection)
+        .with_artifact_evidence()
         .producing_workspace_artifact(
             "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
@@ -290,7 +295,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER",
             ],
         )
-        .with_evidence(EvidencePolicy::ArtifactInspection)
+        .with_artifact_evidence()
         .producing_workspace_artifact(
             "target/acacia-dev/managed-package-render-only/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
@@ -308,7 +313,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW",
             ],
         )
-        .with_evidence(EvidencePolicy::ArtifactInspection)
+        .with_artifact_evidence()
         .producing_workspace_artifact(
             "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
@@ -327,7 +332,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
             ],
         )
-        .with_evidence(EvidencePolicy::ArtifactInspection)
+        .with_artifact_evidence()
         .requiring_workspace_artifact(
             "target/acacia-dev/managed-package-window-absent/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
@@ -338,20 +343,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "target/acacia-dev/managed-package-window-present/bin/Acacia.Engine/debug/Acacia.Engine.dll",
         )
         .with_timeout(Duration::from_secs(300)),
-        Step::command(
-            "fast.dotnet-editor-tests",
-            "C# Editor tests",
-            "dotnet",
-            vec![
-                "test",
-                "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
-                "--nologo",
-            ],
-        )
-        .with_evidence(EvidencePolicy::custom_harness(
-            "Passed!", "Passed:", 1,
-        ))
-        .with_timeout(Duration::from_secs(300)),
+        dotnet_editor_test_step(),
         Step::command(
             "fast.dotnet-tool-restore",
             "pinned dotnet tool restore",
@@ -360,28 +352,14 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .no_cache()
         .with_timeout(Duration::from_secs(300)),
-        Step::command(
-            "fast.dotnet-weaver-tests",
-            "C# Weaver tests",
-            "dotnet",
-            vec![
-                "test",
-                "dotnet/Acacia/Weaver/Tests/WeaverTests.csproj",
-                "--nologo",
-            ],
-        )
-        .with_evidence(EvidencePolicy::custom_harness(
-            "Passed!", "Passed:", 1,
-        ))
-        .with_env("ACACIA_REQUIRE_ILVERIFY", "1")
-        .no_cache()
-        .with_timeout(Duration::from_secs(300)),
+        dotnet_weaver_test_step(),
         Step::command(
             "fast.bindgen-consistency",
             "generated FFI binding consistency",
             "cargo",
             vec!["run", "-p", "acacia-dev", "--", "check-bindgen"],
         )
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "fast.engine-package-sync",
@@ -396,6 +374,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--check",
             ],
         )
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(300)),
     ]
 }
@@ -406,18 +385,24 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             "tilemap.visible-range",
             "tilemap visible range tests",
             vec!["test", "-p", "acacia-tilemap", "visible_range"],
-            Some("visible_range"),
-            vec![],
-            1,
+            LibtestSelection::new(Some("visible_range"), false, false).with_package_wide(true),
+            tilemap_filtered_suites(
+                vec![
+                    "visible_range::tests::iso_visible_range_brute_force_covers_intersecting_cells",
+                ],
+                16,
+            ),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
             "tilemap.frame-prep",
             "tilemap frame prep tests",
             vec!["test", "-p", "acacia-tilemap", "frame_prep"],
-            Some("frame_prep"),
-            vec![],
-            1,
+            LibtestSelection::new(Some("frame_prep"), false, false).with_package_wide(true),
+            tilemap_filtered_suites(
+                vec!["frame_prep::tests::empty_tilemap_yields_no_collected_draw"],
+                24,
+            ),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -429,18 +414,37 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 "acacia-tilemap",
                 "isometric_cell_from_local_picks_the_containing_diamond",
             ],
-            Some("isometric_cell_from_local_picks_the_containing_diamond"),
-            vec![],
-            1,
+            LibtestSelection::new(
+                Some("isometric_cell_from_local_picks_the_containing_diamond"),
+                false,
+                false,
+            )
+            .with_package_wide(true),
+            tilemap_filtered_suites(
+                vec!["tilemap::tests::isometric_cell_from_local_picks_the_containing_diamond"],
+                1,
+            ),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
             "tilemap.viewport-end-to-end",
             "tilemap end-to-end viewport tests",
-            vec!["test", "-p", "acacia-tilemap", "--test", "end_to_end"],
-            None,
-            vec![],
-            1,
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "--test",
+                "end_to_end",
+                "--features",
+                "render",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-tilemap",
+                CargoTestTarget::IntegrationTest("end_to_end"),
+                vec!["tilemap_plugins_drive_a_visible_tilemap_through_one_frame"],
+                4,
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -455,9 +459,39 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 "--features",
                 "physics-2d",
             ],
-            None,
-            vec![],
-            1,
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-tilemap",
+                CargoTestTarget::IntegrationTest("collision_integration"),
+                vec!["mixed_pattern_covers_every_solid_tile_and_misses_every_empty"],
+                3,
+            )],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        libtest_step(
+            "tilemap.collision-invalidation",
+            "tilemap collision invalidation tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "--test",
+                "collision_invalidation",
+                "--features",
+                "physics-2d",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-tilemap",
+                CargoTestTarget::IntegrationTest("collision_invalidation"),
+                vec![
+                    "custom_polygons_remain_one_child_per_tile_across_chunks",
+                    "edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only",
+                    "full_dependencies_and_bulk_data_replace_all_children",
+                    "one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry",
+                ],
+                4,
+            )],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -472,9 +506,13 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 "--features",
                 "shader-authoring",
             ],
-            None,
-            vec![],
-            1,
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-tilemap",
+                CargoTestTarget::IntegrationTest("shader_parse"),
+                vec!["registry_covers_the_tilemap_shader"],
+                2,
+            )],
         )
         .with_timeout(Duration::from_secs(180)),
     ]
@@ -486,38 +524,30 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             "physics.3d-api",
             "physics 3D API tests",
             vec!["test", "-p", "acacia-physics3d"],
-            None,
-            vec![],
-            1,
+            LibtestSelection::new(None, false, false).with_package_wide(true),
+            library_and_docs_suites(
+                "acacia-physics3d",
+                "acacia_physics3d",
+                vec!["components::character::tests::character_shape_variants"],
+                85,
+            ),
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
             "physics.2d-api",
             "physics 2D API tests",
             vec!["test", "-p", "acacia-physics2d"],
-            None,
-            vec![],
-            1,
+            LibtestSelection::new(None, false, false).with_package_wide(true),
+            library_and_docs_suites(
+                "acacia-physics2d",
+                "acacia_physics2d",
+                vec!["components::character::tests::character_shape_variants"],
+                73,
+            ),
         )
         .with_timeout(Duration::from_secs(240)),
-        libtest_step(
-            "physics.3d-rapier",
-            "physics 3D rapier backend phase-gate tests",
-            vec!["test", "-p", "acacia-physics3d-rapier"],
-            None,
-            vec![],
-            1,
-        )
-        .with_timeout(Duration::from_secs(300)),
-        libtest_step(
-            "physics.2d-rapier",
-            "physics 2D rapier backend phase-gate tests",
-            vec!["test", "-p", "acacia-physics2d-rapier"],
-            None,
-            vec![],
-            1,
-        )
-        .with_timeout(Duration::from_secs(300)),
+        physics_3d_rapier_test_step(),
+        physics_2d_rapier_test_step(),
     ]
 }
 
@@ -533,13 +563,18 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
                 "--test",
                 "feature_contract",
             ],
-            None,
-            vec![
-                "checked_in_features_have_qualified_metadata_and_exact_step_matches",
-                "deterministic_dev_filter_selects_the_exact_checked_in_scenarios",
-            ],
-            2,
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-acceptance",
+                CargoTestTarget::IntegrationTest("feature_contract"),
+                vec![
+                    "checked_in_features_have_qualified_metadata_and_exact_step_matches",
+                    "deterministic_dev_filter_selects_the_exact_checked_in_scenarios",
+                ],
+                2,
+            )],
         )
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
         Step::command(
             "acceptance.deterministic-scenarios",
@@ -570,6 +605,7 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
             "target/acacia-dev/evidence/acceptance.tsv",
         )
         .producing_workspace_artifact("target/acacia-dev/evidence/acceptance.tsv")
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(600)),
     ]
 }

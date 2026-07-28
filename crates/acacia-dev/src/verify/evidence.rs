@@ -1,8 +1,34 @@
 use serde_json::{json, Value};
 
+mod configuration;
+mod dotnet;
+mod dotnet_contract;
+mod inventory;
 mod libtest;
+mod libtest_contract;
 
-use self::libtest::qualify_libtest;
+#[cfg(test)]
+pub(crate) use self::configuration::cargo_command;
+pub(crate) use self::configuration::is_test_command;
+pub(crate) use self::configuration::no_op_mode_error;
+pub(crate) use self::configuration::validate_cargo_test_catalog;
+use self::configuration::{
+    artifact_inspection_configuration_error, custom_harness_configuration_error,
+    is_compile_only_command, libtest_configuration_error, maintenance_command_error,
+};
+use self::dotnet::{dotnet_test_configuration_error, qualify_dotnet_test, review_dotnet_test};
+pub(crate) use self::dotnet_contract::{
+    DotnetTestCommand, DotnetTestIdentity, DotnetTestTarget, DotnetTrxArtifact,
+};
+use self::inventory::PassedInventoryReview;
+use self::libtest::{qualify_libtest, review_libtest};
+pub(crate) use self::libtest_contract::{
+    current_host_triple, CargoTestTarget, HostExpectations, LibtestOutcome, LibtestSelection,
+    LibtestSuite, LibtestTarget, ModeledHostScope,
+};
+
+pub(crate) const PENDING_PASSED_INVENTORY_DIGEST: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct StepId(&'static str);
@@ -29,41 +55,9 @@ impl StepId {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CargoTestTarget {
-    Default,
-    Lib,
-    Bin(&'static str),
-    IntegrationTest(&'static str),
-}
-
-impl CargoTestTarget {
-    fn descriptor(self) -> String {
-        match self {
-            Self::Default => "default".to_string(),
-            Self::Lib => "lib".to_string(),
-            Self::Bin(name) => format!("bin:{name}"),
-            Self::IntegrationTest(name) => format!("test:{name}"),
-        }
-    }
-
-    fn to_json(self) -> Value {
-        match self {
-            Self::Default => json!({ "kind": "default" }),
-            Self::Lib => json!({ "kind": "lib" }),
-            Self::Bin(name) => json!({ "kind": "bin", "name": name }),
-            Self::IntegrationTest(name) => json!({ "kind": "integration-test", "name": name }),
-        }
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct LibtestTarget {
-    pub(crate) package: &'static str,
-    pub(crate) target: CargoTestTarget,
-    pub(crate) filter: Option<&'static str>,
-    pub(crate) required_tests: Vec<&'static str>,
-    pub(crate) minimum_executed: usize,
+pub(crate) struct EvidenceArtifact<'a> {
+    pub(crate) path: &'static str,
+    pub(crate) bytes: &'a [u8],
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -71,6 +65,12 @@ pub(crate) struct CustomHarness {
     pub(crate) success_marker: &'static str,
     pub(crate) count_prefix: &'static str,
     pub(crate) minimum_count: usize,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ArtifactInspectionCommand {
+    program: &'static str,
+    args: Vec<&'static str>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -84,25 +84,38 @@ pub(crate) enum EvidencePolicy {
     MaintenanceCommand,
     CompileOnly,
     LibtestTarget(LibtestTarget),
+    DotnetTestTarget(DotnetTestTarget),
     CustomHarness(CustomHarness),
-    ArtifactInspection,
+    ArtifactInspection(ArtifactInspectionCommand),
     RequiredCapability(RequiredCapability),
 }
 
 impl EvidencePolicy {
-    pub(crate) fn libtest(
-        package: &'static str,
-        target: CargoTestTarget,
-        filter: Option<&'static str>,
-        required_tests: Vec<&'static str>,
-        minimum_executed: usize,
-    ) -> Self {
+    pub(crate) fn libtest(selection: LibtestSelection, required_suites: Vec<LibtestSuite>) -> Self {
+        let mut packages = Vec::new();
+        for suite in &required_suites {
+            if !packages.contains(&suite.package) {
+                packages.push(suite.package);
+            }
+        }
         Self::LibtestTarget(LibtestTarget {
-            package,
-            target,
-            filter,
+            packages,
+            selection,
+            required_suites,
+        })
+    }
+
+    pub(crate) fn dotnet_test(
+        command: DotnetTestCommand,
+        required_tests: Vec<DotnetTestIdentity>,
+        expected_executed: usize,
+        passed_inventory_digest: Option<&'static str>,
+    ) -> Self {
+        Self::DotnetTestTarget(DotnetTestTarget {
+            command,
             required_tests,
-            minimum_executed,
+            expected_executed,
+            passed_inventory_digest,
         })
     }
 
@@ -118,24 +131,37 @@ impl EvidencePolicy {
         })
     }
 
+    pub(crate) fn artifact_inspection(program: &'static str, args: Vec<&'static str>) -> Self {
+        Self::ArtifactInspection(ArtifactInspectionCommand { program, args })
+    }
+
     pub(crate) fn required_libtest(
         capability: &'static str,
-        package: &'static str,
-        target: CargoTestTarget,
-        filter: Option<&'static str>,
-        required_tests: Vec<&'static str>,
-        minimum_executed: usize,
+        selection: LibtestSelection,
+        required_suites: Vec<LibtestSuite>,
     ) -> Self {
         Self::RequiredCapability(RequiredCapability {
             capability,
-            oracle: Box::new(Self::LibtestTarget(LibtestTarget {
-                package,
-                target,
-                filter,
-                required_tests,
-                minimum_executed,
-            })),
+            oracle: Box::new(Self::libtest(selection, required_suites)),
         })
+    }
+
+    pub(crate) fn retain_libtest_hosts(&mut self, scope: ModeledHostScope) {
+        match self {
+            Self::LibtestTarget(target) => {
+                for suite in &mut target.required_suites {
+                    suite.retain_scope(scope);
+                }
+            }
+            Self::RequiredCapability(required) => {
+                required.oracle.retain_libtest_hosts(scope);
+            }
+            Self::MaintenanceCommand
+            | Self::CompileOnly
+            | Self::DotnetTestTarget(_)
+            | Self::CustomHarness(_)
+            | Self::ArtifactInspection(_) => {}
+        }
     }
 
     pub(crate) fn kind(&self) -> &'static str {
@@ -143,8 +169,9 @@ impl EvidencePolicy {
             Self::MaintenanceCommand => "maintenance-command",
             Self::CompileOnly => "compile-only",
             Self::LibtestTarget(_) => "libtest-target",
+            Self::DotnetTestTarget(_) => "dotnet-test-target",
             Self::CustomHarness(_) => "custom-harness",
-            Self::ArtifactInspection => "artifact-inspection",
+            Self::ArtifactInspection(_) => "artifact-inspection",
             Self::RequiredCapability(_) => "required-capability",
         }
     }
@@ -156,13 +183,111 @@ impl EvidencePolicy {
         }
     }
 
+    pub(crate) fn is_libtest(&self) -> bool {
+        match self {
+            Self::LibtestTarget(_) => true,
+            Self::RequiredCapability(required) => required.oracle.is_libtest(),
+            _ => false,
+        }
+    }
+
+    pub(crate) fn is_dotnet_test(&self) -> bool {
+        match self {
+            Self::DotnetTestTarget(_) => true,
+            Self::RequiredCapability(required) => required.oracle.is_dotnet_test(),
+            _ => false,
+        }
+    }
+
+    pub(crate) fn artifact_required_path_error(
+        &self,
+        required_artifacts: &[&str],
+    ) -> Option<String> {
+        match self {
+            Self::ArtifactInspection(command) => {
+                for (index, path) in required_artifacts.iter().copied().enumerate() {
+                    if required_artifacts[..index].contains(&path) {
+                        return Some(format!(
+                            "artifact inspection duplicates required artifact `{path}`"
+                        ));
+                    }
+                    let occurrences = command
+                        .args
+                        .iter()
+                        .filter(|argument| **argument == path)
+                        .count();
+                    let inspection_occurrences =
+                        match (command.program, command.args.first().copied()) {
+                            ("grep", _) => usize::from(
+                                command
+                                    .args
+                                    .last()
+                                    .is_some_and(|argument| *argument == path),
+                            ),
+                            ("cargo" | "dotnet", Some("run")) => command
+                                .args
+                                .iter()
+                                .position(|argument| *argument == "--")
+                                .map_or(&[][..], |separator| &command.args[separator + 1..])
+                                .iter()
+                                .filter(|argument| **argument == path)
+                                .count(),
+                            _ => occurrences,
+                        };
+                    if occurrences != 1 || inspection_occurrences != 1 {
+                        return Some(format!(
+                            "artifact inspection command must consume required artifact `{path}` exactly once; found {occurrences} total and {inspection_occurrences} inspection operands"
+                        ));
+                    }
+                }
+                None
+            }
+            Self::RequiredCapability(required) => required
+                .oracle
+                .artifact_required_path_error(required_artifacts),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn evidence_artifact_path_error(&self, paths: &[&str]) -> Option<String> {
+        match self {
+            Self::DotnetTestTarget(target) => (paths != [target.command.trx.path]).then(|| {
+                format!(
+                    "dotnet test evidence requires exactly TRX artifact `{}`; found {paths:?}",
+                    target.command.trx.path
+                )
+            }),
+            Self::RequiredCapability(required) => {
+                required.oracle.evidence_artifact_path_error(paths)
+            }
+            _ if paths.is_empty() => None,
+            _ => Some(format!(
+                "{} evidence does not accept produced evidence artifacts {paths:?}",
+                self.kind()
+            )),
+        }
+    }
+
+    pub(crate) fn requires_fresh_execution(&self) -> bool {
+        match self {
+            Self::LibtestTarget(_) | Self::DotnetTestTarget(_) | Self::CustomHarness(_) => true,
+            Self::RequiredCapability(required) => required.oracle.requires_fresh_execution(),
+            Self::MaintenanceCommand | Self::CompileOnly | Self::ArtifactInspection(_) => false,
+        }
+    }
+
     pub(crate) fn descriptor(&self) -> String {
         match self {
-            Self::MaintenanceCommand | Self::CompileOnly | Self::ArtifactInspection => {
-                self.kind().to_string()
-            }
+            Self::MaintenanceCommand | Self::CompileOnly => self.kind().to_string(),
+            Self::ArtifactInspection(command) => format!(
+                "artifact-inspection:program={:?}:args={:?}",
+                command.program, command.args
+            ),
             Self::LibtestTarget(target) => {
                 format!("libtest-target:{}", target.descriptor())
+            }
+            Self::DotnetTestTarget(target) => {
+                format!("dotnet-test-target:{}", target.descriptor())
             }
             Self::CustomHarness(harness) => format!(
                 "custom-harness:success={:?}:count-prefix={:?}:minimum={}",
@@ -178,10 +303,16 @@ impl EvidencePolicy {
 
     pub(crate) fn to_json(&self) -> Value {
         match self {
-            Self::MaintenanceCommand | Self::CompileOnly | Self::ArtifactInspection => {
+            Self::MaintenanceCommand | Self::CompileOnly => {
                 json!({ "kind": self.kind() })
             }
+            Self::ArtifactInspection(command) => json!({
+                "kind": self.kind(),
+                "program": command.program,
+                "args": &command.args,
+            }),
             Self::LibtestTarget(target) => target.to_json(),
+            Self::DotnetTestTarget(target) => target.to_json(),
             Self::CustomHarness(harness) => custom_harness_json(harness),
             Self::RequiredCapability(required) => json!({
                 "kind": self.kind(),
@@ -198,21 +329,29 @@ impl EvidencePolicy {
         produced_artifacts: usize,
         required_artifacts: usize,
     ) -> Option<String> {
+        if let Some(error) = no_op_mode_error(program, args) {
+            return Some(error);
+        }
         match self {
-            Self::MaintenanceCommand => is_test_command(program, args)
-                .then(|| "test commands cannot use maintenance-command evidence".to_string()),
+            Self::MaintenanceCommand => maintenance_command_error(program, args),
             Self::CompileOnly => (!is_compile_only_command(program, args)).then(|| {
-                "compile-only evidence requires cargo build/check, cargo test --no-run, or dotnet build"
+                "compile-only evidence requires cargo build/check or cargo test --no-run"
                     .to_string()
             }),
             Self::LibtestTarget(target) => libtest_configuration_error(program, args, target),
-            Self::CustomHarness(harness) => custom_harness_configuration_error(harness),
-            Self::ArtifactInspection => {
-                (produced_artifacts + required_artifacts == 0).then(|| {
-                    "artifact-inspection evidence requires a declared workspace artifact"
-                        .to_string()
-                })
+            Self::DotnetTestTarget(target) => {
+                dotnet_test_configuration_error(program, args, target)
             }
+            Self::CustomHarness(harness) => {
+                custom_harness_configuration_error(program, args, harness)
+            }
+            Self::ArtifactInspection(command) => artifact_inspection_configuration_error(
+                program,
+                args,
+                command,
+                produced_artifacts,
+                required_artifacts,
+            ),
             Self::RequiredCapability(required) => {
                 if required.capability.is_empty() {
                     Some("required-capability evidence requires a capability name".to_string())
@@ -228,6 +367,7 @@ impl EvidencePolicy {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn qualify(
         &self,
         stdout: Option<&str>,
@@ -235,41 +375,62 @@ impl EvidencePolicy {
         produced_artifacts: usize,
         required_artifacts: usize,
     ) -> Result<String, String> {
+        self.qualify_with_artifacts(stdout, stderr, &[], produced_artifacts, required_artifacts)
+    }
+
+    pub(crate) fn qualify_with_artifacts(
+        &self,
+        stdout: Option<&str>,
+        stderr: Option<&str>,
+        evidence_artifacts: &[EvidenceArtifact<'_>],
+        produced_artifacts: usize,
+        required_artifacts: usize,
+    ) -> Result<String, String> {
         match self {
             Self::MaintenanceCommand => Ok("qualified by command exit contract".to_string()),
             Self::CompileOnly => Ok("qualified as compile-only; no tests claimed".to_string()),
             Self::LibtestTarget(target) => qualify_libtest(target, stdout, stderr),
+            Self::DotnetTestTarget(target) => {
+                qualify_dotnet_test(target, stdout, stderr, evidence_artifacts)
+            }
             Self::CustomHarness(harness) => qualify_custom_harness(harness, stdout, stderr),
-            Self::ArtifactInspection => qualify_artifacts(produced_artifacts, required_artifacts),
+            Self::ArtifactInspection(_) => {
+                qualify_artifacts(produced_artifacts, required_artifacts)
+            }
             Self::RequiredCapability(required) => required
                 .oracle
-                .qualify(stdout, stderr, produced_artifacts, required_artifacts)
+                .qualify_with_artifacts(
+                    stdout,
+                    stderr,
+                    evidence_artifacts,
+                    produced_artifacts,
+                    required_artifacts,
+                )
                 .map(|detail| format!("{} capability: {detail}", required.capability)),
         }
     }
-}
 
-impl LibtestTarget {
-    fn descriptor(&self) -> String {
-        format!(
-            "package={}:target={}:filter={:?}:required={:?}:minimum={}",
-            self.package,
-            self.target.descriptor(),
-            self.filter,
-            self.required_tests,
-            self.minimum_executed
-        )
-    }
-
-    fn to_json(&self) -> Value {
-        json!({
-            "kind": "libtest-target",
-            "package": self.package,
-            "target": self.target.to_json(),
-            "filter": self.filter,
-            "requiredTests": self.required_tests,
-            "minimumExecuted": self.minimum_executed,
-        })
+    pub(crate) fn passed_inventory_review(
+        &self,
+        stdout: Option<&str>,
+        stderr: Option<&str>,
+        evidence_artifacts: &[EvidenceArtifact<'_>],
+    ) -> Result<Option<PassedInventoryReview>, String> {
+        match self {
+            Self::LibtestTarget(target) => review_libtest(target, stdout, stderr).map(Some),
+            Self::DotnetTestTarget(target) => {
+                review_dotnet_test(target, evidence_artifacts).map(Some)
+            }
+            Self::RequiredCapability(required) => {
+                required
+                    .oracle
+                    .passed_inventory_review(stdout, stderr, evidence_artifacts)
+            }
+            Self::MaintenanceCommand
+            | Self::CompileOnly
+            | Self::CustomHarness(_)
+            | Self::ArtifactInspection(_) => Ok(None),
+        }
     }
 }
 
@@ -280,113 +441,6 @@ fn custom_harness_json(harness: &CustomHarness) -> Value {
         "countPrefix": harness.count_prefix,
         "minimumCount": harness.minimum_count,
     })
-}
-
-fn is_test_command(program: &str, args: &[&str]) -> bool {
-    matches!(args.first(), Some(&"test")) && matches!(program, "cargo" | "dotnet")
-}
-
-fn is_compile_only_command(program: &str, args: &[&str]) -> bool {
-    match (program, args.first().copied()) {
-        ("cargo", Some("build" | "check")) | ("dotnet", Some("build")) => true,
-        ("cargo", Some("test")) => args.contains(&"--no-run"),
-        _ => false,
-    }
-}
-
-fn libtest_configuration_error(
-    program: &str,
-    args: &[&str],
-    target: &LibtestTarget,
-) -> Option<String> {
-    if program != "cargo" || args.first().copied() != Some("test") {
-        return Some("libtest-target evidence requires a cargo test command".to_string());
-    }
-    if target.minimum_executed == 0 {
-        return Some("libtest-target minimum executed count must be positive".to_string());
-    }
-    if !has_option_value(args, "-p", target.package)
-        && !has_option_value(args, "--package", target.package)
-    {
-        return Some(format!(
-            "libtest-target package `{}` does not match the cargo command",
-            target.package
-        ));
-    }
-    let target_error = match target.target {
-        CargoTestTarget::Default => ["--lib", "--bin", "--test"]
-            .iter()
-            .any(|flag| args.contains(flag))
-            .then(|| "libtest default target conflicts with an explicit cargo target".to_string()),
-        CargoTestTarget::Lib => {
-            (!args.contains(&"--lib")).then(|| "libtest target requires --lib".to_string())
-        }
-        CargoTestTarget::Bin(name) => (!has_option_value(args, "--bin", name))
-            .then(|| format!("libtest target requires --bin {name}")),
-        CargoTestTarget::IntegrationTest(name) => (!has_option_value(args, "--test", name))
-            .then(|| format!("libtest target requires --test {name}")),
-    };
-    if target_error.is_some() {
-        return target_error;
-    }
-    if args.contains(&"--exact") {
-        let Some(filter) = target.filter else {
-            return Some("exact libtest execution requires an explicit policy filter".to_string());
-        };
-        if !target.required_tests.contains(&filter) {
-            return Some(format!(
-                "exact libtest filter `{filter}` must be a required discovered test"
-            ));
-        }
-    }
-    match target.filter {
-        Some(filter) if !has_positional_filter(args_before_harness(args), filter) => Some(format!(
-            "libtest filter `{filter}` does not match the cargo command"
-        )),
-        None => None,
-        Some(_) => None,
-    }
-}
-
-fn custom_harness_configuration_error(harness: &CustomHarness) -> Option<String> {
-    if harness.success_marker.is_empty() || harness.count_prefix.is_empty() {
-        Some("custom-harness evidence markers must not be empty".to_string())
-    } else if harness.minimum_count == 0 {
-        Some("custom-harness minimum count must be positive".to_string())
-    } else {
-        None
-    }
-}
-
-fn has_option_value(args: &[&str], option: &str, expected: &str) -> bool {
-    args.windows(2)
-        .any(|pair| pair[0] == option && pair[1] == expected)
-}
-
-fn has_positional_filter(args: &[&str], expected: &str) -> bool {
-    const VALUE_OPTIONS: &[&str] = &[
-        "-p",
-        "--package",
-        "--bin",
-        "--test",
-        "--example",
-        "--features",
-        "--target",
-        "--target-dir",
-        "--manifest-path",
-        "--profile",
-        "--jobs",
-        "-j",
-    ];
-    args.iter().enumerate().any(|(index, arg)| {
-        *arg == expected && index > 0 && !VALUE_OPTIONS.contains(&args[index.saturating_sub(1)])
-    })
-}
-
-fn args_before_harness<'a>(args: &'a [&str]) -> &'a [&'a str] {
-    args.iter()
-        .position(|arg| *arg == "--")
-        .map_or(args, |index| &args[..index])
 }
 
 fn qualify_custom_harness(

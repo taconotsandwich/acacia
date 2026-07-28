@@ -1,14 +1,6 @@
 pub(crate) fn feature_isolation_steps() -> Vec<Step> {
     vec![
-        libtest_step(
-            "isolation.node-featureless-tests",
-            "node scripting-off tests",
-            vec!["test", "-p", "acacia-node", "--no-default-features"],
-            None,
-            vec![],
-            1,
-        )
-        .with_timeout(Duration::from_secs(180)),
+        node_featureless_test_step(),
         Step::command(
             "isolation.vfx-featureless-build",
             "vfx no-default-features build",
@@ -146,6 +138,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "isolation.editor-runtime-3d-check",
@@ -161,6 +154,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "isolation.editor-runtime-render-check",
@@ -176,6 +170,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "isolation.editor-shell-render-check",
@@ -191,6 +186,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "isolation.runtime-wasm-featureless-check",
@@ -269,7 +265,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-render2d,acacia-window",
             ],
         )
-        .with_evidence(EvidencePolicy::ArtifactInspection)
+        .with_artifact_evidence()
         .producing_workspace_artifact(RUNTIME_WASM32_CDYLIB)
         .with_timeout(Duration::from_secs(600)),
         runtime_wasm32_export_tripwire_step(
@@ -295,7 +291,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-render3d,acacia-window",
             ],
         )
-        .with_evidence(EvidencePolicy::ArtifactInspection)
+        .with_artifact_evidence()
         .producing_workspace_artifact(RUNTIME_WASM32_CDYLIB)
         .with_timeout(Duration::from_secs(600)),
         runtime_wasm32_export_tripwire_step(
@@ -330,6 +326,7 @@ const RUNTIME_WASM32_CDYLIB: &str = "target/wasm32-unknown-unknown/debug/acacia_
 // tripwire fails loudly even under `--keep-going`.
 fn runtime_wasm32_artifact_reset_step(id: &'static str, name: &'static str) -> Step {
     Step::command(id, name, "rm", vec!["-f", RUNTIME_WASM32_CDYLIB])
+        .no_cache()
         .with_timeout(Duration::from_secs(30))
 }
 
@@ -348,7 +345,7 @@ fn runtime_wasm32_export_tripwire_step(id: &'static str, name: &'static str) -> 
         "grep",
         vec!["-q", "-a", "acacia_runtime_run_web", RUNTIME_WASM32_CDYLIB],
     )
-    .with_evidence(EvidencePolicy::ArtifactInspection)
+    .with_artifact_evidence()
     .requiring_workspace_artifact(RUNTIME_WASM32_CDYLIB)
     .with_timeout(Duration::from_secs(30))
 }

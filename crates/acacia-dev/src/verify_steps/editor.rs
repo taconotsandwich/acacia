@@ -22,7 +22,7 @@ fn import_fixture_worker_step() -> Step {
             "target/acacia-dev/import-fixture-worker",
         ],
     )
-    .with_evidence(EvidencePolicy::ArtifactInspection)
+    .with_artifact_evidence()
     .producing_workspace_executable(IMPORT_FIXTURE_WORKER)
     .with_timeout(Duration::from_secs(600))
 }
@@ -31,19 +31,27 @@ fn fixture_backed_editor_test(
     id: &'static str,
     name: &'static str,
     args: Vec<&'static str>,
-    filter: Option<&'static str>,
-    required_tests: Vec<&'static str>,
-    minimum_executed: usize,
+    selection: LibtestSelection,
+    suite: LibtestSuite,
     timeout: Duration,
 ) -> Step {
-    libtest_step(
-        id,
-        name,
-        args,
-        filter,
-        required_tests,
-        minimum_executed,
-    )
+    libtest_step(id, name, args, selection, vec![suite])
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+        .with_timeout(timeout)
+}
+
+fn fixture_backed_editor_package_test(
+    id: &'static str,
+    name: &'static str,
+    args: Vec<&'static str>,
+    selection: LibtestSelection,
+    required_suites: Vec<LibtestSuite>,
+    timeout: Duration,
+) -> Step {
+    libtest_step(id, name, args, selection, required_suites)
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_timeout(timeout)
@@ -62,9 +70,13 @@ fn editor_workflow_test_step() -> Step {
             "--test",
             "workflows",
         ],
-        None,
-        vec![],
-        1,
+        LibtestSelection::new(None, false, false),
+        LibtestSuite::new(
+            "acacia-editor",
+            CargoTestTarget::IntegrationTest("workflows"),
+            vec!["headless_world::headless_host_world_asset_and_console_routes_workflow"],
+            6,
+        ),
         Duration::from_secs(180),
     )
 }
@@ -82,9 +94,13 @@ fn editor_ux_snapshot_test_step() -> Step {
             "--test",
             "ux_snapshots",
         ],
-        None,
-        vec![],
-        1,
+        LibtestSelection::new(None, false, false),
+        LibtestSuite::new(
+            "acacia-editor",
+            CargoTestTarget::IntegrationTest("ux_snapshots"),
+            vec!["routes::route_schema_and_session_replay_ux_contract_snapshot"],
+            9,
+        ),
         Duration::from_secs(180),
     )
 }
@@ -101,10 +117,14 @@ fn editor_cli_test_step() -> Step {
             "import-worker-fixtures",
             "--lib",
         ],
-        None,
-        vec![],
-        1,
-        Duration::from_secs(180),
+        LibtestSelection::new(None, false, false),
+        LibtestSuite::new(
+            "acacia-editor-cli",
+            CargoTestTarget::Lib,
+            vec!["editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample"],
+            7,
+        ),
+        Duration::from_secs(300),
     )
 }
 
@@ -124,10 +144,13 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             "replay.protocol-unit",
             "editor protocol replay unit tests",
             vec!["test", "-p", "acacia-editor", "protocol::tests::"],
-            Some("protocol::tests::"),
-            vec![],
-            1,
+            LibtestSelection::new(Some("protocol::tests::"), false, false).with_package_wide(true),
+            editor_filtered_suites(
+                vec!["protocol::tests::session_dispatch_rejects_old_and_bad_shapes"],
+                3,
+            ),
         )
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
             "replay.route-registry-contract",
@@ -139,9 +162,13 @@ pub(crate) fn replay_steps() -> Vec<Step> {
                 "--test",
                 "registry_contract",
             ],
-            None,
-            vec![],
-            1,
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-editor-protocol",
+                CargoTestTarget::IntegrationTest("registry_contract"),
+                vec!["live_render_dimensions_are_an_all_or_none_pair"],
+                4,
+            )],
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -154,9 +181,13 @@ pub(crate) fn replay_steps() -> Vec<Step> {
                 "--test",
                 "registry_architecture",
             ],
-            None,
-            vec![],
-            1,
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-editor-protocol",
+                CargoTestTarget::IntegrationTest("registry_architecture"),
+                vec!["production_rust_route_literals_live_only_in_the_protocol_registry"],
+                3,
+            )],
         )
         .with_timeout(Duration::from_secs(180)),
         fixture_backed_editor_test(
@@ -172,12 +203,16 @@ pub(crate) fn replay_steps() -> Vec<Step> {
                 "ux_snapshots",
                 "route_schema_and_session_replay",
             ],
-            Some("route_schema_and_session_replay"),
-            vec![],
-            1,
+            LibtestSelection::new(Some("route_schema_and_session_replay"), false, false),
+            LibtestSuite::new(
+                "acacia-editor",
+                CargoTestTarget::IntegrationTest("ux_snapshots"),
+                vec!["routes::route_schema_and_session_replay_ux_contract_snapshot"],
+                1,
+            ),
             Duration::from_secs(180),
         ),
-        fixture_backed_editor_test(
+        fixture_backed_editor_package_test(
             "replay.cli-session-log",
             "editor CLI replay tests",
             vec![
@@ -188,9 +223,18 @@ pub(crate) fn replay_steps() -> Vec<Step> {
                 "import-worker-fixtures",
                 "editor::session_log_records_replayable_requests_and_responses",
             ],
-            Some("editor::session_log_records_replayable_requests_and_responses"),
-            vec![],
-            1,
+            LibtestSelection::new(
+                Some("editor::session_log_records_replayable_requests_and_responses"),
+                false,
+                false,
+            )
+            .with_package_wide(true),
+            vec![LibtestSuite::new(
+                "acacia-editor-cli",
+                CargoTestTarget::Lib,
+                vec!["editor::session_log_records_replayable_requests_and_responses"],
+                1,
+            )],
             Duration::from_secs(180),
         ),
     ]
@@ -212,9 +256,13 @@ pub(crate) fn ui_doc_steps() -> Vec<Step> {
                 "ux_snapshots",
                 "ui_document_style",
             ],
-            Some("ui_document_style"),
-            vec![],
-            1,
+            LibtestSelection::new(Some("ui_document_style"), false, false),
+            LibtestSuite::new(
+                "acacia-editor",
+                CargoTestTarget::IntegrationTest("ux_snapshots"),
+                vec!["ui_style::ui_document_style_route_validation_snapshot"],
+                1,
+            ),
             Duration::from_secs(180),
         ),
     ]
@@ -236,9 +284,13 @@ pub(crate) fn input_steps() -> Vec<Step> {
                 "ux_snapshots",
                 "input_route",
             ],
-            Some("input_route"),
-            vec![],
-            1,
+            LibtestSelection::new(Some("input_route"), false, false),
+            LibtestSuite::new(
+                "acacia-editor",
+                CargoTestTarget::IntegrationTest("ux_snapshots"),
+                vec!["input::input_route_validation_snapshot"],
+                1,
+            ),
             Duration::from_secs(180),
         ),
         coreclr_no_run_step(
@@ -260,9 +312,20 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "acacia-ui",
                 "scaled_overlay_pointer_maps_viewport_position_to_canvas_layout",
             ],
-            Some("scaled_overlay_pointer_maps_viewport_position_to_canvas_layout"),
-            vec![],
-            1,
+            LibtestSelection::new(
+                Some("scaled_overlay_pointer_maps_viewport_position_to_canvas_layout"),
+                false,
+                false,
+            )
+            .with_package_wide(true),
+            vec![LibtestSuite::new(
+                "acacia-ui",
+                CargoTestTarget::Lib,
+                vec![
+                    "systems::tests::scaled_overlay_pointer_maps_viewport_position_to_canvas_layout",
+                ],
+                1,
+            )],
         )
         .with_timeout(Duration::from_secs(180))
         .no_cache(),
@@ -275,12 +338,23 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "acacia-editor-shell",
                 "--test",
                 "viewport_render",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-ui",
                 "reload_world_does_not_accumulate_entities",
             ],
-            Some("reload_world_does_not_accumulate_entities"),
-            vec![],
-            1,
+            LibtestSelection::new(
+                Some("reload_world_does_not_accumulate_entities"),
+                false,
+                false,
+            ),
+            vec![LibtestSuite::new(
+                "acacia-editor-shell",
+                CargoTestTarget::IntegrationTest("viewport_render"),
+                vec!["reload_world_does_not_accumulate_entities"],
+                1,
+            )],
         )
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(600))
         .no_cache(),
         libtest_step(
@@ -292,12 +366,23 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "acacia-editor-shell",
                 "--test",
                 "viewport_render",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-ui",
                 "execute_command_runs_builtins_on_preview_world",
             ],
-            Some("execute_command_runs_builtins_on_preview_world"),
-            vec![],
-            1,
+            LibtestSelection::new(
+                Some("execute_command_runs_builtins_on_preview_world"),
+                false,
+                false,
+            ),
+            vec![LibtestSuite::new(
+                "acacia-editor-shell",
+                CargoTestTarget::IntegrationTest("viewport_render"),
+                vec!["execute_command_runs_builtins_on_preview_world"],
+                1,
+            )],
         )
+        .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180))
         .no_cache(),
     ]

@@ -7,9 +7,21 @@ include!("tests/runner.rs");
 include!("tests/process.rs");
 include!("tests/process_signals.rs");
 include!("tests/evidence.rs");
+include!("tests/evidence_artifacts.rs");
+include!("tests/evidence_hosts.rs");
+include!("tests/evidence_structure.rs");
+include!("tests/evidence_cache.rs");
+include!("tests/evidence_multi_package.rs");
+include!("tests/evidence_targets.rs");
+include!("tests/evidence_dotnet_targets.rs");
+include!("tests/evidence_selection.rs");
 include!("tests/artifacts.rs");
 include!("tests/cache.rs");
+include!("tests/cache_policy.rs");
+include!("tests/cache_input_stability.rs");
 include!("tests/inputs.rs");
+include!("tests/source_stability.rs");
+include!("tests/verifier_identity.rs");
 include!("tests/prewarm.rs");
 include!("tests/editor_tiers.rs");
 include!("tests/tiers.rs");
@@ -620,23 +632,4 @@ fn osascript(script: &str) -> Result<String, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ))
     }
-}
-
-fn program_exists(program: &str) -> bool {
-    let Some(path) = std::env::var_os("PATH") else {
-        return false;
-    };
-    program_exists_in_path(program, &path)
-}
-
-fn missing_programs_in_path<'a>(programs: &'a [&'a str], path: &OsStr) -> Vec<&'a str> {
-    programs
-        .iter()
-        .copied()
-        .filter(|program| !program_exists_in_path(program, path))
-        .collect()
-}
-
-fn program_exists_in_path(program: &str, path: &OsStr) -> bool {
-    std::env::split_paths(path).any(|dir| dir.join(program).is_file())
 }

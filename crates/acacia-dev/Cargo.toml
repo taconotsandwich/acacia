@@ -12,8 +12,10 @@ acacia-project = { path = "../acacia-project" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-shader = { path = "../acacia-shader", default-features = false }
 cargo_metadata = { workspace = true }
+roxmltree = "=0.21.1"
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 syn = { version = "=2.0.118", features = ["full", "visit"] }
 toml.workspace = true
 tempfile.workspace = true

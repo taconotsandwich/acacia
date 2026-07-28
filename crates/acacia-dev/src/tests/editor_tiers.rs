@@ -58,6 +58,10 @@ fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
     );
 
     for consumer in &steps[1..] {
+        assert_eq!(
+            consumer.kind,
+            StepKind::HostRequired(HostPlatform::UnixDesktop)
+        );
         assert!(consumer.args.contains(&"--features"));
         assert!(consumer.args.contains(&"import-worker-fixtures"));
         assert_eq!(
@@ -97,9 +101,35 @@ fn fast_tier_executes_feature_gated_editor_contracts() {
         .expect("fast tier must run editor tests");
     assert!(producer_index < editor_index);
     let editor = &steps[editor_index];
-    assert!(editor.args.contains(&"--features"));
-    assert!(editor.args.contains(&"import-worker-fixtures"));
+    assert_eq!(
+        editor.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
+    let feature_index = editor
+        .args
+        .iter()
+        .position(|argument| *argument == "--features")
+        .expect("editor tests must select their required features");
+    assert!(editor.args[feature_index + 1]
+        .split(',')
+        .any(|feature| feature == "import-worker-fixtures"));
     assert_eq!(editor.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+    for name in [
+        "dev tooling baseline clippy",
+        "dev runner unit tests",
+        "editor baseline clippy",
+        "editor runtime ordinary tests",
+        "editor shell unit tests",
+        "editor CLI session tests",
+        "MCP protocol tests",
+        "C# Editor tests",
+    ] {
+        let step = steps
+            .iter()
+            .find(|step| step.name == name)
+            .unwrap_or_else(|| panic!("fast tier must contain {name}"));
+        assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
+    }
 }
 
 #[test]
@@ -133,9 +163,9 @@ fn fast_tier_executes_import_rejection_contracts() {
         .iter()
         .find(|step| step.name == "sprite atlas option rejection contract")
         .expect("fast tier must reject ignored atlas options");
-    assert!(atlas
-        .args
-        .contains(&"sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored"));
+    assert!(atlas.args.contains(
+        &"sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored"
+    ));
     assert!(atlas.args.contains(&"--exact"));
 }
 
@@ -162,10 +192,23 @@ fn managed_package_verifier_requires_every_declared_dll() {
 fn viewport_tier_stays_headless_and_model_focused() {
     let steps = viewport_steps();
     assert_eq!(steps.len(), 3);
-    assert!(steps.iter().all(|step| step.kind == StepKind::Command));
-    assert!(steps.iter().any(|step| step
-        .args
-        .contains(&"scaled_overlay_pointer_maps_viewport_position_to_canvas_layout")));
+    let pointer_mapping = steps
+        .iter()
+        .find(|step| {
+            step.args
+                .contains(&"scaled_overlay_pointer_maps_viewport_position_to_canvas_layout")
+        })
+        .expect("viewport verification must retain the runtime UI mapping contract");
+    assert_eq!(pointer_mapping.kind, StepKind::Command);
+    for editor_step in steps
+        .iter()
+        .filter(|step| step.args.contains(&"acacia-editor-shell"))
+    {
+        assert_eq!(
+            editor_step.kind,
+            StepKind::HostRequired(HostPlatform::UnixDesktop)
+        );
+    }
     let reload = steps
         .iter()
         .find(|step| {

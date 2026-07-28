@@ -350,19 +350,53 @@ fn all_ignores_the_recorded_pass_and_records_the_fresh_one() {
 fn all_leaves_no_step_reusable_for_the_prewarm() {
     let temp = tempfile::tempdir().unwrap();
     let mut cache = StepCache::load(temp.path());
-    cache.record("test.fixture", "fp");
-    let steps = vec![test_step("warm step", "cargo", vec!["check"])];
+    cache.record_with_artifacts(
+        "test.fixture",
+        "compile-only",
+        "fp",
+        std::collections::BTreeMap::new(),
+    );
+    let steps = vec![
+        test_step("warm step", "cargo", vec!["check"])
+            .with_evidence(EvidencePolicy::CompileOnly),
+    ];
     let fingerprints = vec![Some("fp".to_string())];
 
     assert_eq!(
-        reusable_step_names(temp.path(), &steps, &fingerprints, Some(&cache), true)
+        reusable_step_ids(temp.path(), &steps, &fingerprints, Some(&cache), true)
             .into_iter()
             .collect::<Vec<_>>(),
-        vec!["warm step"]
+        vec!["test.fixture"]
     );
     assert!(
-        reusable_step_names(temp.path(), &steps, &fingerprints, Some(&cache), false).is_empty(),
+        reusable_step_ids(temp.path(), &steps, &fingerprints, Some(&cache), false).is_empty(),
         "--all must prewarm every step"
+    );
+}
+
+#[test]
+fn reusable_prewarm_identity_uses_step_ids_when_displays_collide() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut cache = StepCache::load(temp.path());
+    cache.record_with_artifacts(
+        "test.fixture",
+        "compile-only",
+        "first",
+        std::collections::BTreeMap::new(),
+    );
+    let first = test_step("same display", "cargo", vec!["check"])
+        .with_evidence(EvidencePolicy::CompileOnly);
+    let mut second = test_step("same display", "cargo", vec!["check"])
+        .with_evidence(EvidencePolicy::CompileOnly);
+    second.id = StepId::new("test.second-fixture");
+    let steps = vec![first, second];
+    let fingerprints = vec![Some("first".to_owned()), Some("second".to_owned())];
+
+    assert_eq!(
+        reusable_step_ids(temp.path(), &steps, &fingerprints, Some(&cache), true)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec!["test.fixture"]
     );
 }
 

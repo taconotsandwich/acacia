@@ -8,11 +8,11 @@ use serde_json::{json, Value};
 use super::{
     step::Step,
     verify_steps::{
-        acceptance_steps, all_steps, android_steps, coreclr_steps, dogfood_runtime_steps,
-        dogfood_steps, editor_steps, fast_steps, feature_isolation_steps, gpu_readback_steps,
-        gpu_runtime_steps, gpu_shell_steps, gpu_steps, input_steps, linux_steps, mac_steps,
-        physics_steps, quality_steps, release_steps, replay_steps, tilemap_steps, ui_doc_steps,
-        ui_linux_steps, ui_mac_steps, viewport_steps,
+        acceptance_steps, all_steps, coreclr_steps, dogfood_runtime_steps, dogfood_steps,
+        editor_steps, fast_steps, feature_isolation_steps, gpu_readback_steps, gpu_runtime_steps,
+        gpu_shell_steps, gpu_steps, input_steps, linux_steps, mac_steps, physics_steps,
+        quality_steps, release_steps, replay_steps, tilemap_steps, ui_doc_steps, ui_linux_steps,
+        ui_mac_steps, viewport_steps,
     },
 };
 
@@ -41,9 +41,7 @@ pub(crate) enum VerifyTier {
     Quality,
     Mac,
     Linux,
-    Android,
     AllAvailable,
-    AllStrict,
 }
 
 impl VerifyTier {
@@ -71,9 +69,7 @@ impl VerifyTier {
         Self::Quality,
         Self::Mac,
         Self::Linux,
-        Self::Android,
         Self::AllAvailable,
-        Self::AllStrict,
     ];
 
     pub(crate) fn parse(value: &str) -> Result<Self, String> {
@@ -101,11 +97,9 @@ impl VerifyTier {
             "quality" => Ok(Self::Quality),
             "mac" => Ok(Self::Mac),
             "linux" => Ok(Self::Linux),
-            "android" => Ok(Self::Android),
             "all" => Ok(Self::AllAvailable),
-            "all-strict" => Ok(Self::AllStrict),
             other => Err(format!(
-                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, acceptance, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, android, all, or all-strict)"
+                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, acceptance, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, or all)"
             )),
         }
     }
@@ -135,9 +129,7 @@ impl VerifyTier {
             Self::Quality => "quality",
             Self::Mac => "mac",
             Self::Linux => "linux",
-            Self::Android => "android",
             Self::AllAvailable => "all",
-            Self::AllStrict => "all-strict",
         }
     }
 
@@ -164,11 +156,9 @@ impl VerifyTier {
             Self::FeatureIsolation => "Single-feature build isolation checks",
             Self::Release => "Release build and bundle contract checks",
             Self::Quality => "Dependency-boundary, warnings, and supply-chain gates",
-            Self::Mac => "macOS aggregate, allowing unavailable host requirements",
-            Self::Linux => "Linux aggregate, allowing unavailable host requirements",
-            Self::Android => "Android aggregate, allowing unavailable host requirements",
+            Self::Mac => "macOS aggregate requiring its native host evidence",
+            Self::Linux => "Linux aggregate requiring its native host evidence",
             Self::AllAvailable => "All checks, allowing unavailable host requirements",
-            Self::AllStrict => "All checks, requiring every host requirement",
         }
     }
 
@@ -197,16 +187,34 @@ impl VerifyTier {
             Self::Quality => quality_steps(),
             Self::Mac => mac_steps(),
             Self::Linux => linux_steps(),
-            Self::Android => android_steps(),
-            Self::AllAvailable | Self::AllStrict => all_steps(),
+            Self::AllAvailable => all_steps(),
         }
     }
 
     pub(super) fn tolerates_unavailable_requirements(self) -> bool {
-        matches!(
-            self,
-            Self::Mac | Self::Linux | Self::Android | Self::AllAvailable
-        )
+        self == Self::AllAvailable
+    }
+
+    pub(crate) fn host_requirement_error(self) -> Option<String> {
+        match self {
+            Self::Mac if !cfg!(all(target_os = "macos", target_arch = "aarch64")) => Some(
+                "the mac tier requires an aarch64 macOS host so its native evidence cannot be skipped"
+                    .to_string(),
+            ),
+            Self::Linux
+                if !cfg!(all(
+                    target_os = "linux",
+                    target_arch = "x86_64",
+                    target_env = "gnu"
+                )) =>
+            {
+                Some(
+                    "the linux tier requires an x86_64 GNU/Linux host so its native evidence cannot be skipped"
+                        .to_string(),
+                )
+            }
+            _ => None,
+        }
     }
 }
 
@@ -291,14 +299,14 @@ impl VerifyOptions {
                     index += 1;
                     let value = args
                         .get(index)
-                        .ok_or_else(|| "--only requires a step-name substring".to_string())?;
+                        .ok_or_else(|| "--only requires a step-ID substring".to_string())?;
                     options.only.push(value.to_string());
                 }
                 "--skip" => {
                     index += 1;
                     let value = args
                         .get(index)
-                        .ok_or_else(|| "--skip requires a step-name substring".to_string())?;
+                        .ok_or_else(|| "--skip requires a step-ID substring".to_string())?;
                     options.skip.push(value.to_string());
                 }
                 "--timeout" => {
@@ -378,12 +386,6 @@ pub(crate) fn filter_steps(
 fn step_matches(step: &Step, filter: &str) -> bool {
     let filter = filter.to_ascii_lowercase();
     step.id.as_str().contains(&filter)
-        || step.name.to_ascii_lowercase().contains(&filter)
-        || step.program.to_ascii_lowercase().contains(&filter)
-        || step
-            .args
-            .iter()
-            .any(|arg| arg.to_ascii_lowercase().contains(&filter))
 }
 
 pub(super) fn default_log_dir(root: &Path, tier: VerifyTier) -> PathBuf {
@@ -402,6 +404,7 @@ pub(crate) fn verify_plan_json(tier: VerifyTier, steps: &[Step], options: &Verif
     json!({
         "tier": tier.name(),
         "mode": options.mode.name(),
+        "host": super::evidence::current_host_triple(),
         "keepGoing": options.keep_going,
         "only": &options.only,
         "skip": &options.skip,
