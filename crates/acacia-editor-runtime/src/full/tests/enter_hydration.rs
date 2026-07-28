@@ -86,6 +86,71 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     assert!(snapshots[0].document.node_by_id("probe").is_some());
 }
 
+#[cfg(feature = "editor-package-acacia-render3d")]
+#[test]
+fn enter_round_trips_render3d_components_in_headless_play() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-render3d"], "");
+    let world = render3d_authoring_world();
+    let node_id = world.nodes[0].id;
+
+    let mut backend = RuntimePlayBackend::new();
+    let result = backend.enter(&world, project.path()).unwrap();
+
+    assert!(
+        !result
+            .logs
+            .iter()
+            .any(|log| log.message.contains("Skipped component")),
+        "render3d components must survive canonicalization: {:?}",
+        result.logs
+    );
+
+    let session = backend.session.as_ref().unwrap();
+    let entity = session.app.world.lookup_by_id(node_id).unwrap();
+    assert!(
+        session
+            .app
+            .world
+            .get_component::<acacia_render::Camera3D>(entity)
+            .is_some(),
+        "Camera3D must load into the headless play world"
+    );
+    let light = session
+        .app
+        .world
+        .get_component::<acacia_render::DirectionalLight>(entity)
+        .expect("DirectionalLight3D must load into the headless play world");
+    assert_eq!(light.intensity, 2.5);
+
+    let registry = session
+        .app
+        .world
+        .get_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let camera_key = acacia_node::file::component_storage_key(
+        registry.get_by_name("Camera3D").unwrap().descriptor.id,
+    );
+    let light_key = acacia_node::file::component_storage_key(
+        registry
+            .get_by_name("DirectionalLight3D")
+            .unwrap()
+            .descriptor
+            .id,
+    );
+
+    let snapshot = backend.snapshot().unwrap();
+    let components = &snapshot.nodes[0].components;
+    assert!(
+        components.get(camera_key.as_str()).is_some(),
+        "play snapshots must write Camera3D back"
+    );
+    assert!(
+        components.get(light_key.as_str()).is_some(),
+        "play snapshots must write DirectionalLight3D back"
+    );
+}
+
 #[test]
 fn enter_loads_multi_root_world() {
     let world = two_root_world();

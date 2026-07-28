@@ -59,6 +59,72 @@ fn two_root_world() -> NodeFile {
     .expect("world should serialize")
 }
 
+/// Author a 3D world the way the editor does: component tables keyed by type
+/// name carrying the descriptor's own field table. The tables are produced by
+/// the live render3d descriptors so the field names match exactly what the
+/// Inspector writes.
+#[cfg(feature = "editor-package-acacia-render3d")]
+fn render3d_authoring_world() -> NodeFile {
+    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
+
+    let mut app = App::new();
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(acacia_render::Render3DPlugin);
+    let entity = create_node(&mut app.world, NodeDimension::D3);
+    app.world
+        .add_component(entity, acacia_render::Camera3D::default());
+    app.world.add_component(
+        entity,
+        acacia_render::DirectionalLight {
+            color: glam::Vec3::new(1.0, 0.9, 0.8),
+            intensity: 2.5,
+            enabled: true,
+        },
+    );
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let mut components = acacia_binary::Table::new();
+    for name in ["Camera3D", "DirectionalLight3D"] {
+        let descriptor = registry
+            .get_by_name(name)
+            .expect("render3d descriptor is registered");
+        let serialize = descriptor
+            .serialize_fn
+            .as_ref()
+            .expect("render3d descriptor supports authoring");
+        let value = serialize(&app.world, entity)
+            .expect("component serializes")
+            .expect("component is present");
+        components.insert(name.to_string(), value);
+    }
+
+    NodeFile {
+        header: NodeHeader {
+            id: Uuid::new_v4(),
+            name: "Render3DWorld".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![NodeData {
+            id: Uuid::new_v4(),
+            name: "Lit".to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components,
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
+    }
+}
+
 fn authored_script_world() -> NodeFile {
     use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
 

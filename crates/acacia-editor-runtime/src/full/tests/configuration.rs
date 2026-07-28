@@ -311,3 +311,37 @@ fn play_apps_register_video_player() {
         .unwrap();
     assert!(registry.get_by_name("VideoPlayer").is_some());
 }
+
+#[cfg(feature = "editor-package-acacia-render3d")]
+#[test]
+fn play_apps_register_render3d_descriptors() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-render3d"], "");
+
+    let mut app = RuntimePlayBackend::build_app();
+    RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
+    let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+    assert!(
+        registry.get_by_name("Camera3D").is_some(),
+        "3D package play must preserve Camera3D when canonicalizing worlds"
+    );
+    assert!(
+        registry.get_by_name("DirectionalLight3D").is_some(),
+        "3D package play must preserve DirectionalLight3D when canonicalizing worlds"
+    );
+
+    let mut scripting_app = RuntimePlayBackend::build_scripting_app();
+    RuntimePlayBackend::apply_project_engine_packages(&mut scripting_app, project.path()).unwrap();
+    let registry = scripting_app
+        .world
+        .get_resource::<NodeComponentRegistry>()
+        .unwrap();
+    assert!(
+        registry.get_by_name("Camera3D").is_some(),
+        "scripted 3D package play must preserve Camera3D when canonicalizing worlds"
+    );
+    assert!(
+        registry.get_by_name("DirectionalLight3D").is_some(),
+        "scripted 3D package play must preserve DirectionalLight3D when canonicalizing worlds"
+    );
+}
