@@ -28,6 +28,7 @@ use super::{
     step_support::{host_unavailable, read_evidence_artifacts, read_log},
 };
 
+mod environment;
 mod review;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -227,7 +228,7 @@ impl Step {
         format!("{marker}timeout={}s {}", timeout.as_secs(), self.name)
     }
 
-    pub(super) fn command_words(&self) -> Vec<String> {
+    pub(crate) fn command_words(&self) -> Vec<String> {
         let mut words = Vec::new();
         for (key, value) in &self.env {
             words.push(format!("{key}={value}"));
@@ -306,17 +307,6 @@ impl Step {
             .iter()
             .map(|artifact| format!("<workspace>/{}", artifact.path))
             .collect()
-    }
-
-    pub(super) fn required_environment(&self) -> &'static str {
-        match self.kind {
-            StepKind::Command => "headless",
-            StepKind::HostRequired(HostPlatform::LinuxX86_64) => "linux-x86_64",
-            StepKind::HostRequired(HostPlatform::MacOsAarch64) => "macos-aarch64",
-            StepKind::HostRequired(HostPlatform::UnixDesktop) => "unix-desktop",
-            StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "linux-kde-gui",
-            StepKind::UiSessionRequired(UiPlatform::MacOs) => "macos-gui",
-        }
     }
 
     pub(crate) fn unavailable_reason(&self) -> Option<String> {

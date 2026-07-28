@@ -104,7 +104,7 @@ impl VerifyTier {
         }
     }
 
-    pub(super) fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Fast => "fast",
             Self::Editor => "editor",
@@ -131,6 +131,10 @@ impl VerifyTier {
             Self::Linux => "linux",
             Self::AllAvailable => "all",
         }
+    }
+
+    pub(crate) fn is_aggregate(self) -> bool {
+        matches!(self, Self::Mac | Self::Linux | Self::AllAvailable)
     }
 
     pub(super) fn description(self) -> &'static str {

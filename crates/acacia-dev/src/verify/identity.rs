@@ -13,6 +13,150 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         "crates/acacia-dev/Cargo.toml",
         include_str!("../../Cargo.toml"),
     ),
+    (
+        "crates/acacia-validation/Cargo.toml",
+        include_str!("../../../acacia-validation/Cargo.toml"),
+    ),
+    (
+        "crates/acacia-validation/src/assessment.rs",
+        include_str!("../../../acacia-validation/src/assessment.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/catalog.rs",
+        include_str!("../../../acacia-validation/src/catalog.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/catalog_digest.rs",
+        include_str!("../../../acacia-validation/src/catalog_digest.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/completeness.rs",
+        include_str!("../../../acacia-validation/src/completeness.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/completeness/diagnose.rs",
+        include_str!("../../../acacia-validation/src/completeness/diagnose.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/completeness/inventory.rs",
+        include_str!("../../../acacia-validation/src/completeness/inventory.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/domain_shard.rs",
+        include_str!("../../../acacia-validation/src/domain_shard.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/evidence.rs",
+        include_str!("../../../acacia-validation/src/evidence.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/evidence_bundle.rs",
+        include_str!("../../../acacia-validation/src/evidence_bundle.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/evidence_digest.rs",
+        include_str!("../../../acacia-validation/src/evidence_digest.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/evidence_error.rs",
+        include_str!("../../../acacia-validation/src/evidence_error.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/evidence_target.rs",
+        include_str!("../../../acacia-validation/src/evidence_target.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/evidence_validation.rs",
+        include_str!("../../../acacia-validation/src/evidence_validation.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/id.rs",
+        include_str!("../../../acacia-validation/src/id.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/lib.rs",
+        include_str!("../../../acacia-validation/src/lib.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/model.rs",
+        include_str!("../../../acacia-validation/src/model.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/mutation.rs",
+        include_str!("../../../acacia-validation/src/mutation.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/projection.rs",
+        include_str!("../../../acacia-validation/src/projection.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/projection/error.rs",
+        include_str!("../../../acacia-validation/src/projection/error.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/provenance.rs",
+        include_str!("../../../acacia-validation/src/provenance.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/seed.rs",
+        include_str!("../../../acacia-validation/src/seed.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/specification.rs",
+        include_str!("../../../acacia-validation/src/specification.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/specification/markdown.rs",
+        include_str!("../../../acacia-validation/src/specification/markdown.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/specification/triage.rs",
+        include_str!("../../../acacia-validation/src/specification/triage.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/actions.rs",
+        include_str!("../actions.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/actions/catalog.rs",
+        include_str!("../actions/catalog.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/actions/catalog/first.rs",
+        include_str!("../actions/catalog/first.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/actions/catalog/second.rs",
+        include_str!("../actions/catalog/second.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal.rs",
+        include_str!("../formal.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/bindings.rs",
+        include_str!("../formal/bindings.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/catalog.rs",
+        include_str!("../formal/catalog.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/projection.rs",
+        include_str!("../formal/projection.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/registry/action_bindings.tsv",
+        include_str!("../formal/registry/action_bindings.tsv"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/registry/catalog_evidence.tsv",
+        include_str!("../formal/registry/catalog_evidence.tsv"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/registry/step_bindings.tsv",
+        include_str!("../formal/registry/step_bindings.tsv"),
+    ),
     ("crates/acacia-dev/src/main.rs", include_str!("../main.rs")),
     (
         "crates/acacia-dev/src/process_helpers.rs",
@@ -129,6 +273,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("runner.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/runner/cache_identity.rs",
+        include_str!("runner/cache_identity.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify/runner/catalog.rs",
         include_str!("runner/catalog.rs"),
     ),
@@ -139,6 +287,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-dev/src/verify/step.rs",
         include_str!("step.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/verify/step/environment.rs",
+        include_str!("step/environment.rs"),
     ),
     (
         "crates/acacia-dev/src/verify/step/review.rs",

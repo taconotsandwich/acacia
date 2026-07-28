@@ -1,0 +1,131 @@
+project	create project	action.project.create-project	covered	formal.editor.workflows
+project	reject invalid project path/name	action.project.reject-invalid-project-path-name	deferred	-
+project	open existing project	action.project.open-existing-project	covered	formal.editor.workflows
+project	open missing or invalid project	action.project.open-missing-or-invalid-project	deferred	-
+project	register recent project	action.project.register-recent-project	covered	formal.editor.workflows
+project	remove recent project	action.project.remove-recent-project	covered	formal.fast.editor-tests
+project	save all	action.project.save-all	deferred	-
+project	dirty state transitions	action.project.dirty-state-transitions	covered	formal.fast.editor-tests
+world	new world	action.world.new-world	covered	formal.fast.editor-tests
+world	open world	action.world.open-world	deferred	-
+world	save world	action.world.save-world	covered	formal.fast.editor-tests
+world	save world as	action.world.save-world-as	deferred	-
+world	close world	action.world.close-world	covered	formal.fast.editor-tests
+world	reject path traversal	action.world.reject-path-traversal	covered	formal.fast.editor-tests
+world	reload after save	action.world.reload-after-save	covered	formal.fast.editor-tests
+hierarchy	create 3D node	action.hierarchy.create-3d-node	covered	formal.fast.editor-tests
+hierarchy	create 2D node	action.hierarchy.create-2d-node	covered	formal.fast.editor-tests
+hierarchy	create general node	action.hierarchy.create-general-node	covered	formal.fast.editor-tests
+hierarchy	reject mixed-dimension parenting	action.hierarchy.reject-mixed-dimension-parenting	covered	formal.fast.editor-tests
+hierarchy	rename node	action.hierarchy.rename-node	covered	formal.fast.editor-tests
+hierarchy	duplicate node	action.hierarchy.duplicate-node	covered	formal.fast.editor-tests
+hierarchy	delete node	action.hierarchy.delete-node	covered	formal.fast.editor-tests
+hierarchy	reparent node	action.hierarchy.reparent-node	covered	formal.fast.editor-tests
+hierarchy	reorder node	action.hierarchy.reorder-node	covered	formal.fast.editor-tests
+hierarchy	enable or disable node	action.hierarchy.enable-or-disable-node	covered	formal.fast.editor-tests
+hierarchy	multi-select and clear selection	action.hierarchy.multi-select-and-clear-selection	covered	formal.fast.editor-tests
+hierarchy	find node by name	action.hierarchy.find-node-by-name	deferred	-
+transform	get transform	action.transform.get-transform	covered	formal.fast.editor-tests
+transform	set 3D transform	action.transform.set-3d-transform	covered	formal.fast.editor-tests
+transform	set 2D transform through route	action.transform.set-2d-transform-through-route	covered	formal.fast.editor-tests
+transform	reject transform on general node	action.transform.reject-transform-on-general-node	covered	formal.fast.editor-tests
+transform	reject malformed transform	action.transform.reject-malformed-transform	covered	formal.fast.editor-tests
+inspector	list attachable components	action.inspector.list-attachable-components	covered	formal.fast.editor-tests
+inspector	attach component	action.inspector.attach-component	covered	formal.fast.editor-tests
+inspector	remove component	action.inspector.remove-component	covered	formal.fast.editor-tests
+inspector	reject unknown or dimension-mismatched component	action.inspector.reject-unknown-or-dimension-mismatched-component	covered	formal.fast.editor-tests
+inspector	set primitive field	action.inspector.set-primitive-field	covered	formal.fast.editor-tests
+inspector	set enum field	action.inspector.set-enum-field	covered	formal.fast.editor-tests
+inspector	set bool field	action.inspector.set-bool-field	covered	formal.fast.editor-tests
+inspector	set vector color or reference field	action.inspector.set-vector-color-or-reference-field	covered	formal.fast.editor-tests
+inspector	clear reference	action.inspector.clear-reference	covered	formal.fast.editor-tests
+inspector	edit array field	action.inspector.edit-array-field	covered	formal.fast.editor-tests
+inspector	reset and revert component properties	action.inspector.reset-and-revert-component-properties	covered	formal.fast.editor-tests
+scripts	create script	action.scripts.create-script	covered	formal.fast.editor-tests
+scripts	build scripts	action.scripts.build-scripts	covered	formal.coreclr.scripted-play;formal.fast.editor-tests
+scripts	attach or detach script	action.scripts.attach-or-detach-script	covered	formal.fast.editor-tests
+scripts	set script field	action.scripts.set-script-field	covered	formal.fast.editor-tests
+scripts	reload scripts with lock and pending states	action.scripts.reload-scripts-with-lock-and-pending-states	covered	formal.fast.editor-tests;formal.fast.runtime-pending-script-diagnostics
+scripts	contain script exceptions	action.scripts.contain-script-exceptions	covered	formal.fast.dotnet-engine-tests
+assets	refresh assets	action.assets.refresh-assets	covered	formal.fast.editor-tests
+assets	create or delete folder	action.assets.create-or-delete-folder	deferred	-
+assets	reject asset path traversal	action.assets.reject-asset-path-traversal	covered	formal.fast.editor-tests
+assets	import or reimport asset	action.assets.import-or-reimport-asset	covered	formal.fast.editor-tests
+assets	create primitive mesh material data asset UI document animation clip	action.assets.create-primitive-mesh-material-data-asset-ui-document-animation-clip	covered	formal.fast.editor-tests
+assets	rename move or delete asset	action.assets.rename-move-or-delete-asset	covered	formal.fast.editor-tests
+assets	search labels dependencies and preview metadata	action.assets.search-labels-dependencies-and-preview-metadata	covered	formal.fast.editor-tests
+ui-document	prepare authoring IDs	action.ui-document.prepare-authoring-ids	covered	formal.editor.ux-snapshots
+ui-document	insert panel label and button templates	action.ui-document.insert-panel-label-and-button-templates	covered	formal.fast.editor-tests
+ui-document	reject duplicate missing IDs and malformed HTML	action.ui-document.reject-duplicate-missing-ids-and-malformed-html	deferred	-
+ui-document	set element field	action.ui-document.set-element-field	covered	formal.editor.ux-snapshots
+ui-document	set linked stylesheet selector or declaration field	action.ui-document.set-linked-stylesheet-selector-or-declaration-field	covered	formal.ui-doc.style-snapshot
+ui-document	set element CSS property across inline embedded and linked sources	action.ui-document.set-element-css-property-across-inline-embedded-and-linked-sources	deferred	-
+ui-document	reject non-local non-CSS or missing stylesheet href	action.ui-document.reject-non-local-non-css-or-missing-stylesheet-href	deferred	-
+ui-document	reject missing element unsupported field and invalid CSS property	action.ui-document.reject-missing-element-unsupported-field-and-invalid-css-property	covered	formal.ui-doc.style-snapshot
+ui-document	undo and redo markup stylesheet and style-property edits	action.ui-document.undo-and-redo-markup-stylesheet-and-style-property-edits	covered	formal.fast.editor-tests;formal.ui-doc.style-snapshot
+console-jobs	get clear pause collapse and clear-on-play console	action.console-jobs.get-clear-pause-collapse-and-clear-on-play-console	covered	formal.fast.editor-tests
+console-jobs	execute known and unknown console commands	action.console-jobs.execute-known-and-unknown-console-commands	covered	formal.replay.route-inventory-snapshot
+console-jobs	enqueue and run jobs	action.console-jobs.enqueue-and-run-jobs	covered	formal.fast.editor-tests
+play	enter pause step and exit play	action.play.enter-pause-step-and-exit-play	covered	formal.coreclr.scripted-play;formal.fast.editor-tests
+play	read play state snapshot	action.play.read-play-state-snapshot	covered	formal.fast.editor-tests
+play	send command keyboard and pointer input	action.play.send-command-keyboard-and-pointer-input	covered	formal.coreclr.runtime-api-probe;formal.input.route-snapshot
+play	reject keyboard input without a runtime backend	action.play.reject-keyboard-input-without-a-runtime-backend	covered	formal.input.route-snapshot
+play	reject malformed keyboard key lists	action.play.reject-malformed-keyboard-key-lists	covered	formal.input.route-snapshot
+play	reject pointer input without coordinates or with malformed buttons	action.play.reject-pointer-input-without-coordinates-or-with-malformed-buttons	covered	formal.input.route-snapshot
+play	deliver pointer coordinates and buttons to a runtime backend	action.play.deliver-pointer-coordinates-and-buttons-to-a-runtime-backend	covered	formal.coreclr.runtime-api-probe
+play	render frame	action.play.render-frame	covered	formal.gpu.runtime-offscreen-render
+play	preserve authored render components in play overlay	action.play.preserve-authored-render-components-in-play-overlay	covered	formal.gpu.shell-viewport-model
+viewport	map scaled overlay pointer coordinates into canvas layout space	action.viewport.map-scaled-overlay-pointer-coordinates-into-canvas-layout-space	covered	formal.viewport.canvas-pointer-mapping
+viewport	reload preview world without accumulating stale entities	action.viewport.reload-preview-world-without-accumulating-stale-entities	covered	formal.viewport.reload-model
+viewport	run preview console commands against the viewport world	action.viewport.run-preview-console-commands-against-the-viewport-world	covered	formal.viewport.command-surface
+viewport	verify GPU readback and resize in a real desktop session	action.viewport.verify-gpu-readback-and-resize-in-a-real-desktop-session	deferred	-
+tilemap	compute orthogonal visible ranges for inside boundary and outside viewports	action.tilemap.compute-orthogonal-visible-ranges-for-inside-boundary-and-outside-viewports	covered	formal.tilemap.visible-range
+tilemap	compute isometric visible ranges against brute-force intersection	action.tilemap.compute-isometric-visible-ranges-against-brute-force-intersection	covered	formal.tilemap.visible-range
+tilemap	pick the containing isometric diamond from local coordinates	action.tilemap.pick-the-containing-isometric-diamond-from-local-coordinates	covered	formal.tilemap.isometric-picking
+tilemap	prepare partial viewport draw data and cull off-viewport maps	action.tilemap.prepare-partial-viewport-draw-data-and-cull-off-viewport-maps	covered	formal.tilemap.frame-prep;formal.tilemap.viewport-end-to-end
+tilemap	generate and update collision geometry from tile definitions	action.tilemap.generate-and-update-collision-geometry-from-tile-definitions	covered	formal.tilemap.collision-integration;formal.tilemap.collision-invalidation
+tilemap	parse tilemap shaders and reject shader contract drift	action.tilemap.parse-tilemap-shaders-and-reject-shader-contract-drift	covered	formal.tilemap.shader-parse
+build	build scripts	action.build.build-scripts	covered	formal.coreclr.scripted-play;formal.fast.editor-tests
+build	build Linux player	action.build.build-linux-player	deferred	-
+build	build macOS player	action.build.build-macos-player	deferred	-
+build	reject invalid target or profile	action.build.reject-invalid-target-or-profile	covered	formal.release.build-target-profile-contracts
+device-smoke	launch Android build once on a device or emulator	action.device-smoke.launch-android-build-once-on-a-device-or-emulator	deferred	-
+device-smoke	launch iOS simulator build once	action.device-smoke.launch-ios-simulator-build-once	deferred	-
+session-replay	list and describe routes	action.session-replay.list-and-describe-routes	covered	formal.replay.route-inventory-snapshot
+session-replay	dispatch malformed JSON and bad route requests	action.session-replay.dispatch-malformed-json-and-bad-route-requests	covered	formal.editor.ux-snapshots;formal.replay.protocol-unit
+session-replay	persist mutations across session lines	action.session-replay.persist-mutations-across-session-lines	covered	formal.replay.route-inventory-snapshot
+session-replay	record and replay session logs	action.session-replay.record-and-replay-session-logs	covered	formal.replay.cli-session-log;formal.replay.route-inventory-snapshot
+session-replay	enforce max steps payload and project-root bounds	action.session-replay.enforce-max-steps-payload-and-project-root-bounds	covered	formal.fast.editor-tests
+linux-ui	detect KDE graphical session	action.linux-ui.detect-kde-graphical-session	deferred	formal.ui-linux.preflight
+linux-ui	reject SSH-only session without DISPLAY or WAYLAND_DISPLAY	action.linux-ui.reject-ssh-only-session-without-display-or-wayland-display	deferred	formal.fast.dev-tests
+linux-ui	reject missing XDG_RUNTIME_DIR session bus	action.linux-ui.reject-missing-xdg-runtime-dir-session-bus	deferred	formal.fast.dev-tests
+linux-ui	reject non-KDE desktop for strict KDE coverage	action.linux-ui.reject-non-kde-desktop-for-strict-kde-coverage	deferred	formal.fast.dev-tests
+linux-ui	reject inconsistent KDE Wayland session variables	action.linux-ui.reject-inconsistent-kde-wayland-session-variables	deferred	formal.fast.dev-tests
+linux-ui	verify GPU adapter and viewport render readback	action.linux-ui.verify-gpu-adapter-and-viewport-render-readback	deferred	formal.ui-linux.viewport-render
+linux-ui	verify viewport resize readback	action.linux-ui.verify-viewport-resize-readback	deferred	formal.ui-linux.viewport-resize
+linux-ui	drive KDE window focus keyboard pointer canvas hit testing and text input	action.linux-ui.drive-kde-window-focus-keyboard-pointer-canvas-hit-testing-and-text-input	deferred	-
+linux-ui	inspect UI document style controls and linked CSS edits in KDE	action.linux-ui.inspect-ui-document-style-controls-and-linked-css-edits-in-kde	deferred	-
+linux-ui	select tilemap cells and verify viewport overlays in KDE	action.linux-ui.select-tilemap-cells-and-verify-viewport-overlays-in-kde	deferred	-
+linux-ui	launch editor shell and detect window	action.linux-ui.launch-editor-shell-and-detect-window	deferred	-
+linux-ui	dump accessibility tree	action.linux-ui.dump-accessibility-tree	deferred	-
+linux-ui	assert core panels and controls visible	action.linux-ui.assert-core-panels-and-controls-visible	deferred	-
+linux-ui	drive project dialog node selection rename inspector panel switching and play controls	action.linux-ui.drive-project-dialog-node-selection-rename-inspector-panel-switching-and-play-controls	deferred	-
+mac-ui	detect logged-in macOS GUI session	action.mac-ui.detect-logged-in-macos-gui-session	covered	formal.ui-mac.preflight
+mac-ui	reject SSH-only session without logged-in GUI access	action.mac-ui.reject-ssh-only-session-without-logged-in-gui-access	covered	formal.fast.dev-tests
+mac-ui	reject missing AppKit environment	action.mac-ui.reject-missing-appkit-environment	covered	formal.fast.dev-tests
+mac-ui	verify Metal adapter and viewport render readback	action.mac-ui.verify-metal-adapter-and-viewport-render-readback	covered	formal.ui-mac.viewport-render
+mac-ui	verify viewport resize readback	action.mac-ui.verify-viewport-resize-readback	covered	formal.ui-mac.viewport-resize
+mac-ui	drive native focus keyboard pointer canvas hit testing and text input	action.mac-ui.drive-native-focus-keyboard-pointer-canvas-hit-testing-and-text-input	deferred	-
+mac-ui	inspect UI document style controls and linked CSS edits on macOS	action.mac-ui.inspect-ui-document-style-controls-and-linked-css-edits-on-macos	deferred	-
+mac-ui	select tilemap cells and verify viewport overlays on macOS	action.mac-ui.select-tilemap-cells-and-verify-viewport-overlays-on-macos	deferred	-
+mac-ui	launch editor shell and detect native window	action.mac-ui.launch-editor-shell-and-detect-native-window	covered	formal.ui-mac.native-editor-smoke
+mac-ui	assert menu event loop focus keyboard and pointer delivery	action.mac-ui.assert-menu-event-loop-focus-keyboard-and-pointer-delivery	deferred	-
+dogfood	open dogfood project	action.dogfood.open-dogfood-project	deferred	-
+dogfood	build scripts and enter play	action.dogfood.build-scripts-and-enter-play	deferred	-
+dogfood-runtime	compile dogfood chess runtime tests in a separate process	action.dogfood-runtime.compile-dogfood-chess-runtime-tests-in-a-separate-process	deferred	-
+dogfood-runtime	drive legal chess moves through the command channel	action.dogfood-runtime.drive-legal-chess-moves-through-the-command-channel	deferred	-
+dogfood-runtime	reject illegal chess moves through the command channel	action.dogfood-runtime.reject-illegal-chess-moves-through-the-command-channel	deferred	-
+dogfood-runtime	exercise runtime asset server window keyboard and mouse APIs from scripts	action.dogfood-runtime.exercise-runtime-asset-server-window-keyboard-and-mouse-apis-from-scripts	covered	formal.coreclr.runtime-api-probe
+dogfood	send legal and illegal input	action.dogfood.send-legal-and-illegal-input	deferred	-
+dogfood	step read save load and build Linux and macOS artifacts	action.dogfood.step-read-save-load-and-build-linux-and-macos-artifacts	deferred	-
+dogfood	reject missing startup node file missing asset and broken script variants	action.dogfood.reject-missing-startup-node-file-missing-asset-and-broken-script-variants	deferred	-

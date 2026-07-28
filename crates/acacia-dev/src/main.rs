@@ -14,6 +14,7 @@ mod bench;
 mod coverage;
 mod deny;
 mod engine_packages;
+mod formal;
 mod inspect;
 mod line_cap;
 mod machete;
@@ -25,11 +26,7 @@ mod verify;
 mod warnings;
 
 #[cfg(test)]
-use self::actions::{
-    action_coverage, ActionSpec, CaseKind, CoverageStatus, ACTIONS, TIERS_DOGFOOD,
-    TIERS_DOGFOOD_RUNTIME, TIERS_GPU_RUNTIME, TIERS_NONE, TIERS_RELEASE, TIERS_TILEMAP,
-    TIERS_UI_MAC, UNMAPPED_COVERAGE_DETAIL,
-};
+use self::actions::{action_coverage, ActionSpec, CaseKind, ACTIONS};
 use self::actions::{actions_json, print_actions};
 use self::engine_packages::{editor_build_plan, engine_package_report, engine_package_sync};
 #[cfg(test)]
@@ -48,6 +45,8 @@ use self::verify::*;
 use acacia_engine_packages::{
     editor_build_profile_root, editor_cargo_features_for_packages, BundleArtifact,
 };
+#[cfg(test)]
+use acacia_validation::ActionDisposition;
 #[cfg(test)]
 use wait_timeout::ChildExt;
 
@@ -321,9 +320,9 @@ fn actions(args: Vec<String>) -> Result<(), String> {
     if options.help {
         print_actions_help();
     } else if options.json {
-        println!("{}", actions_json());
+        println!("{}", actions_json()?);
     } else {
-        print_actions(options.coverage);
+        print_actions(options.coverage)?;
     }
     Ok(())
 }

@@ -364,38 +364,6 @@ fn every_action_has_non_happy_path_coverage() {
 }
 
 #[test]
-fn action_coverage_mapping_is_split_from_action_catalog() {
-    let actions_src = include_str!("../actions.rs");
-    let coverage_map_src = include_str!("../actions/coverage_map.rs");
-
-    assert!(
-        actions_src.contains("#[path = \"actions/coverage_map.rs\"]\nmod coverage_map;"),
-        "actions root must load coverage mapping through a focused submodule"
-    );
-    assert!(
-        actions_src.contains("pub(crate) use coverage_map::action_coverage;"),
-        "actions root must preserve the existing action_coverage API"
-    );
-    for helper in [
-        "pub(crate) fn action_coverage(",
-        "fn play_action_coverage(",
-        "fn viewport_action_coverage(",
-        "fn dogfood_runtime_action_coverage(",
-    ] {
-        assert!(
-            !actions_src.contains(helper),
-            "actions root must not own coverage helper `{helper}`"
-        );
-        assert!(
-            coverage_map_src.contains(helper),
-            "coverage map module must own coverage helper `{helper}`"
-        );
-    }
-    assert!(actions_src.contains("#[path = \"actions/catalog.rs\"]\nmod catalog;"));
-    assert!(actions_src.contains("pub(crate) const ACTIONS: ActionCatalog"));
-}
-
-#[test]
 fn linux_ui_tier_is_graphical_session_gated() {
     let steps = ui_linux_steps();
     assert_eq!(steps.len(), 3);
@@ -467,7 +435,23 @@ fn dogfood_runtime_tier_is_process_isolated() {
 #[test]
 fn release_tier_covers_build_contracts_before_release_builds() {
     let steps = release_steps();
-    assert_eq!(steps.len(), 7);
+    assert_eq!(
+        steps
+            .iter()
+            .map(|step| step.id.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "release.build-target-profile-contracts",
+            "release.desktop-bundle-contracts",
+            "release.real-macos-signing-dmg",
+            "release.real-unix-tarball",
+            "release.editor-build-streaming",
+            "release.cli-minimal-build",
+            "release.cli-default-build",
+            "release.cli-full-build",
+            "release.editor-shell-build",
+        ]
+    );
     assert!(steps.iter().any(|step| {
         step.args.contains(&"acacia-build")
             && step.args.contains(&"--lib")

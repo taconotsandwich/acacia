@@ -30,6 +30,7 @@ include!("tests/gpu_tiers.rs");
 include!("tests/gpu_inventory.rs");
 include!("tests/tiers.rs");
 include!("tests/coverage.rs");
+include!("tests/formal.rs");
 include!("tests/platform.rs");
 
 #[derive(Debug)]

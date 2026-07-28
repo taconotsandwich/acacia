@@ -11,6 +11,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-shader = { path = "../acacia-shader", default-features = false }
+acacia-validation = { path = "../acacia-validation" }
 cargo_metadata = { workspace = true }
 roxmltree = "=0.21.1"
 serde.workspace = true

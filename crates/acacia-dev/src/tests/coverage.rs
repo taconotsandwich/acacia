@@ -6,127 +6,101 @@ fn action_case_labels_are_stable() {
 }
 
 #[test]
-fn action_coverage_marks_linux_native_gui_work_deferred() {
-    let linux = action_coverage(find_action(
-        "linux-ui",
-        "drive KDE window focus keyboard pointer canvas hit testing and text input",
-    ));
-    assert_eq!(linux.status, CoverageStatus::Deferred);
-    assert!(linux.tiers.contains(&"ui-linux"));
-    assert!(linux.detail.contains("real KDE"));
+fn action_coverage_is_exact_catalog_projection_without_narrative_substitution() {
+    let render = action_coverage(find_action("play", "render frame")).unwrap();
+    assert_eq!(render.action_id, "action.play.render-frame");
+    assert_eq!(render.status, ActionDisposition::Covered);
+    assert_eq!(
+        render.evidence_ids,
+        vec!["formal.gpu.runtime-offscreen-render"]
+    );
+    assert_eq!(render.requirement_ids, vec!["testing.verifier.gpu"]);
+    assert_eq!(render.step_ids, vec!["gpu.runtime-offscreen-render"]);
+    assert!(render.tiers.contains(&"gpu-runtime".to_owned()));
+
+    let linux_player = action_coverage(find_action("build", "build Linux player")).unwrap();
+    assert_eq!(linux_player.status, ActionDisposition::Deferred);
+    assert!(linux_player.evidence_ids.is_empty());
+    assert!(linux_player.requirement_ids.is_empty());
+    assert!(linux_player.step_ids.is_empty());
+    assert!(linux_player.tiers.is_empty());
 }
 
 #[test]
-fn action_coverage_marks_macos_native_preflight_and_readback_as_runnable() {
-    let preflight = action_coverage(find_action("mac-ui", "detect logged-in macOS GUI session"));
-    assert_eq!(preflight.status, CoverageStatus::Covered);
-    assert_eq!(preflight.tiers, TIERS_UI_MAC);
-
-    let native = action_coverage(find_action(
-        "mac-ui",
-        "assert menu event loop focus keyboard and pointer delivery",
-    ));
-    assert_eq!(native.status, CoverageStatus::Covered);
-    assert_eq!(native.tiers, TIERS_UI_MAC);
-    assert!(native.detail.contains("native mouse/key events"));
-
-    let readback = action_coverage(find_action(
+fn high_risk_action_bindings_retain_reviewed_semantic_owners() {
+    assert_binding(
+        "play",
+        "preserve authored render components in play overlay",
+        ActionDisposition::Covered,
+        &["formal.gpu.shell-viewport-model"],
+    );
+    assert_binding(
+        "viewport",
+        "map scaled overlay pointer coordinates into canvas layout space",
+        ActionDisposition::Covered,
+        &["formal.viewport.canvas-pointer-mapping"],
+    );
+    assert_binding(
+        "tilemap",
+        "pick the containing isometric diamond from local coordinates",
+        ActionDisposition::Covered,
+        &["formal.tilemap.isometric-picking"],
+    );
+    assert_binding(
+        "tilemap",
+        "generate and update collision geometry from tile definitions",
+        ActionDisposition::Covered,
+        &[
+            "formal.tilemap.collision-integration",
+            "formal.tilemap.collision-invalidation",
+        ],
+    );
+    assert_binding(
+        "session-replay",
+        "dispatch malformed JSON and bad route requests",
+        ActionDisposition::Covered,
+        &[
+            "formal.editor.ux-snapshots",
+            "formal.replay.protocol-unit",
+        ],
+    );
+    assert_binding(
         "mac-ui",
         "verify Metal adapter and viewport render readback",
-    ));
-    assert_eq!(readback.status, CoverageStatus::Covered);
-    assert_eq!(readback.tiers, TIERS_UI_MAC);
-
-    let resize = action_coverage(find_action("mac-ui", "verify viewport resize readback"));
-    assert_eq!(resize.status, CoverageStatus::Covered);
-    assert_eq!(resize.tiers, TIERS_UI_MAC);
-}
-
-#[test]
-fn action_coverage_maps_canonical_samples_and_runtime_probe_accurately() {
-    let linux_player = action_coverage(find_action("build", "build Linux player"));
-    assert_eq!(linux_player.status, CoverageStatus::Deferred);
-    assert_eq!(linux_player.tiers, TIERS_NONE);
-    assert!(linux_player.detail.contains("samples/core"));
-    assert!(linux_player.detail.contains("samples/2d-minimal"));
-    assert!(linux_player.detail.contains("samples/3d-minimal"));
-
-    let runtime_window_mouse = action_coverage(find_action(
+        ActionDisposition::Covered,
+        &["formal.ui-mac.viewport-render"],
+    );
+    assert_binding(
+        "mac-ui",
+        "drive native focus keyboard pointer canvas hit testing and text input",
+        ActionDisposition::Deferred,
+        &[],
+    );
+    assert_binding(
+        "dogfood",
+        "build scripts and enter play",
+        ActionDisposition::Deferred,
+        &[],
+    );
+    assert_binding(
         "dogfood-runtime",
         "exercise runtime asset server window keyboard and mouse APIs from scripts",
-    ));
-    assert_eq!(runtime_window_mouse.status, CoverageStatus::Covered);
-    assert_eq!(runtime_window_mouse.tiers, TIERS_DOGFOOD_RUNTIME);
-    assert!(runtime_window_mouse.detail.contains("samples/3d-minimal"));
-
-    let dogfood_artifacts = action_coverage(find_action(
-        "dogfood",
-        "step read save load and build Linux and macOS artifacts",
-    ));
-    assert_eq!(dogfood_artifacts.status, CoverageStatus::Deferred);
-    assert_eq!(dogfood_artifacts.tiers, TIERS_DOGFOOD);
-    assert!(dogfood_artifacts
-        .detail
-        .contains("backend client/server conformance"));
-    assert!(dogfood_artifacts.detail.contains("samples/core"));
-
-    let ios_sim_smoke = action_coverage(find_action(
-        "device-smoke",
-        "launch iOS simulator build once",
-    ));
-    assert_eq!(ios_sim_smoke.status, CoverageStatus::Deferred);
-    assert_eq!(ios_sim_smoke.tiers, TIERS_NONE);
-    assert!(ios_sim_smoke.detail.contains("samples/2d-minimal"));
-
-    let chess = action_coverage(find_action(
-        "dogfood-runtime",
-        "compile dogfood chess runtime tests in a separate process",
-    ));
-    assert_eq!(chess.status, CoverageStatus::Deferred);
-    assert_eq!(chess.tiers, TIERS_DOGFOOD_RUNTIME);
-    assert!(chess.detail.contains("CoreCLR runtime API probe"));
-    assert!(chess.detail.contains("samples/3d-minimal"));
-}
-
-#[test]
-fn action_coverage_maps_headless_work_to_runnable_tiers() {
-    let project = action_coverage(find_action("project", "create project"));
-    assert_eq!(project.status, CoverageStatus::Covered);
-    assert!(project.tiers.contains(&"editor"));
-
-    let render = action_coverage(find_action("play", "render frame"));
-    assert_eq!(render.status, CoverageStatus::Covered);
-    assert_eq!(render.tiers, TIERS_GPU_RUNTIME);
-
-    let tilemap = action_coverage(find_action(
-        "tilemap",
-        "parse tilemap shaders and reject shader contract drift",
-    ));
-    assert_eq!(tilemap.status, CoverageStatus::Covered);
-    assert_eq!(tilemap.tiers, TIERS_TILEMAP);
-
-    let target_validation =
-        action_coverage(find_action("build", "reject invalid target or profile"));
-    assert_eq!(target_validation.status, CoverageStatus::Covered);
-    assert_eq!(target_validation.tiers, TIERS_RELEASE);
+        ActionDisposition::Covered,
+        &["formal.coreclr.runtime-api-probe"],
+    );
 }
 
 #[test]
 fn every_action_has_explicit_coverage_and_known_tiers() {
     for spec in ACTIONS {
-        let coverage = action_coverage(spec);
-        assert_ne!(
-            coverage.detail, UNMAPPED_COVERAGE_DETAIL,
-            "{} / {} has no explicit coverage mapping",
-            spec.category, spec.action
-        );
-        assert!(
-            !coverage.detail.is_empty(),
-            "{} / {} has no coverage detail",
-            spec.category,
-            spec.action
-        );
-        for tier in coverage.tiers {
+        let coverage = action_coverage(spec).unwrap();
+        assert!(coverage.action_id.starts_with("action."));
+        match coverage.status {
+            ActionDisposition::Covered => assert!(!coverage.evidence_ids.is_empty()),
+            ActionDisposition::Deferred => {}
+            ActionDisposition::NotImplemented => assert!(coverage.evidence_ids.is_empty()),
+        }
+        for tier in &coverage.tiers {
             VerifyTier::parse(tier).unwrap_or_else(|err| {
                 panic!(
                     "{} / {} references unknown verifier tier {tier}: {err}",
@@ -139,7 +113,15 @@ fn every_action_has_explicit_coverage_and_known_tiers() {
 
 #[test]
 fn actions_json_includes_coverage_status_and_tiers() {
-    let value = actions_json();
+    let value = actions_json().unwrap();
+    assert_eq!(
+        value["coverageModel"]["coveredMeans"],
+        "reviewed evidence binding; not scenario-level semantic proof"
+    );
+    assert_eq!(
+        value["coverageModel"]["scenarioLevelSemanticProof"],
+        false
+    );
     let actions = value["actions"].as_array().unwrap();
     assert_eq!(actions.len(), ACTIONS.len());
 
@@ -148,6 +130,11 @@ fn actions_json_includes_coverage_status_and_tiers() {
         .find(|item| item["category"] == "play" && item["action"] == "render frame")
         .unwrap();
     assert_eq!(render["coverage"]["status"], "covered");
+    assert_eq!(render["coverage"]["actionId"], "action.play.render-frame");
+    assert_eq!(
+        render["coverage"]["evidenceIds"],
+        serde_json::json!(["formal.gpu.runtime-offscreen-render"])
+    );
     assert!(render["coverage"]["tiers"]
         .as_array()
         .unwrap()
@@ -162,6 +149,47 @@ fn actions_json_includes_coverage_status_and_tiers() {
         })
         .unwrap();
     assert_eq!(linux_ui["coverage"]["status"], "deferred");
+    assert!(linux_ui["coverage"].get("detail").is_none());
+}
+
+#[test]
+fn action_binding_parser_rejects_unknown_duplicate_and_substituted_bindings() {
+    let unknown = formal::parse_action_bindings(
+        "play\trender frame\taction.play.render-frame\tinvented\t-\n",
+    )
+    .unwrap_err();
+    assert!(unknown.contains("unknown formal action disposition"));
+
+    let duplicate = formal::parse_action_bindings(
+        "play\trender frame\taction.play.render-frame\tcovered\tformal.gpu.runtime-offscreen-render\n\
+         play\trender frame\taction.play.render-frame-copy\tcovered\tformal.gpu.runtime-offscreen-render\n",
+    )
+    .unwrap_err();
+    assert!(duplicate.contains("duplicate formal action display binding"));
+
+    let mut records = formal::action_binding_records().unwrap();
+    let substituted = records
+        .iter_mut()
+        .find(|record| record.category == "play" && record.action == "render frame")
+        .unwrap();
+    substituted.action = "substituted render frame";
+    let error = formal::build_projection(
+        &formal::live_catalog().unwrap(),
+        &all_steps(),
+        formal::step_binding_records().unwrap(),
+        records,
+    )
+    .unwrap_err();
+    assert!(error.contains("action `play/render frame` has no exact formal binding"));
+}
+
+#[test]
+fn action_binding_parser_requires_canonical_evidence_order() {
+    let error = formal::parse_action_bindings(
+        "play\tmove pointer\taction.play.move-pointer\tcovered\tformal.input.route-snapshot;formal.coreclr.runtime-api-probe\n",
+    )
+    .unwrap_err();
+    assert!(error.contains("evidence definitions must be sorted by ID"));
 }
 
 #[test]
@@ -300,4 +328,23 @@ fn find_action(category: &str, action: &str) -> &'static ActionSpec {
         .iter()
         .find(|spec| spec.category == category && spec.action == action)
         .unwrap_or_else(|| panic!("missing action {category} / {action}"))
+}
+
+fn assert_binding(
+    category: &str,
+    action: &str,
+    disposition: ActionDisposition,
+    evidence_ids: &[&str],
+) {
+    let coverage = action_coverage(find_action(category, action)).unwrap();
+    assert_eq!(coverage.status, disposition, "{category} / {action}");
+    assert_eq!(
+        coverage
+            .evidence_ids
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        evidence_ids,
+        "{category} / {action}"
+    );
 }

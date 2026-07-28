@@ -49,6 +49,6 @@ pub(super) use self::{
     runner::{
         format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,
         reusable_step_ids, run_or_reuse_step, run_or_reuse_step_with_source_identity,
-        run_with_root_output, step_fingerprint,
+        run_with_root_output, step_cache_salt, step_fingerprint,
     },
 };

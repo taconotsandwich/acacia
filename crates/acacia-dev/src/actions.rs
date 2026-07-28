@@ -1,11 +1,12 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use acacia_validation::{ActionDisposition, CatalogProjection};
 use serde_json::{json, Value};
+
+use crate::{formal::live_projection, verify::VerifyTier};
 
 #[path = "actions/catalog.rs"]
 mod catalog;
-#[path = "actions/coverage_map.rs"]
-mod coverage_map;
-
-pub(crate) use coverage_map::action_coverage;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum CaseKind {
@@ -20,46 +21,21 @@ pub(crate) enum CaseKind {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ActionSpec {
+    pub(crate) id: &'static str,
     pub(crate) category: &'static str,
     pub(crate) action: &'static str,
     pub(crate) cases: &'static [CaseKind],
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CoverageStatus {
-    Covered,
-    Deferred,
-    NotImplemented,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ActionCoverage {
-    pub(crate) status: CoverageStatus,
-    pub(crate) tiers: &'static [&'static str],
-    pub(crate) detail: &'static str,
+    pub(crate) action_id: String,
+    pub(crate) status: ActionDisposition,
+    pub(crate) evidence_ids: Vec<String>,
+    pub(crate) requirement_ids: Vec<String>,
+    pub(crate) step_ids: Vec<String>,
+    pub(crate) tiers: Vec<String>,
 }
-
-pub(crate) const TIERS_NONE: &[&str] = &[];
-pub(crate) const TIERS_EDITOR: &[&str] = &["editor"];
-pub(crate) const TIERS_EDITOR_REPLAY: &[&str] = &["editor", "replay"];
-pub(crate) const TIERS_EDITOR_CORECLR_DOGFOOD_RUNTIME: &[&str] =
-    &["editor", "coreclr", "dogfood-runtime"];
-pub(crate) const TIERS_UI_DOC_EDITOR: &[&str] = &["ui-doc", "editor"];
-pub(crate) const TIERS_INPUT_CORECLR: &[&str] = &["input", "coreclr"];
-pub(crate) const TIERS_VIEWPORT: &[&str] = &["viewport"];
-pub(crate) const TIERS_VIEWPORT_GPU_SHELL: &[&str] = &["viewport", "gpu-shell"];
-pub(crate) const TIERS_TILEMAP: &[&str] = &["tilemap"];
-pub(crate) const TIERS_REPLAY: &[&str] = &["replay"];
-pub(crate) const TIERS_CORECLR_DOGFOOD_RUNTIME: &[&str] = &["coreclr", "dogfood-runtime"];
-pub(crate) const TIERS_GPU_RUNTIME: &[&str] = &["gpu-runtime"];
-pub(crate) const TIERS_RELEASE: &[&str] = &["release"];
-pub(crate) const TIERS_UI_LINUX: &[&str] = &["ui-linux"];
-pub(crate) const TIERS_UI_MAC: &[&str] = &["ui-mac"];
-pub(crate) const TIERS_NATIVE_UI: &[&str] = &["ui-linux", "ui-mac"];
-pub(crate) const TIERS_DOGFOOD: &[&str] = &["dogfood"];
-pub(crate) const TIERS_DOGFOOD_RUNTIME: &[&str] = &["dogfood-runtime"];
-pub(crate) const UNMAPPED_COVERAGE_DETAIL: &str =
-    "No local verifier mapping has been recorded for this action.";
 
 #[derive(Clone, Copy)]
 pub(crate) struct ActionCatalog {
@@ -95,39 +71,119 @@ impl IntoIterator for ActionCatalog {
 
 pub(crate) const ACTIONS: ActionCatalog = ActionCatalog::new(catalog::GROUPS);
 
+const COVERED_MEANING: &str = "reviewed evidence binding; not scenario-level semantic proof";
+
 const fn action(
+    id: &'static str,
     category: &'static str,
     action: &'static str,
     cases: &'static [CaseKind],
 ) -> ActionSpec {
     ActionSpec {
+        id,
         category,
         action,
         cases,
     }
 }
 
-pub(crate) fn actions_json() -> Value {
-    json!({
-        "actions": ACTIONS.iter().map(action_json).collect::<Vec<_>>(),
-    })
+struct CoverageContext {
+    projection: CatalogProjection,
+    tiers_by_step: BTreeMap<String, BTreeSet<String>>,
 }
 
-fn action_json(spec: &ActionSpec) -> Value {
-    let coverage = action_coverage(spec);
-    json!({
+impl CoverageContext {
+    fn load() -> Result<Self, String> {
+        Ok(Self {
+            projection: live_projection()?,
+            tiers_by_step: tiers_by_step(),
+        })
+    }
+
+    fn coverage(&self, spec: &ActionSpec) -> Result<ActionCoverage, String> {
+        let projected = self.projection.action(spec.id).ok_or_else(|| {
+            format!(
+                "formal action `{}` is absent from catalog projection",
+                spec.id
+            )
+        })?;
+        let evidence = projected.evidence_ids.iter().collect::<BTreeSet<_>>();
+        let step_ids = self
+            .projection
+            .verifier_steps()
+            .iter()
+            .filter(|step| step.evidence_ids.iter().any(|id| evidence.contains(id)))
+            .map(|step| step.step_id.clone())
+            .collect::<Vec<_>>();
+        let tiers = step_ids
+            .iter()
+            .flat_map(|step_id| self.tiers_by_step.get(step_id).into_iter().flatten())
+            .cloned()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        Ok(ActionCoverage {
+            action_id: projected.action_id.clone(),
+            status: projected.disposition,
+            evidence_ids: projected
+                .evidence_ids
+                .iter()
+                .map(|id| id.as_str().to_owned())
+                .collect(),
+            requirement_ids: projected
+                .requirement_ids
+                .iter()
+                .map(|id| id.as_str().to_owned())
+                .collect(),
+            step_ids,
+            tiers,
+        })
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn action_coverage(spec: &ActionSpec) -> Result<ActionCoverage, String> {
+    CoverageContext::load()?.coverage(spec)
+}
+
+pub(crate) fn actions_json() -> Result<Value, String> {
+    let context = CoverageContext::load()?;
+    let actions = ACTIONS
+        .iter()
+        .map(|spec| action_json(spec, &context))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(json!({
+        "coverageModel": {
+            "catalogCompleteness": "partial",
+            "coveredMeans": COVERED_MEANING,
+            "scenarioLevelSemanticProof": false,
+        },
+        "actions": actions,
+    }))
+}
+
+fn action_json(spec: &ActionSpec, context: &CoverageContext) -> Result<Value, String> {
+    let coverage = context.coverage(spec)?;
+    Ok(json!({
         "category": spec.category,
         "action": spec.action,
         "cases": spec.cases.iter().map(|case| case.label()).collect::<Vec<_>>(),
         "coverage": {
-            "status": coverage.status.label(),
-            "tiers": coverage.tiers.to_vec(),
-            "detail": coverage.detail,
+            "actionId": coverage.action_id,
+            "status": disposition_label(coverage.status),
+            "evidenceIds": coverage.evidence_ids,
+            "requirementIds": coverage.requirement_ids,
+            "stepIds": coverage.step_ids,
+            "tiers": coverage.tiers,
         },
-    })
+    }))
 }
 
-pub(crate) fn print_actions(show_coverage: bool) {
+pub(crate) fn print_actions(show_coverage: bool) -> Result<(), String> {
+    let context = show_coverage.then(CoverageContext::load).transpose()?;
+    if show_coverage {
+        println!("coverage model: partial; covered means {COVERED_MEANING}");
+    }
     let mut current = "";
     for spec in ACTIONS {
         if spec.category != current {
@@ -141,16 +197,20 @@ pub(crate) fn print_actions(show_coverage: bool) {
             .collect::<Vec<_>>()
             .join(", ");
         println!("  - {} [{}]", spec.action, cases);
-        if show_coverage {
-            let coverage = action_coverage(spec);
+        if let Some(context) = &context {
+            let coverage = context.coverage(spec)?;
             println!(
-                "    coverage: {} via {}",
-                coverage.status.label(),
-                tier_list(coverage.tiers)
+                "    coverage: {} ({})",
+                disposition_label(coverage.status),
+                coverage.action_id
             );
-            println!("    detail: {}", coverage.detail);
+            println!("    evidence: {}", list(&coverage.evidence_ids));
+            println!("    requirements: {}", list(&coverage.requirement_ids));
+            println!("    steps: {}", list(&coverage.step_ids));
+            println!("    tiers: {}", list(&coverage.tiers));
         }
     }
+    Ok(())
 }
 
 impl CaseKind {
@@ -172,20 +232,35 @@ impl CaseKind {
     }
 }
 
-impl CoverageStatus {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Covered => "covered",
-            Self::Deferred => "deferred",
-            Self::NotImplemented => "not-implemented",
-        }
+fn disposition_label(disposition: ActionDisposition) -> &'static str {
+    match disposition {
+        ActionDisposition::Covered => "covered",
+        ActionDisposition::Deferred => "deferred",
+        ActionDisposition::NotImplemented => "not-implemented",
     }
 }
 
-fn tier_list(tiers: &[&str]) -> String {
-    if tiers.is_empty() {
-        "none".to_string()
+fn tiers_by_step() -> BTreeMap<String, BTreeSet<String>> {
+    let mut tiers = BTreeMap::<String, BTreeSet<String>>::new();
+    for tier in VerifyTier::ALL
+        .iter()
+        .copied()
+        .filter(|tier| !tier.is_aggregate())
+    {
+        for step in tier.steps() {
+            tiers
+                .entry(step.id.as_str().to_owned())
+                .or_default()
+                .insert(tier.name().to_owned());
+        }
+    }
+    tiers
+}
+
+fn list(values: &[String]) -> String {
+    if values.is_empty() {
+        "none".to_owned()
     } else {
-        tiers.join(", ")
+        values.join(", ")
     }
 }

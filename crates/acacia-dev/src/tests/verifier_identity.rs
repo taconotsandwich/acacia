@@ -84,7 +84,11 @@ fn verifier_identity_rejects_changed_and_missing_runtime_sources() {
 
     let changed_lock = tempfile::tempdir().unwrap();
     write_compiled_verifier_tree(changed_lock.path());
-    std::fs::write(changed_lock.path().join("Cargo.lock"), b"changed lockfile\n").unwrap();
+    std::fs::write(
+        changed_lock.path().join("Cargo.lock"),
+        b"changed lockfile\n",
+    )
+    .unwrap();
     let error = verifier_source_identity_error(changed_lock.path()).unwrap();
     assert!(error.contains("Cargo.lock"), "{error}");
     let (result, json) = verifier_json_failure(changed_lock.path());
@@ -93,6 +97,25 @@ fn verifier_identity_rejects_changed_and_missing_runtime_sources() {
     assert!(json["steps"][0]["detail"]
         .as_str()
         .is_some_and(|detail| detail.contains("Cargo.lock")));
+}
+
+#[test]
+fn verifier_identity_rejects_changed_acacia_validation_production_source() {
+    let changed = tempfile::tempdir().unwrap();
+    write_compiled_verifier_tree(changed.path());
+    let relative = "crates/acacia-validation/src/projection/error.rs";
+    std::fs::write(
+        changed.path().join(relative),
+        b"changed validation projection error implementation\n",
+    )
+    .unwrap();
+
+    let error = verifier_source_identity_error(changed.path()).unwrap();
+
+    assert!(
+        error.contains(&format!("differing=[\"{relative}\"]")),
+        "{error}"
+    );
 }
 
 #[test]
@@ -119,11 +142,28 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         &root.join("crates/acacia-dev/src/verify_steps"),
         &mut expected,
     );
+    collect_validation_production_rust_sources(
+        &root,
+        &root.join("crates/acacia-validation/src"),
+        &mut expected,
+    );
     for relative in [
         ".cargo/config.toml",
         "Cargo.lock",
         "Cargo.toml",
         "crates/acacia-dev/Cargo.toml",
+        "crates/acacia-validation/Cargo.toml",
+        "crates/acacia-dev/src/actions.rs",
+        "crates/acacia-dev/src/actions/catalog.rs",
+        "crates/acacia-dev/src/actions/catalog/first.rs",
+        "crates/acacia-dev/src/actions/catalog/second.rs",
+        "crates/acacia-dev/src/formal.rs",
+        "crates/acacia-dev/src/formal/bindings.rs",
+        "crates/acacia-dev/src/formal/catalog.rs",
+        "crates/acacia-dev/src/formal/projection.rs",
+        "crates/acacia-dev/src/formal/registry/action_bindings.tsv",
+        "crates/acacia-dev/src/formal/registry/catalog_evidence.tsv",
+        "crates/acacia-dev/src/formal/registry/step_bindings.tsv",
         "crates/acacia-dev/src/main.rs",
         "crates/acacia-dev/src/process_helpers.rs",
         "crates/acacia-dev/src/ui_session.rs",
@@ -226,10 +266,7 @@ fn empty_filtered_catalog_is_one_mode_correct_initialization_report() {
     for mode in [VerifyMode::Check, VerifyMode::Plan] {
         let mut output = Vec::new();
         let result = run_with_root_output(
-            vec![
-                "--json".to_string(),
-                "--only=does-not-exist".to_string(),
-            ],
+            vec!["--json".to_string(), "--only=does-not-exist".to_string()],
             mode,
             temp.path(),
             &mut output,
@@ -311,6 +348,33 @@ fn collect_runtime_rust_sources(
             if !excluded {
                 output.insert(relative);
             }
+        }
+    }
+}
+
+fn collect_validation_production_rust_sources(
+    root: &Path,
+    directory: &Path,
+    output: &mut std::collections::BTreeSet<PathBuf>,
+) {
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        let relative = path.strip_prefix(root).unwrap();
+        if path.is_dir() {
+            if relative != Path::new("crates/acacia-validation/src/bin") {
+                collect_validation_production_rust_sources(root, &path, output);
+            }
+            continue;
+        }
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("rs") {
+            continue;
+        }
+        let file_stem = path.file_stem().and_then(std::ffi::OsStr::to_str);
+        let test_only = path.file_name().and_then(std::ffi::OsStr::to_str) == Some("tests.rs")
+            || file_stem.is_some_and(|stem| stem.ends_with("_tests"));
+        if !test_only {
+            output.insert(relative.to_path_buf());
         }
     }
 }

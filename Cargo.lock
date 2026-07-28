@@ -379,6 +379,7 @@ dependencies = [
  "acacia-project",
  "acacia-rhi",
  "acacia-shader",
+ "acacia-validation",
  "cargo_metadata",
  "libc",
  "roxmltree 0.21.1",

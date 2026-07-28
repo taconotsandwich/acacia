@@ -1,20 +1,14 @@
-use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use crate::workspace_root;
+use crate::{formal::live_projection, workspace_root};
 
 use super::{
-    cache::{
-        environment_file_identity, inherited_environment_identity,
-        qualification_implementation_identity, whole_tree_source_identity, FingerprintMemo,
-        StepCache, StepCacheEntry, ToolIdentityMemo,
-    },
+    cache::{whole_tree_source_identity, StepCache, StepCacheEntry},
     evidence::validate_cargo_test_catalog,
     identity::verifier_source_identity_error,
     initialization::report_initialization_failure,
-    inputs::step_pathspecs,
     options::{default_log_dir, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier},
     prewarm::{prewarm_commands, run_prewarm},
     report::{format_step_report, format_summary, StepOutcome, StepReport, VerifySummary},
@@ -22,10 +16,19 @@ use super::{
     step::{Step, StepRunConfig},
 };
 
+#[path = "runner/cache_identity.rs"]
+mod cache_identity;
 #[path = "runner/catalog.rs"]
 mod catalog;
 #[path = "runner/presentation.rs"]
 mod presentation;
+pub(crate) use cache_identity::reusable_step_ids;
+use cache_identity::{
+    cache_input_stability_error, source_stability_error, step_fingerprint_with_projection,
+    step_fingerprints,
+};
+#[cfg(test)]
+pub(crate) use cache_identity::{step_cache_salt, step_fingerprint};
 use catalog::select_steps;
 pub(crate) use presentation::{
     format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,
@@ -53,6 +56,7 @@ pub(crate) fn tiers(args: Vec<String>) -> Result<(), String> {
     }
     let all_steps = VerifyTier::AllAvailable.steps();
     validate_cargo_test_catalog(&root, &all_steps)?;
+    live_projection()?;
     print!("{}", format_tier_catalog());
     Ok(())
 }
@@ -163,6 +167,19 @@ fn run_with_output(
         }
         Ok(())
     };
+    let projection = match live_projection() {
+        Ok(projection) => projection,
+        Err(reason) => {
+            return report_initialization_failure(
+                output,
+                &options,
+                &log_dir,
+                "verify.formal-projection",
+                "formal catalog projection",
+                reason,
+            )
+        }
+    };
 
     if options.mode == VerifyMode::Plan {
         validate_cargo_inventory(output)?;
@@ -236,8 +253,13 @@ fn run_with_output(
     }
 
     let mut cache = (!options.no_cache).then(|| StepCache::load(&root));
-    let prewarm_fingerprints =
-        step_fingerprints(&root, &steps, cache.is_some(), options.timeout_override);
+    let prewarm_fingerprints = step_fingerprints(
+        &root,
+        &steps,
+        cache.is_some(),
+        options.timeout_override,
+        Some(&projection),
+    )?;
     // --all keeps the cache open for writing and only stops it answering, so a
     // full run leaves every step warm; --no-cache still neither reads nor writes.
     let reuse_recorded = !options.all;
@@ -264,12 +286,13 @@ fn run_with_output(
     let mut reports = Vec::new();
 
     for (index, step) in steps.iter().enumerate() {
-        let fingerprint = step_fingerprint(
+        let fingerprint = step_fingerprint_with_projection(
             &root,
             step,
             cache.is_some(),
             options.effective_timeout(step),
-        );
+            &projection,
+        )?;
         let entry = cache
             .as_mut()
             .zip(fingerprint.as_deref())
@@ -278,7 +301,7 @@ fn run_with_output(
                 fingerprint,
                 reuse: reuse_recorded,
             });
-        let report = run_or_reuse_step_with_source_identity(
+        let report = run_or_reuse_step_guarded(
             step,
             &root,
             &StepRunConfig {
@@ -287,7 +310,8 @@ fn run_with_output(
                 log_dir: Some(&log_dir),
             },
             entry,
-            &run_source_identity,
+            Some(&run_source_identity),
+            Some(&projection),
         )?;
         if !options.json {
             write!(
@@ -352,9 +376,10 @@ pub(crate) fn run_or_reuse_step(
     config: &StepRunConfig<'_>,
     cache: Option<StepCacheEntry<'_>>,
 ) -> Result<StepReport, String> {
-    run_or_reuse_step_guarded(step, root, config, cache, None)
+    run_or_reuse_step_guarded(step, root, config, cache, None, None)
 }
 
+#[cfg(test)]
 pub(crate) fn run_or_reuse_step_with_source_identity(
     step: &Step,
     root: &Path,
@@ -362,7 +387,14 @@ pub(crate) fn run_or_reuse_step_with_source_identity(
     cache: Option<StepCacheEntry<'_>>,
     expected_source_identity: &str,
 ) -> Result<StepReport, String> {
-    run_or_reuse_step_guarded(step, root, config, cache, Some(expected_source_identity))
+    run_or_reuse_step_guarded(
+        step,
+        root,
+        config,
+        cache,
+        Some(expected_source_identity),
+        None,
+    )
 }
 
 fn run_or_reuse_step_guarded(
@@ -371,6 +403,7 @@ fn run_or_reuse_step_guarded(
     config: &StepRunConfig<'_>,
     cache: Option<StepCacheEntry<'_>>,
     expected_source_identity: Option<&str>,
+    formal_projection: Option<&acacia_validation::CatalogProjection>,
 ) -> Result<StepReport, String> {
     if let Some(reason) =
         expected_source_identity.and_then(|expected| source_stability_error(root, expected))
@@ -402,6 +435,7 @@ fn run_or_reuse_step_guarded(
                                 step,
                                 config.timeout,
                                 entry.fingerprint,
+                                formal_projection,
                             ) {
                                 return Ok(step_source_stability_report(step, reason));
                             }
@@ -425,9 +459,13 @@ fn run_or_reuse_step_guarded(
     if cache_eligible && report.outcome == StepOutcome::Passed {
         if let Some(entry) = cache.as_ref() {
             if expected_source_identity.is_some() {
-                if let Some(reason) =
-                    cache_input_stability_error(root, step, config.timeout, entry.fingerprint)
-                {
+                if let Some(reason) = cache_input_stability_error(
+                    root,
+                    step,
+                    config.timeout,
+                    entry.fingerprint,
+                    formal_projection,
+                ) {
                     report.outcome = StepOutcome::Failed(reason);
                     report.evidence = None;
                     return Ok(report);
@@ -450,38 +488,6 @@ fn run_or_reuse_step_guarded(
         }
     }
     Ok(report)
-}
-
-fn source_stability_error(root: &Path, expected: &str) -> Option<String> {
-    match whole_tree_source_identity(root) {
-        Ok(actual) if actual == expected => None,
-        Ok(_) => Some(
-            "Git-visible workspace sources changed during the verifier run; discard this run and rerun from a stable tree"
-                .to_string(),
-        ),
-        Err(reason) => Some(format!(
-            "could not recheck Git-visible workspace source stability: {reason}"
-        )),
-    }
-}
-
-fn cache_input_stability_error(
-    root: &Path,
-    step: &Step,
-    effective_timeout: Duration,
-    expected: &str,
-) -> Option<String> {
-    match step_fingerprint(root, step, true, effective_timeout) {
-        Some(actual) if actual == expected => None,
-        Some(_) => Some(format!(
-            "cache and provenance inputs for step `{}` changed during the verifier run; discard this run and rerun with stable inputs",
-            step.id.as_str()
-        )),
-        None => Some(format!(
-            "could not recheck cache and provenance inputs for step `{}`",
-            step.id.as_str()
-        )),
-    }
 }
 
 fn step_source_stability_report(step: &Step, reason: String) -> StepReport {
@@ -510,107 +516,6 @@ fn source_stability_report(reason: String) -> StepReport {
         stdout_log: None,
         stderr_log: None,
     }
-}
-
-// A None fingerprint (any git failure) leaves that step uncached without
-// aborting the run. Steps sharing a pathspec set share one memoized git scan,
-// so a tier of same-closure steps still costs a single scoped scan.
-fn step_fingerprints(
-    root: &Path,
-    steps: &[Step],
-    enabled: bool,
-    timeout_override: Option<Duration>,
-) -> Vec<Option<String>> {
-    if !enabled || steps.iter().all(|step| !step.cache_eligible()) {
-        return vec![None; steps.len()];
-    }
-    let pathspecs = step_pathspecs(root, steps);
-    let Some(qualification_implementation) = qualification_implementation_identity(root) else {
-        return vec![None; steps.len()];
-    };
-    let mut memo = FingerprintMemo::default();
-    let mut tools = ToolIdentityMemo::default();
-    steps
-        .iter()
-        .zip(&pathspecs)
-        .map(|(step, pathspecs)| {
-            if !step.cache_eligible() {
-                return None;
-            }
-            let overridden = step
-                .env
-                .iter()
-                .map(|(key, _)| *key)
-                .chain(step.workspace_env.iter().map(|(key, _)| *key))
-                .collect::<Vec<_>>();
-            let environment_files =
-                environment_file_identity(root, step.program, &step.env, &step.workspace_env)?;
-            let salt = format!(
-                "{}\nqualification-implementation={}\n{}\n{}\n{}",
-                step.fingerprint_salt(timeout_override.unwrap_or(step.timeout)),
-                qualification_implementation,
-                tools.identity(step.program),
-                inherited_environment_identity(step.program, &overridden),
-                environment_files,
-            );
-            memo.fingerprint(root, pathspecs, &salt)
-        })
-        .collect()
-}
-
-pub(crate) fn step_fingerprint(
-    root: &Path,
-    step: &Step,
-    enabled: bool,
-    effective_timeout: Duration,
-) -> Option<String> {
-    step_fingerprints(
-        root,
-        std::slice::from_ref(step),
-        enabled,
-        Some(effective_timeout),
-    )
-    .pop()
-    .flatten()
-}
-
-// Under --all every step runs, so none may count as reusable: each one still
-// needs its prewarm compile kept out of its own timeout.
-pub(crate) fn reusable_step_ids<'a>(
-    root: &Path,
-    steps: &'a [Step],
-    fingerprints: &[Option<String>],
-    cache: Option<&StepCache>,
-    reuse_recorded: bool,
-) -> BTreeSet<&'a str> {
-    let Some(cache) = cache.filter(|_| reuse_recorded) else {
-        return BTreeSet::new();
-    };
-    steps
-        .iter()
-        .zip(fingerprints)
-        .filter(|(step, fingerprint)| {
-            if !step.cache_eligible()
-                || step.configuration_error().is_some()
-                || step.unavailable_reason().is_some()
-            {
-                return false;
-            }
-            let Some(fingerprint) = fingerprint.as_deref() else {
-                return false;
-            };
-            step.cache_artifact_digests(root)
-                .is_some_and(|artifact_digests| {
-                    cache.contains_with_artifacts(
-                        step.id.as_str(),
-                        &step.evidence_policy.descriptor(),
-                        fingerprint,
-                        &artifact_digests,
-                    )
-                })
-        })
-        .map(|(step, _)| step.id.as_str())
-        .collect()
 }
 
 fn cached_report(step: &Step) -> StepReport {
