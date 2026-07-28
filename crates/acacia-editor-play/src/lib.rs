@@ -8,6 +8,9 @@ use std::path::Path;
 
 use acacia_node::{NodeData, NodeFile};
 
+#[cfg(test)]
+mod tests;
+
 /// Lifecycle state owned exclusively by `EditorSession`.
 ///
 /// Shell and live-control surfaces read this value as a projection; they do not
