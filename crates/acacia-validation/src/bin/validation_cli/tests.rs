@@ -18,6 +18,8 @@ use serde_json::{json, Value};
 
 use super::run;
 
+mod catalog_binding_tests;
+
 static FIXTURE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[test]
@@ -86,6 +88,7 @@ fn check_structure_runs_the_ratchet_over_the_explicit_inventory() {
     let subject = WorkspaceSubject::crate_package("acacia-validation").unwrap();
     let substituted_id = EvidenceDefinitionId::parse("evidence.cli-hots").unwrap();
     let substituted = CompletenessInventory::new(
+        catalog.digest().unwrap(),
         vec![subject.clone()],
         vec![CoverageMapping::new(subject, vec![substituted_id.clone()])],
         Vec::new(),
@@ -523,6 +526,7 @@ fn completeness_inventory(catalog: &ValidationCatalog) -> CompletenessInventory 
         .map(|registration| registration.id().clone())
         .collect();
     CompletenessInventory::new(
+        catalog.digest().unwrap(),
         vec![subject.clone()],
         vec![CoverageMapping::new(subject, evidence_ids)],
         Vec::new(),

@@ -1,5 +1,6 @@
 pub(crate) fn quality_steps() -> Vec<Step> {
-    vec![
+    let mut steps = crate::formal::formal_structure_steps();
+    steps.extend([
         quality_dependency_contract_step(),
         quality_managed_abi_contract_step(),
         quality_runtime_clean_warnings_step(),
@@ -7,7 +8,8 @@ pub(crate) fn quality_steps() -> Vec<Step> {
         quality_editor_warnings_step(),
         quality_machete_step(),
         quality_deny_step(),
-    ]
+    ]);
+    steps
 }
 
 fn quality_dependency_contract_step() -> Step {

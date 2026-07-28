@@ -2,7 +2,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EvidenceDefinitionId, RequirementId};
+use crate::{EvidenceDefinitionId, EvidenceDigest, RequirementId};
 
 mod diagnose;
 mod inventory;
@@ -282,9 +282,10 @@ impl CompletenessExclusion {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CompletenessInventory {
+    catalog_digest: EvidenceDigest,
     workspace_subjects: Vec<WorkspaceSubject>,
     coverage: Vec<CoverageMapping>,
     configurations: Vec<ConfigurationReachability>,
@@ -295,6 +296,7 @@ pub struct CompletenessInventory {
 impl CompletenessInventory {
     #[must_use]
     pub fn new(
+        catalog_digest: EvidenceDigest,
         workspace_subjects: Vec<WorkspaceSubject>,
         coverage: Vec<CoverageMapping>,
         configurations: Vec<ConfigurationReachability>,
@@ -302,12 +304,18 @@ impl CompletenessInventory {
         exclusions: Vec<CompletenessExclusion>,
     ) -> Self {
         Self {
+            catalog_digest,
             workspace_subjects,
             coverage,
             configurations,
             evidence,
             exclusions,
         }
+    }
+
+    #[must_use]
+    pub fn catalog_digest(&self) -> &EvidenceDigest {
+        &self.catalog_digest
     }
 
     #[must_use]
@@ -340,6 +348,7 @@ impl CompletenessInventory {
 #[serde(rename_all = "kebab-case")]
 pub enum CompletenessFindingKind {
     InvalidCatalog,
+    CatalogDigestMismatch,
     CatalogDeclaresPartialCoverage,
     UnmappedWorkspaceSubject,
     UnreachableConfiguration,
@@ -359,6 +368,10 @@ pub enum CompletenessFindingKind {
 )]
 pub enum CompletenessFinding {
     InvalidCatalog,
+    CatalogDigestMismatch {
+        inventory_catalog_digest: EvidenceDigest,
+        actual_catalog_digest: EvidenceDigest,
+    },
     CatalogDeclaresPartialCoverage,
     UnmappedWorkspaceSubject {
         subject: WorkspaceSubject,
@@ -393,6 +406,7 @@ impl CompletenessFinding {
     pub const fn kind(&self) -> CompletenessFindingKind {
         match self {
             Self::InvalidCatalog => CompletenessFindingKind::InvalidCatalog,
+            Self::CatalogDigestMismatch { .. } => CompletenessFindingKind::CatalogDigestMismatch,
             Self::CatalogDeclaresPartialCoverage => {
                 CompletenessFindingKind::CatalogDeclaresPartialCoverage
             }

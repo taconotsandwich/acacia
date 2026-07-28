@@ -3,47 +3,19 @@ use std::{
     path::Path,
 };
 
-use cargo_metadata::{MetadataCommand, Package, Target, TargetKind};
-
-use super::{command_selection, CargoCommandSelection, CargoTargetSelector, CommandSelection};
+use super::{
+    command_selection, custom_harness_command_selection, CargoCommandSelection,
+    CargoTargetSelector, CommandSelection,
+};
 use crate::verify::verify_steps::all_steps;
 use crate::verify::{
     evidence::{CargoTestTarget, EvidencePolicy, LibtestTarget},
-    process::{run_captured_command, VERIFIER_HELPER_TIMEOUT},
     step::Step,
 };
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-enum InventoryKind {
-    Library,
-    Binary,
-    IntegrationTest,
-    CustomHarness,
-    Example,
-    Bench,
-    CustomBuild,
-    Unsupported(String),
-}
-
-#[derive(Clone, Debug)]
-struct InventoryTarget {
-    name: String,
-    kind: InventoryKind,
-    required_features: BTreeSet<String>,
-    tested_by_default: bool,
-    doctest: bool,
-}
-
-#[derive(Clone, Debug)]
-struct InventoryPackage {
-    features: BTreeMap<String, Vec<String>>,
-    targets: Vec<InventoryTarget>,
-}
-
-#[derive(Clone, Debug, Default)]
-struct CargoInventory {
-    packages: BTreeMap<String, InventoryPackage>,
-}
+#[path = "target_inventory/model.rs"]
+mod model;
+pub(crate) use model::{CargoInventory, InventoryKind, InventoryPackage, InventoryTarget};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum ExecutingTarget {
@@ -57,160 +29,32 @@ enum ExecutingTarget {
     Unsupported(String),
 }
 
+pub(crate) fn validate_cargo_test_catalog(root: &Path, steps: &[Step]) -> Result<(), String> {
+    let inventory = CargoInventory::workspace(root)?;
+    inventory.validate_test_catalog(steps)
+}
+
 impl CargoInventory {
-    fn workspace(root: &Path) -> Result<Self, String> {
-        let mut metadata_command = MetadataCommand::new();
-        metadata_command.manifest_path(root.join("Cargo.toml"));
-        metadata_command.no_deps();
-        let mut command = metadata_command.cargo_command();
-        let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT)
-            .map_err(|error| format!("read Cargo workspace metadata: {error}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "read Cargo workspace metadata: cargo metadata failed with {}: {}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
-        }
-        let stdout = std::str::from_utf8(&output.stdout)
-            .map_err(|error| format!("read Cargo workspace metadata as UTF-8: {error}"))?;
-        let json = stdout
-            .lines()
-            .find(|line| line.starts_with('{'))
-            .ok_or_else(|| "read Cargo workspace metadata: output contained no JSON".to_string())?;
-        let metadata = MetadataCommand::parse(json)
-            .map_err(|error| format!("read Cargo workspace metadata: {error}"))?;
-        let mut inventory = Self::default();
-        for package in metadata
-            .packages
-            .iter()
-            .filter(|package| metadata.workspace_members.contains(&package.id))
-        {
-            let custom_harnesses = custom_harnesses(package)?;
-            let targets = package
-                .targets
-                .iter()
-                .map(|target| inventory_target(target, &custom_harnesses))
-                .collect::<Vec<_>>();
-            for custom in &custom_harnesses {
-                if !targets.iter().any(|target| {
-                    target.name == *custom && target.kind == InventoryKind::CustomHarness
-                }) {
-                    return Err(format!(
-                        "{} declares custom test harness `{custom}` but Cargo metadata omits it",
-                        package.name
-                    ));
-                }
-            }
-            if inventory
-                .packages
-                .insert(
-                    package.name.to_string(),
-                    InventoryPackage {
-                        features: package.features.clone(),
-                        targets,
-                    },
-                )
-                .is_some()
-            {
-                return Err(format!(
-                    "Cargo metadata contains duplicate workspace package `{}`",
-                    package.name
+    pub(crate) fn validate_test_catalog(&self, steps: &[Step]) -> Result<(), String> {
+        let mut errors = validate_catalog(self, steps);
+        if errors.is_empty() {
+            let complete_catalog = all_steps();
+            errors.extend(validate_catalog(self, &complete_catalog));
+            if errors.is_empty() {
+                errors.extend(omissions::validate_deferred_target_ledger(
+                    self,
+                    &complete_catalog,
                 ));
             }
         }
-        Ok(inventory)
-    }
-}
-
-pub(crate) fn validate_cargo_test_catalog(root: &Path, steps: &[Step]) -> Result<(), String> {
-    let inventory = CargoInventory::workspace(root)?;
-    let mut errors = validate_catalog(&inventory, steps);
-    if errors.is_empty() {
-        let complete_catalog = all_steps();
-        errors.extend(validate_catalog(&inventory, &complete_catalog));
         if errors.is_empty() {
-            errors.extend(omissions::validate_deferred_target_ledger(
-                &inventory,
-                &complete_catalog,
-            ));
-        }
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "Cargo test target inventory mismatches:\n{}",
-            errors.join("\n")
-        ))
-    }
-}
-
-fn custom_harnesses(package: &Package) -> Result<BTreeSet<String>, String> {
-    let text = std::fs::read_to_string(package.manifest_path.as_std_path())
-        .map_err(|error| format!("read {}: {error}", package.manifest_path))?;
-    let manifest = text
-        .parse::<toml::Value>()
-        .map_err(|error| format!("parse {}: {error}", package.manifest_path))?;
-    Ok(manifest
-        .get("test")
-        .and_then(toml::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(toml::Value::as_table)
-        .filter(|test| {
-            test.get("harness")
-                .and_then(toml::Value::as_bool)
-                .is_some_and(|harness| !harness)
-        })
-        .filter_map(|test| test.get("name").and_then(toml::Value::as_str))
-        .map(str::to_string)
-        .collect())
-}
-
-fn inventory_target(target: &Target, custom_harnesses: &BTreeSet<String>) -> InventoryTarget {
-    let kind = if target.is_test() {
-        if custom_harnesses.contains(&target.name) {
-            InventoryKind::CustomHarness
+            Ok(())
         } else {
-            InventoryKind::IntegrationTest
+            Err(format!(
+                "Cargo test target inventory mismatches:\n{}",
+                errors.join("\n")
+            ))
         }
-    } else if target.is_bin() {
-        InventoryKind::Binary
-    } else if target.is_example() {
-        InventoryKind::Example
-    } else if target.is_bench() {
-        InventoryKind::Bench
-    } else if target.is_custom_build() {
-        InventoryKind::CustomBuild
-    } else if target.kind.iter().any(|kind| {
-        matches!(
-            kind,
-            TargetKind::Lib
-                | TargetKind::RLib
-                | TargetKind::DyLib
-                | TargetKind::CDyLib
-                | TargetKind::StaticLib
-                | TargetKind::ProcMacro
-        )
-    }) {
-        InventoryKind::Library
-    } else {
-        InventoryKind::Unsupported(
-            target
-                .kind
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join(","),
-        )
-    };
-    InventoryTarget {
-        name: target.name.clone(),
-        kind,
-        required_features: target.required_features.iter().cloned().collect(),
-        tested_by_default: target.test,
-        doctest: target.doctest,
     }
 }
 
@@ -220,7 +64,11 @@ fn validate_catalog(inventory: &CargoInventory, steps: &[Step]) -> Vec<String> {
         if step.program != "cargo" || step.args.first().copied() != Some("test") {
             continue;
         }
-        let selection = match command_selection(&step.args) {
+        let selection = match if is_custom_harness(&step.evidence_policy) {
+            custom_harness_command_selection(&step.args)
+        } else {
+            command_selection(&step.args)
+        } {
             Ok(selection) => selection,
             Err(error) => {
                 errors.push(format!("{}: {error}", step.id.as_str()));
@@ -299,13 +147,15 @@ fn is_custom_harness(policy: &EvidencePolicy) -> bool {
     }
 }
 
-fn enabled_features(
+pub(crate) fn enabled_features(
     package_name: &str,
     package: &InventoryPackage,
     selection: &CargoCommandSelection<'_>,
 ) -> Result<BTreeSet<String>, String> {
     if selection.no_default_features && selection.all_features {
-        return Err("Cargo test combines `--no-default-features` and `--all-features`".to_string());
+        return Err(
+            "Cargo command combines `--no-default-features` and `--all-features`".to_string(),
+        );
     }
     let mut enabled = BTreeSet::new();
     if selection.all_features {
@@ -314,39 +164,96 @@ fn enabled_features(
         if !selection.no_default_features && package.features.contains_key("default") {
             enabled.insert("default".to_string());
         }
-        for raw in &selection.features {
-            for requested in
-                raw.split(|character: char| character == ',' || character.is_whitespace())
-            {
-                if requested.is_empty() {
-                    continue;
-                }
-                let feature = requested
-                    .strip_prefix(&format!("{package_name}/"))
-                    .unwrap_or(requested);
-                if !feature.contains('/') && !package.features.contains_key(feature) {
-                    return Err(format!(
-                        "Cargo test requests unknown feature `{requested}` for `{package_name}`"
-                    ));
-                }
-                if !feature.contains('/') {
-                    enabled.insert(feature.to_string());
-                }
+    }
+    for raw in &selection.features {
+        for requested in raw.split(|character: char| character == ',' || character.is_whitespace())
+        {
+            if requested.is_empty() {
+                continue;
+            }
+            if let Some(feature) = requested_local_feature(package_name, package, requested)? {
+                enabled.insert(feature.to_owned());
             }
         }
     }
     let mut pending = enabled.iter().cloned().collect::<Vec<_>>();
     while let Some(feature) = pending.pop() {
-        for dependency in package.features.get(&feature).into_iter().flatten() {
-            if dependency.starts_with("dep:") || dependency.contains('/') {
+        for member in package.features.get(&feature).into_iter().flatten() {
+            let Some(local) = local_feature_from_manifest_member(package, member) else {
                 continue;
-            }
-            if package.features.contains_key(dependency) && enabled.insert(dependency.clone()) {
-                pending.push(dependency.clone());
+            };
+            if package.features.contains_key(local) && enabled.insert(local.to_owned()) {
+                pending.push(local.to_owned());
             }
         }
     }
     Ok(enabled)
+}
+
+fn requested_local_feature<'a>(
+    package_name: &str,
+    package: &'a InventoryPackage,
+    requested: &'a str,
+) -> Result<Option<&'a str>, String> {
+    let Some((scope, feature)) = requested.split_once('/') else {
+        return package
+            .features
+            .contains_key(requested)
+            .then_some(Some(requested))
+            .ok_or_else(|| {
+                format!("Cargo command requests unknown feature `{requested}` for `{package_name}`")
+            });
+    };
+    if scope.is_empty() || feature.is_empty() {
+        return Err(format!(
+            "Cargo command requests invalid feature `{requested}` for `{package_name}`"
+        ));
+    }
+    if scope == package_name {
+        return package
+            .features
+            .contains_key(feature)
+            .then_some(Some(feature))
+            .ok_or_else(|| {
+                format!("Cargo command requests unknown feature `{requested}` for `{package_name}`")
+            });
+    }
+    let Some(available) = package.dependency_available_features.get(scope) else {
+        return Err(format!(
+            "Cargo command dependency feature `{requested}` for `{package_name}` cannot be proven from no-deps metadata"
+        ));
+    };
+    if !available.contains(feature) {
+        return Err(format!(
+            "Cargo command requests unknown feature `{feature}` for workspace dependency `{scope}`"
+        ));
+    }
+    Ok(package
+        .dependency_features
+        .get(scope)
+        .is_some_and(|optional| *optional)
+        .then_some(scope)
+        .filter(|local| package.features.contains_key(*local)))
+}
+
+fn local_feature_from_manifest_member<'a>(
+    package: &'a InventoryPackage,
+    member: &'a str,
+) -> Option<&'a str> {
+    if member.starts_with("dep:") {
+        return None;
+    }
+    let Some((scope, feature)) = member.split_once('/') else {
+        return package.features.contains_key(member).then_some(member);
+    };
+    if feature.is_empty() || scope.ends_with('?') {
+        return None;
+    }
+    package
+        .dependency_features
+        .get(scope)
+        .is_some_and(|optional| *optional)
+        .then_some(scope)
 }
 
 fn validate_libtest_target(
@@ -382,7 +289,8 @@ fn validate_libtest_target(
         }
     }
     if target.selection.package_wide {
-        let selected = default_executing_targets(package, enabled, selection.filter.is_none());
+        let selected =
+            default_executing_targets(package, enabled, !selection.filter_before_harness);
         let claimed = target
             .required_suites
             .iter()
@@ -423,10 +331,10 @@ fn resolve_suite_target(
             suite.descriptor()
         ));
     };
-    if target.kind == InventoryKind::CustomHarness {
+    if !matches!(suite, CargoTestTarget::DocTests(_)) && !target.uses_libtest_harness {
         return Err(format!(
-            "Cargo target `test:{}` is a custom harness, not libtest",
-            target.name
+            "Cargo target `{}` uses a custom harness, not libtest",
+            suite.descriptor()
         ));
     }
     Ok(target)
@@ -454,29 +362,15 @@ fn default_executing_targets(
         if !target.tested_by_default || !target.required_features.is_subset(enabled) {
             continue;
         }
-        match &target.kind {
-            InventoryKind::Library => {
-                selected.insert(ExecutingTarget::Library);
-                if include_doctests && target.doctest {
-                    selected.insert(ExecutingTarget::DocTests(target.name.clone()));
-                }
+        match resolved_target_identity(target) {
+            ResolvedTargetSelection::Selected(executing)
+            | ResolvedTargetSelection::Unsupported(executing) => {
+                selected.insert(executing);
             }
-            InventoryKind::Binary => {
-                selected.insert(ExecutingTarget::Binary(target.name.clone()));
-            }
-            InventoryKind::IntegrationTest => {
-                selected.insert(ExecutingTarget::IntegrationTest(target.name.clone()));
-            }
-            InventoryKind::CustomHarness => {
-                selected.insert(ExecutingTarget::CustomHarness(target.name.clone()));
-            }
-            InventoryKind::Unsupported(kind) => {
-                selected.insert(ExecutingTarget::Unsupported(format!(
-                    "{}:{kind}",
-                    target.name
-                )));
-            }
-            InventoryKind::Example | InventoryKind::Bench | InventoryKind::CustomBuild => {}
+            ResolvedTargetSelection::NotSelected => {}
+        }
+        if include_doctests && target.kind == InventoryKind::Library && target.doctest {
+            selected.insert(ExecutingTarget::DocTests(target.name.clone()));
         }
     }
     selected
@@ -508,6 +402,21 @@ fn validate_named_selectors(
     if selection.targets.is_empty() {
         return;
     }
+    if selection.targets.iter().any(|selector| {
+        package.targets.iter().any(|target| {
+            target.required_features.is_subset(enabled)
+                && matches!(
+                    resolved_target(selector, target),
+                    ResolvedTargetSelection::Unsupported(_)
+                )
+        })
+    }) {
+        errors.push(format!(
+            "{}: Cargo target selectors include an unsupported metadata target",
+            step.id.as_str()
+        ));
+        return;
+    }
     let selected = explicitly_selected_targets(package, enabled, selection);
     if selected.is_empty() {
         errors.push(format!(
@@ -528,76 +437,124 @@ fn explicitly_selected_targets(
             if !target.required_features.is_subset(enabled) {
                 continue;
             }
-            match (selector, &target.kind) {
-                (CargoTargetSelector::Lib, InventoryKind::Library) => {
-                    selected.insert(ExecutingTarget::Library);
+            match resolved_target(selector, target) {
+                ResolvedTargetSelection::Selected(executing) => {
+                    selected.insert(executing);
                 }
-                (CargoTargetSelector::Doc, InventoryKind::Library) if target.doctest => {
-                    selected.insert(ExecutingTarget::DocTests(target.name.clone()));
-                }
-                (CargoTargetSelector::Bin(name), InventoryKind::Binary) if target.name == *name => {
-                    selected.insert(ExecutingTarget::Binary(target.name.clone()));
-                }
-                (CargoTargetSelector::Bins, InventoryKind::Binary) => {
-                    selected.insert(ExecutingTarget::Binary(target.name.clone()));
-                }
-                (CargoTargetSelector::IntegrationTest(name), InventoryKind::IntegrationTest)
-                    if target.name == *name =>
-                {
-                    selected.insert(ExecutingTarget::IntegrationTest(target.name.clone()));
-                }
-                (CargoTargetSelector::IntegrationTest(name), InventoryKind::CustomHarness)
-                    if target.name == *name =>
-                {
-                    selected.insert(ExecutingTarget::CustomHarness(target.name.clone()));
-                }
-                (CargoTargetSelector::Tests, InventoryKind::IntegrationTest) => {
-                    selected.insert(ExecutingTarget::IntegrationTest(target.name.clone()));
-                }
-                (CargoTargetSelector::Tests, InventoryKind::CustomHarness) => {
-                    selected.insert(ExecutingTarget::CustomHarness(target.name.clone()));
-                }
-                (CargoTargetSelector::Example(name), InventoryKind::Example)
-                    if target.name == *name =>
-                {
-                    selected.insert(ExecutingTarget::Example(target.name.clone()));
-                }
-                (CargoTargetSelector::Examples, InventoryKind::Example) => {
-                    selected.insert(ExecutingTarget::Example(target.name.clone()));
-                }
-                (CargoTargetSelector::Bench(name), InventoryKind::Bench)
-                    if target.name == *name =>
-                {
-                    selected.insert(ExecutingTarget::Bench(target.name.clone()));
-                }
-                (CargoTargetSelector::Benches, InventoryKind::Bench) => {
-                    selected.insert(ExecutingTarget::Bench(target.name.clone()));
-                }
-                (CargoTargetSelector::AllTargets, _) => {
-                    selected.extend(target_identity(target));
-                }
-                _ => {}
+                ResolvedTargetSelection::NotSelected | ResolvedTargetSelection::Unsupported(_) => {}
             }
         }
     }
     selected.into_iter().collect()
 }
 
-fn target_identity(target: &InventoryTarget) -> Option<ExecutingTarget> {
-    match &target.kind {
-        InventoryKind::Library => Some(ExecutingTarget::Library),
-        InventoryKind::Binary => Some(ExecutingTarget::Binary(target.name.clone())),
-        InventoryKind::IntegrationTest => {
-            Some(ExecutingTarget::IntegrationTest(target.name.clone()))
+pub(crate) fn target_selected_by(
+    selector: &CargoTargetSelector<'_>,
+    target: &InventoryTarget,
+) -> bool {
+    matches!(
+        resolved_target(selector, target),
+        ResolvedTargetSelection::Selected(_)
+    )
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum TargetSelectionStatus {
+    NotSelected,
+    Selected,
+    Unsupported,
+}
+
+#[cfg(test)]
+fn target_selection_status(
+    selector: &CargoTargetSelector<'_>,
+    target: &InventoryTarget,
+) -> TargetSelectionStatus {
+    match resolved_target(selector, target) {
+        ResolvedTargetSelection::NotSelected => TargetSelectionStatus::NotSelected,
+        ResolvedTargetSelection::Selected(_) => TargetSelectionStatus::Selected,
+        ResolvedTargetSelection::Unsupported(_) => TargetSelectionStatus::Unsupported,
+    }
+}
+
+enum ResolvedTargetSelection {
+    NotSelected,
+    Selected(ExecutingTarget),
+    Unsupported(ExecutingTarget),
+}
+
+fn resolved_target(
+    selector: &CargoTargetSelector<'_>,
+    target: &InventoryTarget,
+) -> ResolvedTargetSelection {
+    match (selector, &target.kind) {
+        (CargoTargetSelector::Lib, InventoryKind::Library) => {
+            ResolvedTargetSelection::Selected(ExecutingTarget::Library)
         }
-        InventoryKind::CustomHarness => Some(ExecutingTarget::CustomHarness(target.name.clone())),
-        InventoryKind::Example => Some(ExecutingTarget::Example(target.name.clone())),
-        InventoryKind::Bench => Some(ExecutingTarget::Bench(target.name.clone())),
-        InventoryKind::CustomBuild => None,
-        InventoryKind::Unsupported(kind) => Some(ExecutingTarget::Unsupported(format!(
-            "{}:{kind}",
-            target.name
-        ))),
+        (CargoTargetSelector::Doc, InventoryKind::Library) if target.doctest => {
+            ResolvedTargetSelection::Selected(ExecutingTarget::DocTests(target.name.clone()))
+        }
+        (CargoTargetSelector::Bin(name), InventoryKind::Binary) if target.name == *name => {
+            ResolvedTargetSelection::Selected(ExecutingTarget::Binary(target.name.clone()))
+        }
+        (CargoTargetSelector::Bins, InventoryKind::Binary) => {
+            ResolvedTargetSelection::Selected(ExecutingTarget::Binary(target.name.clone()))
+        }
+        (CargoTargetSelector::IntegrationTest(name), InventoryKind::IntegrationTest)
+            if target.name == *name =>
+        {
+            ResolvedTargetSelection::Selected(ExecutingTarget::IntegrationTest(target.name.clone()))
+        }
+        (CargoTargetSelector::IntegrationTest(name), InventoryKind::CustomHarness)
+            if target.name == *name =>
+        {
+            ResolvedTargetSelection::Selected(ExecutingTarget::CustomHarness(target.name.clone()))
+        }
+        (CargoTargetSelector::Tests, _) if target.tested_by_default => {
+            resolved_target_identity(target)
+        }
+        (CargoTargetSelector::Example(name), InventoryKind::Example) if target.name == *name => {
+            ResolvedTargetSelection::Selected(ExecutingTarget::Example(target.name.clone()))
+        }
+        (CargoTargetSelector::Examples, InventoryKind::Example) => {
+            ResolvedTargetSelection::Selected(ExecutingTarget::Example(target.name.clone()))
+        }
+        (CargoTargetSelector::Bench(name), InventoryKind::Bench) if target.name == *name => {
+            ResolvedTargetSelection::Selected(ExecutingTarget::Bench(target.name.clone()))
+        }
+        (CargoTargetSelector::Benches, _) if target.benched_by_default => {
+            resolved_target_identity(target)
+        }
+        (CargoTargetSelector::AllTargets, _) => resolved_target_identity(target),
+        _ => ResolvedTargetSelection::NotSelected,
+    }
+}
+
+fn resolved_target_identity(target: &InventoryTarget) -> ResolvedTargetSelection {
+    let identity = match &target.kind {
+        InventoryKind::Library => ExecutingTarget::Library,
+        InventoryKind::Binary => ExecutingTarget::Binary(target.name.clone()),
+        InventoryKind::IntegrationTest => ExecutingTarget::IntegrationTest(target.name.clone()),
+        InventoryKind::CustomHarness => ExecutingTarget::CustomHarness(target.name.clone()),
+        InventoryKind::Example => ExecutingTarget::Example(target.name.clone()),
+        InventoryKind::Bench => ExecutingTarget::Bench(target.name.clone()),
+        InventoryKind::CustomBuild => return ResolvedTargetSelection::NotSelected,
+        InventoryKind::Unsupported(kind) => {
+            return ResolvedTargetSelection::Unsupported(ExecutingTarget::Unsupported(format!(
+                "{}:{kind}",
+                target.name
+            )))
+        }
+    };
+    ResolvedTargetSelection::Selected(identity)
+}
+
+fn target_identity(target: &InventoryTarget) -> Option<ExecutingTarget> {
+    match resolved_target_identity(target) {
+        ResolvedTargetSelection::Selected(target)
+        | ResolvedTargetSelection::Unsupported(target) => Some(target),
+        ResolvedTargetSelection::NotSelected => None,
     }
 }
 

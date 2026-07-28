@@ -119,6 +119,25 @@ fn verifier_identity_rejects_changed_acacia_validation_production_source() {
 }
 
 #[test]
+fn verifier_identity_rejects_changed_validation_cli_semantics() {
+    let changed = tempfile::tempdir().unwrap();
+    write_compiled_verifier_tree(changed.path());
+    let relative = "crates/acacia-validation/src/bin/validation_cli/commands.rs";
+    std::fs::write(
+        changed.path().join(relative),
+        b"changed formal verdict command implementation\n",
+    )
+    .unwrap();
+
+    let error = verifier_source_identity_error(changed.path()).unwrap();
+
+    assert!(
+        error.contains(&format!("differing=[\"{relative}\"]")),
+        "{error}"
+    );
+}
+
+#[test]
 fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_shards() {
     let root = workspace_root().unwrap();
     let compiled = compiled_verifier_sources();
@@ -158,8 +177,15 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/actions/catalog/first.rs",
         "crates/acacia-dev/src/actions/catalog/second.rs",
         "crates/acacia-dev/src/formal.rs",
+        "crates/acacia-dev/src/formal/artifacts.rs",
         "crates/acacia-dev/src/formal/bindings.rs",
         "crates/acacia-dev/src/formal/catalog.rs",
+        "crates/acacia-dev/src/formal/inventory.rs",
+        "crates/acacia-dev/src/formal/inventory/coverage.rs",
+        "crates/acacia-dev/src/formal/inventory/evidence.rs",
+        "crates/acacia-dev/src/formal/inventory/exclusions.rs",
+        "crates/acacia-dev/src/formal/inventory/reachability.rs",
+        "crates/acacia-dev/src/formal/materialize.rs",
         "crates/acacia-dev/src/formal/projection.rs",
         "crates/acacia-dev/src/formal/registry/action_bindings.tsv",
         "crates/acacia-dev/src/formal/registry/catalog_evidence.tsv",
@@ -343,6 +369,10 @@ fn collect_runtime_rust_sources(
                 == Path::new("crates/acacia-dev/src/verify/evidence/dotnet/tests.rs")
                 || relative
                     == Path::new(
+                        "crates/acacia-dev/src/verify/evidence/configuration/selection/command/tests.rs",
+                    )
+                || relative
+                    == Path::new(
                         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/tests.rs",
                     );
             if !excluded {
@@ -362,9 +392,7 @@ fn collect_validation_production_rust_sources(
         let path = entry.path();
         let relative = path.strip_prefix(root).unwrap();
         if path.is_dir() {
-            if relative != Path::new("crates/acacia-validation/src/bin") {
-                collect_validation_production_rust_sources(root, &path, output);
-            }
+            collect_validation_production_rust_sources(root, &path, output);
             continue;
         }
         if path.extension().and_then(std::ffi::OsStr::to_str) != Some("rs") {

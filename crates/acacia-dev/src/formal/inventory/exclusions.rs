@@ -1,0 +1,363 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use acacia_validation::CompletenessExclusion;
+
+use crate::verify::{CargoInventory, InventoryTarget};
+
+#[cfg(test)]
+use crate::verify::{InventoryKind, InventoryPackage};
+
+use super::{target_class, target_subject};
+
+#[derive(Clone, Copy)]
+struct ExclusionRow {
+    package: &'static str,
+    target: &'static str,
+    target_kind: &'static str,
+    target_class: &'static str,
+    rationale: &'static str,
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+struct ExclusionIdentity {
+    package: String,
+    target: String,
+    target_kind: String,
+    target_class: String,
+}
+
+const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
+    ExclusionRow {
+        package: "acacia-cli",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-cli build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-editor-runtime",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-editor-runtime build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-editor-shell",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-editor-shell build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-launcher",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-launcher build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-light2d",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-light2d build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-material",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-material build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-post",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-post build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-render",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-render build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-render2d",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-render2d build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-runtime",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-runtime build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-script-cs",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-script-cs build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-terrain",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-terrain build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-tilemap",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-tilemap build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-ui-paint",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-ui-paint build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-vfx",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-vfx build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+];
+
+pub(super) fn custom_build_exclusions(
+    targets: &CargoInventory,
+) -> Result<Vec<CompletenessExclusion>, String> {
+    build_exclusions(CUSTOM_BUILD_EXCLUSIONS, targets)
+}
+
+fn build_exclusions(
+    rows: &[ExclusionRow],
+    targets: &CargoInventory,
+) -> Result<Vec<CompletenessExclusion>, String> {
+    let live = live_targets(targets);
+    let mut previous = None;
+    let mut ledger_targets = BTreeSet::new();
+    let mut exclusions = Vec::with_capacity(rows.len());
+    for row in rows {
+        let identity = row.identity();
+        if let Some(previous) = previous.as_ref() {
+            if previous >= &identity {
+                return Err(format!(
+                    "custom-build exclusion ledger must be strictly sorted and unique; `{}` follows `{}`",
+                    describe(&identity),
+                    describe(previous)
+                ));
+            }
+        }
+        previous = Some(identity.clone());
+        validate_row(row, &identity)?;
+        let (package, target) = live.get(&identity).copied().ok_or_else(|| {
+            format!(
+                "custom-build exclusion ledger contains stale target `{}`",
+                describe(&identity)
+            )
+        })?;
+        ledger_targets.insert(identity);
+        exclusions.push(CompletenessExclusion::new(
+            target_subject(package, target)?,
+            row.rationale,
+        ));
+    }
+
+    let live_targets = live
+        .keys()
+        .filter(|identity| identity.target_class == "custom-build")
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    if ledger_targets != live_targets {
+        let missing = live_targets
+            .difference(&ledger_targets)
+            .map(describe)
+            .collect::<Vec<_>>();
+        let extra = ledger_targets
+            .difference(&live_targets)
+            .map(describe)
+            .collect::<Vec<_>>();
+        return Err(format!(
+            "custom-build exclusion ledger must match live Cargo targets exactly; missing={missing:?}, extra={extra:?}"
+        ));
+    }
+    Ok(exclusions)
+}
+
+fn live_targets(
+    inventory: &CargoInventory,
+) -> BTreeMap<ExclusionIdentity, (&str, &InventoryTarget)> {
+    inventory
+        .packages
+        .iter()
+        .flat_map(|(package, inventory)| {
+            inventory.targets.iter().map(move |target| {
+                (
+                    ExclusionIdentity {
+                        package: package.clone(),
+                        target: target.name.clone(),
+                        target_kind: target.target_kind.clone(),
+                        target_class: target_class(&target.kind).to_owned(),
+                    },
+                    (package.as_str(), target),
+                )
+            })
+        })
+        .collect()
+}
+
+fn validate_row(row: &ExclusionRow, identity: &ExclusionIdentity) -> Result<(), String> {
+    if identity.target_kind != "custom-build" || identity.target_class != "custom-build" {
+        return Err(format!(
+            "custom-build exclusion ledger row is not an exact custom-build target: `{}`",
+            describe(identity)
+        ));
+    }
+    let rationale = row.rationale;
+    let canonical = !rationale.is_empty()
+        && rationale == rationale.trim()
+        && !rationale.chars().any(char::is_control)
+        && rationale.contains(row.package)
+        && rationale.contains("build script");
+    if !canonical {
+        return Err(format!(
+            "custom-build exclusion `{}` requires a canonical subject-specific rationale naming its package and build script",
+            describe(identity)
+        ));
+    }
+    Ok(())
+}
+
+impl ExclusionRow {
+    fn identity(self) -> ExclusionIdentity {
+        ExclusionIdentity {
+            package: self.package.to_owned(),
+            target: self.target.to_owned(),
+            target_kind: self.target_kind.to_owned(),
+            target_class: self.target_class.to_owned(),
+        }
+    }
+}
+
+fn describe(identity: &ExclusionIdentity) -> String {
+    format!(
+        "{}:{}:{}:{}",
+        identity.package, identity.target_class, identity.target_kind, identity.target
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(package: &'static str, rationale: &'static str) -> ExclusionRow {
+        ExclusionRow {
+            package,
+            target: "build-script-build",
+            target_kind: "custom-build",
+            target_class: "custom-build",
+            rationale,
+        }
+    }
+
+    fn target() -> InventoryTarget {
+        InventoryTarget {
+            name: "build-script-build".to_owned(),
+            target_kind: "custom-build".to_owned(),
+            kind: InventoryKind::CustomBuild,
+            required_features: BTreeSet::new(),
+            tested_by_default: false,
+            benched_by_default: false,
+            uses_libtest_harness: false,
+            doctest: false,
+        }
+    }
+
+    fn target_map(packages: &[&str]) -> CargoInventory {
+        CargoInventory {
+            packages: packages
+                .iter()
+                .map(|package| {
+                    (
+                        (*package).to_owned(),
+                        InventoryPackage {
+                            features: BTreeMap::new(),
+                            dependency_features: BTreeMap::new(),
+                            dependency_available_features: BTreeMap::new(),
+                            targets: vec![target()],
+                        },
+                    )
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn duplicate_and_unsorted_exclusion_rows_fail_closed() {
+        let targets = target_map(&["fixture-a", "fixture-b"]);
+        let a = row(
+            "fixture-a",
+            "fixture-a build script has no independent target selector.",
+        );
+        let b = row(
+            "fixture-b",
+            "fixture-b build script has no independent target selector.",
+        );
+        assert!(build_exclusions(&[a, a], &targets)
+            .unwrap_err()
+            .contains("strictly sorted and unique"));
+        assert!(build_exclusions(&[b, a], &targets)
+            .unwrap_err()
+            .contains("strictly sorted and unique"));
+    }
+
+    #[test]
+    fn stale_and_new_live_custom_build_targets_fail_closed() {
+        let stale = row(
+            "fixture-stale",
+            "fixture-stale build script has no independent target selector.",
+        );
+        assert!(build_exclusions(&[stale], &target_map(&["fixture-live"]))
+            .unwrap_err()
+            .contains("stale target"));
+
+        let live = row(
+            "fixture-live",
+            "fixture-live build script has no independent target selector.",
+        );
+        let error =
+            build_exclusions(&[live], &target_map(&["fixture-live", "fixture-new"])).unwrap_err();
+        assert!(error.contains("missing="), "{error}");
+        assert!(error.contains("fixture-new"), "{error}");
+    }
+
+    #[test]
+    fn vague_or_cross_subject_rationales_fail_closed() {
+        let targets = target_map(&["fixture"]);
+        for invalid in [
+            row("fixture", "excluded"),
+            row(
+                "fixture",
+                "other-package build script has no independent target selector.",
+            ),
+            row(
+                "fixture",
+                " fixture build script has no independent target selector.",
+            ),
+        ] {
+            let error = build_exclusions(&[invalid], &targets).unwrap_err();
+            assert!(error.contains("subject-specific rationale"), "{error}");
+        }
+    }
+}

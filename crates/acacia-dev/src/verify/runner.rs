@@ -53,6 +53,7 @@ pub(crate) fn tiers(args: Vec<String>) -> Result<(), String> {
     for tier in VerifyTier::ALL {
         let catalog_steps = tier.steps();
         select_steps(&catalog_steps, &[], &[])?;
+        crate::formal::validate_formal_structure_plan(&catalog_steps)?;
     }
     let all_steps = VerifyTier::AllAvailable.steps();
     validate_cargo_test_catalog(&root, &all_steps)?;
@@ -142,6 +143,16 @@ fn run_with_output(
             )
         }
     };
+    if let Err(reason) = crate::formal::validate_formal_structure_plan(&steps) {
+        return report_initialization_failure(
+            output,
+            &options,
+            &log_dir,
+            "verify.formal-structure-plan",
+            "formal structure plan",
+            reason,
+        );
+    }
     if options.mode == VerifyMode::Check {
         if let Some(reason) = options.tier.host_requirement_error() {
             return report_initialization_failure(

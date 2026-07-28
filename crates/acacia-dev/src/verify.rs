@@ -18,10 +18,13 @@ mod verify_steps;
 
 #[allow(unused_imports)]
 pub(super) use self::{
-    artifact::ArtifactKind,
+    artifact::{resolve_workspace_path, ArtifactKind},
     evidence::{
-        current_host_triple, CargoTestTarget, DotnetTestCommand, DotnetTestIdentity,
-        DotnetTrxArtifact, EvidencePolicy, HostExpectations, LibtestOutcome, LibtestSelection,
+        cargo_command_selection, command_selection, current_host_triple,
+        custom_harness_command_selection, enabled_features, target_selected_by, CargoInventory,
+        CargoSelectionCommand, CargoTargetSelector, CargoTestTarget, CommandSelection,
+        DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact, EvidencePolicy, HostExpectations,
+        InventoryKind, InventoryPackage, InventoryTarget, LibtestOutcome, LibtestSelection,
         LibtestSuite, LibtestTarget, StepId, PENDING_PASSED_INVENTORY_DIGEST,
     },
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},

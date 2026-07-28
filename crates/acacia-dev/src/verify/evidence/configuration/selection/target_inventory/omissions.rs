@@ -112,7 +112,12 @@ pub(super) fn target_omissions(inventory: &CargoInventory, steps: &[Step]) -> Ve
         {
             continue;
         }
-        let Ok(selection) = command_selection(&step.args) else {
+        let selection = if is_custom_harness(&step.evidence_policy) {
+            custom_harness_command_selection(&step.args)
+        } else {
+            command_selection(&step.args)
+        };
+        let Ok(selection) = selection else {
             continue;
         };
         let package_names = selection
@@ -132,7 +137,7 @@ pub(super) fn target_omissions(inventory: &CargoInventory, steps: &[Step]) -> Ve
             continue;
         };
         let targets = if selection.cargo.targets.is_empty() {
-            default_executing_targets(package, &enabled, selection.filter.is_none())
+            default_executing_targets(package, &enabled, !selection.filter_before_harness)
                 .into_iter()
                 .collect()
         } else {

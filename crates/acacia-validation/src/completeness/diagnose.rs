@@ -17,8 +17,17 @@ impl CompletenessRatchet {
         inventory: &CompletenessInventory,
     ) -> CompletenessReport {
         let mut findings = BTreeSet::new();
-        if catalog.validate().is_err() {
-            findings.insert(CompletenessFinding::InvalidCatalog);
+        match catalog.digest() {
+            Ok(actual_catalog_digest) if &actual_catalog_digest != inventory.catalog_digest() => {
+                findings.insert(CompletenessFinding::CatalogDigestMismatch {
+                    inventory_catalog_digest: inventory.catalog_digest().clone(),
+                    actual_catalog_digest,
+                });
+            }
+            Ok(_) => {}
+            Err(_) => {
+                findings.insert(CompletenessFinding::InvalidCatalog);
+            }
         }
         if !catalog.completeness.is_complete() {
             findings.insert(CompletenessFinding::CatalogDeclaresPartialCoverage);

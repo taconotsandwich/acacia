@@ -22,6 +22,22 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../acacia-validation/src/assessment.rs"),
     ),
     (
+        "crates/acacia-validation/src/bin/validation.rs",
+        include_str!("../../../acacia-validation/src/bin/validation.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/bin/validation_cli.rs",
+        include_str!("../../../acacia-validation/src/bin/validation_cli.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/bin/validation_cli/commands.rs",
+        include_str!("../../../acacia-validation/src/bin/validation_cli/commands.rs"),
+    ),
+    (
+        "crates/acacia-validation/src/bin/validation_cli/parse.rs",
+        include_str!("../../../acacia-validation/src/bin/validation_cli/parse.rs"),
+    ),
+    (
         "crates/acacia-validation/src/catalog.rs",
         include_str!("../../../acacia-validation/src/catalog.rs"),
     ),
@@ -134,12 +150,40 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("../formal.rs"),
     ),
     (
+        "crates/acacia-dev/src/formal/artifacts.rs",
+        include_str!("../formal/artifacts.rs"),
+    ),
+    (
         "crates/acacia-dev/src/formal/bindings.rs",
         include_str!("../formal/bindings.rs"),
     ),
     (
         "crates/acacia-dev/src/formal/catalog.rs",
         include_str!("../formal/catalog.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/inventory.rs",
+        include_str!("../formal/inventory.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/inventory/coverage.rs",
+        include_str!("../formal/inventory/coverage.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/inventory/evidence.rs",
+        include_str!("../formal/inventory/evidence.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/inventory/exclusions.rs",
+        include_str!("../formal/inventory/exclusions.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/inventory/reachability.rs",
+        include_str!("../formal/inventory/reachability.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/formal/materialize.rs",
+        include_str!("../formal/materialize.rs"),
     ),
     (
         "crates/acacia-dev/src/formal/projection.rs",
@@ -191,6 +235,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("evidence/configuration/selection.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/command.rs",
+        include_str!("evidence/configuration/selection/command.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory.rs",
         include_str!("evidence/configuration/selection/target_inventory.rs"),
     ),
@@ -199,6 +247,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!(
             "evidence/configuration/selection/target_inventory/deferred_targets.tsv"
         ),
+    ),
+    (
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/model.rs",
+        include_str!("evidence/configuration/selection/target_inventory/model.rs"),
     ),
     (
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/omissions.rs",

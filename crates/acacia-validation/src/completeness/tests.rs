@@ -1,10 +1,12 @@
 use super::*;
 use crate::{
-    CatalogCompleteness, MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass,
-    OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
+    CatalogCompleteness, EvidenceDigest, MutationId, NegativeControl, NegativeControlId, Oracle,
+    OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
     RequirementCriticality, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
     ValidationCatalog, VerificationBoundary,
 };
+
+mod catalog_binding_tests;
 
 fn requirement_id(value: &str) -> RequirementId {
     RequirementId::parse(value).unwrap()
@@ -12,6 +14,21 @@ fn requirement_id(value: &str) -> RequirementId {
 
 fn evidence_id(value: &str) -> EvidenceDefinitionId {
     EvidenceDefinitionId::parse(value).unwrap()
+}
+
+fn catalog_digest(catalog: &ValidationCatalog) -> EvidenceDigest {
+    catalog.digest().unwrap()
+}
+
+fn empty_inventory(catalog: &ValidationCatalog) -> CompletenessInventory {
+    CompletenessInventory::new(
+        catalog_digest(catalog),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    )
 }
 
 fn oracle_id(value: &str) -> OracleId {
@@ -127,9 +144,11 @@ fn complete_inventory_has_no_diagnostics() {
     );
     let definition = definition(&requirement);
     let requirement_id = requirement.id.clone();
+    let catalog = catalog(vec![requirement]);
     let crate_subject = package("acacia-runtime");
     let target_subject = target("acacia-runtime", "runtime-contract");
     let inventory = CompletenessInventory::new(
+        catalog_digest(&catalog),
         vec![crate_subject.clone(), target_subject.clone()],
         vec![
             CoverageMapping::new(crate_subject, vec![definition.clone()]),
@@ -143,55 +162,8 @@ fn complete_inventory_has_no_diagnostics() {
         Vec::new(),
     );
 
-    let report = CompletenessRatchet::diagnose(&catalog(vec![requirement]), &inventory);
+    let report = CompletenessRatchet::diagnose(&catalog, &inventory);
     assert!(report.is_complete(), "{:?}", report.findings());
-}
-
-#[test]
-fn completeness_inventory_json_is_validated_and_canonical() {
-    let requirement = requirement(
-        "runtime.inventory.encoding",
-        RequirementCriticality::Required,
-        oracle(
-            "primary",
-            OracleClass::StateTransition,
-            OracleIndependence::IndependentlyDerived,
-            VerificationBoundary::PublicBehavior,
-        ),
-    );
-    let definition = definition(&requirement);
-    let first = package("acacia-first");
-    let second = package("acacia-second");
-    let inventory = CompletenessInventory::new(
-        vec![second.clone(), first.clone()],
-        vec![
-            CoverageMapping::new(second, vec![definition.clone()]),
-            CoverageMapping::new(first, vec![definition.clone()]),
-        ],
-        Vec::new(),
-        vec![EvidenceRegistration::new(definition, Some(requirement.id))],
-        Vec::new(),
-    );
-    let encoded = inventory.encode_json().unwrap();
-
-    let parsed = CompletenessInventory::parse_json(&encoded).unwrap();
-    assert_eq!(parsed.encode_json().unwrap(), encoded);
-    assert_eq!(parsed.workspace_subjects()[0].package(), "acacia-first");
-    let noncanonical = encoded.replacen(',', ", ", 1);
-    assert!(matches!(
-        CompletenessInventory::parse_json(&noncanonical),
-        Err(CompletenessInventoryParseError::Noncanonical)
-    ));
-
-    let mut invalid = inventory;
-    invalid.workspace_subjects[0] = WorkspaceSubject::Crate {
-        package: "plausible package".to_owned(),
-    };
-    let invalid = serde_json::to_string(&invalid).unwrap();
-    assert!(matches!(
-        CompletenessInventory::parse_json(&invalid),
-        Err(CompletenessInventoryParseError::Input(_))
-    ));
 }
 
 #[test]
@@ -214,7 +186,9 @@ fn same_named_targets_with_different_kinds_and_classes_do_not_alias() {
         ),
     );
     let definition = definition(&requirement);
+    let catalog = catalog(vec![requirement.clone()]);
     let inventory = CompletenessInventory::new(
+        catalog_digest(&catalog),
         vec![integration.clone(), binary.clone()],
         vec![CoverageMapping::new(integration, vec![definition.clone()])],
         Vec::new(),
@@ -224,7 +198,7 @@ fn same_named_targets_with_different_kinds_and_classes_do_not_alias() {
         )],
         Vec::new(),
     );
-    let report = CompletenessRatchet::diagnose(&catalog(vec![requirement]), &inventory);
+    let report = CompletenessRatchet::diagnose(&catalog, &inventory);
     assert!(report
         .findings()
         .contains(&CompletenessFinding::UnmappedWorkspaceSubject { subject: binary }));
@@ -276,7 +250,14 @@ fn every_required_gap_has_a_distinct_typed_diagnostic() {
     let mapped = package("mapped-crate");
     let excluded_but_mapped = package("mapped-with-bad-exclusion");
     let orphan = evidence_id("orphan.runtime");
+    let catalog = catalog(vec![
+        boundaryless.clone(),
+        critical.clone(),
+        snapshot.clone(),
+        covered.clone(),
+    ]);
     let inventory = CompletenessInventory::new(
+        EvidenceDigest::from_bytes(b"invalid-gap-catalog"),
         vec![
             package("unmapped-crate"),
             target("unmapped-crate", "unmapped-target"),
@@ -300,15 +281,7 @@ fn every_required_gap_has_a_distinct_typed_diagnostic() {
         ],
         vec![CompletenessExclusion::new(excluded_but_mapped, " \t")],
     );
-    let report = CompletenessRatchet::diagnose(
-        &catalog(vec![
-            boundaryless.clone(),
-            critical.clone(),
-            snapshot.clone(),
-            covered,
-        ]),
-        &inventory,
-    );
+    let report = CompletenessRatchet::diagnose(&catalog, &inventory);
 
     assert_eq!(
         report.count(CompletenessFindingKind::UnmappedWorkspaceSubject),
@@ -347,6 +320,7 @@ fn only_a_nonblank_exclusion_can_exempt_unmapped_workspace_coverage() {
     let explained = package("explained-exclusion");
     let unreachable = configuration("explained-exclusion", "platform", "android");
     let inventory = CompletenessInventory::new(
+        EvidenceDigest::from_bytes(b"invalid-empty-catalog"),
         vec![blank.clone(), explained.clone()],
         Vec::new(),
         vec![ConfigurationReachability::new(unreachable.clone(), false)],
@@ -407,7 +381,9 @@ fn evidence_must_bind_to_its_exact_catalog_requirement() {
     );
     let missing_registration = evidence_id("missing.registration");
     let mapped = package("acacia-runtime");
+    let catalog = catalog(vec![first.clone(), second.clone()]);
     let inventory = CompletenessInventory::new(
+        catalog_digest(&catalog),
         vec![mapped.clone()],
         vec![CoverageMapping::new(
             mapped,
@@ -421,7 +397,7 @@ fn evidence_must_bind_to_its_exact_catalog_requirement() {
         ],
         Vec::new(),
     );
-    let report = CompletenessRatchet::diagnose(&catalog(vec![first, second]), &inventory);
+    let report = CompletenessRatchet::diagnose(&catalog, &inventory);
 
     assert_eq!(
         report.count(CompletenessFindingKind::EvidenceWithoutRequirement),
@@ -460,7 +436,9 @@ fn a_neighboring_registration_cannot_hide_missing_catalog_evidence() {
     let registered = definition(&first);
     let missing = definition(&second);
     let subject = package("runtime-registration");
+    let catalog = catalog(vec![first.clone(), second.clone()]);
     let inventory = CompletenessInventory::new(
+        catalog_digest(&catalog),
         vec![subject.clone()],
         vec![CoverageMapping::new(subject, vec![registered.clone()])],
         Vec::new(),
@@ -471,7 +449,7 @@ fn a_neighboring_registration_cannot_hide_missing_catalog_evidence() {
         Vec::new(),
     );
 
-    let report = CompletenessRatchet::diagnose(&catalog(vec![first, second.clone()]), &inventory);
+    let report = CompletenessRatchet::diagnose(&catalog, &inventory);
 
     assert!(report
         .findings()
@@ -484,8 +462,16 @@ fn a_neighboring_registration_cannot_hide_missing_catalog_evidence() {
 
 #[test]
 fn an_invalid_catalog_cannot_produce_a_complete_ratchet_report() {
-    let report =
-        CompletenessRatchet::diagnose(&catalog(Vec::new()), &CompletenessInventory::default());
+    let invalid_catalog = catalog(Vec::new());
+    let inventory = CompletenessInventory::new(
+        EvidenceDigest::from_bytes(b"invalid-empty-catalog"),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    );
+    let report = CompletenessRatchet::diagnose(&invalid_catalog, &inventory);
 
     assert!(report
         .findings()
@@ -508,7 +494,9 @@ fn disputed_claims_do_not_impersonate_accepted_semantic_requirements() {
     disputed.sources = vec![source(SourceDisposition::Disputed)];
     let definition = definition(&disputed);
     let subject = package("acacia-runtime");
+    let catalog = catalog(vec![disputed.clone()]);
     let inventory = CompletenessInventory::new(
+        EvidenceDigest::from_bytes(b"invalid-disputed-catalog"),
         vec![subject.clone()],
         vec![CoverageMapping::new(subject, vec![definition.clone()])],
         Vec::new(),
@@ -518,7 +506,7 @@ fn disputed_claims_do_not_impersonate_accepted_semantic_requirements() {
         )],
         Vec::new(),
     );
-    let report = CompletenessRatchet::diagnose(&catalog(vec![disputed]), &inventory);
+    let report = CompletenessRatchet::diagnose(&catalog, &inventory);
 
     assert_eq!(
         report.count(CompletenessFindingKind::AcceptedRequirementWithoutBoundary),
@@ -548,10 +536,8 @@ fn a_behavioral_oracle_prevents_snapshot_only_classification() {
         OracleIndependence::IndependentlyDerived,
         VerificationBoundary::PublicBehavior,
     ));
-    let report = CompletenessRatchet::diagnose(
-        &catalog(vec![requirement]),
-        &CompletenessInventory::default(),
-    );
+    let catalog = catalog(vec![requirement]);
+    let report = CompletenessRatchet::diagnose(&catalog, &empty_inventory(&catalog));
 
     assert_eq!(
         report.count(CompletenessFindingKind::SnapshotOnlySemanticClaim),
@@ -566,6 +552,7 @@ fn duplicate_discovery_facts_cannot_inflate_diagnostic_counts() {
         ConfigurationReachability::new(configuration("unmapped", "target", "feature"), false);
     let exclusion = CompletenessExclusion::new(subject.clone(), "");
     let inventory = CompletenessInventory::new(
+        EvidenceDigest::from_bytes(b"invalid-empty-catalog"),
         vec![subject.clone(), subject],
         Vec::new(),
         vec![configuration.clone(), configuration],

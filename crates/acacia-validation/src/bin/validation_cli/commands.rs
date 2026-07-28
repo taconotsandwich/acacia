@@ -5,7 +5,7 @@ use std::{
 };
 
 use acacia_validation::{
-    CompletenessInventory, CompletenessRatchet, EvidenceBundle, EvidenceBundleSet,
+    CompletenessInventory, CompletenessRatchet, EvidenceBundle, EvidenceBundleSet, EvidenceDigest,
     EvidenceMergeMode, SpecificationCandidate, SpecificationScanner, SpecificationSnapshot,
     SpecificationSnapshotSource, ValidationCatalog, ValidationOutcome,
 };
@@ -51,9 +51,7 @@ fn check_structure(
 ) -> Result<VerdictReport, CliError> {
     let catalog = read_catalog(catalog_path)?;
     let inventory = read_inventory(inventory_path)?;
-    let digest = catalog
-        .digest()
-        .map_err(|error| CliError::new(error.to_string()))?;
+    let digest = require_inventory_catalog_match(&catalog, &inventory)?;
     let inventory_identity = inventory_identity(inventory_path, &inventory)?;
     let completeness = CompletenessRatchet::diagnose(&catalog, &inventory);
     let complete = completeness.is_complete();
@@ -87,6 +85,7 @@ fn run_scope(
 ) -> Result<VerdictReport, CliError> {
     let catalog = read_catalog(catalog_path)?;
     let inventory = read_inventory(inventory_path)?;
+    require_inventory_catalog_match(&catalog, &inventory)?;
     let inventory_identity = inventory_identity(inventory_path, &inventory)?;
     let bundle = read_bundle(bundle_path)?;
     if bundle.run().environment() != scope {
@@ -314,6 +313,23 @@ fn read_bundle(path: &Path) -> Result<EvidenceBundle, CliError> {
 fn read_inventory(path: &Path) -> Result<CompletenessInventory, CliError> {
     let encoded = read_text(path, "completeness inventory")?;
     CompletenessInventory::parse_json(&encoded).map_err(|error| CliError::new(error.to_string()))
+}
+
+fn require_inventory_catalog_match(
+    catalog: &ValidationCatalog,
+    inventory: &CompletenessInventory,
+) -> Result<EvidenceDigest, CliError> {
+    let actual = catalog
+        .digest()
+        .map_err(|error| CliError::new(error.to_string()))?;
+    if inventory.catalog_digest() != &actual {
+        return Err(CliError::new(format!(
+            "completeness inventory is bound to catalog digest {}, but the loaded catalog digest is {}",
+            inventory.catalog_digest(),
+            actual
+        )));
+    }
+    Ok(actual)
 }
 
 fn read_text(path: &Path, label: &str) -> Result<String, CliError> {

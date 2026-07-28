@@ -11,10 +11,14 @@ mod libtest_contract;
 pub(crate) use self::configuration::cargo_command;
 pub(crate) use self::configuration::is_test_command;
 pub(crate) use self::configuration::no_op_mode_error;
-pub(crate) use self::configuration::validate_cargo_test_catalog;
 use self::configuration::{
     artifact_inspection_configuration_error, custom_harness_configuration_error,
     is_compile_only_command, libtest_configuration_error, maintenance_command_error,
+};
+pub(crate) use self::configuration::{
+    cargo_command_selection, command_selection, custom_harness_command_selection, enabled_features,
+    target_selected_by, validate_cargo_test_catalog, CargoInventory, CargoSelectionCommand,
+    CargoTargetSelector, CommandSelection, InventoryKind, InventoryPackage, InventoryTarget,
 };
 use self::dotnet::{dotnet_test_configuration_error, qualify_dotnet_test, review_dotnet_test};
 pub(crate) use self::dotnet_contract::{

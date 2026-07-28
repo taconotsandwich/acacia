@@ -1,0 +1,341 @@
+use super::*;
+
+#[test]
+fn command_specific_grammar_rejects_invalid_commands() {
+    let cases: &[(CargoSelectionCommand, &[&str])] = &[
+        (
+            CargoSelectionCommand::Build,
+            &["build", "-p", "fixture", "--no-run"],
+        ),
+        (
+            CargoSelectionCommand::Check,
+            &["check", "-p", "fixture", "--no-fail-fast"],
+        ),
+        (
+            CargoSelectionCommand::Build,
+            &["build", "-p", "fixture", "--doc"],
+        ),
+        (
+            CargoSelectionCommand::Check,
+            &["check", "-p", "fixture", "--no-deps"],
+        ),
+        (
+            CargoSelectionCommand::Clippy,
+            &["clippy", "-p", "fixture", "--allow-dirty"],
+        ),
+        (
+            CargoSelectionCommand::Test,
+            &["test", "-p", "fixture", "--keep-going"],
+        ),
+        (
+            CargoSelectionCommand::Build,
+            &["build", "-p", "fixture", "stray"],
+        ),
+        (
+            CargoSelectionCommand::Check,
+            &["check", "-p", "fixture", "stray"],
+        ),
+        (
+            CargoSelectionCommand::Clippy,
+            &["clippy", "-p", "fixture", "stray"],
+        ),
+    ];
+
+    for (command, args) in cases {
+        assert!(
+            cargo_command_selection(*command, args).is_err(),
+            "{args:?} unexpectedly parsed"
+        );
+    }
+}
+
+#[test]
+fn harness_grammar_rejects_unknown_or_unconsumed_arguments() {
+    let cases: &[&[&str]] = &[
+        &["test", "-p", "fixture", "--", "--unknown"],
+        &["test", "-p", "fixture", "--", "--nocapture=true"],
+        &["test", "-p", "fixture", "--", "--test-threads"],
+        &["test", "-p", "fixture", "--", "--test-threads", "--exact"],
+        &[
+            "test",
+            "-p",
+            "fixture",
+            "--",
+            "first-filter",
+            "second-filter",
+        ],
+        &[
+            "test",
+            "-p",
+            "fixture",
+            "cargo-filter",
+            "--",
+            "harness-filter",
+        ],
+    ];
+
+    for args in cases {
+        assert!(
+            command_selection(args).is_err(),
+            "{args:?} unexpectedly parsed"
+        );
+    }
+}
+
+#[test]
+fn separators_and_package_scope_fail_closed() {
+    let cases: &[&[&str]] = &[
+        &["test", "-p", "fixture", "--", "--exact", "--"],
+        &["test", "-p", "fixture", "--workspace"],
+        &["test", "-p", "fixture", "--all"],
+        &["test", "-p", "fixture", "--exclude", "other"],
+        &["test", "--exclude", "other"],
+        &["test", "--workspace", "--all"],
+        &[
+            "test",
+            "-p",
+            "fixture",
+            "--no-default-features",
+            "--all-features",
+        ],
+    ];
+
+    for args in cases {
+        assert!(
+            command_selection(args).is_err(),
+            "{args:?} unexpectedly parsed"
+        );
+    }
+}
+
+#[test]
+fn duplicate_cargo_boolean_flags_fail_closed() {
+    let cases: &[(CargoSelectionCommand, &[&str])] = &[
+        (
+            CargoSelectionCommand::Test,
+            &["test", "-p", "fixture", "--no-run", "--no-run"],
+        ),
+        (
+            CargoSelectionCommand::Test,
+            &["test", "-p", "fixture", "--no-fail-fast", "--no-fail-fast"],
+        ),
+        (
+            CargoSelectionCommand::Clippy,
+            &["clippy", "-p", "fixture", "--no-deps", "--no-deps"],
+        ),
+        (
+            CargoSelectionCommand::Clippy,
+            &["clippy", "-p", "fixture", "--fix", "--fix"],
+        ),
+        (
+            CargoSelectionCommand::Build,
+            &["build", "-p", "fixture", "--locked", "--locked"],
+        ),
+    ];
+
+    for (command, args) in cases {
+        assert!(
+            cargo_command_selection(*command, args).is_err(),
+            "{args:?} unexpectedly parsed"
+        );
+    }
+}
+
+#[test]
+fn doc_selection_is_exclusive_with_every_other_target_selector() {
+    let other_selectors: &[&[&str]] = &[
+        &["--lib"],
+        &["--bins"],
+        &["--tests"],
+        &["--examples"],
+        &["--benches"],
+        &["--all-targets"],
+        &["--bin", "fixture-bin"],
+        &["--test", "fixture-test"],
+        &["--example", "fixture-example"],
+        &["--bench", "fixture-bench"],
+    ];
+
+    for other in other_selectors {
+        let mut args = vec!["test", "-p", "fixture", "--doc"];
+        args.extend_from_slice(other);
+        assert!(
+            command_selection(&args).is_err(),
+            "{args:?} unexpectedly parsed"
+        );
+    }
+    assert!(command_selection(&["test", "-p", "fixture", "--doc", "--no-run"]).is_err());
+}
+
+#[test]
+fn cargo_value_options_consume_exactly_one_value() {
+    let cases: &[(CargoSelectionCommand, &[&str])] = &[
+        (
+            CargoSelectionCommand::Check,
+            &["check", "-p", "--all-targets"],
+        ),
+        (
+            CargoSelectionCommand::Build,
+            &["build", "--target", "--release"],
+        ),
+        (CargoSelectionCommand::Clippy, &["clippy", "--features"]),
+        (
+            CargoSelectionCommand::Test,
+            &["test", "--manifest-path=", "filter"],
+        ),
+        (
+            CargoSelectionCommand::Check,
+            &["check", "-Cworkspace", "-p", "fixture"],
+        ),
+        (
+            CargoSelectionCommand::Check,
+            &["check", "-p", "fixture", "unconsumed"],
+        ),
+    ];
+
+    for (command, args) in cases {
+        assert!(
+            cargo_command_selection(*command, args).is_err(),
+            "{args:?} unexpectedly parsed"
+        );
+    }
+}
+
+#[test]
+fn package_scope_and_source_overrides_are_retained() {
+    let selection = cargo_command_selection(
+        CargoSelectionCommand::Build,
+        &[
+            "build",
+            "--workspace",
+            "--exclude",
+            "fixture-a",
+            "--exclude=fixture-b",
+            "--manifest-path",
+            "workspace/Cargo.toml",
+            "--target=aarch64-apple-darwin",
+            "--target-dir",
+            "target-isolated",
+            "--config",
+            "build.jobs=1",
+            "--lockfile-path=workspace/Cargo.lock",
+            "-Zunstable-options",
+        ],
+    )
+    .unwrap();
+
+    assert!(selection.cargo.workspace);
+    assert!(!selection.cargo.all_packages);
+    assert_eq!(selection.cargo.excludes, ["fixture-a", "fixture-b"]);
+    assert_eq!(selection.cargo.manifest_path, Some("workspace/Cargo.toml"));
+    assert_eq!(selection.cargo.target, Some("aarch64-apple-darwin"));
+    assert_eq!(selection.cargo.target_dir, Some("target-isolated"));
+    assert_eq!(selection.cargo.configs, ["build.jobs=1"]);
+    assert_eq!(selection.cargo.lockfile_path, Some("workspace/Cargo.lock"));
+    assert_eq!(selection.cargo.unstable_options, ["unstable-options"]);
+
+    let all = cargo_command_selection(
+        CargoSelectionCommand::Check,
+        &["check", "--all", "--exclude", "fixture-c"],
+    )
+    .unwrap();
+    assert!(all.cargo.all_packages);
+    assert_eq!(all.cargo.excludes, ["fixture-c"]);
+}
+
+#[test]
+fn current_catalog_test_shapes_remain_modeled() {
+    let cargo_filter =
+        command_selection(&["test", "-p", "acacia-editor", "--lib", "protocol::tests::"]).unwrap();
+    assert_eq!(cargo_filter.filter, Some("protocol::tests::"));
+    assert!(cargo_filter.filter_before_harness);
+
+    let harness_filter = command_selection(&[
+        "test",
+        "-p",
+        "acacia-rhi",
+        "--lib",
+        "--",
+        "gpu_smoke",
+        "--ignored",
+        "--exact",
+        "--test-threads=1",
+        "--nocapture",
+        "--skip=known_flake",
+    ])
+    .unwrap();
+    assert_eq!(harness_filter.filter, Some("gpu_smoke"));
+    assert!(!harness_filter.filter_before_harness);
+    assert!(harness_filter.exact);
+    assert!(harness_filter.ignored_only);
+    assert!(harness_filter.nocapture);
+    assert_eq!(harness_filter.test_threads, Some("1"));
+    assert_eq!(harness_filter.skips, ["known_flake"]);
+
+    let custom = custom_harness_command_selection(&[
+        "test",
+        "-p",
+        "acacia-acceptance",
+        "--test",
+        "acceptance",
+        "--",
+        "--tags",
+        "@deterministic",
+    ])
+    .unwrap();
+    assert_eq!(custom.tags, Some("@deterministic"));
+}
+
+#[test]
+fn standard_libtest_dialect_rejects_custom_harness_tags() {
+    assert!(command_selection(&[
+        "test",
+        "-p",
+        "acacia-acceptance",
+        "--test",
+        "acceptance",
+        "--",
+        "--tags",
+        "@deterministic",
+    ])
+    .is_err());
+}
+
+#[test]
+fn custom_harness_dialect_rejects_libtest_arguments() {
+    for argument in ["--exact", "--ignored", "--nocapture", "libtest-filter"] {
+        assert!(custom_harness_command_selection(&[
+            "test",
+            "-p",
+            "acacia-acceptance",
+            "--test",
+            "acceptance",
+            "--",
+            argument,
+        ])
+        .is_err());
+    }
+}
+
+#[test]
+fn modeled_libtest_value_options_do_not_become_filters() {
+    let selection = command_selection(&[
+        "test",
+        "-p",
+        "fixture",
+        "--",
+        "--include-ignored",
+        "--format",
+        "pretty",
+        "--color=never",
+        "--shuffle-seed",
+        "42",
+    ])
+    .unwrap();
+
+    assert_eq!(selection.filter, None);
+    assert!(selection.include_ignored);
+    assert_eq!(selection.format, Some("pretty"));
+    assert_eq!(selection.color, Some("never"));
+    assert_eq!(selection.shuffle_seed, Some("42"));
+}

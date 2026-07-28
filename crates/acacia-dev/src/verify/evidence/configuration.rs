@@ -9,12 +9,16 @@ use super::{
 mod selection;
 
 use self::selection::{
-    args_before_harness, cargo_source_override_error, command_is_package_wide, command_selection,
+    args_before_harness, cargo_source_override_error, command_is_package_wide,
     exact_multi_suite_selection_error, exact_single_target_selection_error, has_option_value,
     option_values,
 };
 
-pub(crate) use self::selection::validate_cargo_test_catalog;
+pub(crate) use self::selection::{
+    cargo_command_selection, command_selection, custom_harness_command_selection, enabled_features,
+    target_selected_by, validate_cargo_test_catalog, CargoInventory, CargoSelectionCommand,
+    CargoTargetSelector, CommandSelection, InventoryKind, InventoryPackage, InventoryTarget,
+};
 
 pub(crate) fn is_test_command(program: &str, args: &[&str]) -> bool {
     match program {

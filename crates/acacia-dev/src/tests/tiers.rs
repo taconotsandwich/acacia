@@ -508,7 +508,23 @@ fn release_tier_covers_build_contracts_before_release_builds() {
 #[test]
 fn quality_tier_gates_architecture_and_supply_chain() {
     let steps = quality_steps();
-    assert_eq!(steps.len(), 7);
+    assert_eq!(
+        steps
+            .iter()
+            .map(|step| step.id.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "formal.materialize-structure",
+            "formal.structure-report",
+            "quality.dependency-contract",
+            "quality.managed-abi-contract",
+            "quality.warnings-runtime-clean",
+            "quality.warnings-runtime-ratchet",
+            "quality.warnings-editor",
+            "quality.cargo-machete",
+            "quality.cargo-deny",
+        ]
+    );
     assert!(steps
         .iter()
         .any(|step| step.args.contains(&"dependency_contract")));
