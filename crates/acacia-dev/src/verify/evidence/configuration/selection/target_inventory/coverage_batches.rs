@@ -1,7 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::CargoInventory;
+use crate::verify::Step;
+
 const COVERAGE_BATCHES: &str = include_str!("coverage_batches.tsv");
 const DEFERRED_TARGETS: &str = include_str!("deferred_targets.tsv");
+const INCOMPLETE_TARGETS: &str = include_str!("incomplete_targets.tsv");
+
+#[path = "coverage_batches/progress.rs"]
+mod progress;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum CoverageBatch {
@@ -36,38 +43,26 @@ enum DeferredTargetClass {
     Example,
 }
 
-const INCOMPLETE_CUSTOM_HARNESS_BENCHES: &[&str] = &[
-    "acacia-ecs:bench:ecs_bench",
-    "acacia-ecs:bench:transform_scale [required-features=dimension-2d,dimension-3d]",
-    "acacia-gpu:bench:gpu_hot_paths",
-    "acacia-navigation:bench:navigation_hot_paths",
-    "acacia-net:bench:replication_sparse [required-features=replication]",
-    "acacia-pkg:bench:resolver_cycles",
-    "acacia-scripting-core:bench:script_command_queue [required-features=dimension-2d,dimension-3d,managed]",
-    "acacia-scripting-ffi:bench:dispatch_index",
-    "acacia-terrain:bench:terrain_hot_paths [required-features=runtime]",
-    "acacia-tilemap:bench:collision_regeneration [required-features=physics-2d]",
-];
-const INCOMPLETE_EXAMPLES: &[&str] = &[
-    "acacia-net:example:smoke [required-features=insecure-skip-verify]",
-    "acacia-winit:example:multi_window",
-];
-
 type ValidatedCoverageRegistry = (
     BTreeMap<String, CoverageBatch>,
     BTreeMap<String, DeferredTargetClass>,
 );
 
-#[derive(Debug, Default, Eq, PartialEq)]
-struct BatchSummary {
-    packages: usize,
-    rows: usize,
-    classes: BTreeMap<DeferredTargetClass, usize>,
-}
-
-pub(crate) fn validate_coverage_batch_registry() -> Result<(), String> {
+pub(crate) fn validate_coverage_batch_registry(
+    inventory: &CargoInventory,
+    steps: &[Step],
+) -> Result<(), String> {
     let (assignments, targets) = validated_registry(COVERAGE_BATCHES, DEFERRED_TARGETS)?;
-    validate_live_policy(&assignments, &targets)
+    let incomplete = parse_deferred_targets(INCOMPLETE_TARGETS)?;
+    validate_assignment_policy(inventory, &assignments)?;
+    progress::validate(
+        &assignments,
+        &targets,
+        &incomplete,
+        DEFERRED_TARGETS,
+        INCOMPLETE_TARGETS,
+        steps,
+    )
 }
 
 fn validated_registry(registry: &str, ledger: &str) -> Result<ValidatedCoverageRegistry, String> {
@@ -85,13 +80,9 @@ fn validated_registry(registry: &str, ledger: &str) -> Result<ValidatedCoverageR
         .difference(&registry_packages)
         .copied()
         .collect::<Vec<_>>();
-    let stale = registry_packages
-        .difference(&ledger_packages)
-        .copied()
-        .collect::<Vec<_>>();
-    if !missing.is_empty() || !stale.is_empty() {
+    if !missing.is_empty() {
         return Err(format!(
-            "coverage-batch package union differs from the deferred-target ledger; missing={missing:?}, stale={stale:?}"
+            "deferred-target packages are absent from the durable coverage-batch registry; missing={missing:?}"
         ));
     }
     for batch in CoverageBatch::ALL {
@@ -102,119 +93,43 @@ fn validated_registry(registry: &str, ledger: &str) -> Result<ValidatedCoverageR
     Ok((assignments, targets))
 }
 
-fn validate_live_policy(
+fn validate_assignment_policy(
+    inventory: &CargoInventory,
     assignments: &BTreeMap<String, CoverageBatch>,
-    targets: &BTreeMap<String, DeferredTargetClass>,
 ) -> Result<(), String> {
-    let actual = batch_summaries(assignments, targets);
+    let actual = CoverageBatch::ALL
+        .into_iter()
+        .map(|batch| {
+            (
+                batch,
+                assignments
+                    .values()
+                    .filter(|assigned| **assigned == batch)
+                    .count(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
     let expected = BTreeMap::from([
-        (
-            CoverageBatch::E9,
-            BatchSummary {
-                packages: 14,
-                rows: 47,
-                classes: BTreeMap::from([
-                    (DeferredTargetClass::Library, 14),
-                    (DeferredTargetClass::Doctest, 14),
-                    (DeferredTargetClass::IntegrationTest, 15),
-                    (DeferredTargetClass::Binary, 1),
-                    (DeferredTargetClass::Bench, 3),
-                ]),
-            },
-        ),
-        (
-            CoverageBatch::E10,
-            BatchSummary {
-                packages: 41,
-                rows: 181,
-                classes: BTreeMap::from([
-                    (DeferredTargetClass::Library, 31),
-                    (DeferredTargetClass::Doctest, 40),
-                    (DeferredTargetClass::IntegrationTest, 104),
-                    (DeferredTargetClass::Binary, 2),
-                    (DeferredTargetClass::Bench, 4),
-                ]),
-            },
-        ),
-        (
-            CoverageBatch::E11,
-            BatchSummary {
-                packages: 26,
-                rows: 84,
-                classes: BTreeMap::from([
-                    (DeferredTargetClass::Library, 22),
-                    (DeferredTargetClass::Doctest, 25),
-                    (DeferredTargetClass::IntegrationTest, 31),
-                    (DeferredTargetClass::Binary, 2),
-                    (DeferredTargetClass::Bench, 3),
-                    (DeferredTargetClass::Example, 1),
-                ]),
-            },
-        ),
-        (
-            CoverageBatch::E12,
-            BatchSummary {
-                packages: 19,
-                rows: 42,
-                classes: BTreeMap::from([
-                    (DeferredTargetClass::Library, 14),
-                    (DeferredTargetClass::Doctest, 18),
-                    (DeferredTargetClass::IntegrationTest, 6),
-                    (DeferredTargetClass::Binary, 3),
-                    (DeferredTargetClass::Example, 1),
-                ]),
-            },
-        ),
+        (CoverageBatch::E9, 14),
+        (CoverageBatch::E10, 41),
+        (CoverageBatch::E11, 26),
+        (CoverageBatch::E12, 19),
     ]);
-    if actual != expected {
+    if actual != expected || assignments.len() != 100 {
         return Err(format!(
-            "coverage-batch package, row, or target-class ratchet changed; expected={expected:?}, actual={actual:?}"
+            "durable coverage-batch package ratchet changed; expected={expected:?}, actual={actual:?}"
         ));
     }
-    validate_incomplete_class(
-        targets,
-        DeferredTargetClass::Bench,
-        INCOMPLETE_CUSTOM_HARNESS_BENCHES,
-    )?;
-    validate_incomplete_class(targets, DeferredTargetClass::Example, INCOMPLETE_EXAMPLES)
-}
-
-fn validate_incomplete_class(
-    targets: &BTreeMap<String, DeferredTargetClass>,
-    class: DeferredTargetClass,
-    expected: &[&str],
-) -> Result<(), String> {
-    let actual = targets
-        .iter()
-        .filter_map(|(target, actual_class)| (*actual_class == class).then_some(target.as_str()))
+    let stale = assignments
+        .keys()
+        .filter(|package| !inventory.packages.contains_key(package.as_str()))
         .collect::<Vec<_>>();
-    if actual != expected {
+    if !stale.is_empty() {
         return Err(format!(
-            "coverage-batch explicit incomplete {class:?} targets changed; expected={expected:?}, actual={actual:?}"
+            "durable coverage-batch registry names packages absent from live Cargo metadata: {stale:?}"
         ));
     }
     Ok(())
-}
-
-fn batch_summaries(
-    assignments: &BTreeMap<String, CoverageBatch>,
-    targets: &BTreeMap<String, DeferredTargetClass>,
-) -> BTreeMap<CoverageBatch, BatchSummary> {
-    let mut summaries = CoverageBatch::ALL
-        .into_iter()
-        .map(|batch| (batch, BatchSummary::default()))
-        .collect::<BTreeMap<_, _>>();
-    for batch in assignments.values() {
-        summaries.entry(*batch).or_default().packages += 1;
-    }
-    for (target, class) in targets {
-        let package = target.split_once(':').expect("validated target").0;
-        let batch = assignments.get(package).expect("validated package union");
-        let summary = summaries.entry(*batch).or_default();
-        summary.rows += 1;
-        *summary.classes.entry(*class).or_default() += 1;
-    }
-    summaries
 }
 
 fn parse_registry(registry: &str) -> Result<BTreeMap<String, CoverageBatch>, String> {

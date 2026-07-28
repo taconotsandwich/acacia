@@ -1,0 +1,190 @@
+use super::*;
+use crate::verify::StepKind;
+
+const DIGEST: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+
+fn source(rows: &str) -> &'static [u8] {
+    let text = format!("{HEADER}\n{rows}");
+    Box::leak(text.into_boxed_str()).as_bytes()
+}
+
+fn row(step: &str, package: &str, fields: [&str; 8]) -> String {
+    let [selection, args, target, executed, required, ignored, digest, fixture] = fields;
+    format!(
+        "{step}\tE9 fixture\t{package}\t{selection}\t{args}\t{target}\t{executed}\t{required}\t{ignored}\t{digest}\t120\t{fixture}\n"
+    )
+}
+
+#[test]
+fn header_only_shard_is_a_valid_inactive_batch() {
+    assert!(parse_shard("e9", source("")).unwrap().is_empty());
+}
+
+#[test]
+fn parser_rejects_unreviewed_or_inconsistent_suite_records() {
+    let no_sentinel = row(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "wide",
+            "test|-p|acacia-core",
+            "lib",
+            "2",
+            "-",
+            "-",
+            DIGEST,
+            "none",
+        ],
+    );
+    let error = parse_shard("e9", source(&no_sentinel)).unwrap_err();
+    assert!(error.contains("semantic sentinel"), "{error}");
+
+    let pending = row(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "wide",
+            "test|-p|acacia-core",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            PENDING_PASSED_INVENTORY_DIGEST,
+            "none",
+        ],
+    );
+    let error = parse_shard("e9", source(&pending)).unwrap_err();
+    assert!(error.contains("pending"), "{error}");
+
+    let first = row(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "explicit",
+            "test|-p|acacia-core|--lib",
+            "doc:acacia_core",
+            "0",
+            "-",
+            "-",
+            DIGEST,
+            "none",
+        ],
+    );
+    let second = row(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "wide",
+            "test|-p|acacia-core",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            DIGEST,
+            "none",
+        ],
+    );
+    let error = parse_shard("e9", source(&(first + &second))).unwrap_err();
+    assert!(
+        error.contains("inconsistent command fields")
+            || error.contains("strictly sorted"),
+        "{error}"
+    );
+}
+
+#[test]
+fn parser_rejects_wrong_packages_targets_and_name_ledgers() {
+    let wrong_package = row(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "explicit",
+            "test|-p|acacia-render|--lib",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            DIGEST,
+            "none",
+        ],
+    );
+    assert!(
+        parse_shard("e9", source(&wrong_package))
+            .unwrap_err()
+            .contains("exactly once")
+    );
+
+    let overlap = row(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "explicit",
+            "test|-p|acacia-core|--test|phase_gate",
+            "test:phase_gate",
+            "1",
+            "sentinel",
+            "sentinel",
+            DIGEST,
+            "none",
+        ],
+    );
+    assert!(
+        parse_shard("e9", source(&overlap))
+            .unwrap_err()
+            .contains("both required and ignored")
+    );
+
+    let wrong_fixture = row(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "wide",
+            "test|-p|acacia-core",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            DIGEST,
+            "import-worker",
+        ],
+    );
+    assert!(
+        parse_shard("e9", source(&wrong_fixture))
+            .unwrap_err()
+            .contains("import worker")
+    );
+}
+
+#[test]
+fn builder_uses_existing_libtest_policy_and_mac_heat_limits() {
+    let rows = parse_shard(
+        "e9",
+        source(&row(
+            "breadth.e9.core",
+            "acacia-core",
+            [
+                "explicit",
+                "test|-p|acacia-core|--lib",
+                "lib",
+                "1",
+                "sentinel",
+                "-",
+                DIGEST,
+                "none",
+            ],
+        )),
+    )
+    .unwrap();
+    let steps = build_steps(rows).unwrap();
+    assert_eq!(steps.len(), 1);
+    assert_eq!(
+        steps[0].kind,
+        StepKind::HostRequired(HostPlatform::MacOsAarch64)
+    );
+    assert!(matches!(
+        steps[0].evidence_policy,
+        EvidencePolicy::LibtestTarget(_)
+    ));
+    assert!(steps[0].env.contains(&("CARGO_BUILD_JOBS", "4")));
+    assert!(steps[0].env.contains(&("RUST_TEST_THREADS", "1")));
+}

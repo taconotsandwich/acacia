@@ -45,8 +45,8 @@ acacia-dev-bundle:doc:acacia_dev_bundle	Not yet assigned to an exact-evidence ve
 acacia-dylib:doc:acacia_dylib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-dylib:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-dylib:test:phase_gate [required-features=loader]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-ecs:bench:ecs_bench	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-ecs:bench:transform_scale [required-features=dimension-2d,dimension-3d]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-ecs:bench:ecs_bench	Criterion timing output has no exact ECS operation-result oracle or libtest identity ledger, so Cargo exit zero cannot qualify this benchmark.
+acacia-ecs:bench:transform_scale [required-features=dimension-2d,dimension-3d]	Criterion timing output has no exact transform-scale result oracle for the required 2D+3D configuration, so Cargo exit zero cannot qualify this benchmark.
 acacia-ecs:doc:acacia_ecs	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-ecs:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-ecs:test:integration	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -60,7 +60,7 @@ acacia-editor-protocol:doc:acacia_editor_protocol	Not yet assigned to an exact-e
 acacia-editor-protocol:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-editor-protocol:test:wire	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-editor-protocol:test:wire_ownership	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-editor-shell:test:normal_close [required-features=editor-package-acacia-editor,editor-package-acacia-render]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-editor-shell:test:normal_close [required-features=editor-package-acacia-editor,editor-package-acacia-render]	The test returns without executing unless opt-in and graphical-session conditions hold; it needs a real macOS GUI step with a qualified close oracle.
 acacia-editor-test-support:doc:acacia_editor_test_support	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-editor-test-support:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-engine-packages:doc:acacia_engine_packages	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -74,7 +74,7 @@ acacia-gltf:lib	Not yet assigned to an exact-evidence verifier step; deferred to
 acacia-gltf:test:import	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-gpu-test-support:doc:acacia_gpu_test_support	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-gpu-test-support:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-gpu:bench:gpu_hot_paths	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-gpu:bench:gpu_hot_paths	Criterion timing output and adapter setup have no exact GPU-result oracle, so a successful benchmark process cannot qualify semantic execution.
 acacia-gpu:doc:acacia_gpu	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-graph-view-build:doc:acacia_graph_view_build	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-graph-view-build:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -151,7 +151,7 @@ acacia-model-import:doc:acacia_model_import	Not yet assigned to an exact-evidenc
 acacia-model-import:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-model-import:test:emit [source-cfg=all(+animation,+mesh)]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-model-import:test:static_emit [source-cfg=all(+mesh,-animation)]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-navigation:bench:navigation_hot_paths	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-navigation:bench:navigation_hot_paths	Criterion timing output has no exact path-result oracle for the exercised navigation cases, so Cargo exit zero cannot qualify this benchmark.
 acacia-navigation:doc:acacia_navigation	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-navigation:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-navigation:test:agent_movement	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -193,9 +193,9 @@ acacia-navigation:test:tiled_navmesh	Not yet assigned to an exact-evidence verif
 acacia-navigation:test:two_agents_avoidance	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-net-derive:doc:acacia_net_derive	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-net-derive:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-net:bench:replication_sparse [required-features=replication]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-net:bench:replication_sparse [required-features=replication]	Criterion timing output has no exact replication-state oracle for the required feature configuration, so Cargo exit zero cannot qualify this benchmark.
 acacia-net:doc:acacia_net	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-net:example:smoke [required-features=insecure-skip-verify]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-net:example:smoke [required-features=insecure-skip-verify]	The example is a custom executable with no exact transcript or state oracle; a zero exit under insecure transport cannot qualify behavior.
 acacia-net:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-net:test:authority [source-cfg=+authority]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-net:test:core	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -217,7 +217,7 @@ acacia-obj:lib	Not yet assigned to an exact-evidence verifier step; deferred to 
 acacia-obj:test:import	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-paths:doc:acacia_paths	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-paths:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-pkg:bench:resolver_cycles	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-pkg:bench:resolver_cycles	Criterion timing output has no exact package-resolution or cycle-result oracle, so Cargo exit zero cannot qualify this benchmark.
 acacia-pkg:doc:acacia_pkg	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-pkg:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-post:doc:acacia_post	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -274,10 +274,10 @@ acacia-script-rs:test:plugin	Not yet assigned to an exact-evidence verifier step
 acacia-scripting-build:bin:acacia-build	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-build:doc:acacia_scripting_build	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-build:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-scripting-core:bench:script_command_queue [required-features=dimension-2d,dimension-3d,managed]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-scripting-core:bench:script_command_queue [required-features=dimension-2d,dimension-3d,managed]	Criterion timing output has no exact managed command-queue result oracle for the required feature configuration, so Cargo exit zero cannot qualify this benchmark.
 acacia-scripting-core:doc:acacia_scripting_core	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-core:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-scripting-ffi:bench:dispatch_index	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-scripting-ffi:bench:dispatch_index	Criterion timing output has no exact FFI dispatch-result oracle, so Cargo exit zero cannot qualify this benchmark.
 acacia-scripting-ffi:doc:acacia_scripting_ffi	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-ffi:test:collections_ffi_smoke [source-cfg=+acacia-collections]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-ffi:test:production_script_invariants	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -296,7 +296,7 @@ acacia-storage:lib	Not yet assigned to an exact-evidence verifier step; deferred
 acacia-terrain-import:bin:acacia-terrain-import	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-terrain-import:doc:acacia_terrain_import	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-terrain-import:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-terrain:bench:terrain_hot_paths [required-features=runtime]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-terrain:bench:terrain_hot_paths [required-features=runtime]	Criterion timing output has no exact runtime terrain-result oracle for the required feature configuration, so Cargo exit zero cannot qualify this benchmark.
 acacia-terrain:doc:acacia_terrain	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-terrain:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-terrain:test:directory_loader [required-features=source]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -308,7 +308,7 @@ acacia-terrain:test:shader_parse [required-features=shader-authoring]	Not yet as
 acacia-terrain:test:streaming_asset_io [required-features=runtime]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-terrain:test:streaming_collider_integration [required-features=physics-3d]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-terrain:test:terrain_despawn_cleanup [required-features=physics-3d,runtime-render]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-tilemap:bench:collision_regeneration [required-features=physics-2d]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-tilemap:bench:collision_regeneration [required-features=physics-2d]	Criterion timing output has no exact collision-regeneration result oracle for the required physics configuration, so Cargo exit zero cannot qualify this benchmark.
 acacia-tilemap:doc:acacia_tilemap	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-tilemap:test:headless_asset_server [source-cfg=all(+physics-2d,-render)]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-tween:doc:acacia_tween	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -346,7 +346,7 @@ acacia-wgsl-minify:lib	Not yet assigned to an exact-evidence verifier step; defe
 acacia-window:doc:acacia_window	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-window:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-winit:doc:acacia_winit	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-winit:example:multi_window	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
+acacia-winit:example:multi_window	The interactive multi-window example has no deterministic close path or exact window-event oracle, so launching it cannot qualify unattended evidence.
 acacia-winit:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia:doc:acacia	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.

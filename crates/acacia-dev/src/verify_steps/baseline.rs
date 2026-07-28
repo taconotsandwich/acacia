@@ -21,6 +21,7 @@ pub(crate) fn all_steps() -> Vec<Step> {
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
+    steps.extend(breadth_steps());
     steps.extend(release_steps());
     dedup_steps(steps)
 }
@@ -29,6 +30,7 @@ pub(crate) fn mac_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
     steps.extend(quality_steps());
     steps.extend(ui_mac_steps());
+    steps.extend(breadth_steps());
     dedup_steps(steps)
 }
 

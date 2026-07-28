@@ -255,9 +255,21 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         ),
     ),
     (
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/progress.rs",
+        include_str!(
+            "evidence/configuration/selection/target_inventory/coverage_batches/progress.rs"
+        ),
+    ),
+    (
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv",
         include_str!(
             "evidence/configuration/selection/target_inventory/deferred_targets.tsv"
+        ),
+    ),
+    (
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/incomplete_targets.tsv",
+        include_str!(
+            "evidence/configuration/selection/target_inventory/incomplete_targets.tsv"
         ),
     ),
     (
@@ -377,6 +389,30 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-dev/src/verify_steps/baseline.rs",
         include_str!("../verify_steps/baseline.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/verify_steps/breadth.rs",
+        include_str!("../verify_steps/breadth.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/verify_steps/breadth/registry.rs",
+        include_str!("../verify_steps/breadth/registry.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/verify_steps/breadth/e9.tsv",
+        include_str!("../verify_steps/breadth/e9.tsv"),
+    ),
+    (
+        "crates/acacia-dev/src/verify_steps/breadth/e10.tsv",
+        include_str!("../verify_steps/breadth/e10.tsv"),
+    ),
+    (
+        "crates/acacia-dev/src/verify_steps/breadth/e11.tsv",
+        include_str!("../verify_steps/breadth/e11.tsv"),
+    ),
+    (
+        "crates/acacia-dev/src/verify_steps/breadth/e12.tsv",
+        include_str!("../verify_steps/breadth/e12.tsv"),
     ),
     (
         "crates/acacia-dev/src/verify_steps/coreclr.rs",

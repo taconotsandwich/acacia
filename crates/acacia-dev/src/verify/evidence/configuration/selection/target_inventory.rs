@@ -43,6 +43,11 @@ impl CargoInventory {
     pub(crate) fn validate_test_catalog(&self, steps: &[Step]) -> Result<(), String> {
         let mut errors = validate_catalog(self, steps);
         if errors.is_empty() {
+            if let Err(error) = crate::verify::verify_steps::validate_breadth_registry() {
+                errors.push(error);
+            }
+        }
+        if errors.is_empty() {
             let complete_catalog = all_steps();
             errors.extend(validate_catalog(self, &complete_catalog));
             if errors.is_empty() {
@@ -52,7 +57,9 @@ impl CargoInventory {
                 ));
             }
             if errors.is_empty() {
-                if let Err(error) = coverage_batches::validate_coverage_batch_registry() {
+                if let Err(error) =
+                    coverage_batches::validate_coverage_batch_registry(self, &complete_catalog)
+                {
                     errors.push(error);
                 }
             }
