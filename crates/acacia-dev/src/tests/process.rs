@@ -169,7 +169,7 @@ fn isolated_child_finish_is_idempotent() {
     let mut child = super::verify::spawn_isolated_process(&mut command, deadline).unwrap();
 
     let status = child
-        .wait_timeout(deadline.saturating_duration_since(Instant::now()))
+        .wait_until(deadline)
         .unwrap()
         .expect("isolated child exits");
     assert!(status.success());
@@ -179,7 +179,7 @@ fn isolated_child_finish_is_idempotent() {
 
 #[cfg(unix)]
 #[test]
-fn process_slot_wait_is_bounded_by_step_timeout() {
+fn process_slot_queue_wait_does_not_consume_execution_timeout() {
     let temp = tempfile::tempdir().unwrap();
     let holder_root = temp.path().to_path_buf();
     let holder = std::thread::spawn(move || {
@@ -222,10 +222,10 @@ fn process_slot_wait_is_bounded_by_step_timeout() {
         .unwrap();
     let elapsed = started.elapsed();
 
-    assert_eq!(report.outcome, StepOutcome::TimedOut(timeout));
+    assert_eq!(report.outcome, StepOutcome::Passed);
     assert!(
-        elapsed < Duration::from_millis(750),
-        "process slot wait exceeded its bounded timeout: {elapsed:?}"
+        elapsed >= Duration::from_millis(750),
+        "queued step did not wait for the active process slot: {elapsed:?}"
     );
     assert_eq!(holder.join().unwrap().outcome, StepOutcome::Passed);
 }
@@ -505,19 +505,52 @@ fn process_slot_stays_exclusive_until_cleanup_proof_finishes() {
     let cleanup = std::thread::spawn(move || child.finish());
     entered.wait();
 
-    let mut blocked = Command::new("sh");
-    blocked.args(["-c", "true"]);
-    let error = match super::verify::spawn_isolated_process(
-        &mut blocked,
-        Instant::now() + Duration::from_millis(100),
-    ) {
-        Ok(_) => panic!("cleanup gate released the process slot early"),
-        Err(error) => error,
-    };
-    assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
+    let (attempting_tx, attempting_rx) = std::sync::mpsc::channel();
+    let (result_tx, result_rx) = std::sync::mpsc::channel();
+    let contender = std::thread::spawn(move || {
+        let mut blocked = Command::new("sh");
+        blocked.args(["-c", "true"]);
+        let deadline = Instant::now() + Duration::from_millis(100);
+        attempting_tx.send(()).unwrap();
+        let result =
+            super::verify::spawn_isolated_process(&mut blocked, deadline).and_then(|mut child| {
+                let status = child
+                    .wait_until(deadline)?
+                    .ok_or_else(|| std::io::Error::other("queued process timed out"))?;
+                child.finish()?;
+                Ok(status.success())
+            });
+        result_tx.send(result).unwrap();
+    });
+    attempting_rx.recv().unwrap();
+    let early_result = result_rx.recv_timeout(Duration::from_millis(150));
+    let waited_for_release = matches!(
+        &early_result,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    );
 
     release.wait();
-    cleanup.join().unwrap().unwrap();
+    let cleanup_result = cleanup.join().unwrap();
+    let contender_result = match early_result {
+        Ok(result) => result,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            result_rx.recv_timeout(Duration::from_secs(5)).unwrap()
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            Err(std::io::Error::other("queued process result disconnected"))
+        }
+    };
+    contender.join().unwrap();
+
+    cleanup_result.unwrap();
+    assert!(
+        waited_for_release,
+        "cleanup gate released the process slot early"
+    );
+    assert!(
+        contender_result.unwrap(),
+        "queued process did not succeed after cleanup proof released the slot"
+    );
 }
 
 #[cfg(unix)]
