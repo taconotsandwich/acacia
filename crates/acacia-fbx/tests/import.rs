@@ -487,12 +487,12 @@ fn fbx_analysis_rejects_external_texture_outside_asset_root() {
 // -- opt-in real-file smoke test ---------------------------------------------
 
 /// Set `ACACIA_TEST_FBX` to a real `.fbx` path to exercise the importer against
-/// a production file. No-ops (and stays green) when the variable is unset.
+/// a production file.
 #[test]
+#[ignore = "requires an external production FBX fixture in ACACIA_TEST_FBX"]
 fn real_file_smoke_test() {
-    let Ok(path) = std::env::var("ACACIA_TEST_FBX") else {
-        return;
-    };
+    let path = std::env::var("ACACIA_TEST_FBX")
+        .expect("ACACIA_TEST_FBX must name an external production FBX fixture");
     let Imported { result, _cache, .. } = import_path(Path::new(&path));
     assert!(
         !result.outputs.is_empty(),

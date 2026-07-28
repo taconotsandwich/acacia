@@ -95,3 +95,8 @@ required-features = ["render3d"]
 name = "lod_monotonicity_proptest"
 path = "tests/lod_monotonicity_proptest.rs"
 required-features = ["render3d"]
+
+[[test]]
+name = "shader_registry"
+path = "tests/shader_registry.rs"
+required-features = ["shader-authoring"]

@@ -261,12 +261,12 @@ fn external_buffer_and_image_are_tracked_by_analysis() {
 }
 
 /// Set `ACACIA_TEST_GLTF` to a real `.gltf`/`.glb` path to exercise the importer
-/// against a production file. No-ops (and stays green) when unset.
+/// against a production file.
 #[test]
+#[ignore = "requires an external production glTF fixture in ACACIA_TEST_GLTF"]
 fn real_file_smoke_test() {
-    let Ok(path) = std::env::var("ACACIA_TEST_GLTF") else {
-        return;
-    };
+    let path = std::env::var("ACACIA_TEST_GLTF")
+        .expect("ACACIA_TEST_GLTF must name an external production glTF fixture");
     let imported = import_path(Path::new(&path)).expect("real glTF import should succeed");
     assert!(!imported.result.outputs.is_empty());
 }

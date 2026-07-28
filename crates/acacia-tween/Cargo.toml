@@ -25,3 +25,13 @@ acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", features = ["acacia-camera"] }
 insta = { workspace = true }
 proptest = { workspace = true }
+
+[[test]]
+name = "ffi_tests"
+path = "tests/ffi_tests.rs"
+required-features = ["dimension-3d"]
+
+[[test]]
+name = "profiler_tests"
+path = "tests/profiler_tests.rs"
+required-features = ["profiler"]
