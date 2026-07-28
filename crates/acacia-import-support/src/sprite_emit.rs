@@ -216,10 +216,11 @@ mod tests {
         let temp = tempfile::tempdir().expect("create cache directory");
         let texture_id = AssetId::new();
         let source_key = acacia_asset::AssetKey::project("assets/sprites/hero.png").unwrap();
+        let source_path = temp.path().join("sprites/hero.png");
         let analyze_request = acacia_asset::ImportAnalyzeRequest::new(
             texture_id,
             source_key.clone(),
-            "sprites/hero.png",
+            source_path.to_string_lossy(),
             temp.path().to_string_lossy(),
             acacia_asset::ImporterSettings::empty(),
             acacia_asset::ImportTarget::default(),

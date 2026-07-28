@@ -59,13 +59,17 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
     };
 
     let cache = tempfile::tempdir().expect("create cache");
+    let asset_root = cache.path().join("assets");
+    std::fs::create_dir(&asset_root).expect("create asset root");
+    let source_path = asset_root.join("model.gltf");
+    std::fs::write(&source_path, b"static model fixture").expect("write model source");
     let asset_id = AssetId::new();
     let source_key = acacia_asset::AssetKey::project("assets/model.gltf").unwrap();
     let context = support::execute_request(
         asset_id,
         source_key,
-        "model.gltf",
-        ".",
+        source_path.to_str().expect("source path is UTF-8"),
+        asset_root.to_str().expect("asset root is UTF-8"),
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
         cache.path(),
