@@ -34,16 +34,17 @@ pub fn install_pending_script_attach_pass(app: &mut App) {
 }
 
 fn run_pending_script_attach_pass(world: &mut acacia_ecs::World) {
-    let diagnostic = super::route_pending_scripts(world)
-        .err()
-        .map(routing_detail);
+    let diagnostic = frame_routing_diagnostic(super::route_pending_scripts(world));
     report_changed_diagnostic(world, diagnostic);
 }
 
-fn routing_detail(error: PendingScriptRoutingError) -> String {
-    match error {
-        PendingScriptRoutingError::Unroutable(detail)
-        | PendingScriptRoutingError::Fatal(detail) => detail,
+fn frame_routing_diagnostic(outcome: Result<(), PendingScriptRoutingError>) -> Option<String> {
+    match outcome {
+        Ok(()) => None,
+        Err(PendingScriptRoutingError::Unroutable(detail)) => Some(detail),
+        Err(PendingScriptRoutingError::Fatal(detail)) => {
+            panic!("fatal pending-script routing failure: {detail}");
+        }
     }
 }
 
@@ -82,11 +83,35 @@ fn report_changed_diagnostic(world: &mut acacia_ecs::World, diagnostic: Option<S
     world.insert_resource(PendingScriptDiagnosticState {
         last_reported: Some(diagnostic.clone()),
     });
-    tracing::error!(
+    tracing::warn!(
         diagnostic_code = "ACACIA_RUNTIME_UNROUTED_SCRIPT",
         diagnostic = %diagnostic,
         "pending authored scripts could not be routed"
     );
+}
+
+#[cfg(all(test, feature = "scripting"))]
+mod managed_policy_tests {
+    use super::*;
+
+    #[test]
+    fn frame_policy_reports_only_recoverable_unroutable_scripts() {
+        assert_eq!(
+            frame_routing_diagnostic(Err(PendingScriptRoutingError::Unroutable(
+                "missing factory".to_owned()
+            ))),
+            Some("missing factory".to_owned())
+        );
+        assert_eq!(frame_routing_diagnostic(Ok(())), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "fatal pending-script routing failure: registered script omitted")]
+    fn frame_policy_panics_on_integrity_failure() {
+        let _ = frame_routing_diagnostic(Err(PendingScriptRoutingError::Fatal(
+            "registered script omitted".to_owned(),
+        )));
+    }
 }
 
 pub(super) fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result<(), String> {
@@ -141,7 +166,8 @@ mod tests {
     const DIAGNOSTIC_MESSAGE: &str = "pending authored scripts could not be routed";
 
     #[derive(Debug, PartialEq, Eq)]
-    struct CapturedError {
+    struct CapturedDiagnostic {
+        level: Level,
         target: String,
         message: Option<String>,
         diagnostic_code: Option<String>,
@@ -149,8 +175,8 @@ mod tests {
     }
 
     #[derive(Clone, Default)]
-    struct ErrorCollector {
-        errors: Arc<Mutex<Vec<CapturedError>>>,
+    struct DiagnosticCollector {
+        diagnostics: Arc<Mutex<Vec<CapturedDiagnostic>>>,
     }
 
     #[derive(Default)]
@@ -182,18 +208,19 @@ mod tests {
         }
     }
 
-    impl<S> Layer<S> for ErrorCollector
+    impl<S> Layer<S> for DiagnosticCollector
     where
         S: Subscriber,
     {
         fn on_event(&self, event: &Event<'_>, _context: Context<'_, S>) {
-            if *event.metadata().level() == Level::ERROR {
+            if *event.metadata().level() == Level::WARN {
                 let mut fields = FieldCollector::default();
                 event.record(&mut fields);
-                self.errors
+                self.diagnostics
                     .lock()
                     .expect("diagnostic collection lock must remain usable")
-                    .push(CapturedError {
+                    .push(CapturedDiagnostic {
+                        level: *event.metadata().level(),
                         target: event.metadata().target().to_owned(),
                         message: fields.message,
                         diagnostic_code: fields.diagnostic_code,
@@ -203,21 +230,22 @@ mod tests {
         }
     }
 
-    fn capture_errors(action: impl FnOnce()) -> Vec<CapturedError> {
-        let collector = ErrorCollector::default();
-        let errors = Arc::clone(&collector.errors);
+    fn capture_warnings(action: impl FnOnce()) -> Vec<CapturedDiagnostic> {
+        let collector = DiagnosticCollector::default();
+        let diagnostics = Arc::clone(&collector.diagnostics);
         let subscriber = tracing_subscriber::registry().with(collector);
         tracing::subscriber::with_default(subscriber, action);
-        Arc::try_unwrap(errors)
-            .expect("diagnostic subscriber must release its error collection")
+        Arc::try_unwrap(diagnostics)
+            .expect("diagnostic subscriber must release its collection")
             .into_inner()
             .expect("diagnostic collection lock must remain usable")
     }
 
-    fn assert_pending_diagnostic(error: &CapturedError, expected_detail: &str) {
+    fn assert_pending_diagnostic(diagnostic: &CapturedDiagnostic, expected_detail: &str) {
         assert_eq!(
-            error,
-            &CapturedError {
+            diagnostic,
+            &CapturedDiagnostic {
+                level: Level::WARN,
                 target: module_path!().trim_end_matches("::tests").to_owned(),
                 message: Some(DIAGNOSTIC_MESSAGE.to_owned()),
                 diagnostic_code: Some(DIAGNOSTIC_CODE.to_owned()),
@@ -282,7 +310,7 @@ mod tests {
     fn boot_warns_once_and_skips_an_unroutable_authored_script() {
         let (mut app, entity, data_dir) = staged_boot_app("Game.Deleted");
 
-        let errors = capture_errors(|| {
+        let warnings = capture_warnings(|| {
             crate::project_boot::boot_project_from_data_dir(&mut app, data_dir.path());
         });
 
@@ -290,8 +318,8 @@ mod tests {
             app.world.get_resource::<crate::StartupFailure>().is_none(),
             "one missing authored script must not fail a shipped player's boot"
         );
-        assert_eq!(errors.len(), 1);
-        assert_pending_diagnostic(&errors[0], &unrouted_detail("Game.Deleted", entity));
+        assert_eq!(warnings.len(), 1);
+        assert_pending_diagnostic(&warnings[0], &unrouted_detail("Game.Deleted", entity));
         let pending = app
             .world
             .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
@@ -303,46 +331,49 @@ mod tests {
     fn boot_and_frame_passes_report_one_unroutable_script_once() {
         let (mut app, entity, data_dir) = staged_boot_app("Game.Renamed");
 
-        let errors = capture_errors(|| {
+        let warnings = capture_warnings(|| {
             crate::project_boot::boot_project_from_data_dir(&mut app, data_dir.path());
             app.run_once();
             app.update();
         });
 
-        assert_eq!(errors.len(), 1);
-        assert_pending_diagnostic(&errors[0], &unrouted_detail("Game.Renamed", entity));
+        assert_eq!(warnings.len(), 1);
+        assert_pending_diagnostic(&warnings[0], &unrouted_detail("Game.Renamed", entity));
     }
 
     #[test]
-    fn stable_unroutable_pending_script_reports_exactly_one_error_over_three_frames() {
+    fn stable_unroutable_pending_script_reports_exactly_one_warning_over_three_frames() {
         let (mut app, entity) = app_with_unrouted_script("Game.Missing");
 
-        let errors = capture_errors(|| run_three_frames(&mut app));
+        let warnings = capture_warnings(|| run_three_frames(&mut app));
 
-        assert_eq!(errors.len(), 1);
-        assert_pending_diagnostic(&errors[0], &unrouted_detail("Game.Missing", entity));
+        assert_eq!(warnings.len(), 1);
+        assert_pending_diagnostic(&warnings[0], &unrouted_detail("Game.Missing", entity));
     }
 
     #[test]
-    fn unrelated_error_does_not_match_the_pending_script_diagnostic_contract() {
-        let errors = capture_errors(|| {
-            tracing::error!(
+    fn unrelated_warning_does_not_match_the_pending_script_diagnostic_contract() {
+        let warnings = capture_warnings(|| {
+            tracing::warn!(
                 diagnostic_code = "ACACIA_RUNTIME_UNRELATED",
                 diagnostic = "different failure",
-                "unrelated error"
+                "unrelated warning"
             );
         });
 
-        assert_eq!(errors.len(), 1);
-        assert_ne!(errors[0].diagnostic_code.as_deref(), Some(DIAGNOSTIC_CODE));
-        assert_ne!(errors[0].message.as_deref(), Some(DIAGNOSTIC_MESSAGE));
+        assert_eq!(warnings.len(), 1);
+        assert_ne!(
+            warnings[0].diagnostic_code.as_deref(),
+            Some(DIAGNOSTIC_CODE)
+        );
+        assert_ne!(warnings[0].message.as_deref(), Some(DIAGNOSTIC_MESSAGE));
     }
 
     #[test]
     fn unroutable_pending_script_fields_survive_for_retry() {
         let (mut app, entity) = app_with_unrouted_script("Game.Retryable");
 
-        capture_errors(|| run_three_frames(&mut app));
+        capture_warnings(|| run_three_frames(&mut app));
 
         let pending = app
             .world
@@ -367,7 +398,7 @@ mod tests {
                 .0 += 1;
         });
 
-        capture_errors(|| run_three_frames(&mut app));
+        capture_warnings(|| run_three_frames(&mut app));
 
         assert_eq!(
             app.world
@@ -382,7 +413,7 @@ mod tests {
     fn changed_or_cleared_diagnostic_reports_again() {
         let (mut app, entity) = app_with_unrouted_script("Game.First");
 
-        let errors = capture_errors(|| {
+        let warnings = capture_warnings(|| {
             app.run_once();
             app.update();
 
@@ -404,9 +435,9 @@ mod tests {
             app.update();
         });
 
-        assert_eq!(errors.len(), 3);
-        assert_pending_diagnostic(&errors[0], &unrouted_detail("Game.First", entity));
-        assert_pending_diagnostic(&errors[1], &unrouted_detail("Game.Second", entity));
-        assert_pending_diagnostic(&errors[2], &unrouted_detail("Game.Second", entity));
+        assert_eq!(warnings.len(), 3);
+        assert_pending_diagnostic(&warnings[0], &unrouted_detail("Game.First", entity));
+        assert_pending_diagnostic(&warnings[1], &unrouted_detail("Game.Second", entity));
+        assert_pending_diagnostic(&warnings[2], &unrouted_detail("Game.Second", entity));
     }
 }

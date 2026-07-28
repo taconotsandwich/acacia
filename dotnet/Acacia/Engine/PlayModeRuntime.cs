@@ -199,6 +199,11 @@ public static partial class PlayModeRuntime
         nint responseBuf = 0;
         try
         {
+            if (bufLen < 0)
+                throw new ArgumentOutOfRangeException(nameof(bufLen));
+            if (bufLen > 0 && bufPtr == 0)
+                throw new ArgumentNullException(nameof(bufPtr));
+
             ScriptRuntime.TryLoadFieldMap();
 
             var entries = new List<(ulong entityBits, ulong typeId, ulong gcHandle, byte callbackMask)>();
@@ -208,24 +213,41 @@ public static partial class PlayModeRuntime
                 byte* ptr = (byte*)bufPtr;
                 int offset = 0;
 
-                while (offset + 14 <= bufLen)
+                while (offset < bufLen)
                 {
+                    if (bufLen - offset < 10)
+                    {
+                        throw new System.IO.InvalidDataException(
+                            $"managed play-enter request is truncated at byte {offset}: entity/name header requires 10 bytes");
+                    }
                     ulong entityBits = *(ulong*)(ptr + offset);
                     offset += 8;
                     ushort nameLen = *(ushort*)(ptr + offset);
                     offset += 2;
 
-                    if (offset + nameLen > bufLen) break;
+                    if (nameLen > bufLen - offset)
+                    {
+                        throw new System.IO.InvalidDataException(
+                            $"managed play-enter request is truncated at byte {offset}: script name requires {nameLen} bytes");
+                    }
 
                     var scriptName = System.Text.Encoding.UTF8.GetString(ptr + offset, nameLen);
                     offset += nameLen;
 
-                    if (offset + 4 > bufLen) break;
+                    if (bufLen - offset < 4)
+                    {
+                        throw new System.IO.InvalidDataException(
+                            $"managed play-enter request is truncated at byte {offset}: field length requires 4 bytes");
+                    }
                     uint fieldPayloadLen = *(uint*)(ptr + offset);
                     offset += 4;
                     int fieldLen = checked((int)fieldPayloadLen);
 
-                    if (offset + fieldLen > bufLen) break;
+                    if (fieldLen > bufLen - offset)
+                    {
+                        throw new System.IO.InvalidDataException(
+                            $"managed play-enter request is truncated at byte {offset}: field payload requires {fieldLen} bytes");
+                    }
 
                     offset += fieldLen;
 

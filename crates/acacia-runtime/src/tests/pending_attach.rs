@@ -27,6 +27,7 @@ fn attach_pending_managed_scripts_retains_failed_pending_fields_for_retry() {
         exit: noop_managed_play_transition,
         free: fake_free,
     });
+    world.insert_resource(acacia_scripting_core::ScriptTypeMap::new());
     install_test_script_dispatch_scope(&mut world);
 
     let entity = world.spawn();
@@ -77,6 +78,8 @@ fn pending_managed_script_attach_pass_installs_once_and_recurs() {
             exit: noop_managed_play_transition,
             free: fake_free,
         });
+    app.world
+        .insert_resource(acacia_scripting_core::ScriptTypeMap::new());
     install_test_script_dispatch_scope(&mut app.world);
 
     let entity = app.world.spawn();

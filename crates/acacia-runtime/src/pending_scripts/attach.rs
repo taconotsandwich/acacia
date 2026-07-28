@@ -2,9 +2,10 @@ use super::entries::{
     collect_finalized_script_references, consume_pending_script_records, PendingManagedScriptEntry,
 };
 use super::response::{
-    acacia_last_error_detail, pending_script_attach_keys, record_pending_script_attach_failures,
-    take_pending_script_key, validate_managed_play_response_records,
-    validate_managed_play_response_shape, ManagedPlayResponseGuard, PendingScriptAttachKey,
+    acacia_last_error_detail, classify_pending_script_omission, pending_script_attach_keys,
+    record_pending_script_attach_failures, take_pending_script_key,
+    validate_managed_play_response_records, validate_managed_play_response_shape,
+    ManagedPlayResponseGuard, PendingScriptAttachKey, PendingScriptOmission,
     MANAGED_PLAY_RESPONSE_RECORD_SIZE,
 };
 use super::ManagedScriptAttachReport;
@@ -24,6 +25,26 @@ fn report_managed_play_response_fatal(message: String) {
             message,
         },
     );
+}
+
+fn pending_script_omission_detail(
+    request: &PendingScriptAttachKey,
+    omission: &PendingScriptOmission,
+) -> String {
+    match omission {
+        PendingScriptOmission::MissingFactory => format!(
+            "{} on entity {:#x}: no registered managed script factory",
+            request.script_name, request.entity_bits
+        ),
+        PendingScriptOmission::RegisteredFactory => format!(
+            "{} on entity {:#x}: registered managed script omitted its play-enter response record",
+            request.script_name, request.entity_bits
+        ),
+        PendingScriptOmission::RegistryIdentityMismatch { registered_name } => format!(
+            "{} on entity {:#x}: managed script type {:#x} is registered as {registered_name}",
+            request.script_name, request.entity_bits, request.type_id
+        ),
+    }
 }
 
 pub(super) fn attach_pending_managed_scripts_in_scope(
@@ -75,28 +96,27 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         return ManagedScriptAttachScopeResult::default();
     }
 
-    // A batch whose scripts the managed host all skipped answers with no
-    // records, and the host is free to answer that with a null pointer.
+    // A batch may answer with no records, and the host is free to represent
+    // that with a null pointer. Registry-backed classification below decides
+    // whether each absent record is a missing factory or an integrity failure.
     let response: &mut [u8] = if record_count == 0 {
         &mut []
     } else {
         unsafe { std::slice::from_raw_parts_mut(out_ptr.cast::<u8>(), out_len as usize) }
     };
     let mut pending = pending_script_attach_keys(entries);
-    if !response.is_empty() {
-        let response_validation = world
-            .get_resource::<acacia_scripting_core::ScriptTypeMap>()
-            .ok_or_else(|| "no managed script type registry is loaded".to_owned())
-            .and_then(|script_types| {
-                validate_managed_play_response_records(response, &pending, script_types)
-            });
-        if let Err(error) = response_validation {
-            tracing::error!(%error, "managed play enter returned an invalid response");
-            report.failed += entries.len();
-            record_pending_script_attach_failures(report, entries, &error);
-            report_managed_play_response_fatal(error);
-            return ManagedScriptAttachScopeResult::default();
-        }
+    let response_validation = world
+        .get_resource::<acacia_scripting_core::ScriptTypeMap>()
+        .ok_or_else(|| "no managed script type registry is loaded".to_owned())
+        .and_then(|script_types| {
+            validate_managed_play_response_records(response, &pending, script_types)
+        });
+    if let Err(error) = response_validation {
+        tracing::error!(%error, "managed play enter returned an invalid response");
+        report.failed += entries.len();
+        record_pending_script_attach_failures(report, entries, &error);
+        report_managed_play_response_fatal(error);
+        return ManagedScriptAttachScopeResult::default();
     }
 
     let mut returned = Vec::new();
@@ -118,22 +138,60 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         ));
     }
 
-    // The managed host warns and skips an authored script it has no factory for
-    // -- deleted or renamed since the node was authored -- so its request comes
-    // back unanswered. Individually recoverable, unlike every other failure
-    // here: the fields stay pending and the player keeps running.
+    let omissions = {
+        let script_types = world
+            .get_resource::<acacia_scripting_core::ScriptTypeMap>()
+            .expect("managed response validation requires a script type registry");
+        pending
+            .into_iter()
+            .map(|request| {
+                let omission = classify_pending_script_omission(&request, script_types);
+                (request, omission)
+            })
+            .collect::<Vec<_>>()
+    };
+    let has_integrity_omission = omissions
+        .iter()
+        .any(|(_, omission)| !matches!(omission, PendingScriptOmission::MissingFactory));
+    if has_integrity_omission {
+        let fatal_details = omissions
+            .iter()
+            .filter(|(_, omission)| !matches!(omission, PendingScriptOmission::MissingFactory))
+            .map(|(request, omission)| pending_script_omission_detail(request, omission))
+            .collect::<Vec<_>>()
+            .join("; ");
+        tracing::error!(
+            diagnostic = %fatal_details,
+            "managed play enter omitted a registered script response"
+        );
+        report.failed += entries.len();
+        for (_, request, _, _, _) in &returned {
+            report.failed_details.push(format!(
+                "{} on entity {:#x}: managed play-enter batch rejected after integrity failure: {fatal_details}",
+                request.script_name, request.entity_bits
+            ));
+        }
+        for (request, omission) in omissions {
+            if matches!(omission, PendingScriptOmission::MissingFactory) {
+                report.missing_scripts += 1;
+            }
+            report
+                .failed_details
+                .push(pending_script_omission_detail(&request, &omission));
+        }
+        return ManagedScriptAttachScopeResult::default();
+    }
+
+    // Only registry-confirmed missing factories are recoverable. Their fields
+    // stay pending for a later registration/reload and the player may continue.
     let mut result = ManagedScriptAttachScopeResult::default();
-    for PendingScriptAttachKey {
-        entity_bits,
-        script_name,
-        ..
-    } in pending
-    {
+    for (request, omission) in omissions {
+        debug_assert_eq!(omission, PendingScriptOmission::MissingFactory);
         result.failed += 1;
         report.missing_scripts += 1;
-        report.failed_details.push(format!(
-            "{script_name} on entity {entity_bits:#x}: managed play enter did not return an instance"
-        ));
+        report
+            .failed_details
+            .push(pending_script_omission_detail(&request, &omission));
     }
     if returned.is_empty() {
         return result;

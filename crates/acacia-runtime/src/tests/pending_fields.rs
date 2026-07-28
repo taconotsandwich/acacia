@@ -45,6 +45,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
         exit: noop_managed_play_transition,
         free: noop_free,
     });
+    world.insert_resource(acacia_scripting_core::ScriptTypeMap::new());
     install_test_script_dispatch_scope(&mut world);
 
     // Register WITH clone glue, then stage authored fields on the source.
@@ -220,7 +221,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
 }
 
 #[test]
-fn attach_pending_managed_scripts_reports_zero_created_as_missing_instances() {
+fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_factory() {
     unsafe extern "C" fn fake_enter(
         _buf_ptr: *const u8,
         _buf_len: i32,
@@ -239,6 +240,7 @@ fn attach_pending_managed_scripts_reports_zero_created_as_missing_instances() {
         exit: noop_managed_play_transition,
         free: fake_free,
     });
+    world.insert_resource(acacia_scripting_core::ScriptTypeMap::new());
     install_test_script_dispatch_scope(&mut world);
 
     let entity = world.spawn();
@@ -257,13 +259,13 @@ fn attach_pending_managed_scripts_reports_zero_created_as_missing_instances() {
     assert_eq!(report.failed, 1);
     assert_eq!(
         report.missing_scripts, 1,
-        "a batch the managed host answered with no instances is a missing-script outcome"
+        "the empty registry confirms that the omitted script has no factory"
     );
     assert_eq!(report.attempted_names, vec!["Game.Scripts.Spawned"]);
     assert_eq!(
         report.failed_details,
         vec![format!(
-            "Game.Scripts.Spawned on entity {entity_bits:#x}: managed play enter did not return an instance"
+            "Game.Scripts.Spawned on entity {entity_bits:#x}: no registered managed script factory"
         )]
     );
     assert!(world

@@ -3,11 +3,13 @@ use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::ScriptTypeMap;
 
 use super::response::{
-    validate_managed_play_response_records, validate_managed_play_response_shape,
-    PendingScriptAttachKey, MANAGED_PLAY_RESPONSE_RECORD_SIZE,
+    classify_pending_script_omission, validate_managed_play_response_records,
+    validate_managed_play_response_shape, PendingScriptAttachKey, PendingScriptOmission,
+    MANAGED_PLAY_RESPONSE_RECORD_SIZE,
 };
 
 mod batch;
+mod omissions;
 mod ordering;
 
 #[test]
@@ -22,10 +24,10 @@ fn managed_play_response_shape_rejects_noncanonical_lengths() {
 }
 
 #[test]
-fn managed_play_response_shape_accepts_an_all_missing_batch() {
+fn managed_play_response_shape_accepts_a_structurally_empty_batch() {
     assert_eq!(
         validate_managed_play_response_shape(0, 0, 3)
-            .expect("a batch whose scripts are all missing answers with no records"),
+            .expect("an empty response is structurally canonical"),
         0
     );
 
@@ -55,6 +57,49 @@ fn managed_play_response_shape_rejects_count_mismatches() {
     let error = validate_managed_play_response_shape(2, 64, 1)
         .expect_err("responses cannot exceed requests");
     assert!(error.contains("returned 2 instances for 1 requests"));
+}
+
+#[test]
+fn response_omissions_are_classified_against_exact_registry_identity() {
+    let registered_name = "Game.Registered";
+    let registered_type_id = script_type_id_from_name(registered_name);
+    let missing = PendingScriptAttachKey {
+        entity_bits: 0x1000_0002a,
+        type_id: script_type_id_from_name("Game.Missing"),
+        script_name: "Game.Missing".to_owned(),
+    };
+    let registered = PendingScriptAttachKey {
+        entity_bits: 0x1000_0002b,
+        type_id: registered_type_id,
+        script_name: registered_name.to_owned(),
+    };
+    let collision = PendingScriptAttachKey {
+        entity_bits: 0x1000_0002c,
+        type_id: registered_type_id,
+        script_name: "Game.HashCollision".to_owned(),
+    };
+    let mut script_types = ScriptTypeMap::new();
+    script_types.register(
+        ScriptTypeId(registered_type_id),
+        registered_name.to_owned(),
+        0x889b_f4eb_3dbf_c7f3,
+        CallbackMask::NONE,
+    );
+
+    assert_eq!(
+        classify_pending_script_omission(&missing, &script_types),
+        PendingScriptOmission::MissingFactory
+    );
+    assert_eq!(
+        classify_pending_script_omission(&registered, &script_types),
+        PendingScriptOmission::RegisteredFactory
+    );
+    assert_eq!(
+        classify_pending_script_omission(&collision, &script_types),
+        PendingScriptOmission::RegistryIdentityMismatch {
+            registered_name: registered_name.to_owned(),
+        }
+    );
 }
 
 #[test]
@@ -94,6 +139,18 @@ fn managed_play_response_records_reject_mask_and_reserved_byte_changes() {
     let error = validate_managed_play_response_records(&response, &requested, &script_types)
         .expect_err("reserved bytes must remain zero");
     assert!(error.contains("nonzero reserved bytes"));
+
+    let mismatched_request = [PendingScriptAttachKey {
+        entity_bits,
+        type_id,
+        script_name: "Game.HashCollision".to_owned(),
+    }];
+    response[31] = 0;
+    let error =
+        validate_managed_play_response_records(&response, &mismatched_request, &script_types)
+            .expect_err("a type-id match must not hide a different registered name");
+    assert!(error.contains("registry maps type"));
+    assert!(error.contains("not Game.HashCollision"));
 }
 
 #[test]

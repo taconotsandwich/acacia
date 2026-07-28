@@ -30,6 +30,13 @@ pub(super) struct PendingScriptAttachKey {
     pub(super) script_name: String,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) enum PendingScriptOmission {
+    MissingFactory,
+    RegisteredFactory,
+    RegistryIdentityMismatch { registered_name: String },
+}
+
 impl PendingScriptAttachKey {
     pub(super) fn record_key(&self) -> PendingScriptRecordKey {
         PendingScriptRecordKey {
@@ -52,13 +59,27 @@ pub(super) fn pending_script_attach_keys(
         .collect()
 }
 
+pub(super) fn classify_pending_script_omission(
+    request: &PendingScriptAttachKey,
+    script_types: &acacia_scripting_core::ScriptTypeMap,
+) -> PendingScriptOmission {
+    match script_types.type_name(acacia_scripting_core::ScriptTypeId(request.type_id)) {
+        None => PendingScriptOmission::MissingFactory,
+        Some(registered_name) if registered_name == request.script_name => {
+            PendingScriptOmission::RegisteredFactory
+        }
+        Some(registered_name) => PendingScriptOmission::RegistryIdentityMismatch {
+            registered_name: registered_name.to_owned(),
+        },
+    }
+}
+
 /// Check a managed play-enter response against the batch it answers.
 ///
-/// An empty response (`created == 0`, `response_len == 0`) is canonical: the
-/// managed host warns and skips every authored script it has no factory for, so
-/// a batch whose scripts are all missing legitimately comes back with no
-/// records. Only counts that disagree with each other or overrun the request
-/// are malformed.
+/// An empty response (`created == 0`, `response_len == 0`) is structurally
+/// canonical, but its meaning is decided against the committed script registry:
+/// only an unregistered request is a missing factory. Counts that disagree with
+/// each other or overrun the request are malformed.
 pub(super) fn validate_managed_play_response_shape(
     created: i32,
     response_len: i32,
@@ -124,6 +145,20 @@ pub(super) fn validate_managed_play_response_records(
                 "managed play enter returned an unrequested or duplicate instance for entity {entity_bits:#x} type {type_id:#x}"
             ));
         };
+        let registered_name = script_types
+            .type_name(acacia_scripting_core::ScriptTypeId(type_id))
+            .ok_or_else(|| {
+                format!(
+                    "managed play enter returned unregistered script type {type_id:#x} for {} on entity {entity_bits:#x}",
+                    request.script_name
+                )
+            })?;
+        if registered_name != request.script_name {
+            return Err(format!(
+                "managed script registry maps type {type_id:#x} to {registered_name}, not {} requested on entity {entity_bits:#x}",
+                request.script_name
+            ));
+        }
         let gc_handle = u64::from_le_bytes(chunk[16..24].try_into().unwrap());
         if gc_handle == 0 {
             return Err(format!(
@@ -139,12 +174,7 @@ pub(super) fn validate_managed_play_response_records(
         }
         let expected_callback_mask = script_types
             .callback_mask(acacia_scripting_core::ScriptTypeId(type_id))
-            .ok_or_else(|| {
-                format!(
-                    "managed play enter returned unregistered script type {type_id:#x} for {} on entity {entity_bits:#x}",
-                    request.script_name
-                )
-            })?
+            .expect("registered script name must have callback metadata")
             .0;
         let returned_callback_mask = chunk[24];
         if returned_callback_mask != expected_callback_mask {

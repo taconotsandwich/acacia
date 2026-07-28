@@ -17,13 +17,12 @@ pub(crate) struct ManagedScriptAttachReport {
     pub(crate) failed: usize,
     pub(crate) attempted_names: Vec<String>,
     pub(crate) failed_details: Vec<String>,
-    /// How many of `failed` are authored scripts the managed host had no
-    /// factory for -- it warned and skipped them, so no instance came back.
-    /// Counted apart from the total because that outcome is recoverable: the
-    /// player warns once and keeps booting, while every other failure names a
-    /// broken engine contract and stays fatal. Counting the recoverable bucket
-    /// (rather than the fatal one) keeps a newly added failure path fatal by
-    /// default.
+    /// How many of `failed` are authored scripts absent from the committed
+    /// managed type registry. An omitted response record alone is not enough:
+    /// a registered script can also disappear after construction or bind
+    /// failure, and that is an integrity failure. Counting only the
+    /// registry-confirmed missing-factory bucket keeps every new or ambiguous
+    /// failure path fatal by default.
     pub(crate) missing_scripts: usize,
 }
 
