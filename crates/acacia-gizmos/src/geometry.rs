@@ -143,3 +143,7 @@ pub fn perpendiculars(dir: Vec3) -> (Vec3, Vec3) {
     let perp2 = dir.cross(perp1).normalize();
     (perp1, perp2)
 }
+
+#[cfg(test)]
+#[path = "geometry/tests.rs"]
+mod tests;

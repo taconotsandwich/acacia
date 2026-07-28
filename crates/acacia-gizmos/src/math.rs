@@ -292,3 +292,7 @@ fn closest_point_on_axis(
     let s = (a * e - b * d) / denom;
     line_origin + line_dir * s
 }
+
+#[cfg(test)]
+#[path = "math/tests.rs"]
+mod tests;
