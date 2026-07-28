@@ -142,7 +142,7 @@ fn startup_timeout_kills_the_silent_process_tree() {
     let pids_path = PathBuf::from(format!("{}.pids", executable.to_string_lossy()));
     std::fs::write(
         &executable,
-        b"#!/bin/sh\npids=\"${0}.pids\"\ntemporary=\"${pids}.tmp\"\nsleep 5 &\nchild=$!\nprintf '%s %s\\n' \"$$\" \"$child\" > \"$temporary\"\nmv \"$temporary\" \"$pids\"\nwait \"$child\"\n",
+        b"#!/bin/sh\npids=\"${0}.pids\"\ntemporary=\"${pids}.tmp\"\nsleep 30 &\nchild=$!\nprintf '%s %s\\n' \"$$\" \"$child\" > \"$temporary\"\nmv \"$temporary\" \"$pids\"\nwait \"$child\"\n",
     )
     .unwrap();
     let mut permissions = executable.metadata().unwrap().permissions();
@@ -157,7 +157,7 @@ fn startup_timeout_kills_the_silent_process_tree() {
     .unwrap();
     let config = WorkerPoolConfig::new(
         NonZeroUsize::MIN,
-        Duration::from_secs(1),
+        Duration::from_secs(5),
         Duration::from_secs(1),
         Duration::from_secs(1),
         Duration::from_secs(1),

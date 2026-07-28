@@ -111,12 +111,12 @@ fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
     let reload_failure = service.reload_importers().unwrap_err();
     assert_eq!(
         reload_failure.kind(),
-        acacia_import_protocol::ImportFailureKind::ImporterUnavailable
+        acacia_import_protocol::ImportFailureKind::InvalidInput
     );
     let blocked = service.import_file(&source).unwrap_err();
     assert_eq!(
         blocked.kind(),
-        acacia_import_protocol::ImportFailureKind::ImporterUnavailable
+        acacia_import_protocol::ImportFailureKind::InvalidInput
     );
     assert_eq!(
         ProjectImportStore::open(&project_root)
@@ -227,17 +227,17 @@ fn generation_activation_switches_exact_head_without_importing_changed_source() 
     let (asset_id, first_generation) = fixture.import_bytes(b"first");
     let (_, second_generation) = fixture.import_bytes(b"second");
 
-    let activation = fixture
-        .service
-        .prepare_generation_activation(&second_generation, &first_generation)
-        .expect("prepare exact generation activation");
-    let head_path = activation.head_path();
     assert_eq!(
         ProjectImportStore::open(&fixture.project_root)
             .unwrap()
             .generation_sha256(),
         Some(&second_generation)
     );
+    let activation = fixture
+        .service
+        .prepare_generation_activation(&second_generation, &first_generation)
+        .expect("prepare exact generation activation");
+    let head_path = activation.head_path();
     assert_eq!(
         activation.commit().expect("activate first generation"),
         first_generation

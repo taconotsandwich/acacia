@@ -358,6 +358,7 @@ fn configured_cache_store_failure_after_worker_has_no_publication_or_retry() {
     assert!(completed.exists(), "the worker must have executed once");
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
+    drop(pipeline);
     let snapshot =
         acacia_asset::ProjectImportStore::open(&project_root).expect("open rejected import store");
     assert!(snapshot.generation_sha256().is_none());
@@ -443,6 +444,7 @@ fn configured_cache_seed_store_failure_preserves_local_baseline_without_executio
         fs::read(&object_path).expect("read preserved object"),
         bytes
     );
+    drop(pipeline);
     let snapshot =
         acacia_asset::ProjectImportStore::open(&project_root).expect("open preserved import store");
     assert_eq!(snapshot.generation_sha256(), Some(&baseline_generation));

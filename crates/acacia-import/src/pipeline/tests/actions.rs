@@ -183,7 +183,15 @@ fn import_aborts_when_a_declared_input_changes_during_execute() {
     let error = pipeline
         .import_file(&source)
         .expect_err("input mutation must abort publication");
-    assert!(error.to_string().contains("changed while importer"));
+    assert_eq!(
+        error.phase(),
+        acacia_import_protocol::ImportFailurePhase::Evaluation
+    );
+    assert_eq!(
+        error.kind(),
+        acacia_import_protocol::ImportFailureKind::InputsChanged
+    );
+    assert!(error.message().contains("inputs changed"));
 
     let source_key = acacia_asset::AssetKey::project("changing.race").unwrap();
     assert!(pipeline.manifest().get(&source_key).is_none());

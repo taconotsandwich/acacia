@@ -153,6 +153,7 @@ fn import_rejects_an_output_outside_its_savepoint() {
     assert!(error.to_string().contains("savepoint"));
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
+    drop(pipeline);
     assert!(acacia_asset::ProjectImportStore::open(&cache_dir)
         .expect("open store after rejected output")
         .generation_sha256()

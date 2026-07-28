@@ -130,6 +130,7 @@ fn failed_import_restores_registry_manifest_and_cache_outputs() {
     assert!(failure.message().contains("forced failure"));
     assert!(pipeline.registry().all_entries().is_empty());
     assert!(pipeline.manifest().is_empty());
+    drop(pipeline);
     assert!(acacia_asset::ProjectImportStore::open(&cache_dir)
         .expect("open store after failure")
         .generation_sha256()
