@@ -376,6 +376,9 @@ fn collect_runtime_rust_sources(
                     == Path::new(
                         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/tests.rs",
                     )
+                || relative.starts_with(Path::new(
+                    "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/tests",
+                ))
                 || relative
                     == Path::new(
                         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/tests.rs",

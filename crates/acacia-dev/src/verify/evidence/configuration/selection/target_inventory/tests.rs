@@ -1,6 +1,9 @@
 use super::*;
 use crate::verify::evidence::{LibtestSelection, LibtestSuite};
 
+#[path = "tests/explicit_selection.rs"]
+mod explicit_selection;
+
 fn fixture_inventory(targets: Vec<InventoryTarget>) -> CargoInventory {
     CargoInventory {
         packages: BTreeMap::from([(

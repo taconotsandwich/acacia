@@ -310,22 +310,52 @@ fn validate_libtest_target(
             Err(error) => errors.push(format!("{}: {error}", step.id.as_str())),
         }
     }
-    if target.selection.package_wide {
+    let claimed = target
+        .required_suites
+        .iter()
+        .filter_map(|suite| suite_identity(suite.target))
+        .collect::<BTreeSet<_>>();
+    if !selection.cargo.targets.is_empty() {
+        let selected = explicitly_selected_targets(package, enabled, &selection.cargo)
+            .into_iter()
+            .collect::<BTreeSet<_>>();
+        validate_selected_suite_identities(
+            step,
+            "explicit Cargo target selection",
+            "unclaimed targets",
+            &selected,
+            &claimed,
+            errors,
+        );
+    } else if target.selection.package_wide {
         let selected =
             default_executing_targets(package, enabled, !selection.filter_before_harness);
-        let claimed = target
-            .required_suites
-            .iter()
-            .filter_map(|suite| suite_identity(suite.target))
-            .collect::<BTreeSet<_>>();
-        let missing = selected.difference(&claimed).cloned().collect::<Vec<_>>();
-        let extra = claimed.difference(&selected).cloned().collect::<Vec<_>>();
-        if !missing.is_empty() || !extra.is_empty() {
-            errors.push(format!(
-                "{}: package-wide Cargo selection has uncovered targets {missing:?} and non-selected claims {extra:?}",
-                step.id.as_str()
-            ));
-        }
+        validate_selected_suite_identities(
+            step,
+            "package-wide Cargo selection",
+            "uncovered targets",
+            &selected,
+            &claimed,
+            errors,
+        );
+    }
+}
+
+fn validate_selected_suite_identities(
+    step: &Step,
+    selection: &str,
+    missing_description: &str,
+    selected: &BTreeSet<ExecutingTarget>,
+    claimed: &BTreeSet<ExecutingTarget>,
+    errors: &mut Vec<String>,
+) {
+    let missing = selected.difference(claimed).cloned().collect::<Vec<_>>();
+    let extra = claimed.difference(selected).cloned().collect::<Vec<_>>();
+    if !missing.is_empty() || !extra.is_empty() {
+        errors.push(format!(
+            "{}: {selection} has {missing_description} {missing:?} and non-selected claims {extra:?}",
+            step.id.as_str()
+        ));
     }
 }
 
