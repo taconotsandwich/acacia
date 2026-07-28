@@ -203,7 +203,7 @@ fn unproject_mouse_ray(
     let ndc_x = (2.0 * mouse_x as f32 / width as f32) - 1.0;
     let ndc_y = 1.0 - (2.0 * mouse_y as f32 / height as f32);
 
-    let near_clip = inv_vp * glam::Vec4::new(ndc_x, ndc_y, -1.0, 1.0);
+    let near_clip = inv_vp * glam::Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
     let far_clip = inv_vp * glam::Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
 
     let near_pt = near_clip.truncate() / near_clip.w;
@@ -289,6 +289,6 @@ fn closest_point_on_axis(
         return line_origin + line_dir * (e / c);
     }
 
-    let s = (b * d - a * e) / denom;
+    let s = (a * e - b * d) / denom;
     line_origin + line_dir * s
 }
