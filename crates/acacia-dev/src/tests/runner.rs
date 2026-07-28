@@ -443,7 +443,7 @@ fn linux_x86_64_host_requirement_reports_unavailable_elsewhere() {
 #[test]
 fn coreclr_steps_are_process_isolated() {
     let steps = coreclr_steps();
-    assert_eq!(steps.len(), 4);
+    assert_eq!(steps.len(), 5);
     let no_run = coreclr_no_run_steps();
     assert_eq!(no_run.len(), 2);
     for step in no_run {

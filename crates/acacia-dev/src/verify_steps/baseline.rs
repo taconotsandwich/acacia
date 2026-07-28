@@ -150,6 +150,27 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
+            "fast.managed-engine-sniff",
+            "editor managed engine assembly sniff",
+            vec![
+                "test",
+                "-p",
+                "acacia-engine-packages",
+                "--lib",
+                "managed::tests::",
+            ],
+            Some("managed::tests::"),
+            vec![
+                "managed::tests::accepts_managed_pe_with_exact_editor_engine_identity",
+                "managed::tests::rejects_marker_text_disguised_as_a_dll",
+                "managed::tests::rejects_managed_engine_without_reload_bridge",
+                "managed::tests::rejects_reload_bridge_from_another_assembly",
+                "managed::tests::path_validator_fails_closed_for_missing_and_truncated_files",
+            ],
+            5,
+        )
+        .with_timeout(Duration::from_secs(180)),
+        libtest_step(
             "fast.runtime-pending-script-diagnostics",
             "runtime pending-script diagnostic contract",
             vec![
@@ -551,90 +572,4 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
         .producing_workspace_artifact("target/acacia-dev/evidence/acceptance.tsv")
         .with_timeout(Duration::from_secs(600)),
     ]
-}
-
-pub(crate) fn coreclr_steps() -> Vec<Step> {
-    let mut steps = coreclr_no_run_steps();
-    steps.extend([
-        isolated_coreclr_step(
-            "coreclr.scripted-play",
-            "CoreCLR scripted play",
-            "scripted_play",
-            "coreclr_script_executes_and_mutates_transform",
-        ),
-        isolated_coreclr_step(
-            "coreclr.input-injection",
-            "CoreCLR input injection",
-            "input_injection",
-            "injected_keys_reach_a_script_via_the_keyboard_api",
-        ),
-    ]);
-    steps
-}
-
-pub(crate) fn coreclr_no_run_steps() -> Vec<Step> {
-    vec![
-        coreclr_no_run_step(
-            "coreclr.scripted-play-compile",
-            "CoreCLR scripted play compile",
-            "scripted_play",
-        ),
-        coreclr_no_run_step(
-            "coreclr.input-injection-compile",
-            "CoreCLR input injection compile",
-            "input_injection",
-        ),
-    ]
-}
-
-pub(crate) fn coreclr_no_run_step(
-    id: &'static str,
-    name: &'static str,
-    test_file: &'static str,
-) -> Step {
-    Step::command(
-        id,
-        name,
-        "cargo",
-        vec![
-            "test",
-            "-p",
-            "acacia-editor-runtime",
-            "--test",
-            test_file,
-            "--no-run",
-        ],
-    )
-    .with_evidence(EvidencePolicy::CompileOnly)
-    .with_timeout(Duration::from_secs(180))
-}
-
-pub(crate) fn isolated_coreclr_step(
-    id: &'static str,
-    name: &'static str,
-    test_file: &'static str,
-    test_name: &'static str,
-) -> Step {
-    libtest_step(
-        id,
-        name,
-        vec![
-            "test",
-            "-p",
-            "acacia-editor-runtime",
-            "--test",
-            test_file,
-            test_name,
-            "--",
-            "--ignored",
-            "--exact",
-            "--test-threads=1",
-        ],
-        Some(test_name),
-        vec![test_name],
-        1,
-    )
-    .with_env("RUST_TEST_THREADS", "1")
-    .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")
-    .with_timeout(Duration::from_secs(300))
 }

@@ -78,6 +78,9 @@ pub(crate) const STEP_EXTRA_INPUTS: &[(&str, &[&str])] = &[
         "CoreCLR runtime API probe",
         &["dotnet/Acacia", "samples/3d-minimal"],
     ),
+    // Its fixture assembly builds against the checked-in managed tree, so the
+    // Acacia.Engine.dll whose ABI it reads back is decided by `dotnet/Acacia`.
+    ("CoreCLR managed ABI handshake", &["dotnet/Acacia"]),
 ];
 
 /// Input pathspecs for each step, positionally matching `steps`.

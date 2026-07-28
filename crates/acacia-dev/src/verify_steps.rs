@@ -109,6 +109,7 @@ fn option_value(args: &[&'static str], option: &str) -> Option<&'static str> {
 }
 
 include!("verify_steps/baseline.rs");
+include!("verify_steps/coreclr.rs");
 include!("verify_steps/editor.rs");
 include!("verify_steps/platform.rs");
 include!("verify_steps/isolation.rs");
