@@ -9,7 +9,7 @@
 mod steps;
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
@@ -18,15 +18,18 @@ use std::{
 };
 
 use acacia_acceptance::{
-    default_features_path, default_local_fixtures_path, default_shared_samples_path,
-    feature_corpus_digest, fixture_inventory_digest, identify_feature_files, load_features,
-    qualify_acceptance_report, required_runner_capabilities, resolve_scenario_fixtures,
-    revalidate_feature_files, validate_feature_suite, validate_runner_capability_environment,
-    AcceptanceWorld, AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceOutput,
-    ExecutionClass, ExecutionPartition, FeatureFileIdentity, FixtureIdentity,
-    ScenarioEvidenceCollector,
+    acceptance_catalog_digest, default_features_path, default_local_fixtures_path,
+    default_shared_samples_path, feature_corpus_digest, fixture_inventory_digest,
+    identify_feature_files, load_features, qualify_acceptance_report, required_runner_capabilities,
+    resolve_scenario_fixtures, revalidate_feature_files, validate_feature_suite,
+    validate_runner_capability_environment, AcceptanceWorld, AutomatedEvidenceEnvelope,
+    AutomatedRunSubject, EvidenceOutput, EvidenceReport, ExecutionClass, ExecutionPartition,
+    FeatureFileIdentity, FixtureIdentity, ScenarioEvidenceCollector, ScenarioMetadata,
 };
-use acacia_validation::{EvidenceDigest, RunIdentity};
+use acacia_validation::{
+    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance,
+    RunProvenanceInput, ToolVersion,
+};
 use cucumber::{writer::Basic, World, WriterExt as _};
 
 /// Environment variable overriding the feature directory, a relocation escape
@@ -108,17 +111,6 @@ fn main() {
         eprintln!("acceptance repository root failed: {error}");
         std::process::exit(1);
     });
-    let (run, subject) = qualification_run(
-        &feature_identity,
-        &features_path,
-        &fixtures,
-        &repository_root,
-        execution_class,
-    )
-    .unwrap_or_else(|error| {
-        eprintln!("acceptance run identity failed: {error}");
-        std::process::exit(1);
-    });
     let human_writer = Basic::stdout::<AcceptanceWorld>().fail_on_skipped();
     let evidence_writer = collector.writer().assert_normalized();
 
@@ -143,11 +135,6 @@ fn main() {
         eprintln!("acceptance evidence aggregation failed: {error}");
         std::process::exit(1);
     });
-    let revision = subject.repository_revision().to_owned();
-    let envelope = AutomatedEvidenceEnvelope::new(report, run, subject).unwrap_or_else(|error| {
-        eprintln!("acceptance evidence envelope failed: {error}");
-        std::process::exit(1);
-    });
     let qualified_fixtures = resolve_scenario_fixtures(
         &features,
         &default_local_fixtures_path(),
@@ -161,6 +148,23 @@ fn main() {
         eprintln!("acceptance fixture sources changed while scenarios were running");
         std::process::exit(1);
     }
+    let (run, subject) = qualification_run(
+        &metadata,
+        &feature_identity,
+        &qualified_fixtures,
+        &repository_root,
+        execution_class,
+        &report,
+    )
+    .unwrap_or_else(|error| {
+        eprintln!("acceptance run identity failed: {error}");
+        std::process::exit(1);
+    });
+    let revision = subject.repository_revision().to_owned();
+    let envelope = AutomatedEvidenceEnvelope::new(report, run, subject).unwrap_or_else(|error| {
+        eprintln!("acceptance evidence envelope failed: {error}");
+        std::process::exit(1);
+    });
     let qualification = qualify_acceptance_report(
         &repository_root,
         &metadata,
@@ -310,11 +314,12 @@ fn repository_root() -> Result<PathBuf, String> {
 }
 
 fn qualification_run(
+    metadata: &[ScenarioMetadata],
     features: &[FeatureFileIdentity],
-    features_path: &Path,
     fixtures: &BTreeMap<String, FixtureIdentity>,
     repository_root: &Path,
     execution_class: ExecutionClass,
+    report: &EvidenceReport,
 ) -> Result<(RunIdentity, AutomatedRunSubject), String> {
     let executable = std::env::current_exe()
         .map_err(|error| format!("resolve acceptance executable: {error}"))?;
@@ -349,15 +354,58 @@ fn qualification_run(
         }
     }
     let fixture_digest = fixture_inventory_digest(fixtures).map_err(|error| error.to_string())?;
-    let repository_revision =
-        trusted_repository_revision(repository_root, &feature_digest, &fixture_digest)?;
+    let (repository_revision, repository_state) =
+        trusted_repository_identity(repository_root, &feature_digest, &fixture_digest)?;
+    let catalog_digest = acceptance_catalog_digest(
+        repository_root,
+        metadata,
+        &repository_revision,
+        execution_class,
+    )
+    .map_err(|error| format!("construct acceptance catalog digest: {error}"))?;
+    let report_digest = EvidenceDigest::from_bytes(report.encode().as_bytes());
+    let environments = metadata
+        .iter()
+        .filter(|scenario| scenario.execution_class == execution_class)
+        .map(|scenario| scenario.environment.as_str())
+        .collect::<BTreeSet<_>>();
+    let environment = match environments.iter().copied().collect::<Vec<_>>().as_slice() {
+        [environment] => *environment,
+        [] => {
+            return Err(format!(
+                "acceptance {execution_class} run has no declared evidence environment"
+            ));
+        }
+        _ => {
+            return Err(format!(
+                "acceptance {execution_class} run spans multiple evidence environments: \
+                 {environments:?}"
+            ));
+        }
+    };
     let subject = AutomatedRunSubject::new(
         execution_class,
         executable_digest,
         feature_digest,
-        fixture_digest,
+        fixture_digest.clone(),
         repository_revision,
     );
+    let provenance = RunProvenance::new(RunProvenanceInput {
+        repository: repository_state,
+        catalog_digest,
+        host_triple: format!("{}-{}", std::env::consts::ARCH, std::env::consts::OS),
+        tool_versions: vec![
+            ToolVersion::new("acacia-acceptance", env!("CARGO_PKG_VERSION"))
+                .map_err(|error| format!("construct acceptance tool provenance: {error}"))?,
+        ],
+        features: Vec::new(),
+        seed: None,
+        fixture_digests: vec![NamedDigest::new("fixture-inventory", fixture_digest)
+            .map_err(|error| format!("construct acceptance fixture provenance: {error}"))?],
+        log_digests: vec![NamedDigest::new("acceptance-report", report_digest)
+            .map_err(|error| format!("construct acceptance report provenance: {error}"))?],
+    })
+    .map_err(|error| format!("construct acceptance run provenance: {error}"))?;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| format!("read system clock: {error}"))?
@@ -366,23 +414,18 @@ fn qualification_run(
         format!("acceptance-{}-{now}", std::process::id()),
         subject.digest(),
         executable.display().to_string(),
-        format!(
-            "{}/{} class={} features={}",
-            std::env::consts::OS,
-            std::env::consts::ARCH,
-            execution_class,
-            features_path.display()
-        ),
+        environment,
+        provenance,
     )
     .map_err(|error| format!("construct acceptance run identity: {error}"))?;
     Ok((run, subject))
 }
 
-fn trusted_repository_revision(
+fn trusted_repository_identity(
     repository_root: &Path,
     feature_digest: &EvidenceDigest,
     fixture_digest: &EvidenceDigest,
-) -> Result<String, String> {
+) -> Result<(String, RepositoryState), String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(repository_root)
@@ -409,8 +452,26 @@ fn trusted_repository_revision(
             "trusted Git HEAD revision `{commit}` is not a canonical object ID"
         ));
     }
-    Ok(format!(
+    let commit = GitCommit::parse(commit)
+        .map_err(|error| format!("parse trusted Git HEAD revision: {error}"))?;
+    let status = Command::new("git")
+        .arg("-C")
+        .arg(repository_root)
+        .args(["status", "--porcelain=v1", "--untracked-files=all"])
+        .output()
+        .map_err(|error| format!("derive trusted Git worktree status: {error}"))?;
+    if !status.status.success() {
+        return Err(format!(
+            "derive trusted Git worktree status: {}",
+            String::from_utf8_lossy(&status.stderr).trim()
+        ));
+    }
+    let revision = format!(
         "git-head:{commit};feature-corpus:{feature_digest};fixture-inventory:{fixture_digest}"
+    );
+    Ok((
+        revision,
+        RepositoryState::new(commit, !status.stdout.is_empty()),
     ))
 }
 

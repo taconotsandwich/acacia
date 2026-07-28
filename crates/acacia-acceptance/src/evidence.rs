@@ -32,6 +32,37 @@ pub use format::{EvidenceReport, EvidenceSummary, ScenarioEvidence, FINAL_MARKER
 pub use manual::{ManualEvidenceSubmission, ManualJudgmentArtifact};
 pub use output::{EvidenceOutput, EVIDENCE_ENV};
 
+#[cfg(test)]
+pub(crate) fn test_run_provenance(
+    catalog_digest: acacia_validation::EvidenceDigest,
+) -> acacia_validation::RunProvenance {
+    acacia_validation::RunProvenance::new(acacia_validation::RunProvenanceInput {
+        repository: acacia_validation::RepositoryState::new(
+            acacia_validation::GitCommit::parse("1111111111111111111111111111111111111111")
+                .unwrap(),
+            false,
+        ),
+        catalog_digest,
+        host_triple: "test-host".to_owned(),
+        tool_versions: vec![
+            acacia_validation::ToolVersion::new("acacia-acceptance", "test").unwrap(),
+        ],
+        features: Vec::new(),
+        seed: None,
+        fixture_digests: vec![acacia_validation::NamedDigest::new(
+            "fixture-inventory",
+            acacia_validation::EvidenceDigest::from_bytes(b"test fixtures"),
+        )
+        .unwrap()],
+        log_digests: vec![acacia_validation::NamedDigest::new(
+            "acceptance-report",
+            acacia_validation::EvidenceDigest::from_bytes(b"test report"),
+        )
+        .unwrap()],
+    })
+    .unwrap()
+}
+
 #[derive(Clone, Debug)]
 struct EvidenceSeed {
     requirement_id: acacia_validation::RequirementId,

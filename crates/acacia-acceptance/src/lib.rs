@@ -36,8 +36,8 @@ pub use fixture::{
     FixtureSourceKind, FixtureWorkspace,
 };
 pub use qualification::{
-    qualify_acceptance_report, qualify_acceptance_reports, qualify_manual_evidence,
-    AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
+    acceptance_catalog_digest, qualify_acceptance_report, qualify_acceptance_reports,
+    qualify_manual_evidence, AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
     AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
 };
 

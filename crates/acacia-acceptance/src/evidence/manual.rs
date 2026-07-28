@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 
 use acacia_validation::{
-    EvidenceArtifact, EvidenceDigest, OracleClass, OracleIndependence, RunIdentity,
+    EvidenceArtifact, EvidenceDigest, OracleClass, OracleIndependence, RunIdentity, RunProvenance,
 };
 
 use super::{
@@ -11,7 +11,7 @@ use super::{
 use crate::ExecutionClass;
 
 const HEADER: &str =
-    "acacia-acceptance-manual-evidence\tschema=independent-judgment-run-report-sha256";
+    "acacia-acceptance-manual-evidence\tschema=independent-judgment-provenance-run-report-sha256";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ManualJudgmentArtifact {
@@ -85,6 +85,7 @@ impl ManualEvidenceSubmission {
         invocation_id: impl Into<String>,
         executor: impl Into<String>,
         environment: impl Into<String>,
+        provenance: RunProvenance,
     ) -> Result<Self, String> {
         if report.execution_class() != ExecutionClass::Manual {
             return Err("manual evidence requires a manual report scope".to_owned());
@@ -138,8 +139,14 @@ impl ManualEvidenceSubmission {
             &report_bytes,
             &scenarios,
         );
-        let run = RunIdentity::new(invocation_id, subject_digest, executor, environment)
-            .map_err(|error| format!("invalid manual run identity: {error}"))?;
+        let run = RunIdentity::new(
+            invocation_id,
+            subject_digest,
+            executor,
+            environment,
+            provenance,
+        )
+        .map_err(|error| format!("invalid manual run identity: {error}"))?;
         let binding_digest = manual_binding_digest(
             &run,
             &repository_revision,
@@ -214,12 +221,13 @@ impl ManualEvidenceSubmission {
         .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
         writeln!(
             output,
-            "run\t{}\t{}\t{}\t{}\t{}",
+            "run\t{}\t{}\t{}\t{}\t{}\t{}",
             self.run.id(),
             encode_field(self.run.invocation_id()),
             self.run.subject_digest(),
             encode_field(self.run.executor()),
             encode_field(self.run.environment()),
+            encode_field(&self.run.provenance().encode_json()),
         )
         .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
         writeln!(
@@ -312,6 +320,7 @@ impl ManualEvidenceSubmission {
             run.invocation_id().to_owned(),
             run.executor().to_owned(),
             run.environment().to_owned(),
+            run.provenance().clone(),
         )?;
         if submission.report_digest != report_digest {
             return Err("manual report digest does not match its content".to_owned());
@@ -350,15 +359,20 @@ fn parse_run<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<RunIdentit
         .ok_or_else(|| "missing manual run identity".to_owned())?
         .split('\t')
         .collect::<Vec<_>>();
-    let [run_id, invocation_id, subject_digest, executor, environment] = fields.as_slice() else {
-        return Err("manual run record must contain exactly five fields".to_owned());
+    let [run_id, invocation_id, subject_digest, executor, environment, provenance] =
+        fields.as_slice()
+    else {
+        return Err("manual run record must contain exactly six fields".to_owned());
     };
+    let provenance = RunProvenance::parse_json(&decode_field(provenance)?)
+        .map_err(|error| format!("invalid manual run provenance: {error}"))?;
     let run = RunIdentity::new(
         decode_field(invocation_id)?,
         EvidenceDigest::parse(*subject_digest)
             .map_err(|error| format!("invalid manual run subject digest: {error}"))?,
         decode_field(executor)?,
         decode_field(environment)?,
+        provenance,
     )
     .map_err(|error| format!("invalid manual run identity: {error}"))?;
     let declared = EvidenceDigest::parse(*run_id)
@@ -511,12 +525,14 @@ fn digest_fields(
         append_field(&mut encoded, scenario.fixture_digest.as_str().as_bytes());
     }
     if let Some(run) = run {
+        let provenance = run.provenance().encode_json();
         for value in [
             run.id().as_str().as_bytes(),
             run.invocation_id().as_bytes(),
             run.subject_digest().as_str().as_bytes(),
             run.executor().as_bytes(),
             run.environment().as_bytes(),
+            provenance.as_bytes(),
         ] {
             append_field(&mut encoded, value);
         }

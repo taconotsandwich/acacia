@@ -11,7 +11,9 @@ use acacia_validation::{
 };
 
 use super::*;
-use crate::{contract::criticality_tag, fixture::fixture_content_digest};
+use crate::{
+    contract::criticality_tag, evidence::test_run_provenance, fixture::fixture_content_digest,
+};
 use crate::{
     AcceptanceEnvironment, AutomatedRunSubject, ExecutionClass, FixtureFileIdentity,
     FixtureIdentity, FixtureSourceKind,
@@ -172,10 +174,31 @@ pub(super) fn fixtures(metadata: &[ScenarioMetadata]) -> BTreeMap<String, Fixtur
         .collect()
 }
 
+pub(super) fn run_provenance(
+    repository: &TempRepository,
+    metadata: &[ScenarioMetadata],
+    execution_class: ExecutionClass,
+) -> acacia_validation::RunProvenance {
+    let catalog_digest = (|| {
+        let repository = TrustedRepository::open(repository.root())?;
+        let selected = metadata
+            .iter()
+            .filter(|scenario| scenario.execution_class == execution_class)
+            .cloned()
+            .collect::<Vec<_>>();
+        catalog_from_metadata(&repository, &selected, TEST_REVISION, Some(execution_class))?
+            .digest()
+            .map_err(AcceptanceQualificationError::Catalog)
+    })()
+    .unwrap_or_else(|_| EvidenceDigest::from_bytes(b"invalid acceptance test catalog"));
+    test_run_provenance(catalog_digest)
+}
+
 pub(super) const TEST_REVISION: &str = "test-revision";
 
 pub(super) fn envelope(
     repository: &TempRepository,
+    metadata: &[ScenarioMetadata],
     fixtures: &BTreeMap<String, FixtureIdentity>,
     report: EvidenceReport,
     invocation: &str,
@@ -193,11 +216,19 @@ pub(super) fn envelope(
         fixture_digest,
         TEST_REVISION,
     );
+    let environment = report
+        .scenarios()
+        .first()
+        .expect("qualification test reports contain evidence")
+        .environment
+        .as_str();
+    let provenance = run_provenance(repository, metadata, report.execution_class());
     let run = RunIdentity::new(
         invocation,
         subject.digest(),
         "acacia-acceptance test",
-        "headless deterministic",
+        environment,
+        provenance,
     )
     .unwrap();
     AutomatedEvidenceEnvelope::new(report, run, subject).unwrap()
@@ -219,6 +250,7 @@ fn qualify(
 ) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
     let envelope = envelope(
         repository,
+        metadata,
         fixtures,
         report,
         "acceptance-qualification-test",

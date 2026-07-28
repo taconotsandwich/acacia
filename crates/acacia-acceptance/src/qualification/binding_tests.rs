@@ -17,6 +17,7 @@ fn qualification_rejects_same_metadata_same_line_feature_mutation() {
     let resolved = fixtures(&metadata);
     let envelope = envelope(
         &repository,
+        &metadata,
         &resolved,
         report(vec![scenario_evidence(&metadata[0])]),
         "feature-binding-run",
@@ -50,6 +51,7 @@ fn qualification_rejects_permission_only_fixture_identity_mutation() {
     let original = fixtures(&metadata);
     let envelope = envelope(
         &repository,
+        &metadata,
         &original,
         report(vec![scenario_evidence(&metadata[0])]),
         "mode-binding-run",

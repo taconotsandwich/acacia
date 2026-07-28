@@ -1,6 +1,6 @@
 use acacia_validation::{EvidenceDigest, RunIdentity, ValidationOutcome};
 
-use super::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
+use super::{test_run_provenance, AutomatedEvidenceEnvelope, AutomatedRunSubject};
 use crate::ExecutionClass;
 
 use super::tests::completed_report;
@@ -17,7 +17,8 @@ fn envelope(invocation: &str) -> AutomatedEvidenceEnvelope {
         invocation,
         subject.digest(),
         "acceptance runner",
-        "headless deterministic",
+        "headless",
+        test_run_provenance(EvidenceDigest::from_bytes(b"acceptance test catalog")),
     )
     .unwrap();
     AutomatedEvidenceEnvelope::new(

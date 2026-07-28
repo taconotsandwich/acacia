@@ -87,7 +87,8 @@ fn automated_envelope(report: EvidenceReport) -> AutomatedEvidenceEnvelope {
         "evidence-output-test",
         subject.digest(),
         "acceptance runner",
-        "headless deterministic",
+        "headless",
+        test_run_provenance(EvidenceDigest::from_bytes(b"acceptance test catalog")),
     )
     .unwrap();
     AutomatedEvidenceEnvelope::new(report, run, subject).unwrap()

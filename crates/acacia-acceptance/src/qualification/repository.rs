@@ -4,7 +4,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use acacia_validation::{SourceAuthority, SourceProvenance, SourceUse};
+use acacia_validation::{SourceAuthority, SourceDisposition, SourceProvenance, SourceUse};
 
 use crate::{
     feature_corpus_digest, identify_feature_files, load_features, validate_feature_metadata,
@@ -242,6 +242,7 @@ fn repository_source(revision: &str, document: &str, locator: &str) -> SourcePro
         locator: locator.to_owned(),
         authority: SourceAuthority::RepositoryContract,
         source_use: SourceUse::Normative,
+        disposition: SourceDisposition::Accepted,
     }
 }
 

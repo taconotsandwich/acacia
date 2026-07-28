@@ -8,7 +8,8 @@ use super::{
 use crate::{ExecutionClass, FixtureIdentity, ManualEvidenceSubmission, ScenarioMetadata};
 
 use super::tests::{
-    envelope, fixtures, report, scenario, scenario_evidence, TempRepository, TEST_REVISION,
+    envelope, fixtures, report, run_provenance, scenario, scenario_evidence, TempRepository,
+    TEST_REVISION,
 };
 
 fn submission(
@@ -20,6 +21,7 @@ fn submission(
     AcceptanceEvidenceSubmission {
         envelope: envelope(
             repository,
+            std::slice::from_ref(metadata),
             resolved,
             report(vec![scenario_evidence(metadata)]),
             invocation,
@@ -28,7 +30,11 @@ fn submission(
     }
 }
 
-fn manual_submission(metadata: &ScenarioMetadata, invocation: &str) -> ManualEvidenceSubmission {
+fn manual_submission(
+    repository: &TempRepository,
+    metadata: &ScenarioMetadata,
+    invocation: &str,
+) -> ManualEvidenceSubmission {
     let content = format!(
         "reviewer observed scenario {} using the independent procedure",
         metadata.scenario_id
@@ -44,7 +50,12 @@ fn manual_submission(metadata: &ScenarioMetadata, invocation: &str) -> ManualEvi
         EvidenceDigest::from_bytes(content.as_bytes()),
         invocation,
         "independent acceptance reviewer",
-        "manual independent-human-judgment",
+        metadata.environment.as_str(),
+        run_provenance(
+            repository,
+            std::slice::from_ref(metadata),
+            ExecutionClass::Manual,
+        ),
     )
     .unwrap()
 }
@@ -133,6 +144,7 @@ fn aggregate_qualifies_only_with_distinct_evidence_for_all_four_classes() {
         })
         .collect();
     let manual = manual_submission(
+        &repository,
         metadata
             .iter()
             .find(|scenario| scenario.execution_class == ExecutionClass::Manual)
@@ -209,6 +221,7 @@ fn aggregate_rejects_unauthored_duplicate_and_replayed_submissions() {
         vec![AcceptanceEvidenceSubmission {
             envelope: envelope(
                 &repository,
+                &metadata,
                 &resolved,
                 report(vec![unauthored_evidence]),
                 "unauthored-run",
@@ -289,8 +302,8 @@ fn aggregate_rejects_duplicate_or_unauthored_manual_attestations() {
         &resolved,
         Vec::new(),
         vec![
-            manual_submission(&manual, "manual-run-one"),
-            manual_submission(&manual, "manual-run-two"),
+            manual_submission(&repository, &manual, "manual-run-one"),
+            manual_submission(&repository, &manual, "manual-run-two"),
         ],
         TEST_REVISION,
     )
@@ -319,7 +332,11 @@ fn aggregate_rejects_duplicate_or_unauthored_manual_attestations() {
             &automated,
             "automated-run",
         )],
-        vec![manual_submission(&manual, "unauthored-manual-run")],
+        vec![manual_submission(
+            &repository,
+            &manual,
+            "unauthored-manual-run",
+        )],
         TEST_REVISION,
     )
     .unwrap_err();

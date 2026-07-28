@@ -11,9 +11,11 @@ use std::{
 
 use acacia_validation::{
     AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError,
-    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceValidationError, Oracle,
-    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity,
-    TargetCardinality, ValidationCatalog, ValidationOutcome,
+    EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId, EvidenceDigest, EvidenceMapping,
+    EvidenceSubject, EvidenceValidationError, Oracle, OracleClass, OracleId, OracleIndependence,
+    OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
+    RequirementInventory, RunIdentity, TargetCardinality, ValidationCatalog, ValidationOutcome,
+    VerificationBoundary,
 };
 
 use crate::{
@@ -241,6 +243,40 @@ pub fn qualify_manual_evidence(
     })
 }
 
+pub fn acceptance_catalog_digest(
+    repository_root: &Path,
+    metadata: &[ScenarioMetadata],
+    repository_revision: &str,
+    execution_class: ExecutionClass,
+) -> Result<EvidenceDigest, AcceptanceQualificationError> {
+    require_nonempty(repository_revision, "repository revision")?;
+    if metadata.is_empty() {
+        return Err(invalid_input(
+            "acceptance catalog digest requires validated scenario metadata".to_owned(),
+        ));
+    }
+    let repository = TrustedRepository::open(repository_root)?;
+    repository.require_complete_inventory(metadata)?;
+    let selected = metadata
+        .iter()
+        .filter(|scenario| scenario.execution_class == execution_class)
+        .cloned()
+        .collect::<Vec<_>>();
+    if selected.is_empty() {
+        return Err(invalid_input(format!(
+            "trusted acceptance inventory contains no {execution_class} scenarios"
+        )));
+    }
+    catalog_from_metadata(
+        &repository,
+        &selected,
+        repository_revision,
+        Some(execution_class),
+    )?
+    .digest()
+    .map_err(AcceptanceQualificationError::Catalog)
+}
+
 fn catalog_from_metadata(
     repository: &TrustedRepository,
     metadata: &[ScenarioMetadata],
@@ -282,6 +318,43 @@ fn catalog_from_metadata(
             .iter()
             .map(|scenario| repository.scenario_source(repository_revision, scenario))
             .collect::<Result<Vec<_>, _>>()?;
+        let mut oracles = Vec::with_capacity(seed.scenarios.len());
+        let mut evidence = Vec::with_capacity(seed.scenarios.len());
+        for scenario in &seed.scenarios {
+            let oracle_id = OracleId::parse(scenario.scenario_id.clone()).map_err(|error| {
+                invalid_input(format!(
+                    "scenario `{}` cannot identify an acceptance oracle: {error}",
+                    scenario.scenario_id
+                ))
+            })?;
+            let evidence_id =
+                EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.scenario_id))
+                    .map_err(|error| {
+                        invalid_input(format!(
+                            "scenario `{}` cannot identify required acceptance evidence: {error}",
+                            scenario.scenario_id
+                        ))
+                    })?;
+            oracles.push(Oracle {
+                id: oracle_id.clone(),
+                class: scenario.oracle_class,
+                independence: scenario.oracle_independence,
+                strength: oracle_strength(scenario.oracle_class, scenario.oracle_independence),
+                boundary: oracle_boundary(scenario.oracle_class, scenario.oracle_independence),
+                description: format!(
+                    "{} [{} / {}]",
+                    scenario.scenario,
+                    scenario.environment.as_str(),
+                    scenario.execution_class.tag()
+                ),
+            });
+            evidence.push(RequiredEvidence {
+                id: evidence_id,
+                oracle_id,
+                environment: scenario.environment.as_str().to_owned(),
+                required: true,
+            });
+        }
         requirements.push(Requirement {
             id,
             statement: seed
@@ -292,22 +365,9 @@ fn catalog_from_metadata(
                 .join("; "),
             criticality: seed.criticality,
             sources,
-            oracles: seed
-                .scenarios
-                .iter()
-                .map(|scenario| Oracle {
-                    id: scenario.scenario_id.clone(),
-                    class: scenario.oracle_class,
-                    independence: scenario.oracle_independence,
-                    description: format!(
-                        "{} [{} / {}]",
-                        scenario.scenario,
-                        scenario.environment.as_str(),
-                        scenario.execution_class.tag()
-                    ),
-                })
-                .collect(),
-            negative_control: None,
+            oracles,
+            evidence,
+            negative_controls: Vec::new(),
         });
     }
     Ok(ValidationCatalog {
@@ -412,13 +472,29 @@ fn evidence_from_report(
             1,
             observed_targets,
         )?;
-        mappings.push(EvidenceMapping::new(
-            &run,
+        let oracle_id = OracleId::parse(scenario.scenario_id.clone()).map_err(|error| {
+            invalid_input(format!(
+                "scenario `{}` cannot identify an acceptance oracle: {error}",
+                scenario.scenario_id
+            ))
+        })?;
+        let evidence_id =
+            EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.scenario_id)).map_err(
+                |error| {
+                    invalid_input(format!(
+                        "scenario `{}` cannot identify required acceptance evidence: {error}",
+                        scenario.scenario_id
+                    ))
+                },
+            )?;
+        let subject = EvidenceSubject::new(
+            evidence_id,
             scenario.requirement_id.clone(),
-            scenario.scenario_id.clone(),
-            outcome,
-            artifact,
-            targets,
+            oracle_id,
+            scenario.environment.as_str(),
+        )?;
+        mappings.push(EvidenceMapping::new(
+            &run, subject, outcome, artifact, targets,
         )?);
     }
     if let Some((unknown, _)) = reported.first_key_value() {
@@ -453,6 +529,30 @@ fn validate_reported_metadata(
         )));
     }
     Ok(())
+}
+
+fn oracle_strength(class: OracleClass, independence: OracleIndependence) -> OracleStrength {
+    match class {
+        OracleClass::HumanReview => OracleStrength::Manual,
+        OracleClass::RegressionSnapshot => OracleStrength::Regression,
+        OracleClass::Property | OracleClass::RoundTrip | OracleClass::StructuralInspection => {
+            OracleStrength::Behavioral
+        }
+        _ if independence.is_independent() => OracleStrength::Independent,
+        _ => OracleStrength::Behavioral,
+    }
+}
+
+fn oracle_boundary(class: OracleClass, independence: OracleIndependence) -> VerificationBoundary {
+    match independence {
+        OracleIndependence::ImplementationCoupled => VerificationBoundary::PublicBehavior,
+        OracleIndependence::IndependentlyDerived if class == OracleClass::ReferenceModel => {
+            VerificationBoundary::IndependentReference
+        }
+        OracleIndependence::IndependentlyDerived => VerificationBoundary::PublicBehavior,
+        OracleIndependence::ExternalAuthority => VerificationBoundary::ExternalAuthority,
+        OracleIndependence::IndependentHumanJudgment => VerificationBoundary::HumanJudgment,
+    }
 }
 
 fn invalid_input(message: String) -> AcceptanceQualificationError {

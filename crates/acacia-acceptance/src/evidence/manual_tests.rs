@@ -3,7 +3,8 @@ use acacia_validation::{
 };
 
 use super::{
-    AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceReport, ManualEvidenceSubmission,
+    test_run_provenance, AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceReport,
+    ManualEvidenceSubmission,
 };
 use crate::ExecutionClass;
 
@@ -41,7 +42,8 @@ fn submission_with(
         digest,
         "manual-run",
         "independent reviewer",
-        "manual independent-human-judgment",
+        "headless",
+        test_run_provenance(EvidenceDigest::from_bytes(b"manual test catalog")),
     )
 }
 
@@ -81,6 +83,7 @@ fn generic_automated_envelope_rejects_manual_reports() {
         subject.digest(),
         "automated runner",
         "headless",
+        test_run_provenance(EvidenceDigest::from_bytes(b"automated test catalog")),
     )
     .unwrap();
     assert!(AutomatedEvidenceEnvelope::new(report, run, subject)
@@ -151,7 +154,8 @@ fn manual_submission_rejects_report_and_fixture_transplants() {
         EvidenceDigest::from_bytes(second_content),
         "manual-run-two",
         "independent reviewer",
-        "manual independent-human-judgment",
+        "headless",
+        test_run_provenance(EvidenceDigest::from_bytes(b"manual test catalog")),
     )
     .unwrap()
     .encode();
@@ -230,6 +234,7 @@ fn automated_oracle_cannot_construct_manual_attestation() {
         "manual-run",
         "reviewer",
         "manual",
+        test_run_provenance(EvidenceDigest::from_bytes(b"manual test catalog")),
     )
     .unwrap_err();
     assert!(error.contains("manual report scope"));

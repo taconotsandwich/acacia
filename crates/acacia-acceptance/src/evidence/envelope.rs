@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 
-use acacia_validation::{EvidenceDigest, RunIdentity};
+use acacia_validation::{EvidenceDigest, RunIdentity, RunProvenance};
 
 use super::{
     format::{decode_bytes, decode_field, encode_bytes, encode_field},
@@ -9,7 +9,7 @@ use super::{
 use crate::ExecutionClass;
 
 const HEADER: &str =
-    "acacia-acceptance-automated-evidence\tschema=trusted-components-revision-run-report-sha256";
+    "acacia-acceptance-automated-evidence\tschema=trusted-components-revision-provenance-run-report-sha256";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutomatedRunSubject {
@@ -165,14 +165,16 @@ impl AutomatedEvidenceEnvelope {
             encode_field(&self.subject.repository_revision),
         )
         .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
+        let provenance = self.run.provenance().encode_json();
         writeln!(
             output,
-            "run\t{}\t{}\t{}\t{}\t{}",
+            "run\t{}\t{}\t{}\t{}\t{}\t{}",
             self.run.id(),
             encode_field(self.run.invocation_id()),
             self.run.subject_digest(),
             encode_field(self.run.executor()),
             encode_field(self.run.environment()),
+            encode_field(&provenance),
         )
         .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
         writeln!(
@@ -222,18 +224,20 @@ impl AutomatedEvidenceEnvelope {
             .and_then(|line| line.strip_prefix("run\t"))
             .ok_or_else(|| "missing automated evidence run identity".to_owned())?;
         let run_fields = run_fields.split('\t').collect::<Vec<_>>();
-        let [run_id, invocation_id, subject_digest, executor, environment] = run_fields.as_slice()
+        let [run_id, invocation_id, subject_digest, executor, environment, provenance] =
+            run_fields.as_slice()
         else {
-            return Err(
-                "automated evidence run record must contain exactly five fields".to_owned(),
-            );
+            return Err("automated evidence run record must contain exactly six fields".to_owned());
         };
+        let provenance = RunProvenance::parse_json(&decode_field(provenance)?)
+            .map_err(|error| format!("invalid automated run provenance: {error}"))?;
         let run = RunIdentity::new(
             decode_field(invocation_id)?,
             EvidenceDigest::parse(*subject_digest)
                 .map_err(|error| format!("invalid automated run subject digest: {error}"))?,
             decode_field(executor)?,
             decode_field(environment)?,
+            provenance,
         )
         .map_err(|error| format!("invalid automated run identity: {error}"))?;
         let declared_run_id = EvidenceDigest::parse(*run_id)
@@ -302,12 +306,14 @@ fn binding_digest(
     report_bytes: &[u8],
 ) -> EvidenceDigest {
     let mut encoded = Vec::new();
+    let provenance = run.provenance().encode_json();
     for value in [
         run.id().as_str().as_bytes(),
         run.invocation_id().as_bytes(),
         run.subject_digest().as_str().as_bytes(),
         run.executor().as_bytes(),
         run.environment().as_bytes(),
+        provenance.as_bytes(),
         subject.execution_class.tag().as_bytes(),
         subject.executable_digest.as_str().as_bytes(),
         subject.feature_corpus_digest.as_str().as_bytes(),
