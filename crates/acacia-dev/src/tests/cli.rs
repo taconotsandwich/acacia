@@ -335,6 +335,31 @@ fn fast_tier_is_a_baseline_repository_gate() {
 }
 
 #[test]
+fn generated_csharp_files_walks_subfolders_and_skips_build_output() {
+    let root = std::env::temp_dir().join(format!("acacia-dev-gcs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let nested = root.join("Timeline/Generated");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::create_dir_all(root.join("obj/Debug")).unwrap();
+    std::fs::write(root.join("NativeMethods.g.cs"), "").unwrap();
+    std::fs::write(root.join("HandWritten.cs"), "").unwrap();
+    std::fs::write(nested.join("TrackTypeIds.g.cs"), "").unwrap();
+    std::fs::write(root.join("obj/Debug/Stale.g.cs"), "").unwrap();
+
+    let files = generated_csharp_files(&root).unwrap();
+
+    assert_eq!(
+        files,
+        vec![
+            PathBuf::from("NativeMethods.g.cs"),
+            PathBuf::from("Timeline/Generated/TrackTypeIds.g.cs"),
+        ]
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn engine_weave_target_tracks_weaver_tool_as_an_incremental_input() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let project =

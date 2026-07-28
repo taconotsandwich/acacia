@@ -179,6 +179,7 @@ fn check_bindgen() -> Result<(), String> {
         .join(format!("bindgen-check-{}", std::process::id()));
     let rust_out = generated_root.join("bindings/output");
     let csharp_out = generated_root.join("dotnet/Acacia/Engine");
+    let timeline_out = csharp_out.join("Timeline/Generated");
     let header_out = rust_out.join("acacia.h");
     let _ = std::fs::remove_dir_all(&generated_root);
     std::fs::create_dir_all(&rust_out)
@@ -200,6 +201,10 @@ fn check_bindgen() -> Result<(), String> {
         .arg(&csharp_out)
         .arg("--header-out")
         .arg(&header_out)
+        .arg("--timeline-input")
+        .arg("crates/acacia-bindgen/api/timeline/timeline.toml")
+        .arg("--timeline-out")
+        .arg(&timeline_out)
         .status()
         .map_err(|err| format!("run acacia-bindgen: {err}"))?;
     if !status.success() {
@@ -222,16 +227,22 @@ fn check_bindgen() -> Result<(), String> {
             &mut drift,
         )?;
     }
-    for name in [
-        "FfiTypes.g.cs",
-        "NativeMethods.g.cs",
-        "ManagedComponentKinds.g.cs",
-    ] {
+    let committed_csharp = root.join("dotnet/Acacia/Engine");
+    let generated_names = generated_csharp_files(&csharp_out)?;
+    for name in &generated_names {
         compare_generated_file(
-            &root.join("dotnet/Acacia/Engine").join(name),
+            &committed_csharp.join(name),
             &csharp_out.join(name),
             &mut drift,
         )?;
+    }
+    for name in generated_csharp_files(&committed_csharp)? {
+        if !generated_names.contains(&name) {
+            drift.push(format!(
+                "{} (not emitted by acacia-bindgen)",
+                committed_csharp.join(name).display()
+            ));
+        }
     }
     let _ = std::fs::remove_dir_all(&generated_root);
 
@@ -241,26 +252,57 @@ fn check_bindgen() -> Result<(), String> {
     } else {
         Err(format!(
             "generated binding drift detected: {}",
-            drift
-                .iter()
-                .map(|path: &PathBuf| path.display().to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
+            drift.join(", ")
         ))
     }
+}
+
+fn generated_csharp_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    collect_generated_csharp_files(dir, Path::new(""), &mut files)?;
+    files.sort();
+    Ok(files)
+}
+
+fn collect_generated_csharp_files(
+    dir: &Path,
+    prefix: &Path,
+    files: &mut Vec<PathBuf>,
+) -> Result<(), String> {
+    let entries =
+        std::fs::read_dir(dir).map_err(|err| format!("read dir {}: {err}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|err| format!("read dir {}: {err}", dir.display()))?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        let path = entry.path();
+        if path.is_dir() {
+            if name == "bin" || name == "obj" {
+                continue;
+            }
+            collect_generated_csharp_files(&path, &prefix.join(name), files)?;
+        } else if name.ends_with(".g.cs") {
+            files.push(prefix.join(name));
+        }
+    }
+    Ok(())
 }
 
 fn compare_generated_file(
     committed: &Path,
     generated: &Path,
-    drift: &mut Vec<PathBuf>,
+    drift: &mut Vec<String>,
 ) -> Result<(), String> {
-    let committed_text = std::fs::read_to_string(committed)
-        .map_err(|err| format!("read {}: {err}", committed.display()))?;
     let generated_text = std::fs::read_to_string(generated)
         .map_err(|err| format!("read {}: {err}", generated.display()))?;
+    let Ok(committed_text) = std::fs::read_to_string(committed) else {
+        drift.push(format!("{} (missing)", committed.display()));
+        return Ok(());
+    };
     if committed_text != generated_text {
-        drift.push(committed.to_path_buf());
+        drift.push(committed.display().to_string());
     }
     Ok(())
 }
