@@ -1,7 +1,6 @@
 acacia-acceptance:doc:acacia_acceptance	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-acceptance:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-animation:doc:acacia_animation	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-animation:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-api-desc:doc:acacia_api_desc	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-api-desc:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-api-manifest:doc:acacia_api_manifest	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -30,7 +29,6 @@ acacia-cli:bin:acacia	Not yet assigned to an exact-evidence verifier step; defer
 acacia-cli:doc:acacia_cli	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-cli:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-cloth:doc:acacia_cloth	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-cloth:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-collections:doc:acacia_collections	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-collections:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-collections:test:bvh_tree_snapshot	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -76,13 +74,8 @@ acacia-gltf:lib	Not yet assigned to an exact-evidence verifier step; deferred to
 acacia-gltf:test:import	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-gpu-test-support:doc:acacia_gpu_test_support	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-gpu-test-support:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-gpu-test-support:test:downlevel_storage_buffers	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-gpu:bench:gpu_hot_paths	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-gpu:doc:acacia_gpu	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-gpu:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-gpu:test:gpu_phase_gate	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-gpu:test:gpu_stress	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-gpu:test:ordered_backend_recording	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-graph-view-build:doc:acacia_graph_view_build	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-graph-view-build:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-graph-view-build:test:roundtrip	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -133,7 +126,6 @@ acacia-launcher:doc:acacia_launcher	Not yet assigned to an exact-evidence verifi
 acacia-launcher:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-light2d:doc:acacia_light2d	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-light2d:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-light2d:test:plugin	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-light2d:test:shader_compile [required-features=shader-authoring]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-light:doc:acacia_light	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-light:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -144,7 +136,6 @@ acacia-loader:doc:acacia_loader	Not yet assigned to an exact-evidence verifier s
 acacia-loader:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-loader:test:integration [required-features=authoring]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-material:doc:acacia_material	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-material:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-material:test:advanced_plugin	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-material:test:authored_merge	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-material:test:failure_overlapping_decals	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -251,7 +242,6 @@ acacia-render2d:test:light2d_mrt [required-features=lighting-2d]	Not yet assigne
 acacia-render2d:test:pipeline_registration [required-features=render]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-render2d:test:shader_parse [required-features=shader-authoring]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-render:doc:acacia_render	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-render:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-render:test:advanced_dag_acyclic	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-render:test:advanced_integration_lod [required-features=render3d]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-render:test:extract_instance_buffer [required-features=render3d]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -260,7 +250,6 @@ acacia-render:test:failure_indirect_fallback_equivalence [required-features=rend
 acacia-render:test:gpu_cull_cpu_parity [required-features=render3d]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-render:test:indirect_fallback [required-features=render3d]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-render:test:lod_monotonicity_proptest [required-features=render3d]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-render:test:render_graph_phase_gate	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-render:test:shader_registry	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-rhi-metal:doc:acacia_rhi_metal	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-rhi-metal:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -290,7 +279,6 @@ acacia-scripting-core:doc:acacia_scripting_core	Not yet assigned to an exact-evi
 acacia-scripting-core:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-ffi:bench:dispatch_index	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-ffi:doc:acacia_scripting_ffi	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-scripting-ffi:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-ffi:test:collections_ffi_smoke	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-scripting-ffi:test:production_script_invariants	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-shader-aot:doc:acacia_shader_aot	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -298,7 +286,6 @@ acacia-shader-aot:lib	Not yet assigned to an exact-evidence verifier step; defer
 acacia-shader-aot:test:emission	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-shader-aot:test:runtime_graph	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-shader:doc:acacia_shader	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-shader:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-shader:test:graph_authoring	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-shader:test:graph_feature_boundary	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-shader:test:shader_phase_gate [required-features=authoring,compute]	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
@@ -352,7 +339,6 @@ acacia-validation:bin:validation	Not yet assigned to an exact-evidence verifier 
 acacia-validation:doc:acacia_validation	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-validation:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-vfx:doc:acacia_vfx	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
-acacia-vfx:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-video:doc:acacia_video	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-video:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
 acacia-wgsl-minify:lib	Not yet assigned to an exact-evidence verifier step; deferred to the E9-E12 coverage batches.
