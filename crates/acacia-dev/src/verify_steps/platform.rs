@@ -1,6 +1,8 @@
 pub(crate) fn gpu_steps() -> Vec<Step> {
     let mut steps = gpu_runtime_steps();
     steps.extend(gpu_readback_steps());
+    steps.extend(gpu_suite_steps());
+    steps.extend(gpu_inventory_steps());
     steps.extend(gpu_shell_steps());
     steps
 }

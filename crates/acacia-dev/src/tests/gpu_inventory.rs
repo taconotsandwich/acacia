@@ -1,0 +1,571 @@
+const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
+    "crates/acacia-animation/src/systems/tests/render_targets.rs",
+    "crates/acacia-cloth/src/mesh_output.rs",
+    "crates/acacia-editor-runtime/tests/render_frame.rs",
+    "crates/acacia-editor-shell/src/app/background_work/model_thumbnails/tests.rs",
+    "crates/acacia-editor-shell/src/viewport/navigation_overlay_tests.rs",
+    "crates/acacia-editor-shell/src/viewport/presentation_tests.rs",
+    "crates/acacia-editor-shell/src/viewport/world_loading/canonical_fragment_tests.rs",
+    "crates/acacia-editor-shell/src/viewport_world/app.rs",
+    "crates/acacia-editor-shell/tests/viewport_render.rs",
+    "crates/acacia-editor-shell/tests/viewport_render/play_overlay.rs",
+    "crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs",
+    "crates/acacia-gpu/src/bind_group_store.rs",
+    "crates/acacia-gpu/src/buffer_pool.rs",
+    "crates/acacia-gpu/src/buffer_store.rs",
+    "crates/acacia-gpu/src/compute_buffer.rs",
+    "crates/acacia-gpu/src/compute_shader/tests/dispatch.rs",
+    "crates/acacia-gpu/src/compute_shader/tests/registry.rs",
+    "crates/acacia-gpu/src/plugin.rs",
+    "crates/acacia-gpu/src/render_texture.rs",
+    "crates/acacia-gpu/src/runtime_texture/tests.rs",
+    "crates/acacia-gpu/src/sampler_cache.rs",
+    "crates/acacia-gpu/src/texture_pool.rs",
+    "crates/acacia-gpu/src/texture_store.rs",
+    "crates/acacia-gpu/tests/gpu_phase_gate.rs",
+    "crates/acacia-gpu/tests/gpu_stress.rs",
+    "crates/acacia-gpu/tests/ordered_backend_recording.rs",
+    "crates/acacia-gpu/tests/texture_readback.rs",
+    "crates/acacia-light2d/tests/plugin.rs",
+    "crates/acacia-material/src/systems/tests.rs",
+    "crates/acacia-render/src/allocator/tests.rs",
+    "crates/acacia-render/src/execute/tests.rs",
+    "crates/acacia-render/tests/render_graph_phase_gate.rs",
+    "crates/acacia-render/tests/render_graph_phase_gate/part_2.rs",
+    "crates/acacia-rhi-wgpu/src/headless_tests.rs",
+    "crates/acacia-scripting-ffi/src/ffi/compute.rs",
+    "crates/acacia-shader/src/variant_cache/tests.rs",
+    "crates/acacia-tilemap/src/gpu_frame.rs",
+    "crates/acacia-vfx/src/gpu/buffers.rs",
+];
+
+const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
+    (
+        "crates/acacia-animation/src/systems/tests/render_targets.rs",
+        "gpu.animation-morph-target",
+    ),
+    (
+        "crates/acacia-cloth/src/mesh_output.rs",
+        "gpu.cloth-mesh-output",
+    ),
+    (
+        "crates/acacia-editor-runtime/tests/render_frame.rs",
+        "gpu.runtime-offscreen-render",
+    ),
+    (
+        "crates/acacia-editor-shell/src/app/background_work/model_thumbnails/tests.rs",
+        "gpu.shell-model-thumbnails",
+    ),
+    (
+        "crates/acacia-editor-shell/src/viewport/navigation_overlay_tests.rs",
+        "gpu.shell-viewport-model",
+    ),
+    (
+        "crates/acacia-editor-shell/src/viewport/presentation_tests.rs",
+        "gpu.shell-viewport-model",
+    ),
+    (
+        "crates/acacia-editor-shell/src/viewport/world_loading/canonical_fragment_tests.rs",
+        "gpu.shell-viewport-model",
+    ),
+    (
+        "crates/acacia-editor-shell/src/viewport_world/app.rs",
+        "gpu.shell-viewport-model",
+    ),
+    (
+        "crates/acacia-editor-shell/tests/viewport_render.rs",
+        "gpu.shell-viewport-model",
+    ),
+    (
+        "crates/acacia-editor-shell/tests/viewport_render/play_overlay.rs",
+        "gpu.shell-viewport-model",
+    ),
+    (
+        "crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs",
+        "gpu.downlevel-storage-buffer-contract",
+    ),
+    (
+        "crates/acacia-gpu/src/bind_group_store.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/src/buffer_pool.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/src/buffer_store.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/src/compute_buffer.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/src/compute_shader/tests/registry.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    ("crates/acacia-gpu/src/plugin.rs", "gpu.acacia-gpu-library"),
+    (
+        "crates/acacia-gpu/src/render_texture.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/src/runtime_texture/tests.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/src/sampler_cache.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/src/texture_pool.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/src/texture_store.rs",
+        "gpu.acacia-gpu-library",
+    ),
+    (
+        "crates/acacia-gpu/tests/gpu_phase_gate.rs",
+        "gpu.phase-gate",
+    ),
+    ("crates/acacia-gpu/tests/gpu_stress.rs", "gpu.stress"),
+    (
+        "crates/acacia-gpu/tests/ordered_backend_recording.rs",
+        "gpu.ordered-backend-recording",
+    ),
+    (
+        "crates/acacia-gpu/tests/texture_readback.rs",
+        "gpu.texture-readback",
+    ),
+    (
+        "crates/acacia-light2d/tests/plugin.rs",
+        "gpu.light2d-plugin",
+    ),
+    (
+        "crates/acacia-material/src/systems/tests.rs",
+        "gpu.material-lod-mesh",
+    ),
+    (
+        "crates/acacia-render/src/allocator/tests.rs",
+        "gpu.render-allocator",
+    ),
+    (
+        "crates/acacia-render/src/execute/tests.rs",
+        "gpu.render-execute",
+    ),
+    (
+        "crates/acacia-render/tests/render_graph_phase_gate.rs",
+        "gpu.render-phase-gate",
+    ),
+    (
+        "crates/acacia-render/tests/render_graph_phase_gate/part_2.rs",
+        "gpu.render-phase-gate",
+    ),
+    (
+        "crates/acacia-rhi-wgpu/src/headless_tests.rs",
+        "gpu.ordered-compute-readback",
+    ),
+    (
+        "crates/acacia-scripting-ffi/src/ffi/compute.rs",
+        "gpu.scripting-ffi-readback",
+    ),
+    (
+        "crates/acacia-shader/src/variant_cache/tests.rs",
+        "gpu.shader-variant-cache",
+    ),
+    (
+        "crates/acacia-tilemap/src/gpu_frame.rs",
+        "gpu.tilemap-frame-upload",
+    ),
+    (
+        "crates/acacia-vfx/src/gpu/buffers.rs",
+        "gpu.vfx-buffer-pool",
+    ),
+];
+
+const MAC_GPU_SOURCE_EXCLUSIONS: &[(&str, &str)] = &[(
+    "crates/acacia-gpu/src/compute_shader/tests/dispatch.rs",
+    "wgpu compute dispatch is not selected on the macOS backend",
+)];
+
+const ACACIA_GPU_LIBRARY_SOURCE_MODULES: &[(&str, &str)] = &[
+    (
+        "crates/acacia-gpu/src/bind_group_store.rs",
+        "bind_group_store::tests::",
+    ),
+    (
+        "crates/acacia-gpu/src/buffer_pool.rs",
+        "buffer_pool::tests::",
+    ),
+    (
+        "crates/acacia-gpu/src/buffer_store.rs",
+        "buffer_store::tests::",
+    ),
+    (
+        "crates/acacia-gpu/src/compute_buffer.rs",
+        "compute_buffer::tests::",
+    ),
+    (
+        "crates/acacia-gpu/src/compute_shader/tests/registry.rs",
+        "compute_shader::tests::",
+    ),
+    ("crates/acacia-gpu/src/plugin.rs", "plugin::tests::"),
+    (
+        "crates/acacia-gpu/src/render_texture.rs",
+        "render_texture::tests::",
+    ),
+    (
+        "crates/acacia-gpu/src/runtime_texture/tests.rs",
+        "runtime_texture::tests::",
+    ),
+    (
+        "crates/acacia-gpu/src/sampler_cache.rs",
+        "sampler_cache::tests::",
+    ),
+    (
+        "crates/acacia-gpu/src/texture_pool.rs",
+        "texture_pool::tests::",
+    ),
+    (
+        "crates/acacia-gpu/src/texture_store.rs",
+        "texture_store::tests::",
+    ),
+];
+
+#[test]
+fn gpu_probe_test_source_inventory_is_derived_and_exact() {
+    let root = gpu_workspace_root();
+    let mut rust_sources = Vec::new();
+    collect_rust_sources(&root.join("crates"), &mut rust_sources);
+    let discovered = rust_sources
+        .into_iter()
+        .filter(|path| source_contains_gpu_probe_test(path))
+        .map(|path| {
+            path.strip_prefix(&root)
+                .expect("crate source is beneath workspace root")
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    let expected = GPU_PROBE_TEST_SOURCE_INVENTORY
+        .iter()
+        .map(|path| (*path).to_owned())
+        .collect::<std::collections::BTreeSet<_>>();
+
+    assert_eq!(
+        discovered, expected,
+        "real-GPU test source inventory drifted; add required-mode execution or a precise \
+         platform exclusion in the same change"
+    );
+}
+
+#[test]
+fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() {
+    let expected = GPU_PROBE_TEST_SOURCE_INVENTORY
+        .iter()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>();
+    let dispositions = MAC_GPU_SOURCE_BINDINGS
+        .iter()
+        .map(|(source, _)| *source)
+        .chain(MAC_GPU_SOURCE_EXCLUSIONS.iter().map(|(source, _)| *source))
+        .collect::<Vec<_>>();
+    let bound = dispositions
+        .iter()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        dispositions.len(),
+        bound.len(),
+        "duplicate GPU source binding"
+    );
+    assert_eq!(
+        bound, expected,
+        "every discovered GPU source needs exactly one mac-gate disposition"
+    );
+
+    let steps = gpu_steps();
+    for (source, id) in MAC_GPU_SOURCE_BINDINGS {
+        let step = steps
+            .iter()
+            .find(|step| step.id.as_str() == *id)
+            .unwrap_or_else(|| panic!("{source} maps to missing GPU step {id}"));
+        let target = required_gpu_target(step);
+        let package = source
+            .split('/')
+            .nth(1)
+            .expect("GPU source paths begin with crates/<package>");
+        let suite = target
+            .required_suites
+            .iter()
+            .find(|suite| suite.package == package)
+            .unwrap_or_else(|| {
+                panic!("{source} maps to {id}, but that step does not execute {package}")
+            });
+        assert_ne!(
+            suite.target,
+            CargoTestTarget::Default,
+            "{source} maps to an inexact Cargo target in {id}"
+        );
+        let outcome = modeled_gpu_outcome(suite);
+        assert!(
+            !outcome.required_tests.is_empty(),
+            "{source} maps to {id}, but that step names no required test identity"
+        );
+        assert!(step.no_cache, "{source} maps to cached evidence in {id}");
+    }
+
+    assert_eq!(
+        MAC_GPU_SOURCE_EXCLUSIONS,
+        &[(
+            "crates/acacia-gpu/src/compute_shader/tests/dispatch.rs",
+            "wgpu compute dispatch is not selected on the macOS backend",
+        )]
+    );
+    assert_compute_dispatch_probes_are_all_excluded_on_mac(MAC_GPU_SOURCE_EXCLUSIONS[0].0);
+}
+
+#[test]
+fn acacia_gpu_library_step_names_every_mac_runnable_hardware_probe() {
+    let root = gpu_workspace_root();
+    let expected = ACACIA_GPU_LIBRARY_SOURCE_MODULES
+        .iter()
+        .flat_map(|(source, prefix)| {
+            mac_gpu_probe_test_names(&root.join(source))
+                .into_iter()
+                .map(move |name| format!("{prefix}{name}"))
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    let step = gpu_steps()
+        .into_iter()
+        .find(|step| step.id.as_str() == "gpu.acacia-gpu-library")
+        .expect("acacia-gpu library probes need a required-mode step");
+    let target = required_gpu_target(&step);
+    let suite = &target.required_suites[0];
+    let outcome = modeled_gpu_outcome(suite);
+    assert_eq!(suite.target, CargoTestTarget::Lib);
+    assert_eq!(outcome.expected_executed, 106);
+    assert!(step
+        .args
+        .windows(2)
+        .any(|pair| pair == ["--features", "compute"]));
+    let actual = outcome
+        .required_tests
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        actual, expected,
+        "the acacia-gpu library command must name every mac-runnable hardware probe"
+    );
+}
+
+fn gpu_workspace_root() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("workspace root")
+        .to_path_buf()
+}
+
+fn assert_compute_dispatch_probes_are_all_excluded_on_mac(relative_path: &str) {
+    let source = std::fs::read_to_string(gpu_workspace_root().join(relative_path))
+        .unwrap_or_else(|error| panic!("read {relative_path}: {error}"));
+    let syntax =
+        syn::parse_file(&source).unwrap_or_else(|error| panic!("parse {relative_path}: {error}"));
+    let mut probes = MacExcludedProbeVisitor {
+        directly_probing_tests: Vec::new(),
+    };
+    syn::visit::Visit::visit_file(&mut probes, &syntax);
+    assert_eq!(
+        probes.directly_probing_tests,
+        vec![
+            "execute_dispatch_binds_runtime_texture",
+            "multi_kernel_dispatch_only_requires_used_bindings",
+            "multi_kernel_binding_filter_follows_helper_calls",
+            "execute_dispatch_uploads_buffers_and_creates_pipeline",
+        ],
+        "the reviewed non-mac compute-dispatch exclusion drifted"
+    );
+}
+
+fn mac_gpu_probe_test_names(path: &std::path::Path) -> Vec<String> {
+    let functions = gpu_probe_functions(path);
+    let probes = propagated_probe_functions(&functions);
+    functions
+        .into_iter()
+        .filter(|function| {
+            function.is_test
+                && !function.excluded_on_mac
+                && (function.direct_probe
+                    || function.calls.iter().any(|called| probes.contains(called)))
+        })
+        .map(|function| function.name)
+        .collect()
+}
+
+fn collect_rust_sources(directory: &std::path::Path, output: &mut Vec<std::path::PathBuf>) {
+    let mut entries = std::fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()))
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap_or_else(|error| panic!("read entry under {}: {error}", directory.display()));
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in entries {
+        let path = entry.path();
+        let file_type = entry
+            .file_type()
+            .unwrap_or_else(|error| panic!("inspect {}: {error}", path.display()));
+        if file_type.is_dir() {
+            collect_rust_sources(&path, output);
+        } else if file_type.is_file() && path.extension() == Some(std::ffi::OsStr::new("rs")) {
+            output.push(path);
+        }
+    }
+}
+
+fn source_contains_gpu_probe_test(path: &std::path::Path) -> bool {
+    let functions = gpu_probe_functions(path);
+    let probes = propagated_probe_functions(&functions);
+    functions.iter().any(|function| {
+        function.is_test
+            && (function.direct_probe
+                || function.calls.iter().any(|called| probes.contains(called)))
+    })
+}
+
+fn gpu_probe_functions(path: &std::path::Path) -> Vec<GpuProbeFunction> {
+    let source = std::fs::read_to_string(path)
+        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let syntax = syn::parse_file(&source)
+        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+    let mut visitor = GpuProbeTestVisitor {
+        functions: Vec::new(),
+    };
+    syn::visit::Visit::visit_file(&mut visitor, &syntax);
+    visitor.functions
+}
+
+fn propagated_probe_functions(
+    functions: &[GpuProbeFunction],
+) -> std::collections::BTreeSet<String> {
+    let mut probes = functions
+        .iter()
+        .filter(|function| function.direct_probe)
+        .map(|function| function.name.clone())
+        .collect::<std::collections::BTreeSet<_>>();
+    loop {
+        let previous_len = probes.len();
+        let discovered = functions
+            .iter()
+            .filter(|function| function.calls.iter().any(|called| probes.contains(called)))
+            .map(|function| function.name.clone())
+            .collect::<Vec<_>>();
+        probes.extend(discovered);
+        if probes.len() == previous_len {
+            return probes;
+        }
+    }
+}
+
+struct GpuProbeFunction {
+    name: String,
+    is_test: bool,
+    excluded_on_mac: bool,
+    direct_probe: bool,
+    calls: std::collections::BTreeSet<String>,
+}
+
+struct GpuProbeTestVisitor {
+    functions: Vec<GpuProbeFunction>,
+}
+
+impl<'ast> syn::visit::Visit<'ast> for GpuProbeTestVisitor {
+    fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
+        let mut calls = GpuProbeCallVisitor::default();
+        syn::visit::Visit::visit_block(&mut calls, &function.block);
+        self.functions.push(GpuProbeFunction {
+            name: function.sig.ident.to_string(),
+            is_test: function
+                .attrs
+                .iter()
+                .any(|attribute| attribute.path().is_ident("test")),
+            excluded_on_mac: excludes_macos(&function.attrs),
+            direct_probe: calls.direct_probe,
+            calls: calls.calls,
+        });
+        syn::visit::visit_item_fn(self, function);
+    }
+}
+
+struct MacExcludedProbeVisitor {
+    directly_probing_tests: Vec<String>,
+}
+
+impl<'ast> syn::visit::Visit<'ast> for MacExcludedProbeVisitor {
+    fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
+        let is_test = function
+            .attrs
+            .iter()
+            .any(|attribute| attribute.path().is_ident("test"));
+        if is_test {
+            let mut calls = GpuProbeCallVisitor::default();
+            syn::visit::Visit::visit_block(&mut calls, &function.block);
+            if calls.direct_probe {
+                assert!(
+                    excludes_macos(&function.attrs),
+                    "{} is a compute-dispatch GPU probe without a macOS exclusion",
+                    function.sig.ident
+                );
+                self.directly_probing_tests
+                    .push(function.sig.ident.to_string());
+            }
+        }
+        syn::visit::visit_item_fn(self, function);
+    }
+}
+
+fn excludes_macos(attributes: &[syn::Attribute]) -> bool {
+    attributes.iter().any(|attribute| {
+        let syn::Meta::List(meta) = &attribute.meta else {
+            return false;
+        };
+        attribute.path().is_ident("cfg") && meta.tokens.to_string() == "not (target_os = \"macos\")"
+    })
+}
+
+#[derive(Default)]
+struct GpuProbeCallVisitor {
+    direct_probe: bool,
+    calls: std::collections::BTreeSet<String>,
+}
+
+impl<'ast> syn::visit::Visit<'ast> for GpuProbeCallVisitor {
+    fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+        if let syn::Expr::Path(path) = call.func.as_ref() {
+            if let Some(segment) = path.path.segments.last() {
+                let called = segment.ident.to_string();
+                self.direct_probe |= matches!(
+                    called.as_str(),
+                    "try_init_gpu"
+                        | "linked_gpu"
+                        | "gpu_or_skip"
+                        | "gpu_action_or_skip"
+                        | "gpu_probe_or_skip"
+                        | "gpu_ready_or_skip"
+                        | "skip_if_no_gpu"
+                );
+                self.calls.insert(called);
+            }
+        }
+        syn::visit::visit_expr_call(self, call);
+    }
+
+    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+        self.direct_probe |= matches!(
+            call.method.to_string().as_str(),
+            "get_or_probe" | "enumerate_adapters" | "gpu_ready"
+        );
+        syn::visit::visit_expr_method_call(self, call);
+    }
+}

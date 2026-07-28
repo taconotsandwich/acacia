@@ -90,6 +90,7 @@ include!("verify_steps/coreclr.rs");
 include!("verify_steps/editor.rs");
 include!("verify_steps/managed_tests.rs");
 include!("verify_steps/package_tests.rs");
+include!("verify_steps/gpu_inventory.rs");
 include!("verify_steps/platform.rs");
 include!("verify_steps/isolation.rs");
 include!("verify_steps/release.rs");

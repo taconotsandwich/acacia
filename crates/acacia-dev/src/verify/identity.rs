@@ -165,6 +165,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("../verify_steps/editor.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify_steps/gpu_inventory.rs",
+        include_str!("../verify_steps/gpu_inventory.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify_steps/isolation.rs",
         include_str!("../verify_steps/isolation.rs"),
     ),
