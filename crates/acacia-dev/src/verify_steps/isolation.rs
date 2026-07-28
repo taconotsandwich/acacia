@@ -1,5 +1,40 @@
 pub(crate) fn feature_isolation_steps() -> Vec<Step> {
     vec![
+        Step::command(
+            "isolation.import-cli-default-check",
+            "import CLI default-feature all-target check",
+            "cargo",
+            vec!["check", "--all-targets", "-p", "acacia-import-cli"],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly)
+        .with_timeout(Duration::from_secs(600)),
+        import_cli_default_negative_test_step(),
+        Step::command(
+            "isolation.import-default-check",
+            "import default-feature all-target check",
+            "cargo",
+            vec!["check", "--all-targets", "-p", "acacia-import"],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly)
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "isolation.editor-default-check",
+            "editor default-feature all-target check",
+            "cargo",
+            vec!["check", "--all-targets", "-p", "acacia-editor"],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly)
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "isolation.editor-shell-default-check",
+            "editor shell default-feature all-target check",
+            "cargo",
+            vec!["check", "--all-targets", "-p", "acacia-editor-shell"],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly)
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(600)),
         node_featureless_test_step(),
         Step::command(
             "isolation.vfx-featureless-build",
@@ -314,6 +349,32 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
     ]
+}
+
+fn import_cli_default_negative_test_step() -> Step {
+    const TEST: &str =
+        "import_model::tests::stage_external_model_rejects_unsupported_extension";
+    libtest_step(
+        "isolation.import-cli-default-negative-test",
+        "import CLI default-feature unsupported-format negative test",
+        vec![
+            "test",
+            "-p",
+            "acacia-import-cli",
+            "--lib",
+            TEST,
+            "--",
+            "--exact",
+        ],
+        LibtestSelection::new(Some(TEST), true, false),
+        vec![
+            LibtestSuite::new("acacia-import-cli", CargoTestTarget::Lib, vec![TEST], 1)
+                .with_passed_inventory_digest(
+                    "0b85b49dff5cec52d6c36a0250186869e225183871e943654bbfdc38ca78eaa9",
+                ),
+        ],
+    )
+    .with_timeout(Duration::from_secs(180))
 }
 
 const RUNTIME_WASM32_CDYLIB: &str = "target/wasm32-unknown-unknown/debug/acacia_runtime.wasm";
