@@ -47,6 +47,8 @@ pub struct NodeLoadResult {
     pub node_name: String,
     pub root_entities: Vec<Entity>,
     pub all_entities: Vec<Entity>,
+    /// Non-fatal problems found while loading. Also written to stderr.
+    pub warnings: Vec<String>,
 }
 
 /// Result of instantiating a node with fresh runtime IDs while retaining source-node mapping.
@@ -247,6 +249,38 @@ fn reject_unclaimed_script_fields(node: Uuid, script: &str) -> Result<(), NodeEr
 #[cfg(feature = "scripting")]
 fn reject_unclaimed_script_fields(_node: Uuid, _script: &str) -> Result<(), NodeError> {
     Ok(())
+}
+
+/// Report every authored *managed* script that no selected script host owns.
+///
+/// Unlike an unknown component, a missing script never fails the load: the
+/// authored fields stay staged so routing succeeds once the script is rebuilt
+/// or restored. Native (`::`) names route through their own manifest and are
+/// left to the runtime's unrouted-script diagnostic. Without the reference
+/// registry in the world there is no oracle to check against.
+#[cfg(feature = "scripting")]
+fn missing_managed_script_warnings(world: &World, nodes: &[NodeData]) -> Vec<String> {
+    let Some(references) =
+        world.get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+    else {
+        return Vec::new();
+    };
+    let mut warnings = Vec::new();
+    for node in nodes {
+        for script in node.scripts.keys() {
+            if crate::node_instance::is_native_script_name(script)
+                || references.contains_script(script)
+            {
+                continue;
+            }
+            warnings.push(format!(
+                "node '{}' ({}) authors script '{}', which no selected script host owns; \
+                 its authored fields are kept for a later attach",
+                node.name, node.id, script
+            ));
+        }
+    }
+    warnings
 }
 
 /// Pre-parse pass: walk the raw TOML for `[[node]]` entries that explicitly

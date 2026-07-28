@@ -493,3 +493,112 @@ Speed = 5.0
         panic!("scripts.EnemyAI must be a table");
     }
 }
+
+#[cfg(feature = "scripting")]
+fn scripted_node_toml(script: &str) -> String {
+    format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Missing Script Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Enemy"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts."{script}"]
+Speed = 5.0
+"#
+    )
+}
+
+#[cfg(feature = "scripting")]
+fn world_with_reference_registry(owned: &[&str]) -> World {
+    let mut world = setup_world();
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    let mut reference_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    for script in owned {
+        reference_fields
+            .register_script(*script, Vec::new())
+            .unwrap();
+    }
+    world.insert_resource(reference_fields);
+    world
+}
+
+#[cfg(feature = "scripting")]
+fn staged_speed(world: &World, entity: acacia_core::Entity, script: &str) -> acacia_binary::Value {
+    let pending = world
+        .get_component::<PendingScriptFields>(entity)
+        .expect("authored script fields must survive load");
+    let blob = pending
+        .scripts
+        .get(script)
+        .expect("authored script name must survive load");
+    acacia_scripting_core::field_tlv::decode_value_table(blob).unwrap()["Speed"].clone()
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_warns_for_managed_script_absent_from_the_reference_registry() {
+    let registry = setup_registry();
+    let mut world = world_with_reference_registry(&["Game.PresentAI"]);
+
+    let result = load_node(&mut world, &registry, &scripted_node_toml("Game.MissingAI")).unwrap();
+
+    assert_eq!(result.warnings.len(), 1, "{:?}", result.warnings);
+    let warning = &result.warnings[0];
+    assert!(warning.contains("Game.MissingAI"), "{warning}");
+    assert!(warning.contains("Enemy"), "{warning}");
+    assert!(
+        warning.contains("00000000-0000-0000-0000-000000000010"),
+        "{warning}"
+    );
+
+    // The authored data is preserved so routing succeeds once the script is back.
+    let entity = result.all_entities[0];
+    assert_eq!(
+        staged_speed(&world, entity, "Game.MissingAI"),
+        acacia_binary::Value::Float(5.0)
+    );
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_does_not_warn_for_managed_script_present_in_the_reference_registry() {
+    let registry = setup_registry();
+    let mut world = world_with_reference_registry(&["Game.PresentAI"]);
+
+    let result = load_node(&mut world, &registry, &scripted_node_toml("Game.PresentAI")).unwrap();
+
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    let entity = result.all_entities[0];
+    assert_eq!(
+        staged_speed(&world, entity, "Game.PresentAI"),
+        acacia_binary::Value::Float(5.0)
+    );
+}
+
+#[cfg(feature = "scripting")]
+#[test]
+fn load_leaves_unowned_native_script_names_to_the_runtime_router() {
+    let registry = setup_registry();
+    let mut world = world_with_reference_registry(&["Game.PresentAI"]);
+
+    let result = load_node(&mut world, &registry, &scripted_node_toml("game::Enemy")).unwrap();
+
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    let entity = result.all_entities[0];
+    assert_eq!(
+        staged_speed(&world, entity, "game::Enemy"),
+        acacia_binary::Value::Float(5.0)
+    );
+}

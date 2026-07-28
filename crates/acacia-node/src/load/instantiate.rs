@@ -125,6 +125,9 @@ fn instantiate_node_file_internal(
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();
     let mut all_entities = Vec::with_capacity(sorted_nodes.len());
     let mut root_entities = Vec::new();
+    #[cfg(feature = "scripting")]
+    let warnings: Vec<String> = missing_managed_script_warnings(world, &node_file.nodes);
+    #[cfg(not(feature = "scripting"))]
     let warnings: Vec<String> = Vec::new();
 
     // First pass: spawn entities and assign fresh UUIDs.
@@ -410,6 +413,7 @@ fn instantiate_node_file_internal(
             node_name: node_file.header.name,
             root_entities,
             all_entities,
+            warnings,
         },
         source_entities: uuid_to_entity,
     })
