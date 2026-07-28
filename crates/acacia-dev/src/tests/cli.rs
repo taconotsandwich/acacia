@@ -360,6 +360,73 @@ fn generated_csharp_files_walks_subfolders_and_skips_build_output() {
 }
 
 #[test]
+fn generated_csharp_drift_reports_a_missing_committed_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let committed = temp.path().join("committed");
+    let generated = temp.path().join("generated");
+    std::fs::create_dir_all(&committed).unwrap();
+    std::fs::create_dir_all(generated.join("Timeline/Generated")).unwrap();
+    std::fs::write(
+        generated.join("Timeline/Generated/TrackTypeIds.g.cs"),
+        "generated",
+    )
+    .unwrap();
+
+    let drift = generated_csharp_drift(&committed, &generated).unwrap();
+
+    assert_eq!(
+        drift,
+        vec![format!(
+            "{} (missing)",
+            committed
+                .join("Timeline/Generated/TrackTypeIds.g.cs")
+                .display()
+        )]
+    );
+}
+
+#[test]
+fn generated_csharp_drift_reports_a_no_longer_emitted_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let committed = temp.path().join("committed");
+    let generated = temp.path().join("generated");
+    std::fs::create_dir_all(&committed).unwrap();
+    std::fs::create_dir_all(&generated).unwrap();
+    std::fs::write(committed.join("Stale.g.cs"), "stale").unwrap();
+
+    let drift = generated_csharp_drift(&committed, &generated).unwrap();
+
+    assert_eq!(
+        drift,
+        vec![format!(
+            "{} (not emitted by acacia-bindgen)",
+            committed.join("Stale.g.cs").display()
+        )]
+    );
+}
+
+#[test]
+fn generated_csharp_drift_reports_content_mismatch() {
+    let temp = tempfile::tempdir().unwrap();
+    let committed = temp.path().join("committed");
+    let generated = temp.path().join("generated");
+    std::fs::create_dir_all(&committed).unwrap();
+    std::fs::create_dir_all(&generated).unwrap();
+    std::fs::write(committed.join("NativeMethods.g.cs"), "committed").unwrap();
+    std::fs::write(generated.join("NativeMethods.g.cs"), "generated").unwrap();
+
+    let drift = generated_csharp_drift(&committed, &generated).unwrap();
+
+    assert_eq!(
+        drift,
+        vec![format!(
+            "{} (content differs)",
+            committed.join("NativeMethods.g.cs").display()
+        )]
+    );
+}
+
+#[test]
 fn engine_weave_target_tracks_weaver_tool_as_an_incremental_input() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let project =

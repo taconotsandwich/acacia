@@ -228,22 +228,7 @@ fn check_bindgen() -> Result<(), String> {
         )?;
     }
     let committed_csharp = root.join("dotnet/Acacia/Engine");
-    let generated_names = generated_csharp_files(&csharp_out)?;
-    for name in &generated_names {
-        compare_generated_file(
-            &committed_csharp.join(name),
-            &csharp_out.join(name),
-            &mut drift,
-        )?;
-    }
-    for name in generated_csharp_files(&committed_csharp)? {
-        if !generated_names.contains(&name) {
-            drift.push(format!(
-                "{} (not emitted by acacia-bindgen)",
-                committed_csharp.join(name).display()
-            ));
-        }
-    }
+    drift.extend(generated_csharp_drift(&committed_csharp, &csharp_out)?);
     let _ = std::fs::remove_dir_all(&generated_root);
 
     if drift.is_empty() {
@@ -255,6 +240,30 @@ fn check_bindgen() -> Result<(), String> {
             drift.join(", ")
         ))
     }
+}
+
+fn generated_csharp_drift(
+    committed_dir: &Path,
+    generated_dir: &Path,
+) -> Result<Vec<String>, String> {
+    let mut drift = Vec::new();
+    let generated_names = generated_csharp_files(generated_dir)?;
+    for name in &generated_names {
+        compare_generated_file(
+            &committed_dir.join(name),
+            &generated_dir.join(name),
+            &mut drift,
+        )?;
+    }
+    for name in generated_csharp_files(committed_dir)? {
+        if !generated_names.contains(&name) {
+            drift.push(format!(
+                "{} (not emitted by acacia-bindgen)",
+                committed_dir.join(name).display()
+            ));
+        }
+    }
+    Ok(drift)
 }
 
 fn generated_csharp_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
@@ -302,7 +311,7 @@ fn compare_generated_file(
         return Ok(());
     };
     if committed_text != generated_text {
-        drift.push(committed.display().to_string());
+        drift.push(format!("{} (content differs)", committed.display()));
     }
     Ok(())
 }
