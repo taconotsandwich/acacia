@@ -276,7 +276,7 @@ fn parse_names(
     if names.iter().any(|name| {
         name.is_empty()
             || name.trim() != *name
-            || name.bytes().any(|byte| byte.is_ascii_whitespace())
+            || name.bytes().any(|byte| byte.is_ascii_control())
     }) || names.windows(2).any(|pair| pair[0] >= pair[1])
     {
         return Err(format!(

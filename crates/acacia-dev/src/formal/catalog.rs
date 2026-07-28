@@ -21,6 +21,10 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "deterministic acceptance contracts",
     },
     DomainDefinition {
+        id: "breadth",
+        subject: "Apple Silicon workspace breadth contracts",
+    },
+    DomainDefinition {
         id: "coreclr",
         subject: "managed runtime and CoreCLR contracts",
     },

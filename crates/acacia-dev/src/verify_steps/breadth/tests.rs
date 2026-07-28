@@ -156,6 +156,32 @@ fn parser_rejects_wrong_packages_targets_and_name_ledgers() {
 }
 
 #[test]
+fn parser_accepts_exact_ignored_doctest_names() {
+    let ignored =
+        "crates/acacia-core/src/lib.rs - first (line 10);crates/acacia-core/src/lib.rs - second (line 20)";
+    let rows = parse_shard(
+        "e9",
+        source(&row(
+            "breadth.e9.core",
+            "acacia-core",
+            [
+                "wide",
+                "test|-p|acacia-core",
+                "doc:acacia_core",
+                "0",
+                "-",
+                ignored,
+                DIGEST,
+                "none",
+            ],
+        )),
+    )
+    .unwrap();
+
+    assert_eq!(rows[0].ignored.join(";"), ignored);
+}
+
+#[test]
 fn builder_uses_existing_libtest_policy_and_mac_heat_limits() {
     let rows = parse_shard(
         "e9",
