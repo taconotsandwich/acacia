@@ -516,11 +516,15 @@ fn target_matches(raw: &RawSuiteIdentity, requirement: &LibtestSuite) -> bool {
             raw.target == "lib" && raw.runner == requirement.package.replace('-', "_")
         }
         super::CargoTestTarget::Bin(name) => {
-            (raw.target == "bin:<main>" || raw.target == format!("bin:{name}"))
+            (raw.target == "bin:<main>"
+                || raw.target == format!("bin:{name}")
+                || raw.target == format!("bin:{}", name.replace('-', "_")))
                 && raw.runner == name.replace('-', "_")
         }
         super::CargoTestTarget::IntegrationTest(name) => {
-            raw.target == requirement.target.descriptor() && raw.runner == name.replace('-', "_")
+            (raw.target == requirement.target.descriptor()
+                || raw.target == format!("test:{}", name.replace('-', "_")))
+                && raw.runner == name.replace('-', "_")
         }
         super::CargoTestTarget::DocTests(name) => {
             raw.target == requirement.target.descriptor() && raw.runner == name.replace('-', "_")

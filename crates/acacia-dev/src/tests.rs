@@ -13,6 +13,7 @@ include!("tests/evidence_hosts.rs");
 include!("tests/evidence_structure.rs");
 include!("tests/evidence_cache.rs");
 include!("tests/evidence_multi_package.rs");
+include!("tests/evidence_binary_targets.rs");
 include!("tests/evidence_targets.rs");
 include!("tests/evidence_dotnet_targets.rs");
 include!("tests/evidence_selection.rs");
