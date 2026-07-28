@@ -71,19 +71,19 @@ pub(crate) struct CommandSelection<'a> {
     nocapture: bool,
 }
 
-pub(crate) fn command_selection<'a>(args: &'a [&'a str]) -> Result<CommandSelection<'a>, String> {
+pub(crate) fn command_selection<'a>(args: &[&'a str]) -> Result<CommandSelection<'a>, String> {
     command_selection_with_dialect(CargoSelectionCommand::Test, args, HarnessDialect::Libtest)
 }
 
 pub(crate) fn custom_harness_command_selection<'a>(
-    args: &'a [&'a str],
+    args: &[&'a str],
 ) -> Result<CommandSelection<'a>, String> {
     command_selection_with_dialect(CargoSelectionCommand::Test, args, HarnessDialect::Custom)
 }
 
 pub(crate) fn cargo_command_selection<'a>(
     command: CargoSelectionCommand,
-    args: &'a [&'a str],
+    args: &[&'a str],
 ) -> Result<CommandSelection<'a>, String> {
     command_selection_with_dialect(command, args, HarnessDialect::Libtest)
 }
@@ -96,7 +96,7 @@ enum HarnessDialect {
 
 fn command_selection_with_dialect<'a>(
     command: CargoSelectionCommand,
-    args: &'a [&'a str],
+    args: &[&'a str],
     dialect: HarnessDialect,
 ) -> Result<CommandSelection<'a>, String> {
     if args.first().copied() != Some(command.name()) {
@@ -137,7 +137,7 @@ fn command_selection_with_dialect<'a>(
 
 fn parse_cargo_args<'a>(
     command: CargoSelectionCommand,
-    args: &'a [&'a str],
+    args: &[&'a str],
     selection: &mut CommandSelection<'a>,
 ) -> Result<(), String> {
     let mut index = 0;
@@ -184,7 +184,7 @@ fn parse_cargo_args<'a>(
 }
 
 fn parse_harness_args<'a>(
-    args: &'a [&'a str],
+    args: &[&'a str],
     dialect: HarnessDialect,
     selection: &mut CommandSelection<'a>,
 ) -> Result<(), String> {
@@ -258,7 +258,7 @@ fn parse_harness_args<'a>(
 }
 
 fn required_value<'a>(
-    args: &'a [&'a str],
+    args: &[&'a str],
     index: usize,
     option: &str,
     owner: &str,

@@ -1,12 +1,12 @@
 use std::{collections::BTreeSet, str::from_utf8, time::Duration};
 
 use crate::verify::{
-    CargoTestTarget, EvidencePolicy, HostPlatform, LibtestSelection, LibtestSuite, Step, StepId,
-    PENDING_PASSED_INVENTORY_DIGEST,
+    command_selection, CargoTestTarget, EvidencePolicy, HostPlatform, LibtestSelection,
+    LibtestSuite, Step, StepId, PENDING_PASSED_INVENTORY_DIGEST,
 };
 
 const HEADER: &str =
-    "step_id\tname\tpackage\tselection\targs\ttarget\texecuted\trequired\tignored\tdigest\ttimeout\tfixture";
+    "step_id\tname\tpackage\tselection\targs\ttarget\texecuted\trequired\tignored\tdigest\ttimeout\tfixture\tcapability";
 const E9: &[u8] = include_bytes!("e9.tsv");
 const E10: &[u8] = include_bytes!("e10.tsv");
 const E11: &[u8] = include_bytes!("e11.tsv");
@@ -24,6 +24,25 @@ enum Fixture {
     ImportWorker,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Capability {
+    None,
+    GpuAdapter,
+    AudioOutputDevice,
+    MetalToolchain,
+}
+
+impl Capability {
+    const fn name(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::GpuAdapter => Some("gpu-adapter"),
+            Self::AudioOutputDevice => Some("audio-output-device"),
+            Self::MetalToolchain => Some("metal-toolchain"),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Row {
     step_id: &'static str,
@@ -39,6 +58,7 @@ struct Row {
     digest: &'static str,
     timeout: u64,
     fixture: Fixture,
+    capability: Capability,
 }
 
 pub(super) fn validate() -> Result<(), String> {
@@ -81,9 +101,9 @@ fn parse_shard(batch: &str, bytes: &'static [u8]) -> Result<Vec<Row>, String> {
             ));
         }
         let fields = line.split('\t').collect::<Vec<_>>();
-        if fields.len() != 12 {
+        if fields.len() != 13 {
             return Err(format!(
-                "breadth {batch} line {line_number} must contain exactly 12 tab-separated fields"
+                "breadth {batch} line {line_number} must contain exactly 13 tab-separated fields"
             ));
         }
         let row = parse_row(batch, line_number, &fields)?;
@@ -191,6 +211,17 @@ fn parse_row(
             ))
         }
     };
+    let capability = match fields[12] {
+        "none" => Capability::None,
+        "gpu-adapter" => Capability::GpuAdapter,
+        "audio-output-device" => Capability::AudioOutputDevice,
+        "metal-toolchain" => Capability::MetalToolchain,
+        value => {
+            return Err(format!(
+                "breadth {batch} line {line_number} has unknown capability `{value}`"
+            ))
+        }
+    };
     Ok(Row {
         step_id,
         name,
@@ -205,6 +236,7 @@ fn parse_row(
         digest,
         timeout,
         fixture,
+        capability,
     })
 }
 
@@ -301,6 +333,7 @@ fn validate_step_groups(batch: &str, rows: &[Row]) -> Result<(), String> {
                 || row.args != first.args
                 || row.timeout != first.timeout
                 || row.fixture != first.fixture
+                || row.capability != first.capability
             {
                 return Err(format!(
                     "breadth {batch} step `{}` has inconsistent command fields",
@@ -330,19 +363,35 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
                     .with_passed_inventory_digest(row.digest)
             })
             .collect::<Vec<_>>();
-        let selection = LibtestSelection::new(None, false, false)
+        let command = command_selection(&first.args)
+            .map_err(|error| format!("breadth step `{}`: {error}", first.step_id))?;
+        if command.include_ignored {
+            return Err(format!(
+                "breadth step `{}` cannot use unmodeled include-ignored selection",
+                first.step_id
+            ));
+        }
+        let selection =
+            LibtestSelection::new(command.filter, command.exact, command.ignored_only)
             .with_package_wide(first.selection == SelectionMode::PackageWide);
+        let evidence = match first.capability.name() {
+            Some(capability) => EvidencePolicy::required_libtest(capability, selection, suites),
+            None => EvidencePolicy::libtest(selection, suites),
+        };
         let mut step = Step::command(
             first.step_id,
             first.name,
             "cargo",
             first.args.clone(),
         )
-        .with_evidence(EvidencePolicy::libtest(selection, suites))
+        .with_evidence(evidence)
         .requiring_host(HostPlatform::MacOsAarch64)
         .with_env("CARGO_BUILD_JOBS", "4")
         .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(first.timeout));
+        if first.capability == Capability::GpuAdapter {
+            step = step.with_env("ACACIA_REQUIRE_GPU", "1");
+        }
         if first.fixture == Fixture::ImportWorker {
             step = step
                 .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", super::IMPORT_FIXTURE_WORKER)

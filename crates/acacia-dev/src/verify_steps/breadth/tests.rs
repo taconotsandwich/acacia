@@ -9,9 +9,18 @@ fn source(rows: &str) -> &'static [u8] {
 }
 
 fn row(step: &str, package: &str, fields: [&str; 8]) -> String {
+    row_with_capability(step, package, fields, "none")
+}
+
+fn row_with_capability(
+    step: &str,
+    package: &str,
+    fields: [&str; 8],
+    capability: &str,
+) -> String {
     let [selection, args, target, executed, required, ignored, digest, fixture] = fields;
     format!(
-        "{step}\tE9 fixture\t{package}\t{selection}\t{args}\t{target}\t{executed}\t{required}\t{ignored}\t{digest}\t120\t{fixture}\n"
+        "{step}\tE9 fixture\t{package}\t{selection}\t{args}\t{target}\t{executed}\t{required}\t{ignored}\t{digest}\t120\t{fixture}\t{capability}\n"
     )
 }
 
@@ -90,6 +99,39 @@ fn parser_rejects_unreviewed_or_inconsistent_suite_records() {
             || error.contains("strictly sorted"),
         "{error}"
     );
+
+    let doc = row_with_capability(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "wide",
+            "test|-p|acacia-core",
+            "doc:acacia_core",
+            "0",
+            "-",
+            "-",
+            DIGEST,
+            "none",
+        ],
+        "none",
+    );
+    let lib = row_with_capability(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "wide",
+            "test|-p|acacia-core",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            DIGEST,
+            "none",
+        ],
+        "gpu-adapter",
+    );
+    let error = parse_shard("e9", source(&(doc + &lib))).unwrap_err();
+    assert!(error.contains("inconsistent command fields"), "{error}");
 }
 
 #[test]
@@ -213,4 +255,67 @@ fn builder_uses_existing_libtest_policy_and_mac_heat_limits() {
     ));
     assert!(steps[0].env.contains(&("CARGO_BUILD_JOBS", "4")));
     assert!(steps[0].env.contains(&("RUST_TEST_THREADS", "1")));
+}
+
+#[test]
+fn builder_derives_ignored_selection_and_required_capability_from_the_command() {
+    let rows = parse_shard(
+        "e9",
+        source(&row_with_capability(
+            "breadth.e9.core",
+            "acacia-core",
+            [
+                "explicit",
+                "test|-p|acacia-core|--lib|sentinel|--|--ignored|--exact|--test-threads=1",
+                "lib",
+                "1",
+                "sentinel",
+                "-",
+                DIGEST,
+                "none",
+            ],
+            "audio-output-device",
+        )),
+    )
+    .unwrap();
+    let steps = build_steps(rows).unwrap();
+
+    let EvidencePolicy::RequiredCapability(required) = &steps[0].evidence_policy else {
+        panic!("audio output evidence must require its capability");
+    };
+    assert_eq!(required.capability, "audio-output-device");
+    let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {
+        panic!("audio output capability must wrap libtest evidence");
+    };
+    assert_eq!(target.selection.filter, Some("sentinel"));
+    assert!(target.selection.exact);
+    assert!(target.selection.ignored_only);
+    assert!(!target.selection.include_ignored);
+}
+
+#[test]
+fn gpu_capability_enables_fail_closed_device_policy() {
+    let rows = parse_shard(
+        "e9",
+        source(&row_with_capability(
+            "breadth.e9.core",
+            "acacia-core",
+            [
+                "explicit",
+                "test|-p|acacia-core|--lib",
+                "lib",
+                "1",
+                "sentinel",
+                "-",
+                DIGEST,
+                "none",
+            ],
+            "gpu-adapter",
+        )),
+    )
+    .unwrap();
+    let steps = build_steps(rows).unwrap();
+
+    assert!(steps[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));
+    assert!(steps[0].configuration_error().is_none());
 }
