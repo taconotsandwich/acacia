@@ -24,10 +24,18 @@ pub struct VerifierCommand {
     pub working_directory: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ProjectionInput {
+    pub kind: ProjectionInputKind,
     pub name: String,
     pub digest: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProjectionInputKind {
+    Execution,
+    Policy,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,7 +49,16 @@ pub struct VerifierStepBinding {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActionBinding {
     pub action_id: String,
+    pub disposition: ActionDisposition,
     pub evidence_ids: Vec<EvidenceDefinitionId>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ActionDisposition {
+    Covered,
+    Deferred,
+    NotImplemented,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -75,6 +92,7 @@ impl ProjectedVerifierStep {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProjectedAction {
     pub action_id: String,
+    pub disposition: ActionDisposition,
     pub evidence_ids: Vec<EvidenceDefinitionId>,
     pub requirement_ids: Vec<RequirementId>,
 }
@@ -98,7 +116,7 @@ impl CatalogProjection {
         let evidence = project_evidence(catalog)?;
         let verifier_steps = project_verifier_steps(&catalog_digest, &evidence, verifier_steps)?;
         require_all_required_evidence_bound(&evidence, &verifier_steps)?;
-        let actions = project_actions(&evidence, actions)?;
+        let actions = project_actions(&evidence, &verifier_steps, actions)?;
         Ok(Self {
             catalog_digest,
             evidence,
@@ -219,7 +237,7 @@ fn project_verifier_steps(
     bindings: Vec<VerifierStepBinding>,
 ) -> Result<Vec<ProjectedVerifierStep>, ProjectionBuildError> {
     let mut ids = BTreeSet::new();
-    let mut commands = BTreeMap::<VerifierCommand, String>::new();
+    let mut executions = BTreeMap::<(VerifierCommand, Vec<ProjectionInput>), String>::new();
     let mut projected = Vec::with_capacity(bindings.len());
     for binding in bindings {
         validate_binding_id(
@@ -228,14 +246,6 @@ fn project_verifier_steps(
             &mut ids,
         )?;
         validate_command(&binding)?;
-        if let Some(first_step_id) =
-            commands.insert(binding.command.clone(), binding.step_id.clone())
-        {
-            return Err(ProjectionBuildError::DuplicateCommand {
-                first_step_id,
-                duplicate_step_id: binding.step_id,
-            });
-        }
         let evidence_ids = validate_evidence_references(
             ProjectionBindingKind::VerifierStep,
             &binding.step_id,
@@ -243,6 +253,20 @@ fn project_verifier_steps(
             evidence,
         )?;
         let inputs = validate_inputs(&binding.step_id, binding.inputs)?;
+        let execution_inputs = inputs
+            .iter()
+            .filter(|input| input.kind == ProjectionInputKind::Execution)
+            .cloned()
+            .collect::<Vec<_>>();
+        if let Some(first_step_id) = executions.insert(
+            (binding.command.clone(), execution_inputs),
+            binding.step_id.clone(),
+        ) {
+            return Err(ProjectionBuildError::DuplicateCommand {
+                first_step_id,
+                duplicate_step_id: binding.step_id,
+            });
+        }
         let cache_fingerprint = step_cache_fingerprint(
             catalog_digest,
             &binding.step_id,
@@ -264,18 +288,50 @@ fn project_verifier_steps(
 
 fn project_actions(
     evidence: &BTreeMap<EvidenceDefinitionId, ProjectedEvidenceDefinition>,
+    verifier_steps: &[ProjectedVerifierStep],
     bindings: Vec<ActionBinding>,
 ) -> Result<Vec<ProjectedAction>, ProjectionBuildError> {
     let mut ids = BTreeSet::new();
+    let executing_evidence = verifier_steps
+        .iter()
+        .flat_map(|step| step.evidence_ids.iter())
+        .collect::<BTreeSet<_>>();
     let mut projected = Vec::with_capacity(bindings.len());
     for binding in bindings {
         validate_binding_id(ProjectionBindingKind::Action, &binding.action_id, &mut ids)?;
-        let evidence_ids = validate_evidence_references(
-            ProjectionBindingKind::Action,
-            &binding.action_id,
-            binding.evidence_ids,
-            evidence,
-        )?;
+        let evidence_ids = match binding.disposition {
+            ActionDisposition::Covered => {
+                let evidence_ids = validate_evidence_references(
+                    ProjectionBindingKind::Action,
+                    &binding.action_id,
+                    binding.evidence_ids,
+                    evidence,
+                )?;
+                if let Some(unbound) = evidence_ids
+                    .iter()
+                    .find(|evidence_id| !executing_evidence.contains(evidence_id))
+                {
+                    return Err(ProjectionBuildError::CoveredActionEvidenceUnbound {
+                        action_id: binding.action_id,
+                        evidence_id: unbound.clone(),
+                    });
+                }
+                evidence_ids
+            }
+            ActionDisposition::Deferred => validate_optional_evidence_references(
+                ProjectionBindingKind::Action,
+                &binding.action_id,
+                binding.evidence_ids,
+                evidence,
+            )?,
+            ActionDisposition::NotImplemented if binding.evidence_ids.is_empty() => Vec::new(),
+            ActionDisposition::NotImplemented => {
+                return Err(ProjectionBuildError::ActionDispositionEvidenceMismatch {
+                    action_id: binding.action_id,
+                    disposition: binding.disposition,
+                })
+            }
+        };
         let requirement_ids = evidence_ids
             .iter()
             .map(|id| evidence[id].requirement_id.clone())
@@ -284,6 +340,7 @@ fn project_actions(
             .collect();
         projected.push(ProjectedAction {
             action_id: binding.action_id,
+            disposition: binding.disposition,
             evidence_ids,
             requirement_ids,
         });
@@ -391,6 +448,19 @@ fn validate_evidence_references(
         }
     }
     Ok(evidence_ids)
+}
+
+fn validate_optional_evidence_references(
+    kind: ProjectionBindingKind,
+    binding_id: &str,
+    evidence_ids: Vec<EvidenceDefinitionId>,
+    evidence: &BTreeMap<EvidenceDefinitionId, ProjectedEvidenceDefinition>,
+) -> Result<Vec<EvidenceDefinitionId>, ProjectionBuildError> {
+    if evidence_ids.is_empty() {
+        Ok(Vec::new())
+    } else {
+        validate_evidence_references(kind, binding_id, evidence_ids, evidence)
+    }
 }
 
 fn validate_inputs(

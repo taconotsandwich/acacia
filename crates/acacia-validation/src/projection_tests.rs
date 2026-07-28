@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    ActionBinding, CatalogCompleteness, CatalogProjection, EvidenceDefinitionId, MutationId,
-    NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId, OracleIndependence,
-    OracleStrength, ProjectionBindingKind, ProjectionBuildError, ProjectionCacheError,
-    ProjectionInput, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
-    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog,
-    VerificationBoundary, VerifierCommand, VerifierStepBinding,
+    ActionBinding, ActionDisposition, CatalogCompleteness, CatalogProjection, EvidenceDefinitionId,
+    MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId,
+    OracleIndependence, OracleStrength, ProjectionBindingKind, ProjectionBuildError,
+    ProjectionCacheError, ProjectionInput, ProjectionInputKind, RequiredEvidence, Requirement,
+    RequirementCriticality, RequirementId, SourceAuthority, SourceDisposition, SourceProvenance,
+    SourceUse, ValidationCatalog, VerificationBoundary, VerifierCommand, VerifierStepBinding,
 };
 
 const STEP_ID: &str = "fast.runtime-contract";
@@ -44,6 +44,7 @@ fn projection_derives_verifier_and_action_coverage_from_catalog_evidence() {
         .unwrap();
 
     let action = projection.action("runtime.enter-play").unwrap();
+    assert_eq!(action.disposition, ActionDisposition::Covered);
     assert_eq!(
         action.evidence_ids,
         vec![evidence_id("evidence.runtime.host")]
@@ -73,6 +74,7 @@ fn actions_cannot_reference_unknown_evidence() {
     let unknown = evidence_id("evidence.action.unknown");
     let action = ActionBinding {
         action_id: "runtime.enter-play".to_owned(),
+        disposition: ActionDisposition::Covered,
         evidence_ids: vec![unknown.clone()],
     };
 
@@ -84,6 +86,81 @@ fn actions_cannot_reference_unknown_evidence() {
             kind: ProjectionBindingKind::Action,
             id: "runtime.enter-play".to_owned(),
             evidence_id: unknown,
+        }
+    );
+}
+
+#[test]
+fn deferred_and_not_implemented_actions_remain_explicit_without_fake_evidence() {
+    let actions = vec![
+        ActionBinding {
+            action_id: "runtime.deferred".to_owned(),
+            disposition: ActionDisposition::Deferred,
+            evidence_ids: Vec::new(),
+        },
+        ActionBinding {
+            action_id: "runtime.not-implemented".to_owned(),
+            disposition: ActionDisposition::NotImplemented,
+            evidence_ids: Vec::new(),
+        },
+    ];
+    let projection = CatalogProjection::build(&catalog(), vec![step_binding()], actions).unwrap();
+    assert_eq!(
+        projection.action("runtime.deferred").unwrap().disposition,
+        ActionDisposition::Deferred
+    );
+    assert_eq!(
+        projection
+            .action("runtime.not-implemented")
+            .unwrap()
+            .disposition,
+        ActionDisposition::NotImplemented
+    );
+    assert!(projection
+        .action("runtime.deferred")
+        .unwrap()
+        .evidence_ids
+        .is_empty());
+}
+
+#[test]
+fn not_implemented_action_cannot_claim_neighboring_evidence() {
+    let action = ActionBinding {
+        action_id: "runtime.not-implemented".to_owned(),
+        disposition: ActionDisposition::NotImplemented,
+        evidence_ids: vec![evidence_id("evidence.runtime.host")],
+    };
+    let error =
+        CatalogProjection::build(&catalog(), vec![step_binding()], vec![action]).unwrap_err();
+    assert_eq!(
+        error,
+        ProjectionBuildError::ActionDispositionEvidenceMismatch {
+            action_id: "runtime.not-implemented".to_owned(),
+            disposition: ActionDisposition::NotImplemented,
+        }
+    );
+}
+
+#[test]
+fn covered_action_cannot_claim_optional_unexecuted_evidence() {
+    let mut catalog = catalog();
+    catalog.requirements[0].evidence[1].required = false;
+    let step = VerifierStepBinding {
+        evidence_ids: vec![evidence_id("evidence.runtime.host")],
+        ..step_binding()
+    };
+    let action = ActionBinding {
+        action_id: "runtime.enter-play".to_owned(),
+        disposition: ActionDisposition::Covered,
+        evidence_ids: vec![evidence_id("evidence.runtime.loopback")],
+    };
+
+    let error = CatalogProjection::build(&catalog, vec![step], vec![action]).unwrap_err();
+    assert_eq!(
+        error,
+        ProjectionBuildError::CoveredActionEvidenceUnbound {
+            action_id: "runtime.enter-play".to_owned(),
+            evidence_id: evidence_id("evidence.runtime.loopback"),
         }
     );
 }
@@ -108,6 +185,63 @@ fn duplicate_commands_are_rejected_even_when_they_claim_different_evidence() {
             duplicate_step_id: "full.runtime-contract".to_owned(),
         }
     );
+}
+
+#[test]
+fn identical_commands_with_distinct_canonical_inputs_are_distinct_executions() {
+    let first = VerifierStepBinding {
+        evidence_ids: vec![evidence_id("evidence.runtime.host")],
+        ..step_binding()
+    };
+    let mut second = VerifierStepBinding {
+        step_id: "full.runtime-contract".to_owned(),
+        evidence_ids: vec![evidence_id("evidence.runtime.loopback")],
+        ..step_binding()
+    };
+    second
+        .inputs
+        .iter_mut()
+        .find(|input| input.name == "fixture")
+        .unwrap()
+        .digest = digest('c');
+
+    let projection = CatalogProjection::build(&catalog(), vec![first, second], vec![]).unwrap();
+    assert_ne!(
+        projection.verifier_step(STEP_ID).unwrap().cache_fingerprint,
+        projection
+            .verifier_step("full.runtime-contract")
+            .unwrap()
+            .cache_fingerprint
+    );
+}
+
+#[test]
+fn consumer_policy_inputs_cannot_disguise_a_duplicate_execution() {
+    let mut first = VerifierStepBinding {
+        evidence_ids: vec![evidence_id("evidence.runtime.host")],
+        ..step_binding()
+    };
+    for input in &mut first.inputs {
+        input.kind = ProjectionInputKind::Policy;
+    }
+    let mut second = VerifierStepBinding {
+        step_id: "full.runtime-contract".to_owned(),
+        evidence_ids: vec![evidence_id("evidence.runtime.loopback")],
+        ..step_binding()
+    };
+    for input in &mut second.inputs {
+        input.kind = ProjectionInputKind::Policy;
+        input.digest = digest('d');
+    }
+
+    let error = CatalogProjection::build(&catalog(), vec![first, second], vec![]).unwrap_err();
+    assert!(matches!(
+        error,
+        ProjectionBuildError::DuplicateCommand {
+            first_step_id,
+            duplicate_step_id,
+        } if first_step_id == STEP_ID && duplicate_step_id == "full.runtime-contract"
+    ));
 }
 
 #[test]
@@ -276,10 +410,12 @@ fn step_binding() -> VerifierStepBinding {
         ],
         inputs: vec![
             ProjectionInput {
+                kind: ProjectionInputKind::Execution,
                 name: "source".to_owned(),
                 digest: digest('a'),
             },
             ProjectionInput {
+                kind: ProjectionInputKind::Execution,
                 name: "fixture".to_owned(),
                 digest: digest('b'),
             },
@@ -290,6 +426,7 @@ fn step_binding() -> VerifierStepBinding {
 fn action_binding() -> ActionBinding {
     ActionBinding {
         action_id: "runtime.enter-play".to_owned(),
+        disposition: ActionDisposition::Covered,
         evidence_ids: vec![evidence_id("evidence.runtime.host")],
     }
 }

@@ -1,4 +1,4 @@
-use crate::{CatalogValidationError, EvidenceDefinitionId};
+use crate::{ActionDisposition, CatalogValidationError, EvidenceDefinitionId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProjectionBindingKind {
@@ -39,6 +39,14 @@ pub enum ProjectionBuildError {
     UnknownEvidence {
         kind: ProjectionBindingKind,
         id: String,
+        evidence_id: EvidenceDefinitionId,
+    },
+    ActionDispositionEvidenceMismatch {
+        action_id: String,
+        disposition: ActionDisposition,
+    },
+    CoveredActionEvidenceUnbound {
+        action_id: String,
         evidence_id: EvidenceDefinitionId,
     },
     InvalidCommand {
@@ -97,6 +105,20 @@ impl std::fmt::Display for ProjectionBuildError {
                 "{} `{id}` references unknown evidence definition `{evidence_id}`",
                 kind.as_str()
             ),
+            Self::ActionDispositionEvidenceMismatch {
+                action_id,
+                disposition,
+            } => write!(
+                formatter,
+                "action `{action_id}` with disposition {disposition:?} has incompatible evidence"
+            ),
+            Self::CoveredActionEvidenceUnbound {
+                action_id,
+                evidence_id,
+            } => write!(
+                formatter,
+                "covered action `{action_id}` references evidence definition `{evidence_id}` without an executing verifier step"
+            ),
             Self::InvalidCommand { step_id, field } => {
                 write!(
                     formatter,
@@ -108,7 +130,7 @@ impl std::fmt::Display for ProjectionBuildError {
                 duplicate_step_id,
             } => write!(
                 formatter,
-                "verifier steps `{first_step_id}` and `{duplicate_step_id}` define the same command"
+                "verifier steps `{first_step_id}` and `{duplicate_step_id}` define the same command and canonical inputs"
             ),
             Self::InvalidInput {
                 step_id,

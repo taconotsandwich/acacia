@@ -59,9 +59,10 @@ pub use mutation::{
     MutationOutcome, MutationSource,
 };
 pub use projection::{
-    ActionBinding, CatalogProjection, ProjectedAction, ProjectedEvidenceDefinition,
-    ProjectedVerifierStep, ProjectionBindingKind, ProjectionBuildError, ProjectionCacheError,
-    ProjectionCacheRecord, ProjectionInput, VerifierCommand, VerifierStepBinding,
+    ActionBinding, ActionDisposition, CatalogProjection, ProjectedAction,
+    ProjectedEvidenceDefinition, ProjectedVerifierStep, ProjectionBindingKind,
+    ProjectionBuildError, ProjectionCacheError, ProjectionCacheRecord, ProjectionInput,
+    ProjectionInputKind, VerifierCommand, VerifierStepBinding,
 };
 pub use provenance::{
     GitCommit, GitCommitError, NamedDigest, RepositoryState, RunProvenance, RunProvenanceInput,
