@@ -71,6 +71,8 @@ ffmpeg-next = { version = "8", optional = true }
 [dev-dependencies]
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
 acacia-window = { path = "../acacia-window" }
+# Descriptor defaults are part of the authoring contract exercised by tests.
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
 # TOML (de)serialization for the VideoPlayer serde round-trip tests; mirrors the
 # node file format the editor saves/loads.
 toml = { workspace = true, features = ["parse", "display"] }

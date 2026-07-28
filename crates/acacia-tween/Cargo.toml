@@ -8,6 +8,7 @@ publish = false
 default = []
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
+ffi-test-support = ["acacia-scripting-ffi/internal-core3d"]
 profiler = ["dep:acacia-profiler"]
 
 [dependencies]
@@ -29,9 +30,24 @@ proptest = { workspace = true }
 [[test]]
 name = "ffi_tests"
 path = "tests/ffi_tests.rs"
+required-features = ["dimension-3d", "ffi-test-support"]
+
+[[test]]
+name = "property_tests"
+path = "tests/property_tests.rs"
+required-features = ["dimension-3d"]
+
+[[test]]
+name = "snapshot_tests"
+path = "tests/snapshot_tests.rs"
 required-features = ["dimension-3d"]
 
 [[test]]
 name = "profiler_tests"
 path = "tests/profiler_tests.rs"
-required-features = ["profiler"]
+required-features = ["dimension-3d", "profiler"]
+
+[[test]]
+name = "system_tests"
+path = "tests/system_tests.rs"
+required-features = ["dimension-3d"]
