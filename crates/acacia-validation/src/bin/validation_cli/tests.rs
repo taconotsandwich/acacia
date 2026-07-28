@@ -66,6 +66,22 @@ fn check_structure_runs_the_ratchet_over_the_explicit_inventory() {
     assert_eq!(complete.stdout["gatePassed"], true);
     assert_eq!(complete.stdout["complete"], true);
     assert_eq!(complete.stdout["details"]["findings"], json!([]));
+    assert_eq!(
+        complete.stdout["details"]["inventoryDigest"],
+        inventory.digest().unwrap().as_str()
+    );
+    assert_eq!(
+        complete.stdout["details"]["inventoryProvenance"],
+        json!({
+            "artifact": path_arg(&inventory_path),
+            "encoding": "canonical-json",
+            "workspaceSubjectCount": inventory.workspace_subjects().len(),
+            "coverageMappingCount": inventory.coverage().len(),
+            "configurationCount": inventory.configurations().len(),
+            "evidenceRegistrationCount": inventory.evidence().len(),
+            "exclusionCount": inventory.exclusions().len(),
+        })
+    );
 
     let subject = WorkspaceSubject::crate_package("acacia-validation").unwrap();
     let substituted_id = EvidenceDefinitionId::parse("evidence.cli-hots").unwrap();
@@ -103,10 +119,8 @@ fn run_can_pass_known_evidence_without_claiming_complete_coverage() {
     let fixture = FixtureDirectory::new();
     let catalog = catalog();
     let catalog_path = fixture.write("catalog.json", &catalog.encode_json().unwrap());
-    let inventory_path = fixture.write(
-        "inventory.json",
-        &completeness_inventory(&catalog).encode_json().unwrap(),
-    );
+    let inventory = completeness_inventory(&catalog);
+    let inventory_path = fixture.write("inventory.json", &inventory.encode_json().unwrap());
     let bundle_path = fixture.write("bundle.json", &bundle(&catalog, false).encode_json());
 
     let result = invoke(vec![
@@ -122,6 +136,14 @@ fn run_can_pass_known_evidence_without_claiming_complete_coverage() {
     assert_eq!(result.stdout["gatePassed"], true);
     assert_eq!(result.stdout["complete"], false);
     assert_eq!(result.stdout["details"]["catalogOutcome"], "not-run");
+    assert_eq!(
+        result.stdout["details"]["inventoryDigest"],
+        inventory.digest().unwrap().as_str()
+    );
+    assert_eq!(
+        result.stdout["details"]["inventoryProvenance"]["artifact"],
+        path_arg(&inventory_path)
+    );
 }
 
 #[test]

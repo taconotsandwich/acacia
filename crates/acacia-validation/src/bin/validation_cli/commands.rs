@@ -54,6 +54,7 @@ fn check_structure(
     let digest = catalog
         .digest()
         .map_err(|error| CliError::new(error.to_string()))?;
+    let inventory_identity = inventory_identity(inventory_path, &inventory)?;
     let completeness = CompletenessRatchet::diagnose(&catalog, &inventory);
     let complete = completeness.is_complete();
     Ok(VerdictReport::new(
@@ -70,6 +71,8 @@ fn check_structure(
             "catalogDigest": digest.as_str(),
             "catalogScope": catalog.scope,
             "requirementCount": catalog.requirements.len(),
+            "inventoryDigest": inventory_identity.digest,
+            "inventoryProvenance": inventory_identity.provenance,
             "findings": completeness.findings(),
         }),
     ))
@@ -84,6 +87,7 @@ fn run_scope(
 ) -> Result<VerdictReport, CliError> {
     let catalog = read_catalog(catalog_path)?;
     let inventory = read_inventory(inventory_path)?;
+    let inventory_identity = inventory_identity(inventory_path, &inventory)?;
     let bundle = read_bundle(bundle_path)?;
     if bundle.run().environment() != scope {
         return Ok(VerdictReport::new(
@@ -96,6 +100,8 @@ fn run_scope(
                 "requestedScope": scope,
                 "bundleScope": bundle.run().environment(),
                 "runId": bundle.run().id().as_str(),
+                "inventoryDigest": inventory_identity.digest,
+                "inventoryProvenance": inventory_identity.provenance,
             }),
         ));
     }
@@ -112,6 +118,8 @@ fn run_scope(
                 json!({
                     "scope": scope,
                     "runId": bundle.run().id().as_str(),
+                    "inventoryDigest": inventory_identity.digest,
+                    "inventoryProvenance": inventory_identity.provenance,
                     "error": error.to_string(),
                 }),
             ))
@@ -149,10 +157,38 @@ fn run_scope(
             "scope": scope,
             "runId": assessment.run_id.as_str(),
             "catalogOutcome": assessment.outcome().as_str(),
+            "inventoryDigest": inventory_identity.digest,
+            "inventoryProvenance": inventory_identity.provenance,
             "completenessFindings": completeness.findings(),
             "requirements": requirements,
         }),
     ))
+}
+
+struct InventoryIdentity {
+    digest: String,
+    provenance: Value,
+}
+
+fn inventory_identity(
+    path: &Path,
+    inventory: &CompletenessInventory,
+) -> Result<InventoryIdentity, CliError> {
+    let digest = inventory
+        .digest()
+        .map_err(|error| CliError::new(error.to_string()))?;
+    Ok(InventoryIdentity {
+        digest: digest.as_str().to_owned(),
+        provenance: json!({
+            "artifact": path.display().to_string(),
+            "encoding": "canonical-json",
+            "workspaceSubjectCount": inventory.workspace_subjects().len(),
+            "coverageMappingCount": inventory.coverage().len(),
+            "configurationCount": inventory.configurations().len(),
+            "evidenceRegistrationCount": inventory.evidence().len(),
+            "exclusionCount": inventory.exclusions().len(),
+        }),
+    })
 }
 
 fn merge_bundles(

@@ -12,8 +12,15 @@ pub use inventory::CompletenessInventoryParseError;
 #[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum WorkspaceSubject {
-    Crate { package: String },
-    Target { package: String, target: String },
+    Crate {
+        package: String,
+    },
+    Target {
+        package: String,
+        target: String,
+        target_kind: String,
+        target_class: String,
+    },
 }
 
 impl WorkspaceSubject {
@@ -26,10 +33,14 @@ impl WorkspaceSubject {
     pub fn target(
         package: impl Into<String>,
         target: impl Into<String>,
+        target_kind: impl Into<String>,
+        target_class: impl Into<String>,
     ) -> Result<Self, CompletenessInputError> {
         Ok(Self::Target {
             package: validated_label("package", package.into())?,
             target: validated_label("target", target.into())?,
+            target_kind: validated_label("target kind", target_kind.into())?,
+            target_class: validated_label("target class", target_class.into())?,
         })
     }
 
@@ -47,14 +58,38 @@ impl WorkspaceSubject {
             Self::Target { target, .. } => Some(target),
         }
     }
+
+    #[must_use]
+    pub fn target_kind(&self) -> Option<&str> {
+        match self {
+            Self::Crate { .. } => None,
+            Self::Target { target_kind, .. } => Some(target_kind),
+        }
+    }
+
+    #[must_use]
+    pub fn target_class(&self) -> Option<&str> {
+        match self {
+            Self::Crate { .. } => None,
+            Self::Target { target_class, .. } => Some(target_class),
+        }
+    }
 }
 
 impl fmt::Display for WorkspaceSubject {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Crate { package } => write!(formatter, "crate `{package}`"),
-            Self::Target { package, target } => {
-                write!(formatter, "target `{package}/{target}`")
+            Self::Target {
+                package,
+                target,
+                target_kind,
+                target_class,
+            } => {
+                write!(
+                    formatter,
+                    "target `{package}/{target}` ({target_kind}; {target_class})"
+                )
             }
         }
     }

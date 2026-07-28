@@ -4,6 +4,7 @@ use super::{
     validated_label, CompletenessInputError, CompletenessInventory, CompletenessSubject,
     ConfigurationIdentity, WorkspaceSubject,
 };
+use crate::EvidenceDigest;
 
 impl CompletenessInventory {
     pub fn validate(&self) -> Result<(), CompletenessInputError> {
@@ -57,6 +58,11 @@ impl CompletenessInventory {
             .expect("serde_json always serializes a completeness inventory as valid UTF-8"))
     }
 
+    pub fn digest(&self) -> Result<EvidenceDigest, CompletenessInputError> {
+        self.canonical_bytes()
+            .map(|bytes| EvidenceDigest::from_bytes(&bytes))
+    }
+
     pub fn parse_json(encoded: &str) -> Result<Self, CompletenessInventoryParseError> {
         let parsed =
             serde_json::from_str::<Self>(encoded).map_err(CompletenessInventoryParseError::Json)?;
@@ -103,6 +109,12 @@ fn validate_workspace_subject(subject: &WorkspaceSubject) -> Result<(), Complete
     validated_label("package", subject.package().to_owned())?;
     if let Some(target) = subject.target_name() {
         validated_label("target", target.to_owned())?;
+    }
+    if let Some(target_kind) = subject.target_kind() {
+        validated_label("target kind", target_kind.to_owned())?;
+    }
+    if let Some(target_class) = subject.target_class() {
+        validated_label("target class", target_class.to_owned())?;
     }
     Ok(())
 }

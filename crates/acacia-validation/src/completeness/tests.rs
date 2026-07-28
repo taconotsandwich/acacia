@@ -106,7 +106,7 @@ fn package(name: &str) -> WorkspaceSubject {
 }
 
 fn target(package: &str, name: &str) -> WorkspaceSubject {
-    WorkspaceSubject::target(package, name).unwrap()
+    WorkspaceSubject::target(package, name, "test", "integration-test").unwrap()
 }
 
 fn configuration(package: &str, target: &str, name: &str) -> ConfigurationIdentity {
@@ -192,6 +192,42 @@ fn completeness_inventory_json_is_validated_and_canonical() {
         CompletenessInventory::parse_json(&invalid),
         Err(CompletenessInventoryParseError::Input(_))
     ));
+}
+
+#[test]
+fn same_named_targets_with_different_kinds_and_classes_do_not_alias() {
+    let integration =
+        WorkspaceSubject::target("acacia-runtime", "contract", "test", "integration-test").unwrap();
+    let binary = WorkspaceSubject::target("acacia-runtime", "contract", "bin", "binary").unwrap();
+    assert_ne!(integration, binary);
+    assert_eq!(integration.target_kind(), Some("test"));
+    assert_eq!(integration.target_class(), Some("integration-test"));
+
+    let requirement = requirement(
+        "runtime.target.identity",
+        RequirementCriticality::Required,
+        oracle(
+            "primary",
+            OracleClass::StructuralInspection,
+            OracleIndependence::ImplementationCoupled,
+            VerificationBoundary::ImplementationInternal,
+        ),
+    );
+    let definition = definition(&requirement);
+    let inventory = CompletenessInventory::new(
+        vec![integration.clone(), binary.clone()],
+        vec![CoverageMapping::new(integration, vec![definition.clone()])],
+        Vec::new(),
+        vec![EvidenceRegistration::new(
+            definition,
+            Some(requirement.id.clone()),
+        )],
+        Vec::new(),
+    );
+    let report = CompletenessRatchet::diagnose(&catalog(vec![requirement]), &inventory);
+    assert!(report
+        .findings()
+        .contains(&CompletenessFinding::UnmappedWorkspaceSubject { subject: binary }));
 }
 
 #[test]
