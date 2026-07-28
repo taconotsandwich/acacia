@@ -124,6 +124,8 @@ fn world_canvas_transform_for_hit(
     view: &acacia_render::CurrentRenderView,
 ) -> Option<Mat4> {
     let placement = state.world_placement?;
+    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+    let _ = (world, placement);
     match view.space {
         acacia_render::RenderViewSpace::World3D => {
             #[cfg(feature = "dimension-3d")]

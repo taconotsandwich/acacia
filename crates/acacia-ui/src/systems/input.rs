@@ -5,7 +5,9 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_ui_style::{Display, Overflow, Visibility};
 use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
-use glam::{Mat4, Quat, Vec3, Vec4};
+#[cfg(feature = "dimension-2d")]
+use glam::Quat;
+use glam::{Mat4, Vec3, Vec4};
 
 use crate::canvas_state::{UICanvasState, UiDocumentStore, UiEventQueue, UiEventType};
 use crate::dom::DomTree;

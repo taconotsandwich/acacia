@@ -90,6 +90,8 @@ fn validate_world_placement_component(
     world: &acacia_ecs::World,
     placement: acacia_core::Entity,
 ) -> Result<(), NodeError> {
+    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+    let _ = (world, placement);
     #[cfg(feature = "dimension-2d")]
     if world
         .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
