@@ -7,6 +7,9 @@ mod context;
 mod hierarchy;
 mod nodes;
 
+#[cfg(test)]
+pub(super) use hierarchy::wire_drop_node_action;
+
 pub(super) fn wire_world_actions(window: &MainWindow, actions: &ActionContext) {
     context::wire_world_context_actions(window, actions);
     nodes::wire_world_node_actions(window, actions);

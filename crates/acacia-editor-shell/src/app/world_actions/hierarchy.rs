@@ -110,29 +110,10 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, context: &Action
         }
     });
 
-    actions.on_drop_node({
+    wire_drop_node_action(window, {
         let context = context.clone();
-        let weak = window.as_weak();
-        move |source_id, target_index, zone| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_world_hierarchy_drag_active(false);
-            let source_id = source_id.to_string();
-            let Some(target) = bridge
-                .get_world_hierarchy_rows()
-                .row_data(target_index.max(0) as usize)
-            else {
-                return;
-            };
-            let target_id = target.id.to_string();
-            let position = match zone {
-                0 => DropPosition::Before,
-                2 => DropPosition::After,
-                _ => DropPosition::Inside,
-            };
-            run_command(&context, &window, move |session| {
+        move |window, source_id, target_id, position| {
+            run_command(&context, window, move |session| {
                 session.move_node(&source_id, &target_id, position)
             });
         }
@@ -151,6 +132,43 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, context: &Action
             set_viewport_context_kind_surfaces(&window, context.ui().floating_windows(), "world");
             let snapshot = context.session().borrow().snapshot();
             sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+        }
+    });
+}
+
+/// Wire the generated Slint hierarchy-drop callback to a typed editor command
+/// dispatcher. Keeping the row-index and drop-zone translation at this boundary
+/// lets the production shell and its headless callback test cross the same ABI.
+pub(in crate::app) fn wire_drop_node_action(
+    window: &MainWindow,
+    dispatch: impl Fn(&MainWindow, String, String, DropPosition) + 'static,
+) {
+    let actions = window.global::<crate::EditorActions>();
+    actions.on_drop_node({
+        let weak = window.as_weak();
+        move |source_id, target_index, zone| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_world_hierarchy_drag_active(false);
+            let Some(target) = bridge
+                .get_world_hierarchy_rows()
+                .row_data(target_index.max(0) as usize)
+            else {
+                return;
+            };
+            let position = match zone {
+                0 => DropPosition::Before,
+                2 => DropPosition::After,
+                _ => DropPosition::Inside,
+            };
+            dispatch(
+                &window,
+                source_id.to_string(),
+                target.id.to_string(),
+                position,
+            );
         }
     });
 }

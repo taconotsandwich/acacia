@@ -344,9 +344,9 @@ impl EditorSession {
     }
 
     /// Move a node before/inside/after a target in one undoable command. Used by
-    /// the hierarchy panel's drag-and-drop reorder. Rejected moves (cycles, or a
-    /// move that would create a second root) come back as a `Failed` result whose
-    /// hints still refresh the console.
+    /// the hierarchy panel's drag-and-drop reorder. Rejected moves (cycles or
+    /// forbidden parent/child dimension edges) come back as a `Failed` result
+    /// whose hints still refresh the console.
     pub fn move_node(
         &mut self,
         source_id: &str,

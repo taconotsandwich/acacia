@@ -12,9 +12,9 @@ impl EditorState {
     /// last child. The destination parent's children `order` values are re-packed
     /// contiguously so the slot is exact; the source's former siblings keep their
     /// orders (which may leave a gap, harmless since order is only a sort key).
-    /// Structural illegalities (cycles, or a move that would create a second root)
-    /// are caught by `validate_node_graph` and returned as errors without
-    /// mutating, matching [`Self::reparent_node`].
+    /// Structural illegalities (cycles or forbidden parent/child dimension
+    /// edges) are returned as errors without mutating, matching
+    /// [`Self::reparent_node`]. World documents may contain multiple roots.
     pub fn move_node(
         &mut self,
         source_id: &str,
