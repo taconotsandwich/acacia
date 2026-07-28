@@ -297,16 +297,69 @@ fn web_browser_exports_use_uniform_reverse_dispatch() {
     assert!(!generated.contains("unsafe"));
 }
 
-fn csharp_jsexport_method_names(generated: &str) -> std::collections::BTreeSet<String> {
-    let mut names = std::collections::BTreeSet::new();
+fn expected_browser_export_signatures() -> std::collections::BTreeMap<String, String> {
+    [
+        (
+            "BrowserManagedVersion",
+            "public static int BrowserManagedVersion()",
+        ),
+        (
+            "BrowserInitializeForAcaciaHost",
+            "public static int BrowserInitializeForAcaciaHost()",
+        ),
+        (
+            "BrowserDispatchPacket",
+            "public static int BrowserDispatchPacket(int packetPtr, int packetLen)",
+        ),
+        (
+            "BrowserPlayEnter",
+            "public static int BrowserPlayEnter(int bufPtr, int bufLen, int outBufPtrPtr, int outBufLenPtr)",
+        ),
+        (
+            "BrowserPlayBeginGeneration",
+            "public static int BrowserPlayBeginGeneration()",
+        ),
+        (
+            "BrowserPlayBeginExit",
+            "public static int BrowserPlayBeginExit()",
+        ),
+        ("BrowserPlayExit", "public static int BrowserPlayExit()"),
+        (
+            "BrowserPlayFree",
+            "public static void BrowserPlayFree(int ptr)",
+        ),
+        (
+            "BrowserDataLoad",
+            "public static int BrowserDataLoad(int assetIdPtr, int assetIdLen, [JSMarshalAs<JSType.BigInt>] long typeId, int payloadPtr, int payloadLen)",
+        ),
+        (
+            "BrowserDataEvict",
+            "public static int BrowserDataEvict(int assetIdPtr, int assetIdLen)",
+        ),
+        (
+            "BrowserDataReload",
+            "public static int BrowserDataReload(int assetIdPtr, int assetIdLen, int payloadPtr, int payloadLen)",
+        ),
+    ]
+    .into_iter()
+    .map(|(name, signature)| (name.to_owned(), signature.to_owned()))
+    .collect()
+}
+
+fn csharp_jsexport_signatures(generated: &str) -> std::collections::BTreeMap<String, String> {
+    let mut signatures = std::collections::BTreeMap::new();
     let mut lines = generated.lines();
     while let Some(line) = lines.next() {
         if line.trim() != "[JSExport]" {
             continue;
         }
-        let signature = lines
+        let declaration = lines
             .next()
             .expect("every [JSExport] attribute must be followed by a method signature");
+        let signature = declaration
+            .trim()
+            .split_once(" =>")
+            .map_or_else(|| declaration.trim(), |(signature, _)| signature);
         let head = signature
             .split_once('(')
             .expect("a [JSExport] method signature must open a parameter list")
@@ -315,9 +368,14 @@ fn csharp_jsexport_method_names(generated: &str) -> std::collections::BTreeSet<S
             .rsplit_once(' ')
             .expect("a [JSExport] method signature must name a method")
             .1;
-        names.insert(name.to_owned());
+        assert!(
+            signatures
+                .insert(name.to_owned(), signature.to_owned())
+                .is_none(),
+            "generated C# declares duplicate [JSExport] method {name}"
+        );
     }
-    names
+    signatures
 }
 
 fn js_resolved_managed_export_names(generated: &str) -> std::collections::BTreeSet<String> {
@@ -332,19 +390,25 @@ fn js_resolved_managed_export_names(generated: &str) -> std::collections::BTreeS
         .split_once("];")
         .expect("the managed export name list must terminate")
         .0;
-    list.split(',')
-        .filter_map(|entry| {
-            entry
-                .trim()
-                .strip_prefix('"')?
-                .strip_suffix('"')
-                .map(str::to_owned)
-        })
-        .collect()
+    let list = list.trim();
+    let list = list.strip_suffix(',').unwrap_or(list);
+    let mut names = std::collections::BTreeSet::new();
+    for entry in list.split(',') {
+        let entry = entry.trim();
+        let name = entry
+            .strip_prefix('"')
+            .and_then(|entry| entry.strip_suffix('"'))
+            .expect("every managed export list entry must be a quoted name");
+        assert!(
+            names.insert(name.to_owned()),
+            "browser bridge JS resolves duplicate managed export {name}"
+        );
+    }
+    names
 }
 
 #[test]
-fn web_browser_export_names_agree_between_js_and_csharp() {
+fn web_browser_exports_match_the_independent_inventory_and_signatures() {
     let model = acacia_bindgen::ApiModel::load_str(
         r#"
         [[types]]
@@ -355,25 +419,17 @@ fn web_browser_export_names_agree_between_js_and_csharp() {
     .unwrap();
     let generated_js = acacia_bindgen::emit_web_bridge::emit_web_bridge_js(&model);
     let js_names = js_resolved_managed_export_names(&generated_js);
-    let csharp_names = csharp_jsexport_method_names(&emit_web_browser_exports_cs());
+    let csharp_signatures = csharp_jsexport_signatures(&emit_web_browser_exports_cs());
+    let expected = expected_browser_export_signatures();
+    let expected_names = expected.keys().cloned().collect();
 
-    assert!(
-        !csharp_names.is_empty(),
-        "generated browser exports declared no [JSExport] methods"
+    assert_eq!(
+        js_names, expected_names,
+        "browser bridge JS must resolve exactly the independently specified managed exports"
     );
-    let missing_from_js: Vec<&str> = csharp_names
-        .difference(&js_names)
-        .map(String::as_str)
-        .collect();
-    let missing_from_csharp: Vec<&str> = js_names
-        .difference(&csharp_names)
-        .map(String::as_str)
-        .collect();
-    assert!(
-        missing_from_js.is_empty() && missing_from_csharp.is_empty(),
-        "browser bridge export sets diverged: \
-         C# [JSExport] methods missing from the JS resolveManagedExports list: {missing_from_js:?}; \
-         JS resolved names missing from the generated C# [JSExport] methods: {missing_from_csharp:?}"
+    assert_eq!(
+        csharp_signatures, expected,
+        "generated C# must declare the exact browser export signatures and marshalling contract"
     );
 }
 
