@@ -37,7 +37,9 @@ tokio = { workspace = true, default-features = false, features = ["rt-multi-thre
 tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 insta.workspace = true
