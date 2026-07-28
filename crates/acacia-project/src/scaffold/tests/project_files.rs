@@ -1,15 +1,5 @@
 use super::*;
 
-fn acaciadata_type(body: &str) -> Option<&str> {
-    let first = body.lines().map(str::trim).find(|line| !line.is_empty())?;
-    let value = first
-        .strip_prefix("type")?
-        .trim_start()
-        .strip_prefix('=')?
-        .trim();
-    value.strip_prefix('"')?.strip_suffix('"')
-}
-
 fn create_package_project(project: &Path, name: &str, packages: &[&str]) {
     create_project_with_packages(
         project,
@@ -27,16 +17,13 @@ fn create_package_project(project: &Path, name: &str, packages: &[&str]) {
 }
 
 #[test]
-fn scaffolded_registry_declares_acaciadata_type_names() {
+fn scaffolded_registry_declares_node_type_names() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("typed-registry");
 
     create_project(&project, "typed-registry", ScaffoldOptions::default()).unwrap();
 
     let registry = project_registry_toml(&project);
-    // Every registered .acaciadata asset must declare a type_name matching
-    // its own `type` header, or `acacia build` rejects it while packing
-    // content groups.
     let mut checked = 0;
     for entry in registry.split("[[assets]]").skip(1) {
         let path_line = entry
@@ -44,21 +31,16 @@ fn scaffolded_registry_declares_acaciadata_type_names() {
             .find(|l| l.trim_start().starts_with("path = "))
             .unwrap();
         let path = path_line.split('"').nth(1).unwrap();
-        if !path.ends_with(".acaciadata") {
+        if !path.ends_with(".acacia") {
             continue;
         }
-        let body = std::fs::read_to_string(project.join(path)).unwrap();
-        let expected = acaciadata_type(&body).unwrap();
         assert!(
-            entry.contains(&format!("type_name = \"{expected}\"")),
-            "registry entry for {path} missing type_name=\"{expected}\":\n{entry}"
+            entry.contains("type_name = \"Node\""),
+            "registry entry for {path} missing type_name=\"Node\":\n{entry}"
         );
         checked += 1;
     }
-    assert!(
-        checked > 0,
-        "expected at least one .acaciadata registry entry"
-    );
+    assert!(checked > 0, "expected at least one .acacia registry entry");
 }
 
 #[test]
