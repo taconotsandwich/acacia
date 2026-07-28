@@ -243,6 +243,18 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("evidence/configuration/selection/target_inventory.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches.rs",
+        include_str!(
+            "evidence/configuration/selection/target_inventory/coverage_batches.rs"
+        ),
+    ),
+    (
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches.tsv",
+        include_str!(
+            "evidence/configuration/selection/target_inventory/coverage_batches.tsv"
+        ),
+    ),
+    (
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv",
         include_str!(
             "evidence/configuration/selection/target_inventory/deferred_targets.tsv"

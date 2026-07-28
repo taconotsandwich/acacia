@@ -193,6 +193,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/main.rs",
         "crates/acacia-dev/src/process_helpers.rs",
         "crates/acacia-dev/src/ui_session.rs",
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches.tsv",
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv",
         "crates/acacia-dev/src/verify.rs",
         "crates/acacia-dev/src/verify_steps.rs",
@@ -374,6 +375,10 @@ fn collect_runtime_rust_sources(
                 || relative
                     == Path::new(
                         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/tests.rs",
+                    )
+                || relative
+                    == Path::new(
+                        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/tests.rs",
                     );
             if !excluded {
                 output.insert(relative);

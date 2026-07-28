@@ -19,6 +19,9 @@ pub(crate) use model::{
     CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
 };
 
+#[path = "target_inventory/coverage_batches.rs"]
+mod coverage_batches;
+
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum ExecutingTarget {
     Library,
@@ -47,6 +50,11 @@ impl CargoInventory {
                     self,
                     &complete_catalog,
                 ));
+            }
+            if errors.is_empty() {
+                if let Err(error) = coverage_batches::validate_coverage_batch_registry() {
+                    errors.push(error);
+                }
             }
         }
         if errors.is_empty() {
