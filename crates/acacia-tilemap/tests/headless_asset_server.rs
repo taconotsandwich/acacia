@@ -13,11 +13,35 @@ use acacia_physics2d::{BodyType, Rigidbody2D};
 use acacia_render2d::{
     AlphaMode, FilterMode, Rect2, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas,
 };
-use acacia_tilemap::{
-    StoredTileCollision, StoredTileDef, StoredTileset, TileCell, TileData, Tilemap,
-    TilemapColliderChild, TilemapPlugin, Tileset,
-};
+use acacia_tilemap::{TileCell, TileData, Tilemap, TilemapColliderChild, TilemapPlugin, Tileset};
 use glam::{UVec2, Vec2};
+use serde::Serialize;
+
+#[derive(Serialize)]
+struct FixtureTileset {
+    atlas: AssetId,
+    tile_size: [u32; 2],
+    tiles: Vec<FixtureTile>,
+}
+
+#[derive(Serialize)]
+struct FixtureTile {
+    sprite_rect: Rect2,
+    anchor: Option<[f32; 2]>,
+    collision: Option<FixtureCollision>,
+    properties: HashMap<String, acacia_binary::Value>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum FixtureCollision {
+    Full,
+}
+
+fn encode_fixture(value: &impl Serialize) -> Vec<u8> {
+    let value = acacia_binary::to_value(value).expect("fixture must serialize");
+    acacia_binary::binary_value::encode(&value)
+}
 
 fn catalog_entry(
     id: AssetId,
@@ -54,7 +78,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     let sprite_id = AssetId::new();
 
     let texture_bytes = b"headless texture dependency".to_vec();
-    let atlas_bytes = toml::to_string(&StoredTextureAtlas {
+    let atlas_bytes = encode_fixture(&StoredTextureAtlas {
         texture: texture_id,
         width: 16,
         height: 16,
@@ -67,24 +91,21 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         }],
         filter_mode: FilterMode::Nearest,
         alpha_mode: AlphaMode::Straight,
-    })
-    .unwrap()
-    .into_bytes();
-    let tileset_bytes = toml::to_string(&StoredTileset {
+    });
+    let tileset_bytes = encode_fixture(&FixtureTileset {
         atlas: atlas_id,
         tile_size: [16, 16],
-        tiles: vec![StoredTileDef {
+        tiles: vec![FixtureTile {
             sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
-            collision: Some(StoredTileCollision::Full),
+            collision: Some(FixtureCollision::Full),
             properties: HashMap::new(),
         }],
-    })
-    .unwrap()
-    .into_bytes();
+    });
 
-    let mut catalog =
-        String::from("[[groups]]\nid = 1\nfile = \"authored.bin\"\ncompression = \"none\"\n\n");
+    let mut catalog = String::from(
+        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"authored.bin\"\ncompression = \"none\"\n\n",
+    );
     catalog.push_str(&catalog_entry(
         texture_id,
         "Texture",
