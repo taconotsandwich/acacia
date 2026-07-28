@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
@@ -17,17 +17,18 @@ use super::animation::animation_clip_inspector_fields;
 use super::asset_import::ProjectImportOptions;
 use super::data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
 use super::material_inspector::material_inspector_fields;
-use super::paths::{
-    asset_name, normalize_asset_path, resolve_asset_source_file, source_path_from_registry_path,
-};
+use super::paths::{asset_name, normalize_asset_path, source_path_from_registry_path};
 use super::scripts::EDITOR_SCRIPT_OUTPUT_DIR;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline::timeline_inspector_fields;
 use super::video_inspector::video_inspector_fields;
 use super::EditorProjectError;
 
+#[path = "asset_lifecycle/lifecycle_state.rs"]
+mod lifecycle_state;
 #[path = "asset_lifecycle/registry_io.rs"]
 mod registry_io;
+use lifecycle_state::{asset_lifecycle_state, AssetLifecycleScanContext};
 #[cfg(test)]
 use registry_io::fixture_worker_executable;
 pub(crate) use registry_io::{
@@ -203,12 +204,6 @@ pub(crate) fn load_asset_registry_with_scan(
 pub(crate) enum AssetLifecycleScan {
     Fast,
     Full,
-}
-
-#[derive(Clone, Copy)]
-enum AssetLifecycleScanContext<'a> {
-    Fast,
-    Full(&'a HashSet<acacia_core::AssetId>),
 }
 
 pub(crate) fn stale_source_paths_from_assets(assets: &[AssetEntry]) -> Vec<String> {
@@ -605,39 +600,6 @@ fn asset_entry_from_registry_entry_with_context(
         asset_entry = asset_entry.with_data_type_name(type_name);
     }
     Ok(asset_entry)
-}
-
-fn asset_lifecycle_state(
-    project_dir: &Path,
-    registry: &AssetRegistry,
-    entry: &RegistryEntry,
-    import_record: Option<&acacia_asset::ImportRecord>,
-    scan: AssetLifecycleScanContext<'_>,
-) -> Result<AssetLifecycleState, EditorProjectError> {
-    let source_path = source_path_from_registry_path(entry.path());
-    if resolve_asset_source_file(project_dir, &source_path)?.is_none() {
-        return Ok(AssetLifecycleState::SourceMissing);
-    }
-
-    if import_record.is_none() {
-        return Ok(AssetLifecycleState::Registered);
-    }
-
-    let stale_assets = match scan {
-        AssetLifecycleScanContext::Fast => return Ok(AssetLifecycleState::Imported),
-        AssetLifecycleScanContext::Full(stale_assets) => stale_assets,
-    };
-    let source_entry = registry
-        .lookup_by_path(&source_path)
-        .ok_or_else(|| acacia_asset::AssetRegistryError::NotFound(source_path.clone()))?;
-    if source_entry.importer().is_none() {
-        return Ok(AssetLifecycleState::ImportStale);
-    }
-    if stale_assets.contains(&source_entry.id()) {
-        return Ok(AssetLifecycleState::ImportStale);
-    }
-
-    Ok(AssetLifecycleState::Imported)
 }
 
 #[cfg(test)]
