@@ -9,13 +9,15 @@ mod tests {
 
     fn execute_request(source: &str) -> ImportExecuteRequest {
         let asset_id = AssetId::new();
+        let asset_root = std::env::temp_dir();
+        let source_path = asset_root.join(source);
         let source_key =
             acacia_asset::AssetKey::project(format!("assets/{source}")).unwrap();
         let request = ImportAnalyzeRequest::new(
             asset_id,
             source_key.clone(),
-            source,
-            std::env::temp_dir().to_string_lossy().into_owned(),
+            source_path.to_string_lossy().into_owned(),
+            asset_root.to_string_lossy().into_owned(),
             acacia_asset::ImporterSettings::empty(),
             acacia_asset::ImportTarget::default(),
             [(source_key, asset_id)].into_iter().collect(),
