@@ -208,3 +208,40 @@ fn nothing_depends_on_the_editor_shell() {
         offenders.join(", ")
     );
 }
+
+#[test]
+fn editor_mcp_tests_request_only_the_fixture_editor_feature() {
+    let metadata = metadata();
+    let package_id = workspace_member(metadata, "acacia-editor-mcp");
+    let package = metadata
+        .packages
+        .iter()
+        .find(|package| package.id == package_id)
+        .expect("acacia-editor-mcp should appear in cargo metadata");
+    let editor_dependencies = package
+        .dependencies
+        .iter()
+        .filter(|dependency| dependency.name == "acacia-editor")
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        editor_dependencies.len(),
+        1,
+        "acacia-editor-mcp must declare exactly one direct acacia-editor dependency"
+    );
+    let editor = editor_dependencies[0];
+    assert_eq!(
+        editor.kind,
+        DependencyKind::Development,
+        "the editor must remain test-only for acacia-editor-mcp"
+    );
+    assert!(
+        !editor.uses_default_features,
+        "MCP tests must not enable the editor's broad default feature set"
+    );
+    assert_eq!(
+        editor.features,
+        ["import-worker-fixtures"],
+        "MCP tests must explicitly request only the fixture-worker path"
+    );
+}
