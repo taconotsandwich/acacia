@@ -91,8 +91,11 @@ pub fn gpu_or_skip(result: Result<GpuDevice, GpuError>) -> Option<GpuDevice> {
 }
 
 #[must_use]
-pub fn gpu_action_or_skip<T>(result: Result<T, GpuError>) -> Option<T> {
-    let result = result.map_err(|error| GpuProbeFailure::from_gpu_error(&error));
+pub fn gpu_action_or_skip<T, E>(result: Result<T, E>) -> Option<T>
+where
+    GpuProbeFailure: From<E>,
+{
+    let result = result.map_err(GpuProbeFailure::from);
     resolve_probe(result)
 }
 

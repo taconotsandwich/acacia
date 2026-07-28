@@ -160,6 +160,12 @@ impl GpuProbeFailure {
     }
 }
 
+impl From<GpuError> for GpuProbeFailure {
+    fn from(error: GpuError) -> Self {
+        Self::from_gpu_error(&error)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GpuFacts {
     pub backend_id: u64,

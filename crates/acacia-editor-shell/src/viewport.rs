@@ -99,7 +99,7 @@ use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_gizmos::GizmoAxis;
 use acacia_gizmos::GizmoTool;
 #[cfg(test)]
-use acacia_gpu_test_support::{gpu_probe_or_skip, GpuProbeFailure, GpuProbeFailureClass};
+use acacia_gpu_test_support::{gpu_action_or_skip, GpuProbeFailure, GpuProbeFailureClass};
 #[cfg(test)]
 use acacia_node::{Transform2DData, Transform3DData};
 use acacia_render::config::{apply_authored_pipeline, PipelineConfig};
@@ -145,7 +145,7 @@ pub(super) fn gpu_readiness(ready: bool) -> Result<(), GpuProbeFailure> {
 
 #[cfg(test)]
 pub(super) fn gpu_ready_or_skip(ready: bool) -> bool {
-    gpu_probe_or_skip(gpu_readiness(ready)).is_some()
+    gpu_action_or_skip(gpu_readiness(ready)).is_some()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
