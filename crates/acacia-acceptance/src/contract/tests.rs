@@ -352,15 +352,25 @@ fn runner_capabilities_are_only_explicitly_authored_requirements() {
             },
         ]
     );
-    for invalid in [None, Some(""), Some("true"), Some("01"), Some(" 1")] {
-        assert!(
-            execution::validate_runner_capability_values(&capabilities, |_| {
-                invalid.map(std::ffi::OsString::from)
-            })
-            .is_err()
-        );
+    let probes = CapabilityProbeRegistry::default();
+    let missing = execution::preflight_runner_capability_values(&capabilities, &probes, |_| None);
+    assert_eq!(missing.status(), CapabilityPreflightStatus::Unavailable);
+    for invalid in ["", "true", "01", " 1", "1 "] {
+        let summary = execution::preflight_runner_capability_values(&capabilities, &probes, |_| {
+            Some(invalid.into())
+        });
+        assert_eq!(summary.status(), CapabilityPreflightStatus::Failed);
     }
-    execution::validate_runner_capability_values(&capabilities, |_| Some("1".into())).unwrap();
+    let unproven =
+        execution::preflight_runner_capability_values(&capabilities, &probes, |_| Some("1".into()));
+    assert_eq!(unproven.status(), CapabilityPreflightStatus::Failed);
+    assert!(unproven.outcomes().iter().all(|outcome| matches!(
+        outcome,
+        CapabilityPreflightOutcome::Failed {
+            reason: CapabilityPreflightReason::ProbeResultMissing,
+            ..
+        }
+    )));
 }
 
 #[test]

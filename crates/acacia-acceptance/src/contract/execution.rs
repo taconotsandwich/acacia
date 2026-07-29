@@ -1,3 +1,5 @@
+mod preflight;
+
 use std::{collections::BTreeSet, fmt};
 
 use acacia_validation::{GherkinScenarioId, OracleClass, OracleIndependence};
@@ -5,6 +7,15 @@ use acacia_validation::{GherkinScenarioId, OracleClass, OracleIndependence};
 use super::{
     AcceptanceEnvironment, AutomationMode, PlatformTarget, ReviewedFeatureCorpus,
     ScenarioCapability, ScenarioMetadata, ScenarioReviewStatus,
+};
+
+#[cfg(test)]
+pub(crate) use preflight::preflight_runner_capability_values;
+pub use preflight::{
+    preflight_runner_capability_environment, validate_runner_capability_environment,
+    CapabilityPreflightError, CapabilityPreflightOutcome, CapabilityPreflightReason,
+    CapabilityPreflightStatus, CapabilityPreflightSummary, CapabilityProbeFacts,
+    CapabilityProbeLease, CapabilityProbeRegistry,
 };
 
 const SCENARIO_TAG: &str = "scenario:";
@@ -278,30 +289,6 @@ fn runner_capability(capability: ScenarioCapability) -> RunnerCapability {
         environment_variable,
         required_value: "1",
     }
-}
-
-pub fn validate_runner_capability_environment(
-    capabilities: &[RunnerCapability],
-) -> Result<(), String> {
-    validate_runner_capability_values(capabilities, |name| std::env::var_os(name))
-}
-
-pub(super) fn validate_runner_capability_values(
-    capabilities: &[RunnerCapability],
-    mut value: impl FnMut(&str) -> Option<std::ffi::OsString>,
-) -> Result<(), String> {
-    for capability in capabilities {
-        let actual = value(capability.environment_variable);
-        if actual.as_deref() != Some(std::ffi::OsStr::new(capability.required_value)) {
-            return Err(format!(
-                "{} must equal `{}` for required `{}` capability",
-                capability.environment_variable,
-                capability.required_value,
-                capability.capability.as_str()
-            ));
-        }
-    }
-    Ok(())
 }
 
 pub(super) fn validate_automation_oracle(

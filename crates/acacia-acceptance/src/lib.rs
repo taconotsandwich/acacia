@@ -18,10 +18,13 @@ pub use acacia_validation::{
     ValidationOutcome,
 };
 pub use contract::{
-    checked_in_scenario_catalog, load_features, required_runner_capabilities,
-    review_feature_corpus, validate_feature_catalog, validate_feature_metadata,
-    validate_feature_suite, validate_runner_capability_environment, validate_step_definitions,
-    AcceptanceEnvironment, AutomationMode, ClockControl, ExecutionPartition, ExecutionTarget,
+    checked_in_scenario_catalog, load_features, preflight_runner_capability_environment,
+    required_runner_capabilities, review_feature_corpus, validate_feature_catalog,
+    validate_feature_metadata, validate_feature_suite, validate_runner_capability_environment,
+    validate_step_definitions, AcceptanceEnvironment, AutomationMode, CapabilityPreflightError,
+    CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
+    CapabilityPreflightSummary, CapabilityProbeFacts, CapabilityProbeLease,
+    CapabilityProbeRegistry, ClockControl, ExecutionPartition, ExecutionTarget,
     FeatureContractError, FixedTimestep, PlatformTarget, RandomnessControl, ReviewedFeatureCorpus,
     ReviewedFeatureExecution, RunnerCapability, ScenarioAdapter, ScenarioCapability,
     ScenarioCatalog, ScenarioCatalogEntry, ScenarioMetadata, ScenarioReviewStatus,
