@@ -1,6 +1,12 @@
+mod capability_plan;
+#[cfg(test)]
+mod capability_plan_tests;
 mod preflight;
 
-use std::{collections::BTreeSet, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 use acacia_validation::{GherkinScenarioId, OracleClass, OracleIndependence};
 
@@ -9,6 +15,9 @@ use super::{
     ScenarioCapability, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
 };
 
+pub use capability_plan::{
+    plan_runner_capability_environment, CapabilityExecutionDecision, CapabilityExecutionPlan,
+};
 #[cfg(test)]
 pub(crate) use preflight::preflight_runner_capability_values;
 pub use preflight::{
@@ -120,6 +129,7 @@ pub struct ExecutionPartition {
     target: ExecutionTarget,
     scenario_ids: BTreeSet<String>,
     execution_ids: BTreeSet<ScenarioExecutionId>,
+    execution_capabilities: BTreeMap<ScenarioExecutionId, BTreeSet<ScenarioCapability>>,
 }
 
 impl ExecutionPartition {
@@ -158,6 +168,7 @@ impl ExecutionPartition {
         let mut inventory_execution_ids = BTreeSet::new();
         let mut scenario_ids = BTreeSet::new();
         let mut execution_ids = BTreeSet::new();
+        let mut execution_capabilities = BTreeMap::new();
         for scenario in metadata {
             if !inventory_ids.insert(scenario.scenario_id.as_str()) {
                 return Err(format!(
@@ -175,7 +186,10 @@ impl ExecutionPartition {
             }
             if approved.contains(&scenario.scenario_id) && target.matches(scenario) {
                 scenario_ids.insert(scenario.scenario_id.to_string());
-                execution_ids.extend(scenario_execution_ids);
+                for execution_id in scenario_execution_ids {
+                    execution_ids.insert(execution_id.clone());
+                    execution_capabilities.insert(execution_id, scenario.capabilities.clone());
+                }
             }
         }
         if execution_ids.is_empty() {
@@ -187,6 +201,7 @@ impl ExecutionPartition {
             target,
             scenario_ids,
             execution_ids,
+            execution_capabilities,
         })
     }
 

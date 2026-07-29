@@ -22,13 +22,15 @@ pub use catalog::{
     ScenarioCatalogEntry, ScenarioReviewStatus,
 };
 pub use execution::{
-    preflight_runner_capability_environment, required_runner_capabilities,
-    validate_runner_capability_environment, CapabilityPreflightError, CapabilityPreflightOutcome,
-    CapabilityPreflightReason, CapabilityPreflightStatus, CapabilityPreflightSummary,
-    CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry, ExecutionPartition,
-    ExecutionTarget, RunnerCapability, ANDROID_TOOLCHAIN_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV,
-    GPU_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
-    TARGET_DEVICE_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
+    plan_runner_capability_environment, preflight_runner_capability_environment,
+    required_runner_capabilities, validate_runner_capability_environment,
+    CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightError,
+    CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
+    CapabilityPreflightSummary, CapabilityProbeFacts, CapabilityProbeLease,
+    CapabilityProbeRegistry, ExecutionPartition, ExecutionTarget, RunnerCapability,
+    ANDROID_TOOLCHAIN_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
+    NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV, TARGET_DEVICE_CAPABILITY_ENV,
+    WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
 pub use execution_identity::{
     runtime_scenario_execution_id, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId,
