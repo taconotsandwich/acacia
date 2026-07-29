@@ -434,6 +434,14 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../acacia-acceptance/src/scenario/evidence.rs"),
     ),
     (
+        "crates/acacia-acceptance/src/scenario/oracles.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/oracles.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/scenario/oracles/runtime.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/oracles/runtime.rs"),
+    ),
+    (
         "crates/acacia-acceptance/src/scenario/plan.rs",
         include_str!("../../../../acacia-acceptance/src/scenario/plan.rs"),
     ),

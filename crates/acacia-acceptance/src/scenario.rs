@@ -1,5 +1,6 @@
 mod adapters;
 mod evidence;
+mod oracles;
 mod plan;
 mod processes;
 #[cfg(test)]
@@ -25,6 +26,11 @@ pub use adapters::{
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
+pub use oracles::{
+    project_complete_node_file, project_named_3d_node, project_world_roots,
+    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimeRootNodeProjection,
+    RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
+};
 pub use plan::{ScenarioCompletionSink, ScenarioPlan};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 

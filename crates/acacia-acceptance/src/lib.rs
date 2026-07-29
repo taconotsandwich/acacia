@@ -72,10 +72,13 @@ pub use qualification::{
     AcceptanceQualificationError, AcceptanceRunAuthoritySeed,
 };
 pub use scenario::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RuntimePlayAdapter,
-    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
-    ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
-    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
+    project_complete_node_file, project_named_3d_node, project_world_roots, InstalledAdapterReport,
+    InstalledClockControl, InstalledRandomnessControl, RuntimeNode3dProjection,
+    RuntimeNodeFileProjection, RuntimePlayAdapter, RuntimeRootNodeProjection,
+    RuntimeTransform3dProjection, RuntimeWorldRootsProjection, ScenarioAdapterResources,
+    ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry,
+    ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
+    ScenarioTeardownPhaseReport, ScenarioTeardownReport,
 };
 
 /// State threaded through the steps of one scenario.

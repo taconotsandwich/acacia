@@ -37,6 +37,7 @@ use crate::{
 mod adapter_installation;
 mod evidence_lifecycle;
 mod negative_control_recording;
+mod runtime_smoke;
 
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";
 const HELPER_PID_FILE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_PID_FILE";
@@ -121,7 +122,8 @@ fn installed_scope_with_metadata(
     fixture_name: &str,
     metadata: ScenarioMetadata,
 ) -> (ScenarioScope, CompletionRecords) {
-    let (plan, recorded) = plan_with_completion(fixture_name, metadata);
+    let (plan, recorded) =
+        plan_with_completion_from(fixture_name, FixtureSourceKind::Local, metadata);
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     (scope, recorded)
@@ -131,9 +133,17 @@ fn plan_with_completion(
     fixture_name: &str,
     metadata: ScenarioMetadata,
 ) -> (ScenarioPlan, CompletionRecords) {
+    plan_with_completion_from(fixture_name, FixtureSourceKind::Local, metadata)
+}
+
+fn plan_with_completion_from(
+    fixture_name: &str,
+    source_kind: FixtureSourceKind,
+    metadata: ScenarioMetadata,
+) -> (ScenarioPlan, CompletionRecords) {
     let fixture = identify_fixture_source(
         fixture_name,
-        FixtureSourceKind::Local,
+        source_kind,
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures"),
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples"),
     )
