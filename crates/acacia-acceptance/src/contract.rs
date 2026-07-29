@@ -21,6 +21,7 @@ pub use catalog::{
     checked_in_scenario_catalog, ReviewedFeatureCorpus, ReviewedFeatureExecution, ScenarioCatalog,
     ScenarioCatalogEntry, ScenarioReviewStatus,
 };
+pub(crate) use execution::runner_capability;
 pub use execution::{
     collect_host_capability_probes, plan_runner_capability_environment,
     preflight_runner_capability_environment, required_runner_capabilities,

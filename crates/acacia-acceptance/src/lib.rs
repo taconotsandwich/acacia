@@ -36,9 +36,14 @@ pub use contract::{
     WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
 pub use evidence::{
-    AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceAggregationError, EvidenceOutput,
-    EvidenceReport, EvidenceSummary, ManualEvidenceSubmission, ManualJudgmentArtifact,
-    ScenarioEvidence, ScenarioEvidenceCollector, EVIDENCE_ENV, FINAL_MARKER,
+    ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError,
+    AutomatedEvidenceEnvelope, AutomatedRunSubject, CapabilityDecision,
+    CapabilityDecisionEvidence, CapabilityDecisionEvidenceError, EvidenceAggregationError,
+    EvidenceOutput, EvidenceReport, EvidenceSummary, ManualEvidenceSubmission,
+    ManualJudgmentArtifact, ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactIdError,
+    ScenarioArtifactSet, ScenarioArtifactSetError, ScenarioEvidence, ScenarioEvidenceCollector,
+    ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted,
+    ScenarioTeardownNotStartedKind, EVIDENCE_ENV, FINAL_MARKER,
 };
 pub use feature_identity::FeatureCorpusSnapshot;
 pub use fixture::{

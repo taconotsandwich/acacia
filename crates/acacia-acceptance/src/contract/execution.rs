@@ -309,7 +309,7 @@ pub fn required_runner_capabilities(
         .collect::<Vec<_>>())
 }
 
-fn runner_capability(capability: ScenarioCapability) -> RunnerCapability {
+pub(crate) fn runner_capability(capability: ScenarioCapability) -> RunnerCapability {
     let environment_variable = match capability {
         ScenarioCapability::Gpu => GPU_CAPABILITY_ENV,
         ScenarioCapability::NativeFfi => NATIVE_FFI_CAPABILITY_ENV,

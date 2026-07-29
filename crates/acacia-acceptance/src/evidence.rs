@@ -1,7 +1,9 @@
+mod artifact;
 mod collector;
 mod envelope;
 mod format;
 mod manual;
+mod model;
 mod output;
 mod runtime_metadata;
 
@@ -25,10 +27,20 @@ use crate::{
     ScenarioTeardownReport,
 };
 
+pub use artifact::{
+    ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError,
+    ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactIdError, ScenarioArtifactSet,
+    ScenarioArtifactSetError,
+};
 pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
 pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
 pub use format::{EvidenceReport, EvidenceSummary, ScenarioEvidence, FINAL_MARKER};
 pub use manual::{ManualEvidenceSubmission, ManualJudgmentArtifact};
+pub use model::{
+    CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError,
+    ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted,
+    ScenarioTeardownNotStartedKind,
+};
 pub use output::{EvidenceOutput, EVIDENCE_ENV};
 
 #[cfg(test)]
@@ -551,9 +563,13 @@ impl EvidenceAccumulator {
 }
 
 #[cfg(test)]
+mod artifact_tests;
+#[cfg(test)]
 mod envelope_tests;
 #[cfg(test)]
 mod manual_tests;
+#[cfg(test)]
+mod model_tests;
 #[cfg(test)]
 mod outline_identity_tests;
 #[cfg(test)]
