@@ -28,6 +28,7 @@ acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+acacia-storage = { path = "../acacia-storage" }
 acacia-validation = { path = "../acacia-validation" }
 base64.workspace = true
 cucumber = { workspace = true }

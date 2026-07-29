@@ -63,6 +63,7 @@ dependencies = [
  "acacia-paths",
  "acacia-process-supervisor",
  "acacia-script-cs",
+ "acacia-storage",
  "acacia-validation",
  "base64 0.22.1",
  "cucumber",

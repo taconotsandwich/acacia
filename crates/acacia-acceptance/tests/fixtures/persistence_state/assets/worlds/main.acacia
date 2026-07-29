@@ -1,0 +1,10 @@
+[node_file]
+id = "00000000-0000-0000-0000-0000000000c8"
+name = "PersistenceState"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000081"
+name = "PersistenceRoot"
+dimension = "3d"
+order = 0

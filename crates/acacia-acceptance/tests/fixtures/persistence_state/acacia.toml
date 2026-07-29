@@ -1,0 +1,12 @@
+[project]
+name = "persistence_state"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-storage"]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
