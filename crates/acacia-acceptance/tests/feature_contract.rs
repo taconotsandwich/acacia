@@ -130,7 +130,8 @@ fn pre_run_feature_identity_detects_same_metadata_same_line_step_mutation() {
                     @requirement:runtime.feature.identity @criticality:required \
                     @oracle:state-transition @independence:independently-derived \
                     @environment:headless @deterministic\n  \
-                    Scenario: Feature identity\n    Then the original body\n";
+                    Scenario: Feature identity\n    Given a stable setup\n    \
+                    When the identity snapshot is captured\n    Then the original body\n";
     fs::write(&path, original).unwrap();
     let before = load_features(&path).unwrap();
     let before_metadata = validate_feature_metadata(&before).unwrap();
