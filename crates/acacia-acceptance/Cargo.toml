@@ -19,7 +19,7 @@ test = false
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib", features = ["host-symbol"] }
+acacia-dylib = { path = "../acacia-dylib", features = ["host-symbol", "loader"] }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
@@ -41,3 +41,7 @@ serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.186"
+
+[dev-dependencies]
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
