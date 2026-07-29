@@ -12,8 +12,9 @@ use std::{
 
 use super::*;
 use crate::{
-    fixture::fixture_content_digest, AcceptanceEnvironment, ExecutionClass, FixtureFileIdentity,
-    FixtureIdentity, FixtureSourceKind,
+    fixture::fixture_content_digest, AcceptanceEnvironment, ExecutionClass, FixedTimestep,
+    FixtureFileIdentity, FixtureIdentity, FixtureSourceKind, GherkinScenarioId, RandomnessControl,
+    ScenarioDeterminism,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -28,13 +29,14 @@ fn metadata_for_class(scenario_id: &str, execution_class: ExecutionClass) -> Sce
         source_line: 1,
         feature: "Evidence fixture".to_owned(),
         scenario: "Evidence scenario".to_owned(),
-        scenario_id: scenario_id.to_owned(),
+        scenario_id: GherkinScenarioId::parse(scenario_id).unwrap(),
         requirement_id: RequirementId::parse("runtime.evidence.test").unwrap(),
         criticality: RequirementCriticality::Required,
         oracle_class: OracleClass::StateTransition,
         oracle_independence: OracleIndependence::IndependentlyDerived,
         environment: AcceptanceEnvironment::Headless,
         execution_class,
+        determinism: determinism(),
     }
 }
 
@@ -51,6 +53,8 @@ fn tags_for_class(scenario_id: &str, execution_class: ExecutionClass) -> Vec<Str
         "independence:independently-derived".to_owned(),
         "environment:headless".to_owned(),
         execution_class.tag().to_owned(),
+        "randomness:none".to_owned(),
+        "timestep:1/60".to_owned(),
     ]
 }
 
@@ -116,6 +120,7 @@ pub(super) fn completed_report(
             oracle_independence: OracleIndependence::IndependentlyDerived,
             environment: AcceptanceEnvironment::Headless,
             execution_class: ExecutionClass::Deterministic,
+            determinism: determinism(),
             fixture: fixture(),
             outcome,
             duration_ms: 17,
@@ -125,215 +130,15 @@ pub(super) fn completed_report(
     .unwrap()
 }
 
-#[test]
-fn evidence_format_round_trips_escaped_fields_and_marker_counts() {
-    let report = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "passed\twith newline\nand Unicode λ",
-    );
-    let encoded = report.encode();
-    assert_eq!(EvidenceReport::parse(&encoded).unwrap(), report);
-    assert_eq!(
-        report.marker(),
-        "ACACIA_ACCEPTANCE_FINAL_V1 selected=1 passed=1 failed=0 skipped=0"
-    );
+fn determinism() -> ScenarioDeterminism {
+    ScenarioDeterminism {
+        randomness: Some(RandomnessControl::None),
+        fixed_timestep: Some(FixedTimestep::parse("1/60").unwrap()),
+    }
 }
 
-#[test]
-fn evidence_scope_is_mandatory_unique_canonical_and_row_bound() {
-    let encoded = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "completed",
-    )
-    .encode();
-    let missing = encoded.replacen("scope\tdeterministic\n", "", 1);
-    assert!(EvidenceReport::parse(&missing)
-        .unwrap_err()
-        .contains("expected execution scope"));
-
-    let duplicate = encoded.replacen(
-        "scope\tdeterministic\n",
-        "scope\tdeterministic\nscope\tdeterministic\n",
-        1,
-    );
-    assert!(EvidenceReport::parse(&duplicate)
-        .unwrap_err()
-        .contains("duplicate evidence execution scope"));
-
-    let unknown = encoded.replacen("scope\tdeterministic", "scope\tautomatic", 1);
-    assert!(EvidenceReport::parse(&unknown)
-        .unwrap_err()
-        .contains("unknown execution class"));
-
-    let relabeled_scope = encoded.replacen("scope\tdeterministic", "scope\tgpu", 1);
-    assert!(EvidenceReport::parse(&relabeled_scope)
-        .unwrap_err()
-        .contains("outside report scope `gpu`"));
-
-    let relabeled_row = encoded.replacen(
-        "\tdeterministic\tlocal\tevidence-fixture\t",
-        "\tgpu\tlocal\tevidence-fixture\t",
-        1,
-    );
-    assert!(EvidenceReport::parse(&relabeled_row)
-        .unwrap_err()
-        .contains("outside report scope `deterministic`"));
-}
-
-#[test]
-fn evidence_report_rejects_empty_and_mixed_execution_scopes() {
-    assert!(EvidenceReport::new(ExecutionClass::Gpu, Vec::new())
-        .unwrap_err()
-        .contains("contains no scenarios"));
-
-    let mut evidence = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "completed",
-    )
-    .scenarios()[0]
-        .clone();
-    evidence.execution_class = ExecutionClass::Gpu;
-    assert!(
-        EvidenceReport::new(ExecutionClass::Deterministic, vec![evidence])
-            .unwrap_err()
-            .contains("outside report scope")
-    );
-}
-
-#[test]
-fn obsolete_evidence_schema_identity_is_rejected() {
-    let report = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "completed",
-    );
-    let obsolete = report.encode().replacen(
-        "schema=class-fixture-authority-mode-bytes-sha256",
-        "schema=scenario-fixture-bytes-sha256",
-        1,
-    );
-    let error =
-        EvidenceReport::parse(&obsolete).expect_err("old record layout must not share an identity");
-    assert!(error.contains("expected evidence header"));
-}
-
-#[test]
-fn evidence_parser_rejects_noncanonical_line_endings_and_numeric_fields() {
-    let encoded = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "completed",
-    )
-    .encode();
-    assert!(EvidenceReport::parse(&encoded.replace('\n', "\r\n")).is_err());
-
-    let leading_duration = encoded.replacen("\t17\tcompleted\n", "\t017\tcompleted\n", 1);
-    assert!(EvidenceReport::parse(&leading_duration)
-        .unwrap_err()
-        .contains("canonical byte encoding"));
-
-    let leading_summary = encoded.replacen("summary\t1\t1", "summary\t01\t1", 1);
-    assert!(EvidenceReport::parse(&leading_summary)
-        .unwrap_err()
-        .contains("canonical byte encoding"));
-
-    let leading_file_length = encoded.replacen("%7C15%7C", "%7C015%7C", 1);
-    assert!(EvidenceReport::parse(&leading_file_length)
-        .unwrap_err()
-        .contains("canonical byte encoding"));
-}
-
-#[test]
-fn evidence_parser_rejects_duplicate_scenario_records() {
-    let report = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "completed",
-    );
-    let encoded = report.encode();
-    let scenario_line = encoded
-        .lines()
-        .find(|line| line.starts_with("scenario\t"))
-        .unwrap();
-    let duplicated = encoded.replace("summary\t", &format!("{scenario_line}\nsummary\t"));
-    let error =
-        EvidenceReport::parse(&duplicated).expect_err("duplicate evidence records must fail");
-    assert!(error.contains("duplicate or out of order"));
-}
-
-#[test]
-fn evidence_parser_rejects_noncanonical_percent_encoding() {
-    let report = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "line one\nline two",
-    );
-    let encoded = report.encode();
-    let lowercase_escape = encoded.replacen("%0A", "%0a", 1);
-    let over_encoded = encoded.replacen("runtime-evidence-001", "%72untime-evidence-001", 1);
-
-    assert!(EvidenceReport::parse(&lowercase_escape)
-        .unwrap_err()
-        .contains("canonical percent encoding"));
-    assert!(EvidenceReport::parse(&over_encoded)
-        .unwrap_err()
-        .contains("canonical percent encoding"));
-}
-
-#[test]
-fn evidence_parser_rejects_unknown_qualification_values() {
-    let report = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "completed",
-    );
-    let encoded = report.encode();
-    let unknown_criticality = encoded.replacen("\trequired\t", "\tmandatory\t", 1);
-    let unknown_independence =
-        encoded.replacen("\tindependently-derived\t", "\tself-confirming\t", 1);
-
-    assert!(EvidenceReport::parse(&unknown_criticality)
-        .unwrap_err()
-        .contains("invalid requirement criticality"));
-    assert!(EvidenceReport::parse(&unknown_independence)
-        .unwrap_err()
-        .contains("invalid oracle independence"));
-}
-
-#[test]
-fn evidence_parser_rejects_tampered_fixture_bytes() {
-    let report = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "completed",
-    );
-    let encoded = report.encode();
-    let tampered = encoded.replacen("5B70726F", "5B70736F", 1);
-    assert_ne!(tampered, encoded, "fixture byte sentinel must be present");
-
-    let error = EvidenceReport::parse(&tampered)
-        .expect_err("recorded fixture bytes must match their digest");
-    assert!(error.contains("digest does not match recorded bytes"));
-}
-
-#[test]
-fn evidence_report_rejects_internally_inconsistent_fixture_identity() {
-    let mut evidence = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Passed,
-        "completed",
-    )
-    .scenarios()[0]
-        .clone();
-    evidence.fixture.files[0].contents[0] ^= 1;
-
-    let error = EvidenceReport::new(ExecutionClass::Deterministic, vec![evidence])
-        .expect_err("fixture identity construction must validate exact bytes");
-    assert!(error.contains("digest does not match recorded bytes"));
-}
+mod format_cases;
+mod runtime_determinism;
 
 #[test]
 fn zero_selected_scenarios_is_an_aggregation_failure() {

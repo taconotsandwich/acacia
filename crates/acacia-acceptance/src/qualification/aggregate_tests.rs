@@ -3,14 +3,32 @@ use std::collections::BTreeMap;
 use acacia_validation::{EvidenceDigest, ValidationOutcome};
 
 use super::{
-    qualify_acceptance_reports, AcceptanceEvidenceSubmission, AcceptanceQualificationError,
+    AcceptanceAggregateQualification, AcceptanceEvidenceSubmission, AcceptanceQualificationError,
 };
 use crate::{ExecutionClass, FixtureIdentity, ManualEvidenceSubmission, ScenarioMetadata};
 
-use super::tests::{
-    envelope, fixtures, report, run_provenance, scenario, scenario_evidence, TempRepository,
-    TEST_REVISION,
+use super::test_support::{
+    envelope, fixtures, report, reviewed_corpus, run_provenance, scenario, scenario_evidence,
+    TempRepository, TEST_REVISION,
 };
+
+fn qualify_acceptance_reports(
+    repository: &TempRepository,
+    _metadata: &[ScenarioMetadata],
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    submissions: Vec<AcceptanceEvidenceSubmission>,
+    manual_submissions: Vec<ManualEvidenceSubmission>,
+    repository_revision: &str,
+) -> Result<AcceptanceAggregateQualification, AcceptanceQualificationError> {
+    let reviewed = reviewed_corpus(repository);
+    super::aggregate::qualify_acceptance_reports(
+        &reviewed,
+        fixtures,
+        submissions,
+        manual_submissions,
+        repository_revision,
+    )
+}
 
 fn submission(
     repository: &TempRepository,
@@ -30,7 +48,7 @@ fn submission(
     }
 }
 
-fn manual_submission(
+pub(super) fn manual_submission(
     repository: &TempRepository,
     metadata: &ScenarioMetadata,
     invocation: &str,
@@ -74,7 +92,7 @@ fn aggregate_requires_every_authored_automated_and_manual_class() {
     let resolved = fixtures(&metadata);
 
     let aggregate = qualify_acceptance_reports(
-        repository.root(),
+        &repository,
         &metadata,
         &resolved,
         vec![submission(
@@ -153,7 +171,7 @@ fn aggregate_qualifies_only_with_distinct_evidence_for_all_four_classes() {
     );
 
     let aggregate = qualify_acceptance_reports(
-        repository.root(),
+        &repository,
         &metadata,
         &resolved,
         submissions,
@@ -182,7 +200,7 @@ fn aggregate_preserves_the_single_complete_deterministic_gate() {
     let resolved = fixtures(&metadata);
 
     let aggregate = qualify_acceptance_reports(
-        repository.root(),
+        &repository,
         &metadata,
         &resolved,
         vec![submission(
@@ -215,7 +233,7 @@ fn aggregate_rejects_unauthored_duplicate_and_replayed_submissions() {
     let mut unauthored_evidence = scenario_evidence(&deterministic);
     unauthored_evidence.execution_class = ExecutionClass::Wallclock;
     let unauthored = qualify_acceptance_reports(
-        repository.root(),
+        &repository,
         &metadata,
         &resolved,
         vec![AcceptanceEvidenceSubmission {
@@ -239,7 +257,7 @@ fn aggregate_rejects_unauthored_duplicate_and_replayed_submissions() {
     ));
 
     let duplicate_class = qualify_acceptance_reports(
-        repository.root(),
+        &repository,
         &metadata,
         &resolved,
         vec![
@@ -268,7 +286,7 @@ fn aggregate_rejects_unauthored_duplicate_and_replayed_submissions() {
 
     let replay = submission(&repository, &resolved, &deterministic, "replayed-run");
     let replayed = qualify_acceptance_reports(
-        repository.root(),
+        &repository,
         &metadata,
         &resolved,
         vec![
@@ -297,7 +315,7 @@ fn aggregate_rejects_duplicate_or_unauthored_manual_attestations() {
     let resolved = fixtures(&metadata);
 
     let duplicate = qualify_acceptance_reports(
-        repository.root(),
+        &repository,
         &metadata,
         &resolved,
         Vec::new(),
@@ -323,7 +341,7 @@ fn aggregate_rejects_duplicate_or_unauthored_manual_attestations() {
     let automated_metadata = vec![automated.clone()];
     let automated_resolved = fixtures(&automated_metadata);
     let unauthored = qualify_acceptance_reports(
-        automated_repository.root(),
+        &automated_repository,
         &automated_metadata,
         &automated_resolved,
         vec![submission(

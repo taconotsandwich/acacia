@@ -1,13 +1,10 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::ValidationOutcome;
 
 use crate::{
     AutomatedEvidenceEnvelope, ExecutionClass, FixtureIdentity, ManualEvidenceSubmission,
-    ScenarioMetadata,
+    ReviewedFeatureCorpus,
 };
 
 use super::{
@@ -72,13 +69,14 @@ impl AcceptanceAggregateQualification {
 }
 
 pub fn qualify_acceptance_reports(
-    repository_root: &Path,
-    metadata: &[ScenarioMetadata],
+    reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
     submissions: Vec<AcceptanceEvidenceSubmission>,
     manual_submissions: Vec<ManualEvidenceSubmission>,
     repository_revision: &str,
 ) -> Result<AcceptanceAggregateQualification, AcceptanceQualificationError> {
+    let metadata = reviewed.metadata();
+    let scenario_catalog = reviewed.catalog();
     require_nonempty(repository_revision, "repository revision")?;
     if metadata.is_empty() {
         return Err(AcceptanceQualificationError::InvalidInput(
@@ -86,9 +84,16 @@ pub fn qualify_acceptance_reports(
         ));
     }
 
-    let repository = TrustedRepository::open(repository_root)?;
-    repository.require_complete_inventory(metadata)?;
-    catalog_from_metadata(&repository, metadata, repository_revision, None)?.validate()?;
+    let repository = TrustedRepository::open(reviewed)?;
+    repository.require_complete_inventory(metadata, scenario_catalog)?;
+    catalog_from_metadata(
+        &repository,
+        scenario_catalog,
+        metadata,
+        repository_revision,
+        None,
+    )?
+    .validate()?;
     require_fixture_inventory(metadata, fixtures)?;
 
     let expected = metadata
@@ -156,13 +161,8 @@ pub fn qualify_acceptance_reports(
                 });
                 continue;
             };
-            let qualification = qualify_manual_evidence(
-                repository_root,
-                metadata,
-                fixtures,
-                submission,
-                repository_revision,
-            )?;
+            let qualification =
+                qualify_manual_evidence(reviewed, fixtures, submission, repository_revision)?;
             executions.push(AcceptanceExecutionQualification {
                 execution_class,
                 outcome: qualification.assessment.outcome(),
@@ -179,8 +179,7 @@ pub fn qualify_acceptance_reports(
             continue;
         };
         let qualification = qualify_acceptance_report(
-            repository_root,
-            metadata,
+            reviewed,
             fixtures,
             &submission.envelope,
             repository_revision,

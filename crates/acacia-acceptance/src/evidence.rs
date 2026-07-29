@@ -1,3 +1,4 @@
+mod determinism;
 mod envelope;
 mod format;
 mod manual;
@@ -23,8 +24,8 @@ use cucumber::{
 };
 
 use crate::{
-    contract::valid_kebab_id, fixture::fixture_step_selection, ExecutionClass, ExecutionPartition,
-    FixtureIdentity, ScenarioMetadata,
+    fixture::fixture_step_selection, ExecutionClass, ExecutionPartition, FixtureIdentity,
+    GherkinScenarioId, ScenarioDeterminism, ScenarioMetadata,
 };
 
 pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
@@ -71,6 +72,7 @@ struct EvidenceSeed {
     oracle_independence: acacia_validation::OracleIndependence,
     environment: crate::AcceptanceEnvironment,
     execution_class: crate::ExecutionClass,
+    determinism: ScenarioDeterminism,
     fixture: FixtureIdentity,
 }
 
@@ -103,13 +105,18 @@ impl EvidenceAccumulator {
         let partition = ExecutionPartition::from_metadata(&metadata, execution_class)?;
         let mut expected = HashMap::new();
         for scenario in metadata {
-            let fixture = fixtures.remove(&scenario.scenario_id).ok_or_else(|| {
-                format!(
-                    "scenario `{}` has no resolved fixture identity",
-                    scenario.scenario_id
-                )
-            })?;
-            if !partition.scenario_ids().contains(&scenario.scenario_id) {
+            let fixture = fixtures
+                .remove(scenario.scenario_id.as_str())
+                .ok_or_else(|| {
+                    format!(
+                        "scenario `{}` has no resolved fixture identity",
+                        scenario.scenario_id
+                    )
+                })?;
+            if !partition
+                .scenario_ids()
+                .contains(scenario.scenario_id.as_str())
+            {
                 continue;
             }
             let seed = EvidenceSeed {
@@ -119,10 +126,11 @@ impl EvidenceAccumulator {
                 oracle_independence: scenario.oracle_independence,
                 environment: scenario.environment,
                 execution_class: scenario.execution_class,
+                determinism: scenario.determinism,
                 fixture,
             };
             if expected
-                .insert(scenario.scenario_id.clone(), seed)
+                .insert(scenario.scenario_id.to_string(), seed)
                 .is_some()
             {
                 return Err(format!(
@@ -246,6 +254,7 @@ impl EvidenceAccumulator {
             oracle_independence: running.seed.oracle_independence,
             environment: running.seed.environment,
             execution_class: running.seed.execution_class,
+            determinism: running.seed.determinism,
             fixture: running.seed.fixture,
             outcome,
             duration_ms: finished_at
@@ -297,13 +306,15 @@ impl EvidenceAccumulator {
             .filter_map(|tag| tag.strip_prefix("scenario:"))
             .collect::<Vec<_>>();
         match ids.as_slice() {
-            [id] if valid_kebab_id(id) => Some((*id).to_owned()),
-            [id] => {
-                self.errors.push(format!(
-                    "runtime event carried malformed scenario ID `{id}`"
-                ));
-                None
-            }
+            [id] => match GherkinScenarioId::parse(*id) {
+                Ok(id) => Some(id.to_string()),
+                Err(_) => {
+                    self.errors.push(format!(
+                        "runtime event carried malformed scenario ID `{id}`"
+                    ));
+                    None
+                }
+            },
             [] => {
                 self.errors
                     .push("runtime event lacked a scenario ID".to_owned());
@@ -517,6 +528,7 @@ fn validate_runtime_tags(
             seed.execution_class.tag()
         ));
     }
+    determinism::validate_runtime_tags(tags, scenario_id, seed.determinism)?;
     Ok(())
 }
 

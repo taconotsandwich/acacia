@@ -19,30 +19,36 @@ use std::{
 
 use acacia_acceptance::{
     acceptance_catalog_digest, default_features_path, default_local_fixtures_path,
-    default_shared_samples_path, feature_corpus_digest, fixture_inventory_digest,
-    identify_feature_files, load_features, qualify_acceptance_report, required_runner_capabilities,
-    resolve_scenario_fixtures, revalidate_feature_files, validate_feature_suite,
-    validate_runner_capability_environment, AcceptanceWorld, AutomatedEvidenceEnvelope,
-    AutomatedRunSubject, EvidenceOutput, EvidenceReport, ExecutionClass, ExecutionPartition,
-    FeatureFileIdentity, FixtureIdentity, ScenarioEvidenceCollector, ScenarioMetadata,
+    default_shared_samples_path, fixture_inventory_digest, qualify_acceptance_report,
+    required_runner_capabilities, resolve_scenario_fixtures, review_feature_corpus,
+    validate_feature_suite, validate_runner_capability_environment, AcceptanceWorld,
+    AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceOutput, EvidenceReport, ExecutionClass,
+    ExecutionPartition, FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus,
+    ScenarioEvidenceCollector,
 };
 use acacia_validation::{
     EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance,
     RunProvenanceInput, ToolVersion,
 };
-use cucumber::{writer::Basic, World, WriterExt as _};
+use cucumber::{gherkin::Feature, parser, writer::Basic, World, WriterExt as _};
 
-/// Environment variable overriding the feature directory, a relocation escape
-/// hatch; unset, the runner reads this crate's `tests/features`.
-const FEATURES_ENV: &str = "ACACIA_ACCEPTANCE_FEATURES";
 const EXECUTION_CLASS_ENV: &str = "ACACIA_ACCEPTANCE_CLASS";
 const REJECTION_CHILD_ENV: &str = "ACACIA_ACCEPTANCE_REJECTION_CHILD";
 
-fn features_path() -> PathBuf {
-    if let Some(dir) = std::env::var_os(FEATURES_ENV) {
-        return PathBuf::from(dir);
+#[derive(Clone, Copy, Debug, Default)]
+struct SnapshotParser;
+
+impl parser::Parser<Vec<Feature>> for SnapshotParser {
+    type Cli = cucumber::cli::Empty;
+    type Output = futures::stream::Iter<std::vec::IntoIter<parser::Result<Feature>>>;
+
+    fn parse(self, input: Vec<Feature>, _cli: Self::Cli) -> Self::Output {
+        let parsed = input
+            .into_iter()
+            .map(|feature| Ok::<Feature, parser::Error>(feature))
+            .collect::<Vec<_>>();
+        futures::stream::iter(parsed)
     }
-    default_features_path()
 }
 
 fn main() {
@@ -60,20 +66,31 @@ fn main() {
         eprintln!("acceptance execution selection failed: {error}");
         std::process::exit(1);
     });
-    let features_path = features_path();
-    let features = load_features(&features_path).unwrap_or_else(|error| {
-        eprintln!("acceptance feature loading failed: {error}");
-        std::process::exit(1);
-    });
-    let feature_identity = identify_feature_files(&features).unwrap_or_else(|error| {
-        eprintln!("acceptance feature identity failed: {error}");
-        std::process::exit(1);
-    });
-    let metadata = validate_feature_suite(&features, &AcceptanceWorld::collection())
-        .unwrap_or_else(|error| {
-            eprintln!("{error}");
+    let snapshot =
+        FeatureCorpusSnapshot::capture(default_features_path()).unwrap_or_else(|error| {
+            eprintln!("acceptance feature snapshot failed: {error}");
             std::process::exit(1);
         });
+    let validated_metadata =
+        validate_feature_suite(snapshot.features(), &AcceptanceWorld::collection()).unwrap_or_else(
+            |error| {
+                eprintln!("{error}");
+                std::process::exit(1);
+            },
+        );
+    let repository_root = repository_root().unwrap_or_else(|error| {
+        eprintln!("acceptance repository root failed: {error}");
+        std::process::exit(1);
+    });
+    let reviewed = review_feature_corpus(&repository_root, snapshot).unwrap_or_else(|error| {
+        eprintln!("acceptance scenario review failed: {error}");
+        std::process::exit(1);
+    });
+    if validated_metadata != reviewed.metadata() {
+        eprintln!("acceptance schema validation disagreed with the reviewed feature snapshot");
+        std::process::exit(1);
+    }
+    let metadata = reviewed.metadata().to_vec();
     let partition =
         ExecutionPartition::from_metadata(&metadata, execution_class).unwrap_or_else(|error| {
             eprintln!("acceptance execution partition failed: {error}");
@@ -89,7 +106,7 @@ fn main() {
         std::process::exit(1);
     });
     let fixtures = resolve_scenario_fixtures(
-        &features,
+        reviewed.features(),
         &default_local_fixtures_path(),
         &default_shared_samples_path(),
     )
@@ -107,36 +124,30 @@ fn main() {
                 eprintln!("acceptance evidence metadata failed: {error}");
                 std::process::exit(1);
             });
-    let repository_root = repository_root().unwrap_or_else(|error| {
-        eprintln!("acceptance repository root failed: {error}");
-        std::process::exit(1);
-    });
     let human_writer = Basic::stdout::<AcceptanceWorld>().fail_on_skipped();
     let evidence_writer = collector.writer().assert_normalized();
 
     let selected_partition = partition.clone();
+    let executable_features = reviewed.features().to_vec();
     let writer = futures::executor::block_on(
-        AcceptanceWorld::cucumber()
+        AcceptanceWorld::cucumber::<PathBuf>()
+            .with_parser::<SnapshotParser, Vec<Feature>>(SnapshotParser)
             .max_concurrent_scenarios(1)
             .with_writer(human_writer.tee::<AcceptanceWorld, _>(evidence_writer))
             .with_default_cli()
-            .filter_run(features_path.clone(), move |_, _, scenario| {
+            .filter_run(executable_features, move |_, _, scenario| {
                 selected_partition.matches_tags(&scenario.tags)
             }),
     );
     drop(writer);
 
-    revalidate_feature_files(&feature_identity).unwrap_or_else(|error| {
-        eprintln!("acceptance feature revalidation failed: {error}");
-        std::process::exit(1);
-    });
     let report = collector.finish().unwrap_or_else(|error| {
         emit_marker(&error.marker());
         eprintln!("acceptance evidence aggregation failed: {error}");
         std::process::exit(1);
     });
     let qualified_fixtures = resolve_scenario_fixtures(
-        &features,
+        reviewed.features(),
         &default_local_fixtures_path(),
         &default_shared_samples_path(),
     )
@@ -149,8 +160,7 @@ fn main() {
         std::process::exit(1);
     }
     let (run, subject) = qualification_run(
-        &metadata,
-        &feature_identity,
+        &reviewed,
         &qualified_fixtures,
         &repository_root,
         execution_class,
@@ -166,8 +176,7 @@ fn main() {
         std::process::exit(1);
     });
     let qualification = qualify_acceptance_report(
-        &repository_root,
-        &metadata,
+        &reviewed,
         &qualified_fixtures,
         &envelope,
         &revision,
@@ -314,8 +323,7 @@ fn repository_root() -> Result<PathBuf, String> {
 }
 
 fn qualification_run(
-    metadata: &[ScenarioMetadata],
-    features: &[FeatureFileIdentity],
+    reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
     repository_root: &Path,
     execution_class: ExecutionClass,
@@ -330,7 +338,7 @@ fn qualification_run(
         )
     })?;
     let executable_digest = EvidenceDigest::from_bytes(&executable_bytes);
-    let feature_digest = feature_corpus_digest(features)?;
+    let feature_digest = reviewed.digest().clone();
     for fixture in fixtures.values() {
         for file in &fixture.files {
             let path = fixture.source_path.join(&file.relative_path);
@@ -356,15 +364,11 @@ fn qualification_run(
     let fixture_digest = fixture_inventory_digest(fixtures).map_err(|error| error.to_string())?;
     let (repository_revision, repository_state) =
         trusted_repository_identity(repository_root, &feature_digest, &fixture_digest)?;
-    let catalog_digest = acceptance_catalog_digest(
-        repository_root,
-        metadata,
-        &repository_revision,
-        execution_class,
-    )
-    .map_err(|error| format!("construct acceptance catalog digest: {error}"))?;
+    let catalog_digest = acceptance_catalog_digest(reviewed, &repository_revision, execution_class)
+        .map_err(|error| format!("construct acceptance catalog digest: {error}"))?;
     let report_digest = EvidenceDigest::from_bytes(report.encode().as_bytes());
-    let environments = metadata
+    let environments = reviewed
+        .metadata()
         .iter()
         .filter(|scenario| scenario.execution_class == execution_class)
         .map(|scenario| scenario.environment.as_str())

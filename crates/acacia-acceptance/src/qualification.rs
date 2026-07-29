@@ -2,27 +2,29 @@ mod aggregate;
 #[cfg(test)]
 mod binding_tests;
 mod repository;
+#[cfg(test)]
+mod test_support;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
-    path::Path,
 };
 
 use acacia_validation::{
     AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError,
-    EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId, EvidenceDigest, EvidenceMapping,
-    EvidenceSubject, EvidenceValidationError, Oracle, OracleClass, OracleId, OracleIndependence,
-    OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
-    RequirementInventory, RunIdentity, TargetCardinality, ValidationCatalog, ValidationOutcome,
-    VerificationBoundary,
+    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceSubject, EvidenceValidationError,
+    Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence,
+    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity,
+    TargetCardinality, ValidationCatalog, ValidationOutcome, VerificationBoundary,
 };
 
 use crate::{
     fixture_inventory_digest, AutomatedEvidenceEnvelope, EvidenceReport, ExecutionClass,
-    FixtureIdentity, ManualEvidenceSubmission, ScenarioEvidence, ScenarioMetadata,
+    FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus, ScenarioCatalog,
+    ScenarioEvidence, ScenarioMetadata,
 };
 
+pub use repository::acceptance_catalog_digest;
 use repository::TrustedRepository;
 
 pub use aggregate::{
@@ -97,13 +99,14 @@ impl From<AssessmentError> for AcceptanceQualificationError {
 }
 
 pub fn qualify_acceptance_report(
-    repository_root: &Path,
-    metadata: &[ScenarioMetadata],
+    reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
     envelope: &AutomatedEvidenceEnvelope,
     repository_revision: &str,
     evidence_locator: &str,
 ) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
+    let metadata = reviewed.metadata();
+    let scenario_catalog = reviewed.catalog();
     require_nonempty(repository_revision, "repository revision")?;
     require_nonempty(evidence_locator, "evidence locator")?;
     if envelope.repository_revision() != repository_revision {
@@ -118,13 +121,18 @@ pub fn qualify_acceptance_report(
         ));
     }
 
-    let repository = TrustedRepository::open(repository_root)?;
-    repository.require_complete_inventory(metadata)?;
-    let authoritative_catalog =
-        catalog_from_metadata(&repository, metadata, repository_revision, None)?;
+    let repository = TrustedRepository::open(reviewed)?;
+    repository.require_complete_inventory(metadata, scenario_catalog)?;
+    let authoritative_catalog = catalog_from_metadata(
+        &repository,
+        scenario_catalog,
+        metadata,
+        repository_revision,
+        None,
+    )?;
     authoritative_catalog.validate()?;
     require_fixture_inventory(metadata, fixtures)?;
-    let current_feature_digest = repository.feature_corpus_digest()?;
+    let current_feature_digest = repository.feature_corpus_digest();
     if envelope.subject().feature_corpus_digest() != &current_feature_digest {
         return Err(invalid_input(
             "automated evidence feature corpus differs from the trusted repository".to_owned(),
@@ -157,20 +165,24 @@ pub fn qualify_acceptance_report(
     }
     let catalog = catalog_from_metadata(
         &repository,
+        scenario_catalog,
         &selected,
         repository_revision,
         Some(execution_class),
     )?;
     catalog.validate()?;
     let evidence = evidence_from_report(
+        scenario_catalog,
         &selected,
         fixtures,
         report,
         envelope.run().clone(),
-        evidence_locator,
-        AUTOMATED_EVIDENCE_MEDIA_TYPE,
-        envelope.encode().into_bytes(),
-        true,
+        EvidenceArtifactTemplate {
+            locator: evidence_locator,
+            media_type: AUTOMATED_EVIDENCE_MEDIA_TYPE,
+            content: envelope.encode().into_bytes(),
+            append_scenario_locator: true,
+        },
     )?;
     let assessment = catalog.assess(&evidence)?;
     Ok(AcceptanceQualification {
@@ -182,12 +194,13 @@ pub fn qualify_acceptance_report(
 }
 
 pub fn qualify_manual_evidence(
-    repository_root: &Path,
-    metadata: &[ScenarioMetadata],
+    reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
     submission: &ManualEvidenceSubmission,
     repository_revision: &str,
 ) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
+    let metadata = reviewed.metadata();
+    let scenario_catalog = reviewed.catalog();
     require_nonempty(repository_revision, "repository revision")?;
     if submission.repository_revision() != repository_revision {
         return Err(invalid_input(
@@ -199,9 +212,16 @@ pub fn qualify_manual_evidence(
             "manual qualification requires validated scenario metadata".to_owned(),
         ));
     }
-    let repository = TrustedRepository::open(repository_root)?;
-    repository.require_complete_inventory(metadata)?;
-    catalog_from_metadata(&repository, metadata, repository_revision, None)?.validate()?;
+    let repository = TrustedRepository::open(reviewed)?;
+    repository.require_complete_inventory(metadata, scenario_catalog)?;
+    catalog_from_metadata(
+        &repository,
+        scenario_catalog,
+        metadata,
+        repository_revision,
+        None,
+    )?
+    .validate()?;
     require_fixture_inventory(metadata, fixtures)?;
     let selected = metadata
         .iter()
@@ -215,6 +235,7 @@ pub fn qualify_manual_evidence(
     }
     let catalog = catalog_from_metadata(
         &repository,
+        scenario_catalog,
         &selected,
         repository_revision,
         Some(ExecutionClass::Manual),
@@ -225,14 +246,17 @@ pub fn qualify_manual_evidence(
         .to_evidence_artifact()
         .map_err(invalid_input)?;
     let evidence = evidence_from_report(
+        scenario_catalog,
         &selected,
         fixtures,
         submission.report(),
         submission.run().clone(),
-        judgment.locator(),
-        judgment.media_type(),
-        judgment.content().to_vec(),
-        false,
+        EvidenceArtifactTemplate {
+            locator: judgment.locator(),
+            media_type: judgment.media_type(),
+            content: judgment.content().to_vec(),
+            append_scenario_locator: false,
+        },
     )?;
     let assessment = catalog.assess(&evidence)?;
     Ok(AcceptanceQualification {
@@ -243,42 +267,9 @@ pub fn qualify_manual_evidence(
     })
 }
 
-pub fn acceptance_catalog_digest(
-    repository_root: &Path,
-    metadata: &[ScenarioMetadata],
-    repository_revision: &str,
-    execution_class: ExecutionClass,
-) -> Result<EvidenceDigest, AcceptanceQualificationError> {
-    require_nonempty(repository_revision, "repository revision")?;
-    if metadata.is_empty() {
-        return Err(invalid_input(
-            "acceptance catalog digest requires validated scenario metadata".to_owned(),
-        ));
-    }
-    let repository = TrustedRepository::open(repository_root)?;
-    repository.require_complete_inventory(metadata)?;
-    let selected = metadata
-        .iter()
-        .filter(|scenario| scenario.execution_class == execution_class)
-        .cloned()
-        .collect::<Vec<_>>();
-    if selected.is_empty() {
-        return Err(invalid_input(format!(
-            "trusted acceptance inventory contains no {execution_class} scenarios"
-        )));
-    }
-    catalog_from_metadata(
-        &repository,
-        &selected,
-        repository_revision,
-        Some(execution_class),
-    )?
-    .digest()
-    .map_err(AcceptanceQualificationError::Catalog)
-}
-
 fn catalog_from_metadata(
     repository: &TrustedRepository,
+    scenario_catalog: &ScenarioCatalog,
     metadata: &[ScenarioMetadata],
     repository_revision: &str,
     execution_class: Option<ExecutionClass>,
@@ -286,7 +277,8 @@ fn catalog_from_metadata(
     let mut grouped = BTreeMap::<RequirementId, RequirementSeed>::new();
     let mut scenario_ids = BTreeMap::<&str, &str>::new();
     for scenario in metadata {
-        if let Some(first) = scenario_ids.insert(&scenario.scenario_id, &scenario.scenario) {
+        if let Some(first) = scenario_ids.insert(scenario.scenario_id.as_str(), &scenario.scenario)
+        {
             return Err(AcceptanceQualificationError::InvalidInput(format!(
                 "duplicate scenario metadata `{}` for `{first}` and `{}`",
                 scenario.scenario_id, scenario.scenario
@@ -316,25 +308,28 @@ fn catalog_from_metadata(
         let sources = seed
             .scenarios
             .iter()
-            .map(|scenario| repository.scenario_source(repository_revision, scenario))
+            .map(|scenario| {
+                repository.scenario_source(scenario_catalog, repository_revision, scenario)
+            })
             .collect::<Result<Vec<_>, _>>()?;
         let mut oracles = Vec::with_capacity(seed.scenarios.len());
         let mut evidence = Vec::with_capacity(seed.scenarios.len());
         for scenario in &seed.scenarios {
-            let oracle_id = OracleId::parse(scenario.scenario_id.clone()).map_err(|error| {
+            let oracle_id = OracleId::parse(scenario.scenario_id.as_str()).map_err(|error| {
                 invalid_input(format!(
                     "scenario `{}` cannot identify an acceptance oracle: {error}",
                     scenario.scenario_id
                 ))
             })?;
-            let evidence_id =
-                EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.scenario_id))
-                    .map_err(|error| {
-                        invalid_input(format!(
-                            "scenario `{}` cannot identify required acceptance evidence: {error}",
-                            scenario.scenario_id
-                        ))
-                    })?;
+            let evidence_id = scenario_catalog
+                .evidence_id(&scenario.scenario_id)
+                .cloned()
+                .ok_or_else(|| {
+                    invalid_input(format!(
+                        "scenario `{}` has no closed-catalog evidence binding",
+                        scenario.scenario_id
+                    ))
+                })?;
             oracles.push(Oracle {
                 id: oracle_id.clone(),
                 class: scenario.oracle_class,
@@ -416,15 +411,20 @@ fn require_fixture_inventory(
     )))
 }
 
+struct EvidenceArtifactTemplate<'a> {
+    locator: &'a str,
+    media_type: &'a str,
+    content: Vec<u8>,
+    append_scenario_locator: bool,
+}
+
 fn evidence_from_report(
+    scenario_catalog: &ScenarioCatalog,
     metadata: &[ScenarioMetadata],
     fixtures: &BTreeMap<String, FixtureIdentity>,
     report: &EvidenceReport,
     run: RunIdentity,
-    evidence_locator: &str,
-    evidence_media_type: &str,
-    encoded: Vec<u8>,
-    append_scenario_locator: bool,
+    artifact_template: EvidenceArtifactTemplate<'_>,
 ) -> Result<EvidenceBundle, AcceptanceQualificationError> {
     let mut reported = report
         .scenarios()
@@ -439,7 +439,7 @@ fn evidence_from_report(
     let mut mappings = Vec::with_capacity(metadata.len());
     for scenario in metadata {
         let fixture = fixtures
-            .get(&scenario.scenario_id)
+            .get(scenario.scenario_id.as_str())
             .expect("fixture set equality was checked");
         let reported_scenario = reported.remove(scenario.scenario_id.as_str());
         if let Some(reported_scenario) = reported_scenario {
@@ -456,37 +456,37 @@ fn evidence_from_report(
             |evidence| evidence.outcome,
         );
         let observed_targets = reported_scenario
-            .map(|_| vec![scenario.scenario_id.clone()])
+            .map(|_| vec![scenario.scenario_id.to_string()])
             .unwrap_or_default();
         let artifact = EvidenceArtifact::new(
-            if append_scenario_locator {
-                format!("{evidence_locator}#{}", scenario.scenario_id)
+            if artifact_template.append_scenario_locator {
+                format!("{}#{}", artifact_template.locator, scenario.scenario_id)
             } else {
-                evidence_locator.to_owned()
+                artifact_template.locator.to_owned()
             },
-            evidence_media_type,
-            encoded.clone(),
+            artifact_template.media_type,
+            artifact_template.content.clone(),
         )?;
         let targets = TargetCardinality::new(
             format!("acceptance scenario {}", scenario.scenario_id),
             1,
             observed_targets,
         )?;
-        let oracle_id = OracleId::parse(scenario.scenario_id.clone()).map_err(|error| {
+        let oracle_id = OracleId::parse(scenario.scenario_id.as_str()).map_err(|error| {
             invalid_input(format!(
                 "scenario `{}` cannot identify an acceptance oracle: {error}",
                 scenario.scenario_id
             ))
         })?;
-        let evidence_id =
-            EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.scenario_id)).map_err(
-                |error| {
-                    invalid_input(format!(
-                        "scenario `{}` cannot identify required acceptance evidence: {error}",
-                        scenario.scenario_id
-                    ))
-                },
-            )?;
+        let evidence_id = scenario_catalog
+            .evidence_id(&scenario.scenario_id)
+            .cloned()
+            .ok_or_else(|| {
+                invalid_input(format!(
+                    "scenario `{}` has no closed-catalog evidence binding",
+                    scenario.scenario_id
+                ))
+            })?;
         let subject = EvidenceSubject::new(
             evidence_id,
             scenario.requirement_id.clone(),
@@ -515,7 +515,8 @@ fn validate_reported_metadata(
         && expected.oracle_class == actual.oracle_class
         && expected.oracle_independence == actual.oracle_independence
         && expected.environment == actual.environment
-        && expected.execution_class == actual.execution_class;
+        && expected.execution_class == actual.execution_class
+        && expected.determinism == actual.determinism;
     if !metadata_matches {
         return Err(AcceptanceQualificationError::InvalidInput(format!(
             "reported qualification metadata for `{}` differs from validated feature metadata",

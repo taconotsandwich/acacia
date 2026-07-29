@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, fmt, str::FromStr};
 
-use acacia_validation::{OracleClass, OracleIndependence};
+use acacia_validation::{GherkinScenarioId, OracleClass, OracleIndependence};
 
 use super::{AcceptanceEnvironment, ScenarioMetadata};
 
@@ -97,7 +97,7 @@ impl ExecutionPartition {
                 ));
             }
             if scenario.execution_class == execution_class {
-                scenario_ids.insert(scenario.scenario_id.clone());
+                scenario_ids.insert(scenario.scenario_id.as_str().to_owned());
             }
         }
         if scenario_ids.is_empty() {
@@ -126,7 +126,11 @@ impl ExecutionPartition {
         let scenario_ids = tags
             .iter()
             .filter_map(|tag| tag.strip_prefix(SCENARIO_TAG))
-            .collect::<Vec<_>>();
+            .map(GherkinScenarioId::parse)
+            .collect::<Result<Vec<_>, _>>();
+        let Ok(scenario_ids) = scenario_ids else {
+            return false;
+        };
         let execution_classes = tags
             .iter()
             .filter_map(|tag| ExecutionClass::parse_tag(tag))
@@ -134,7 +138,7 @@ impl ExecutionPartition {
         matches!(
             (scenario_ids.as_slice(), execution_classes.as_slice()),
             ([scenario_id], [execution_class])
-                if self.scenario_ids.contains(*scenario_id)
+                if self.scenario_ids.contains(scenario_id.as_str())
                     && *execution_class == self.execution_class
         )
     }
@@ -150,10 +154,11 @@ pub fn required_runner_capabilities(
     let partition = ExecutionPartition::from_metadata(metadata, execution_class)?;
     let mut gpu = false;
     let mut native_ffi = false;
-    for scenario in metadata
-        .iter()
-        .filter(|scenario| partition.scenario_ids.contains(&scenario.scenario_id))
-    {
+    for scenario in metadata.iter().filter(|scenario| {
+        partition
+            .scenario_ids
+            .contains(scenario.scenario_id.as_str())
+    }) {
         match scenario.environment {
             AcceptanceEnvironment::Headless => {
                 if execution_class == ExecutionClass::Gpu {

@@ -5,14 +5,14 @@ use acacia_validation::{
 };
 
 use crate::{
-    contract::{
-        criticality_tag, independence_tag, parse_criticality, parse_independence, valid_kebab_id,
-    },
+    contract::{criticality_tag, independence_tag, parse_criticality, parse_independence},
     fixture::fixture_content_digest,
-    AcceptanceEnvironment, ExecutionClass, FixtureFileIdentity, FixtureIdentity,
+    AcceptanceEnvironment, ExecutionClass, FixedTimestep, FixtureFileIdentity, FixtureIdentity,
+    GherkinScenarioId, RandomnessControl, ScenarioDeterminism,
 };
 
-const HEADER: &str = "acacia-acceptance-evidence\tschema=class-fixture-authority-mode-bytes-sha256";
+const HEADER: &str =
+    "acacia-acceptance-evidence\tschema=class-determinism-fixture-authority-mode-bytes-sha256";
 pub const FINAL_MARKER: &str = "ACACIA_ACCEPTANCE_FINAL_V1";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -24,6 +24,7 @@ pub struct ScenarioEvidence {
     pub oracle_independence: OracleIndependence,
     pub environment: AcceptanceEnvironment,
     pub execution_class: ExecutionClass,
+    pub determinism: ScenarioDeterminism,
     pub fixture: FixtureIdentity,
     pub outcome: ValidationOutcome,
     pub duration_ms: u128,
@@ -156,7 +157,7 @@ impl EvidenceReport {
         for scenario in &self.scenarios {
             writeln!(
                 output,
-                "scenario\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                "scenario\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
                 encode_field(&scenario.scenario_id),
                 encode_field(scenario.requirement_id.as_str()),
                 criticality_tag(scenario.criticality),
@@ -164,6 +165,14 @@ impl EvidenceReport {
                 independence_tag(scenario.oracle_independence),
                 scenario.environment.as_str(),
                 scenario.execution_class.tag(),
+                scenario
+                    .determinism
+                    .randomness
+                    .map_or_else(|| "-".to_owned(), RandomnessControl::evidence_field),
+                scenario
+                    .determinism
+                    .fixed_timestep
+                    .map_or_else(|| "-".to_owned(), |timestep| timestep.to_string()),
                 scenario.fixture.source_kind.as_str(),
                 encode_field(&scenario.fixture.name),
                 encode_field(
@@ -257,16 +266,15 @@ impl EvidenceReport {
 
 fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
     let fields = fields.split('\t').collect::<Vec<_>>();
-    let [scenario_id, requirement_id, criticality, oracle, independence, environment, execution, fixture_kind, fixture_name, fixture_source, fixture_digest, fixture_files, outcome, duration, reason] =
+    let [scenario_id, requirement_id, criticality, oracle, independence, environment, execution, randomness, timestep, fixture_kind, fixture_name, fixture_source, fixture_digest, fixture_files, outcome, duration, reason] =
         fields.as_slice()
     else {
-        return Err("scenario evidence must contain exactly fifteen fields".to_owned());
+        return Err("scenario evidence must contain exactly seventeen fields".to_owned());
     };
 
     let scenario_id = decode_field(scenario_id)?;
-    if !valid_kebab_id(&scenario_id) {
-        return Err(format!("invalid scenario ID `{scenario_id}` in evidence"));
-    }
+    GherkinScenarioId::parse(&scenario_id)
+        .map_err(|error| format!("invalid scenario ID in evidence: {error}"))?;
     let requirement_id = RequirementId::parse(decode_field(requirement_id)?)
         .map_err(|error| format!("invalid requirement ID in evidence: {error}"))?;
     let criticality = parse_criticality(criticality)
@@ -279,6 +287,19 @@ fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
         .ok_or_else(|| format!("invalid environment `{environment}` in evidence"))?;
     let execution_class = ExecutionClass::parse_tag(execution)
         .ok_or_else(|| format!("invalid execution class `{execution}` in evidence"))?;
+    let randomness = RandomnessControl::parse_field(randomness)
+        .map_err(|error| format!("invalid randomness control in evidence: {error}"))?;
+    let fixed_timestep = match *timestep {
+        "-" => None,
+        value => Some(
+            FixedTimestep::parse(value)
+                .map_err(|error| format!("invalid fixed timestep in evidence: {error}"))?,
+        ),
+    };
+    let determinism = ScenarioDeterminism {
+        randomness,
+        fixed_timestep,
+    };
     let fixture = FixtureIdentity {
         name: decode_field(fixture_name)?,
         source_kind: crate::FixtureSourceKind::parse(fixture_kind)
@@ -310,6 +331,7 @@ fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
         oracle_independence,
         environment,
         execution_class,
+        determinism,
         fixture,
         outcome,
         duration_ms,
@@ -465,7 +487,7 @@ pub(super) fn encode_bytes(bytes: &[u8]) -> String {
 }
 
 pub(super) fn decode_bytes(encoded: &str) -> Result<Vec<u8>, String> {
-    if encoded.len() % 2 != 0 {
+    if !encoded.len().is_multiple_of(2) {
         return Err("fixture file bytes contain a truncated hexadecimal byte".to_owned());
     }
     let bytes = encoded.as_bytes();

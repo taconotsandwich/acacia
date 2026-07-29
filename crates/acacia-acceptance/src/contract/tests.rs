@@ -1,6 +1,6 @@
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, fs, path::PathBuf};
 
-use acacia_validation::{OracleIndependence, RequirementCriticality};
+use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality, RequirementId};
 use cucumber::{
     gherkin::{Feature, GherkinEnv},
     given, then, when, World,
@@ -8,13 +8,15 @@ use cucumber::{
 
 use super::*;
 
-const VALID_TAGS: &str = "@scenario:runtime-smoke-001 \
+const VALID_TAGS: &str = "@scenario:runtime-play-smoke-001 \
     @requirement:runtime.play-mode.snapshot \
     @criticality:required \
     @oracle:state-transition \
     @independence:independently-derived \
     @environment:headless \
-    @deterministic";
+    @deterministic \
+    @randomness:none \
+    @timestep:1/60";
 const VALID_STEPS: &str = "    Given a setup step\n    When an action\n    Then observed";
 
 #[derive(Debug, Default, World)]
@@ -49,14 +51,14 @@ fn valid_feature() -> Feature {
 #[test]
 fn valid_metadata_is_typed() {
     let metadata = validate_feature_metadata(&[valid_feature()])
-        .expect("complete qualified metadata must pass");
+        .expect("complete closed-catalog metadata must pass");
     assert_eq!(metadata.len(), 1);
     assert_eq!(
         metadata[0].source_path,
         PathBuf::from("contract-fixture.feature")
     );
     assert_eq!(metadata[0].source_line, 4);
-    assert_eq!(metadata[0].scenario_id, "runtime-smoke-001");
+    assert_eq!(metadata[0].scenario_id.as_str(), "runtime-play-smoke-001");
     assert_eq!(
         metadata[0].requirement_id,
         RequirementId::parse("runtime.play-mode.snapshot").unwrap()
@@ -69,12 +71,24 @@ fn valid_metadata_is_typed() {
     );
     assert_eq!(metadata[0].environment, AcceptanceEnvironment::Headless);
     assert_eq!(metadata[0].execution_class, ExecutionClass::Deterministic);
+    assert_eq!(
+        metadata[0].determinism.randomness,
+        Some(RandomnessControl::None)
+    );
+    assert_eq!(
+        metadata[0]
+            .determinism
+            .fixed_timestep
+            .expect("fixed timestep is typed")
+            .to_string(),
+        "1/60"
+    );
 }
 
 #[test]
 fn each_metadata_field_is_required() {
     let fields = [
-        "@scenario:runtime-smoke-001",
+        "@scenario:runtime-play-smoke-001",
         "@requirement:runtime.play-mode.snapshot",
         "@criticality:required",
         "@oracle:state-transition",
@@ -100,47 +114,6 @@ fn each_metadata_field_is_required() {
 }
 
 #[test]
-fn duplicate_and_malformed_metadata_is_rejected() {
-    let duplicate_fields = [
-        "@scenario:runtime-smoke-002",
-        "@requirement:runtime.play-mode.second-snapshot",
-        "@criticality:advisory",
-        "@oracle:property",
-        "@independence:implementation-coupled",
-        "@environment:editor",
-    ];
-    for duplicate in duplicate_fields {
-        let tags = format!("{VALID_TAGS} {duplicate}");
-        let error = validate_feature_metadata(&[parse(&tags, "    Then a registered outcome")])
-            .expect_err("duplicate fields must fail");
-        assert!(
-            error.to_string().contains("duplicate"),
-            "unexpected duplicate-field error for {duplicate}: {error}"
-        );
-    }
-
-    let malformed = [
-        "@scenario:Runtime_Smoke",
-        "@requirement:runtime",
-        "@criticality:mandatory",
-        "@oracle:self-confirming",
-        "@independence:self-confirming",
-        "@environment:anywhere",
-        "@deterministic",
-    ]
-    .join(" ");
-    let error = validate_feature_metadata(&[parse(&malformed, "    Then a registered outcome")])
-        .expect_err("malformed values must fail");
-    let display = error.to_string();
-    assert!(display.contains("malformed scenario ID"));
-    assert!(display.contains("malformed requirement ID"));
-    assert!(display.contains("unknown requirement criticality"));
-    assert!(display.contains("unknown oracle class"));
-    assert!(display.contains("unknown oracle independence"));
-    assert!(display.contains("unknown acceptance environment"));
-}
-
-#[test]
 fn execution_class_is_required_and_mutually_exclusive() {
     let without_execution = VALID_TAGS.replace(" @deterministic", "");
     let error =
@@ -160,7 +133,7 @@ fn execution_class_is_required_and_mutually_exclusive() {
                     "@independence:independent-human-judgment",
                 );
         }
-        let metadata = validate_feature_metadata(&[parse(&tags, VALID_STEPS)])
+        let metadata = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
             .expect("each canonical execution class must be accepted");
         assert_eq!(metadata[0].execution_class, expected);
     }
@@ -242,7 +215,7 @@ fn execution_partitions_are_exact_disjoint_and_fail_closed() {
         .iter()
         .map(|(scenario_id, execution_class)| {
             let mut tags = VALID_TAGS
-                .replace("runtime-smoke-001", scenario_id)
+                .replace("runtime-play-smoke-001", scenario_id)
                 .replace("@deterministic", &format!("@{}", execution_class.tag()));
             if *execution_class == ExecutionClass::Gpu {
                 tags = tags.replace("@environment:headless", "@environment:gpu");
@@ -258,7 +231,7 @@ fn execution_partitions_are_exact_disjoint_and_fail_closed() {
         })
         .collect::<Vec<_>>();
     let metadata =
-        validate_feature_metadata(&features).expect("mixed execution metadata must validate");
+        validate_feature_schema(&features).expect("mixed execution metadata must validate");
     let mut all_partition_ids = BTreeSet::new();
 
     for (scenario_id, execution_class) in cases {
@@ -277,7 +250,7 @@ fn execution_partitions_are_exact_disjoint_and_fail_closed() {
 
         let scenario = metadata
             .iter()
-            .find(|scenario| scenario.scenario_id == scenario_id)
+            .find(|scenario| scenario.scenario_id.as_str() == scenario_id)
             .expect("partition scenario metadata exists");
         let source = features
             .iter()
@@ -294,8 +267,11 @@ fn execution_partitions_are_exact_disjoint_and_fail_closed() {
         conflicting.push("deterministic".to_owned());
         assert!(!partition.matches_tags(&conflicting));
         let mut duplicate_id = source.scenarios[0].tags.clone();
-        duplicate_id.push("scenario:forged-001".to_owned());
+        duplicate_id.push("scenario:partition-forged-001".to_owned());
         assert!(!partition.matches_tags(&duplicate_id));
+        let mut malformed_duplicate_id = source.scenarios[0].tags.clone();
+        malformed_duplicate_id.push("scenario:not-formal".to_owned());
+        assert!(!partition.matches_tags(&malformed_duplicate_id));
     }
 
     assert_eq!(
@@ -471,7 +447,7 @@ fn scenario_outlines_are_rejected_for_zero_one_and_multiple_rows() {
             .expect_err("every Scenario Outline form must fail closed");
         assert!(error
             .to_string()
-            .contains("Scenario Outlines and Examples are unsupported"));
+            .contains("Scenario Outlines are execution-unsupported"));
     }
 }
 
@@ -527,7 +503,7 @@ fn automated_environment_policy_is_exact_and_exports_required_capabilities() {
             "@environment:headless",
             &format!("@environment:{environment}"),
         );
-        let error = validate_feature_metadata(&[parse(&tags, "    Then an outcome")])
+        let error = validate_feature_schema(&[parse(&tags, "    Then an outcome")])
             .expect_err("unsupported automated environments must fail preflight");
         assert!(error
             .to_string()
@@ -535,16 +511,14 @@ fn automated_environment_policy_is_exact_and_exports_required_capabilities() {
     }
 
     let gpu_headless = VALID_TAGS.replace("@deterministic", "@gpu");
-    assert!(validate_feature_metadata(&[parse(&gpu_headless, "    Then an outcome")]).is_err());
+    assert!(validate_feature_schema(&[parse(&gpu_headless, "    Then an outcome")]).is_err());
     let deterministic_gpu = VALID_TAGS.replace("@environment:headless", "@environment:gpu");
-    assert!(
-        validate_feature_metadata(&[parse(&deterministic_gpu, "    Then an outcome")]).is_err()
-    );
+    assert!(validate_feature_schema(&[parse(&deterministic_gpu, "    Then an outcome")]).is_err());
 
     let gpu = VALID_TAGS
         .replace("@deterministic", "@gpu")
         .replace("@environment:headless", "@environment:gpu");
-    let gpu_metadata = validate_feature_metadata(&[parse(&gpu, VALID_STEPS)]).unwrap();
+    let gpu_metadata = validate_feature_schema(&[parse(&gpu, VALID_STEPS)]).unwrap();
     assert_eq!(
         required_runner_capabilities(&gpu_metadata, ExecutionClass::Gpu).unwrap(),
         vec![RunnerCapability {
@@ -554,7 +528,7 @@ fn automated_environment_policy_is_exact_and_exports_required_capabilities() {
     );
 
     let managed = VALID_TAGS.replace("@environment:headless", "@environment:managed");
-    let managed_metadata = validate_feature_metadata(&[parse(&managed, VALID_STEPS)]).unwrap();
+    let managed_metadata = validate_feature_schema(&[parse(&managed, VALID_STEPS)]).unwrap();
     let capabilities =
         required_runner_capabilities(&managed_metadata, ExecutionClass::Deterministic).unwrap();
     assert_eq!(

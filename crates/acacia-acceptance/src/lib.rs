@@ -14,12 +14,16 @@ use acacia_node::NodeFile;
 use cucumber::World;
 
 pub use acacia_validation::{
-    OracleClass, OracleIndependence, RequirementCriticality, RequirementId, ValidationOutcome,
+    GherkinScenarioId, OracleClass, OracleIndependence, RequirementCriticality, RequirementId,
+    ValidationOutcome,
 };
 pub use contract::{
-    load_features, required_runner_capabilities, validate_feature_metadata, validate_feature_suite,
-    validate_runner_capability_environment, validate_step_definitions, AcceptanceEnvironment,
-    ExecutionClass, ExecutionPartition, FeatureContractError, RunnerCapability, ScenarioMetadata,
+    checked_in_scenario_catalog, load_features, required_runner_capabilities,
+    review_feature_corpus, validate_feature_catalog, validate_feature_metadata,
+    validate_feature_suite, validate_runner_capability_environment, validate_step_definitions,
+    AcceptanceEnvironment, ExecutionClass, ExecutionPartition, FeatureContractError, FixedTimestep,
+    RandomnessControl, ReviewedFeatureCorpus, RunnerCapability, ScenarioCatalog,
+    ScenarioCatalogEntry, ScenarioDeterminism, ScenarioMetadata, ScenarioReviewStatus,
     GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
 };
 pub use evidence::{
@@ -27,9 +31,7 @@ pub use evidence::{
     EvidenceReport, EvidenceSummary, ManualEvidenceSubmission, ManualJudgmentArtifact,
     ScenarioEvidence, ScenarioEvidenceCollector, EVIDENCE_ENV, FINAL_MARKER,
 };
-pub use feature_identity::{
-    feature_corpus_digest, identify_feature_files, revalidate_feature_files, FeatureFileIdentity,
-};
+pub use feature_identity::FeatureCorpusSnapshot;
 pub use fixture::{
     fixture_inventory_digest, identify_fixture_source, resolve_fixture_source,
     resolve_scenario_fixtures, FixtureFileIdentity, FixtureIdentity, FixtureIsolationError,

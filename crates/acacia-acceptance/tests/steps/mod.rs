@@ -7,6 +7,10 @@ mod physics;
 
 static FIXTURE_IDENTITIES: OnceLock<BTreeMap<String, FixtureIdentity>> = OnceLock::new();
 
+#[allow(
+    dead_code,
+    reason = "shared step modules are also compiled by the registry-only feature_contract target"
+)]
 pub(crate) fn install_fixture_identities(
     fixtures: BTreeMap<String, FixtureIdentity>,
 ) -> Result<(), String> {
