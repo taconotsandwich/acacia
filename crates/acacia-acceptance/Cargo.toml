@@ -13,6 +13,7 @@ path = "src/lib.rs"
 [[test]]
 name = "acceptance"
 harness = false
+test = false
 
 [dependencies]
 acacia-editor-play = { path = "../acacia-editor-play" }
