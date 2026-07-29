@@ -2,7 +2,7 @@ use std::{cell::RefCell, collections::BTreeMap, fmt, rc::Rc};
 
 use cucumber::{cli, event::Cucumber as CucumberEvent, parser, writer::Writer, Event, World};
 
-use super::{EvidenceAccumulator, EvidenceReport, EvidenceSummary};
+use super::{accumulator::EvidenceAccumulator, EvidenceReport, EvidenceSummary};
 use crate::{
     ExecutionPartition, FixtureIdentity, ScenarioExecutionId, ScenarioMetadata, ScenarioPlan,
     ScenarioTeardownSink,

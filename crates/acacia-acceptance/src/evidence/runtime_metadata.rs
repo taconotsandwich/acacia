@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::EvidenceSeed;
+use super::accumulator::EvidenceSeed;
 use crate::{ScenarioAdapter, ScenarioCapability};
 
 pub(super) fn validate_runtime_tags(
