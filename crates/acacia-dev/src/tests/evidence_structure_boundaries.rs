@@ -114,6 +114,27 @@ const E11_PACKAGE_WIDE_STEPS: &[&str] = &[
     "breadth.e11.acacia-ui-text",
 ];
 
+const E12_PACKAGE_WIDE_STEPS: &[&str] = &[
+    "breadth.e12.acacia-acceptance",
+    "breadth.e12.acacia-benchmark-support",
+    "breadth.e12.acacia-bindgen",
+    "breadth.e12.acacia-build",
+    "breadth.e12.acacia-cli",
+    "breadth.e12.acacia-dev-bundle",
+    "breadth.e12.acacia-editor-cli",
+    "breadth.e12.acacia-editor-manifest",
+    "breadth.e12.acacia-editor-play",
+    "breadth.e12.acacia-editor-protocol",
+    "breadth.e12.acacia-editor-test-support",
+    "breadth.e12.acacia-engine-packages",
+    "breadth.e12.acacia-graph-view",
+    "breadth.e12.acacia-graph-view-build",
+    "breadth.e12.acacia-graph-view-ui",
+    "breadth.e12.acacia-launcher",
+    "breadth.e12.acacia-window",
+    "breadth.e12.acacia-winit",
+];
+
 const LEGACY_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     ("fast.import-format-contracts", "acacia_import_cli"),
     ("fast.editor-tests", "acacia_editor"),
@@ -250,12 +271,70 @@ const E11_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     ("breadth.e11.acacia-ui-text", "acacia_ui_text"),
 ];
 
+const E12_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
+    (
+        "breadth.e12.acacia-acceptance",
+        "acacia_acceptance",
+    ),
+    (
+        "breadth.e12.acacia-benchmark-support",
+        "acacia_benchmark_support",
+    ),
+    ("breadth.e12.acacia-bindgen", "acacia_bindgen"),
+    ("breadth.e12.acacia-build", "acacia_build"),
+    ("breadth.e12.acacia-cli", "acacia_cli"),
+    (
+        "breadth.e12.acacia-dev-bundle",
+        "acacia_dev_bundle",
+    ),
+    (
+        "breadth.e12.acacia-editor-cli",
+        "acacia_editor_cli",
+    ),
+    (
+        "breadth.e12.acacia-editor-manifest",
+        "acacia_editor_manifest",
+    ),
+    (
+        "breadth.e12.acacia-editor-play",
+        "acacia_editor_play",
+    ),
+    (
+        "breadth.e12.acacia-editor-protocol",
+        "acacia_editor_protocol",
+    ),
+    (
+        "breadth.e12.acacia-editor-test-support",
+        "acacia_editor_test_support",
+    ),
+    (
+        "breadth.e12.acacia-engine-packages",
+        "acacia_engine_packages",
+    ),
+    (
+        "breadth.e12.acacia-graph-view",
+        "acacia_graph_view",
+    ),
+    (
+        "breadth.e12.acacia-graph-view-build",
+        "acacia_graph_view_build",
+    ),
+    (
+        "breadth.e12.acacia-graph-view-ui",
+        "acacia_graph_view_ui",
+    ),
+    ("breadth.e12.acacia-launcher", "acacia_launcher"),
+    ("breadth.e12.acacia-window", "acacia_window"),
+    ("breadth.e12.acacia-winit", "acacia_winit"),
+];
+
 fn reviewed_package_wide_steps() -> std::collections::BTreeSet<&'static str> {
     [
         LEGACY_PACKAGE_WIDE_STEPS,
         E9_PACKAGE_WIDE_STEPS,
         E10_PACKAGE_WIDE_STEPS,
         E11_PACKAGE_WIDE_STEPS,
+        E12_PACKAGE_WIDE_STEPS,
     ]
     .into_iter()
     .flatten()
@@ -270,6 +349,7 @@ fn reviewed_package_wide_doc_suites(
         E9_PACKAGE_WIDE_DOC_SUITES,
         E10_PACKAGE_WIDE_DOC_SUITES,
         E11_PACKAGE_WIDE_DOC_SUITES,
+        E12_PACKAGE_WIDE_DOC_SUITES,
     ]
     .into_iter()
     .flatten()

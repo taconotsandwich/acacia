@@ -11,7 +11,12 @@ const E9: &[u8] = include_bytes!("e9.tsv");
 const E10: &[u8] = include_bytes!("e10.tsv");
 const E11: &[u8] = include_bytes!("e11.tsv");
 const E12: &[u8] = include_bytes!("e12.tsv");
-const IMPORT_WORKER_OWNERS: &[&str] = &["acacia-editor-shell", "acacia-import"];
+const IMPORT_WORKER_OWNERS: &[&str] = &[
+    "acacia-build",
+    "acacia-editor-cli",
+    "acacia-editor-shell",
+    "acacia-import",
+];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum SelectionMode {

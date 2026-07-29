@@ -179,7 +179,12 @@ fn parser_rejects_wrong_packages_targets_and_name_ledgers() {
 
 #[test]
 fn parser_accepts_import_worker_for_closed_owner_allowlist() {
-    for package in ["acacia-editor-shell", "acacia-import"] {
+    for package in [
+        "acacia-build",
+        "acacia-editor-cli",
+        "acacia-editor-shell",
+        "acacia-import",
+    ] {
         let args = format!("test|-p|{package}");
         let fixture = row(
             "breadth.e9.import-worker",
