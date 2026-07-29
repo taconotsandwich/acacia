@@ -46,6 +46,7 @@ pub use qualification::{
     AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
 };
 pub use scenario::{
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RuntimePlayAdapter,
     ScenarioAdapterResources, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry,
     ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
     ScenarioTeardownPhaseReport, ScenarioTeardownReport, ScenarioTeardownSink,

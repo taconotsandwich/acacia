@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_editor_play::{PlayError, PlayModeBackend};
+use acacia_editor_play::PlayError;
 use acacia_node::{parse_node_file, read_node_file};
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality, RequirementId};
 use cucumber::{
@@ -27,12 +27,26 @@ use crate::{
     RandomnessControl, ScenarioAdapter, ScenarioCapability,
 };
 
+mod adapter_installation;
+
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";
 const HELPER_PID_FILE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_PID_FILE";
 const HELPER_TEST: &str = "scenario::tests::scenario_process_tree_helper";
 static NEXT_TEMP_PATH_ID: AtomicU64 = AtomicU64::new(0);
 
 fn metadata() -> ScenarioMetadata {
+    metadata_with(
+        BTreeSet::from([ScenarioAdapter::RuntimePlay]),
+        ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
+        RandomnessControl::None,
+    )
+}
+
+fn metadata_with(
+    adapters: BTreeSet<ScenarioAdapter>,
+    clock: ClockControl,
+    randomness: RandomnessControl,
+) -> ScenarioMetadata {
     ScenarioMetadata {
         source_path: PathBuf::from("scenario-scope-test.feature"),
         source_line: 1,
@@ -44,17 +58,24 @@ fn metadata() -> ScenarioMetadata {
         oracle_class: OracleClass::StateTransition,
         oracle_independence: OracleIndependence::IndependentlyDerived,
         automation: AutomationMode::Automated,
-        clock: ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
-        randomness: RandomnessControl::None,
+        clock,
+        randomness,
         environment: AcceptanceEnvironment::Headless,
         platform_target: None,
-        adapters: BTreeSet::from([ScenarioAdapter::RuntimePlay]),
+        adapters,
         capabilities: BTreeSet::<ScenarioCapability>::new(),
     }
 }
 
 fn installed_scope(
     fixture_name: &str,
+) -> (ScenarioScope, Rc<RefCell<Vec<ScenarioTeardownReport>>>) {
+    installed_scope_with_metadata(fixture_name, metadata())
+}
+
+fn installed_scope_with_metadata(
+    fixture_name: &str,
+    metadata: ScenarioMetadata,
 ) -> (ScenarioScope, Rc<RefCell<Vec<ScenarioTeardownReport>>>) {
     let fixture = identify_fixture_source(
         fixture_name,
@@ -65,7 +86,7 @@ fn installed_scope(
     .unwrap();
     let recorded = Rc::new(RefCell::new(Vec::new()));
     let sink_records = Rc::clone(&recorded);
-    let expected_id = metadata().scenario_id;
+    let expected_id = metadata.scenario_id.clone();
     let sink = ScenarioTeardownSink::from_recorder(move |scenario_id, report| {
         if scenario_id != &expected_id {
             return Err(format!("unexpected scenario teardown ID `{scenario_id}`"));
@@ -75,7 +96,7 @@ fn installed_scope(
     });
     let mut scope = ScenarioScope::default();
     scope
-        .install(ScenarioPlan::new(metadata(), fixture, sink))
+        .install(ScenarioPlan::new(metadata, fixture, sink))
         .unwrap();
     (scope, recorded)
 }
@@ -97,19 +118,14 @@ fn scenario_teardown_exits_active_play_mode() {
         .working_root()
         .join("assets/worlds/main.acacia");
     let world = parse_node_file(&read_node_file(&world_path).unwrap()).unwrap();
-    let project_root = scope.fixture().unwrap().working_root().to_owned();
-    scope
-        .backend_mut()
-        .set_controlled_timestep(1.0 / 60.0)
-        .unwrap();
-    scope.backend_mut().enter(&world, &project_root).unwrap();
-    assert!(scope.backend().snapshot().is_ok());
+    scope.runtime_play_mut().unwrap().enter(&world).unwrap();
+    assert!(scope.runtime_play().unwrap().snapshot().is_ok());
 
     let report = scope.teardown().unwrap();
 
     assert!(report.is_success(), "{report}");
     assert!(matches!(
-        scope.backend().snapshot(),
+        scope.runtime_play().unwrap().snapshot(),
         Err(PlayError::NotActive)
     ));
     assert!(!root.exists());
@@ -120,6 +136,7 @@ fn scenario_teardown_exits_active_play_mode() {
 #[test]
 fn scenario_teardown_terminates_child_process_tree() {
     let (mut scope, _) = installed_scope("falling_body");
+    install_planned_workspace(&mut scope);
     let pid_file = unique_pid_file("tree");
     let mut command = helper_command("root", Some(&pid_file));
     scope
@@ -248,7 +265,7 @@ fn scenario_workspace_is_removed_only_after_process_reaping() {
     let adapter_observed = Rc::clone(&observed);
     let adapter_root = workspace_root.clone();
     scope
-        .adapters_mut()
+        .cleanup_resources_mut()
         .register("ordering-probe", move || {
             if process_exists(process_id) {
                 return Err("adapter close ran before process reaping".to_owned());
@@ -276,7 +293,7 @@ fn all_adapter_handles_close_after_one_fails() {
     for (name, fails) in [("first", false), ("second", true), ("third", false)] {
         let calls = Rc::clone(&calls);
         scope
-            .adapters_mut()
+            .cleanup_resources_mut()
             .register(name, move || {
                 calls.borrow_mut().push(name);
                 if fails {
@@ -307,7 +324,7 @@ fn all_adapter_handles_close_after_one_panics() {
     for name in ["first", "panicking", "third"] {
         let calls = Rc::clone(&calls);
         scope
-            .adapters_mut()
+            .cleanup_resources_mut()
             .register(name, move || {
                 calls.borrow_mut().push(name);
                 assert_ne!(name, "panicking", "controlled adapter close panic");
@@ -331,10 +348,11 @@ fn all_adapter_handles_close_after_one_panics() {
 #[test]
 fn teardown_is_recorded_exactly_once() {
     let (mut scope, recorded) = installed_scope("falling_body");
+    install_planned_workspace(&mut scope);
     let closes = Rc::new(RefCell::new(0_u32));
     let close_count = Rc::clone(&closes);
     scope
-        .adapters_mut()
+        .cleanup_resources_mut()
         .register("once", move || {
             *close_count.borrow_mut() += 1;
             Ok(())

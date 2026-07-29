@@ -5,14 +5,16 @@ mod tests;
 
 use std::{fmt, rc::Rc};
 
-use acacia_editor_play::PlayModeBackend;
-use acacia_editor_runtime::RuntimePlayBackend;
-
 use crate::{
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId, ScenarioMetadata,
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId, ScenarioAdapter,
+    ScenarioMetadata,
 };
 
-pub use adapters::ScenarioAdapterResources;
+use adapters::InstalledAdapterRegistry;
+pub use adapters::{
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RuntimePlayAdapter,
+    ScenarioAdapterResources,
+};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -286,10 +288,11 @@ impl ResourceCleanupReport {
 #[derive(Debug, Default)]
 pub struct ScenarioScope {
     plan: Option<ScenarioPlan>,
-    backend: RuntimePlayBackend,
+    runtime_play: Option<RuntimePlayAdapter>,
+    installed_adapters: InstalledAdapterRegistry,
     fixture: Option<FixtureWorkspace>,
     processes: ScenarioProcessRegistry,
-    adapters: ScenarioAdapterResources,
+    cleanup_resources: ScenarioAdapterResources,
     teardown_report: Option<ScenarioTeardownReport>,
     teardown_recorded: bool,
 }
@@ -339,6 +342,14 @@ impl ScenarioScope {
             return Err("a fixture workspace cannot be installed after teardown".to_owned());
         }
         self.fixture = Some(fixture);
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::RuntimePlay)
+        {
+            self.install_runtime_play()?;
+        }
         Ok(())
     }
 
@@ -347,21 +358,72 @@ impl ScenarioScope {
         self.fixture.as_ref()
     }
 
-    #[must_use]
-    pub const fn backend(&self) -> &RuntimePlayBackend {
-        &self.backend
+    pub fn install_runtime_play(&mut self) -> Result<(), String> {
+        let metadata = self
+            .plan
+            .as_ref()
+            .ok_or_else(|| "runtime-play installation requires a scenario plan".to_owned())?
+            .metadata();
+        let declared = metadata.adapters.clone();
+        let clock = metadata.clock;
+        let randomness = metadata.randomness;
+        if !declared.contains(&ScenarioAdapter::RuntimePlay) {
+            return Err(self.installed_adapters.reject(
+                "adapter `runtime-play` was installed but is not declared by the reviewed scenario",
+            ));
+        }
+        if self.runtime_play.is_some() {
+            return Err(self
+                .installed_adapters
+                .reject("adapter `runtime-play` was installed more than once"));
+        }
+        let Some(fixture) = self.fixture.as_ref() else {
+            return Err(self
+                .installed_adapters
+                .reject("runtime-play installation requires an installed fixture workspace"));
+        };
+        let filesystem_root = fixture.working_root().to_owned();
+        let adapter = match RuntimePlayAdapter::install(clock, randomness, &filesystem_root) {
+            Ok(adapter) => adapter,
+            Err(error) => {
+                let error = format!("install adapter `runtime-play`: {error}");
+                self.installed_adapters.reject(error.clone());
+                return Err(error);
+            }
+        };
+        self.installed_adapters
+            .record(&declared, ScenarioAdapter::RuntimePlay)?;
+        self.runtime_play = Some(adapter);
+        Ok(())
     }
 
-    pub const fn backend_mut(&mut self) -> &mut RuntimePlayBackend {
-        &mut self.backend
+    pub fn runtime_play(&self) -> Result<&RuntimePlayAdapter, String> {
+        self.runtime_play
+            .as_ref()
+            .ok_or_else(|| "runtime-play adapter is not installed".to_owned())
+    }
+
+    pub fn runtime_play_mut(&mut self) -> Result<&mut RuntimePlayAdapter, String> {
+        self.runtime_play
+            .as_mut()
+            .ok_or_else(|| "runtime-play adapter is not installed".to_owned())
+    }
+
+    #[must_use]
+    pub fn installed_adapter_reports(&self) -> Vec<InstalledAdapterReport> {
+        self.runtime_play
+            .as_ref()
+            .map(RuntimePlayAdapter::installation)
+            .into_iter()
+            .collect()
     }
 
     pub const fn processes_mut(&mut self) -> &mut ScenarioProcessRegistry {
         &mut self.processes
     }
 
-    pub const fn adapters_mut(&mut self) -> &mut ScenarioAdapterResources {
-        &mut self.adapters
+    pub const fn cleanup_resources_mut(&mut self) -> &mut ScenarioAdapterResources {
+        &mut self.cleanup_resources
     }
 
     pub fn teardown(&mut self) -> Result<ScenarioTeardownReport, String> {
@@ -370,15 +432,25 @@ impl ScenarioScope {
             return Ok(report);
         }
         let mut report = ScenarioTeardownReport::new();
-        let exit =
-            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.backend.exit())) {
-                Ok(Ok(())) => ResourceCleanupReport::success("runtime-play", "exit completed"),
-                Ok(Err(error)) => ResourceCleanupReport::failure("runtime-play", error.to_string()),
-                Err(payload) => ResourceCleanupReport::failure(
-                    "runtime-play",
-                    format!("exit panicked: {}", panic_payload(payload)),
-                ),
-            };
+        let exit = match self.runtime_play.as_mut() {
+            Some(runtime_play) => {
+                match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runtime_play.exit()))
+                {
+                    Ok(Ok(())) => ResourceCleanupReport::success("runtime-play", "exit completed"),
+                    Ok(Err(error)) => {
+                        ResourceCleanupReport::failure("runtime-play", error.to_string())
+                    }
+                    Err(payload) => ResourceCleanupReport::failure(
+                        "runtime-play",
+                        format!("exit panicked: {}", panic_payload(payload)),
+                    ),
+                }
+            }
+            None => ResourceCleanupReport::success(
+                "runtime-play",
+                "no runtime-play adapter was installed",
+            ),
+        };
         report.push(ScenarioTeardownPhase::ExitPlay, exit);
         report.push(
             ScenarioTeardownPhase::TerminateProcessTrees,
@@ -388,10 +460,27 @@ impl ScenarioScope {
             ScenarioTeardownPhase::ReapProcesses,
             self.processes.reap_all(),
         );
-        report.push(
-            ScenarioTeardownPhase::CloseAdapters,
-            self.adapters.close_all(),
-        );
+        let mut adapter_cleanup = self.cleanup_resources.close_all();
+        match self.plan.as_ref() {
+            Some(plan) => {
+                let installed_reports = self.installed_adapter_reports();
+                adapter_cleanup.failures.extend(
+                    self.installed_adapters
+                        .validation_failures(plan.metadata(), &installed_reports)
+                        .into_iter()
+                        .map(|message| ResourceCleanupFailure {
+                            resource: "installed-adapter-registry".to_owned(),
+                            message,
+                        }),
+                );
+            }
+            None => adapter_cleanup.failures.push(ResourceCleanupFailure {
+                resource: "installed-adapter-registry".to_owned(),
+                message: "adapter installation cannot be validated without a scenario plan"
+                    .to_owned(),
+            }),
+        }
+        report.push(ScenarioTeardownPhase::CloseAdapters, adapter_cleanup);
         let workspace = if self.processes.all_reaped() {
             match self.fixture.take() {
                 Some(fixture) => {
@@ -449,9 +538,11 @@ impl ScenarioScope {
     }
 
     fn emergency_cleanup(&mut self) {
-        let _ = self.backend.exit();
+        if let Some(runtime_play) = self.runtime_play.as_mut() {
+            let _ = runtime_play.exit();
+        }
         let processes_reaped = self.processes.emergency_cleanup();
-        self.adapters.emergency_close();
+        self.cleanup_resources.emergency_close();
         if let Some(fixture) = self.fixture.take() {
             if processes_reaped {
                 let _ = fixture.remove();

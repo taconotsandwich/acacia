@@ -1,10 +1,18 @@
-use std::fmt;
+mod installation;
+mod runtime_play;
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::{
+    fmt,
+    panic::{catch_unwind, AssertUnwindSafe},
+};
 
 use super::{
     panic_payload, ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport,
 };
+
+pub(super) use installation::InstalledAdapterRegistry;
+pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl};
+pub use runtime_play::RuntimePlayAdapter;
 
 type CloseAction = Box<dyn FnMut() -> Result<(), String>>;
 
@@ -23,7 +31,11 @@ impl fmt::Debug for AdapterResource {
     }
 }
 
-/// Scenario-owned adapter handles that must close after process reaping.
+/// Generic scenario-owned close actions that must run after process reaping.
+///
+/// Registering a close action is not proof that a boundary adapter was
+/// installed. Concrete adapters report their observed controls separately
+/// through [`InstalledAdapterReport`].
 #[derive(Default)]
 pub struct ScenarioAdapterResources {
     resources: Vec<AdapterResource>,

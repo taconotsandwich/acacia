@@ -1,0 +1,193 @@
+use std::collections::BTreeSet;
+
+use acacia_node::{parse_node_file, read_node_file};
+
+use super::*;
+
+#[test]
+fn runtime_play_installs_declared_timestep_before_enter() {
+    let (mut scope, _) = installed_scope("falling_body");
+    install_planned_workspace(&mut scope);
+    let adapter = scope.runtime_play().unwrap();
+
+    assert_eq!(
+        adapter.installation().clock().fixed_seconds(),
+        Some(1.0_f32 / 60.0)
+    );
+    assert_eq!(
+        adapter.installation().randomness(),
+        InstalledRandomnessControl::None
+    );
+}
+
+#[test]
+fn runtime_play_reports_backend_timestep_readback() {
+    let (mut scope, _) = installed_scope("falling_body");
+    install_planned_workspace(&mut scope);
+    let reports = scope.installed_adapter_reports();
+
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].adapter(), ScenarioAdapter::RuntimePlay);
+    assert_eq!(
+        reports[0].clock(),
+        InstalledClockControl::FixedSeconds {
+            seconds_bits: (1.0_f32 / 60.0).to_bits(),
+        }
+    );
+    assert_eq!(reports[0], scope.runtime_play().unwrap().installation());
+}
+
+#[test]
+fn identical_installed_timestep_reproduces_runtime_observations() {
+    let (mut first, _) = installed_scope("falling_body");
+    let (mut second, _) = installed_scope("falling_body");
+    let first_root = install_planned_workspace(&mut first);
+    let second_root = install_planned_workspace(&mut second);
+    assert_ne!(first_root, second_root);
+
+    let first_world = parse_node_file(
+        &read_node_file(
+            &first
+                .fixture()
+                .unwrap()
+                .working_root()
+                .join("assets/worlds/main.acacia"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let second_world = parse_node_file(
+        &read_node_file(
+            &second
+                .fixture()
+                .unwrap()
+                .working_root()
+                .join("assets/worlds/main.acacia"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+
+    first
+        .runtime_play_mut()
+        .unwrap()
+        .enter(&first_world)
+        .unwrap();
+    second
+        .runtime_play_mut()
+        .unwrap()
+        .enter(&second_world)
+        .unwrap();
+    first.runtime_play_mut().unwrap().step(30).unwrap();
+    second.runtime_play_mut().unwrap().step(30).unwrap();
+
+    let first_observation = first.runtime_play().unwrap().snapshot().unwrap();
+    let second_observation = second.runtime_play().unwrap().snapshot().unwrap();
+    assert_eq!(first_observation, second_observation);
+
+    assert!(first.teardown().unwrap().is_success());
+    assert!(second.teardown().unwrap().is_success());
+}
+
+#[test]
+fn runtime_play_reports_and_uses_the_exact_fixture_root() {
+    let (mut scope, _) = installed_scope("falling_body");
+    let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
+    let expected_root = workspace.working_root().to_owned();
+
+    scope.install_fixture(workspace).unwrap();
+
+    let installation = scope.runtime_play().unwrap().installation();
+    assert_eq!(installation.filesystem_root(), expected_root);
+}
+
+#[test]
+fn declared_timestep_with_default_backend_fails_installation() {
+    let (scope, _) = installed_scope("falling_body");
+    let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
+    let adapter = RuntimePlayAdapter::unconfigured_for_test(workspace.working_root());
+    let expected = ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap());
+
+    let error = adapter
+        .verify_declared_clock_for_test(expected)
+        .unwrap_err();
+
+    assert!(error.contains("reported clock control None"));
+    assert!(error.contains("timestep:1/60"));
+}
+
+#[test]
+fn declared_adapter_without_installation_cannot_pass() {
+    let metadata = metadata_with(
+        BTreeSet::from([ScenarioAdapter::AssetServer]),
+        ClockControl::None,
+        RandomnessControl::None,
+    );
+    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+
+    let report = scope.teardown().unwrap();
+
+    assert!(!report.is_success());
+    assert!(report.failures().any(|failure| {
+        failure.phase == ScenarioTeardownPhase::CloseAdapters
+            && failure.message.contains("missing=[\"asset-server\"]")
+    }));
+}
+
+#[test]
+fn undeclared_adapter_installation_is_rejected() {
+    let metadata = metadata_with(
+        BTreeSet::from([ScenarioAdapter::AssetServer]),
+        ClockControl::None,
+        RandomnessControl::None,
+    );
+    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    install_planned_workspace(&mut scope);
+
+    let error = scope.install_runtime_play().unwrap_err();
+    let report = scope.teardown().unwrap();
+
+    assert!(error.contains("not declared"));
+    assert!(!report.is_success());
+    assert!(report
+        .failures()
+        .any(|failure| failure.message.contains("not declared")));
+}
+
+#[test]
+fn duplicate_adapter_installation_is_rejected() {
+    let (mut scope, _) = installed_scope("falling_body");
+    install_planned_workspace(&mut scope);
+
+    let error = scope.install_runtime_play().unwrap_err();
+    let report = scope.teardown().unwrap();
+
+    assert!(error.contains("installed more than once"));
+    assert!(!report.is_success());
+    assert!(report
+        .failures()
+        .any(|failure| failure.message.contains("installed more than once")));
+}
+
+#[test]
+fn declared_seed_without_a_consuming_adapter_fails() {
+    let metadata = metadata_with(
+        BTreeSet::from([ScenarioAdapter::RuntimePlay]),
+        ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
+        RandomnessControl::Seed(7),
+    );
+    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
+
+    let error = scope.install_fixture(workspace).unwrap_err();
+    let report = scope.teardown().unwrap();
+
+    assert!(error.contains("no random-seed control or seed readback"));
+    assert!(error.contains("reviewed seed `7`"));
+    assert!(!report.is_success());
+    assert!(report.failures().any(|failure| {
+        failure
+            .message
+            .contains("reviewed seed `7` was not observed from any installed adapter")
+    }));
+}

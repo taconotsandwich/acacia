@@ -4,7 +4,6 @@
 //! step, snapshot) rather than any CLI path.
 
 use acacia_acceptance::{AcceptanceWorld, FixtureSourceKind, FixtureWorkspace};
-use acacia_editor_play::PlayModeBackend;
 use acacia_node::{parse_node_file, read_node_file};
 use cucumber::{given, then, when};
 
@@ -53,16 +52,11 @@ fn world_loaded(world: &mut AcceptanceWorld) {
         .world
         .clone()
         .expect("a fixture project must be selected before entering play mode");
-    let project_root = world
-        .scope
-        .fixture()
-        .expect("the selected fixture must retain its scenario-owned working copy")
-        .working_root()
-        .to_owned();
     let entered = world
         .scope
-        .backend_mut()
-        .enter(&node_file, &project_root)
+        .runtime_play_mut()
+        .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
+        .enter(&node_file)
         .unwrap_or_else(|err| panic!("enter play mode: {err}"));
     assert_eq!(
         entered.frame, 0,
@@ -72,7 +66,8 @@ fn world_loaded(world: &mut AcceptanceWorld) {
     world.snapshot = Some(
         world
             .scope
-            .backend()
+            .runtime_play()
+            .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
             .snapshot()
             .unwrap_or_else(|err| panic!("snapshot initial play-mode state: {err}")),
     );
@@ -86,7 +81,8 @@ fn step_frames(world: &mut AcceptanceWorld, frames: u32) {
         .expect("requested cumulative frame must fit in u64");
     let stepped = world
         .scope
-        .backend_mut()
+        .runtime_play_mut()
+        .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
         .step(frames)
         .unwrap_or_else(|err| panic!("step {frames} frames: {err}"));
     assert_eq!(
@@ -104,7 +100,8 @@ fn snapshot_non_empty(world: &mut AcceptanceWorld) {
     );
     let snapshot = world
         .scope
-        .backend()
+        .runtime_play()
+        .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
         .snapshot()
         .unwrap_or_else(|err| panic!("snapshot: {err}"));
     assert!(

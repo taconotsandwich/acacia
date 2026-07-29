@@ -5,7 +5,6 @@
 //! an equivalent run driven through a different call partition.
 
 use acacia_acceptance::AcceptanceWorld;
-use acacia_editor_play::PlayModeBackend;
 use acacia_node::NodeFile;
 use cucumber::then;
 
@@ -50,7 +49,8 @@ fn snapshot_body_y(snapshot: &NodeFile) -> f32 {
 fn current_snapshot(world: &AcceptanceWorld, context: &str) -> NodeFile {
     world
         .scope
-        .backend()
+        .runtime_play()
+        .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
         .snapshot()
         .unwrap_or_else(|err| panic!("{context}: {err}"))
 }
@@ -67,23 +67,19 @@ fn authored_transform(world: &AcceptanceWorld) -> TransformBits {
 fn reenter_authored_world(world: &mut AcceptanceWorld) {
     world
         .scope
-        .backend_mut()
+        .runtime_play_mut()
+        .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
         .exit()
         .unwrap_or_else(|err| panic!("exit play mode: {err}"));
     let node_file = world
         .world
         .as_ref()
         .expect("a fixture world must remain available for a fresh play session");
-    let project_root = world
-        .scope
-        .fixture()
-        .expect("the fixture working copy must live for the scenario")
-        .working_root()
-        .to_owned();
     let entered = world
         .scope
-        .backend_mut()
-        .enter(node_file, &project_root)
+        .runtime_play_mut()
+        .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
+        .enter(node_file)
         .unwrap_or_else(|err| panic!("re-enter play mode: {err}"));
     assert_eq!(
         entered.frame, 0,
@@ -163,7 +159,8 @@ fn equivalent_frame_partitions_are_bit_identical(world: &mut AcceptanceWorld) {
     reenter_authored_world(world);
     let first_partition = world
         .scope
-        .backend_mut()
+        .runtime_play_mut()
+        .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
         .step(30)
         .unwrap_or_else(|err| panic!("first partition of 30 frames: {err}"));
     assert_eq!(
@@ -172,7 +169,8 @@ fn equivalent_frame_partitions_are_bit_identical(world: &mut AcceptanceWorld) {
     );
     let second_partition = world
         .scope
-        .backend_mut()
+        .runtime_play_mut()
+        .unwrap_or_else(|error| panic!("select runtime-play adapter: {error}"))
         .step(30)
         .unwrap_or_else(|err| panic!("second partition of 30 frames: {err}"));
     assert_eq!(
