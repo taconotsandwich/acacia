@@ -19,6 +19,7 @@ test = false
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-validation = { path = "../acacia-validation" }
 cucumber = { workspace = true }
 futures = { workspace = true }

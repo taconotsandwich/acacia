@@ -22,20 +22,28 @@ fn shared_sample_project(world: &mut AcceptanceWorld, name: String) {
 }
 
 fn fixture_project(world: &mut AcceptanceWorld, source_kind: FixtureSourceKind, name: String) {
-    assert!(
-        world.fixture.is_none(),
-        "a scenario may select exactly one fixture project"
-    );
-    let identity = super::fixture_identity(source_kind, &name);
+    let identity = world
+        .scope
+        .fixture_identity(source_kind, &name)
+        .unwrap_or_else(|error| panic!("select fixture project {name}: {error}"))
+        .clone();
     let fixture = FixtureWorkspace::copy_from_identity(&identity)
         .unwrap_or_else(|err| panic!("isolate fixture project {name}: {err}"));
-    let world_path = fixture.working_root().join(STARTUP_WORLD);
+    world
+        .scope
+        .install_fixture(fixture)
+        .unwrap_or_else(|error| panic!("install fixture project {name}: {error}"));
+    let world_path = world
+        .scope
+        .fixture()
+        .expect("the installed fixture must remain owned by the scenario")
+        .working_root()
+        .join(STARTUP_WORLD);
     let source = read_node_file(&world_path)
         .unwrap_or_else(|err| panic!("read {}: {err}", world_path.display()));
     let node_file = parse_node_file(&source)
         .unwrap_or_else(|err| panic!("parse {}: {err}", world_path.display()));
 
-    world.fixture = Some(fixture);
     world.world = Some(node_file);
 }
 
@@ -46,13 +54,15 @@ fn world_loaded(world: &mut AcceptanceWorld) {
         .clone()
         .expect("a fixture project must be selected before entering play mode");
     let project_root = world
-        .fixture
-        .as_ref()
+        .scope
+        .fixture()
         .expect("the selected fixture must retain its scenario-owned working copy")
-        .working_root();
+        .working_root()
+        .to_owned();
     let entered = world
-        .backend
-        .enter(&node_file, project_root)
+        .scope
+        .backend_mut()
+        .enter(&node_file, &project_root)
         .unwrap_or_else(|err| panic!("enter play mode: {err}"));
     assert_eq!(
         entered.frame, 0,
@@ -61,7 +71,8 @@ fn world_loaded(world: &mut AcceptanceWorld) {
     world.frame = entered.frame;
     world.snapshot = Some(
         world
-            .backend
+            .scope
+            .backend()
             .snapshot()
             .unwrap_or_else(|err| panic!("snapshot initial play-mode state: {err}")),
     );
@@ -74,7 +85,8 @@ fn step_frames(world: &mut AcceptanceWorld, frames: u32) {
         .checked_add(u64::from(frames))
         .expect("requested cumulative frame must fit in u64");
     let stepped = world
-        .backend
+        .scope
+        .backend_mut()
         .step(frames)
         .unwrap_or_else(|err| panic!("step {frames} frames: {err}"));
     assert_eq!(
@@ -91,7 +103,8 @@ fn snapshot_non_empty(world: &mut AcceptanceWorld) {
         "the smoke scenario must prove that play mode advanced to frame 5"
     );
     let snapshot = world
-        .backend
+        .scope
+        .backend()
         .snapshot()
         .unwrap_or_else(|err| panic!("snapshot: {err}"));
     assert!(

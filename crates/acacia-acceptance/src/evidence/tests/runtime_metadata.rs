@@ -20,6 +20,7 @@ fn runtime_orthogonal_tags_match_typed_metadata_independent_of_order() {
 
     accumulator.start_scenario(&runtime_tags, started);
     accumulator.observe_fixture_step(&runtime_tags, "the local fixture project evidence-fixture");
+    record_successful_teardown(&mut accumulator, scenario_id);
     accumulator.finish_scenario(&runtime_tags, started + Duration::from_millis(1));
     accumulator.run_finished = true;
 

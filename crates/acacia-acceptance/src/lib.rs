@@ -6,10 +6,10 @@ mod evidence;
 mod feature_identity;
 mod fixture;
 mod qualification;
+mod scenario;
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 use cucumber::World;
 
@@ -45,14 +45,17 @@ pub use qualification::{
     qualify_manual_evidence, AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
     AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
 };
+pub use scenario::{
+    ScenarioAdapterResources, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry,
+    ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
+    ScenarioTeardownPhaseReport, ScenarioTeardownReport, ScenarioTeardownSink,
+};
 
 /// State threaded through the steps of one scenario.
 #[derive(Debug, Default, World)]
 pub struct AcceptanceWorld {
-    /// The live headless engine backend that runs play mode.
-    pub backend: RuntimePlayBackend,
-    /// Scenario-owned fixture copy, including explicit source and working roots.
-    pub fixture: Option<FixtureWorkspace>,
+    /// Scenario-owned backend, fixture, child processes, adapters, and cleanup evidence.
+    pub scope: ScenarioScope,
     /// The world document parsed from the fixture, entered into play mode.
     pub world: Option<NodeFile>,
     /// The world read back after stepping, which the `Then` steps assert on.

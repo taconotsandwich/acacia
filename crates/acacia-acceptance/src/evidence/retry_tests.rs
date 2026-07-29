@@ -3,7 +3,10 @@ use std::time::{Duration, Instant};
 use acacia_validation::ValidationOutcome;
 use cucumber::event::Retries;
 
-use super::tests::{accumulator_for, fixtures, metadata, observe_fixture_step, tags, target};
+use super::tests::{
+    accumulator_for, fixtures, metadata, observe_fixture_step, record_successful_teardown, tags,
+    target,
+};
 use crate::AcceptanceEnvironment;
 
 #[test]
@@ -28,6 +31,7 @@ fn first_failure_followed_by_a_passing_retry_cannot_qualify() {
     let started = Instant::now();
     accumulator.start_scenario(&tags(scenario_id), started);
     observe_fixture_step(&mut accumulator, scenario_id);
+    record_successful_teardown(&mut accumulator, scenario_id);
     accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(1));
     accumulator.run_finished = true;
     assert_eq!(

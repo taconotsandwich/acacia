@@ -49,7 +49,8 @@ fn snapshot_body_y(snapshot: &NodeFile) -> f32 {
 
 fn current_snapshot(world: &AcceptanceWorld, context: &str) -> NodeFile {
     world
-        .backend
+        .scope
+        .backend()
         .snapshot()
         .unwrap_or_else(|err| panic!("{context}: {err}"))
 }
@@ -65,7 +66,8 @@ fn authored_transform(world: &AcceptanceWorld) -> TransformBits {
 
 fn reenter_authored_world(world: &mut AcceptanceWorld) {
     world
-        .backend
+        .scope
+        .backend_mut()
         .exit()
         .unwrap_or_else(|err| panic!("exit play mode: {err}"));
     let node_file = world
@@ -73,13 +75,15 @@ fn reenter_authored_world(world: &mut AcceptanceWorld) {
         .as_ref()
         .expect("a fixture world must remain available for a fresh play session");
     let project_root = world
-        .fixture
-        .as_ref()
+        .scope
+        .fixture()
         .expect("the fixture working copy must live for the scenario")
-        .working_root();
+        .working_root()
+        .to_owned();
     let entered = world
-        .backend
-        .enter(node_file, project_root)
+        .scope
+        .backend_mut()
+        .enter(node_file, &project_root)
         .unwrap_or_else(|err| panic!("re-enter play mode: {err}"));
     assert_eq!(
         entered.frame, 0,
@@ -158,7 +162,8 @@ fn equivalent_frame_partitions_are_bit_identical(world: &mut AcceptanceWorld) {
 
     reenter_authored_world(world);
     let first_partition = world
-        .backend
+        .scope
+        .backend_mut()
         .step(30)
         .unwrap_or_else(|err| panic!("first partition of 30 frames: {err}"));
     assert_eq!(
@@ -166,7 +171,8 @@ fn equivalent_frame_partitions_are_bit_identical(world: &mut AcceptanceWorld) {
         "the first partition must advance the fresh session to frame 30"
     );
     let second_partition = world
-        .backend
+        .scope
+        .backend_mut()
         .step(30)
         .unwrap_or_else(|err| panic!("second partition of 30 frames: {err}"));
     assert_eq!(

@@ -124,6 +124,12 @@ impl FixtureWorkspace {
     pub fn scenario_root(&self) -> &Path {
         self.temp_dir.path()
     }
+
+    /// Remove the scenario directory explicitly so successful cleanup is
+    /// observable before evidence is sealed. `Drop` retries if this fails.
+    pub fn remove(mut self) -> Result<(), FixtureIsolationError> {
+        self.temp_dir.remove()
+    }
 }
 
 pub fn resolve_fixture_source(
@@ -417,7 +423,7 @@ fn copy_regular_file(
 
 #[derive(Debug)]
 struct ScenarioTempDir {
-    path: PathBuf,
+    path: Option<PathBuf>,
 }
 
 impl ScenarioTempDir {
@@ -444,7 +450,9 @@ impl ScenarioTempDir {
                             )));
                         }
                     };
-                    return Ok(Self { path: canonical });
+                    return Ok(Self {
+                        path: Some(canonical),
+                    });
                 }
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(error) => {
@@ -462,13 +470,35 @@ impl ScenarioTempDir {
     }
 
     fn path(&self) -> &Path {
-        &self.path
+        self.path
+            .as_deref()
+            .expect("scenario temporary directory was already removed")
+    }
+
+    fn remove(&mut self) -> Result<(), FixtureIsolationError> {
+        let Some(path) = self.path.as_ref() else {
+            return Ok(());
+        };
+        match fs::remove_dir_all(path) {
+            Ok(()) => {
+                self.path = None;
+                Ok(())
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.path = None;
+                Ok(())
+            }
+            Err(error) => Err(FixtureIsolationError::new(format!(
+                "remove scenario fixture directory {}: {error}",
+                path.display()
+            ))),
+        }
     }
 }
 
 impl Drop for ScenarioTempDir {
     fn drop(&mut self) {
-        _ = fs::remove_dir_all(&self.path);
+        _ = self.remove();
     }
 }
 

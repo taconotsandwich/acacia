@@ -1,3 +1,4 @@
+mod collector;
 mod envelope;
 mod format;
 mod manual;
@@ -5,30 +6,25 @@ mod output;
 mod runtime_metadata;
 
 use std::{
-    cell::RefCell,
     collections::{BTreeMap, BTreeSet, HashMap},
-    fmt,
-    rc::Rc,
     time::Instant,
 };
 
 use cucumber::{
-    cli,
     event::{
         Cucumber as CucumberEvent, Feature as FeatureEvent, Hook, Rule as RuleEvent,
         Scenario as ScenarioEvent, Step as StepEvent,
     },
-    parser,
-    writer::Writer,
-    Event, World,
+    parser, Event, World,
 };
 
 use crate::{
     fixture::fixture_step_selection, AutomationMode, ClockControl, ExecutionPartition,
     ExecutionTarget, FixtureIdentity, GherkinScenarioId, PlatformTarget, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
+    ScenarioAdapter, ScenarioCapability, ScenarioMetadata, ScenarioTeardownReport,
 };
 
+pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
 pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
 pub use format::{EvidenceReport, EvidenceSummary, ScenarioEvidence, FINAL_MARKER};
 pub use manual::{ManualEvidenceSubmission, ManualJudgmentArtifact};
@@ -86,8 +82,8 @@ struct RunningScenario {
     seed: EvidenceSeed,
     started_at: Instant,
     fixture_steps_started: usize,
-    failure_reason: Option<String>,
-    skipped_reason: Option<String>,
+    failure_reasons: Vec<String>,
+    skipped_reasons: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -96,6 +92,7 @@ struct EvidenceAccumulator {
     expected: HashMap<String, EvidenceSeed>,
     running: HashMap<String, RunningScenario>,
     completed: BTreeMap<String, ScenarioEvidence>,
+    pending_teardowns: BTreeMap<String, ScenarioTeardownReport>,
     selected: usize,
     errors: Vec<String>,
     run_finished: bool,
@@ -185,6 +182,7 @@ impl EvidenceAccumulator {
             expected,
             running: HashMap::new(),
             completed: BTreeMap::new(),
+            pending_teardowns: BTreeMap::new(),
             selected: 0,
             errors: Vec::new(),
             run_finished: false,
@@ -218,8 +216,8 @@ impl EvidenceAccumulator {
                 seed,
                 started_at,
                 fixture_steps_started: 0,
-                failure_reason: None,
-                skipped_reason: None,
+                failure_reasons: Vec::new(),
+                skipped_reasons: Vec::new(),
             },
         );
     }
@@ -234,9 +232,7 @@ impl EvidenceAccumulator {
             ));
             return;
         };
-        if running.failure_reason.is_none() {
-            running.failure_reason = Some(reason);
-        }
+        running.failure_reasons.push(reason);
     }
 
     fn skip_scenario(&mut self, tags: &[String], reason: String) {
@@ -249,9 +245,41 @@ impl EvidenceAccumulator {
             ));
             return;
         };
-        if running.skipped_reason.is_none() {
-            running.skipped_reason = Some(reason);
+        running.skipped_reasons.push(reason);
+    }
+
+    fn record_teardown(
+        &mut self,
+        scenario_id: &GherkinScenarioId,
+        report: ScenarioTeardownReport,
+    ) -> Result<(), String> {
+        let scenario_id = scenario_id.to_string();
+        if !self.expected.contains_key(&scenario_id) {
+            let error = format!(
+                "teardown evidence for scenario `{scenario_id}` was absent from validated metadata"
+            );
+            self.errors.push(error.clone());
+            return Err(error);
         }
+        if self.completed.contains_key(&scenario_id) {
+            let error =
+                format!("teardown evidence for scenario `{scenario_id}` arrived after completion");
+            self.errors.push(error.clone());
+            return Err(error);
+        }
+        match self.pending_teardowns.entry(scenario_id.clone()) {
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(report);
+            }
+            std::collections::btree_map::Entry::Occupied(_) => {
+                let error = format!(
+                    "teardown evidence for scenario `{scenario_id}` was recorded more than once"
+                );
+                self.errors.push(error.clone());
+                return Err(error);
+            }
+        }
+        Ok(())
     }
 
     fn finish_scenario(&mut self, tags: &[String], finished_at: Instant) {
@@ -270,16 +298,28 @@ impl EvidenceAccumulator {
                 running.fixture_steps_started
             ));
         }
-        let (outcome, reason) = match (running.failure_reason, running.skipped_reason) {
-            (Some(failed), Some(skipped)) => (
+        let mut failures = running.failure_reasons;
+        match self.pending_teardowns.remove(&scenario_id) {
+            Some(report) => failures.extend(report.failures().map(|failure| {
+                format!(
+                    "teardown {} `{}` failed: {}",
+                    failure.phase, failure.resource, failure.message
+                )
+            })),
+            None => failures.push("scenario teardown evidence was not recorded".to_owned()),
+        }
+        let skipped = running.skipped_reasons.join("; ");
+        let failed = failures.join("; ");
+        let (outcome, reason) = match (failed.is_empty(), skipped.is_empty()) {
+            (false, false) => (
                 acacia_validation::ValidationOutcome::Failed,
                 format!("{failed}; skipped step also observed: {skipped}"),
             ),
-            (Some(failed), None) => (acacia_validation::ValidationOutcome::Failed, failed),
-            (None, Some(skipped)) => (acacia_validation::ValidationOutcome::Skipped, skipped),
-            (None, None) => (
+            (false, true) => (acacia_validation::ValidationOutcome::Failed, failed),
+            (true, false) => (acacia_validation::ValidationOutcome::Skipped, skipped),
+            (true, true) => (
                 acacia_validation::ValidationOutcome::Passed,
-                "scenario completed without failed or skipped steps".to_owned(),
+                "scenario completed with successful teardown".to_owned(),
             ),
         };
         let evidence = ScenarioEvidence {
@@ -483,6 +523,12 @@ impl EvidenceAccumulator {
                 self.running.len()
             ));
         }
+        if !self.pending_teardowns.is_empty() {
+            errors.push(format!(
+                "teardown evidence remained unmatched for scenarios {:?}",
+                self.pending_teardowns.keys().collect::<Vec<_>>()
+            ));
+        }
         if self.selected == 0 {
             errors.push("zero scenarios were selected".to_owned());
         }
@@ -516,74 +562,6 @@ impl EvidenceAccumulator {
             .map_err(|message| EvidenceAggregationError { message, summary })
     }
 }
-
-#[derive(Clone, Debug)]
-pub struct ScenarioEvidenceCollector {
-    state: Rc<RefCell<EvidenceAccumulator>>,
-}
-
-impl ScenarioEvidenceCollector {
-    pub fn new(
-        metadata: Vec<ScenarioMetadata>,
-        fixtures: BTreeMap<String, FixtureIdentity>,
-        partition: ExecutionPartition,
-    ) -> Result<Self, String> {
-        Ok(Self {
-            state: Rc::new(RefCell::new(EvidenceAccumulator::new(
-                metadata, fixtures, partition,
-            )?)),
-        })
-    }
-
-    #[must_use]
-    pub fn writer(&self) -> ScenarioEvidenceWriter {
-        ScenarioEvidenceWriter {
-            state: Rc::clone(&self.state),
-        }
-    }
-
-    pub fn finish(&self) -> Result<EvidenceReport, EvidenceAggregationError> {
-        self.state.borrow().finish()
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct ScenarioEvidenceWriter {
-    state: Rc<RefCell<EvidenceAccumulator>>,
-}
-
-impl<W: World> Writer<W> for ScenarioEvidenceWriter {
-    type Cli = cli::Empty;
-
-    async fn handle_event(
-        &mut self,
-        event: parser::Result<Event<CucumberEvent<W>>>,
-        _: &Self::Cli,
-    ) {
-        self.state.borrow_mut().handle_event(event);
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct EvidenceAggregationError {
-    message: String,
-    summary: EvidenceSummary,
-}
-
-impl EvidenceAggregationError {
-    #[must_use]
-    pub fn marker(&self) -> String {
-        self.summary.marker()
-    }
-}
-
-impl fmt::Display for EvidenceAggregationError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for EvidenceAggregationError {}
 
 #[cfg(test)]
 mod envelope_tests;

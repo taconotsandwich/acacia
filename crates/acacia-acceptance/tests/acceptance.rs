@@ -6,6 +6,8 @@
 //! not-`Send` world never crosses a thread boundary and no async runtime is
 //! required.
 
+#[path = "acceptance/runner_support.rs"]
+mod runner_support;
 mod steps;
 
 use std::{
@@ -31,6 +33,8 @@ use acacia_validation::{
     RunProvenanceInput, ToolVersion,
 };
 use cucumber::{gherkin::Feature, parser, writer::Basic, World, WriterExt as _};
+use futures::FutureExt as _;
+use runner_support::runtime_scenario_id;
 
 const AUTOMATION_ENV: &str = "ACACIA_ACCEPTANCE_AUTOMATION";
 const ENVIRONMENT_ENV: &str = "ACACIA_ACCEPTANCE_ENVIRONMENT";
@@ -115,10 +119,6 @@ fn main() {
         eprintln!("acceptance fixture identity failed: {error}");
         std::process::exit(1);
     });
-    steps::install_fixture_identities(fixtures.clone()).unwrap_or_else(|error| {
-        eprintln!("acceptance fixture identity installation failed: {error}");
-        std::process::exit(1);
-    });
     let collector =
         ScenarioEvidenceCollector::new(metadata.clone(), fixtures.clone(), partition.clone())
             .unwrap_or_else(|error| {
@@ -127,6 +127,7 @@ fn main() {
             });
     let human_writer = Basic::stdout::<AcceptanceWorld>().fail_on_skipped();
     let evidence_writer = collector.writer().assert_normalized();
+    let scope_plans = collector.clone();
 
     let selected_partition = partition.clone();
     let reviewed_execution = reviewed
@@ -145,6 +146,39 @@ fn main() {
         AcceptanceWorld::cucumber::<PathBuf>()
             .with_parser::<SnapshotParser, Vec<Feature>>(SnapshotParser)
             .max_concurrent_scenarios(1)
+            .before(move |_, _, scenario, world| {
+                let plans = scope_plans.clone();
+                async move {
+                    let scenario_id = runtime_scenario_id(&scenario.tags)
+                        .unwrap_or_else(|error| panic!("install scenario scope: {error}"));
+                    let plan = plans
+                        .scenario_plan(&scenario_id)
+                        .unwrap_or_else(|error| panic!("install scenario scope: {error}"));
+                    world
+                        .scope
+                        .install(plan)
+                        .unwrap_or_else(|error| panic!("install scenario scope: {error}"));
+                }
+                .boxed_local()
+            })
+            .after(|_, _, scenario, _, world| {
+                async move {
+                    let scenario_id = runtime_scenario_id(&scenario.tags)
+                        .unwrap_or_else(|error| panic!("teardown scenario scope: {error}"));
+                    let world = world.unwrap_or_else(|| {
+                        panic!("scenario `{scenario_id}` finished without an initialized world")
+                    });
+                    let report = world
+                        .scope
+                        .teardown()
+                        .unwrap_or_else(|error| panic!("record scenario teardown: {error}"));
+                    assert!(
+                        report.is_success(),
+                        "scenario `{scenario_id}` teardown failed: {report}"
+                    );
+                }
+                .boxed_local()
+            })
             .with_writer(human_writer.tee::<AcceptanceWorld, _>(evidence_writer))
             .with_default_cli()
             .filter_run(executable_features, move |_, _, scenario| {

@@ -14,7 +14,7 @@ use super::*;
 use crate::{
     fixture::fixture_content_digest, AcceptanceEnvironment, AutomationMode, ClockControl,
     ExecutionTarget, FixedTimestep, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
-    GherkinScenarioId, RandomnessControl, ScenarioAdapter,
+    GherkinScenarioId, RandomnessControl, ScenarioAdapter, ScenarioTeardownPhase,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -126,6 +126,15 @@ pub(super) fn observe_fixture_step(accumulator: &mut EvidenceAccumulator, scenar
     );
 }
 
+pub(super) fn record_successful_teardown(accumulator: &mut EvidenceAccumulator, scenario_id: &str) {
+    accumulator
+        .record_teardown(
+            &GherkinScenarioId::parse(scenario_id).unwrap(),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap();
+}
+
 pub(super) fn completed_report(
     scenario_id: &str,
     outcome: ValidationOutcome,
@@ -199,6 +208,7 @@ fn evidence_accumulator_completes_only_its_exact_execution_partition() {
     let started = Instant::now();
     accumulator.start_scenario(&tags(headless_id), started);
     observe_fixture_step(&mut accumulator, headless_id);
+    record_successful_teardown(&mut accumulator, headless_id);
     accumulator.finish_scenario(&tags(headless_id), started + Duration::from_millis(1));
     accumulator.run_finished = true;
 
@@ -232,6 +242,7 @@ fn evidence_accumulator_rejects_missing_same_target_and_other_target_events() {
     let started = Instant::now();
     incomplete.start_scenario(&tags(first), started);
     observe_fixture_step(&mut incomplete, first);
+    record_successful_teardown(&mut incomplete, first);
     incomplete.finish_scenario(&tags(first), started + Duration::from_millis(1));
     incomplete.run_finished = true;
     let error = incomplete
@@ -266,6 +277,7 @@ fn duplicate_runtime_evidence_is_an_aggregation_failure() {
     accumulator.start_scenario(&tags(scenario_id), started);
     observe_fixture_step(&mut accumulator, scenario_id);
     accumulator.start_scenario(&tags(scenario_id), started);
+    record_successful_teardown(&mut accumulator, scenario_id);
     accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(1));
     accumulator.run_finished = true;
     let error = accumulator
@@ -322,6 +334,7 @@ fn failed_scenario_is_reported_once_and_fails_the_summary() {
         &tags(scenario_id),
         "negative control injected a failure".to_owned(),
     );
+    record_successful_teardown(&mut accumulator, scenario_id);
     accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(9));
     accumulator.run_finished = true;
 
@@ -332,6 +345,118 @@ fn failed_scenario_is_reported_once_and_fails_the_summary() {
     assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Failed);
     assert_eq!(report.scenarios()[0].duration_ms, 9);
     assert!(report.scenarios()[0].reason.contains("negative control"));
+}
+
+#[test]
+fn missing_teardown_record_prevents_passed_evidence() {
+    let scenario_id = "runtime-evidence-001";
+    let mut accumulator = accumulator_for(
+        vec![metadata(scenario_id)],
+        fixtures(scenario_id),
+        target(AcceptanceEnvironment::Headless),
+    )
+    .unwrap();
+    let started = Instant::now();
+    accumulator.start_scenario(&tags(scenario_id), started);
+    observe_fixture_step(&mut accumulator, scenario_id);
+    accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(1));
+    accumulator.run_finished = true;
+
+    let report = accumulator.finish().unwrap();
+    assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Failed);
+    assert!(report.scenarios()[0]
+        .reason
+        .contains("teardown evidence was not recorded"));
+}
+
+#[test]
+fn teardown_report_delivered_before_started_event_is_retained() {
+    let scenario_id = "runtime-evidence-001";
+    let mut accumulator = accumulator_for(
+        vec![metadata(scenario_id)],
+        fixtures(scenario_id),
+        target(AcceptanceEnvironment::Headless),
+    )
+    .unwrap();
+    record_successful_teardown(&mut accumulator, scenario_id);
+    let started = Instant::now();
+    accumulator.start_scenario(&tags(scenario_id), started);
+    observe_fixture_step(&mut accumulator, scenario_id);
+    accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(1));
+    accumulator.run_finished = true;
+
+    let report = accumulator.finish().unwrap();
+    assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Passed);
+}
+
+#[test]
+fn duplicate_teardown_report_is_rejected() {
+    let scenario_id = "runtime-evidence-001";
+    let mut accumulator = accumulator_for(
+        vec![metadata(scenario_id)],
+        fixtures(scenario_id),
+        target(AcceptanceEnvironment::Headless),
+    )
+    .unwrap();
+    let original = ScenarioTeardownReport::failed_for_test(
+        ScenarioTeardownPhase::CloseAdapters,
+        "original-adapter",
+        "original close failure",
+    );
+    accumulator
+        .record_teardown(
+            &GherkinScenarioId::parse(scenario_id).unwrap(),
+            original.clone(),
+        )
+        .unwrap();
+
+    let error = accumulator
+        .record_teardown(
+            &GherkinScenarioId::parse(scenario_id).unwrap(),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap_err();
+
+    assert!(error.contains("more than once"));
+    assert_eq!(
+        accumulator.pending_teardowns.get(scenario_id),
+        Some(&original)
+    );
+}
+
+#[test]
+fn scenario_teardown_failure_prevents_passed_evidence() {
+    let scenario_id = "runtime-evidence-001";
+    let mut accumulator = accumulator_for(
+        vec![metadata(scenario_id)],
+        fixtures(scenario_id),
+        target(AcceptanceEnvironment::Headless),
+    )
+    .unwrap();
+    let started = Instant::now();
+    accumulator.start_scenario(&tags(scenario_id), started);
+    observe_fixture_step(&mut accumulator, scenario_id);
+    accumulator
+        .record_teardown(
+            &GherkinScenarioId::parse(scenario_id).unwrap(),
+            ScenarioTeardownReport::failed_for_test(
+                ScenarioTeardownPhase::CloseAdapters,
+                "managed-probe",
+                "close failed",
+            ),
+        )
+        .unwrap();
+    accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(1));
+    accumulator.run_finished = true;
+
+    let report = accumulator.finish().unwrap();
+    assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Failed);
+    assert!(report.scenarios()[0]
+        .reason
+        .contains("teardown close-adapters `managed-probe` failed: close failed"));
+    let parsed = EvidenceReport::parse(&report.encode()).unwrap();
+    assert_eq!(parsed.scenarios()[0].outcome, ValidationOutcome::Failed);
+    assert_eq!(parsed.scenarios()[0].reason, report.scenarios()[0].reason);
 }
 
 #[test]
@@ -350,6 +475,7 @@ fn skipped_scenario_is_reported_and_fails_the_summary() {
         &tags(scenario_id),
         "negative control skipped a step".to_owned(),
     );
+    record_successful_teardown(&mut accumulator, scenario_id);
     accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(3));
     accumulator.run_finished = true;
 
@@ -397,6 +523,7 @@ fn runtime_fixture_omission_is_an_aggregation_failure() {
     .unwrap();
     let started = Instant::now();
     accumulator.start_scenario(&tags(scenario_id), started);
+    record_successful_teardown(&mut accumulator, scenario_id);
     accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(1));
     accumulator.run_finished = true;
 
@@ -423,6 +550,7 @@ fn runtime_fixture_substitution_is_an_aggregation_failure() {
         &tags(scenario_id),
         "the local fixture project substituted-fixture",
     );
+    record_successful_teardown(&mut accumulator, scenario_id);
     accumulator.finish_scenario(&tags(scenario_id), started + Duration::from_millis(1));
     accumulator.run_finished = true;
 

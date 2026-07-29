@@ -1,0 +1,112 @@
+use std::fmt;
+
+use std::panic::{catch_unwind, AssertUnwindSafe};
+
+use super::{
+    panic_payload, ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport,
+};
+
+type CloseAction = Box<dyn FnMut() -> Result<(), String>>;
+
+struct AdapterResource {
+    name: String,
+    close: Option<CloseAction>,
+}
+
+impl fmt::Debug for AdapterResource {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("AdapterResource")
+            .field("name", &self.name)
+            .field("closed", &self.close.is_none())
+            .finish()
+    }
+}
+
+/// Scenario-owned adapter handles that must close after process reaping.
+#[derive(Default)]
+pub struct ScenarioAdapterResources {
+    resources: Vec<AdapterResource>,
+}
+
+impl fmt::Debug for ScenarioAdapterResources {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ScenarioAdapterResources")
+            .field("resources", &self.resources)
+            .finish()
+    }
+}
+
+impl ScenarioAdapterResources {
+    pub fn register(
+        &mut self,
+        name: impl Into<String>,
+        close: impl FnMut() -> Result<(), String> + 'static,
+    ) -> Result<(), String> {
+        let name = name.into();
+        if name.is_empty() {
+            return Err("scenario adapter resource name must not be empty".to_owned());
+        }
+        if self.resources.iter().any(|resource| resource.name == name) {
+            return Err(format!(
+                "scenario adapter resource `{name}` was registered more than once"
+            ));
+        }
+        self.resources.push(AdapterResource {
+            name,
+            close: Some(Box::new(close)),
+        });
+        Ok(())
+    }
+
+    pub(super) fn close_all(&mut self) -> ResourceCleanupReport {
+        let mut report = ResourceCleanupReport::default();
+        for resource in self.resources.iter_mut().rev() {
+            let Some(close) = resource.close.as_mut() else {
+                continue;
+            };
+            match catch_unwind(AssertUnwindSafe(close)) {
+                Ok(Ok(())) => {
+                    resource.close = None;
+                    report.observations.push(ResourceCleanupObservation {
+                        resource: resource.name.clone(),
+                        detail: "adapter closed".to_owned(),
+                    });
+                }
+                Ok(Err(message)) => report.failures.push(ResourceCleanupFailure {
+                    resource: resource.name.clone(),
+                    message,
+                }),
+                Err(payload) => report.failures.push(ResourceCleanupFailure {
+                    resource: resource.name.clone(),
+                    message: format!("adapter close panicked: {}", panic_payload(payload)),
+                }),
+            }
+        }
+        if self.resources.is_empty() {
+            report.observations.push(ResourceCleanupObservation {
+                resource: "adapter-registry".to_owned(),
+                detail: "no adapter handles were installed".to_owned(),
+            });
+        }
+        report
+    }
+
+    pub(super) fn emergency_close(&mut self) {
+        for resource in self.resources.iter_mut().rev() {
+            let Some(close) = resource.close.as_mut() else {
+                continue;
+            };
+            if catch_unwind(AssertUnwindSafe(close)).is_ok_and(|result| result.is_ok()) {
+                resource.close = None;
+            }
+        }
+    }
+}
+
+impl Drop for ScenarioAdapterResources {
+    fn drop(&mut self) {
+        self.emergency_close();
+    }
+}
