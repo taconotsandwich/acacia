@@ -22,7 +22,7 @@ pub(crate) use adapters::fixed_timestep_seconds;
 use adapters::InstalledAdapterRegistry;
 pub use adapters::{
     AssetServerAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    RuntimePlayAdapter, ScenarioAdapterResources,
+    LoopbackAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
@@ -239,6 +239,7 @@ pub struct ScenarioScope {
     evidence: Option<ScenarioEvidenceDraft>,
     runtime_play: Option<RuntimePlayAdapter>,
     asset_server: Option<AssetServerAdapter>,
+    loopback: Option<LoopbackAdapter>,
     installed_adapters: InstalledAdapterRegistry,
     fixture: Option<FixtureWorkspace>,
     processes: ScenarioProcessRegistry,
@@ -309,6 +310,14 @@ impl ScenarioScope {
         {
             self.install_asset_server()?;
         }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::Loopback)
+        {
+            self.install_loopback()?;
+        }
         Ok(())
     }
 
@@ -370,12 +379,15 @@ impl ScenarioScope {
 
     #[must_use]
     pub fn installed_adapter_reports(&self) -> Vec<InstalledAdapterReport> {
-        let mut reports = Vec::with_capacity(2);
+        let mut reports = Vec::with_capacity(3);
         if let Some(runtime_play) = &self.runtime_play {
             reports.push(runtime_play.installation());
         }
         if let Some(asset_server) = &self.asset_server {
             reports.push(asset_server.installation());
+        }
+        if let Some(loopback) = &self.loopback {
+            reports.push(loopback.installation());
         }
         reports
     }

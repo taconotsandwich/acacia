@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_editor_play::{PlayError, PlayModeBackend, PlayStepResult};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
+use acacia_paths::AcaciaPaths;
 
 use super::{
     installation::fixed_timestep_seconds, InstalledAdapterReport, InstalledClockControl,
@@ -18,6 +19,7 @@ use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
 pub struct RuntimePlayAdapter {
     backend: RuntimePlayBackend,
     filesystem_root: PathBuf,
+    user_data_root: PathBuf,
 }
 
 impl RuntimePlayAdapter {
@@ -38,7 +40,9 @@ impl RuntimePlayAdapter {
                 filesystem_root.display()
             ));
         }
-        let mut backend = RuntimePlayBackend::new();
+        let user_data_root = filesystem_root.join(".acacia-user");
+        let mut backend =
+            RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(&user_data_root));
         match clock {
             ClockControl::None => {}
             ClockControl::Fixed(timestep) => {
@@ -58,6 +62,7 @@ impl RuntimePlayAdapter {
         let adapter = Self {
             backend,
             filesystem_root: filesystem_root.to_path_buf(),
+            user_data_root,
         };
         adapter.verify_declared_clock(clock)?;
         Ok(adapter)
@@ -79,6 +84,11 @@ impl RuntimePlayAdapter {
             clock,
             InstalledRandomnessControl::None,
         )
+    }
+
+    #[must_use]
+    pub fn user_data_root(&self) -> &Path {
+        &self.user_data_root
     }
 
     fn verify_declared_clock(&self, expected: ClockControl) -> Result<(), String> {
@@ -126,9 +136,12 @@ impl RuntimePlayAdapter {
 
     #[cfg(test)]
     pub(crate) fn unconfigured_for_test(filesystem_root: &Path) -> Self {
+        let user_data_root = filesystem_root.join(".acacia-user");
         Self {
-            backend: RuntimePlayBackend::new(),
+            backend: RuntimePlayBackend::new()
+                .with_user_paths(AcaciaPaths::from_root(&user_data_root)),
             filesystem_root: filesystem_root.to_path_buf(),
+            user_data_root,
         }
     }
 

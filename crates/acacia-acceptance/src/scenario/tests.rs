@@ -43,6 +43,7 @@ mod runtime_play_lifecycle;
 mod runtime_reset;
 mod runtime_smoke;
 mod runtime_zero_gravity;
+mod scripting_persistence_network;
 
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";
 const HELPER_PID_FILE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_PID_FILE";

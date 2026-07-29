@@ -1,5 +1,6 @@
 mod asset_server;
 mod installation;
+mod loopback;
 mod runtime_play;
 
 use std::{
@@ -15,6 +16,7 @@ pub use asset_server::AssetServerAdapter;
 pub(crate) use installation::fixed_timestep_seconds;
 pub(super) use installation::InstalledAdapterRegistry;
 pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl};
+pub use loopback::LoopbackAdapter;
 pub use runtime_play::RuntimePlayAdapter;
 
 type CloseAction = Box<dyn FnMut() -> Result<(), String>>;

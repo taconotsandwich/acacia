@@ -430,6 +430,10 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../acacia-acceptance/src/scenario/adapters/installation.rs"),
     ),
     (
+        "crates/acacia-acceptance/src/scenario/adapters/loopback.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/adapters/loopback.rs"),
+    ),
+    (
         "crates/acacia-acceptance/src/scenario/adapters/runtime_play.rs",
         include_str!("../../../../acacia-acceptance/src/scenario/adapters/runtime_play.rs"),
     ),

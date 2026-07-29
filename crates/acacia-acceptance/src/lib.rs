@@ -73,7 +73,7 @@ pub use qualification::{
 };
 pub use scenario::{
     project_complete_node_file, project_named_3d_node, project_world_roots, AssetServerAdapter,
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter,
     RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
     RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
     ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,

@@ -23,7 +23,9 @@ acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
+acacia-net = { path = "../acacia-net", default-features = false, features = ["replication"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-paths = { path = "../acacia-paths" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-validation = { path = "../acacia-validation" }
