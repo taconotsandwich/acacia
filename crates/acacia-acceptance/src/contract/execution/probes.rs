@@ -115,18 +115,9 @@ fn probe_supported_host_capability(
     registry: &mut CapabilityProbeRegistry,
 ) -> Result<(), String> {
     match capability {
-        ScenarioCapability::Gpu => {
-            register_concrete_probe(registry, capability, GPU_PROBE_ID, gpu_probe())
-        }
-        ScenarioCapability::NativeFfi => register_concrete_probe(
-            registry,
-            capability,
-            NATIVE_FFI_PROBE_ID,
-            native_ffi_probe(),
-        ),
-        ScenarioCapability::Dotnet => {
-            register_concrete_probe(registry, capability, DOTNET_PROBE_ID, dotnet_probe())
-        }
+        ScenarioCapability::Gpu => register_gpu_probe(registry, gpu_probe()),
+        ScenarioCapability::NativeFfi => register_native_ffi_probe(registry, native_ffi_probe()),
+        ScenarioCapability::Dotnet => register_dotnet_probe(registry, dotnet_probe()),
         ScenarioCapability::Nativeaot
         | ScenarioCapability::AndroidToolchain
         | ScenarioCapability::WebToolchain
@@ -137,23 +128,65 @@ fn probe_supported_host_capability(
     }
 }
 
-fn register_concrete_probe<Owner: 'static>(
+fn register_gpu_probe(
+    registry: &mut CapabilityProbeRegistry,
+    result: ConcreteProbeResult<GpuDevice>,
+) -> Result<(), String> {
+    register_probe_result(
+        registry,
+        ScenarioCapability::Gpu,
+        GPU_PROBE_ID,
+        result,
+        CapabilityProbeLease::from_gpu_probe,
+    )
+}
+
+fn register_native_ffi_probe(
+    registry: &mut CapabilityProbeRegistry,
+    result: ConcreteProbeResult<NativeFfiMarker>,
+) -> Result<(), String> {
+    register_probe_result(
+        registry,
+        ScenarioCapability::NativeFfi,
+        NATIVE_FFI_PROBE_ID,
+        result,
+        CapabilityProbeLease::from_native_ffi_probe,
+    )
+}
+
+fn register_dotnet_probe(
+    registry: &mut CapabilityProbeRegistry,
+    result: ConcreteProbeResult<Hostfxr>,
+) -> Result<(), String> {
+    register_probe_result(
+        registry,
+        ScenarioCapability::Dotnet,
+        DOTNET_PROBE_ID,
+        result,
+        CapabilityProbeLease::from_dotnet_probe,
+    )
+}
+
+fn register_probe_result<Owner>(
     registry: &mut CapabilityProbeRegistry,
     capability: ScenarioCapability,
     probe_id: &'static str,
     result: ConcreteProbeResult<Owner>,
+    lease: impl FnOnce(
+        &'static str,
+        CapabilityProbeFacts,
+        Owner,
+    ) -> Result<CapabilityProbeLease, String>,
 ) -> Result<(), String> {
     match result {
-        ConcreteProbeResult::Available { facts, owner } => {
-            match CapabilityProbeLease::from_probe(capability, probe_id, facts, owner) {
-                Ok(lease) => registry.register_available(lease),
-                Err(reason) => registry.register_failed(
-                    capability,
-                    probe_id,
-                    format!("probe produced invalid facts: {reason}"),
-                ),
-            }
-        }
+        ConcreteProbeResult::Available { facts, owner } => match lease(probe_id, facts, owner) {
+            Ok(lease) => registry.register_available(lease),
+            Err(reason) => registry.register_failed(
+                capability,
+                probe_id,
+                format!("probe produced invalid facts: {reason}"),
+            ),
+        },
         ConcreteProbeResult::Unavailable { reason } => {
             registry.register_unavailable(capability, probe_id, reason)
         }
@@ -187,7 +220,7 @@ fn gpu_probe() -> ConcreteProbeResult<GpuDevice> {
     }
 }
 
-fn classify_gpu_error<Owner>(error: GpuError) -> ConcreteProbeResult<Owner> {
+fn classify_gpu_error(error: GpuError) -> ConcreteProbeResult<GpuDevice> {
     let reason = error.to_string();
     if matches!(error, GpuError::NoAdapter(_)) {
         ConcreteProbeResult::Unavailable { reason }

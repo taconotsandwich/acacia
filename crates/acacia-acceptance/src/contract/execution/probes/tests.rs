@@ -1,6 +1,7 @@
 use std::{
     cell::Cell,
     path::{Path, PathBuf},
+    rc::Rc,
 };
 
 use acacia_gpu::{DeviceClass, GpuError, SelectionFailure};
@@ -55,18 +56,21 @@ fn assert_failed<Owner>(result: ConcreteProbeResult<Owner>, expected: &str) {
 
 #[test]
 fn gpu_facts_retain_exact_observation_and_owner() {
-    let owner = Cell::new(17_u32);
+    let owner = Rc::new(Cell::new(17_u32));
+    let retained_owner = Rc::downgrade(&owner);
     let mut registry = CapabilityProbeRegistry::default();
-    register_concrete_probe(
-        &mut registry,
-        ScenarioCapability::Gpu,
-        GPU_PROBE_ID,
-        ConcreteProbeResult::Available {
-            facts: gpu_facts(),
-            owner,
-        },
-    )
-    .unwrap();
+    registry
+        .register_available(
+            CapabilityProbeLease::from_probe(
+                ScenarioCapability::Gpu,
+                GPU_PROBE_ID,
+                gpu_facts(),
+                Rc::clone(&owner),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    drop(owner);
 
     let requirement = RunnerCapability {
         capability: ScenarioCapability::Gpu,
@@ -79,10 +83,12 @@ fn gpu_facts_retain_exact_observation_and_owner() {
         panic!("GPU probe must be available");
     };
     assert_eq!(probe.facts(), &gpu_facts());
-    let retained = probe.owner::<Cell<u32>>().unwrap();
+    let retained = retained_owner
+        .upgrade()
+        .expect("available GPU lease must retain its synthetic owner");
     assert_eq!(retained.get(), 17);
     retained.set(23);
-    assert_eq!(probe.owner::<Cell<u32>>().unwrap().get(), 23);
+    assert_eq!(retained.get(), 23);
 }
 
 #[test]
@@ -136,7 +142,7 @@ fn invalid_gpu_observations_are_not_available() {
 
 #[test]
 fn gpu_only_treats_no_adapter_as_unavailable() {
-    let unavailable = classify_gpu_error::<()>(GpuError::NoAdapter(SelectionFailure::default()));
+    let unavailable = classify_gpu_error(GpuError::NoAdapter(SelectionFailure::default()));
     assert!(matches!(
         unavailable,
         ConcreteProbeResult::Unavailable { .. }
@@ -148,7 +154,7 @@ fn gpu_only_treats_no_adapter_as_unavailable() {
         GpuError::Command("bad command".to_owned()),
     ] {
         assert!(matches!(
-            classify_gpu_error::<()>(error),
+            classify_gpu_error(error),
             ConcreteProbeResult::Failed { .. }
         ));
     }
@@ -388,40 +394,37 @@ fn collector_probes_each_requested_supported_capability_once() {
     let registry = collect_host_capability_probes_with(&requirements, |capability, registry| {
         calls.push(capability);
         match capability {
-            ScenarioCapability::Gpu => register_concrete_probe(
-                registry,
-                capability,
-                GPU_PROBE_ID,
-                ConcreteProbeResult::Available {
-                    facts: gpu_facts(),
-                    owner: Cell::new(1_u32),
-                },
-            ),
-            ScenarioCapability::NativeFfi => register_concrete_probe(
-                registry,
-                capability,
-                NATIVE_FFI_PROBE_ID,
-                ConcreteProbeResult::Available {
-                    facts: CapabilityProbeFacts::NativeFfi {
+            ScenarioCapability::Gpu => {
+                registry.register_available(CapabilityProbeLease::from_probe(
+                    capability,
+                    GPU_PROBE_ID,
+                    gpu_facts(),
+                    Cell::new(1_u32),
+                )?)
+            }
+            ScenarioCapability::NativeFfi => {
+                registry.register_available(CapabilityProbeLease::from_probe(
+                    capability,
+                    NATIVE_FFI_PROBE_ID,
+                    CapabilityProbeFacts::NativeFfi {
                         library_path: std::env::temp_dir().join("acceptance-host"),
                         loaded_symbol: NATIVE_FFI_SYMBOL.to_owned(),
                         abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
                     },
-                    owner: matching_marker as NativeFfiMarker,
-                },
-            ),
-            ScenarioCapability::Dotnet => register_concrete_probe(
-                registry,
-                capability,
-                DOTNET_PROBE_ID,
-                ConcreteProbeResult::Available {
-                    facts: CapabilityProbeFacts::Dotnet {
+                    matching_marker as NativeFfiMarker,
+                )?)
+            }
+            ScenarioCapability::Dotnet => {
+                registry.register_available(CapabilityProbeLease::from_probe(
+                    capability,
+                    DOTNET_PROBE_ID,
+                    CapabilityProbeFacts::Dotnet {
                         host_path: hostfxr_path("10.0.1"),
                         runtime_version: "10.0.1".to_owned(),
                     },
-                    owner: Cell::new(3_u32),
-                },
-            ),
+                    Cell::new(3_u32),
+                )?)
+            }
             ScenarioCapability::Nativeaot
             | ScenarioCapability::AndroidToolchain
             | ScenarioCapability::WebToolchain
@@ -487,6 +490,6 @@ fn current_process_native_ffi_probe_resolves_and_retains_exported_marker() {
         *abi_marker,
         acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
     );
-    let marker = probe.owner::<NativeFfiMarker>().unwrap();
+    let marker = probe.native_ffi_marker().unwrap();
     assert_eq!(marker(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
 }

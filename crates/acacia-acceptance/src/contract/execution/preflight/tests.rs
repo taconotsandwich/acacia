@@ -1,3 +1,5 @@
+use std::{cell::Cell, rc::Rc};
+
 use super::*;
 use crate::contract::{
     DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
@@ -30,7 +32,24 @@ fn gpu_lease() -> CapabilityProbeLease {
             driver: None,
             selection_attempt_count: 1,
         },
-        std::cell::Cell::new(7),
+        Cell::new(7),
+    )
+    .unwrap()
+}
+
+extern "C" fn matching_marker() -> u32 {
+    acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
+}
+
+fn native_ffi_lease() -> CapabilityProbeLease {
+    CapabilityProbeLease::from_native_ffi_probe(
+        "main-program-marker",
+        CapabilityProbeFacts::NativeFfi {
+            library_path: std::env::temp_dir().join("acacia-acceptance-host"),
+            loaded_symbol: "acacia_ffi_main_program_marker".to_owned(),
+            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+        },
+        matching_marker,
     )
     .unwrap()
 }
@@ -111,11 +130,80 @@ fn available_registration_requires_matching_closed_facts_and_is_duplicate_safe()
 
     let lease = gpu_lease();
     let cloned = lease.clone();
-    let first = lease.owner::<std::cell::Cell<i32>>().unwrap();
-    let second = cloned.owner::<std::cell::Cell<i32>>().unwrap();
+    let first = lease.synthetic_owner().unwrap();
+    let second = cloned.synthetic_owner().unwrap();
     assert!(Rc::ptr_eq(&first, &second));
-    first.set(11);
-    assert_eq!(second.get(), 11);
+}
+
+#[test]
+fn typed_accessors_reject_a_lease_for_a_different_capability() {
+    let lease = native_ffi_lease();
+    assert!(lease.native_ffi_marker().is_ok());
+
+    let gpu_error = match lease.gpu_device() {
+        Ok(_) => panic!("native FFI lease must not expose a GPU device"),
+        Err(error) => error,
+    };
+    assert_eq!(
+        gpu_error,
+        "capability probe `main-program-marker` leases `native-ffi`, not requested `gpu`"
+    );
+    let dotnet_error = match lease.hostfxr() {
+        Ok(_) => panic!("native FFI lease must not expose hostfxr"),
+        Err(error) => error,
+    };
+    assert_eq!(
+        dotnet_error,
+        "capability probe `main-program-marker` leases `native-ffi`, not requested `dotnet`"
+    );
+}
+
+#[test]
+fn native_ffi_accessor_preserves_pointer_identity_across_lease_clones() {
+    let lease = native_ffi_lease();
+    let cloned = lease.clone();
+    let first = lease.native_ffi_marker().unwrap();
+    let second = cloned.native_ffi_marker().unwrap();
+    assert!(Rc::ptr_eq(&first, &second));
+
+    drop(lease);
+    drop(cloned);
+    assert_eq!(first(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
+}
+
+struct DropOwner {
+    drops: Rc<Cell<usize>>,
+}
+
+impl Drop for DropOwner {
+    fn drop(&mut self) {
+        self.drops.set(self.drops.get() + 1);
+    }
+}
+
+#[test]
+fn cloned_leases_and_checked_out_handles_retain_the_owner_until_the_last_reference_drops() {
+    let drops = Rc::new(Cell::new(0));
+    let lease = CapabilityProbeLease::from_probe(
+        ScenarioCapability::Gpu,
+        "retained-owner",
+        gpu_lease().facts().clone(),
+        DropOwner {
+            drops: Rc::clone(&drops),
+        },
+    )
+    .unwrap();
+    let cloned = lease.clone();
+    let first = lease.synthetic_owner().unwrap();
+    let second = cloned.synthetic_owner().unwrap();
+    assert!(Rc::ptr_eq(&first, &second));
+
+    drop(lease);
+    drop(cloned);
+    drop(first);
+    assert_eq!(drops.get(), 0);
+    drop(second);
+    assert_eq!(drops.get(), 1);
 }
 
 #[test]

@@ -264,8 +264,8 @@ fn outline_rows_share_one_union_probe_result_without_losing_row_identity() {
             .expect("test partition must be valid");
     let lease = gpu_lease();
     let expected_owner = lease
-        .owner::<Cell<i32>>()
-        .expect("test lease owner type must match");
+        .synthetic_owner()
+        .expect("test lease must retain its synthetic owner");
     let mut probes = CapabilityProbeRegistry::default();
     probes
         .register_available(lease)
@@ -296,8 +296,8 @@ fn outline_rows_share_one_union_probe_result_without_losing_row_identity() {
                 panic!("every outline row must retain its available GPU lease");
             };
             probe
-                .owner::<Cell<i32>>()
-                .expect("cloned lease owner type must match")
+                .synthetic_owner()
+                .expect("cloned lease must retain its synthetic owner")
         })
         .collect::<Vec<_>>();
     assert!(Rc::ptr_eq(&expected_owner, &owners[0]));
