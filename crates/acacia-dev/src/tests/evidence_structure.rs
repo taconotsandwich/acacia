@@ -408,45 +408,14 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
         "reviewed editor consumer/feature closures lack host scoping: {unscoped_editor_consumer_steps:?}"
     );
 
-    let expected_package_wide = std::collections::BTreeSet::from([
-        "fast.dev-tests",
-        "fast.import-format-contracts",
-        "fast.editor-tests",
-        "fast.editor-runtime-tests",
-        "fast.editor-mcp-tests",
-        "tilemap.visible-range",
-        "tilemap.frame-prep",
-        "tilemap.isometric-picking",
-        "physics.3d-api",
-        "physics.2d-api",
-        "physics.3d-rapier",
-        "physics.2d-rapier",
-        "isolation.node-featureless-tests",
-        "replay.protocol-unit",
-        "replay.cli-session-log",
-        "viewport.canvas-pointer-mapping",
-        "ui-linux.preflight",
-        "ui-mac.preflight",
-        "ui-mac.native-editor-smoke",
-        "release.editor-build-streaming",
-    ]);
     assert_eq!(
-        package_wide_steps, expected_package_wide,
+        package_wide_steps,
+        reviewed_package_wide_steps(),
         "reviewed package-wide Cargo discovery boundaries drifted"
     );
-
-    let expected_doc_suites = std::collections::BTreeSet::from([
-        ("fast.import-format-contracts", "acacia_import_cli"),
-        ("fast.editor-tests", "acacia_editor"),
-        ("fast.editor-runtime-tests", "acacia_editor_runtime"),
-        ("physics.3d-api", "acacia_physics3d"),
-        ("physics.2d-api", "acacia_physics2d"),
-        ("physics.3d-rapier", "acacia_physics3d_rapier"),
-        ("physics.2d-rapier", "acacia_physics2d_rapier"),
-        ("isolation.node-featureless-tests", "acacia_node"),
-    ]);
     assert_eq!(
-        doc_suites, expected_doc_suites,
+        doc_suites,
+        reviewed_package_wide_doc_suites(),
         "package-wide zero/nonzero doctest phases drifted"
     );
 

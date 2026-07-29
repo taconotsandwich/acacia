@@ -10,6 +10,7 @@ include!("tests/process_signals.rs");
 include!("tests/evidence.rs");
 include!("tests/evidence_artifacts.rs");
 include!("tests/evidence_hosts.rs");
+include!("tests/evidence_structure_boundaries.rs");
 include!("tests/evidence_structure.rs");
 include!("tests/evidence_cache.rs");
 include!("tests/evidence_multi_package.rs");

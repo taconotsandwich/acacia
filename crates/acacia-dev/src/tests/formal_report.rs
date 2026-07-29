@@ -30,9 +30,9 @@ fn live_formal_report_is_deterministic_and_honestly_incomplete() {
         .findings()
         .contains(&CompletenessFinding::UnreachableConfiguration {
             configuration: ConfigurationIdentity::new(
-                "acacia-dylib",
-                "integration-test:test:phase_gate",
-                "required=loader",
+                "acacia-net",
+                "benchmark:bench:replication_sparse",
+                "required=replication",
             )
             .unwrap(),
         }));
