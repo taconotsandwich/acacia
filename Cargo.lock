@@ -51,6 +51,8 @@ dependencies = [
 name = "acacia-acceptance"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
+ "acacia-core",
  "acacia-dylib",
  "acacia-editor-play",
  "acacia-editor-runtime",
