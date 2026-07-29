@@ -37,6 +37,7 @@ use crate::{
 mod adapter_installation;
 mod evidence_lifecycle;
 mod negative_control_recording;
+mod runtime_reset;
 mod runtime_smoke;
 
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";
