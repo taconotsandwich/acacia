@@ -10,6 +10,7 @@ mod negative_control;
 mod observation;
 pub(crate) mod outcome;
 mod output;
+mod record;
 mod runtime_metadata;
 mod skip;
 
@@ -26,7 +27,7 @@ pub use artifact::{
 pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
 pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
 pub use failure::{
-    HarnessContractCode, HarnessContractCodeError, ProcessFailureOutcomeView,
+    HarnessContractCode, HarnessContractCodeError, ProcessExitTerminal, ProcessFailureOutcomeView,
     ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioEvidenceInventoryFailure,
     ScenarioFailure, ScenarioFailureCategory, ScenarioFailureConstructionError,
     ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase, ScenarioNegativeControlFailure,
@@ -51,6 +52,11 @@ pub use observation::{
 };
 pub use outcome::{ScenarioOutcome, ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError};
 pub use output::{EvidenceOutput, EVIDENCE_ENV};
+pub use record::AutomatedEvidenceReport;
+pub(crate) use record::{
+    AutomatedEvidenceSummary, AutomatedRunFailure, AutomatedScenarioEvidenceRecord,
+    ScenarioAuthorityRecord,
+};
 pub use skip::{ScenarioSkip, ScenarioSkipConstructionError};
 
 #[cfg(test)]
@@ -108,6 +114,8 @@ mod outcome_terminal_tests;
 mod outcome_tests;
 #[cfg(test)]
 mod outline_identity_tests;
+#[cfg(test)]
+mod record_tests;
 #[cfg(test)]
 mod retry_tests;
 #[cfg(test)]

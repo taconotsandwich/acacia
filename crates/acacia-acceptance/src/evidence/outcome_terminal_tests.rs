@@ -24,8 +24,9 @@ use super::{
     ExpectedValueAuthority, HarnessContractCode, ObservationContract, ObservationExpectation,
     ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
     ObservationValue, ObservedObservation, ScenarioArtifactSet, ScenarioFailure,
-    ScenarioFailureCategory, ScenarioSkip, ScenarioStepKind, ScenarioStepPhase,
-    ScenarioTeardownEvidence, ScenarioTeardownNotStartedKind, TypedObservation,
+    ScenarioFailureCategory, ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase,
+    ScenarioSkip, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownEvidence,
+    ScenarioTeardownNotStartedKind, TypedObservation,
 };
 
 const WORKSPACE_ROOT: &str = "/tmp/acacia-outcome-evidence";
@@ -296,6 +297,40 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
 }
 
 #[test]
+fn controls_without_an_adapter_are_exact_red_evidence_not_a_panic() {
+    let policy = policy();
+    let mut controlled_metadata = metadata();
+    controlled_metadata.clock = ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap());
+    controlled_metadata.randomness = RandomnessControl::Seed(41);
+
+    let evidence = derive(
+        &controlled_metadata,
+        &policy,
+        ScenarioReviewStatus::Approved,
+        completed(vec![typed_observation(&policy, true)]),
+    )
+    .unwrap();
+
+    assert_eq!(evidence.outcome(), ScenarioOutcome::Failed);
+    assert!(evidence.installed_adapters().is_empty());
+    let contract_codes = evidence
+        .failures()
+        .iter()
+        .filter_map(|failure| match failure.view() {
+            ScenarioFailureView::HarnessContract { code, .. } => Some(code.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        contract_codes,
+        [
+            "outcome.clock-control-without-adapter",
+            "outcome.randomness-control-without-adapter",
+        ]
+    );
+}
+
+#[test]
 fn duplicate_and_foreign_observations_become_inventory_failures() {
     let policy = policy();
     let matching = typed_observation(&policy, true);
@@ -512,9 +547,12 @@ fn every_not_started_terminal_has_an_exact_empty_execution_payload() {
     );
 
     let available_decision = available_gpu_execution_decision(approved.execution_id().clone());
-    let harness =
-        ScenarioOutcomeEvidence::harness_failed(&approved, &available_decision, harness_failure())
-            .unwrap();
+    let harness = ScenarioOutcomeEvidence::harness_failed(
+        &approved,
+        &available_decision,
+        vec![harness_failure()],
+    )
+    .unwrap();
     assert_not_started_terminal(
         &harness,
         ScenarioOutcome::Failed,
@@ -540,7 +578,7 @@ fn terminal_authority_and_harness_failure_inputs_are_sealed() {
         ScenarioOutcomeEvidence::harness_failed(
             &approved,
             &unavailable_decision,
-            harness_failure(),
+            vec![harness_failure()],
         ),
         Err(ScenarioOutcomeEvidenceError::CapabilityStatusMismatch { .. })
     ));
@@ -549,11 +587,9 @@ fn terminal_authority_and_harness_failure_inputs_are_sealed() {
     let non_harness =
         ScenarioFailure::observation_mismatch(typed_observation(&policy, false)).unwrap();
     assert_eq!(
-        ScenarioOutcomeEvidence::harness_failed(&approved, &available_decision, non_harness)
+        ScenarioOutcomeEvidence::harness_failed(&approved, &available_decision, vec![non_harness])
             .unwrap_err(),
-        ScenarioOutcomeEvidenceError::NonHarnessFailure(
-            ScenarioFailureCategory::ObservationMismatch
-        )
+        ScenarioOutcomeEvidenceError::MissingHarnessContract
     );
 
     let mut foreign_metadata = metadata.clone();
@@ -561,7 +597,11 @@ fn terminal_authority_and_harness_failure_inputs_are_sealed() {
         GherkinScenarioId::parse("outcome-evidence-foreign-001").unwrap();
     let foreign_decision = available_gpu_execution_decision(execution_id(&foreign_metadata));
     assert!(matches!(
-        ScenarioOutcomeEvidence::harness_failed(&approved, &foreign_decision, harness_failure()),
+        ScenarioOutcomeEvidence::harness_failed(
+            &approved,
+            &foreign_decision,
+            vec![harness_failure()],
+        ),
         Err(ScenarioOutcomeEvidenceError::CapabilityExecutionIdentityMismatch { .. })
     ));
 
@@ -577,7 +617,7 @@ fn terminal_authority_and_harness_failure_inputs_are_sealed() {
         ScenarioOutcomeEvidence::harness_failed(
             &no_capability_authority,
             &unexpected_gpu,
-            harness_failure(),
+            vec![harness_failure()],
         )
         .unwrap_err(),
         ScenarioOutcomeEvidenceError::InvalidCapabilityInventory {
@@ -589,7 +629,11 @@ fn terminal_authority_and_harness_failure_inputs_are_sealed() {
     let disputed = authority(&metadata, &policy, ScenarioReviewStatus::Disputed);
     let disputed_decision = available_gpu_execution_decision(disputed.execution_id().clone());
     assert!(matches!(
-        ScenarioOutcomeEvidence::harness_failed(&disputed, &disputed_decision, harness_failure(),),
+        ScenarioOutcomeEvidence::harness_failed(
+            &disputed,
+            &disputed_decision,
+            vec![harness_failure()],
+        ),
         Err(ScenarioOutcomeEvidenceError::ReviewStatusMismatch { .. })
     ));
     let disputed_unavailable = unavailable_gpu_execution_decision(disputed.execution_id().clone());
@@ -603,13 +647,48 @@ fn terminal_authority_and_harness_failure_inputs_are_sealed() {
     let manual = authority(&manual_metadata, &policy, ScenarioReviewStatus::Approved);
     let manual_available = available_gpu_execution_decision(manual.execution_id().clone());
     assert_eq!(
-        ScenarioOutcomeEvidence::harness_failed(&manual, &manual_available, harness_failure())
-            .unwrap_err(),
+        ScenarioOutcomeEvidence::harness_failed(
+            &manual,
+            &manual_available,
+            vec![harness_failure()],
+        )
+        .unwrap_err(),
         ScenarioOutcomeEvidenceError::ManualScenario
     );
     let manual_unavailable = unavailable_gpu_execution_decision(manual.execution_id().clone());
     assert_eq!(
         ScenarioOutcomeEvidence::capability_unavailable(&manual, &manual_unavailable).unwrap_err(),
         ScenarioOutcomeEvidenceError::ManualScenario
+    );
+}
+
+#[test]
+fn not_started_harness_failure_preserves_structured_event_failures() {
+    let mut metadata = metadata();
+    metadata.capabilities.insert(ScenarioCapability::Gpu);
+    let approved = authority(&metadata, &policy(), ScenarioReviewStatus::Approved);
+    let available_decision = available_gpu_execution_decision(approved.execution_id().clone());
+    let hook = ScenarioFailure::hook(
+        ScenarioHookPhase::Before,
+        ScenarioHookErrorKind::Panic,
+        "before hook panicked",
+    )
+    .unwrap();
+
+    let evidence = ScenarioOutcomeEvidence::harness_failed(
+        &approved,
+        &available_decision,
+        vec![hook, harness_failure()],
+    )
+    .unwrap();
+
+    assert_eq!(evidence.failures().len(), 2);
+    assert_eq!(
+        evidence.failures()[0].category(),
+        ScenarioFailureCategory::Hook
+    );
+    assert_eq!(
+        evidence.failures()[1].category(),
+        ScenarioFailureCategory::HarnessContract
     );
 }

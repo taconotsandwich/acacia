@@ -1,15 +1,19 @@
-use std::{fmt, rc::Rc};
+use std::fmt;
 
-use crate::{FixtureIdentity, GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
+use crate::{
+    CapabilityExecutionDecision, FixtureIdentity, GherkinScenarioId, ScenarioExecutionId,
+    ScenarioMetadata,
+};
 
-use super::ScenarioTeardownReport;
+use super::{ScenarioCompletionDraft, ScenarioTeardownReport};
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct ScenarioPlan {
     execution_id: ScenarioExecutionId,
     metadata: ScenarioMetadata,
     fixture: FixtureIdentity,
-    pub(super) evidence_sink: ScenarioTeardownSink,
+    capability_decision: CapabilityExecutionDecision,
+    completion_sink: ScenarioCompletionSink,
 }
 
 impl ScenarioPlan {
@@ -17,7 +21,8 @@ impl ScenarioPlan {
         execution_id: ScenarioExecutionId,
         metadata: ScenarioMetadata,
         fixture: FixtureIdentity,
-        evidence_sink: ScenarioTeardownSink,
+        capability_decision: CapabilityExecutionDecision,
+        completion_sink: ScenarioCompletionSink,
     ) -> Result<Self, String> {
         if !metadata.execution_ids().contains(&execution_id) {
             return Err(format!(
@@ -26,11 +31,19 @@ impl ScenarioPlan {
                 metadata.scenario_id
             ));
         }
+        if capability_decision.execution_id() != &execution_id {
+            return Err(format!(
+                "scenario plan execution identity `{execution_id}` does not match capability \
+                 decision identity `{}`",
+                capability_decision.execution_id()
+            ));
+        }
         Ok(Self {
             execution_id,
             metadata,
             fixture,
-            evidence_sink,
+            capability_decision,
+            completion_sink,
         })
     }
 
@@ -53,37 +66,65 @@ impl ScenarioPlan {
     pub const fn fixture(&self) -> &FixtureIdentity {
         &self.fixture
     }
+
+    #[must_use]
+    pub const fn capability_decision(&self) -> &CapabilityExecutionDecision {
+        &self.capability_decision
+    }
+
+    pub(super) fn into_completion(
+        self,
+    ) -> (
+        ScenarioExecutionId,
+        CapabilityExecutionDecision,
+        ScenarioCompletionSink,
+    ) {
+        (
+            self.execution_id,
+            self.capability_decision,
+            self.completion_sink,
+        )
+    }
 }
 
-type TeardownRecorder = dyn Fn(&ScenarioExecutionId, ScenarioTeardownReport) -> Result<(), String>;
+type CompletionRecorder = dyn FnOnce(
+    &ScenarioExecutionId,
+    ScenarioCompletionDraft,
+    ScenarioTeardownReport,
+) -> Result<(), String>;
 
-#[derive(Clone)]
-pub struct ScenarioTeardownSink {
-    recorder: Rc<TeardownRecorder>,
+pub struct ScenarioCompletionSink {
+    recorder: Box<CompletionRecorder>,
 }
 
-impl ScenarioTeardownSink {
+impl ScenarioCompletionSink {
     pub(crate) fn from_recorder(
-        recorder: impl Fn(&ScenarioExecutionId, ScenarioTeardownReport) -> Result<(), String> + 'static,
+        recorder: impl FnOnce(
+                &ScenarioExecutionId,
+                ScenarioCompletionDraft,
+                ScenarioTeardownReport,
+            ) -> Result<(), String>
+            + 'static,
     ) -> Self {
         Self {
-            recorder: Rc::new(recorder),
+            recorder: Box::new(recorder),
         }
     }
 
     pub(super) fn record(
-        &self,
+        self,
         execution_id: &ScenarioExecutionId,
+        draft: ScenarioCompletionDraft,
         report: ScenarioTeardownReport,
     ) -> Result<(), String> {
-        (self.recorder)(execution_id, report)
+        (self.recorder)(execution_id, draft, report)
     }
 }
 
-impl fmt::Debug for ScenarioTeardownSink {
+impl fmt::Debug for ScenarioCompletionSink {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
-            .debug_struct("ScenarioTeardownSink")
+            .debug_struct("ScenarioCompletionSink")
             .finish_non_exhaustive()
     }
 }

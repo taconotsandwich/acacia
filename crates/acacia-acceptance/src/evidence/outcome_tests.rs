@@ -179,6 +179,16 @@ pub(super) fn authority(
 }
 
 pub(super) fn completed(observations: Vec<TypedObservation>) -> CompletedScenarioEvidenceTestInput {
+    let observations = observations
+        .into_iter()
+        .map(|observation| {
+            ObservedObservation::new(
+                observation.id().clone(),
+                observation.contract().unit(),
+                observation.actual().clone(),
+            )
+        })
+        .collect();
     CompletedScenarioEvidenceTestInput {
         workspace_root: Some(PathBuf::from(WORKSPACE_ROOT)),
         installed_adapters: Vec::new(),

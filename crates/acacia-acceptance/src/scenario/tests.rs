@@ -23,16 +23,19 @@ use futures::FutureExt as _;
 
 use super::*;
 use crate::{
-    identify_fixture_source, AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    identify_fixture_source, AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision,
+    ClockControl, FixedTimestep, RandomnessControl, ScenarioAdapter, ScenarioCapability,
 };
 
 mod adapter_installation;
+mod evidence_lifecycle;
 
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";
 const HELPER_PID_FILE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_PID_FILE";
 const HELPER_TEST: &str = "scenario::tests::scenario_process_tree_helper";
 static NEXT_TEMP_PATH_ID: AtomicU64 = AtomicU64::new(0);
+
+type CompletionRecords = Rc<RefCell<Vec<(ScenarioCompletionDraft, ScenarioTeardownReport)>>>;
 
 fn metadata() -> ScenarioMetadata {
     metadata_with(
@@ -68,16 +71,24 @@ fn metadata_with(
     }
 }
 
-fn installed_scope(
-    fixture_name: &str,
-) -> (ScenarioScope, Rc<RefCell<Vec<ScenarioTeardownReport>>>) {
+fn installed_scope(fixture_name: &str) -> (ScenarioScope, CompletionRecords) {
     installed_scope_with_metadata(fixture_name, metadata())
 }
 
 fn installed_scope_with_metadata(
     fixture_name: &str,
     metadata: ScenarioMetadata,
-) -> (ScenarioScope, Rc<RefCell<Vec<ScenarioTeardownReport>>>) {
+) -> (ScenarioScope, CompletionRecords) {
+    let (plan, recorded) = plan_with_completion(fixture_name, metadata);
+    let mut scope = ScenarioScope::default();
+    scope.install(plan).unwrap();
+    (scope, recorded)
+}
+
+fn plan_with_completion(
+    fixture_name: &str,
+    metadata: ScenarioMetadata,
+) -> (ScenarioPlan, CompletionRecords) {
     let fixture = identify_fixture_source(
         fixture_name,
         FixtureSourceKind::Local,
@@ -93,20 +104,18 @@ fn installed_scope_with_metadata(
         .next()
         .expect("ordinary test metadata has one execution identity");
     let plan_id = expected_id.clone();
-    let sink = ScenarioTeardownSink::from_recorder(move |execution_id, report| {
+    let decision = CapabilityExecutionDecision::for_test(plan_id.clone(), Vec::new());
+    let sink = ScenarioCompletionSink::from_recorder(move |execution_id, draft, report| {
         if execution_id != &expected_id {
             return Err(format!(
-                "unexpected scenario teardown execution identity `{execution_id}`"
+                "unexpected scenario completion execution identity `{execution_id}`"
             ));
         }
-        sink_records.borrow_mut().push(report);
+        sink_records.borrow_mut().push((draft, report));
         Ok(())
     });
-    let mut scope = ScenarioScope::default();
-    scope
-        .install(ScenarioPlan::new(plan_id, metadata, fixture, sink).unwrap())
-        .unwrap();
-    (scope, recorded)
+    let plan = ScenarioPlan::new(plan_id, metadata, fixture, decision, sink).unwrap();
+    (plan, recorded)
 }
 
 fn install_planned_workspace(scope: &mut ScenarioScope) -> PathBuf {
@@ -127,11 +136,13 @@ fn scenario_plan(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples"),
     )
     .unwrap();
+    let decision = CapabilityExecutionDecision::for_test(execution_id.clone(), Vec::new());
     ScenarioPlan::new(
         execution_id,
         metadata,
         fixture,
-        ScenarioTeardownSink::from_recorder(|_, _| Ok(())),
+        decision,
+        ScenarioCompletionSink::from_recorder(|_, _, _| Ok(())),
     )
 }
 
@@ -196,7 +207,7 @@ fn scenario_teardown_exits_active_play_mode() {
     scope.runtime_play_mut().unwrap().enter(&world).unwrap();
     assert!(scope.runtime_play().unwrap().snapshot().is_ok());
 
-    let report = scope.teardown().unwrap();
+    let report = scope.complete().unwrap();
 
     assert!(report.is_success(), "{report}");
     assert!(matches!(
@@ -204,7 +215,9 @@ fn scenario_teardown_exits_active_play_mode() {
         Err(PlayError::NotActive)
     ));
     assert!(!root.exists());
-    assert_eq!(recorded.borrow().as_slice(), [report]);
+    let recorded = recorded.borrow();
+    assert_eq!(recorded.len(), 1);
+    assert_eq!(recorded[0].1, report);
 }
 
 #[cfg(unix)]
@@ -220,7 +233,7 @@ fn scenario_teardown_terminates_child_process_tree() {
         .unwrap();
     let process_ids = wait_for_process_ids(&pid_file, 2);
 
-    let report = scope.teardown().unwrap();
+    let report = scope.complete().unwrap();
 
     assert!(report.is_success(), "{report}");
     for process_id in process_ids {
@@ -263,9 +276,7 @@ fn scenario_teardown_runs_after_skipped_step() {
 }
 
 fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) {
-    let (scope, recorded) = installed_scope("falling_body");
-    let plan = scope.plan().clone();
-    drop(scope);
+    let (plan, recorded) = plan_with_completion("falling_body", metadata());
     let feature_root = unique_feature_directory();
     fs::create_dir(&feature_root).unwrap();
     fs::write(
@@ -273,14 +284,17 @@ fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) 
         format!("Feature: teardown\n  Scenario: controlled lifecycle\n    Given {step}\n"),
     )
     .unwrap();
-    let hook_plan = plan.clone();
+    let hook_plan = Rc::new(RefCell::new(Some(plan)));
     let writer =
         Basic::new::<crate::AcceptanceWorld>(Vec::new(), Coloring::Never, Verbosity::Default);
     let writer = futures::executor::block_on(
         crate::AcceptanceWorld::cucumber()
             .max_concurrent_scenarios(1)
             .before(move |_, _, _, world| {
-                let plan = hook_plan.clone();
+                let plan = hook_plan
+                    .borrow_mut()
+                    .take()
+                    .expect("the controlled scenario plan is installed exactly once");
                 async move {
                     world.scope.install(plan).unwrap();
                 }
@@ -288,7 +302,7 @@ fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) 
             })
             .after(|_, _, _, _, world| {
                 async move {
-                    world.unwrap().scope.teardown().unwrap();
+                    world.unwrap().scope.complete().unwrap();
                 }
                 .boxed_local()
             })
@@ -299,7 +313,11 @@ fn run_controlled_scenario(step: &str) -> (String, Vec<ScenarioTeardownReport>) 
     fs::remove_dir_all(feature_root).unwrap();
 
     let output = String::from_utf8(writer.inner_writer().to_vec()).unwrap();
-    let reports = recorded.borrow().clone();
+    let reports = recorded
+        .borrow()
+        .iter()
+        .map(|(_, report)| report.clone())
+        .collect();
     (output, reports)
 }
 
@@ -421,7 +439,7 @@ fn all_adapter_handles_close_after_one_panics() {
 }
 
 #[test]
-fn teardown_is_recorded_exactly_once() {
+fn completion_is_recorded_exactly_once() {
     let (mut scope, recorded) = installed_scope("falling_body");
     install_planned_workspace(&mut scope);
     let closes = Rc::new(RefCell::new(0_u32));
@@ -434,10 +452,11 @@ fn teardown_is_recorded_exactly_once() {
         })
         .unwrap();
 
-    let first = scope.teardown().unwrap();
-    let second = scope.teardown().unwrap();
+    let first = scope.complete().unwrap();
+    let second = scope.complete().unwrap_err();
 
-    assert_eq!(first, second);
+    assert!(first.is_success(), "{first}");
+    assert!(second.contains("more than once"), "{second}");
     assert_eq!(*closes.borrow(), 1);
     assert_eq!(recorded.borrow().len(), 1);
 }

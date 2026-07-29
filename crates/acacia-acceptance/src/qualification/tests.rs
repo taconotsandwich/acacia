@@ -230,14 +230,23 @@ fn report_metadata_drift_fails_before_assessment() {
 #[test]
 fn report_execution_scope_cannot_relabel_a_scenario_partition() {
     let repository = TempRepository::new();
-    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
-    let mut evidence = scenario_evidence(&metadata[0]);
-    evidence.environment = AcceptanceEnvironment::Gpu;
-    let report =
-        EvidenceReport::new(automated(AcceptanceEnvironment::Gpu), vec![evidence]).unwrap();
+    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let gpu = scenario(&repository, TestAuthorityScenario::Gpu);
+    let metadata = vec![headless.clone(), gpu.clone()];
+    let mut relabeled = scenario_evidence(&headless);
+    relabeled.environment = AcceptanceEnvironment::Gpu;
+    let report = EvidenceReport::new(
+        automated(AcceptanceEnvironment::Gpu),
+        vec![relabeled, scenario_evidence(&gpu)],
+    )
+    .unwrap();
 
-    let error = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap_err();
-    assert!(error.to_string().contains("contains no approved scenarios"));
+    let error = qualify(&repository, &metadata, &fixtures(&metadata), report)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("does not exactly match"), "{error}");
+    assert!(error.contains("unexpected="), "{error}");
+    assert!(error.contains(headless.scenario_id.as_str()), "{error}");
 }
 
 #[test]

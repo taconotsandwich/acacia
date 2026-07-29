@@ -1,4 +1,5 @@
 mod adapters;
+mod evidence;
 mod plan;
 mod processes;
 #[cfg(test)]
@@ -6,7 +7,10 @@ mod tests;
 
 use std::fmt;
 
-use crate::{FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioAdapter};
+use crate::{
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, NegativeControlEvidence,
+    ObservedObservation, ScenarioAdapter, ScenarioArtifact, ScenarioFailure, ScenarioSkip,
+};
 #[cfg(test)]
 use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 
@@ -16,7 +20,9 @@ pub use adapters::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RuntimePlayAdapter,
     ScenarioAdapterResources,
 };
-pub use plan::{ScenarioPlan, ScenarioTeardownSink};
+pub(crate) use evidence::ScenarioCompletionDraft;
+use evidence::ScenarioEvidenceDraft;
+pub use plan::{ScenarioCompletionSink, ScenarioPlan};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -221,13 +227,14 @@ impl ResourceCleanupReport {
 #[derive(Debug, Default)]
 pub struct ScenarioScope {
     plan: Option<ScenarioPlan>,
+    evidence: Option<ScenarioEvidenceDraft>,
     runtime_play: Option<RuntimePlayAdapter>,
     installed_adapters: InstalledAdapterRegistry,
     fixture: Option<FixtureWorkspace>,
     processes: ScenarioProcessRegistry,
     cleanup_resources: ScenarioAdapterResources,
     teardown_report: Option<ScenarioTeardownReport>,
-    teardown_recorded: bool,
+    completion_attempted: bool,
 }
 
 impl ScenarioScope {
@@ -239,6 +246,7 @@ impl ScenarioScope {
             return Err("scenario scope cannot be installed after teardown".to_owned());
         }
         self.plan = Some(plan);
+        self.evidence = Some(ScenarioEvidenceDraft::new());
         Ok(())
     }
 
@@ -359,9 +367,80 @@ impl ScenarioScope {
         &mut self.cleanup_resources
     }
 
-    pub fn teardown(&mut self) -> Result<ScenarioTeardownReport, String> {
+    pub fn record_observation(&mut self, observation: ObservedObservation) -> Result<(), String> {
+        self.evidence_mut()?.record_observation(observation);
+        Ok(())
+    }
+
+    pub fn record_artifact(&mut self, artifact: ScenarioArtifact) -> Result<(), String> {
+        self.evidence_mut()?.record_artifact(artifact)
+    }
+
+    pub fn record_negative_control(
+        &mut self,
+        evidence: NegativeControlEvidence,
+    ) -> Result<(), String> {
+        self.evidence_mut()?.record_negative_control(evidence);
+        Ok(())
+    }
+
+    pub fn record_failure(&mut self, failure: ScenarioFailure) -> Result<(), String> {
+        self.evidence_mut()?.record_failure(failure);
+        Ok(())
+    }
+
+    pub fn record_skip(&mut self, skip: ScenarioSkip) -> Result<(), String> {
+        self.evidence_mut()?.record_skip(skip);
+        Ok(())
+    }
+
+    pub fn complete(&mut self) -> Result<ScenarioTeardownReport, String> {
+        if self.completion_attempted {
+            return Err("scenario completion was attempted more than once".to_owned());
+        }
+        if self.teardown_report.is_some() {
+            return Err(
+                "scenario evidence cannot be completed after standalone teardown".to_owned(),
+            );
+        }
+        self.completion_attempted = true;
+        let workspace_root = self
+            .fixture
+            .as_ref()
+            .map(|fixture| fixture.working_root().to_owned());
+        let installed_adapters = self.installed_adapter_reports();
+        let evidence = self
+            .evidence
+            .take()
+            .ok_or_else(|| "scenario completion has no evidence draft".to_owned())?;
+        let duration = evidence.elapsed();
+        let report = self.teardown()?;
+        let plan = self
+            .plan
+            .take()
+            .ok_or_else(|| "scenario completion has no installed scenario plan".to_owned())?;
+        let (execution_id, capability_decision, completion_sink) = plan.into_completion();
+        let draft = evidence.complete(
+            workspace_root,
+            installed_adapters,
+            capability_decision,
+            duration,
+        );
+        completion_sink.record(&execution_id, draft, report.clone())?;
+        Ok(report)
+    }
+
+    fn evidence_mut(&mut self) -> Result<&mut ScenarioEvidenceDraft, String> {
+        if self.completion_attempted || self.teardown_report.is_some() {
+            return Err("scenario evidence cannot be recorded after completion began".to_owned());
+        }
+        self.evidence
+            .as_mut()
+            .ok_or_else(|| "scenario evidence requires an installed scenario plan".to_owned())
+    }
+
+    fn teardown(&mut self) -> Result<ScenarioTeardownReport, String> {
         if let Some(report) = self.teardown_report.clone() {
-            self.record_teardown_if_needed(&report)?;
             return Ok(report);
         }
         let mut report = ScenarioTeardownReport::new();
@@ -447,22 +526,7 @@ impl ScenarioScope {
         };
         report.push(ScenarioTeardownPhase::RemoveWorkspace, workspace);
         self.teardown_report = Some(report.clone());
-        self.record_teardown_if_needed(&report)?;
         Ok(report)
-    }
-
-    fn record_teardown_if_needed(&mut self, report: &ScenarioTeardownReport) -> Result<(), String> {
-        if self.teardown_recorded {
-            return Ok(());
-        }
-        let plan = self
-            .plan
-            .as_ref()
-            .ok_or_else(|| "scenario teardown has no installed scenario plan".to_owned())?;
-        plan.evidence_sink
-            .record(plan.execution_id(), report.clone())?;
-        self.teardown_recorded = true;
-        Ok(())
     }
 
     #[must_use]

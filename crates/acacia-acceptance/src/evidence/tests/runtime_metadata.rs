@@ -1,74 +1,51 @@
 use super::*;
 
-fn accumulator(scenario_id: &str) -> EvidenceAccumulator {
-    accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
+fn validate(metadata: &ScenarioMetadata, tags: &[String]) -> Result<(), String> {
+    crate::evidence::runtime_metadata::validate_runtime_tags(
+        tags,
+        metadata.scenario_id.as_str(),
+        metadata,
     )
-    .unwrap()
 }
 
 #[test]
 fn runtime_orthogonal_tags_match_typed_metadata_independent_of_order() {
-    let scenario_id = "runtime-evidence-001";
-    let mut runtime_tags = tags(scenario_id);
+    let metadata = metadata("runtime-evidence-001");
+    let mut runtime_tags = tags(metadata.scenario_id.as_str());
     runtime_tags.swap(6, 7);
-    runtime_tags.swap(8, 9);
-    let mut accumulator = accumulator(scenario_id);
-    let started = Instant::now();
-
-    let execution_id = execution_id(scenario_id);
-    accumulator.start_scenario(execution_id.clone(), &runtime_tags, started);
-    accumulator.observe_fixture_step(&execution_id, "the local fixture project evidence-fixture");
-    record_successful_teardown(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(&execution_id, started + Duration::from_millis(1));
-    accumulator.run_finished = true;
-
-    let report = accumulator.finish().unwrap();
-    assert_eq!(report.scenarios()[0].clock, clock());
-    assert_eq!(report.scenarios()[0].randomness, RandomnessControl::None);
+    assert!(validate(&metadata, &runtime_tags).is_ok());
 }
 
 #[test]
 fn every_runtime_execution_dimension_must_match_exactly() {
-    let scenario_id = "runtime-evidence-001";
+    let metadata = metadata("runtime-evidence-001");
     for (index, replacement, expected) in [
         (5, "automation:manual", "automation"),
         (6, "seed:7", "randomness"),
         (7, "clock:wall", "clock"),
         (8, "environment:gpu", "environment"),
-        (9, "adapter:loopback", "adapter"),
     ] {
-        let mut runtime_tags = tags(scenario_id);
+        let mut runtime_tags = tags(metadata.scenario_id.as_str());
         runtime_tags[index] = replacement.to_owned();
-        let mut accumulator = accumulator(scenario_id);
-        accumulator.start_scenario(execution_id(scenario_id), &runtime_tags, Instant::now());
-        assert!(
-            accumulator.errors[0].contains(expected),
-            "expected {expected} error, got {:?}",
-            accumulator.errors
-        );
+        let error = validate(&metadata, &runtime_tags).unwrap_err();
+        assert!(error.contains(expected), "expected {expected}, got {error}");
     }
 }
 
 #[test]
 fn duplicate_unknown_and_legacy_runtime_tags_are_rejected() {
-    let scenario_id = "runtime-evidence-001";
+    let metadata = metadata("runtime-evidence-001");
     for extra in [
         "randomness:none",
         "timestep:1/60",
-        "adapter:runtime-play",
         "adapter:future",
         "capability:future",
         "deterministic",
     ] {
-        let mut runtime_tags = tags(scenario_id);
+        let mut runtime_tags = tags(metadata.scenario_id.as_str());
         runtime_tags.push(extra.to_owned());
-        let mut accumulator = accumulator(scenario_id);
-        accumulator.start_scenario(execution_id(scenario_id), &runtime_tags, Instant::now());
         assert!(
-            !accumulator.errors.is_empty(),
+            validate(&metadata, &runtime_tags).is_err(),
             "runtime tag `{extra}` was not rejected"
         );
     }
@@ -76,10 +53,10 @@ fn duplicate_unknown_and_legacy_runtime_tags_are_rejected() {
 
 #[test]
 fn optional_platform_target_is_absent_exactly() {
-    let scenario_id = "runtime-evidence-001";
-    let mut runtime_tags = tags(scenario_id);
+    let metadata = metadata("runtime-evidence-001");
+    let mut runtime_tags = tags(metadata.scenario_id.as_str());
     runtime_tags.push("target:windows".to_owned());
-    let mut accumulator = accumulator(scenario_id);
-    accumulator.start_scenario(execution_id(scenario_id), &runtime_tags, Instant::now());
-    assert!(accumulator.errors[0].contains("platform target"));
+    assert!(validate(&metadata, &runtime_tags)
+        .unwrap_err()
+        .contains("platform target"));
 }

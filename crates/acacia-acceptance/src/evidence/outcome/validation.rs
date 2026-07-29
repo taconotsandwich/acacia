@@ -9,8 +9,9 @@ use crate::{
 
 use super::ScenarioOutcomeEvidenceError;
 use crate::evidence::{
-    CapabilityDecisionEvidence, NegativeControlEvidence, ObservedObservation, ScenarioArtifactSet,
-    ScenarioFailure, ScenarioFailureConstructionError, ScenarioSkip, TypedObservation,
+    CapabilityDecisionEvidence, HarnessContractCode, NegativeControlEvidence, ObservedObservation,
+    ScenarioArtifactSet, ScenarioFailure, ScenarioFailureConstructionError, ScenarioSkip,
+    TypedObservation,
 };
 
 pub(super) fn require_automated(
@@ -91,43 +92,23 @@ pub(super) fn reject_duplicate_skips(
 
 pub(super) fn canonicalize_observations(
     policy: &ScenarioEvidencePolicy,
-    observations: &[TypedObservation],
+    observations: &[ObservedObservation],
     artifacts: &ScenarioArtifactSet,
 ) -> Result<Vec<TypedObservation>, crate::ObservationSetError> {
-    let observed = observations
-        .iter()
-        .map(|observation| {
-            ObservedObservation::new(
-                observation.id().clone(),
-                observation.contract().unit(),
-                observation.actual().clone(),
-            )
-        })
-        .collect();
     policy
         .observation_contract()
-        .finalize(observed, artifacts)
+        .finalize(observations.to_vec(), artifacts)
         .map(|set| set.observations().to_vec())
 }
 
 pub(super) fn canonicalize_partial_observations(
     policy: &ScenarioEvidencePolicy,
-    observations: &[TypedObservation],
+    observations: &[ObservedObservation],
     artifacts: &ScenarioArtifactSet,
 ) -> Result<Vec<TypedObservation>, crate::ObservationSetError> {
-    let observed = observations
-        .iter()
-        .map(|observation| {
-            ObservedObservation::new(
-                observation.id().clone(),
-                observation.contract().unit(),
-                observation.actual().clone(),
-            )
-        })
-        .collect();
     policy
         .observation_contract()
-        .finalize_partial(observed, artifacts)
+        .finalize_partial(observations.to_vec(), artifacts)
         .map(|set| set.observations().to_vec())
 }
 
@@ -273,10 +254,13 @@ pub(super) fn adapter_contract_failures(
             .all(|report| report.clock() == InstalledClockControl::None),
         ClockControl::Fixed(timestep) => {
             let Ok(seconds) = fixed_timestep_seconds(timestep) else {
-                return Ok(vec![ScenarioFailure::adapter(
-                    first_adapter(metadata, reports),
+                return Ok(vec![adapter_control_failure(
+                    metadata,
+                    reports,
                     crate::ScenarioAdapterFailurePhase::Installation,
                     "reviewed fixed timestep cannot be installed by the adapter",
+                    "outcome.clock-control-without-adapter",
+                    "reviewed fixed timestep has no declared or installed adapter",
                 )?]);
             };
             let expected = InstalledClockControl::FixedSeconds {
@@ -310,31 +294,49 @@ pub(super) fn adapter_contract_failures(
         }
     };
     if !clock_matches {
-        failures.push(ScenarioFailure::adapter(
-            first_adapter(metadata, reports),
+        failures.push(adapter_control_failure(
+            metadata,
+            reports,
             crate::ScenarioAdapterFailurePhase::Readback,
             "installed clock control differs from the reviewed scenario control",
+            "outcome.clock-control-without-adapter",
+            "reviewed clock control has no declared or installed adapter",
         )?);
     }
     if !randomness_matches {
-        failures.push(ScenarioFailure::adapter(
-            first_adapter(metadata, reports),
+        failures.push(adapter_control_failure(
+            metadata,
+            reports,
             crate::ScenarioAdapterFailurePhase::Readback,
             "installed randomness control differs from the reviewed scenario control",
+            "outcome.randomness-control-without-adapter",
+            "reviewed randomness control has no declared or installed adapter",
         )?);
     }
     Ok(failures)
 }
 
-fn first_adapter(
+fn adapter_control_failure(
     metadata: &ScenarioMetadata,
     reports: &[InstalledAdapterReport],
-) -> crate::ScenarioAdapter {
-    metadata
+    phase: crate::ScenarioAdapterFailurePhase,
+    adapter_diagnostic: &'static str,
+    unbound_code: &'static str,
+    unbound_diagnostic: &'static str,
+) -> Result<ScenarioFailure, ScenarioFailureConstructionError> {
+    let adapter = metadata
         .adapters
         .iter()
         .copied()
         .next()
-        .or_else(|| reports.first().map(InstalledAdapterReport::adapter))
-        .expect("controlled scenarios require at least one adapter")
+        .or_else(|| reports.first().map(InstalledAdapterReport::adapter));
+    match adapter {
+        Some(adapter) => ScenarioFailure::adapter(adapter, phase, adapter_diagnostic),
+        None => {
+            let Ok(code) = HarnessContractCode::parse(unbound_code) else {
+                return Err(ScenarioFailureConstructionError::EmptyDiagnostic);
+            };
+            ScenarioFailure::harness_contract(code, unbound_diagnostic)
+        }
+    }
 }

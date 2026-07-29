@@ -10,7 +10,8 @@ use crate::{
 use super::{
     artifact::{ScenarioArtifactId, ScenarioArtifactSet},
     failure::{
-        HarnessContractCode, ScenarioAdapterFailurePhase, ScenarioFailure, ScenarioFailureCategory,
+        HarnessContractCode, ProcessExitTerminal, ProcessFailureOutcomeView,
+        ScenarioAdapterFailurePhase, ScenarioFailure, ScenarioFailureCategory,
         ScenarioFailureConstructionError, ScenarioFailureView, ScenarioStepErrorKind,
         ScenarioStepKind, ScenarioStepPhase,
     },
@@ -410,6 +411,35 @@ fn successful_exit_status_cannot_become_a_process_failure() {
             .unwrap_err(),
         ScenarioFailureConstructionError::SuccessfulProcessExit
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn process_failure_captures_a_portable_terminal_before_transport() {
+    use std::os::unix::process::ExitStatusExt as _;
+
+    let code =
+        ScenarioFailure::process_exited("runtime", std::process::ExitStatus::from_raw(23 << 8))
+            .unwrap();
+    let signal =
+        ScenarioFailure::process_exited("runtime", std::process::ExitStatus::from_raw(9)).unwrap();
+
+    assert!(matches!(
+        code.view(),
+        ScenarioFailureView::Process {
+            outcome: ProcessFailureOutcomeView::Exited(ProcessExitTerminal::Code(23)),
+            ..
+        }
+    ));
+    assert!(matches!(
+        signal.view(),
+        ScenarioFailureView::Process {
+            outcome: ProcessFailureOutcomeView::Exited(ProcessExitTerminal::Signal(9)),
+            ..
+        }
+    ));
+    assert_eq!(ProcessExitTerminal::Code(23).to_string(), "exit code 23");
+    assert_eq!(ProcessExitTerminal::Signal(9).to_string(), "signal 9");
 }
 
 #[test]

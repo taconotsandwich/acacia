@@ -1,21 +1,25 @@
-use std::{fmt, num::NonZeroUsize, path::PathBuf, time::Duration};
+use std::{fmt, path::PathBuf, time::Duration};
 
-use acacia_validation::{EvidenceDigest, MutationOutcome, NegativeControlId};
+use acacia_validation::{EvidenceDigest, MutationOutcome};
 
+use crate::scenario::ScenarioCompletionDraft;
 use crate::{
     contract::ScenarioEvidenceAuthority, CapabilityExecutionDecision, CapabilityPreflightStatus,
-    InstalledAdapterReport, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId,
-    ScenarioReviewStatus, ScenarioTeardownReport,
+    InstalledAdapterReport, ScenarioExecutionId, ScenarioReviewStatus, ScenarioTeardownReport,
 };
 
 use super::{
-    CapabilityDecisionEvidence, CapabilityDecisionEvidenceError, NegativeControlEvidence,
-    ObservationVerdict, ScenarioArtifactSet, ScenarioFailure, ScenarioFailureCategory,
-    ScenarioFailureConstructionError, ScenarioSkip, ScenarioTeardownEvidence,
-    ScenarioTeardownEvidenceError, TypedObservation,
+    CapabilityDecisionEvidence, NegativeControlEvidence, ObservationVerdict, ScenarioArtifactSet,
+    ScenarioFailure, ScenarioFailureCategory, ScenarioSkip, ScenarioTeardownEvidence,
+    TypedObservation,
 };
 
+mod error;
+mod record;
 mod validation;
+
+pub use error::ScenarioOutcomeEvidenceError;
+pub(crate) use record::ScenarioOutcomeRecord;
 
 use validation::{
     adapter_contract_failures, canonicalize_observations, canonicalize_partial_observations,
@@ -65,7 +69,7 @@ pub(crate) struct CompletedScenarioEvidence {
     workspace_root: Option<PathBuf>,
     installed_adapters: Vec<InstalledAdapterReport>,
     capability_decision: CapabilityExecutionDecision,
-    observations: Vec<TypedObservation>,
+    observations: Vec<super::ObservedObservation>,
     artifacts: ScenarioArtifactSet,
     negative_controls: Vec<NegativeControlEvidence>,
     failures: Vec<ScenarioFailure>,
@@ -74,13 +78,48 @@ pub(crate) struct CompletedScenarioEvidence {
     teardown: ScenarioTeardownReport,
 }
 
+impl CompletedScenarioEvidence {
+    pub(crate) fn from_completion(
+        draft: ScenarioCompletionDraft,
+        event_failures: Vec<ScenarioFailure>,
+        skips: Vec<ScenarioSkip>,
+        teardown: ScenarioTeardownReport,
+    ) -> Self {
+        let ScenarioCompletionDraft {
+            workspace_root,
+            installed_adapters,
+            capability_decision,
+            observations,
+            artifacts,
+            negative_controls,
+            mut failures,
+            skips: mut recorded_skips,
+            duration,
+        } = draft;
+        failures.extend(event_failures);
+        recorded_skips.extend(skips);
+        Self {
+            workspace_root,
+            installed_adapters,
+            capability_decision,
+            observations,
+            artifacts,
+            negative_controls,
+            failures,
+            skips: recorded_skips,
+            duration,
+            teardown,
+        }
+    }
+}
+
 #[cfg(test)]
 #[derive(Clone)]
 pub(crate) struct CompletedScenarioEvidenceTestInput {
     pub(crate) workspace_root: Option<PathBuf>,
     pub(crate) installed_adapters: Vec<InstalledAdapterReport>,
     pub(crate) capability_decision: CapabilityExecutionDecision,
-    pub(crate) observations: Vec<TypedObservation>,
+    pub(crate) observations: Vec<super::ObservedObservation>,
     pub(crate) artifacts: ScenarioArtifactSet,
     pub(crate) negative_controls: Vec<NegativeControlEvidence>,
     pub(crate) failures: Vec<ScenarioFailure>,
@@ -107,12 +146,13 @@ impl CompletedScenarioEvidence {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq)]
 pub struct ScenarioOutcomeEvidence {
     execution_id: ScenarioExecutionId,
     authority_digest: EvidenceDigest,
     installed_adapters: Vec<InstalledAdapterReport>,
     capability_decisions: Vec<CapabilityDecisionEvidence>,
+    raw_observations: Vec<super::ObservedObservation>,
     observations: Vec<TypedObservation>,
     artifacts: ScenarioArtifactSet,
     negative_controls: Vec<NegativeControlEvidence>,
@@ -125,13 +165,6 @@ pub struct ScenarioOutcomeEvidence {
 }
 
 impl ScenarioOutcomeEvidence {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the canonical NDJSON collector cutover consumes completed outcomes next"
-        )
-    )]
     pub(crate) fn completed(
         authority: &ScenarioEvidenceAuthority,
         mut evidence: CompletedScenarioEvidence,
@@ -155,7 +188,7 @@ impl ScenarioOutcomeEvidence {
         } else {
             canonicalize_partial_observations(policy, &evidence.observations, &evidence.artifacts)
         };
-        evidence.observations = match canonical_observations {
+        let observations = match canonical_observations {
             Ok(observations) => observations,
             Err(error) => {
                 evidence.failures.push(
@@ -189,8 +222,7 @@ impl ScenarioOutcomeEvidence {
                 );
             }
         }
-        let mismatched_observations = evidence
-            .observations
+        let mismatched_observations = observations
             .iter()
             .filter(|observation| observation.verdict() == ObservationVerdict::Mismatch)
             .cloned()
@@ -236,7 +268,8 @@ impl ScenarioOutcomeEvidence {
             authority_digest: authority.digest().clone(),
             installed_adapters: evidence.installed_adapters,
             capability_decisions,
-            observations: evidence.observations,
+            raw_observations: evidence.observations,
+            observations,
             artifacts: evidence.artifacts,
             negative_controls: evidence.negative_controls,
             failures: evidence.failures,
@@ -248,13 +281,6 @@ impl ScenarioOutcomeEvidence {
         })
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the canonical NDJSON collector cutover emits unavailable outcomes next"
-        )
-    )]
     pub(crate) fn capability_unavailable(
         authority: &ScenarioEvidenceAuthority,
         decision: &CapabilityExecutionDecision,
@@ -267,13 +293,6 @@ impl ScenarioOutcomeEvidence {
         )
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the canonical NDJSON collector cutover emits failed preflights next"
-        )
-    )]
     pub(crate) fn capability_failed(
         authority: &ScenarioEvidenceAuthority,
         decision: &CapabilityExecutionDecision,
@@ -286,13 +305,6 @@ impl ScenarioOutcomeEvidence {
         )
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the canonical NDJSON collector cutover emits disputed outcomes next"
-        )
-    )]
     pub(crate) fn disputed(
         authority: &ScenarioEvidenceAuthority,
     ) -> Result<Self, ScenarioOutcomeEvidenceError> {
@@ -307,24 +319,18 @@ impl ScenarioOutcomeEvidence {
         ))
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the canonical NDJSON collector cutover emits harness failures next"
-        )
-    )]
     pub(crate) fn harness_failed(
         authority: &ScenarioEvidenceAuthority,
         decision: &CapabilityExecutionDecision,
-        failure: ScenarioFailure,
+        failures: Vec<ScenarioFailure>,
     ) -> Result<Self, ScenarioOutcomeEvidenceError> {
         require_automated(authority.metadata())?;
         require_review_status(authority.review_status(), ScenarioReviewStatus::Approved)?;
-        if failure.category() != ScenarioFailureCategory::HarnessContract {
-            return Err(ScenarioOutcomeEvidenceError::NonHarnessFailure(
-                failure.category(),
-            ));
+        if !failures
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract)
+        {
+            return Err(ScenarioOutcomeEvidenceError::MissingHarnessContract);
         }
         let decisions =
             require_capability_decision(authority, decision, CapabilityPreflightStatus::Available)?;
@@ -333,7 +339,7 @@ impl ScenarioOutcomeEvidence {
         Ok(Self::not_started(
             authority,
             decisions,
-            vec![failure],
+            failures,
             teardown,
             ScenarioOutcome::Failed,
         ))
@@ -351,6 +357,7 @@ impl ScenarioOutcomeEvidence {
             authority_digest: authority.digest().clone(),
             installed_adapters: Vec::new(),
             capability_decisions,
+            raw_observations: Vec::new(),
             observations: Vec::new(),
             artifacts: ScenarioArtifactSet::default(),
             negative_controls: Vec::new(),
@@ -381,6 +388,11 @@ impl ScenarioOutcomeEvidence {
     #[must_use]
     pub fn capability_decisions(&self) -> &[CapabilityDecisionEvidence] {
         &self.capability_decisions
+    }
+
+    #[must_use]
+    pub fn raw_observations(&self) -> &[super::ObservedObservation] {
+        &self.raw_observations
     }
 
     #[must_use]
@@ -426,6 +438,10 @@ impl ScenarioOutcomeEvidence {
     #[must_use]
     pub const fn outcome(&self) -> ScenarioOutcome {
         self.outcome
+    }
+
+    pub(crate) fn into_record(self) -> ScenarioOutcomeRecord {
+        ScenarioOutcomeRecord::from_evidence(self)
     }
 }
 
@@ -488,119 +504,4 @@ fn require_capability_decision(
     reject_duplicate_capabilities(&decisions)?;
     require_exact_capability_inventory(authority.metadata(), &decisions)?;
     Ok(decisions)
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum ScenarioOutcomeEvidenceError {
-    ManualScenario,
-    ReviewStatusMismatch {
-        expected: ScenarioReviewStatus,
-        actual: ScenarioReviewStatus,
-    },
-    DuplicateAdapter(ScenarioAdapter),
-    DuplicateCapability(ScenarioCapability),
-    DuplicateNegativeControl(NegativeControlId),
-    DuplicateSkip {
-        source_line: NonZeroUsize,
-        text: String,
-    },
-    NegativeControlBindingMismatch(NegativeControlId),
-    NonHarnessFailure(ScenarioFailureCategory),
-    InvalidCapabilityInventory {
-        missing: Vec<ScenarioCapability>,
-        unexpected: Vec<ScenarioCapability>,
-    },
-    CapabilityExecutionIdentityMismatch {
-        expected: ScenarioExecutionId,
-        actual: ScenarioExecutionId,
-    },
-    CapabilityStatusMismatch {
-        expected: CapabilityPreflightStatus,
-        actual: CapabilityPreflightStatus,
-    },
-    InvalidCapabilityDecision(CapabilityDecisionEvidenceError),
-    InvalidCapabilityTerminal(ScenarioTeardownEvidenceError),
-    InvalidDerivedFailure(ScenarioFailureConstructionError),
-}
-
-impl fmt::Display for ScenarioOutcomeEvidenceError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ManualScenario => formatter
-                .write_str("automated scenario evidence cannot represent a manual scenario"),
-            Self::ReviewStatusMismatch { expected, actual } => write!(
-                formatter,
-                "scenario terminal requires `{}` review status, not `{}`",
-                expected.as_str(),
-                actual.as_str()
-            ),
-            Self::DuplicateAdapter(adapter) => write!(
-                formatter,
-                "scenario evidence repeats installed adapter `{}`",
-                adapter.as_str()
-            ),
-            Self::DuplicateCapability(capability) => write!(
-                formatter,
-                "scenario evidence repeats capability `{}`",
-                capability.as_str()
-            ),
-            Self::DuplicateNegativeControl(control_id) => write!(
-                formatter,
-                "scenario evidence repeats negative control `{control_id}`"
-            ),
-            Self::DuplicateSkip { source_line, text } => write!(
-                formatter,
-                "scenario evidence repeats skipped step `{text}` at line {source_line}"
-            ),
-            Self::NegativeControlBindingMismatch(control_id) => write!(
-                formatter,
-                "scenario negative control `{control_id}` does not match its catalog binding"
-            ),
-            Self::NonHarnessFailure(category) => write!(
-                formatter,
-                "not-started harness failure requires `harness-contract`, not `{}`",
-                category.as_str()
-            ),
-            Self::InvalidCapabilityInventory {
-                missing,
-                unexpected,
-            } => write!(
-                formatter,
-                "scenario capability evidence does not exactly match reviewed metadata; \
-                 missing={missing:?}, unexpected={unexpected:?}"
-            ),
-            Self::CapabilityExecutionIdentityMismatch { expected, actual } => write!(
-                formatter,
-                "capability terminal for `{actual}` cannot satisfy execution `{expected}`"
-            ),
-            Self::CapabilityStatusMismatch { expected, actual } => write!(
-                formatter,
-                "capability terminal requires `{expected:?}` status, not `{actual:?}`"
-            ),
-            Self::InvalidCapabilityDecision(error) => error.fmt(formatter),
-            Self::InvalidCapabilityTerminal(error) => error.fmt(formatter),
-            Self::InvalidDerivedFailure(error) => error.fmt(formatter),
-        }
-    }
-}
-
-impl std::error::Error for ScenarioOutcomeEvidenceError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidCapabilityDecision(error) => Some(error),
-            Self::InvalidCapabilityTerminal(error) => Some(error),
-            Self::InvalidDerivedFailure(error) => Some(error),
-            Self::ManualScenario
-            | Self::ReviewStatusMismatch { .. }
-            | Self::DuplicateAdapter(_)
-            | Self::DuplicateCapability(_)
-            | Self::DuplicateNegativeControl(_)
-            | Self::DuplicateSkip { .. }
-            | Self::NegativeControlBindingMismatch(_)
-            | Self::NonHarnessFailure(_)
-            | Self::InvalidCapabilityInventory { .. }
-            | Self::CapabilityExecutionIdentityMismatch { .. }
-            | Self::CapabilityStatusMismatch { .. } => None,
-        }
-    }
 }

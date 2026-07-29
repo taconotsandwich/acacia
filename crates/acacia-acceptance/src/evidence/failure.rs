@@ -36,8 +36,42 @@ use validation::{
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum ProcessFailureOutcome {
-    Exited(ExitStatus),
+    Exited(ProcessExitTerminal),
     TimedOut(Duration),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProcessExitTerminal {
+    Code(i32),
+    Signal(i32),
+    Unknown,
+}
+
+impl ProcessExitTerminal {
+    fn capture(status: ExitStatus) -> Self {
+        if let Some(code) = status.code() {
+            return Self::Code(code);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::ExitStatusExt as _;
+
+            if let Some(signal) = status.signal() {
+                return Self::Signal(signal);
+            }
+        }
+        Self::Unknown
+    }
+}
+
+impl std::fmt::Display for ProcessExitTerminal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Code(code) => write!(formatter, "exit code {code}"),
+            Self::Signal(signal) => write!(formatter, "signal {signal}"),
+            Self::Unknown => formatter.write_str("unknown terminal status"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -107,8 +141,8 @@ pub struct ScenarioFailure {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum ProcessFailureOutcomeView<'a> {
-    Exited(&'a ExitStatus),
+pub enum ProcessFailureOutcomeView {
+    Exited(ProcessExitTerminal),
     TimedOut(Duration),
 }
 
@@ -145,7 +179,7 @@ pub enum ScenarioFailureView<'a> {
     Capability(&'a CapabilityDecisionEvidence),
     Process {
         process_name: &'a str,
-        outcome: ProcessFailureOutcomeView<'a>,
+        outcome: ProcessFailureOutcomeView,
     },
     Artifact {
         artifact_id: &'a ScenarioArtifactId,
@@ -302,7 +336,7 @@ impl ScenarioFailure {
         Ok(Self {
             detail: ScenarioFailureDetail::Process {
                 process_name: validate_process_name(process_name)?,
-                outcome: ProcessFailureOutcome::Exited(exit_status),
+                outcome: ProcessFailureOutcome::Exited(ProcessExitTerminal::capture(exit_status)),
             },
         })
     }
@@ -496,7 +530,7 @@ impl ScenarioFailure {
                 process_name,
                 outcome: match outcome {
                     ProcessFailureOutcome::Exited(status) => {
-                        ProcessFailureOutcomeView::Exited(status)
+                        ProcessFailureOutcomeView::Exited(*status)
                     }
                     ProcessFailureOutcome::TimedOut(timeout) => {
                         ProcessFailureOutcomeView::TimedOut(*timeout)

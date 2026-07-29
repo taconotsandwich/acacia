@@ -1,325 +1,333 @@
-use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
-    time::Instant,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
-use cucumber::{
-    event::{
-        Cucumber as CucumberEvent, Feature as FeatureEvent, Hook, Rule as RuleEvent,
-        Scenario as ScenarioEvent, Step as StepEvent,
-    },
-    parser, Event, World,
-};
+use acacia_validation::EvidenceDigest;
 
 use crate::{
-    fixture::fixture_step_selection, runtime_scenario_execution_id, AutomationMode, ClockControl,
-    ExecutionPartition, ExecutionTarget, FixtureIdentity, PlatformTarget, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
+    contract::ScenarioEvidenceAuthority, fixture::fixture_step_selection,
+    CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightStatus,
+    ExecutionTarget, FixtureIdentity, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
     ScenarioTeardownReport,
 };
 
 use super::{
-    collector::EvidenceAggregationError,
-    format::{EvidenceReport, EvidenceSummary, ScenarioEvidence},
-    runtime_metadata,
+    collector::EvidenceAggregationError, outcome::CompletedScenarioEvidence, runtime_metadata,
+    AutomatedEvidenceReport, AutomatedEvidenceSummary, AutomatedRunFailure,
+    AutomatedScenarioEvidenceRecord, ScenarioFailure, ScenarioOutcomeEvidence, ScenarioSkip,
 };
+use crate::scenario::ScenarioCompletionDraft;
+
+mod lifecycle;
 
 #[derive(Clone, Debug)]
 pub(super) struct EvidenceSeed {
-    pub(super) requirement_id: acacia_validation::RequirementId,
-    pub(super) criticality: acacia_validation::RequirementCriticality,
-    pub(super) oracle_class: acacia_validation::OracleClass,
-    pub(super) oracle_independence: acacia_validation::OracleIndependence,
-    pub(super) automation: AutomationMode,
-    pub(super) clock: ClockControl,
-    pub(super) randomness: RandomnessControl,
-    pub(super) environment: crate::AcceptanceEnvironment,
-    pub(super) platform_target: Option<PlatformTarget>,
-    pub(super) adapters: BTreeSet<ScenarioAdapter>,
-    pub(super) capabilities: BTreeSet<ScenarioCapability>,
+    pub(super) authority: ScenarioEvidenceAuthority,
     pub(super) fixture: FixtureIdentity,
 }
 
-#[derive(Debug)]
-pub(super) struct RunningScenario {
-    seed: EvidenceSeed,
-    started_at: Instant,
+#[derive(Clone, Debug)]
+struct RunnableScenario {
+    authority: ScenarioEvidenceAuthority,
+    fixture: FixtureIdentity,
+    capability_decision: CapabilityExecutionDecision,
+}
+
+#[derive(Debug, Default)]
+struct RunningScenario {
     fixture_steps_started: usize,
-    failure_reasons: Vec<String>,
-    skipped_reasons: Vec<String>,
+    failures: Vec<ScenarioFailure>,
+    skips: Vec<ScenarioSkip>,
+}
+
+#[derive(Debug)]
+struct ScenarioCompletion {
+    draft: ScenarioCompletionDraft,
+    teardown: ScenarioTeardownReport,
 }
 
 #[derive(Debug)]
 pub(super) struct EvidenceAccumulator {
-    pub(super) target: ExecutionTarget,
-    pub(super) expected: HashMap<ScenarioExecutionId, EvidenceSeed>,
-    pub(super) running: HashMap<ScenarioExecutionId, RunningScenario>,
-    pub(super) completed: BTreeMap<ScenarioExecutionId, ScenarioEvidence>,
-    pub(super) pending_teardowns: BTreeMap<ScenarioExecutionId, ScenarioTeardownReport>,
-    pub(super) selected: usize,
-    pub(super) errors: Vec<String>,
-    pub(super) run_finished: bool,
+    target: ExecutionTarget,
+    catalog_digest: EvidenceDigest,
+    inventory_ids: BTreeSet<ScenarioExecutionId>,
+    runnable: BTreeMap<ScenarioExecutionId, RunnableScenario>,
+    running: BTreeMap<ScenarioExecutionId, RunningScenario>,
+    completions: BTreeMap<ScenarioExecutionId, ScenarioCompletion>,
+    completed: BTreeMap<ScenarioExecutionId, AutomatedScenarioEvidenceRecord>,
+    run_failures: Vec<AutomatedRunFailure>,
+    run_finished: bool,
+    sealed: bool,
 }
 
 impl EvidenceAccumulator {
     pub(super) fn new(
-        metadata: Vec<ScenarioMetadata>,
-        fixtures: BTreeMap<String, FixtureIdentity>,
-        partition: ExecutionPartition,
+        target: ExecutionTarget,
+        catalog_digest: EvidenceDigest,
+        seeds: Vec<EvidenceSeed>,
+        capability_plan: CapabilityExecutionPlan,
     ) -> Result<Self, String> {
-        let target = partition.target();
-        let metadata_ids = metadata
-            .iter()
-            .map(|scenario| scenario.scenario_id.to_string())
-            .collect::<BTreeSet<_>>();
-        let fixture_ids = fixtures.keys().cloned().collect::<BTreeSet<_>>();
-        if metadata_ids != fixture_ids {
-            let missing = metadata_ids
-                .difference(&fixture_ids)
-                .cloned()
-                .collect::<Vec<_>>();
-            let unexpected = fixture_ids
-                .difference(&metadata_ids)
-                .cloned()
-                .collect::<Vec<_>>();
-            return Err(format!(
-                "fixture identity inventory does not exactly match scenario metadata; \
-                 missing={missing:?}, unexpected={unexpected:?}"
-            ));
-        }
-        let mut expected = HashMap::new();
-        for scenario in metadata {
-            if !target.matches(&scenario) {
-                if scenario
-                    .execution_ids()
-                    .iter()
-                    .any(|execution_id| partition.execution_ids().contains(execution_id))
-                {
-                    return Err(format!(
-                        "partition selects scenario `{}` outside execution target `{target}`",
-                        scenario.scenario_id
-                    ));
-                }
-                continue;
-            }
-            let fixture = fixtures
-                .get(scenario.scenario_id.as_str())
-                .expect("fixture inventory was checked against metadata");
-            for execution_id in scenario.execution_ids() {
-                if !partition.execution_ids().contains(&execution_id) {
-                    continue;
-                }
-                let seed = EvidenceSeed {
-                    requirement_id: scenario.requirement_id.clone(),
-                    criticality: scenario.criticality,
-                    oracle_class: scenario.oracle_class,
-                    oracle_independence: scenario.oracle_independence,
-                    automation: scenario.automation,
-                    clock: scenario.clock,
-                    randomness: scenario.randomness,
-                    environment: scenario.environment,
-                    platform_target: scenario.platform_target,
-                    adapters: scenario.adapters.clone(),
-                    capabilities: scenario.capabilities.clone(),
-                    fixture: fixture.clone(),
-                };
-                if expected.insert(execution_id.clone(), seed).is_some() {
-                    return Err(format!(
-                        "duplicate evidence metadata for execution identity `{execution_id}`"
-                    ));
-                }
-            }
-        }
-        if expected.len() != partition.execution_ids().len() {
-            let missing = partition
-                .execution_ids()
-                .iter()
-                .filter(|execution_id| !expected.contains_key(*execution_id))
-                .map(ToString::to_string)
-                .collect::<Vec<_>>();
-            return Err(format!(
-                "execution partition references identities absent from metadata: {missing:?}"
-            ));
-        }
-        Ok(Self {
+        let decisions = capability_plan
+            .decisions()
+            .map(|decision| (decision.execution_id().clone(), decision.clone()))
+            .collect();
+        Self::from_decisions(target, catalog_digest, seeds, decisions)
+    }
+
+    #[cfg(test)]
+    pub(super) fn for_test(
+        target: ExecutionTarget,
+        seeds: Vec<EvidenceSeed>,
+        decisions: Vec<CapabilityExecutionDecision>,
+    ) -> Result<Self, String> {
+        let decisions = decisions
+            .into_iter()
+            .map(|decision| (decision.execution_id().clone(), decision))
+            .collect();
+        Self::from_decisions(
             target,
-            expected,
-            running: HashMap::new(),
+            EvidenceDigest::from_bytes(b"collector test catalog"),
+            seeds,
+            decisions,
+        )
+    }
+
+    fn from_decisions(
+        target: ExecutionTarget,
+        catalog_digest: EvidenceDigest,
+        seeds: Vec<EvidenceSeed>,
+        decisions: BTreeMap<ScenarioExecutionId, CapabilityExecutionDecision>,
+    ) -> Result<Self, String> {
+        if !target.is_automated() {
+            return Err("scenario evidence collector requires an automated target".to_owned());
+        }
+        if seeds.is_empty() {
+            return Err(format!(
+                "{target} has no reviewed scenario evidence authorities"
+            ));
+        }
+        let decision_ids = decisions.keys().cloned().collect::<BTreeSet<_>>();
+        let approved_ids = seeds
+            .iter()
+            .filter(|seed| seed.authority.review_status() == ScenarioReviewStatus::Approved)
+            .map(|seed| seed.authority.execution_id().clone())
+            .collect::<BTreeSet<_>>();
+        if decision_ids != approved_ids {
+            return Err(lifecycle::inventory_mismatch(
+                "capability execution plan",
+                &approved_ids,
+                &decision_ids,
+            ));
+        }
+
+        let mut accumulator = Self {
+            target,
+            catalog_digest,
+            inventory_ids: BTreeSet::new(),
+            runnable: BTreeMap::new(),
+            running: BTreeMap::new(),
+            completions: BTreeMap::new(),
             completed: BTreeMap::new(),
-            pending_teardowns: BTreeMap::new(),
-            selected: 0,
-            errors: Vec::new(),
+            run_failures: Vec::new(),
             run_finished: false,
-        })
-    }
-
-    pub(super) fn start_scenario(
-        &mut self,
-        execution_id: ScenarioExecutionId,
-        tags: &[String],
-        started_at: Instant,
-    ) {
-        self.selected += 1;
-        if self.running.contains_key(&execution_id) || self.completed.contains_key(&execution_id) {
-            self.errors.push(format!(
-                "duplicate scenario evidence start for execution identity `{execution_id}`"
-            ));
-            return;
+            sealed: false,
+        };
+        for seed in seeds {
+            accumulator.install_seed(seed, &decisions)?;
         }
-        let Some(seed) = self.expected.get(&execution_id).cloned() else {
-            self.errors.push(format!(
-                "selected execution identity `{execution_id}` was absent from validated metadata"
-            ));
-            return;
-        };
-        if let Err(error) = runtime_metadata::validate_runtime_tags(
-            tags,
-            execution_id.scenario_id().as_str(),
-            &seed,
-        ) {
-            self.errors.push(error);
-            return;
-        }
-        self.running.insert(
-            execution_id,
-            RunningScenario {
-                seed,
-                started_at,
-                fixture_steps_started: 0,
-                failure_reasons: Vec::new(),
-                skipped_reasons: Vec::new(),
-            },
-        );
+        Ok(accumulator)
     }
 
-    pub(super) fn fail_scenario(&mut self, execution_id: &ScenarioExecutionId, reason: String) {
-        let Some(running) = self.running.get_mut(execution_id) else {
-            self.errors.push(format!(
-                "failure event for execution identity `{execution_id}` without a start"
-            ));
-            return;
-        };
-        running.failure_reasons.push(reason);
-    }
-
-    pub(super) fn skip_scenario(&mut self, execution_id: &ScenarioExecutionId, reason: String) {
-        let Some(running) = self.running.get_mut(execution_id) else {
-            self.errors.push(format!(
-                "skipped event for execution identity `{execution_id}` without a start"
-            ));
-            return;
-        };
-        running.skipped_reasons.push(reason);
-    }
-
-    pub(super) fn record_teardown(
+    fn install_seed(
         &mut self,
-        execution_id: &ScenarioExecutionId,
-        report: ScenarioTeardownReport,
+        seed: EvidenceSeed,
+        decisions: &BTreeMap<ScenarioExecutionId, CapabilityExecutionDecision>,
     ) -> Result<(), String> {
-        if !self.expected.contains_key(execution_id) {
-            let error = format!(
-                "teardown evidence for execution identity `{execution_id}` was absent from \
-                 validated metadata"
-            );
-            self.errors.push(error.clone());
-            return Err(error);
+        let execution_id = seed.authority.execution_id().clone();
+        if !self.target.matches(seed.authority.metadata()) {
+            return Err(format!(
+                "execution identity `{execution_id}` is outside collector target `{}`",
+                self.target
+            ));
         }
-        if self.completed.contains_key(execution_id) {
-            let error = format!(
-                "teardown evidence for execution identity `{execution_id}` arrived after \
-                 completion"
-            );
-            self.errors.push(error.clone());
-            return Err(error);
+        if !self.inventory_ids.insert(execution_id.clone()) {
+            return Err(format!(
+                "duplicate scenario evidence authority for execution identity `{execution_id}`"
+            ));
         }
-        match self.pending_teardowns.entry(execution_id.clone()) {
-            std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(report);
+        match seed.authority.review_status() {
+            ScenarioReviewStatus::Disputed => {
+                let outcome = ScenarioOutcomeEvidence::disputed(&seed.authority)
+                    .map_err(|error| error.to_string())?;
+                self.insert_record(seed.authority, seed.fixture, outcome)?;
             }
-            std::collections::btree_map::Entry::Occupied(_) => {
-                let error = format!(
-                    "teardown evidence for execution identity `{execution_id}` was recorded more \
-                     than once"
-                );
-                self.errors.push(error.clone());
-                return Err(error);
+            ScenarioReviewStatus::Approved => {
+                let decision = decisions.get(&execution_id).ok_or_else(|| {
+                    format!(
+                        "approved execution identity `{execution_id}` has no capability decision"
+                    )
+                })?;
+                match decision.status() {
+                    CapabilityPreflightStatus::Available => {
+                        self.runnable.insert(
+                            execution_id,
+                            RunnableScenario {
+                                authority: seed.authority,
+                                fixture: seed.fixture,
+                                capability_decision: decision.clone(),
+                            },
+                        );
+                    }
+                    CapabilityPreflightStatus::Unavailable => {
+                        let outcome = ScenarioOutcomeEvidence::capability_unavailable(
+                            &seed.authority,
+                            decision,
+                        )
+                        .map_err(|error| error.to_string())?;
+                        self.insert_record(seed.authority, seed.fixture, outcome)?;
+                    }
+                    CapabilityPreflightStatus::Failed => {
+                        let outcome =
+                            ScenarioOutcomeEvidence::capability_failed(&seed.authority, decision)
+                                .map_err(|error| error.to_string())?;
+                        self.insert_record(seed.authority, seed.fixture, outcome)?;
+                    }
+                }
             }
         }
         Ok(())
     }
 
-    pub(super) fn finish_scenario(
+    pub(super) fn runnable_plans(
+        &self,
+    ) -> Vec<(
+        ScenarioExecutionId,
+        ScenarioMetadata,
+        FixtureIdentity,
+        CapabilityExecutionDecision,
+    )> {
+        self.runnable
+            .iter()
+            .map(|(execution_id, scenario)| {
+                (
+                    execution_id.clone(),
+                    scenario.authority.metadata().clone(),
+                    scenario.fixture.clone(),
+                    scenario.capability_decision.clone(),
+                )
+            })
+            .collect()
+    }
+
+    pub(super) fn record_completion(
         &mut self,
         execution_id: &ScenarioExecutionId,
-        finished_at: Instant,
-    ) {
-        let Some(running) = self.running.remove(execution_id) else {
-            self.errors.push(format!(
-                "finish event for execution identity `{execution_id}` without a start"
+        draft: ScenarioCompletionDraft,
+        teardown: ScenarioTeardownReport,
+    ) -> Result<(), String> {
+        if self.sealed {
+            return Err(
+                "scenario completion cannot mutate a sealed evidence accumulator".to_owned(),
+            );
+        }
+        let result = self
+            .validate_completion(execution_id, &draft)
+            .and_then(|()| {
+                if self.completions.contains_key(execution_id) {
+                    return Err(format!(
+                    "scenario completion for execution identity `{execution_id}` was recorded more \
+                     than once"
+                ));
+                }
+                self.completions
+                    .insert(execution_id.clone(), ScenarioCompletion { draft, teardown });
+                Ok(())
+            });
+        if let Err(error) = &result {
+            self.record_internal_error("scenario.completion.invalid", error.clone());
+        }
+        result
+    }
+
+    fn validate_completion(
+        &self,
+        execution_id: &ScenarioExecutionId,
+        draft: &ScenarioCompletionDraft,
+    ) -> Result<(), String> {
+        let expected = self.runnable.get(execution_id).ok_or_else(|| {
+            format!("scenario completion for execution identity `{execution_id}` is not runnable")
+        })?;
+        if !self.running.contains_key(execution_id) {
+            return Err(format!(
+                "scenario completion for execution identity `{execution_id}` arrived without a \
+                 start event"
             ));
+        }
+        if draft.capability_decision != expected.capability_decision {
+            return Err(format!(
+                "scenario completion for execution identity `{execution_id}` changed its exact \
+                 capability decision"
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn start_scenario(&mut self, execution_id: ScenarioExecutionId, tags: &[String]) {
+        if self.sealed {
+            return;
+        }
+        if self.running.contains_key(&execution_id)
+            || self.completions.contains_key(&execution_id)
+            || self.completed.contains_key(&execution_id)
+        {
+            self.record_internal_error(
+                "scenario.start.duplicate",
+                format!(
+                    "duplicate scenario evidence start for execution identity `{execution_id}`"
+                ),
+            );
+            return;
+        }
+        let Some(expected) = self.runnable.get(&execution_id) else {
+            self.record_internal_error(
+                "scenario.start.outside-partition",
+                format!(
+                    "selected execution identity `{execution_id}` is not in the runnable reviewed \
+                     partition"
+                ),
+            );
             return;
         };
-        if running.fixture_steps_started != 1 {
-            self.errors.push(format!(
-                "execution identity `{execution_id}` started {} fixture-selection steps; expected \
-                 exactly one",
-                running.fixture_steps_started
-            ));
+        let tag_error = runtime_metadata::validate_runtime_tags(
+            tags,
+            execution_id.scenario_id().as_str(),
+            expected.authority.metadata(),
+        )
+        .err();
+        self.running
+            .insert(execution_id.clone(), RunningScenario::default());
+        if let Some(error) = tag_error {
+            let failure = lifecycle::harness_failure("runtime.tags.invalid", error)
+                .expect("fixed runtime-tag failure is valid");
+            self.record_event_failure(&execution_id, failure);
         }
-        let mut failures = running.failure_reasons;
-        match self.pending_teardowns.remove(execution_id) {
-            Some(report) => failures.extend(report.failures().map(|failure| {
-                format!(
-                    "teardown {} `{}` failed: {}",
-                    failure.phase, failure.resource, failure.message
-                )
-            })),
-            None => failures.push("scenario teardown evidence was not recorded".to_owned()),
+    }
+
+    pub(super) fn record_event_failure(
+        &mut self,
+        execution_id: &ScenarioExecutionId,
+        failure: ScenarioFailure,
+    ) {
+        if self.sealed {
+            return;
         }
-        let skipped = running.skipped_reasons.join("; ");
-        let failed = failures.join("; ");
-        let (outcome, reason) = match (failed.is_empty(), skipped.is_empty()) {
-            (false, false) => (
-                acacia_validation::ValidationOutcome::Failed,
-                format!("{failed}; skipped step also observed: {skipped}"),
-            ),
-            (false, true) => (acacia_validation::ValidationOutcome::Failed, failed),
-            (true, false) => (acacia_validation::ValidationOutcome::Skipped, skipped),
-            (true, true) => (
-                acacia_validation::ValidationOutcome::Passed,
-                "scenario completed with successful teardown".to_owned(),
-            ),
+        let Some(running) = self.running.get_mut(execution_id) else {
+            self.record_internal_error(
+                "scenario.failure.without-start",
+                format!("failure event for execution identity `{execution_id}` without a start"),
+            );
+            return;
         };
-        let evidence = ScenarioEvidence {
-            scenario_id: execution_id.scenario_id().to_string(),
-            case_id: execution_id.case_id().cloned(),
-            requirement_id: running.seed.requirement_id,
-            criticality: running.seed.criticality,
-            oracle_class: running.seed.oracle_class,
-            oracle_independence: running.seed.oracle_independence,
-            automation: running.seed.automation,
-            clock: running.seed.clock,
-            randomness: running.seed.randomness,
-            environment: running.seed.environment,
-            platform_target: running.seed.platform_target,
-            adapters: running.seed.adapters,
-            capabilities: running.seed.capabilities,
-            fixture: running.seed.fixture,
-            outcome,
-            duration_ms: finished_at
-                .saturating_duration_since(running.started_at)
-                .as_millis(),
-            reason,
-        };
-        if self
-            .completed
-            .insert(execution_id.clone(), evidence)
-            .is_some()
-        {
-            self.errors.push(format!(
-                "duplicate completed scenario evidence for execution identity `{execution_id}`"
-            ));
+        if !running.failures.contains(&failure) {
+            running.failures.push(failure);
         }
     }
 
@@ -328,200 +336,303 @@ impl EvidenceAccumulator {
         execution_id: &ScenarioExecutionId,
         step_value: &str,
     ) {
+        if self.sealed {
+            return;
+        }
         let Some((source_kind, fixture_name)) = fixture_step_selection(step_value) else {
             return;
         };
         let Some(running) = self.running.get_mut(execution_id) else {
-            self.errors.push(format!(
-                "fixture-selection step for execution identity `{execution_id}` without a start"
-            ));
+            self.record_internal_error(
+                "scenario.fixture.without-start",
+                format!(
+                    "fixture-selection step for execution identity `{execution_id}` without a start"
+                ),
+            );
             return;
         };
         running.fixture_steps_started += 1;
-        if fixture_name != running.seed.fixture.name
-            || source_kind != running.seed.fixture.source_kind
+        let expected = &self
+            .runnable
+            .get(execution_id)
+            .expect("a running scenario must retain its reviewed seed")
+            .fixture;
+        if fixture_name != expected.name || source_kind != expected.source_kind {
+            match ScenarioFailure::fixture_binding(
+                expected.clone(),
+                source_kind,
+                fixture_name,
+                None,
+            ) {
+                Ok(failure) => running.failures.push(failure),
+                Err(error) => self.record_internal_error(
+                    "scenario.fixture.failure-invalid",
+                    format!("construct fixture-binding failure for `{execution_id}`: {error}"),
+                ),
+            }
+        }
+    }
+
+    pub(super) fn finish_scenario(&mut self, execution_id: &ScenarioExecutionId) {
+        if self.sealed {
+            return;
+        }
+        let Some(mut running) = self.running.remove(execution_id) else {
+            self.record_internal_error(
+                "scenario.finish.without-start",
+                format!("finish event for execution identity `{execution_id}` without a start"),
+            );
+            return;
+        };
+        if let Some(failure) = lifecycle::fixture_selection_failure(running.fixture_steps_started) {
+            running.failures.push(failure);
+        }
+        let Some(completion) = self.completions.remove(execution_id) else {
+            running.failures.push(
+                lifecycle::harness_failure(
+                    "scenario.completion.missing",
+                    "scenario finished without the one-shot completion handoff",
+                )
+                .expect("fixed harness failure is valid"),
+            );
+            self.record_missing_completion(execution_id, running.failures);
+            return;
+        };
+        let expected = self
+            .runnable
+            .get(execution_id)
+            .expect("a completed runnable scenario must retain its reviewed seed")
+            .clone();
+        let completed = CompletedScenarioEvidence::from_completion(
+            completion.draft,
+            running.failures,
+            running.skips,
+            completion.teardown,
+        );
+        match ScenarioOutcomeEvidence::completed(&expected.authority, completed) {
+            Ok(outcome) => {
+                if let Err(error) =
+                    self.insert_record(expected.authority, expected.fixture, outcome)
+                {
+                    self.record_internal_error("scenario.record.invalid", error);
+                }
+            }
+            Err(error) => self.record_invalid_completion(
+                execution_id,
+                format!("completed scenario evidence was invalid: {error}"),
+            ),
+        }
+    }
+
+    fn record_missing_completion(
+        &mut self,
+        execution_id: &ScenarioExecutionId,
+        failures: Vec<ScenarioFailure>,
+    ) {
+        let Some(expected) = self.runnable.get(execution_id).cloned() else {
+            self.record_internal_error(
+                "scenario.terminal.unknown",
+                format!("cannot finalize missing completion for unknown identity `{execution_id}`"),
+            );
+            return;
+        };
+        match ScenarioOutcomeEvidence::harness_failed(
+            &expected.authority,
+            &expected.capability_decision,
+            failures,
+        ) {
+            Ok(outcome) => {
+                if let Err(error) =
+                    self.insert_record(expected.authority, expected.fixture, outcome)
+                {
+                    self.record_internal_error("scenario.record.invalid", error);
+                }
+            }
+            Err(error) => self.record_internal_error(
+                "scenario.terminal.invalid",
+                format!("derive missing-completion terminal for `{execution_id}`: {error}"),
+            ),
+        }
+    }
+
+    fn record_invalid_completion(
+        &mut self,
+        execution_id: &ScenarioExecutionId,
+        diagnostic: String,
+    ) {
+        let failure = lifecycle::harness_failure("scenario.evidence.invalid", diagnostic)
+            .expect("fixed harness failure is valid");
+        self.record_missing_completion(execution_id, vec![failure]);
+    }
+
+    fn insert_record(
+        &mut self,
+        authority: ScenarioEvidenceAuthority,
+        fixture: FixtureIdentity,
+        outcome: ScenarioOutcomeEvidence,
+    ) -> Result<(), String> {
+        let execution_id = authority.execution_id().clone();
+        let record = AutomatedScenarioEvidenceRecord::from_runtime(&authority, fixture, outcome)?;
+        if self
+            .completed
+            .insert(execution_id.clone(), record)
+            .is_some()
         {
-            self.errors.push(format!(
-                "execution identity `{execution_id}` executed {} fixture `{fixture_name}` but \
-                 evidence is bound to {} fixture `{}`",
-                source_kind.as_str(),
-                running.seed.fixture.source_kind.as_str(),
-                running.seed.fixture.name
+            return Err(format!(
+                "duplicate completed scenario evidence for execution identity `{execution_id}`"
             ));
         }
+        Ok(())
     }
 
-    fn handle_scenario<W: World>(
-        &mut self,
-        scenario: &cucumber::gherkin::Scenario,
-        event: &ScenarioEvent<W>,
-    ) {
-        let execution_id = match runtime_scenario_execution_id(scenario) {
-            Ok(execution_id) => execution_id,
-            Err(error) => {
-                if matches!(event, ScenarioEvent::Started) {
-                    self.selected += 1;
-                }
-                self.errors
-                    .push(format!("extract runtime execution identity: {error}"));
-                return;
-            }
-        };
-        match event {
-            ScenarioEvent::Started => {
-                self.start_scenario(execution_id, &scenario.tags, Instant::now());
-            }
-            ScenarioEvent::Hook(_, Hook::Failed(_, _)) => {
-                self.fail_scenario(&execution_id, "scenario hook failed".to_owned());
-            }
-            ScenarioEvent::Step(step, StepEvent::Started)
-            | ScenarioEvent::Background(step, StepEvent::Started) => {
-                self.observe_fixture_step(&execution_id, &step.value);
-            }
-            ScenarioEvent::Step(step, StepEvent::Skipped)
-            | ScenarioEvent::Background(step, StepEvent::Skipped) => {
-                self.skip_scenario(&execution_id, format!("step `{}` was skipped", step.value));
-            }
-            ScenarioEvent::Step(step, StepEvent::Failed(_, _, _, error))
-            | ScenarioEvent::Background(step, StepEvent::Failed(_, _, _, error)) => {
-                self.fail_scenario(
-                    &execution_id,
-                    format!("step `{}` failed: {error}", step.value),
-                );
-            }
-            ScenarioEvent::Finished => {
-                self.finish_scenario(&execution_id, Instant::now());
-            }
-            ScenarioEvent::Hook(_, _)
-            | ScenarioEvent::Step(_, _)
-            | ScenarioEvent::Background(_, _)
-            | ScenarioEvent::Log(_) => {}
+    fn record_internal_error(&mut self, code: &str, diagnostic: impl Into<String>) {
+        lifecycle::record_run_failure(&mut self.run_failures, code, diagnostic);
+    }
+
+    pub(super) fn record_error(&mut self, code: &str, diagnostic: impl Into<String>) {
+        if !self.sealed {
+            self.record_internal_error(code, diagnostic);
         }
     }
 
-    pub(super) fn handle_event<W: World>(
-        &mut self,
-        event: parser::Result<Event<CucumberEvent<W>>>,
-    ) {
-        let event = match event {
-            Ok(event) => event.into_inner(),
-            Err(error) => {
-                self.errors.push(format!("Cucumber parser error: {error}"));
-                return;
-            }
-        };
-        match event {
-            CucumberEvent::Feature(_, FeatureEvent::Scenario(scenario, retryable)) => {
-                if !self.reject_retry_metadata(retryable.retries) {
-                    self.handle_scenario(&scenario, &retryable.event);
-                }
-            }
-            CucumberEvent::Feature(
-                _,
-                FeatureEvent::Rule(_, RuleEvent::Scenario(scenario, retryable)),
-            ) => {
-                if !self.reject_retry_metadata(retryable.retries) {
-                    self.handle_scenario(&scenario, &retryable.event);
-                }
-            }
-            CucumberEvent::Finished => {
-                if self.run_finished {
-                    self.errors
-                        .push("duplicate Cucumber finished event".to_owned());
-                }
-                self.run_finished = true;
-            }
-            CucumberEvent::Started
-            | CucumberEvent::ParsingFinished { .. }
-            | CucumberEvent::Feature(_, _) => {}
+    pub(super) fn mark_run_finished(&mut self) {
+        if self.sealed {
+            return;
         }
+        if self.run_finished {
+            self.record_internal_error(
+                "cucumber.finished.duplicate",
+                "duplicate Cucumber finished event",
+            );
+        }
+        self.run_finished = true;
     }
 
-    pub(super) fn reject_retry_metadata(
-        &mut self,
-        retries: Option<cucumber::event::Retries>,
-    ) -> bool {
-        let Some(retries) = retries else {
-            return false;
-        };
-        if retries.current == 0 && retries.left == 0 {
-            return false;
+    pub(super) fn finish(&mut self) -> Result<AutomatedEvidenceReport, EvidenceAggregationError> {
+        if self.sealed {
+            return Err(EvidenceAggregationError::new(
+                "scenario evidence collector was finished more than once",
+                AutomatedEvidenceSummary::default(),
+            ));
         }
-        self.errors.push(format!(
-            "Cucumber retry metadata is forbidden: current={}, left={}",
-            retries.current, retries.left
-        ));
-        true
-    }
-
-    pub(super) fn finish(&self) -> Result<EvidenceReport, EvidenceAggregationError> {
-        let scenarios = self.completed.values().cloned().collect::<Vec<_>>();
-        let summary = EvidenceSummary {
-            selected: self.selected,
-            passed: scenarios
-                .iter()
-                .filter(|scenario| scenario.outcome == acacia_validation::ValidationOutcome::Passed)
-                .count(),
-            failed: scenarios
-                .iter()
-                .filter(|scenario| scenario.outcome == acacia_validation::ValidationOutcome::Failed)
-                .count(),
-            skipped: scenarios
-                .iter()
-                .filter(|scenario| {
-                    scenario.outcome == acacia_validation::ValidationOutcome::Skipped
-                })
-                .count(),
-        };
-        let mut errors = self.errors.clone();
+        self.sealed = true;
         if !self.run_finished {
-            errors.push("Cucumber run did not emit a finished event".to_owned());
+            self.record_internal_error(
+                "cucumber.finished.missing",
+                "Cucumber run did not emit a finished event",
+            );
         }
-        if !self.running.is_empty() {
-            errors.push(format!(
-                "{} selected scenario(s) never emitted a finish event",
-                self.running.len()
-            ));
+        self.terminalize_unfinished();
+        let completed_ids = self.completed.keys().cloned().collect::<BTreeSet<_>>();
+        if completed_ids != self.inventory_ids {
+            self.record_internal_error(
+                "scenario.inventory.incomplete",
+                lifecycle::inventory_mismatch(
+                    "completed scenario evidence",
+                    &self.inventory_ids,
+                    &completed_ids,
+                ),
+            );
         }
-        if !self.pending_teardowns.is_empty() {
-            errors.push(format!(
-                "teardown evidence remained unmatched for execution identities {:?}",
-                self.pending_teardowns
-                    .keys()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-            ));
-        }
-        if self.selected == 0 {
-            errors.push("zero scenarios were selected".to_owned());
-        }
-        if self.selected != self.expected.len() {
-            errors.push(format!(
-                "{} execution selected {} scenario(s), but its validated partition contains {}",
-                self.target,
-                self.selected,
-                self.expected.len()
-            ));
-        }
+        let records = std::mem::take(&mut self.completed)
+            .into_values()
+            .collect::<Vec<_>>();
+        AutomatedEvidenceReport::new(
+            self.target,
+            self.catalog_digest.clone(),
+            self.inventory_ids.clone(),
+            records,
+            std::mem::take(&mut self.run_failures),
+        )
+        .map_err(|message| {
+            EvidenceAggregationError::new(message, AutomatedEvidenceSummary::default())
+        })
+    }
+
+    fn terminalize_unfinished(&mut self) {
         let missing = self
-            .expected
+            .runnable
             .keys()
             .filter(|execution_id| !self.completed.contains_key(*execution_id))
-            .map(ToString::to_string)
+            .cloned()
             .collect::<Vec<_>>();
-        if !missing.is_empty() {
-            errors.push(format!(
-                "{} execution did not complete required identities {missing:?}",
-                self.target
-            ));
+        for execution_id in missing {
+            let running = self.running.remove(&execution_id);
+            let was_running = running.is_some();
+            let (mut failures, skips, fixture_steps_started) = running
+                .map(|running| {
+                    (
+                        running.failures,
+                        running.skips,
+                        Some(running.fixture_steps_started),
+                    )
+                })
+                .unwrap_or_default();
+            if let Some(failure) =
+                fixture_steps_started.and_then(lifecycle::fixture_selection_failure)
+            {
+                failures.push(failure);
+            }
+            let completion = self.completions.remove(&execution_id);
+            let had_completion = completion.is_some();
+            let diagnostic = match (was_running, had_completion) {
+                (true, true) => {
+                    "scenario handed off completion but never emitted a finished event".to_owned()
+                }
+                (true, false) => {
+                    "scenario started but never handed off completion or emitted a finished event"
+                        .to_owned()
+                }
+                (false, true) => {
+                    "scenario handed off completion without a matching event lifecycle".to_owned()
+                }
+                (false, false) => {
+                    "runnable reviewed scenario was never selected for execution".to_owned()
+                }
+            };
+            let failure = lifecycle::harness_failure("scenario.execution.incomplete", diagnostic)
+                .expect("fixed harness failure is valid");
+            failures.push(failure);
+            if let Some(completion) = completion {
+                self.record_unfinished_completion(&execution_id, completion, failures, skips);
+            } else {
+                self.record_missing_completion(&execution_id, failures);
+            }
         }
-        if !errors.is_empty() {
-            return Err(EvidenceAggregationError {
-                message: errors.join("; "),
-                summary,
-            });
+        self.running.clear();
+        self.completions.clear();
+    }
+
+    fn record_unfinished_completion(
+        &mut self,
+        execution_id: &ScenarioExecutionId,
+        completion: ScenarioCompletion,
+        failures: Vec<ScenarioFailure>,
+        skips: Vec<ScenarioSkip>,
+    ) {
+        let expected = self
+            .runnable
+            .get(execution_id)
+            .expect("a handed-off completion must retain its reviewed seed")
+            .clone();
+        let completed = CompletedScenarioEvidence::from_completion(
+            completion.draft,
+            failures,
+            skips,
+            completion.teardown,
+        );
+        match ScenarioOutcomeEvidence::completed(&expected.authority, completed) {
+            Ok(outcome) => {
+                if let Err(error) =
+                    self.insert_record(expected.authority, expected.fixture, outcome)
+                {
+                    self.record_internal_error("scenario.record.invalid", error);
+                }
+            }
+            Err(error) => self.record_invalid_completion(
+                execution_id,
+                format!("unfinished scenario completion evidence was invalid: {error}"),
+            ),
         }
-        EvidenceReport::new(self.target, scenarios)
-            .map_err(|message| EvidenceAggregationError { message, summary })
     }
 }

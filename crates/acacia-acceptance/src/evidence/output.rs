@@ -5,14 +5,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::AutomatedEvidenceEnvelope;
-
 pub const EVIDENCE_ENV: &str = "ACACIA_ACCEPTANCE_EVIDENCE";
 
 #[derive(Debug)]
 pub struct EvidenceOutput {
     path: PathBuf,
     temporary_path: PathBuf,
+    parent: PathBuf,
 }
 
 impl EvidenceOutput {
@@ -28,40 +27,39 @@ impl EvidenceOutput {
     pub(crate) fn prepare(path: PathBuf) -> Result<Self, String> {
         let file_name = path
             .file_name()
-            .ok_or_else(|| format!("evidence path {} has no file name", path.display()))?;
+            .ok_or_else(|| format!("evidence path {} has no file name", path.display()))?
+            .to_string_lossy()
+            .into_owned();
         let parent = path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
+            .unwrap_or_else(|| Path::new("."))
+            .to_owned();
         if !parent.is_dir() {
             return Err(format!(
                 "evidence parent directory {} does not exist",
                 parent.display()
             ));
         }
-        let temporary_path = parent.join(format!(
-            ".{}.{}.tmp",
-            file_name.to_string_lossy(),
-            std::process::id()
-        ));
+        let temporary_path = parent.join(format!(".{}.{}.tmp", file_name, std::process::id()));
         remove_if_present(&path)?;
         remove_if_present(&temporary_path)?;
         Ok(Self {
             path,
             temporary_path,
+            parent,
         })
     }
 
-    pub fn publish(&self, envelope: &AutomatedEvidenceEnvelope) -> Result<(), String> {
-        let result = self.write_and_rename(envelope);
+    pub fn publish(self, document: &[u8]) -> Result<(), String> {
+        let result = self.write_and_rename(document);
         if result.is_err() {
             _ = fs::remove_file(&self.temporary_path);
-            _ = fs::remove_file(&self.path);
         }
         result
     }
 
-    fn write_and_rename(&self, envelope: &AutomatedEvidenceEnvelope) -> Result<(), String> {
+    fn write_and_rename(&self, document: &[u8]) -> Result<(), String> {
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -72,13 +70,12 @@ impl EvidenceOutput {
                     self.temporary_path.display()
                 )
             })?;
-        file.write_all(envelope.encode().as_bytes())
-            .map_err(|error| {
-                format!(
-                    "write temporary evidence {}: {error}",
-                    self.temporary_path.display()
-                )
-            })?;
+        file.write_all(document).map_err(|error| {
+            format!(
+                "write temporary evidence {}: {error}",
+                self.temporary_path.display()
+            )
+        })?;
         file.sync_all().map_err(|error| {
             format!(
                 "sync temporary evidence {}: {error}",
@@ -92,7 +89,8 @@ impl EvidenceOutput {
                 self.temporary_path.display(),
                 self.path.display()
             )
-        })
+        })?;
+        sync_parent(&self.parent)
     }
 }
 
@@ -102,4 +100,20 @@ fn remove_if_present(path: &Path) -> Result<(), String> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(format!("remove stale evidence {}: {error}", path.display())),
     }
+}
+
+#[cfg(unix)]
+fn sync_parent(path: &Path) -> Result<(), String> {
+    let directory = OpenOptions::new()
+        .read(true)
+        .open(path)
+        .map_err(|error| format!("open evidence parent {} for sync: {error}", path.display()))?;
+    directory
+        .sync_all()
+        .map_err(|error| format!("sync evidence parent {}: {error}", path.display()))
+}
+
+#[cfg(not(unix))]
+fn sync_parent(_: &Path) -> Result<(), String> {
+    Ok(())
 }

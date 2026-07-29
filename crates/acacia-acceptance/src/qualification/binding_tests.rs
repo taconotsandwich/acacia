@@ -10,7 +10,7 @@ use super::{qualify_acceptance_report, qualify_acceptance_reports, AcceptanceEvi
 use crate::{
     checked_in_scenario_catalog, contract::TestAuthorityScenario, fixture::fixture_content_digest,
     review_feature_corpus, AcceptanceEnvironment, ExecutionPartition, FeatureCorpusSnapshot,
-    ScenarioCatalog, ScenarioEvidenceCollector, ScenarioReviewStatus,
+    ScenarioCatalog, ScenarioEvidenceCollector, ScenarioOutcome, ScenarioReviewStatus,
 };
 
 #[test]
@@ -45,17 +45,41 @@ fn approved_and_disputed_rows_coexist_without_fake_passing_or_cross_blocking() {
         .scenario_ids()
         .contains(disputed.scenario_id.as_str()));
 
-    let collector = ScenarioEvidenceCollector::new(
-        reviewed.metadata().to_vec(),
-        fixtures(reviewed.metadata()),
-        partition,
+    let capability_plan = crate::plan_runner_capability_environment(
+        reviewed.metadata(),
+        &partition,
+        &crate::CapabilityProbeRegistry::default(),
     )
     .unwrap();
-    let error = collector
+    let collector = ScenarioEvidenceCollector::new(
+        &reviewed,
+        fixtures(reviewed.metadata()),
+        partition,
+        capability_plan,
+    )
+    .unwrap();
+    let collector_report = collector
         .finish()
-        .expect_err("an empty run must report its exact approved evidence partition");
-    assert!(error.to_string().contains(approved.scenario_id.as_str()));
-    assert!(!error.to_string().contains(disputed.scenario_id.as_str()));
+        .expect("an unfinished run must still produce its exact reviewed target inventory");
+    assert_eq!(collector_report.scenarios().len(), 2);
+    let approved_record = collector_report
+        .scenarios()
+        .iter()
+        .find(|record| record.execution_id().scenario_id() == &approved.scenario_id)
+        .expect("the approved row remains in the full target report");
+    let disputed_record = collector_report
+        .scenarios()
+        .iter()
+        .find(|record| record.execution_id().scenario_id() == &disputed.scenario_id)
+        .expect("the disputed row remains in the full target report");
+    assert_eq!(approved_record.outcome(), ScenarioOutcome::Failed);
+    assert_eq!(disputed_record.outcome(), ScenarioOutcome::Disputed);
+    assert_eq!(collector_report.run_failures().len(), 1);
+    assert_eq!(
+        collector_report.run_failures()[0].code().as_str(),
+        "cucumber.finished.missing"
+    );
+    assert!(!collector_report.is_success());
 
     let resolved = fixtures(reviewed.metadata());
     let approved_report = report(vec![scenario_evidence(&approved)]);
@@ -85,7 +109,7 @@ fn approved_and_disputed_rows_coexist_without_fake_passing_or_cross_blocking() {
 }
 
 #[test]
-fn checked_in_disputed_catalog_reviews_but_has_no_approved_execution_partition() {
+fn checked_in_disputed_catalog_reviews_to_an_exact_empty_execution_partition() {
     let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
@@ -99,10 +123,11 @@ fn checked_in_disputed_catalog_reviews_but_has_no_approved_execution_partition()
     for entry in catalog.entries() {
         assert_eq!(entry.review_status(), ScenarioReviewStatus::Disputed);
     }
-    let error =
-        ExecutionPartition::from_reviewed(&reviewed, automated(AcceptanceEnvironment::Headless))
-            .unwrap_err();
-    assert!(error.contains("contains no approved scenarios"));
+    let target = automated(AcceptanceEnvironment::Headless);
+    let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
+    assert_eq!(partition.target(), target);
+    assert!(partition.scenario_ids().is_empty());
+    assert!(partition.execution_ids().is_empty());
 }
 
 #[test]

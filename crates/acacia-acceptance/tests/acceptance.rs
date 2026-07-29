@@ -20,11 +20,12 @@ use std::{
 };
 
 use acacia_acceptance::{
-    default_features_path, default_local_fixtures_path, default_shared_samples_path,
-    qualify_acceptance_report, required_runner_capabilities, resolve_scenario_fixtures,
-    review_feature_corpus, runtime_scenario_execution_id, validate_feature_suite,
-    validate_runner_capability_environment, AcceptanceWorld, AutomatedEvidenceEnvelope,
-    EvidenceOutput, ExecutionPartition, FeatureCorpusSnapshot, ScenarioEvidenceCollector,
+    collect_host_capability_probes, default_features_path, default_local_fixtures_path,
+    default_shared_samples_path, plan_runner_capability_environment, qualify_acceptance_report,
+    required_runner_capabilities, resolve_scenario_fixtures, review_feature_corpus,
+    runtime_scenario_execution_id, validate_feature_suite, AcceptanceWorld,
+    AutomatedEvidenceEnvelope, EvidenceOutput, ExecutionPartition, FeatureCorpusSnapshot,
+    ScenarioEvidenceCollector,
 };
 use cucumber::{feature::Ext as _, gherkin::Feature, parser, writer::Basic, World, WriterExt as _};
 use futures::FutureExt as _;
@@ -96,10 +97,16 @@ fn main() {
             eprintln!("acceptance runner capability policy failed: {error}");
             std::process::exit(1);
         });
-    validate_runner_capability_environment(&capabilities).unwrap_or_else(|error| {
-        eprintln!("acceptance runner capability validation failed: {error}");
+    let probes = collect_host_capability_probes(&capabilities).unwrap_or_else(|error| {
+        eprintln!("acceptance runner capability probes failed: {error}");
         std::process::exit(1);
     });
+    let capability_plan = plan_runner_capability_environment(&metadata, &partition, &probes)
+        .unwrap_or_else(|error| {
+            eprintln!("acceptance runner capability plan failed: {error}");
+            std::process::exit(1);
+        });
+    let runnable_ids = capability_plan.available_ids().clone();
     let fixtures = resolve_scenario_fixtures(
         reviewed.features(),
         &default_local_fixtures_path(),
@@ -109,12 +116,16 @@ fn main() {
         eprintln!("acceptance fixture identity failed: {error}");
         std::process::exit(1);
     });
-    let collector =
-        ScenarioEvidenceCollector::new(metadata.clone(), fixtures.clone(), partition.clone())
-            .unwrap_or_else(|error| {
-                eprintln!("acceptance evidence metadata failed: {error}");
-                std::process::exit(1);
-            });
+    let collector = ScenarioEvidenceCollector::new(
+        &reviewed,
+        fixtures.clone(),
+        partition.clone(),
+        capability_plan,
+    )
+    .unwrap_or_else(|error| {
+        eprintln!("acceptance evidence metadata failed: {error}");
+        std::process::exit(1);
+    });
     let human_writer = Basic::stdout::<AcceptanceWorld>().fail_on_skipped();
     let evidence_writer = collector.writer().assert_normalized();
     let scope_plans = collector.clone();
@@ -151,7 +162,7 @@ fn main() {
                     let execution_id = runtime_scenario_execution_id(scenario)
                         .unwrap_or_else(|error| panic!("install scenario scope: {error}"));
                     let plan = plans
-                        .scenario_plan(&execution_id)
+                        .take_scenario_plan(&execution_id)
                         .unwrap_or_else(|error| panic!("install scenario scope: {error}"));
                     world
                         .scope
@@ -170,14 +181,10 @@ fn main() {
                              world"
                         )
                     });
-                    let report = world
+                    world
                         .scope
-                        .teardown()
-                        .unwrap_or_else(|error| panic!("record scenario teardown: {error}"));
-                    assert!(
-                        report.is_success(),
-                        "execution identity `{execution_id}` teardown failed: {report}"
-                    );
+                        .complete()
+                        .unwrap_or_else(|error| panic!("complete scenario evidence: {error}"));
                 }
                 .boxed_local()
             })
@@ -185,6 +192,8 @@ fn main() {
             .with_default_cli()
             .filter_run(executable_features, move |_, _, scenario| {
                 selected_partition.matches_tags(&scenario.tags)
+                    && runtime_scenario_execution_id(scenario)
+                        .is_ok_and(|execution_id| runnable_ids.contains(&execution_id))
             }),
     );
     drop(writer);
@@ -244,10 +253,12 @@ fn main() {
         }
         std::process::exit(1);
     }
-    output.publish(&envelope).unwrap_or_else(|error| {
-        eprintln!("acceptance evidence publication failed: {error}");
-        std::process::exit(1);
-    });
+    output
+        .publish(envelope.encode().as_bytes())
+        .unwrap_or_else(|error| {
+            eprintln!("acceptance evidence publication failed: {error}");
+            std::process::exit(1);
+        });
     emit_marker(&envelope.report().marker());
 }
 

@@ -35,7 +35,7 @@ fn checked_in_features_satisfy_closed_schema_and_exact_step_matches() {
 }
 
 #[test]
-fn checked_in_automated_headless_partition_fails_closed_while_disputed() {
+fn checked_in_automated_headless_partition_runs_nothing_while_disputed() {
     let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(Path::parent)
@@ -51,9 +51,10 @@ fn checked_in_automated_headless_partition_fails_closed_while_disputed() {
         .entries()
         .iter()
         .all(|entry| entry.review_status() == ScenarioReviewStatus::Disputed));
-    assert!(ExecutionPartition::from_reviewed(&reviewed, target)
-        .unwrap_err()
-        .contains("contains no approved scenarios"));
+    let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
+    assert_eq!(partition.target(), target);
+    assert!(partition.scenario_ids().is_empty());
+    assert!(partition.execution_ids().is_empty());
 }
 
 #[test]
@@ -281,6 +282,36 @@ fn immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_bo
 
     fs::remove_file(path).unwrap();
     fs::remove_dir(directory).unwrap();
+}
+
+#[test]
+fn feature_corpus_digest_is_independent_of_checkout_location() {
+    let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    let first = std::env::temp_dir().join(format!(
+        "acacia-feature-location-first-{}-{sequence}",
+        std::process::id()
+    ));
+    let second = std::env::temp_dir().join(format!(
+        "acacia-feature-location-second-{}-{sequence}",
+        std::process::id()
+    ));
+    fs::create_dir_all(first.join("nested")).unwrap();
+    fs::create_dir_all(second.join("nested")).unwrap();
+    let source = "Feature: Portable identity\n\n  Scenario: Same bytes\n    Given a setup\n    \
+                  When an action runs\n    Then a result is observed\n";
+    fs::write(first.join("nested/portable.feature"), source).unwrap();
+    fs::write(second.join("nested/portable.feature"), source).unwrap();
+
+    let first_snapshot = FeatureCorpusSnapshot::capture(&first).unwrap();
+    let second_snapshot = FeatureCorpusSnapshot::capture(&second).unwrap();
+
+    assert_ne!(
+        first_snapshot.features()[0].path,
+        second_snapshot.features()[0].path
+    );
+    assert_eq!(first_snapshot.digest(), second_snapshot.digest());
+    fs::remove_dir_all(first).unwrap();
+    fs::remove_dir_all(second).unwrap();
 }
 
 fn assert_closed_schema_lock(metadata: &[ScenarioMetadata]) -> Result<(), String> {

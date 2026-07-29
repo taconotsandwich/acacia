@@ -1,23 +1,30 @@
-use acacia_validation::{
-    EvidenceDigest, OracleClass, OracleIndependence, RequirementCriticality, RequirementId,
-    ValidationOutcome,
-};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     fs,
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
-use super::*;
+use acacia_validation::{
+    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence,
+    RequirementCriticality, RequirementId, ValidationOutcome,
+};
+
+use super::{accumulator::EvidenceSeed, *};
 use crate::{
-    fixture::fixture_content_digest, AcceptanceEnvironment, AutomationMode, ClockControl,
+    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
+    fixture::fixture_content_digest,
+    scenario::ScenarioCompletionDraft,
+    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl,
     ExecutionTarget, FixedTimestep, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
-    GherkinScenarioId, RandomnessControl, ScenarioAdapter, ScenarioTeardownPhase,
+    GherkinScenarioId, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
+    ScenarioReviewStatus, ScenarioTeardownReport,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+const TEST_WORKSPACE_ROOT: &str = "/workspaces/evidence-fixture";
 
 pub(super) fn metadata(scenario_id: &str) -> ScenarioMetadata {
     metadata_for_environment(scenario_id, AcceptanceEnvironment::Headless)
@@ -49,39 +56,58 @@ fn metadata_for_environment(
 }
 
 pub(super) fn tags(scenario_id: &str) -> Vec<String> {
-    tags_for_environment(scenario_id, AcceptanceEnvironment::Headless)
+    tags_for(&metadata(scenario_id))
 }
 
-pub(super) fn execution_id(scenario_id: &str) -> ScenarioExecutionId {
-    ScenarioExecutionId::ordinary(GherkinScenarioId::parse(scenario_id).unwrap())
-}
-
-fn tags_for_environment(scenario_id: &str, environment: AcceptanceEnvironment) -> Vec<String> {
-    vec![
-        format!("scenario:{scenario_id}"),
-        "requirement:runtime.evidence.test".to_owned(),
+pub(super) fn tags_for(metadata: &ScenarioMetadata) -> Vec<String> {
+    let mut tags = vec![
+        format!("scenario:{}", metadata.scenario_id),
+        format!("requirement:{}", metadata.requirement_id),
         "criticality:required".to_owned(),
         "oracle:state-transition".to_owned(),
         "independence:independently-derived".to_owned(),
         "automation:automated".to_owned(),
         "randomness:none".to_owned(),
         "timestep:1/60".to_owned(),
-        format!("environment:{environment}"),
-        "adapter:runtime-play".to_owned(),
-    ]
+        format!("environment:{}", metadata.environment),
+    ];
+    tags.extend(
+        metadata
+            .adapters
+            .iter()
+            .map(|adapter| format!("adapter:{}", adapter.as_str())),
+    );
+    tags.extend(
+        metadata
+            .capabilities
+            .iter()
+            .map(|capability| format!("capability:{}", capability.as_str())),
+    );
+    tags
 }
 
 pub(super) const fn target(environment: AcceptanceEnvironment) -> ExecutionTarget {
     ExecutionTarget::new(AutomationMode::Automated, environment)
 }
 
-pub(super) fn accumulator_for(
-    metadata: Vec<ScenarioMetadata>,
-    fixtures: BTreeMap<String, FixtureIdentity>,
-    target: ExecutionTarget,
-) -> Result<EvidenceAccumulator, String> {
-    let partition = ExecutionPartition::from_metadata(&metadata, target)?;
-    EvidenceAccumulator::new(metadata, fixtures, partition)
+fn evidence_policy() -> ScenarioEvidencePolicy {
+    let id = ObservationId::parse("scenario.result").unwrap();
+    let contract = ObservationContract::new(
+        id.clone(),
+        ObservationRequirement::Required,
+        ObservationUnit::Unitless,
+        ObservationExpectation::Exact(ObservationValue::Bool(true)),
+        ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(b"test authority")),
+    )
+    .unwrap();
+    ScenarioEvidencePolicy::new(
+        EvidenceDefinitionId::parse("acceptance.runtime-evidence").unwrap(),
+        OracleId::parse("oracle.runtime-evidence").unwrap(),
+        vec![id],
+        ObservationSetContract::new(vec![contract]).unwrap(),
+        Vec::new(),
+    )
+    .unwrap()
 }
 
 fn fixture() -> FixtureIdentity {
@@ -101,43 +127,343 @@ fn fixture() -> FixtureIdentity {
     }
 }
 
-pub(super) fn fixtures(scenario_id: &str) -> BTreeMap<String, FixtureIdentity> {
-    BTreeMap::from([(scenario_id.to_owned(), fixture())])
+fn seed_for_execution(
+    metadata: &ScenarioMetadata,
+    execution_id: ScenarioExecutionId,
+    review_status: ScenarioReviewStatus,
+) -> EvidenceSeed {
+    EvidenceSeed {
+        authority: ScenarioEvidenceAuthority::for_test(
+            execution_id,
+            metadata.clone(),
+            evidence_policy(),
+            review_status,
+        ),
+        fixture: fixture(),
+    }
 }
 
-fn automated_envelope(report: EvidenceReport) -> AutomatedEvidenceEnvelope {
-    let subject = AutomatedRunSubject::new(
-        target(AcceptanceEnvironment::Headless),
-        EvidenceDigest::from_bytes(b"runner"),
-        EvidenceDigest::from_bytes(b"features"),
-        EvidenceDigest::from_bytes(b"fixtures"),
-        "repository-revision",
-    );
-    let run = acacia_validation::RunIdentity::new(
-        "evidence-output-test",
-        subject.digest(),
-        "acceptance runner",
-        "headless",
-        test_run_provenance(EvidenceDigest::from_bytes(b"acceptance test catalog")),
+fn available_decision(metadata: &ScenarioMetadata) -> CapabilityExecutionDecision {
+    CapabilityExecutionDecision::for_test(
+        metadata.execution_ids().into_iter().next().unwrap(),
+        Vec::new(),
     )
-    .unwrap();
-    AutomatedEvidenceEnvelope::new(report, run, subject).unwrap()
 }
 
-pub(super) fn observe_fixture_step(accumulator: &mut EvidenceAccumulator, scenario_id: &str) {
-    accumulator.observe_fixture_step(
-        &execution_id(scenario_id),
-        "the local fixture project evidence-fixture",
-    );
+pub(super) fn accumulator(metadata: ScenarioMetadata) -> EvidenceAccumulator {
+    accumulator_for_metadata(metadata)
 }
 
-pub(super) fn record_successful_teardown(accumulator: &mut EvidenceAccumulator, scenario_id: &str) {
+pub(super) fn accumulator_for_metadata(metadata: ScenarioMetadata) -> EvidenceAccumulator {
+    let execution_ids = metadata.execution_ids();
+    let seeds = execution_ids
+        .iter()
+        .cloned()
+        .map(|execution_id| {
+            seed_for_execution(&metadata, execution_id, ScenarioReviewStatus::Approved)
+        })
+        .collect();
+    let decisions = execution_ids
+        .into_iter()
+        .map(|execution_id| CapabilityExecutionDecision::for_test(execution_id, Vec::new()))
+        .collect();
+    EvidenceAccumulator::for_test(ExecutionTarget::from_metadata(&metadata), seeds, decisions)
+        .unwrap()
+}
+
+pub(super) fn completion(
+    metadata: &ScenarioMetadata,
+    decision: CapabilityExecutionDecision,
+) -> ScenarioCompletionDraft {
+    let installed_clock = match metadata.clock {
+        ClockControl::None => InstalledClockControl::None,
+        ClockControl::Fixed(timestep) => InstalledClockControl::FixedSeconds {
+            seconds_bits: crate::scenario::fixed_timestep_seconds(timestep)
+                .unwrap()
+                .to_bits(),
+        },
+        ClockControl::Wall => InstalledClockControl::Wall,
+    };
+    let installed_randomness = match metadata.randomness {
+        RandomnessControl::None => InstalledRandomnessControl::None,
+        RandomnessControl::Seed(seed) => InstalledRandomnessControl::Seed(seed),
+    };
+    let workspace_root = PathBuf::from(TEST_WORKSPACE_ROOT);
+    ScenarioCompletionDraft {
+        workspace_root: Some(workspace_root.clone()),
+        installed_adapters: vec![InstalledAdapterReport::observed_for_test(
+            ScenarioAdapter::RuntimePlay,
+            workspace_root,
+            installed_clock,
+            installed_randomness,
+        )],
+        capability_decision: decision,
+        observations: vec![ObservedObservation::new(
+            ObservationId::parse("scenario.result").unwrap(),
+            ObservationUnit::Unitless,
+            ObservationValue::Bool(true),
+        )],
+        artifacts: ScenarioArtifactSet::default(),
+        negative_controls: Vec::new(),
+        failures: Vec::new(),
+        skips: Vec::new(),
+        duration: Duration::from_millis(metadata.source_line as u64 + 4),
+    }
+}
+
+fn complete(accumulator: &mut EvidenceAccumulator, metadata: &ScenarioMetadata) {
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let decision = available_decision(metadata);
+    accumulator.start_scenario(execution_id.clone(), &tags_for(metadata));
+    accumulator.observe_fixture_step(&execution_id, "the local fixture project evidence-fixture");
     accumulator
-        .record_teardown(
-            &execution_id(scenario_id),
+        .record_completion(
+            &execution_id,
+            completion(metadata, decision),
             ScenarioTeardownReport::successful_for_test(),
         )
         .unwrap();
+    accumulator.finish_scenario(&execution_id);
+}
+
+fn outcome(report: &AutomatedEvidenceReport) -> &super::outcome::ScenarioOutcomeRecord {
+    report.scenarios()[0].outcome_record()
+}
+
+#[test]
+fn completion_handoff_becomes_one_typed_passed_record() {
+    let metadata = metadata("runtime-evidence-001");
+    let mut accumulator = accumulator(metadata.clone());
+    complete(&mut accumulator, &metadata);
+    accumulator.mark_run_finished();
+
+    let report = accumulator.finish().unwrap();
+    assert!(report.is_success());
+    assert_eq!(report.summary().selected(), 1);
+    assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Passed);
+    assert_eq!(outcome(&report).attempt(), 1);
+    assert_eq!(outcome(&report).raw_observations().len(), 1);
+    assert!(outcome(&report).teardown().is_success());
+}
+
+#[test]
+fn missing_completion_is_a_red_record_instead_of_an_omission() {
+    let metadata = metadata("runtime-evidence-missing-001");
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let mut accumulator = accumulator(metadata.clone());
+    accumulator.start_scenario(execution_id.clone(), &tags_for(&metadata));
+    accumulator.observe_fixture_step(&execution_id, "the local fixture project evidence-fixture");
+    accumulator.finish_scenario(&execution_id);
+    accumulator.mark_run_finished();
+
+    let report = accumulator.finish().unwrap();
+    assert_eq!(report.summary().failed(), 1);
+    assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Failed);
+    assert_eq!(outcome(&report).attempt(), 0);
+    assert!(outcome(&report)
+        .failures()
+        .iter()
+        .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract));
+}
+
+#[test]
+fn handed_off_completion_without_finished_event_preserves_attempt_evidence() {
+    let metadata = metadata("runtime-evidence-unfinished-001");
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let mut accumulator = accumulator(metadata.clone());
+    accumulator.start_scenario(execution_id.clone(), &tags_for(&metadata));
+    accumulator
+        .record_completion(
+            &execution_id,
+            completion(&metadata, available_decision(&metadata)),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap();
+    accumulator.mark_run_finished();
+
+    let report = accumulator.finish().unwrap();
+    assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Failed);
+    assert_eq!(outcome(&report).attempt(), 1);
+    assert_eq!(outcome(&report).raw_observations().len(), 1);
+    assert!(outcome(&report).teardown().is_success());
+    assert!(outcome(&report).failures().iter().any(|failure| matches!(
+        failure.view(),
+        crate::ScenarioFailureView::HarnessContract { code, .. }
+            if code.as_str() == "fixture.selection.missing"
+    )));
+}
+
+#[test]
+fn duplicate_completion_handoffs_are_rejected_before_finalization() {
+    let metadata = metadata("runtime-evidence-duplicate-completion-001");
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let mut accumulator = accumulator(metadata.clone());
+    accumulator.start_scenario(execution_id.clone(), &tags_for(&metadata));
+    accumulator.observe_fixture_step(&execution_id, "the local fixture project evidence-fixture");
+    accumulator
+        .record_completion(
+            &execution_id,
+            completion(&metadata, available_decision(&metadata)),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap();
+    let error = accumulator
+        .record_completion(
+            &execution_id,
+            completion(&metadata, available_decision(&metadata)),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap_err();
+    assert!(error.contains("recorded more than once"));
+}
+
+#[test]
+fn disputed_and_capability_terminals_fill_the_exact_target_inventory() {
+    use super::model_tests::{failed_gpu_execution_decision, unavailable_gpu_execution_decision};
+
+    let disputed = metadata("runtime-evidence-disputed-001");
+    let mut unavailable = metadata("runtime-evidence-unavailable-001");
+    unavailable.capabilities.insert(ScenarioCapability::Gpu);
+    let mut failed = metadata("runtime-evidence-preflight-failed-001");
+    failed.capabilities.insert(ScenarioCapability::Gpu);
+    let unavailable_id = unavailable.execution_ids().into_iter().next().unwrap();
+    let failed_id = failed.execution_ids().into_iter().next().unwrap();
+    let mut accumulator = EvidenceAccumulator::for_test(
+        target(AcceptanceEnvironment::Headless),
+        vec![
+            seed_for_execution(
+                &disputed,
+                disputed.execution_ids().into_iter().next().unwrap(),
+                ScenarioReviewStatus::Disputed,
+            ),
+            seed_for_execution(
+                &unavailable,
+                unavailable_id.clone(),
+                ScenarioReviewStatus::Approved,
+            ),
+            seed_for_execution(&failed, failed_id.clone(), ScenarioReviewStatus::Approved),
+        ],
+        vec![
+            unavailable_gpu_execution_decision(unavailable_id),
+            failed_gpu_execution_decision(failed_id),
+        ],
+    )
+    .unwrap();
+    assert!(accumulator.runnable_plans().is_empty());
+    accumulator.mark_run_finished();
+
+    let report = accumulator.finish().unwrap();
+    assert_eq!(report.summary().selected(), 3);
+    assert_eq!(report.summary().failed(), 1);
+    assert_eq!(report.summary().unavailable(), 1);
+    assert_eq!(report.summary().disputed(), 1);
+}
+
+#[test]
+fn an_all_disputed_target_is_a_complete_nonempty_report() {
+    let disputed = metadata("runtime-evidence-all-disputed-001");
+    let execution_id = disputed.execution_ids().into_iter().next().unwrap();
+    let mut accumulator = EvidenceAccumulator::for_test(
+        target(AcceptanceEnvironment::Headless),
+        vec![seed_for_execution(
+            &disputed,
+            execution_id,
+            ScenarioReviewStatus::Disputed,
+        )],
+        Vec::new(),
+    )
+    .unwrap();
+    accumulator.mark_run_finished();
+
+    let report = accumulator.finish().unwrap();
+    assert_eq!(report.summary().selected(), 1);
+    assert_eq!(report.summary().disputed(), 1);
+    assert!(!report.is_success());
+}
+
+#[test]
+fn finish_drains_and_seals_the_collector_state_once() {
+    let metadata = metadata("runtime-evidence-sealed-001");
+    let mut accumulator = accumulator(metadata.clone());
+    complete(&mut accumulator, &metadata);
+    accumulator.mark_run_finished();
+    accumulator.finish().unwrap();
+
+    let error = accumulator.finish().unwrap_err();
+    assert!(error.to_string().contains("finished more than once"));
+}
+
+#[test]
+fn completion_handoff_cannot_mutate_a_sealed_accumulator() {
+    let metadata = metadata("runtime-evidence-sealed-completion-001");
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let mut accumulator = accumulator(metadata.clone());
+    accumulator.mark_run_finished();
+    accumulator.finish().unwrap();
+
+    let error = accumulator
+        .record_completion(
+            &execution_id,
+            completion(&metadata, available_decision(&metadata)),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap_err();
+    assert!(error.contains("sealed evidence accumulator"));
+}
+
+#[test]
+fn runtime_tag_drift_is_retained_as_structured_red_evidence() {
+    let metadata = metadata("runtime-evidence-tags-001");
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let mut runtime_tags = tags_for(&metadata);
+    runtime_tags.retain(|tag| tag != "automation:automated");
+    runtime_tags.push("automation:manual".to_owned());
+    let mut accumulator = accumulator(metadata.clone());
+    accumulator.start_scenario(execution_id.clone(), &runtime_tags);
+    accumulator.observe_fixture_step(&execution_id, "the local fixture project evidence-fixture");
+    accumulator
+        .record_completion(
+            &execution_id,
+            completion(&metadata, available_decision(&metadata)),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap();
+    accumulator.finish_scenario(&execution_id);
+    accumulator.mark_run_finished();
+
+    let report = accumulator.finish().unwrap();
+    assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Failed);
+    assert!(outcome(&report)
+        .failures()
+        .iter()
+        .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract));
+}
+
+#[test]
+fn fixture_substitution_is_a_typed_fixture_binding_failure() {
+    let metadata = metadata("runtime-evidence-fixture-001");
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let mut accumulator = accumulator(metadata.clone());
+    accumulator.start_scenario(execution_id.clone(), &tags_for(&metadata));
+    accumulator.observe_fixture_step(
+        &execution_id,
+        "the local fixture project substituted-fixture",
+    );
+    accumulator
+        .record_completion(
+            &execution_id,
+            completion(&metadata, available_decision(&metadata)),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap();
+    accumulator.finish_scenario(&execution_id);
+    accumulator.mark_run_finished();
+
+    let report = accumulator.finish().unwrap();
+    assert!(outcome(&report)
+        .failures()
+        .iter()
+        .any(|failure| failure.category() == ScenarioFailureCategory::FixtureBinding));
 }
 
 pub(super) fn completed_report(
@@ -174,452 +500,19 @@ pub(super) fn clock() -> ClockControl {
     ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap())
 }
 
-mod format_cases;
-mod runtime_metadata;
-
-#[test]
-fn zero_selected_scenarios_is_an_aggregation_failure() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    accumulator.run_finished = true;
-    let error = accumulator
-        .finish()
-        .expect_err("zero selected scenarios must fail");
-    assert!(error.to_string().contains("zero scenarios were selected"));
-    assert_eq!(
-        error.marker(),
-        "ACACIA_ACCEPTANCE_FINAL_V1 selected=0 passed=0 failed=0 skipped=0"
-    );
-}
-
-#[test]
-fn evidence_accumulator_completes_only_its_exact_execution_partition() {
-    let headless_id = "runtime-evidence-headless-001";
-    let gpu_id = "runtime-evidence-gpu-001";
-    let inventory = vec![
-        metadata_for_environment(headless_id, AcceptanceEnvironment::Headless),
-        metadata_for_environment(gpu_id, AcceptanceEnvironment::Gpu),
-    ];
-    let resolved = BTreeMap::from([
-        (headless_id.to_owned(), fixture()),
-        (gpu_id.to_owned(), fixture()),
-    ]);
-    let mut accumulator =
-        accumulator_for(inventory, resolved, target(AcceptanceEnvironment::Headless)).unwrap();
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(headless_id), &tags(headless_id), started);
-    observe_fixture_step(&mut accumulator, headless_id);
-    record_successful_teardown(&mut accumulator, headless_id);
-    accumulator.finish_scenario(
-        &execution_id(headless_id),
-        started + Duration::from_millis(1),
-    );
-    accumulator.run_finished = true;
-
-    let report = accumulator.finish().unwrap();
-    assert_eq!(report.target(), target(AcceptanceEnvironment::Headless));
-    assert_eq!(report.scenarios().len(), 1);
-    assert_eq!(report.scenarios()[0].scenario_id, headless_id);
-}
-
-#[test]
-fn evidence_accumulator_rejects_missing_same_target_and_other_target_events() {
-    let first = "runtime-evidence-first-001";
-    let second = "runtime-evidence-second-001";
-    let gpu = "runtime-evidence-gpu-001";
-    let inventory = vec![
-        metadata(first),
-        metadata(second),
-        metadata_for_environment(gpu, AcceptanceEnvironment::Gpu),
-    ];
-    let resolved = BTreeMap::from([
-        (first.to_owned(), fixture()),
-        (second.to_owned(), fixture()),
-        (gpu.to_owned(), fixture()),
-    ]);
-    let mut incomplete = accumulator_for(
-        inventory.clone(),
-        resolved.clone(),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let started = Instant::now();
-    incomplete.start_scenario(execution_id(first), &tags(first), started);
-    observe_fixture_step(&mut incomplete, first);
-    record_successful_teardown(&mut incomplete, first);
-    incomplete.finish_scenario(&execution_id(first), started + Duration::from_millis(1));
-    incomplete.run_finished = true;
-    let error = incomplete
-        .finish()
-        .expect_err("omitted scenarios in the same target must fail");
-    assert!(error.to_string().contains(second));
-
-    let mut wrong_target =
-        accumulator_for(inventory, resolved, target(AcceptanceEnvironment::Headless)).unwrap();
-    wrong_target.start_scenario(
-        execution_id(gpu),
-        &tags_for_environment(gpu, AcceptanceEnvironment::Gpu),
-        Instant::now(),
-    );
-    wrong_target.run_finished = true;
-    assert!(wrong_target
-        .finish()
-        .unwrap_err()
-        .to_string()
-        .contains("absent from validated metadata"));
-}
-
-#[test]
-fn duplicate_runtime_evidence_is_an_aggregation_failure() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    observe_fixture_step(&mut accumulator, scenario_id);
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    record_successful_teardown(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(1),
-    );
-    accumulator.run_finished = true;
-    let error = accumulator
-        .finish()
-        .expect_err("duplicate runtime records must fail");
-    assert!(error
-        .to_string()
-        .contains("duplicate scenario evidence start"));
-    assert_eq!(
-        error.marker(),
-        "ACACIA_ACCEPTANCE_FINAL_V1 selected=2 passed=1 failed=0 skipped=0"
-    );
-}
-
-#[test]
-fn conflicting_runtime_metadata_is_an_aggregation_failure() {
-    let scenario_id = "runtime-evidence-001";
-    let mut runtime_tags = tags(scenario_id);
-    runtime_tags.push("requirement:runtime.evidence.changed".to_owned());
-    runtime_tags.push("gpu".to_owned());
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-
-    accumulator.start_scenario(execution_id(scenario_id), &runtime_tags, Instant::now());
-    accumulator.run_finished = true;
-
-    let error = accumulator
-        .finish()
-        .expect_err("runtime metadata drift must fail evidence aggregation");
-    assert!(error.to_string().contains("does not exactly match"));
-    assert_eq!(
-        error.marker(),
-        "ACACIA_ACCEPTANCE_FINAL_V1 selected=1 passed=0 failed=0 skipped=0"
-    );
-}
-
-#[test]
-fn failed_scenario_is_reported_once_and_fails_the_summary() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    observe_fixture_step(&mut accumulator, scenario_id);
-    accumulator.fail_scenario(
-        &execution_id(scenario_id),
-        "negative control injected a failure".to_owned(),
-    );
-    record_successful_teardown(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(9),
-    );
-    accumulator.run_finished = true;
-
-    let report = accumulator.finish().unwrap();
-    assert_eq!(report.summary().selected, 1);
-    assert_eq!(report.summary().failed, 1);
-    assert!(!report.is_success());
-    assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Failed);
-    assert_eq!(report.scenarios()[0].duration_ms, 9);
-    assert!(report.scenarios()[0].reason.contains("negative control"));
-}
-
-#[test]
-fn missing_teardown_record_prevents_passed_evidence() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    observe_fixture_step(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(1),
-    );
-    accumulator.run_finished = true;
-
-    let report = accumulator.finish().unwrap();
-    assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Failed);
-    assert!(report.scenarios()[0]
-        .reason
-        .contains("teardown evidence was not recorded"));
-}
-
-#[test]
-fn teardown_report_delivered_before_started_event_is_retained() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    record_successful_teardown(&mut accumulator, scenario_id);
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    observe_fixture_step(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(1),
-    );
-    accumulator.run_finished = true;
-
-    let report = accumulator.finish().unwrap();
-    assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Passed);
-}
-
-#[test]
-fn duplicate_teardown_report_is_rejected() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let original = ScenarioTeardownReport::failed_for_test(
-        ScenarioTeardownPhase::CloseAdapters,
-        "original-adapter",
-        "original close failure",
-    );
-    accumulator
-        .record_teardown(&execution_id(scenario_id), original.clone())
-        .unwrap();
-
-    let error = accumulator
-        .record_teardown(
-            &execution_id(scenario_id),
-            ScenarioTeardownReport::successful_for_test(),
-        )
-        .unwrap_err();
-
-    assert!(error.contains("more than once"));
-    assert_eq!(
-        accumulator
-            .pending_teardowns
-            .get(&execution_id(scenario_id)),
-        Some(&original)
-    );
-}
-
-#[test]
-fn scenario_teardown_failure_prevents_passed_evidence() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    observe_fixture_step(&mut accumulator, scenario_id);
-    accumulator
-        .record_teardown(
-            &execution_id(scenario_id),
-            ScenarioTeardownReport::failed_for_test(
-                ScenarioTeardownPhase::CloseAdapters,
-                "managed-probe",
-                "close failed",
-            ),
-        )
-        .unwrap();
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(1),
-    );
-    accumulator.run_finished = true;
-
-    let report = accumulator.finish().unwrap();
-    assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Failed);
-    assert!(report.scenarios()[0]
-        .reason
-        .contains("teardown close-adapters `managed-probe` failed: close failed"));
-    let parsed = EvidenceReport::parse(&report.encode()).unwrap();
-    assert_eq!(parsed.scenarios()[0].outcome, ValidationOutcome::Failed);
-    assert_eq!(parsed.scenarios()[0].reason, report.scenarios()[0].reason);
-}
-
-#[test]
-fn skipped_scenario_is_reported_and_fails_the_summary() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    observe_fixture_step(&mut accumulator, scenario_id);
-    accumulator.skip_scenario(
-        &execution_id(scenario_id),
-        "negative control skipped a step".to_owned(),
-    );
-    record_successful_teardown(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(3),
-    );
-    accumulator.run_finished = true;
-
-    let report = accumulator.finish().unwrap();
-    assert_eq!(report.summary().skipped, 1);
-    assert!(!report.is_success());
-    assert_eq!(report.scenarios()[0].outcome, ValidationOutcome::Skipped);
-}
-
-#[test]
-fn evidence_accumulator_rejects_missing_fixture_identity() {
-    let error = accumulator_for(
-        vec![metadata("runtime-evidence-001")],
-        BTreeMap::new(),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .expect_err("fixture omission must fail before execution");
-    assert!(error.contains("fixture identity inventory does not exactly match"));
-    assert!(error.contains("runtime-evidence-001"));
-}
-
-#[test]
-fn evidence_accumulator_rejects_fixture_for_unknown_scenario() {
-    let scenario_id = "runtime-evidence-001";
-    let mut resolved = fixtures(scenario_id);
-    resolved.insert("runtime-evidence-002".to_owned(), fixture());
-    let error = accumulator_for(
-        vec![metadata(scenario_id)],
-        resolved,
-        target(AcceptanceEnvironment::Headless),
-    )
-    .expect_err("unbound fixture identity must fail before execution");
-    assert!(error.contains("fixture identity inventory does not exactly match"));
-    assert!(error.contains("runtime-evidence-002"));
-}
-
-#[test]
-fn runtime_fixture_omission_is_an_aggregation_failure() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    record_successful_teardown(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(1),
-    );
-    accumulator.run_finished = true;
-
-    let error = accumulator
-        .finish()
-        .expect_err("runtime fixture omission must fail evidence aggregation");
-    assert!(error
-        .to_string()
-        .contains("started 0 fixture-selection steps"));
-}
-
-#[test]
-fn runtime_fixture_substitution_is_an_aggregation_failure() {
-    let scenario_id = "runtime-evidence-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    accumulator.observe_fixture_step(
-        &execution_id(scenario_id),
-        "the local fixture project substituted-fixture",
-    );
-    record_successful_teardown(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(1),
-    );
-    accumulator.run_finished = true;
-
-    let error = accumulator
-        .finish()
-        .expect_err("runtime fixture substitution must fail evidence aggregation");
-    assert!(error
-        .to_string()
-        .contains("executed local fixture `substituted-fixture`"));
-}
-
 #[test]
 fn stale_output_is_removed_and_replaced_by_fresh_failure_evidence() {
     let directory = unique_temp_directory();
     fs::create_dir(&directory).unwrap();
-    let path = directory.join("evidence.tsv");
+    let path = directory.join("evidence.ndjson");
     fs::write(&path, "stale passing evidence").unwrap();
 
     let output = EvidenceOutput::prepare(path.clone()).unwrap();
-    assert!(
-        !path.exists(),
-        "prepare must remove stale evidence before execution"
-    );
-    let fresh = completed_report(
-        "runtime-evidence-001",
-        ValidationOutcome::Failed,
-        "fresh failure",
-    );
-    let fresh = automated_envelope(fresh);
-    output.publish(&fresh).unwrap();
-    let parsed = AutomatedEvidenceEnvelope::parse(&fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(
-        parsed.report().scenarios()[0].outcome,
-        ValidationOutcome::Failed
-    );
-    assert!(!parsed.encode().contains("stale"));
+    assert!(!path.exists());
+    let fresh = b"{\"record\":\"completion\",\"outcome\":\"failed\"}\n";
+    output.publish(fresh).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), fresh);
+    assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
 
     fs::remove_file(path).unwrap();
     fs::remove_dir(directory).unwrap();
@@ -632,3 +525,6 @@ fn unique_temp_directory() -> PathBuf {
         std::process::id()
     ))
 }
+
+mod format_cases;
+mod runtime_metadata;

@@ -1,54 +1,43 @@
-use std::time::{Duration, Instant};
-
-use acacia_validation::ValidationOutcome;
 use cucumber::event::Retries;
 
-use super::tests::{
-    accumulator_for, execution_id, fixtures, metadata, observe_fixture_step,
-    record_successful_teardown, tags, target,
+use super::{
+    collector::reject_retry_metadata,
+    tests::{accumulator, metadata},
 };
-use crate::AcceptanceEnvironment;
 
 #[test]
-fn first_failure_followed_by_a_passing_retry_cannot_qualify() {
-    let scenario_id = "runtime-retry-control-001";
-    let mut accumulator = accumulator_for(
-        vec![metadata(scenario_id)],
-        fixtures(scenario_id),
-        target(AcceptanceEnvironment::Headless),
-    )
-    .unwrap();
+fn retry_metadata_invalidates_the_run_instead_of_accepting_a_later_attempt() {
+    let mut accumulator = accumulator(metadata("runtime-retry-control-001"));
 
-    assert!(accumulator.reject_retry_metadata(Some(Retries {
-        current: 0,
-        left: 1,
-    })));
-    assert!(accumulator.reject_retry_metadata(Some(Retries {
-        current: 1,
-        left: 0,
-    })));
+    assert!(reject_retry_metadata(
+        &mut accumulator,
+        Some(Retries {
+            current: 0,
+            left: 1,
+        }),
+    ));
+    assert!(reject_retry_metadata(
+        &mut accumulator,
+        Some(Retries {
+            current: 1,
+            left: 0,
+        }),
+    ));
+    accumulator.mark_run_finished();
 
-    let started = Instant::now();
-    accumulator.start_scenario(execution_id(scenario_id), &tags(scenario_id), started);
-    observe_fixture_step(&mut accumulator, scenario_id);
-    record_successful_teardown(&mut accumulator, scenario_id);
-    accumulator.finish_scenario(
-        &execution_id(scenario_id),
-        started + Duration::from_millis(1),
-    );
-    accumulator.run_finished = true;
-    assert_eq!(
-        accumulator
-            .completed
-            .get(&execution_id(scenario_id))
-            .unwrap()
-            .outcome,
-        ValidationOutcome::Passed
-    );
-
-    let error = accumulator
-        .finish()
-        .expect_err("retry metadata must invalidate a later passing observation");
-    assert!(error.to_string().contains("current=0, left=1"));
-    assert!(error.to_string().contains("current=1, left=0"));
+    let report = accumulator.finish().unwrap();
+    assert!(!report.is_success());
+    assert_eq!(report.run_failures().len(), 2);
+    assert!(report
+        .run_failures()
+        .iter()
+        .all(|failure| failure.code().as_str() == "cucumber.retry.forbidden"));
+    assert!(report
+        .run_failures()
+        .iter()
+        .any(|failure| failure.diagnostic().contains("current=0, left=1")));
+    assert!(report
+        .run_failures()
+        .iter()
+        .any(|failure| failure.diagnostic().contains("current=1, left=0")));
 }

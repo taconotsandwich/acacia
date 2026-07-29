@@ -37,16 +37,17 @@ pub use contract::{
 };
 pub use evidence::{
     ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError,
-    AuthorityBindingError, AutomatedEvidenceEnvelope, AutomatedRunSubject, CapabilityDecision,
-    CapabilityDecisionEvidence, CapabilityDecisionEvidenceError, EvidenceAggregationError,
-    EvidenceOutput, EvidenceReport, EvidenceSummary, ExpectedValueAuthority,
-    ExpectedValueAuthorityKind, HarnessContractCode, HarnessContractCodeError,
-    ManualEvidenceSubmission, ManualJudgmentArtifact, NegativeControlAttemptEvidence,
-    NegativeControlEvidence, NegativeControlEvidenceError, ObservationContract,
-    ObservationContractError, ObservationEvaluationError, ObservationExpectation, ObservationId,
-    ObservationIdError, ObservationRequirement, ObservationSetContract, ObservationSetError,
-    ObservationUnit, ObservationValue, ObservationValueKind, ObservationVerdict,
-    ObservedObservation, ProcessFailureOutcomeView, ScenarioAdapterFailurePhase, ScenarioArtifact,
+    AuthorityBindingError, AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunSubject,
+    CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError,
+    EvidenceAggregationError, EvidenceOutput, EvidenceReport, EvidenceSummary,
+    ExpectedValueAuthority, ExpectedValueAuthorityKind, HarnessContractCode,
+    HarnessContractCodeError, ManualEvidenceSubmission, ManualJudgmentArtifact,
+    NegativeControlAttemptEvidence, NegativeControlEvidence, NegativeControlEvidenceError,
+    ObservationContract, ObservationContractError, ObservationEvaluationError,
+    ObservationExpectation, ObservationId, ObservationIdError, ObservationRequirement,
+    ObservationSetContract, ObservationSetError, ObservationUnit, ObservationValue,
+    ObservationValueKind, ObservationVerdict, ObservedObservation, ProcessExitTerminal,
+    ProcessFailureOutcomeView, ScenarioAdapterFailurePhase, ScenarioArtifact,
     ScenarioArtifactFailureKind, ScenarioArtifactId, ScenarioArtifactIdError, ScenarioArtifactSet,
     ScenarioArtifactSetError, ScenarioEvidence, ScenarioEvidenceCollector,
     ScenarioEvidenceInventoryFailure, ScenarioFailure, ScenarioFailureCategory,
@@ -70,9 +71,9 @@ pub use qualification::{
 };
 pub use scenario::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RuntimePlayAdapter,
-    ScenarioAdapterResources, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry,
-    ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
-    ScenarioTeardownPhaseReport, ScenarioTeardownReport, ScenarioTeardownSink,
+    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
+    ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
+    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
 };
 
 /// State threaded through the steps of one scenario.

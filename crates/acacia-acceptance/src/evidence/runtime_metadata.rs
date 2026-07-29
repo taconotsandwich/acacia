@@ -1,60 +1,59 @@
 use std::collections::BTreeSet;
 
-use super::accumulator::EvidenceSeed;
-use crate::{ScenarioAdapter, ScenarioCapability};
+use crate::{ScenarioAdapter, ScenarioCapability, ScenarioMetadata};
 
 pub(super) fn validate_runtime_tags(
     tags: &[String],
     scenario_id: &str,
-    seed: &EvidenceSeed,
+    metadata: &ScenarioMetadata,
 ) -> Result<(), String> {
     validate_singleton(
         tags,
         scenario_id,
         "requirement",
         "requirement:",
-        seed.requirement_id.as_str(),
+        metadata.requirement_id.as_str(),
     )?;
     validate_singleton(
         tags,
         scenario_id,
         "criticality",
         "criticality:",
-        crate::contract::criticality_tag(seed.criticality),
+        crate::contract::criticality_tag(metadata.criticality),
     )?;
     validate_singleton(
         tags,
         scenario_id,
         "oracle",
         "oracle:",
-        seed.oracle_class.as_str(),
+        metadata.oracle_class.as_str(),
     )?;
     validate_singleton(
         tags,
         scenario_id,
         "oracle independence",
         "independence:",
-        crate::contract::independence_tag(seed.oracle_independence),
+        crate::contract::independence_tag(metadata.oracle_independence),
     )?;
     validate_singleton(
         tags,
         scenario_id,
         "automation",
         "automation:",
-        seed.automation.as_str(),
+        metadata.automation.as_str(),
     )?;
     validate_singleton(
         tags,
         scenario_id,
         "environment",
         "environment:",
-        seed.environment.as_str(),
+        metadata.environment.as_str(),
     )?;
     let target_values = tags
         .iter()
         .filter_map(|tag| tag.strip_prefix("target:"))
         .collect::<Vec<_>>();
-    match seed.platform_target {
+    match metadata.platform_target {
         Some(expected) if target_values.as_slice() == [expected.as_str()] => {}
         None if target_values.is_empty() => {}
         _ => {
@@ -69,22 +68,22 @@ pub(super) fn validate_runtime_tags(
         .iter()
         .filter(|tag| tag.starts_with("clock:") || tag.starts_with("timestep:"))
         .collect::<Vec<_>>();
-    let expected_clock_tag = seed.clock.tag();
+    let expected_clock_tag = metadata.clock.tag();
     if clock_tags.as_slice() != [&expected_clock_tag] {
         return Err(format!(
             "runtime clock metadata for `{scenario_id}` does not exactly match validated tag `@{}`",
-            seed.clock.tag()
+            metadata.clock.tag()
         ));
     }
     let randomness_tags = tags
         .iter()
         .filter(|tag| tag.starts_with("randomness:") || tag.starts_with("seed:"))
         .collect::<Vec<_>>();
-    let expected_randomness_tag = seed.randomness.tag();
+    let expected_randomness_tag = metadata.randomness.tag();
     if randomness_tags.as_slice() != [&expected_randomness_tag] {
         return Err(format!(
             "runtime randomness metadata for `{scenario_id}` does not exactly match validated tag `@{}`",
-            seed.randomness.tag()
+            metadata.randomness.tag()
         ));
     }
     validate_set(
@@ -92,7 +91,7 @@ pub(super) fn validate_runtime_tags(
         scenario_id,
         "adapter",
         "adapter:",
-        &seed.adapters,
+        &metadata.adapters,
         ScenarioAdapter::parse,
     )?;
     validate_set(
@@ -100,7 +99,7 @@ pub(super) fn validate_runtime_tags(
         scenario_id,
         "capability",
         "capability:",
-        &seed.capabilities,
+        &metadata.capabilities,
         ScenarioCapability::parse,
     )?;
     if tags.iter().any(|tag| {
