@@ -42,6 +42,9 @@ serde_json.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.186"
 
+[target.'cfg(unix)'.dev-dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
+
 [dev-dependencies]
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs"] }
