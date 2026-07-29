@@ -37,6 +37,7 @@ use crate::{
 mod adapter_installation;
 mod evidence_lifecycle;
 mod negative_control_recording;
+mod runtime_partition;
 mod runtime_reset;
 mod runtime_smoke;
 
