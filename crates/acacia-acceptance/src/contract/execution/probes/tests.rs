@@ -10,7 +10,7 @@ use acacia_script_cs::hosting::hostfxr::HostfxrError;
 use super::*;
 use crate::contract::execution::{
     preflight_runner_capability_values, CapabilityPreflightOutcome, RunnerCapability,
-    GPU_CAPABILITY_ENV,
+    GPU_CAPABILITY_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV,
 };
 
 fn gpu_facts() -> CapabilityProbeFacts {
@@ -158,6 +158,52 @@ fn gpu_only_treats_no_adapter_as_unavailable() {
             ConcreteProbeResult::Failed { .. }
         ));
     }
+}
+
+#[test]
+fn unix_editor_host_probe_distinguishes_absence_from_malformed_observation() {
+    let unavailable = unix_editor_host_probe_for(false, "windows", "x86_64");
+    let ConcreteProbeResult::Unavailable { reason } = unavailable else {
+        panic!("a non-Unix host must be unavailable");
+    };
+    assert!(reason.contains("windows/x86_64"));
+
+    assert_failed(
+        unix_editor_host_probe_for(true, "", "aarch64"),
+        "empty operating-system",
+    );
+    assert_failed(
+        unix_editor_host_probe_for(true, "macos", " "),
+        "empty operating-system",
+    );
+}
+
+#[test]
+fn unix_editor_host_probe_retains_the_exact_host_observation() {
+    let result = unix_editor_host_probe_for(true, "macos", "aarch64");
+    let ConcreteProbeResult::Available { facts, owner } = result else {
+        panic!("a valid Unix observation must be available");
+    };
+    assert_eq!(
+        facts,
+        CapabilityProbeFacts::UnixEditorHost {
+            operating_system: "macos".to_owned(),
+            architecture: "aarch64".to_owned(),
+        }
+    );
+    assert_eq!(owner, ("macos".to_owned(), "aarch64".to_owned()));
+
+    let lease = CapabilityProbeLease::from_unix_editor_host_probe(
+        UNIX_EDITOR_HOST_PROBE_ID,
+        facts,
+        owner.0,
+        owner.1,
+    )
+    .unwrap();
+    assert_eq!(
+        lease.unix_editor_host().unwrap(),
+        ("macos".to_owned(), "aarch64".to_owned())
+    );
 }
 
 #[test]
@@ -370,6 +416,11 @@ fn collector_rejects_every_unsupported_capability_before_probing() {
 fn collector_probes_each_requested_supported_capability_once() {
     let requirements = [
         RunnerCapability {
+            capability: ScenarioCapability::UnixEditorHost,
+            environment_variable: "TEST_UNIX_EDITOR_HOST",
+            required_value: "1",
+        },
+        RunnerCapability {
             capability: ScenarioCapability::Dotnet,
             environment_variable: "TEST_DOTNET",
             required_value: "1",
@@ -400,6 +451,17 @@ fn collector_probes_each_requested_supported_capability_once() {
                     GPU_PROBE_ID,
                     gpu_facts(),
                     Cell::new(1_u32),
+                )?)
+            }
+            ScenarioCapability::UnixEditorHost => {
+                registry.register_available(CapabilityProbeLease::from_unix_editor_host_probe(
+                    UNIX_EDITOR_HOST_PROBE_ID,
+                    CapabilityProbeFacts::UnixEditorHost {
+                        operating_system: "macos".to_owned(),
+                        architecture: "aarch64".to_owned(),
+                    },
+                    "macos".to_owned(),
+                    "aarch64".to_owned(),
                 )?)
             }
             ScenarioCapability::NativeFfi => {
@@ -438,6 +500,7 @@ fn collector_probes_each_requested_supported_capability_once() {
         calls,
         vec![
             ScenarioCapability::Gpu,
+            ScenarioCapability::UnixEditorHost,
             ScenarioCapability::NativeFfi,
             ScenarioCapability::Dotnet,
         ]
@@ -449,6 +512,35 @@ fn collector_probes_each_requested_supported_capability_once() {
         .outcomes()
         .iter()
         .all(|outcome| matches!(outcome, CapabilityPreflightOutcome::Available { .. })));
+}
+
+#[test]
+fn current_host_editor_probe_reports_a_typed_host_decision() {
+    let requirement = RunnerCapability {
+        capability: ScenarioCapability::UnixEditorHost,
+        environment_variable: UNIX_EDITOR_HOST_CAPABILITY_ENV,
+        required_value: "1",
+    };
+    let registry = collect_host_capability_probes(&[requirement]).unwrap();
+    let summary =
+        preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
+    if cfg!(unix) {
+        let CapabilityPreflightOutcome::Available { probe, .. } = &summary.outcomes()[0] else {
+            panic!("the current Unix host must retain an available editor-host lease");
+        };
+        assert_eq!(
+            probe.unix_editor_host().unwrap(),
+            (
+                std::env::consts::OS.to_owned(),
+                std::env::consts::ARCH.to_owned()
+            )
+        );
+    } else {
+        assert!(matches!(
+            &summary.outcomes()[0],
+            CapabilityPreflightOutcome::Unavailable { .. }
+        ));
+    }
 }
 
 #[test]

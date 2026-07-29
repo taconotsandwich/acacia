@@ -34,7 +34,7 @@ pub use execution::{
     CapabilityProbeLease, CapabilityProbeRegistry, ExecutionPartition, ExecutionTarget,
     HostCapabilityProbeCollectionError, RunnerCapability, ANDROID_TOOLCHAIN_CAPABILITY_ENV,
     DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
-    TARGET_DEVICE_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
+    TARGET_DEVICE_CAPABILITY_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
 pub use execution_identity::{
     runtime_scenario_execution_id, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId,

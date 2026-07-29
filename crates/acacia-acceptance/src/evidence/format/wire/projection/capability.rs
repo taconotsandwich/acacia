@@ -21,6 +21,10 @@ pub(crate) enum QualificationCapabilityFacts {
         driver: Option<String>,
         selection_attempt_count: u64,
     },
+    UnixEditorHost {
+        operating_system: String,
+        architecture: String,
+    },
     NativeFfi {
         library_path: String,
         loaded_symbol: String,
@@ -151,6 +155,13 @@ fn capability_facts(value: &WireCapabilityFacts) -> QualificationCapabilityFacts
             driver: driver.clone(),
             selection_attempt_count: *selection_attempt_count,
         },
+        WireCapabilityFacts::UnixEditorHost {
+            operating_system,
+            architecture,
+        } => QualificationCapabilityFacts::UnixEditorHost {
+            operating_system: operating_system.clone(),
+            architecture: architecture.clone(),
+        },
         WireCapabilityFacts::NativeFfi {
             library_path,
             loaded_symbol,
@@ -247,6 +258,7 @@ fn capability_reason(value: &WireCapabilityReason) -> QualificationCapabilityRea
 pub(super) const fn capability(value: WireCapability) -> ScenarioCapability {
     match value {
         WireCapability::Gpu => ScenarioCapability::Gpu,
+        WireCapability::UnixEditorHost => ScenarioCapability::UnixEditorHost,
         WireCapability::NativeFfi => ScenarioCapability::NativeFfi,
         WireCapability::Dotnet => ScenarioCapability::Dotnet,
         WireCapability::Nativeaot => ScenarioCapability::Nativeaot,

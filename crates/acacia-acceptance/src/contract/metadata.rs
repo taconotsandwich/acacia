@@ -327,6 +327,7 @@ impl ScenarioAdapter {
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ScenarioCapability {
     Gpu,
+    UnixEditorHost,
     NativeFfi,
     Dotnet,
     Nativeaot,
@@ -339,6 +340,7 @@ impl ScenarioCapability {
     pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "gpu" => Some(Self::Gpu),
+            "unix-editor-host" => Some(Self::UnixEditorHost),
             "native-ffi" => Some(Self::NativeFfi),
             "dotnet" => Some(Self::Dotnet),
             "nativeaot" => Some(Self::Nativeaot),
@@ -353,6 +355,7 @@ impl ScenarioCapability {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Gpu => "gpu",
+            Self::UnixEditorHost => "unix-editor-host",
             Self::NativeFfi => "native-ffi",
             Self::Dotnet => "dotnet",
             Self::Nativeaot => "nativeaot",
@@ -439,6 +442,16 @@ fn required_adapter_capabilities(
     let mut required = BTreeSet::new();
     if adapters.contains(&ScenarioAdapter::GpuReadback) {
         required.insert(ScenarioCapability::Gpu);
+    }
+    if adapters.iter().any(|adapter| {
+        matches!(
+            adapter,
+            ScenarioAdapter::EditorSession
+                | ScenarioAdapter::EditorNdjsonProcess
+                | ScenarioAdapter::EditorUi
+        )
+    }) {
+        required.insert(ScenarioCapability::UnixEditorHost);
     }
     if adapters.contains(&ScenarioAdapter::ManagedCoreclr) {
         required.extend([ScenarioCapability::NativeFfi, ScenarioCapability::Dotnet]);

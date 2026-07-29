@@ -4,13 +4,14 @@ use acacia_validation::{EvidenceDigest, MutationId, NegativeControlId, OracleId}
 use serde_json::json;
 
 use super::{
+    capability::{WireCapabilityDecision, WireCapabilityFacts, WireCapabilityResult},
     control::{
         WireMutation, WireMutationOutcome, WireMutationSource, WireNegativeControl,
         WireNegativeControlAttempt,
     },
     fixture::{WireArtifact, WireFixture, WireFixtureFile, WireFixtureSourceKind},
     observation::{validate_typed_observation_set, WireValidatedObservation},
-    scalar::{canonical_relative_path, WireBytes},
+    scalar::{canonical_relative_path, WireBytes, WireCapability},
     scenario::WireExecutionIdentity,
 };
 
@@ -141,6 +142,52 @@ fn canonical_paths_reject_platform_specific_and_parent_forms() {
     assert!(canonical_relative_path(Path::new("../runtime.feature"), "test").is_err());
     assert!(canonical_relative_path(Path::new(r"C:\runtime.feature"), "test").is_err());
     assert!(canonical_relative_path(Path::new(r"features\runtime.feature"), "test").is_err());
+}
+
+#[test]
+fn unix_editor_host_capability_is_typed_and_closed_on_the_wire() {
+    let requirement = crate::contract::runner_capability(crate::ScenarioCapability::UnixEditorHost);
+    let mut decision = WireCapabilityDecision {
+        capability: WireCapability::UnixEditorHost,
+        environment_variable: requirement.environment_variable.to_owned(),
+        required_value: requirement.required_value.to_owned(),
+        result: WireCapabilityResult::Available {
+            probe_id: "unix-editor-host".to_owned(),
+            facts: WireCapabilityFacts::UnixEditorHost {
+                operating_system: "macos".to_owned(),
+                architecture: "aarch64".to_owned(),
+            },
+        },
+    };
+    assert!(decision.validate().is_ok());
+    assert_eq!(
+        serde_json::to_value(&decision).unwrap(),
+        json!({
+            "capability": "unix-editor-host",
+            "environment_variable": "ACACIA_REQUIRE_UNIX_EDITOR_HOST",
+            "required_value": "1",
+            "result": {
+                "status": "available",
+                "probe_id": "unix-editor-host",
+                "facts": {
+                    "kind": "unix-editor-host",
+                    "operating_system": "macos",
+                    "architecture": "aarch64",
+                },
+            },
+        })
+    );
+
+    decision.capability = WireCapability::Gpu;
+    assert!(decision
+        .validate()
+        .unwrap_err()
+        .contains("canonical mapping"));
+    decision.environment_variable = crate::GPU_CAPABILITY_ENV.to_owned();
+    assert!(decision
+        .validate()
+        .unwrap_err()
+        .contains("different capability"));
 }
 
 #[test]

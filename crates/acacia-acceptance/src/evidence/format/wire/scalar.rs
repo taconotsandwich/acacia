@@ -224,6 +224,7 @@ impl From<ScenarioAdapter> for WireAdapter {
 #[serde(rename_all = "kebab-case")]
 pub(super) enum WireCapability {
     Gpu,
+    UnixEditorHost,
     NativeFfi,
     Dotnet,
     Nativeaot,
@@ -236,6 +237,7 @@ impl From<ScenarioCapability> for WireCapability {
     fn from(value: ScenarioCapability) -> Self {
         match value {
             ScenarioCapability::Gpu => Self::Gpu,
+            ScenarioCapability::UnixEditorHost => Self::UnixEditorHost,
             ScenarioCapability::NativeFfi => Self::NativeFfi,
             ScenarioCapability::Dotnet => Self::Dotnet,
             ScenarioCapability::Nativeaot => Self::Nativeaot,
@@ -250,6 +252,7 @@ impl WireCapability {
     pub(super) const fn to_domain(self) -> ScenarioCapability {
         match self {
             Self::Gpu => ScenarioCapability::Gpu,
+            Self::UnixEditorHost => ScenarioCapability::UnixEditorHost,
             Self::NativeFfi => ScenarioCapability::NativeFfi,
             Self::Dotnet => ScenarioCapability::Dotnet,
             Self::Nativeaot => ScenarioCapability::Nativeaot,

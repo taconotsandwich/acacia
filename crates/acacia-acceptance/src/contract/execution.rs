@@ -38,6 +38,7 @@ const TARGET_TAG: &str = "target:";
 const LEGACY_EXECUTION_TAGS: [&str; 4] = ["deterministic", "gpu", "wallclock", "manual"];
 
 pub const GPU_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_GPU";
+pub const UNIX_EDITOR_HOST_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_UNIX_EDITOR_HOST";
 pub const NATIVE_FFI_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVE_FFI";
 pub const DOTNET_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_DOTNET";
 pub const NATIVEAOT_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVEAOT";
@@ -315,6 +316,7 @@ pub fn required_runner_capabilities(
 pub(crate) fn runner_capability(capability: ScenarioCapability) -> RunnerCapability {
     let environment_variable = match capability {
         ScenarioCapability::Gpu => GPU_CAPABILITY_ENV,
+        ScenarioCapability::UnixEditorHost => UNIX_EDITOR_HOST_CAPABILITY_ENV,
         ScenarioCapability::NativeFfi => NATIVE_FFI_CAPABILITY_ENV,
         ScenarioCapability::Dotnet => DOTNET_CAPABILITY_ENV,
         ScenarioCapability::Nativeaot => NATIVEAOT_CAPABILITY_ENV,

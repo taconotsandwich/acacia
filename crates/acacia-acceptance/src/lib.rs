@@ -33,7 +33,7 @@ pub use contract::{
     ScenarioCatalogEntry, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
     ANDROID_TOOLCHAIN_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
     NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV, TARGET_DEVICE_CAPABILITY_ENV,
-    WEB_TOOLCHAIN_CAPABILITY_ENV,
+    UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
 pub use evidence::{
     ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError,

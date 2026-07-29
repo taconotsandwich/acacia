@@ -24,6 +24,10 @@ pub enum CapabilityProbeFacts {
         driver: Option<String>,
         selection_attempt_count: usize,
     },
+    UnixEditorHost {
+        operating_system: String,
+        architecture: String,
+    },
     NativeFfi {
         library_path: PathBuf,
         loaded_symbol: String,
@@ -58,6 +62,7 @@ impl CapabilityProbeFacts {
     pub const fn capability(&self) -> ScenarioCapability {
         match self {
             Self::Gpu { .. } => ScenarioCapability::Gpu,
+            Self::UnixEditorHost { .. } => ScenarioCapability::UnixEditorHost,
             Self::NativeFfi { .. } => ScenarioCapability::NativeFfi,
             Self::Dotnet { .. } => ScenarioCapability::Dotnet,
             Self::Nativeaot { .. } => ScenarioCapability::Nativeaot,
@@ -92,6 +97,10 @@ impl CapabilityProbeFacts {
                 }
                 Ok(())
             }
+            Self::UnixEditorHost {
+                operating_system,
+                architecture,
+            } => require_strings([operating_system, architecture]),
             Self::NativeFfi {
                 library_path,
                 loaded_symbol,
@@ -183,6 +192,7 @@ impl<Owner: 'static> SyntheticLeaseOwner for Owner {}
 #[derive(Clone)]
 enum CapabilityLeaseOwner {
     Gpu(Rc<GpuDevice>),
+    UnixEditorHost(Rc<UnixEditorHostOwner>),
     NativeFfi(Rc<NativeFfiMarker>),
     Dotnet(Rc<Hostfxr>),
     #[cfg(test)]
@@ -196,6 +206,7 @@ impl CapabilityLeaseOwner {
     const fn capability(&self) -> ScenarioCapability {
         match self {
             Self::Gpu(_) => ScenarioCapability::Gpu,
+            Self::UnixEditorHost(_) => ScenarioCapability::UnixEditorHost,
             Self::NativeFfi(_) => ScenarioCapability::NativeFfi,
             Self::Dotnet(_) => ScenarioCapability::Dotnet,
             #[cfg(test)]
@@ -206,6 +217,7 @@ impl CapabilityLeaseOwner {
     fn strong_count(&self) -> usize {
         match self {
             Self::Gpu(owner) => Rc::strong_count(owner),
+            Self::UnixEditorHost(owner) => Rc::strong_count(owner),
             Self::NativeFfi(owner) => Rc::strong_count(owner),
             Self::Dotnet(owner) => Rc::strong_count(owner),
             #[cfg(test)]
@@ -216,6 +228,7 @@ impl CapabilityLeaseOwner {
     fn ptr_eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Gpu(left), Self::Gpu(right)) => Rc::ptr_eq(left, right),
+            (Self::UnixEditorHost(left), Self::UnixEditorHost(right)) => Rc::ptr_eq(left, right),
             (Self::NativeFfi(left), Self::NativeFfi(right)) => Rc::ptr_eq(left, right),
             (Self::Dotnet(left), Self::Dotnet(right)) => Rc::ptr_eq(left, right),
             #[cfg(test)]
@@ -232,6 +245,12 @@ impl CapabilityLeaseOwner {
             _ => false,
         }
     }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct UnixEditorHostOwner {
+    operating_system: String,
+    architecture: String,
 }
 
 #[derive(Clone)]
@@ -255,6 +274,26 @@ impl CapabilityProbeLease {
             CapabilityLeaseOwner::Gpu(Rc::new(device)),
         )?;
         lease.validate_gpu_device_facts()?;
+        Ok(lease)
+    }
+
+    pub(crate) fn from_unix_editor_host_probe(
+        probe_id: impl Into<String>,
+        facts: CapabilityProbeFacts,
+        operating_system: String,
+        architecture: String,
+    ) -> Result<Self, String> {
+        let owner = UnixEditorHostOwner {
+            operating_system,
+            architecture,
+        };
+        let lease = Self::from_typed_probe(
+            ScenarioCapability::UnixEditorHost,
+            probe_id,
+            facts,
+            CapabilityLeaseOwner::UnixEditorHost(Rc::new(owner)),
+        )?;
+        lease.validate_unix_editor_host_facts()?;
         Ok(lease)
     }
 
@@ -378,6 +417,19 @@ impl CapabilityProbeLease {
 
     #[allow(
         dead_code,
+        reason = "used by editor acceptance adapters that consume the retained host qualification"
+    )]
+    pub(crate) fn unix_editor_host(&self) -> Result<(String, String), String> {
+        self.validate_access(ScenarioCapability::UnixEditorHost)?;
+        let CapabilityLeaseOwner::UnixEditorHost(owner) = &self.owner else {
+            return Err(self.wrong_owner_error(ScenarioCapability::UnixEditorHost));
+        };
+        self.validate_unix_editor_host_facts()?;
+        Ok((owner.operating_system.clone(), owner.architecture.clone()))
+    }
+
+    #[allow(
+        dead_code,
         reason = "used by managed acceptance adapters that consume the retained hostfxr"
     )]
     pub(crate) fn hostfxr(&self) -> Result<Rc<Hostfxr>, String> {
@@ -456,6 +508,26 @@ impl CapabilityProbeLease {
                 self.probe_id
             ))
         }
+    }
+
+    fn validate_unix_editor_host_facts(&self) -> Result<(), String> {
+        let (
+            CapabilityProbeFacts::UnixEditorHost {
+                operating_system,
+                architecture,
+            },
+            CapabilityLeaseOwner::UnixEditorHost(owner),
+        ) = (&self.facts, &self.owner)
+        else {
+            return Err(self.wrong_owner_error(ScenarioCapability::UnixEditorHost));
+        };
+        if operating_system != &owner.operating_system || architecture != &owner.architecture {
+            return Err(format!(
+                "capability probe `{}` Unix editor host facts do not match its retained owner",
+                self.probe_id
+            ));
+        }
+        Ok(())
     }
 
     fn validate_native_ffi_marker(&self) -> Result<(), String> {

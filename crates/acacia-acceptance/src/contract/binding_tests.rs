@@ -2,8 +2,9 @@ use std::collections::BTreeSet;
 
 use super::*;
 
-const ALL_CAPABILITIES: [ScenarioCapability; 7] = [
+const ALL_CAPABILITIES: [ScenarioCapability; 8] = [
     ScenarioCapability::Gpu,
+    ScenarioCapability::UnixEditorHost,
     ScenarioCapability::NativeFfi,
     ScenarioCapability::Dotnet,
     ScenarioCapability::Nativeaot,
@@ -12,12 +13,9 @@ const ALL_CAPABILITIES: [ScenarioCapability; 7] = [
     ScenarioCapability::TargetDevice,
 ];
 
-const CAPABILITY_FREE_ADAPTERS: [ScenarioAdapter; 8] = [
+const CAPABILITY_FREE_ADAPTERS: [ScenarioAdapter; 5] = [
     ScenarioAdapter::RuntimePlay,
     ScenarioAdapter::AssetServer,
-    ScenarioAdapter::EditorSession,
-    ScenarioAdapter::EditorNdjsonProcess,
-    ScenarioAdapter::EditorUi,
     ScenarioAdapter::ImportProcess,
     ScenarioAdapter::CliProcess,
     ScenarioAdapter::Loopback,
@@ -97,6 +95,18 @@ fn capability_free_adapters_reject_every_capability_as_extra() {
 fn concrete_boundary_adapters_require_their_exact_capability_sets() {
     let cases: &[(&[ScenarioAdapter], &[ScenarioCapability])] = &[
         (&[ScenarioAdapter::GpuReadback], &[ScenarioCapability::Gpu]),
+        (
+            &[ScenarioAdapter::EditorSession],
+            &[ScenarioCapability::UnixEditorHost],
+        ),
+        (
+            &[ScenarioAdapter::EditorNdjsonProcess],
+            &[ScenarioCapability::UnixEditorHost],
+        ),
+        (
+            &[ScenarioAdapter::EditorUi],
+            &[ScenarioCapability::UnixEditorHost],
+        ),
         (
             &[ScenarioAdapter::ManagedCoreclr],
             &[ScenarioCapability::NativeFfi, ScenarioCapability::Dotnet],
@@ -226,6 +236,7 @@ fn target_device_is_an_authored_platform_launch_distinction() {
 fn combined_adapters_require_the_exact_union_without_duplicates() {
     let adapters = [
         ScenarioAdapter::RuntimePlay,
+        ScenarioAdapter::EditorSession,
         ScenarioAdapter::GpuReadback,
         ScenarioAdapter::ManagedCoreclr,
         ScenarioAdapter::ManagedNativeaot,
@@ -233,6 +244,7 @@ fn combined_adapters_require_the_exact_union_without_duplicates() {
     ];
     let required = [
         ScenarioCapability::Gpu,
+        ScenarioCapability::UnixEditorHost,
         ScenarioCapability::NativeFfi,
         ScenarioCapability::Dotnet,
         ScenarioCapability::Nativeaot,

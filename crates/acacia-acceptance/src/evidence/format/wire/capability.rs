@@ -50,6 +50,10 @@ pub(super) enum WireCapabilityFacts {
         driver: Option<String>,
         selection_attempt_count: u64,
     },
+    UnixEditorHost {
+        operating_system: String,
+        architecture: String,
+    },
     NativeFfi {
         library_path: String,
         loaded_symbol: String,
@@ -105,6 +109,13 @@ impl WireCapabilityFacts {
                     *selection_attempt_count,
                     "GPU selection attempt count",
                 )?,
+            },
+            CapabilityProbeFacts::UnixEditorHost {
+                operating_system,
+                architecture,
+            } => Self::UnixEditorHost {
+                operating_system: operating_system.clone(),
+                architecture: architecture.clone(),
             },
             CapabilityProbeFacts::NativeFfi {
                 library_path,
@@ -171,6 +182,13 @@ impl WireCapabilityFacts {
                 if let Some(driver) = driver {
                     require_text(driver, "GPU driver")?;
                 }
+            }
+            Self::UnixEditorHost {
+                operating_system,
+                architecture,
+            } => {
+                require_text(operating_system, "Unix editor host operating system")?;
+                require_text(architecture, "Unix editor host architecture")?;
             }
             Self::NativeFfi {
                 library_path,
@@ -419,6 +437,10 @@ impl WireCapabilityDecision {
                 let facts_match = matches!(
                     (self.capability, facts),
                     (WireCapability::Gpu, WireCapabilityFacts::Gpu { .. })
+                        | (
+                            WireCapability::UnixEditorHost,
+                            WireCapabilityFacts::UnixEditorHost { .. }
+                        )
                         | (
                             WireCapability::NativeFfi,
                             WireCapabilityFacts::NativeFfi { .. }

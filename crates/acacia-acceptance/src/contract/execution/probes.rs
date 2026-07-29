@@ -13,6 +13,7 @@ use super::{
 use crate::contract::ScenarioCapability;
 
 const GPU_PROBE_ID: &str = "gpu-device";
+const UNIX_EDITOR_HOST_PROBE_ID: &str = "unix-editor-host";
 const NATIVE_FFI_PROBE_ID: &str = "native-ffi-main-program";
 const NATIVE_FFI_SYMBOL: &str = "acacia_ffi_main_program_marker";
 const NATIVE_FFI_SYMBOL_BYTES: &[u8] = b"acacia_ffi_main_program_marker\0";
@@ -106,7 +107,10 @@ fn collect_host_capability_probes_with(
 const fn is_supported_host_capability(capability: ScenarioCapability) -> bool {
     matches!(
         capability,
-        ScenarioCapability::Gpu | ScenarioCapability::NativeFfi | ScenarioCapability::Dotnet
+        ScenarioCapability::Gpu
+            | ScenarioCapability::UnixEditorHost
+            | ScenarioCapability::NativeFfi
+            | ScenarioCapability::Dotnet
     )
 }
 
@@ -116,6 +120,9 @@ fn probe_supported_host_capability(
 ) -> Result<(), String> {
     match capability {
         ScenarioCapability::Gpu => register_gpu_probe(registry, gpu_probe()),
+        ScenarioCapability::UnixEditorHost => {
+            register_unix_editor_host_probe(registry, unix_editor_host_probe())
+        }
         ScenarioCapability::NativeFfi => register_native_ffi_probe(registry, native_ffi_probe()),
         ScenarioCapability::Dotnet => register_dotnet_probe(registry, dotnet_probe()),
         ScenarioCapability::Nativeaot
@@ -138,6 +145,26 @@ fn register_gpu_probe(
         GPU_PROBE_ID,
         result,
         CapabilityProbeLease::from_gpu_probe,
+    )
+}
+
+fn register_unix_editor_host_probe(
+    registry: &mut CapabilityProbeRegistry,
+    result: ConcreteProbeResult<(String, String)>,
+) -> Result<(), String> {
+    register_probe_result(
+        registry,
+        ScenarioCapability::UnixEditorHost,
+        UNIX_EDITOR_HOST_PROBE_ID,
+        result,
+        |probe_id, facts, (operating_system, architecture)| {
+            CapabilityProbeLease::from_unix_editor_host_probe(
+                probe_id,
+                facts,
+                operating_system,
+                architecture,
+            )
+        },
     )
 }
 
@@ -217,6 +244,39 @@ fn gpu_probe() -> ConcreteProbeResult<GpuDevice> {
     ConcreteProbeResult::Available {
         facts,
         owner: device,
+    }
+}
+
+fn unix_editor_host_probe() -> ConcreteProbeResult<(String, String)> {
+    unix_editor_host_probe_for(cfg!(unix), std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn unix_editor_host_probe_for(
+    is_unix: bool,
+    operating_system: &str,
+    architecture: &str,
+) -> ConcreteProbeResult<(String, String)> {
+    if !is_unix {
+        return ConcreteProbeResult::Unavailable {
+            reason: format!(
+                "editor execution requires a Unix host; observed {operating_system}/{architecture}"
+            ),
+        };
+    }
+    if operating_system.trim().is_empty() || architecture.trim().is_empty() {
+        return ConcreteProbeResult::Failed {
+            reason: "Unix host probe returned empty operating-system or architecture data"
+                .to_owned(),
+        };
+    }
+    let operating_system = operating_system.to_owned();
+    let architecture = architecture.to_owned();
+    ConcreteProbeResult::Available {
+        facts: CapabilityProbeFacts::UnixEditorHost {
+            operating_system: operating_system.clone(),
+            architecture: architecture.clone(),
+        },
+        owner: (operating_system, architecture),
     }
 }
 

@@ -218,6 +218,12 @@ fn all_primary_environments_and_capabilities_parse_exactly() {
 
     for (adapter, names, expected, target) in [
         (
+            "editor-session",
+            &["unix-editor-host"][..],
+            BTreeSet::from([ScenarioCapability::UnixEditorHost]),
+            None,
+        ),
+        (
             "gpu-readback",
             &["gpu"][..],
             BTreeSet::from([ScenarioCapability::Gpu]),
@@ -332,6 +338,11 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
     ] {
         let mut tags = VALID_TAGS.replace("@adapter:runtime-play", &format!("@adapter:{name}"));
         match expected {
+            ScenarioAdapter::EditorSession
+            | ScenarioAdapter::EditorNdjsonProcess
+            | ScenarioAdapter::EditorUi => {
+                tags.push_str(" @capability:unix-editor-host");
+            }
             ScenarioAdapter::GpuReadback => tags.push_str(" @capability:gpu"),
             ScenarioAdapter::ManagedCoreclr => {
                 tags.push_str(" @capability:native-ffi @capability:dotnet");
@@ -347,9 +358,6 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
             }
             ScenarioAdapter::RuntimePlay
             | ScenarioAdapter::AssetServer
-            | ScenarioAdapter::EditorSession
-            | ScenarioAdapter::EditorNdjsonProcess
-            | ScenarioAdapter::EditorUi
             | ScenarioAdapter::ImportProcess
             | ScenarioAdapter::CliProcess
             | ScenarioAdapter::Loopback => {}
