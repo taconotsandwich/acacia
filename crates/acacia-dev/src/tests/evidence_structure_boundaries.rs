@@ -131,6 +131,7 @@ const E12_PACKAGE_WIDE_STEPS: &[&str] = &[
     "breadth.e12.acacia-graph-view-build",
     "breadth.e12.acacia-graph-view-ui",
     "breadth.e12.acacia-launcher",
+    "breadth.e12.acacia-process-supervisor",
     "breadth.e12.acacia-window",
     "breadth.e12.acacia-winit",
 ];
@@ -324,6 +325,10 @@ const E12_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
         "acacia_graph_view_ui",
     ),
     ("breadth.e12.acacia-launcher", "acacia_launcher"),
+    (
+        "breadth.e12.acacia-process-supervisor",
+        "acacia_process_supervisor",
+    ),
     ("breadth.e12.acacia-window", "acacia_window"),
     ("breadth.e12.acacia-winit", "acacia_winit"),
 ];

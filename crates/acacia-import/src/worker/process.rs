@@ -344,14 +344,14 @@ fn terminate_shared_process(process: &SharedProcess) {
         return;
     }
     process.termination_requested = true;
-    process.containment.terminate(process.child.id());
+    process.containment.terminate();
     if !child_has_exited(&mut process.child).unwrap_or(false) {
         let _ = process.child.kill();
     }
 }
 
 fn terminate_child(child: &mut Child, containment: &ProcessContainment) {
-    containment.terminate(child.id());
+    containment.terminate();
     let _ = child.kill();
     let _ = child.wait();
 }

@@ -197,6 +197,7 @@ formal.breadth.e12.acacia-graph-view	breadth	macos-aarch64
 formal.breadth.e12.acacia-graph-view-build	breadth	macos-aarch64
 formal.breadth.e12.acacia-graph-view-ui	breadth	macos-aarch64
 formal.breadth.e12.acacia-launcher	breadth	macos-aarch64
+formal.breadth.e12.acacia-process-supervisor	breadth	macos-aarch64
 formal.breadth.e12.acacia-window	breadth	macos-aarch64
 formal.breadth.e12.acacia-winit	breadth	macos-aarch64
 formal.release.build-target-profile-contracts	release	headless

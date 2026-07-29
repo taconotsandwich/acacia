@@ -898,6 +898,7 @@ dependencies = [
  "acacia-model-import",
  "acacia-node",
  "acacia-obj",
+ "acacia-process-supervisor",
  "acacia-project",
  "acacia-render2d",
  "acacia-shader",
@@ -1395,6 +1396,14 @@ dependencies = [
  "glam 0.30.10",
  "half",
  "tracing",
+]
+
+[[package]]
+name = "acacia-process-supervisor"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "tempfile",
 ]
 
 [[package]]

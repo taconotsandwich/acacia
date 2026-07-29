@@ -25,6 +25,7 @@ members = [
     "crates/acacia-import-support",
     "crates/acacia-import-test-support",
     "crates/acacia-import-protocol",
+    "crates/acacia-process-supervisor",
     "crates/acacia-import",
     "crates/acacia-gltf",
     "crates/acacia-fbx",

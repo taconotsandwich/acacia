@@ -231,6 +231,7 @@ acacia-model-import = { path = "../acacia-model-import", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
@@ -269,11 +270,11 @@ sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 ureq.workspace = true
 
-[target.'cfg(unix)'.dependencies]
-libc = "=0.2.186"
-
 [dev-dependencies]
 acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-mesh = { path = "../acacia-mesh" }
 insta = { workspace = true }
 tempfile.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "=0.2.186"

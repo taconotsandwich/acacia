@@ -197,6 +197,7 @@ breadth.e12.acacia-graph-view	formal.breadth.e12.acacia-graph-view
 breadth.e12.acacia-graph-view-build	formal.breadth.e12.acacia-graph-view-build
 breadth.e12.acacia-graph-view-ui	formal.breadth.e12.acacia-graph-view-ui
 breadth.e12.acacia-launcher	formal.breadth.e12.acacia-launcher
+breadth.e12.acacia-process-supervisor	formal.breadth.e12.acacia-process-supervisor
 breadth.e12.acacia-window	formal.breadth.e12.acacia-window
 breadth.e12.acacia-winit	formal.breadth.e12.acacia-winit
 release.build-target-profile-contracts	formal.release.build-target-profile-contracts
