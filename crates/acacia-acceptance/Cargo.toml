@@ -44,6 +44,7 @@ libc = "=0.2.186"
 
 [target.'cfg(unix)'.dev-dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 
 [dev-dependencies]
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
