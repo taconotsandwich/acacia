@@ -412,7 +412,69 @@ pub(crate) fn platform_binding_violations(
                 .to_owned(),
         );
     }
+    let required = required_adapter_capabilities(adapters, platform_target);
+    let optional = optional_adapter_capabilities(adapters, platform_target);
+    let missing = required
+        .difference(capabilities)
+        .map(|capability| capability.as_str())
+        .collect::<Vec<_>>();
+    let unexpected = capabilities
+        .iter()
+        .filter(|capability| !required.contains(capability) && !optional.contains(capability))
+        .map(|capability| capability.as_str())
+        .collect::<Vec<_>>();
+    if !missing.is_empty() || !unexpected.is_empty() {
+        violations.push(format!(
+            "scenario capability set does not match its closed adapter/target binding; \
+             missing={missing:?}, unexpected={unexpected:?}"
+        ));
+    }
     violations
+}
+
+fn required_adapter_capabilities(
+    adapters: &BTreeSet<ScenarioAdapter>,
+    platform_target: Option<PlatformTarget>,
+) -> BTreeSet<ScenarioCapability> {
+    let mut required = BTreeSet::new();
+    if adapters.contains(&ScenarioAdapter::GpuReadback) {
+        required.insert(ScenarioCapability::Gpu);
+    }
+    if adapters.contains(&ScenarioAdapter::ManagedCoreclr) {
+        required.extend([ScenarioCapability::NativeFfi, ScenarioCapability::Dotnet]);
+    }
+    if adapters.contains(&ScenarioAdapter::ManagedNativeaot) {
+        required.extend([ScenarioCapability::NativeFfi, ScenarioCapability::Nativeaot]);
+    }
+    if adapters.contains(&ScenarioAdapter::PlatformBuild) {
+        match platform_target {
+            Some(PlatformTarget::AndroidArm64) => {
+                required.insert(ScenarioCapability::AndroidToolchain);
+            }
+            Some(PlatformTarget::WebWasm32) => {
+                required.insert(ScenarioCapability::WebToolchain);
+            }
+            Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android)
+            | None => {}
+        }
+    }
+    required
+}
+
+fn optional_adapter_capabilities(
+    adapters: &BTreeSet<ScenarioAdapter>,
+    platform_target: Option<PlatformTarget>,
+) -> BTreeSet<ScenarioCapability> {
+    if adapters.contains(&ScenarioAdapter::PlatformBuild)
+        && matches!(
+            platform_target,
+            Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android)
+        )
+    {
+        BTreeSet::from([ScenarioCapability::TargetDevice])
+    } else {
+        BTreeSet::new()
+    }
 }
 
 /// Validated identity and qualification fields for one logical scenario.

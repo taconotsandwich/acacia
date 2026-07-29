@@ -164,8 +164,8 @@ fn adapters_and_capabilities_are_closed_duplicate_rejecting_sets() {
         assert!(validate_feature_schema(&[parse(&tags, VALID_STEPS)]).is_err());
     }
     let tags = format!(
-        "{VALID_TAGS} @adapter:loopback @adapter:asset-server \
-         @capability:gpu @capability:native-ffi"
+        "{VALID_TAGS} @adapter:loopback @adapter:asset-server @adapter:gpu-readback \
+         @adapter:managed-coreclr @capability:gpu @capability:native-ffi @capability:dotnet"
     );
     let metadata = validate_feature_schema(&[parse(&tags, VALID_STEPS)]).unwrap();
     assert_eq!(
@@ -174,11 +174,17 @@ fn adapters_and_capabilities_are_closed_duplicate_rejecting_sets() {
             ScenarioAdapter::RuntimePlay,
             ScenarioAdapter::AssetServer,
             ScenarioAdapter::Loopback,
+            ScenarioAdapter::ManagedCoreclr,
+            ScenarioAdapter::GpuReadback,
         ])
     );
     assert_eq!(
         metadata[0].capabilities,
-        BTreeSet::from([ScenarioCapability::Gpu, ScenarioCapability::NativeFfi])
+        BTreeSet::from([
+            ScenarioCapability::Gpu,
+            ScenarioCapability::NativeFfi,
+            ScenarioCapability::Dotnet,
+        ])
     );
 }
 
@@ -307,12 +313,14 @@ fn platform_execution_partitions_are_target_exact() {
         VALID_TAGS
             .replace("runtime-play-smoke-001", windows_id)
             .replace("@environment:headless", "@environment:platform")
+            .replace("@adapter:runtime-play", "@adapter:platform-build")
     );
     let android_tags = format!(
         "{} @target:android @capability:target-device",
         VALID_TAGS
             .replace("runtime-play-smoke-001", android_id)
             .replace("@environment:headless", "@environment:platform")
+            .replace("@adapter:runtime-play", "@adapter:platform-build")
     );
     let features = vec![
         parse(&windows_tags, VALID_STEPS),
@@ -332,7 +340,10 @@ fn platform_execution_partitions_are_target_exact() {
 
 #[test]
 fn runner_capabilities_are_only_explicitly_authored_requirements() {
-    let tags = format!("{VALID_TAGS} @capability:gpu @capability:native-ffi");
+    let tags = format!(
+        "{} @capability:native-ffi @capability:dotnet",
+        VALID_TAGS.replace("@adapter:runtime-play", "@adapter:managed-coreclr")
+    );
     let metadata = validate_feature_schema(&[parse(&tags, VALID_STEPS)]).unwrap();
     let partition = ExecutionPartition::from_metadata(
         &metadata,
@@ -344,13 +355,13 @@ fn runner_capabilities_are_only_explicitly_authored_requirements() {
         capabilities,
         vec![
             RunnerCapability {
-                capability: ScenarioCapability::Gpu,
-                environment_variable: GPU_CAPABILITY_ENV,
+                capability: ScenarioCapability::NativeFfi,
+                environment_variable: NATIVE_FFI_CAPABILITY_ENV,
                 required_value: "1",
             },
             RunnerCapability {
-                capability: ScenarioCapability::NativeFfi,
-                environment_variable: NATIVE_FFI_CAPABILITY_ENV,
+                capability: ScenarioCapability::Dotnet,
+                environment_variable: DOTNET_CAPABILITY_ENV,
                 required_value: "1",
             },
         ]

@@ -169,8 +169,14 @@ fn clock_and_randomness_values_are_typed_and_canonical() {
 #[test]
 fn all_closed_platform_targets_parse_exactly() {
     for target in ["android-arm64", "web-wasm32", "windows", "ios", "android"] {
+        let capability = match target {
+            "android-arm64" => " @capability:android-toolchain",
+            "web-wasm32" => " @capability:web-toolchain",
+            "windows" | "ios" | "android" => "",
+            _ => unreachable!("closed target table"),
+        };
         let tags = format!(
-            "{} @target:{target}",
+            "{} @target:{target}{capability}",
             VALID_TAGS
                 .replace("@environment:headless", "@environment:platform")
                 .replace("@adapter:runtime-play", "@adapter:platform-build")
@@ -210,28 +216,53 @@ fn all_primary_environments_and_capabilities_parse_exactly() {
         AcceptanceEnvironment::Platform
     );
 
-    for (name, expected, target) in [
-        ("gpu", ScenarioCapability::Gpu, None),
-        ("native-ffi", ScenarioCapability::NativeFfi, None),
-        ("dotnet", ScenarioCapability::Dotnet, None),
-        ("nativeaot", ScenarioCapability::Nativeaot, None),
+    for (adapter, names, expected, target) in [
         (
-            "android-toolchain",
-            ScenarioCapability::AndroidToolchain,
+            "gpu-readback",
+            &["gpu"][..],
+            BTreeSet::from([ScenarioCapability::Gpu]),
+            None,
+        ),
+        (
+            "managed-coreclr",
+            &["native-ffi", "dotnet"][..],
+            BTreeSet::from([ScenarioCapability::NativeFfi, ScenarioCapability::Dotnet]),
+            None,
+        ),
+        (
+            "managed-nativeaot",
+            &["native-ffi", "nativeaot"][..],
+            BTreeSet::from([ScenarioCapability::NativeFfi, ScenarioCapability::Nativeaot]),
+            None,
+        ),
+        (
+            "platform-build",
+            &["android-toolchain"][..],
+            BTreeSet::from([ScenarioCapability::AndroidToolchain]),
             Some("android-arm64"),
         ),
         (
-            "web-toolchain",
-            ScenarioCapability::WebToolchain,
+            "platform-build",
+            &["web-toolchain"][..],
+            BTreeSet::from([ScenarioCapability::WebToolchain]),
             Some("web-wasm32"),
         ),
         (
-            "target-device",
-            ScenarioCapability::TargetDevice,
+            "platform-build",
+            &["target-device"][..],
+            BTreeSet::from([ScenarioCapability::TargetDevice]),
             Some("windows"),
         ),
     ] {
-        let mut tags = format!("{VALID_TAGS} @capability:{name}");
+        let capability_tags = names
+            .iter()
+            .map(|name| format!("@capability:{name}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut tags = format!(
+            "{} {capability_tags}",
+            VALID_TAGS.replace("@adapter:runtime-play", &format!("@adapter:{adapter}"))
+        );
         if let Some(target) = target {
             tags = format!(
                 "{} @target:{target}",
@@ -239,8 +270,10 @@ fn all_primary_environments_and_capabilities_parse_exactly() {
             );
         }
         let metadata = validate_feature_schema(&[parse(&tags)]).unwrap();
-        assert_eq!(metadata[0].capabilities, BTreeSet::from([expected]));
-        assert_eq!(expected.as_str(), name);
+        assert_eq!(metadata[0].capabilities, expected);
+        for (name, capability) in names.iter().zip(expected) {
+            assert_eq!(capability.as_str(), *name);
+        }
     }
 }
 
@@ -266,7 +299,9 @@ fn platform_capabilities_reject_mismatched_targets() {
     ] {
         let tags = format!(
             "{} @target:{target} @capability:{capability}",
-            VALID_TAGS.replace("@environment:headless", "@environment:platform")
+            VALID_TAGS
+                .replace("@environment:headless", "@environment:platform")
+                .replace("@adapter:runtime-play", "@adapter:platform-build")
         );
         let error = validate_feature_schema(&[parse(&tags)]).unwrap_err();
         assert!(
@@ -296,11 +331,28 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
         ("platform-build", ScenarioAdapter::PlatformBuild),
     ] {
         let mut tags = VALID_TAGS.replace("@adapter:runtime-play", &format!("@adapter:{name}"));
-        if expected == ScenarioAdapter::PlatformBuild {
-            tags = format!(
-                "{} @target:android-arm64",
-                tags.replace("@environment:headless", "@environment:platform")
-            );
+        match expected {
+            ScenarioAdapter::GpuReadback => tags.push_str(" @capability:gpu"),
+            ScenarioAdapter::ManagedCoreclr => {
+                tags.push_str(" @capability:native-ffi @capability:dotnet");
+            }
+            ScenarioAdapter::ManagedNativeaot => {
+                tags.push_str(" @capability:native-ffi @capability:nativeaot");
+            }
+            ScenarioAdapter::PlatformBuild => {
+                tags = format!(
+                    "{} @target:android-arm64 @capability:android-toolchain",
+                    tags.replace("@environment:headless", "@environment:platform")
+                );
+            }
+            ScenarioAdapter::RuntimePlay
+            | ScenarioAdapter::AssetServer
+            | ScenarioAdapter::EditorSession
+            | ScenarioAdapter::EditorNdjsonProcess
+            | ScenarioAdapter::EditorUi
+            | ScenarioAdapter::ImportProcess
+            | ScenarioAdapter::CliProcess
+            | ScenarioAdapter::Loopback => {}
         }
         let metadata = validate_feature_schema(&[parse(&tags)]).unwrap();
         assert_eq!(metadata[0].adapters, BTreeSet::from([expected]));

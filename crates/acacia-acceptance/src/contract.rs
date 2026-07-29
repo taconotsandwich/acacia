@@ -257,6 +257,8 @@ fn feature_location(feature: &Feature) -> String {
 }
 
 #[cfg(test)]
+mod binding_tests;
+#[cfg(test)]
 mod execution_identity_tests;
 #[cfg(test)]
 mod outline_tests;

@@ -46,11 +46,14 @@ fn evidence_format_binds_seeded_wall_clock_and_sets() {
     scenario.clock = ClockControl::Wall;
     scenario.randomness = RandomnessControl::Seed(7);
     scenario.adapters.insert(ScenarioAdapter::Loopback);
+    scenario.adapters.insert(ScenarioAdapter::GpuReadback);
     scenario.capabilities.insert(crate::ScenarioCapability::Gpu);
     let report =
         EvidenceReport::new(target(AcceptanceEnvironment::Headless), vec![scenario]).unwrap();
     let encoded = report.encode();
-    assert!(encoded.contains("\twall\tseed:7\theadless\t-\truntime-play,loopback\tgpu\t"));
+    assert!(
+        encoded.contains("\twall\tseed:7\theadless\t-\truntime-play,loopback,gpu-readback\tgpu\t")
+    );
     assert_eq!(EvidenceReport::parse(&encoded).unwrap(), report);
 }
 
@@ -105,6 +108,7 @@ fn evidence_scope_distinguishes_platform_targets() {
         .clone();
     scenario.environment = AcceptanceEnvironment::Platform;
     scenario.platform_target = Some(crate::PlatformTarget::Windows);
+    scenario.adapters.insert(ScenarioAdapter::PlatformBuild);
     scenario
         .capabilities
         .insert(crate::ScenarioCapability::TargetDevice);
