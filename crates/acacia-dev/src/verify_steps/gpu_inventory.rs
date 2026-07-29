@@ -19,7 +19,14 @@ fn required_gpu_step(
     suite: LibtestSuite,
     timeout_secs: u64,
 ) -> Step {
-    required_libtest_step(id, name, args, "gpu-adapter", selection, vec![suite])
+    required_libtest_step(
+        id,
+        name,
+        args,
+        RequiredCapabilityKind::GpuAdapter,
+        selection,
+        vec![suite],
+    )
         .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(timeout_secs))
         .no_cache()

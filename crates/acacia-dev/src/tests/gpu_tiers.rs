@@ -219,7 +219,12 @@ fn required_gpu_target(step: &Step) -> &LibtestTarget {
             step.id.as_str()
         );
     };
-    assert_eq!(required.capability, "gpu-adapter", "{}", step.id.as_str());
+    assert_eq!(
+        required.capability,
+        RequiredCapabilityKind::GpuAdapter,
+        "{}",
+        step.id.as_str()
+    );
     let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {
         panic!("{} must qualify libtest output", step.id.as_str());
     };

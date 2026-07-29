@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use super::{
     CargoTestTarget, DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact, EvidencePolicy,
-    HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite, Step,
-    UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
+    HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite,
+    RequiredCapabilityKind, Step, UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
 };
 
 fn libtest_step(
@@ -50,7 +50,7 @@ fn required_libtest_step(
     id: &'static str,
     name: &'static str,
     args: Vec<&'static str>,
-    capability: &'static str,
+    capability: RequiredCapabilityKind,
     selection: LibtestSelection,
     required_suites: Vec<LibtestSuite>,
 ) -> Step {
@@ -58,7 +58,7 @@ fn required_libtest_step(
     let step = Step::command(id, name, "cargo", args).with_evidence(
         EvidencePolicy::required_libtest(capability, selection, required_suites),
     );
-    if capability == "gpu-adapter" {
+    if capability == RequiredCapabilityKind::GpuAdapter {
         step.with_env("ACACIA_REQUIRE_GPU", "1")
     } else {
         step
@@ -75,8 +75,8 @@ fn required_ui_libtest_step(
 ) -> Step {
     let required_suites = pending_passed_inventories(required_suites);
     let capability = match platform {
-        UiPlatform::LinuxKde => "linux-kde-gui",
-        UiPlatform::MacOs => "macos-gui",
+        UiPlatform::LinuxKde => RequiredCapabilityKind::LinuxKdeGui,
+        UiPlatform::MacOs => RequiredCapabilityKind::MacOsGui,
     };
     Step::ui(id, name, platform, "cargo", args).with_evidence(EvidencePolicy::required_libtest(
         capability,

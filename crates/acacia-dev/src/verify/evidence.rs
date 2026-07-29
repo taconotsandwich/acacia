@@ -30,6 +30,7 @@ pub(crate) use self::libtest_contract::{
     current_host_triple, CargoTestTarget, HostExpectations, LibtestOutcome, LibtestSelection,
     LibtestSuite, LibtestTarget, ModeledHostScope,
 };
+use super::capability::RequiredCapabilityKind;
 
 pub(crate) const PENDING_PASSED_INVENTORY_DIGEST: &str =
     "0000000000000000000000000000000000000000000000000000000000000000";
@@ -79,7 +80,7 @@ pub(crate) struct ArtifactInspectionCommand {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RequiredCapability {
-    pub(crate) capability: &'static str,
+    pub(crate) capability: RequiredCapabilityKind,
     pub(crate) oracle: Box<EvidencePolicy>,
 }
 
@@ -140,7 +141,7 @@ impl EvidencePolicy {
     }
 
     pub(crate) fn required_libtest(
-        capability: &'static str,
+        capability: RequiredCapabilityKind,
         selection: LibtestSelection,
         required_suites: Vec<LibtestSuite>,
     ) -> Self {
@@ -180,7 +181,7 @@ impl EvidencePolicy {
         }
     }
 
-    pub(crate) fn required_capability(&self) -> Option<&'static str> {
+    pub(crate) fn required_capability(&self) -> Option<RequiredCapabilityKind> {
         match self {
             Self::RequiredCapability(required) => Some(required.capability),
             _ => None,
@@ -299,7 +300,7 @@ impl EvidencePolicy {
             ),
             Self::RequiredCapability(required) => format!(
                 "required-capability:{}:{}",
-                required.capability,
+                required.capability.as_str(),
                 required.oracle.descriptor()
             ),
         }
@@ -320,7 +321,7 @@ impl EvidencePolicy {
             Self::CustomHarness(harness) => custom_harness_json(harness),
             Self::RequiredCapability(required) => json!({
                 "kind": self.kind(),
-                "capability": required.capability,
+                "capability": required.capability.as_str(),
                 "oracle": required.oracle.to_json(),
             }),
         }
@@ -356,18 +357,12 @@ impl EvidencePolicy {
                 produced_artifacts,
                 required_artifacts,
             ),
-            Self::RequiredCapability(required) => {
-                if required.capability.is_empty() {
-                    Some("required-capability evidence requires a capability name".to_string())
-                } else {
-                    required.oracle.configuration_error(
-                        program,
-                        args,
-                        produced_artifacts,
-                        required_artifacts,
-                    )
-                }
-            }
+            Self::RequiredCapability(required) => required.oracle.configuration_error(
+                program,
+                args,
+                produced_artifacts,
+                required_artifacts,
+            ),
         }
     }
 
@@ -410,7 +405,7 @@ impl EvidencePolicy {
                     produced_artifacts,
                     required_artifacts,
                 )
-                .map(|detail| format!("{} capability: {detail}", required.capability)),
+                .map(|detail| format!("{} capability: {detail}", required.capability.as_str())),
         }
     }
 

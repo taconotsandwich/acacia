@@ -146,7 +146,7 @@ fn real_macos_distribution_step() -> Step {
             "--exact",
             "--test-threads=1",
         ],
-        "macos-codesign-hdiutil",
+        RequiredCapabilityKind::MacOsCodesignHdiutil,
         LibtestSelection::new(Some(TEST), true, false),
         vec![
             LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST], 1)
@@ -177,7 +177,7 @@ fn real_unix_tarball_step() -> Step {
             "--exact",
             "--test-threads=1",
         ],
-        "unix-tar",
+        RequiredCapabilityKind::UnixTar,
         LibtestSelection::new(Some(TEST), true, false),
         vec![
             LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST], 1)

@@ -55,7 +55,7 @@ fn release_tier_runs_real_distribution_producers_with_qualified_oracles() {
         let EvidencePolicy::RequiredCapability(required) = &step.evidence_policy else {
             panic!("`{id}` must qualify the external packaging capability");
         };
-        assert_eq!(required.capability, capability);
+        assert_eq!(required.capability.as_str(), capability);
         let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {
             panic!("`{id}` capability must be proved by exact libtest evidence");
         };

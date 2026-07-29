@@ -1,5 +1,6 @@
 mod artifact;
 mod cache;
+mod capability;
 mod evidence;
 mod identity;
 mod initialization;
@@ -19,6 +20,7 @@ mod verify_steps;
 #[allow(unused_imports)]
 pub(super) use self::{
     artifact::{resolve_workspace_path, ArtifactKind},
+    capability::RequiredCapabilityKind,
     evidence::{
         cargo_command_selection, command_selection, current_host_triple,
         custom_harness_command_selection, enabled_features, target_selected_by, CargoInventory,

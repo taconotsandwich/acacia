@@ -21,7 +21,7 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
             "--ignored",
             "--test-threads=1",
         ],
-        "gpu-adapter",
+        RequiredCapabilityKind::GpuAdapter,
         LibtestSelection::new(None, false, true),
         vec![LibtestSuite::new(
             "acacia-editor-runtime",
@@ -55,7 +55,7 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 "--",
                 "--test-threads=1",
             ],
-            "gpu-adapter",
+            RequiredCapabilityKind::GpuAdapter,
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-gpu",
@@ -85,7 +85,7 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 "--test-threads=1",
                 "--nocapture",
             ],
-            "gpu-adapter",
+            RequiredCapabilityKind::GpuAdapter,
             LibtestSelection::new(
                 Some(
                     "headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control",
@@ -123,7 +123,7 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
             "--",
             "--test-threads=1",
         ],
-        "gpu-adapter",
+        RequiredCapabilityKind::GpuAdapter,
         LibtestSelection::new(None, false, false),
         vec![LibtestSuite::new(
             "acacia-editor-shell",
@@ -363,7 +363,7 @@ pub(crate) fn dogfood_steps() -> Vec<Step> {
             "--test-threads=1",
             "--nocapture",
         ],
-        "linux-x86_64-host",
+        RequiredCapabilityKind::LinuxX86_64Host,
         LibtestSelection::new(Some("backend_conformance"), true, true),
         vec![LibtestSuite::new(
             "acacia-dev",

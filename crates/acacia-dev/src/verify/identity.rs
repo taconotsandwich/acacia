@@ -223,6 +223,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("cache.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/capability.rs",
+        include_str!("capability.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify/evidence.rs",
         include_str!("evidence.rs"),
     ),

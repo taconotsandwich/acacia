@@ -7,25 +7,23 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{
-    process_helpers::{exit_status_label, step_log_paths},
-    ui_session::ui_session_unavailable,
-};
+use crate::process_helpers::{exit_status_label, step_log_paths};
 
 use super::{
     artifact::{
         clear_produced_artifacts, required_artifacts_unchanged, resolve_workspace_path,
-        snapshot_artifact_digests, validate_artifact_content, validate_artifact_declarations,
-        validate_output_artifact, ArtifactKind, WorkspaceArtifact,
+        validate_artifact_content, validate_artifact_declarations, validate_output_artifact,
+        ArtifactKind, WorkspaceArtifact,
     },
     cache::file_digest,
+    capability::RequiredCapabilityKind,
     evidence::{
         current_host_triple, is_test_command, EvidenceArtifact, EvidencePolicy, ModeledHostScope,
         StepId,
     },
     process::spawn_isolated_process,
     report::{StepOutcome, StepReport},
-    step_support::{host_unavailable, read_evidence_artifacts, read_log},
+    step_support::{read_evidence_artifacts, read_log},
 };
 
 mod environment;
@@ -309,14 +307,6 @@ impl Step {
             .collect()
     }
 
-    pub(crate) fn unavailable_reason(&self) -> Option<String> {
-        match self.kind {
-            StepKind::Command => None,
-            StepKind::HostRequired(platform) => host_unavailable(platform),
-            StepKind::UiSessionRequired(platform) => ui_session_unavailable(platform),
-        }
-    }
-
     pub(crate) fn configuration_error(&self) -> Option<String> {
         if !self.id.is_valid() {
             return Some(format!(
@@ -331,7 +321,7 @@ impl Step {
         ) {
             return Some(format!("invalid workspace artifact declarations: {reason}"));
         }
-        if self.evidence_policy.required_capability() == Some("gpu-adapter")
+        if self.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter)
             && !self.env.contains(&("ACACIA_REQUIRE_GPU", "1"))
         {
             return Some(
@@ -437,17 +427,9 @@ impl Step {
                 None,
             ));
         }
-        let required_before = match snapshot_artifact_digests(root, &self.required_artifacts) {
+        let required_before = match self.validate_required_artifacts_and_capability(root) {
             Ok(digests) => digests,
-            Err(reason) => {
-                return Ok(self.report(
-                    started.elapsed(),
-                    StepOutcome::Failed(format!("required artifact is invalid: {reason}")),
-                    None,
-                    None,
-                    None,
-                ))
-            }
+            Err(outcome) => return Ok(self.report(started.elapsed(), outcome, None, None, None)),
         };
         clear_produced_artifacts(root, &self.produced_artifacts)?;
         clear_produced_artifacts(root, &self.evidence_artifacts)?;

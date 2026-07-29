@@ -376,6 +376,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-cli",
  "acacia-engine-packages",
+ "acacia-gpu",
  "acacia-project",
  "acacia-rhi",
  "acacia-shader",

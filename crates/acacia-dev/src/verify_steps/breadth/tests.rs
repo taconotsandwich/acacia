@@ -308,7 +308,10 @@ fn builder_derives_ignored_selection_and_required_capability_from_the_command() 
     let EvidencePolicy::RequiredCapability(required) = &steps[0].evidence_policy else {
         panic!("audio output evidence must require its capability");
     };
-    assert_eq!(required.capability, "audio-output-device");
+    assert_eq!(
+        required.capability,
+        RequiredCapabilityKind::AudioOutputDevice
+    );
     let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {
         panic!("audio output capability must wrap libtest evidence");
     };

@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, str::from_utf8, time::Duration};
 
 use crate::verify::{
     command_selection, CargoTestTarget, EvidencePolicy, HostPlatform, LibtestSelection,
-    LibtestSuite, Step, StepId, PENDING_PASSED_INVENTORY_DIGEST,
+    LibtestSuite, RequiredCapabilityKind, Step, StepId, PENDING_PASSED_INVENTORY_DIGEST,
 };
 
 const HEADER: &str =
@@ -34,12 +34,12 @@ enum Capability {
 }
 
 impl Capability {
-    const fn name(self) -> Option<&'static str> {
+    const fn requirement(self) -> Option<RequiredCapabilityKind> {
         match self {
             Self::None => None,
-            Self::GpuAdapter => Some("gpu-adapter"),
-            Self::AudioOutputDevice => Some("audio-output-device"),
-            Self::MetalToolchain => Some("metal-toolchain"),
+            Self::GpuAdapter => Some(RequiredCapabilityKind::GpuAdapter),
+            Self::AudioOutputDevice => Some(RequiredCapabilityKind::AudioOutputDevice),
+            Self::MetalToolchain => Some(RequiredCapabilityKind::MetalToolchain),
         }
     }
 }
@@ -375,7 +375,7 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
         let selection =
             LibtestSelection::new(command.filter, command.exact, command.ignored_only)
             .with_package_wide(first.selection == SelectionMode::PackageWide);
-        let evidence = match first.capability.name() {
+        let evidence = match first.capability.requirement() {
             Some(capability) => EvidencePolicy::required_libtest(capability, selection, suites),
             None => EvidencePolicy::libtest(selection, suites),
         };
