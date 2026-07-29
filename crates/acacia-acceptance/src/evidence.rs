@@ -1,6 +1,7 @@
 mod artifact;
 mod collector;
 mod envelope;
+mod failure;
 mod format;
 mod manual;
 mod model;
@@ -35,6 +36,13 @@ pub use artifact::{
 };
 pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
 pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
+pub use failure::{
+    HarnessContractCode, HarnessContractCodeError, ProcessFailureOutcomeView,
+    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioFailure,
+    ScenarioFailureCategory, ScenarioFailureConstructionError, ScenarioFailureView,
+    ScenarioHookErrorKind, ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind,
+    ScenarioStepPhase,
+};
 pub use format::{EvidenceReport, EvidenceSummary, ScenarioEvidence, FINAL_MARKER};
 pub use manual::{ManualEvidenceSubmission, ManualJudgmentArtifact};
 pub use model::{
@@ -574,6 +582,8 @@ impl EvidenceAccumulator {
 mod artifact_tests;
 #[cfg(test)]
 mod envelope_tests;
+#[cfg(test)]
+mod failure_tests;
 #[cfg(test)]
 mod manual_tests;
 #[cfg(test)]
