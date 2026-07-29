@@ -47,10 +47,14 @@ acacia-editor = { path = "../acacia-editor", default-features = false, features 
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 
 [dev-dependencies]
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain", "import-worker-fixtures"] }
+acacia-import-cli = { path = "../acacia-import-cli", features = ["import-worker-fixtures"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
+acacia-mesh = { path = "../acacia-mesh" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }
 acacia-ui = { path = "../acacia-ui", default-features = false }
 acacia-window = { path = "../acacia-window", default-features = false }
 tracing.workspace = true
