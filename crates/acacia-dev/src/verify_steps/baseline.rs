@@ -566,15 +566,20 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
                 "feature_contract",
             ],
             LibtestSelection::new(None, false, false),
-            vec![LibtestSuite::new(
-                "acacia-acceptance",
-                CargoTestTarget::IntegrationTest("feature_contract"),
-                vec![
-                    "checked_in_features_have_qualified_metadata_and_exact_step_matches",
-                    "deterministic_dev_filter_selects_the_exact_checked_in_scenarios",
-                ],
-                2,
-            )],
+            vec![
+                LibtestSuite::new(
+                    "acacia-acceptance",
+                    CargoTestTarget::IntegrationTest("feature_contract"),
+                    vec![
+                        "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
+                        "deterministic_dev_filter_selects_the_exact_checked_in_scenarios",
+                    ],
+                    5,
+                )
+                .with_passed_inventory_digest(
+                    "d851f9b9c722ab4c0512d0ac5e5b039e6a9688d73418c09817b1b440efd206e9",
+                ),
+            ],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
@@ -598,10 +603,6 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
             "selected=",
             4,
         ))
-        .with_workspace_env(
-            "ACACIA_ACCEPTANCE_FEATURES",
-            "crates/acacia-acceptance/tests/features",
-        )
         .with_workspace_env(
             "ACACIA_ACCEPTANCE_EVIDENCE",
             "target/acacia-dev/evidence/acceptance.tsv",
