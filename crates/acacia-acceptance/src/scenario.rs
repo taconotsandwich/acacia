@@ -21,8 +21,8 @@ use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 pub(crate) use adapters::fixed_timestep_seconds;
 use adapters::InstalledAdapterRegistry;
 pub use adapters::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RuntimePlayAdapter,
-    ScenarioAdapterResources,
+    AssetServerAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    RuntimePlayAdapter, ScenarioAdapterResources,
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
@@ -238,6 +238,7 @@ pub struct ScenarioScope {
     plan: Option<ScenarioPlan>,
     evidence: Option<ScenarioEvidenceDraft>,
     runtime_play: Option<RuntimePlayAdapter>,
+    asset_server: Option<AssetServerAdapter>,
     installed_adapters: InstalledAdapterRegistry,
     fixture: Option<FixtureWorkspace>,
     processes: ScenarioProcessRegistry,
@@ -300,6 +301,14 @@ impl ScenarioScope {
         {
             self.install_runtime_play()?;
         }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::AssetServer)
+        {
+            self.install_asset_server()?;
+        }
         Ok(())
     }
 
@@ -361,11 +370,14 @@ impl ScenarioScope {
 
     #[must_use]
     pub fn installed_adapter_reports(&self) -> Vec<InstalledAdapterReport> {
-        self.runtime_play
-            .as_ref()
-            .map(RuntimePlayAdapter::installation)
-            .into_iter()
-            .collect()
+        let mut reports = Vec::with_capacity(2);
+        if let Some(runtime_play) = &self.runtime_play {
+            reports.push(runtime_play.installation());
+        }
+        if let Some(asset_server) = &self.asset_server {
+            reports.push(asset_server.installation());
+        }
+        reports
     }
 
     pub const fn processes_mut(&mut self) -> &mut ScenarioProcessRegistry {

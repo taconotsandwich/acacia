@@ -422,6 +422,10 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../acacia-acceptance/src/scenario/adapters.rs"),
     ),
     (
+        "crates/acacia-acceptance/src/scenario/adapters/asset_server.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/adapters/asset_server.rs"),
+    ),
+    (
         "crates/acacia-acceptance/src/scenario/adapters/installation.rs",
         include_str!("../../../../acacia-acceptance/src/scenario/adapters/installation.rs"),
     ),

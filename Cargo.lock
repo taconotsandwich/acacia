@@ -55,6 +55,7 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-runtime",
  "acacia-gpu",
+ "acacia-loader",
  "acacia-node",
  "acacia-process-supervisor",
  "acacia-script-cs",
