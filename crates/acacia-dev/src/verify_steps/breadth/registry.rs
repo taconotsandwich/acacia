@@ -11,6 +11,7 @@ const E9: &[u8] = include_bytes!("e9.tsv");
 const E10: &[u8] = include_bytes!("e10.tsv");
 const E11: &[u8] = include_bytes!("e11.tsv");
 const E12: &[u8] = include_bytes!("e12.tsv");
+const IMPORT_WORKER_OWNERS: &[&str] = &["acacia-editor-shell", "acacia-import"];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum SelectionMode {
@@ -199,7 +200,7 @@ fn parse_row(
     }
     let fixture = match fields[11] {
         "none" => Fixture::None,
-        "import-worker" if package == "acacia-import" => Fixture::ImportWorker,
+        "import-worker" if IMPORT_WORKER_OWNERS.contains(&package) => Fixture::ImportWorker,
         "import-worker" => {
             return Err(format!(
                 "breadth {batch} line {line_number} assigns the import worker to `{package}`"

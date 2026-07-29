@@ -175,7 +175,34 @@ fn parser_rejects_wrong_packages_targets_and_name_ledgers() {
             .unwrap_err()
             .contains("both required and ignored")
     );
+}
 
+#[test]
+fn parser_accepts_import_worker_for_closed_owner_allowlist() {
+    for package in ["acacia-editor-shell", "acacia-import"] {
+        let args = format!("test|-p|{package}");
+        let fixture = row(
+            "breadth.e9.import-worker",
+            package,
+            [
+                "wide",
+                &args,
+                "lib",
+                "1",
+                "sentinel",
+                "-",
+                DIGEST,
+                "import-worker",
+            ],
+        );
+
+        let rows = parse_shard("e9", source(&fixture)).unwrap();
+        assert_eq!(rows[0].fixture, Fixture::ImportWorker);
+    }
+}
+
+#[test]
+fn parser_rejects_import_worker_for_unrelated_owner() {
     let wrong_fixture = row(
         "breadth.e9.core",
         "acacia-core",
@@ -190,11 +217,9 @@ fn parser_rejects_wrong_packages_targets_and_name_ledgers() {
             "import-worker",
         ],
     );
-    assert!(
-        parse_shard("e9", source(&wrong_fixture))
-            .unwrap_err()
-            .contains("import worker")
-    );
+    let error = parse_shard("e9", source(&wrong_fixture)).unwrap_err();
+    assert!(error.contains("import worker"), "{error}");
+    assert!(error.contains("acacia-core"), "{error}");
 }
 
 #[test]
