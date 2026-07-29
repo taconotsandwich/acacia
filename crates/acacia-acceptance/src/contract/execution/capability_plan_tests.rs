@@ -58,9 +58,15 @@ fn gpu_lease() -> CapabilityProbeLease {
         ScenarioCapability::Gpu,
         "wgpu-adapter",
         CapabilityProbeFacts::Gpu {
+            backend_id: 1,
+            backend_name: "metal".to_owned(),
+            adapter_backend_index: 0,
             adapter_name: "Metal adapter".to_owned(),
-            backend: "metal".to_owned(),
-            device_name: "Apple GPU".to_owned(),
+            device_class: acacia_gpu::DeviceClass::Integrated,
+            vendor_id: None,
+            device_id: None,
+            driver: None,
+            selection_attempt_count: 1,
         },
         Cell::new(7),
     )
@@ -74,6 +80,7 @@ fn native_ffi_lease() -> CapabilityProbeLease {
         CapabilityProbeFacts::NativeFfi {
             library_path: PathBuf::from("/tmp/libacacia-managed-test"),
             loaded_symbol: "acacia_managed_init".to_owned(),
+            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
         },
         Cell::new(11),
     )

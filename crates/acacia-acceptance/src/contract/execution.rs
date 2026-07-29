@@ -2,6 +2,7 @@ mod capability_plan;
 #[cfg(test)]
 mod capability_plan_tests;
 mod preflight;
+mod probes;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -26,6 +27,7 @@ pub use preflight::{
     CapabilityPreflightStatus, CapabilityPreflightSummary, CapabilityProbeFacts,
     CapabilityProbeLease, CapabilityProbeRegistry,
 };
+pub use probes::{collect_host_capability_probes, HostCapabilityProbeCollectionError};
 
 const SCENARIO_TAG: &str = "scenario:";
 const AUTOMATION_TAG: &str = "automation:";

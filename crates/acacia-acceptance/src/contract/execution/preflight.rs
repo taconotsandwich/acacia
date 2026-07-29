@@ -13,13 +13,20 @@ use crate::contract::{PlatformTarget, ScenarioCapability};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CapabilityProbeFacts {
     Gpu {
+        backend_id: u64,
+        backend_name: String,
+        adapter_backend_index: u32,
         adapter_name: String,
-        backend: String,
-        device_name: String,
+        device_class: acacia_gpu::DeviceClass,
+        vendor_id: Option<u32>,
+        device_id: Option<u32>,
+        driver: Option<String>,
+        selection_attempt_count: usize,
     },
     NativeFfi {
         library_path: PathBuf,
         loaded_symbol: String,
+        abi_marker: u32,
     },
     Dotnet {
         host_path: PathBuf,
@@ -66,16 +73,42 @@ impl CapabilityProbeFacts {
     fn validate(&self) -> Result<(), String> {
         match self {
             Self::Gpu {
+                backend_id,
+                backend_name,
                 adapter_name,
-                backend,
-                device_name,
-            } => require_strings([adapter_name, backend, device_name]),
+                driver,
+                selection_attempt_count,
+                ..
+            } => {
+                if *backend_id == 0 {
+                    return Err("GPU capability probe backend ID must not be zero".to_owned());
+                }
+                if *selection_attempt_count == 0 {
+                    return Err(
+                        "GPU capability probe must retain at least one selection attempt"
+                            .to_owned(),
+                    );
+                }
+                require_strings([backend_name, adapter_name])?;
+                if let Some(driver) = driver {
+                    require_strings([driver])?;
+                }
+                Ok(())
+            }
             Self::NativeFfi {
                 library_path,
                 loaded_symbol,
+                abi_marker,
             } => {
                 require_absolute_paths([library_path.as_path()])?;
-                require_strings([loaded_symbol])
+                require_strings([loaded_symbol])?;
+                if *abi_marker != acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1 {
+                    return Err(format!(
+                        "native FFI capability probe ABI marker must be {:#010x}",
+                        acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
+                    ));
+                }
+                Ok(())
             }
             Self::Dotnet {
                 host_path,

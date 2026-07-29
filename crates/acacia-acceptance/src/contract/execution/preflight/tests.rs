@@ -20,9 +20,15 @@ fn gpu_lease() -> CapabilityProbeLease {
         ScenarioCapability::Gpu,
         "wgpu-adapter",
         CapabilityProbeFacts::Gpu {
+            backend_id: 1,
+            backend_name: "metal".to_owned(),
+            adapter_backend_index: 0,
             adapter_name: "Metal adapter".to_owned(),
-            backend: "metal".to_owned(),
-            device_name: "Apple GPU".to_owned(),
+            device_class: acacia_gpu::DeviceClass::Integrated,
+            vendor_id: None,
+            device_id: None,
+            driver: None,
+            selection_attempt_count: 1,
         },
         std::cell::Cell::new(7),
     )

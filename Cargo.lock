@@ -51,10 +51,13 @@ dependencies = [
 name = "acacia-acceptance"
 version = "0.1.0"
 dependencies = [
+ "acacia-dylib",
  "acacia-editor-play",
  "acacia-editor-runtime",
+ "acacia-gpu",
  "acacia-node",
  "acacia-process-supervisor",
+ "acacia-script-cs",
  "acacia-validation",
  "cucumber",
  "futures",
