@@ -10,6 +10,8 @@ use acacia_editor::{
 
 use crate::{identify_fixture_source, FixtureIdentity, FixtureSourceKind, FixtureWorkspace};
 
+use super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact};
+
 pub(super) const CAMERA_ID: &str = "81000000-0000-4000-8000-000000000011";
 pub(super) const DISABLED_ROOT_ID: &str = "81000000-0000-4000-8000-000000000012";
 pub(super) const FIXTURE_NAME: &str = "editor_authoring";
@@ -90,6 +92,7 @@ scale = [
 pub(super) struct DirectEditorFixture {
     identity: FixtureIdentity,
     workspace: FixtureWorkspace,
+    import_worker: RequiredExecutableArtifact,
     pub(super) session: EditorSession,
 }
 
@@ -105,6 +108,9 @@ impl DirectEditorFixture {
         .expect("capture immutable editor-authoring fixture identity");
         let workspace =
             FixtureWorkspace::copy_from_identity(&identity).expect("copy editor fixture");
+        let import_worker =
+            RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
+                .expect("bind the exact import worker executable before opening the editor");
         let (session, loaded) =
             EditorSession::open_project(workspace.working_root()).expect("open editor fixture");
         assert_eq!(loaded.name, FIXTURE_NAME);
@@ -118,6 +124,7 @@ impl DirectEditorFixture {
         Self {
             identity,
             workspace,
+            import_worker,
             session,
         }
     }
@@ -134,6 +141,7 @@ impl DirectEditorFixture {
         let Self {
             identity,
             workspace,
+            import_worker,
             session,
         } = self;
         let scenario_root = workspace.scenario_root().to_owned();
@@ -145,6 +153,9 @@ impl DirectEditorFixture {
         identity
             .validate_current_source()
             .expect("editor fixture source must remain byte-for-byte immutable");
+        import_worker
+            .validate_unchanged()
+            .expect("editor import worker executable must remain byte-for-byte unchanged");
     }
 }
 
