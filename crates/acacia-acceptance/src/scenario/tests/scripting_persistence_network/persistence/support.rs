@@ -183,6 +183,12 @@ pub(super) fn approved_save_bytes() -> Vec<u8> {
         .collect()
 }
 
+pub(super) fn corrupt_save_bytes() -> Vec<u8> {
+    let mut bytes = approved_save_bytes();
+    bytes.pop();
+    bytes
+}
+
 pub(super) fn expected_inspection(timestamp_unix_seconds: i64) -> InspectedSave {
     InspectedSave {
         format: REVIEWED_FORMAT,
