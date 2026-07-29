@@ -8,6 +8,7 @@ use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
 use super::super::*;
 
 const RELOAD_ID: &str = "02000000-0000-4000-8000-000000000001";
+pub(super) const REVIEWED_REJECTION: &str = "reviewed reload rejection";
 
 pub(super) fn asset_scope() -> (ScenarioScope, std::path::PathBuf) {
     let metadata = metadata_with(
@@ -50,6 +51,7 @@ keys = ["project://assets/{key}"]
 pub(super) struct PrefixLoader {
     prefix: &'static str,
     extension: &'static str,
+    reject: bool,
 }
 
 impl PrefixLoader {
@@ -57,6 +59,7 @@ impl PrefixLoader {
         Self {
             prefix: "a",
             extension: "a",
+            reject: false,
         }
     }
 
@@ -64,6 +67,15 @@ impl PrefixLoader {
         Self {
             prefix: "b",
             extension: "b",
+            reject: false,
+        }
+    }
+
+    pub(super) const fn rejecting_b() -> Self {
+        Self {
+            prefix: "b",
+            extension: "b",
+            reject: true,
         }
     }
 }
@@ -72,6 +84,9 @@ impl AssetLoader for PrefixLoader {
     type Asset = TextAsset;
 
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<TextAsset, AssetError> {
+        if self.reject && bytes == b"reject" {
+            return Err(AssetError::Deserialize(REVIEWED_REJECTION.to_owned()));
+        }
         let content = std::str::from_utf8(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
         Ok(TextAsset {
