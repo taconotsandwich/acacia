@@ -15,16 +15,18 @@ fn runtime_play_installs_scenario_owned_user_paths() {
     let (mut scope, _) = installed_scope("falling_body");
     let scenario_root = install_planned_workspace(&mut scope);
     let working_root = scope.fixture().unwrap().working_root().to_owned();
+    let expected_user_root = scenario_root.join("user");
 
     assert_eq!(
         scope.runtime_play().unwrap().user_data_root(),
-        working_root.join(".acacia-user")
+        expected_user_root
     );
     assert!(scope
         .runtime_play()
         .unwrap()
         .user_data_root()
-        .starts_with(&working_root));
+        .starts_with(&scenario_root));
+    assert!(!expected_user_root.starts_with(&working_root));
 
     assert!(scope.teardown().unwrap().is_success());
     assert!(!scenario_root.exists());

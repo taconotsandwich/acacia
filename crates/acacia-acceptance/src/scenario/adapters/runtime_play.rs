@@ -27,6 +27,7 @@ impl RuntimePlayAdapter {
         clock: ClockControl,
         randomness: RandomnessControl,
         filesystem_root: &Path,
+        scenario_root: &Path,
     ) -> Result<Self, String> {
         if let RandomnessControl::Seed(seed) = randomness {
             return Err(format!(
@@ -40,7 +41,21 @@ impl RuntimePlayAdapter {
                 filesystem_root.display()
             ));
         }
-        let user_data_root = filesystem_root.join(".acacia-user");
+        if !scenario_root.is_dir() || !filesystem_root.starts_with(scenario_root) {
+            return Err(format!(
+                "runtime-play scenario root {} does not own project root {}",
+                scenario_root.display(),
+                filesystem_root.display()
+            ));
+        }
+        let user_data_root = scenario_root.join("user");
+        if user_data_root.starts_with(filesystem_root) {
+            return Err(format!(
+                "runtime-play user-data root {} must not be inside authored project root {}",
+                user_data_root.display(),
+                filesystem_root.display()
+            ));
+        }
         let mut backend =
             RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(&user_data_root));
         match clock {
@@ -135,8 +150,8 @@ impl RuntimePlayAdapter {
     }
 
     #[cfg(test)]
-    pub(crate) fn unconfigured_for_test(filesystem_root: &Path) -> Self {
-        let user_data_root = filesystem_root.join(".acacia-user");
+    pub(crate) fn unconfigured_for_test(filesystem_root: &Path, scenario_root: &Path) -> Self {
+        let user_data_root = scenario_root.join("user");
         Self {
             backend: RuntimePlayBackend::new()
                 .with_user_paths(AcaciaPaths::from_root(&user_data_root)),

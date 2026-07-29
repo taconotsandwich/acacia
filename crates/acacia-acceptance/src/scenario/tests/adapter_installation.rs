@@ -249,7 +249,10 @@ fn asset_server_installation_preserves_runtime_play_controls() {
 fn declared_timestep_with_default_backend_fails_installation() {
     let (scope, _) = installed_scope("falling_body");
     let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
-    let adapter = RuntimePlayAdapter::unconfigured_for_test(workspace.working_root());
+    let adapter = RuntimePlayAdapter::unconfigured_for_test(
+        workspace.working_root(),
+        workspace.scenario_root(),
+    );
     let expected = ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap());
 
     let error = adapter

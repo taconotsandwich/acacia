@@ -351,7 +351,13 @@ impl ScenarioScope {
                 .reject("runtime-play installation requires an installed fixture workspace"));
         };
         let filesystem_root = fixture.working_root().to_owned();
-        let adapter = match RuntimePlayAdapter::install(clock, randomness, &filesystem_root) {
+        let scenario_root = fixture.scenario_root().to_owned();
+        let adapter = match RuntimePlayAdapter::install(
+            clock,
+            randomness,
+            &filesystem_root,
+            &scenario_root,
+        ) {
             Ok(adapter) => adapter,
             Err(error) => {
                 let error = format!("install adapter `runtime-play`: {error}");
