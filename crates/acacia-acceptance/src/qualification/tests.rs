@@ -1,13 +1,23 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_validation::{EvidenceDigest, OracleIndependence, ValidationOutcome};
+use acacia_validation::{
+    EvidenceDefinitionId, EvidenceDigest, OracleIndependence, ValidationOutcome,
+};
 
-use super::test_support::{
-    automated, fixture, fixtures, qualify, report, scenario, scenario_evidence, TempRepository,
+use super::{
+    catalog_from_metadata,
+    test_support::{
+        approved_catalog, automated, feature_snapshot, fixture, fixtures, qualify, report,
+        scenario, scenario_evidence, TempRepository, TEST_REVISION,
+    },
+    TrustedRepository,
 };
 use crate::{
-    contract::TestAuthorityScenario, fixture::fixture_content_digest, AcceptanceEnvironment,
-    EvidenceReport,
+    contract::{ScenarioEvidencePolicy, TestAuthorityScenario},
+    fixture::fixture_content_digest,
+    AcceptanceEnvironment, EvidenceReport, ExpectedValueAuthority, ObservationContract,
+    ObservationExpectation, ObservationId, ObservationRequirement, ObservationSetContract,
+    ObservationUnit, ObservationValue, ScenarioReviewStatus,
 };
 
 #[test]
@@ -28,6 +38,45 @@ fn complete_selected_suite_qualifies_its_exact_scope() {
     assert!(qualification.qualifies_scope());
     assert_eq!(qualification.catalog.requirements.len(), 2);
     assert_eq!(qualification.evidence.mappings().len(), 2);
+    let oracle_ids = qualification
+        .evidence
+        .mappings()
+        .iter()
+        .map(|mapping| mapping.oracle_id().clone())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        oracle_ids,
+        BTreeSet::from([
+            TestAuthorityScenario::HeadlessA.oracle_id(),
+            TestAuthorityScenario::HeadlessB.oracle_id(),
+        ])
+    );
+    let catalog_oracle_ids = qualification
+        .catalog
+        .requirements
+        .iter()
+        .flat_map(|requirement| requirement.oracles.iter())
+        .map(|oracle| oracle.id.clone())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(catalog_oracle_ids, oracle_ids);
+    let definition_ids = qualification
+        .evidence
+        .mappings()
+        .iter()
+        .map(|mapping| mapping.definition_id().clone())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        definition_ids,
+        BTreeSet::from([
+            EvidenceDefinitionId::parse("acceptance.authority-headless-a-001").unwrap(),
+            EvidenceDefinitionId::parse("acceptance.authority-headless-b-001").unwrap(),
+        ])
+    );
+    assert!(qualification.evidence.mappings().iter().all(|mapping| {
+        metadata
+            .iter()
+            .all(|scenario| mapping.oracle_id().as_str() != scenario.scenario_id.as_str())
+    }));
     assert_eq!(
         qualification.assessment.outcome(),
         ValidationOutcome::Passed
@@ -35,6 +84,44 @@ fn complete_selected_suite_qualifies_its_exact_scope() {
     let source = &qualification.catalog.requirements[0].sources[0];
     assert!(source.document.starts_with(super::INVENTORY_DOCUMENT));
     assert!(source.locator.contains("line 4: scenario"));
+}
+
+#[test]
+fn formal_catalog_digest_binds_observation_policy_tolerance() {
+    let repository = TempRepository::new();
+    let scenario = TestAuthorityScenario::HeadlessA;
+    let metadata = vec![super::test_support::scenario(&repository, scenario)];
+    let statuses = [(scenario, ScenarioReviewStatus::Approved)];
+    let base = approved_catalog(&repository)
+        .with_test_evidence_policy(scenario, tolerance_policy(scenario, 0.25))
+        .unwrap();
+    let changed = crate::ScenarioCatalog::from_test_authority(&statuses)
+        .unwrap()
+        .with_test_evidence_policy(scenario, tolerance_policy(scenario, 0.5))
+        .unwrap();
+    let snapshot = feature_snapshot(&repository);
+    let base_reviewed = base
+        .review_for_tests(repository.root(), snapshot.clone())
+        .unwrap();
+    let changed_reviewed = changed
+        .review_for_tests(repository.root(), snapshot)
+        .unwrap();
+
+    let digest = |reviewed: &crate::ReviewedFeatureCorpus| {
+        let trusted = TrustedRepository::open(reviewed).unwrap();
+        catalog_from_metadata(
+            &trusted,
+            reviewed.catalog(),
+            &metadata,
+            TEST_REVISION,
+            Some(automated(AcceptanceEnvironment::Headless)),
+        )
+        .unwrap()
+        .digest()
+        .unwrap()
+    };
+
+    assert_ne!(digest(&base_reviewed), digest(&changed_reviewed));
 }
 
 #[test]
@@ -154,4 +241,29 @@ fn extra_fixture_identity_fails_before_assessment() {
     assert!(error
         .to_string()
         .contains("resolved fixture identities do not exactly cover"));
+}
+
+fn tolerance_policy(scenario: TestAuthorityScenario, tolerance: f64) -> ScenarioEvidencePolicy {
+    let observation_id = ObservationId::parse("scenario.result").unwrap();
+    ScenarioEvidencePolicy::new(
+        EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.id())).unwrap(),
+        scenario.oracle_id(),
+        vec![observation_id.clone()],
+        ObservationSetContract::new(vec![ObservationContract::new(
+            observation_id,
+            ObservationRequirement::Required,
+            ObservationUnit::WorldUnits,
+            ObservationExpectation::WithinAbsolute {
+                expected: ObservationValue::from_f64(10.0),
+                tolerance: ObservationValue::from_f64(tolerance),
+            },
+            ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
+                scenario.source().as_bytes(),
+            )),
+        )
+        .unwrap()])
+        .unwrap(),
+        Vec::new(),
+    )
+    .unwrap()
 }

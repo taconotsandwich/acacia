@@ -13,7 +13,7 @@ use std::{
 
 use acacia_validation::{
     AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError,
-    EvidenceBundle, EvidenceValidationError, Oracle, OracleClass, OracleId, OracleIndependence,
+    EvidenceBundle, EvidenceValidationError, Oracle, OracleClass, OracleIndependence,
     OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
     RequirementInventory, ValidationCatalog, VerificationBoundary,
 };
@@ -321,22 +321,27 @@ fn catalog_from_metadata(
             .collect::<Result<Vec<_>, _>>()?;
         let mut oracles = Vec::with_capacity(seed.scenarios.len());
         let mut evidence = Vec::with_capacity(seed.scenarios.len());
+        let mut negative_controls = Vec::new();
         for scenario in &seed.scenarios {
-            let oracle_id = OracleId::parse(scenario.scenario_id.as_str()).map_err(|error| {
+            let policy = if target.is_some() {
+                scenario_catalog.approved_evidence_policy(&scenario.scenario_id)
+            } else {
+                scenario_catalog.audit_evidence_policy(&scenario.scenario_id)
+            }
+            .ok_or_else(|| {
+                let authority = if target.is_some() {
+                    "approved"
+                } else {
+                    "declared"
+                };
                 invalid_input(format!(
-                    "scenario `{}` cannot identify an acceptance oracle: {error}",
-                    scenario.scenario_id
+                    "scenario `{}` has no {authority} closed-catalog evidence policy",
+                    scenario.scenario_id,
                 ))
             })?;
-            let evidence_id = scenario_catalog
-                .evidence_id(&scenario.scenario_id)
-                .cloned()
-                .ok_or_else(|| {
-                    invalid_input(format!(
-                        "scenario `{}` has no closed-catalog evidence binding",
-                        scenario.scenario_id
-                    ))
-                })?;
+            let oracle_id = policy.oracle_id().clone();
+            let evidence_id = policy.evidence_id().clone();
+            let policy_digest = policy.digest();
             oracles.push(Oracle {
                 id: oracle_id.clone(),
                 class: scenario.oracle_class,
@@ -344,7 +349,7 @@ fn catalog_from_metadata(
                 strength: oracle_strength(scenario.oracle_class, scenario.oracle_independence),
                 boundary: oracle_boundary(scenario.oracle_class, scenario.oracle_independence),
                 description: format!(
-                    "{} [{} / {}]",
+                    "{} [{} / {}; evidence-policy={policy_digest}]",
                     scenario.scenario,
                     scenario.environment.as_str(),
                     scenario.automation
@@ -356,6 +361,7 @@ fn catalog_from_metadata(
                 environment: scenario.environment.as_str().to_owned(),
                 required: true,
             });
+            negative_controls.extend(policy.negative_controls().iter().cloned());
         }
         requirements.push(Requirement {
             id,
@@ -369,7 +375,7 @@ fn catalog_from_metadata(
             sources,
             oracles,
             evidence,
-            negative_controls: Vec::new(),
+            negative_controls,
         });
     }
     Ok(ValidationCatalog {

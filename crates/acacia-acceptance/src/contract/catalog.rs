@@ -2,10 +2,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Component, Path, PathBuf},
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        OnceLock,
-    },
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 use acacia_validation::{
@@ -14,13 +11,21 @@ use acacia_validation::{
 };
 
 use super::{
-    validate_feature_schema, AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep,
-    PlatformTarget, RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
+    validate_feature_schema, AcceptanceEnvironment, AutomationMode, ClockControl, PlatformTarget,
+    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
 };
 use crate::feature_identity::FeatureCorpusSnapshot;
 
+mod checked_in;
+mod policy;
+#[cfg(test)]
+mod policy_digest_tests;
+#[cfg(test)]
+mod policy_tests;
 #[cfg(test)]
 mod test_authority;
+pub use checked_in::checked_in_scenario_catalog;
+pub(crate) use policy::ScenarioEvidencePolicy;
 #[cfg(test)]
 pub(crate) use test_authority::TestAuthorityScenario;
 
@@ -53,6 +58,7 @@ pub struct ScenarioCatalogEntry {
     platform_target: Option<PlatformTarget>,
     adapters: BTreeSet<ScenarioAdapter>,
     capabilities: BTreeSet<ScenarioCapability>,
+    evidence_policy: ScenarioEvidencePolicy,
     review_status: ScenarioReviewStatus,
     reviewed_source_path: Option<PathBuf>,
     reviewed_source_digest: Option<EvidenceDigest>,
@@ -82,6 +88,16 @@ impl ScenarioCatalogEntry {
     #[must_use]
     pub fn reviewed_source_digest(&self) -> Option<&EvidenceDigest> {
         self.reviewed_source_digest.as_ref()
+    }
+
+    #[must_use]
+    pub(crate) const fn audit_evidence_policy(&self) -> &ScenarioEvidencePolicy {
+        &self.evidence_policy
+    }
+
+    #[must_use]
+    pub(crate) fn approved_evidence_policy(&self) -> Option<&ScenarioEvidencePolicy> {
+        (self.review_status == ScenarioReviewStatus::Approved).then_some(&self.evidence_policy)
     }
 }
 
@@ -196,6 +212,9 @@ impl ScenarioCatalog {
         }
         let mut scenario_ids = BTreeSet::new();
         let mut evidence_ids = BTreeSet::new();
+        let mut oracle_ids = BTreeSet::new();
+        let mut negative_control_ids = BTreeSet::new();
+        let mut mutation_ids = BTreeSet::new();
         for entry in &entries {
             if !scenario_ids.insert(entry.scenario_id()) {
                 return Err(format!(
@@ -208,6 +227,60 @@ impl ScenarioCatalog {
                     "scenario catalog contains duplicate evidence ID `{}`",
                     entry.evidence_id()
                 ));
+            }
+            if entry.evidence_id() != entry.evidence_policy.evidence_id() {
+                return Err(format!(
+                    "scenario `{}` binds evidence ID `{}` but its evidence policy declares `{}`",
+                    entry.scenario_id(),
+                    entry.evidence_id(),
+                    entry.evidence_policy.evidence_id()
+                ));
+            }
+            if !oracle_ids.insert(entry.evidence_policy.oracle_id()) {
+                return Err(format!(
+                    "scenario catalog contains duplicate oracle ID `{}`",
+                    entry.evidence_policy.oracle_id()
+                ));
+            }
+            for control in entry.evidence_policy.negative_controls() {
+                if !negative_control_ids.insert(&control.id) {
+                    return Err(format!(
+                        "scenario catalog contains duplicate negative-control ID `{}`",
+                        control.id
+                    ));
+                }
+                if !mutation_ids.insert(&control.mutation_id) {
+                    return Err(format!(
+                        "scenario catalog contains duplicate mutation ID `{}`",
+                        control.mutation_id
+                    ));
+                }
+            }
+            if entry.review_status == ScenarioReviewStatus::Approved
+                && entry.criticality == RequirementCriticality::Critical
+            {
+                if !entry.oracle_independence.is_independent() {
+                    return Err(format!(
+                        "approved critical scenario `{}` requires an independent oracle",
+                        entry.scenario_id()
+                    ));
+                }
+                if !oracle_class_qualifies_critical(entry.oracle_class) {
+                    return Err(format!(
+                        "approved critical scenario `{}` uses oracle class `{}` that cannot \
+                         qualify critical evidence",
+                        entry.scenario_id(),
+                        entry.oracle_class.as_str()
+                    ));
+                }
+                if entry.evidence_policy.negative_controls().is_empty() {
+                    return Err(format!(
+                        "approved critical scenario `{}` requires a negative control linked to \
+                         oracle `{}`",
+                        entry.scenario_id(),
+                        entry.evidence_policy.oracle_id()
+                    ));
+                }
             }
         }
         Ok(Self { entries })
@@ -452,14 +525,24 @@ impl ScenarioCatalog {
         })
     }
 
-    pub(crate) fn evidence_id(
+    pub(crate) fn audit_evidence_policy(
         &self,
         scenario_id: &GherkinScenarioId,
-    ) -> Option<&EvidenceDefinitionId> {
+    ) -> Option<&ScenarioEvidencePolicy> {
         self.entries
             .iter()
             .find(|entry| entry.scenario_id() == scenario_id)
-            .map(ScenarioCatalogEntry::evidence_id)
+            .map(ScenarioCatalogEntry::audit_evidence_policy)
+    }
+
+    pub(crate) fn approved_evidence_policy(
+        &self,
+        scenario_id: &GherkinScenarioId,
+    ) -> Option<&ScenarioEvidencePolicy> {
+        self.entries
+            .iter()
+            .find(|entry| entry.scenario_id() == scenario_id)
+            .and_then(ScenarioCatalogEntry::approved_evidence_policy)
     }
 
     #[cfg(test)]
@@ -472,70 +555,15 @@ impl ScenarioCatalog {
     }
 }
 
-#[must_use]
-pub fn checked_in_scenario_catalog() -> &'static ScenarioCatalog {
-    static CATALOG: OnceLock<ScenarioCatalog> = OnceLock::new();
-    CATALOG.get_or_init(|| {
-        ScenarioCatalog::new(
-            [
-                (
-                    "runtime-play-smoke-001",
-                    "runtime.play-mode.snapshot",
-                    "acceptance.runtime-play-smoke-001",
-                    OracleClass::StateTransition,
-                ),
-                (
-                    "runtime-physics-gravity-001",
-                    "runtime.physics.deterministic-gravity",
-                    "acceptance.runtime-physics-gravity-001",
-                    OracleClass::Property,
-                ),
-                (
-                    "runtime-play-reset-001",
-                    "runtime.play-mode.authored-state-reset",
-                    "acceptance.runtime-play-reset-001",
-                    OracleClass::StateTransition,
-                ),
-                (
-                    "runtime-physics-frame-partition-001",
-                    "runtime.physics.frame-partition-determinism",
-                    "acceptance.runtime-physics-frame-partition-001",
-                    OracleClass::Metamorphic,
-                ),
-            ]
-            .into_iter()
-            .map(
-                |(scenario, requirement, evidence, oracle_class)| ScenarioCatalogEntry {
-                    binding: GherkinScenarioBinding::new(
-                        GherkinScenarioId::parse(scenario)
-                            .expect("checked-in scenario catalog IDs are valid"),
-                        RequirementId::parse(requirement)
-                            .expect("checked-in scenario requirement IDs are valid"),
-                        EvidenceDefinitionId::parse(evidence)
-                            .expect("checked-in scenario evidence IDs are valid"),
-                    ),
-                    criticality: RequirementCriticality::Required,
-                    oracle_class,
-                    oracle_independence: OracleIndependence::IndependentlyDerived,
-                    automation: AutomationMode::Automated,
-                    clock: ClockControl::Fixed(
-                        FixedTimestep::parse("1/60")
-                            .expect("checked-in fixed timestep is canonical"),
-                    ),
-                    randomness: RandomnessControl::None,
-                    environment: AcceptanceEnvironment::Headless,
-                    platform_target: None,
-                    adapters: BTreeSet::from([ScenarioAdapter::RuntimePlay]),
-                    capabilities: BTreeSet::new(),
-                    review_status: ScenarioReviewStatus::Disputed,
-                    reviewed_source_path: None,
-                    reviewed_source_digest: None,
-                },
-            )
-            .collect(),
-        )
-        .expect("checked-in acceptance scenario catalog is valid")
-    })
+fn oracle_class_qualifies_critical(oracle_class: OracleClass) -> bool {
+    !matches!(
+        oracle_class,
+        OracleClass::Property
+            | OracleClass::RoundTrip
+            | OracleClass::StructuralInspection
+            | OracleClass::RegressionSnapshot
+            | OracleClass::HumanReview
+    )
 }
 
 fn metadata_location(metadata: &ScenarioMetadata) -> String {

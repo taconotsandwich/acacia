@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{
-    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceSubject, OracleId, RunIdentity,
+    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceSubject, RunIdentity,
     TargetCardinality, ValidationOutcome,
 };
 
@@ -66,25 +66,18 @@ pub(super) fn evidence_from_report(
             execution_ids.len(),
             observed_targets,
         )?;
-        let oracle_id = OracleId::parse(scenario.scenario_id.as_str()).map_err(|error| {
-            invalid_input(format!(
-                "scenario `{}` cannot identify an acceptance oracle: {error}",
-                scenario.scenario_id
-            ))
-        })?;
-        let evidence_id = scenario_catalog
-            .evidence_id(&scenario.scenario_id)
-            .cloned()
+        let policy = scenario_catalog
+            .approved_evidence_policy(&scenario.scenario_id)
             .ok_or_else(|| {
                 invalid_input(format!(
-                    "scenario `{}` has no closed-catalog evidence binding",
+                    "scenario `{}` has no approved closed-catalog evidence policy",
                     scenario.scenario_id
                 ))
             })?;
         let subject = EvidenceSubject::new(
-            evidence_id,
+            policy.evidence_id().clone(),
             scenario.requirement_id.clone(),
-            oracle_id,
+            policy.oracle_id().clone(),
             scenario.environment.as_str(),
         )?;
         mappings.push(EvidenceMapping::new(

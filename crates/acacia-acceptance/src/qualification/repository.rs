@@ -105,11 +105,11 @@ impl<'corpus> TrustedRepository<'corpus> {
             )));
         }
         if scenario_catalog
-            .evidence_id(&scenario.scenario_id)
+            .audit_evidence_policy(&scenario.scenario_id)
             .is_none()
         {
             return Err(invalid_input(format!(
-                "scenario `{}` is absent from the reviewed catalog",
+                "scenario `{}` has no declared policy in the reviewed catalog",
                 scenario.scenario_id
             )));
         }

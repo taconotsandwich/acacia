@@ -221,6 +221,16 @@ impl ObservationSetContract {
         Ok(contract)
     }
 
+    #[must_use]
+    pub fn contracts(&self) -> impl ExactSizeIterator<Item = &ObservationContract> {
+        self.contracts.values()
+    }
+
+    #[must_use]
+    pub fn contract(&self, id: &ObservationId) -> Option<&ObservationContract> {
+        self.contracts.get(id)
+    }
+
     pub fn finalize(
         &self,
         observations: Vec<ObservedObservation>,

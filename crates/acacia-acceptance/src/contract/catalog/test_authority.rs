@@ -5,13 +5,19 @@ use std::{
 
 use acacia_validation::{
     EvidenceDefinitionId, EvidenceDigest, GherkinScenarioBinding, GherkinScenarioId, OracleClass,
-    OracleIndependence, RequirementCriticality, RequirementId,
+    OracleId, OracleIndependence, RequirementCriticality, RequirementId,
 };
 
-use super::{ScenarioCatalog, ScenarioCatalogEntry, ScenarioReviewStatus};
-use crate::contract::{
-    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, RandomnessControl,
-    ScenarioAdapter, ScenarioMetadata,
+use super::{ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidencePolicy, ScenarioReviewStatus};
+use crate::{
+    contract::{
+        AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, RandomnessControl,
+        ScenarioAdapter, ScenarioMetadata,
+    },
+    evidence::{
+        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
+        ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
+    },
 };
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -32,6 +38,11 @@ impl TestAuthorityScenario {
             Self::ManualHeadless => "authority-manual-headless-001",
             Self::ManualEditor => "authority-manual-editor-001",
         }
+    }
+
+    pub(crate) fn oracle_id(self) -> OracleId {
+        OracleId::parse(format!("oracle.{}", self.id()))
+            .expect("fixed test authority oracle ID is valid")
     }
 
     pub(crate) const fn automation(self) -> AutomationMode {
@@ -116,6 +127,25 @@ impl TestAuthorityScenario {
 }
 
 impl ScenarioCatalog {
+    pub(crate) fn with_test_evidence_policy(
+        mut self,
+        scenario: TestAuthorityScenario,
+        evidence_policy: ScenarioEvidencePolicy,
+    ) -> Result<Self, String> {
+        let entry = self
+            .entries
+            .iter_mut()
+            .find(|entry| entry.scenario_id().as_str() == scenario.id())
+            .ok_or_else(|| {
+                format!(
+                    "test authority catalog has no scenario `{}` to replace",
+                    scenario.id()
+                )
+            })?;
+        entry.evidence_policy = evidence_policy;
+        Self::new(self.entries)
+    }
+
     pub(crate) fn from_test_authority(
         scenarios: &[(TestAuthorityScenario, ScenarioReviewStatus)],
     ) -> Result<Self, String> {
@@ -124,12 +154,33 @@ impl ScenarioCatalog {
             .map(|(scenario, review_status)| {
                 let metadata = scenario.metadata();
                 let source = scenario.source();
+                let source_digest = EvidenceDigest::from_bytes(source.as_bytes());
+                let evidence_id =
+                    EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.id()))
+                        .expect("fixed test authority evidence ID is valid");
+                let observation_id = ObservationId::parse("scenario.result")
+                    .expect("fixed test authority observation ID is valid");
+                let evidence_policy = ScenarioEvidencePolicy::new(
+                    evidence_id.clone(),
+                    scenario.oracle_id(),
+                    vec![observation_id.clone()],
+                    ObservationSetContract::new(vec![ObservationContract::new(
+                        observation_id,
+                        ObservationRequirement::Required,
+                        ObservationUnit::Unitless,
+                        ObservationExpectation::Exact(ObservationValue::Bool(true)),
+                        ExpectedValueAuthority::reviewed_literal(source_digest.clone()),
+                    )
+                    .expect("fixed test authority observation contract is valid")])
+                    .expect("fixed test authority observation set is valid"),
+                    Vec::new(),
+                )
+                .expect("fixed test authority evidence policy is valid");
                 ScenarioCatalogEntry {
                     binding: GherkinScenarioBinding::new(
                         metadata.scenario_id.clone(),
                         metadata.requirement_id.clone(),
-                        EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.id()))
-                            .expect("fixed test authority evidence ID is valid"),
+                        evidence_id,
                     ),
                     criticality: metadata.criticality,
                     oracle_class: metadata.oracle_class,
@@ -141,9 +192,10 @@ impl ScenarioCatalog {
                     platform_target: metadata.platform_target,
                     adapters: metadata.adapters,
                     capabilities: metadata.capabilities,
+                    evidence_policy,
                     review_status: *review_status,
                     reviewed_source_path: Some(scenario.relative_path()),
-                    reviewed_source_digest: Some(EvidenceDigest::from_bytes(source.as_bytes())),
+                    reviewed_source_digest: Some(source_digest),
                 }
             })
             .collect();
