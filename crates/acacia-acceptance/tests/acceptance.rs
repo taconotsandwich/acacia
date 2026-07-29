@@ -22,14 +22,14 @@ use std::{
 use acacia_acceptance::{
     default_features_path, default_local_fixtures_path, default_shared_samples_path,
     qualify_acceptance_report, required_runner_capabilities, resolve_scenario_fixtures,
-    review_feature_corpus, validate_feature_suite, validate_runner_capability_environment,
-    AcceptanceWorld, AutomatedEvidenceEnvelope, EvidenceOutput, ExecutionPartition,
-    FeatureCorpusSnapshot, ScenarioEvidenceCollector,
+    review_feature_corpus, runtime_scenario_execution_id, validate_feature_suite,
+    validate_runner_capability_environment, AcceptanceWorld, AutomatedEvidenceEnvelope,
+    EvidenceOutput, ExecutionPartition, FeatureCorpusSnapshot, ScenarioEvidenceCollector,
 };
-use cucumber::{gherkin::Feature, parser, writer::Basic, World, WriterExt as _};
+use cucumber::{feature::Ext as _, gherkin::Feature, parser, writer::Basic, World, WriterExt as _};
 use futures::FutureExt as _;
 use provenance::qualification_run;
-use runner_support::{execution_target, runtime_scenario_id};
+use runner_support::execution_target;
 
 #[derive(Clone, Copy, Debug, Default)]
 struct SnapshotParser;
@@ -131,7 +131,16 @@ fn main() {
             eprintln!("acceptance reviewed source reload failed: {error}");
             std::process::exit(1);
         });
-    let executable_features = executable_snapshot.features().to_vec();
+    let executable_features = executable_snapshot
+        .features()
+        .iter()
+        .cloned()
+        .map(|feature| feature.expand_examples())
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap_or_else(|error| {
+            eprintln!("acceptance reviewed Scenario Outline expansion failed: {error}");
+            std::process::exit(1);
+        });
     let writer = futures::executor::block_on(
         AcceptanceWorld::cucumber::<PathBuf>()
             .with_parser::<SnapshotParser, Vec<Feature>>(SnapshotParser)
@@ -139,10 +148,10 @@ fn main() {
             .before(move |_, _, scenario, world| {
                 let plans = scope_plans.clone();
                 async move {
-                    let scenario_id = runtime_scenario_id(&scenario.tags)
+                    let execution_id = runtime_scenario_execution_id(scenario)
                         .unwrap_or_else(|error| panic!("install scenario scope: {error}"));
                     let plan = plans
-                        .scenario_plan(&scenario_id)
+                        .scenario_plan(&execution_id)
                         .unwrap_or_else(|error| panic!("install scenario scope: {error}"));
                     world
                         .scope
@@ -153,10 +162,13 @@ fn main() {
             })
             .after(|_, _, scenario, _, world| {
                 async move {
-                    let scenario_id = runtime_scenario_id(&scenario.tags)
+                    let execution_id = runtime_scenario_execution_id(scenario)
                         .unwrap_or_else(|error| panic!("teardown scenario scope: {error}"));
                     let world = world.unwrap_or_else(|| {
-                        panic!("scenario `{scenario_id}` finished without an initialized world")
+                        panic!(
+                            "execution identity `{execution_id}` finished without an initialized \
+                             world"
+                        )
                     });
                     let report = world
                         .scope
@@ -164,7 +176,7 @@ fn main() {
                         .unwrap_or_else(|error| panic!("record scenario teardown: {error}"));
                     assert!(
                         report.is_success(),
-                        "scenario `{scenario_id}` teardown failed: {report}"
+                        "execution identity `{execution_id}` teardown failed: {report}"
                     );
                 }
                 .boxed_local()

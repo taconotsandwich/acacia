@@ -465,6 +465,10 @@ fn scenario_outline_requires_unique_case_ids() {
             "    Examples:\n      | case_id | value |\n      | repeated | first |\n      | repeated | second |\n",
             "duplicate Scenario Outline case_id `repeated`",
         ),
+        (
+            "    Examples:\n      | case_id | value | value |\n      | first-case | first | second |\n",
+            "duplicate Examples header `value` in columns 2 and 3",
+        ),
     ];
     for (examples, expected) in cases {
         let mut feature = Feature::parse(

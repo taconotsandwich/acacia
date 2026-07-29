@@ -19,9 +19,10 @@ use cucumber::{
 };
 
 use crate::{
-    fixture::fixture_step_selection, AutomationMode, ClockControl, ExecutionPartition,
-    ExecutionTarget, FixtureIdentity, GherkinScenarioId, PlatformTarget, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability, ScenarioMetadata, ScenarioTeardownReport,
+    fixture::fixture_step_selection, runtime_scenario_execution_id, AutomationMode, ClockControl,
+    ExecutionPartition, ExecutionTarget, FixtureIdentity, PlatformTarget, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
+    ScenarioTeardownReport,
 };
 
 pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
@@ -89,10 +90,10 @@ struct RunningScenario {
 #[derive(Debug)]
 struct EvidenceAccumulator {
     target: ExecutionTarget,
-    expected: HashMap<String, EvidenceSeed>,
-    running: HashMap<String, RunningScenario>,
-    completed: BTreeMap<String, ScenarioEvidence>,
-    pending_teardowns: BTreeMap<String, ScenarioTeardownReport>,
+    expected: HashMap<ScenarioExecutionId, EvidenceSeed>,
+    running: HashMap<ScenarioExecutionId, RunningScenario>,
+    completed: BTreeMap<ScenarioExecutionId, ScenarioEvidence>,
+    pending_teardowns: BTreeMap<ScenarioExecutionId, ScenarioTeardownReport>,
     selected: usize,
     errors: Vec<String>,
     run_finished: bool,
@@ -101,7 +102,7 @@ struct EvidenceAccumulator {
 impl EvidenceAccumulator {
     fn new(
         metadata: Vec<ScenarioMetadata>,
-        mut fixtures: BTreeMap<String, FixtureIdentity>,
+        fixtures: BTreeMap<String, FixtureIdentity>,
         partition: ExecutionPartition,
     ) -> Result<Self, String> {
         let target = partition.target();
@@ -126,55 +127,56 @@ impl EvidenceAccumulator {
         }
         let mut expected = HashMap::new();
         for scenario in metadata {
-            if !partition
-                .scenario_ids()
-                .contains(scenario.scenario_id.as_str())
-            {
+            if !target.matches(&scenario) {
+                if scenario
+                    .execution_ids()
+                    .iter()
+                    .any(|execution_id| partition.execution_ids().contains(execution_id))
+                {
+                    return Err(format!(
+                        "partition selects scenario `{}` outside execution target `{target}`",
+                        scenario.scenario_id
+                    ));
+                }
                 continue;
             }
-            if !target.matches(&scenario) {
-                return Err(format!(
-                    "partition selects scenario `{}` outside execution target `{target}`",
-                    scenario.scenario_id
-                ));
-            }
             let fixture = fixtures
-                .remove(scenario.scenario_id.as_str())
+                .get(scenario.scenario_id.as_str())
                 .expect("fixture inventory was checked against metadata");
-            let seed = EvidenceSeed {
-                requirement_id: scenario.requirement_id,
-                criticality: scenario.criticality,
-                oracle_class: scenario.oracle_class,
-                oracle_independence: scenario.oracle_independence,
-                automation: scenario.automation,
-                clock: scenario.clock,
-                randomness: scenario.randomness,
-                environment: scenario.environment,
-                platform_target: scenario.platform_target,
-                adapters: scenario.adapters,
-                capabilities: scenario.capabilities,
-                fixture,
-            };
-            if expected
-                .insert(scenario.scenario_id.to_string(), seed)
-                .is_some()
-            {
-                return Err(format!(
-                    "duplicate evidence metadata for scenario `{}`",
-                    scenario.scenario_id
-                ));
+            for execution_id in scenario.execution_ids() {
+                if !partition.execution_ids().contains(&execution_id) {
+                    continue;
+                }
+                let seed = EvidenceSeed {
+                    requirement_id: scenario.requirement_id.clone(),
+                    criticality: scenario.criticality,
+                    oracle_class: scenario.oracle_class,
+                    oracle_independence: scenario.oracle_independence,
+                    automation: scenario.automation,
+                    clock: scenario.clock,
+                    randomness: scenario.randomness,
+                    environment: scenario.environment,
+                    platform_target: scenario.platform_target,
+                    adapters: scenario.adapters.clone(),
+                    capabilities: scenario.capabilities.clone(),
+                    fixture: fixture.clone(),
+                };
+                if expected.insert(execution_id.clone(), seed).is_some() {
+                    return Err(format!(
+                        "duplicate evidence metadata for execution identity `{execution_id}`"
+                    ));
+                }
             }
         }
-        if expected.len() != partition.scenario_ids().len() {
-            let expected_ids = expected.keys().map(String::as_str).collect::<BTreeSet<_>>();
+        if expected.len() != partition.execution_ids().len() {
             let missing = partition
-                .scenario_ids()
+                .execution_ids()
                 .iter()
-                .map(String::as_str)
-                .filter(|scenario_id| !expected_ids.contains(scenario_id))
+                .filter(|execution_id| !expected.contains_key(*execution_id))
+                .map(ToString::to_string)
                 .collect::<Vec<_>>();
             return Err(format!(
-                "execution partition references scenarios absent from metadata: {missing:?}"
+                "execution partition references identities absent from metadata: {missing:?}"
             ));
         }
         Ok(Self {
@@ -189,29 +191,35 @@ impl EvidenceAccumulator {
         })
     }
 
-    fn start_scenario(&mut self, tags: &[String], started_at: Instant) {
+    fn start_scenario(
+        &mut self,
+        execution_id: ScenarioExecutionId,
+        tags: &[String],
+        started_at: Instant,
+    ) {
         self.selected += 1;
-        let Some(scenario_id) = self.scenario_id(tags) else {
-            return;
-        };
-        if self.running.contains_key(&scenario_id) || self.completed.contains_key(&scenario_id) {
+        if self.running.contains_key(&execution_id) || self.completed.contains_key(&execution_id) {
             self.errors.push(format!(
-                "duplicate scenario evidence start for `{scenario_id}`"
+                "duplicate scenario evidence start for execution identity `{execution_id}`"
             ));
             return;
         }
-        let Some(seed) = self.expected.get(&scenario_id).cloned() else {
+        let Some(seed) = self.expected.get(&execution_id).cloned() else {
             self.errors.push(format!(
-                "selected scenario `{scenario_id}` was absent from validated metadata"
+                "selected execution identity `{execution_id}` was absent from validated metadata"
             ));
             return;
         };
-        if let Err(error) = runtime_metadata::validate_runtime_tags(tags, &scenario_id, &seed) {
+        if let Err(error) = runtime_metadata::validate_runtime_tags(
+            tags,
+            execution_id.scenario_id().as_str(),
+            &seed,
+        ) {
             self.errors.push(error);
             return;
         }
         self.running.insert(
-            scenario_id,
+            execution_id,
             RunningScenario {
                 seed,
                 started_at,
@@ -222,26 +230,20 @@ impl EvidenceAccumulator {
         );
     }
 
-    fn fail_scenario(&mut self, tags: &[String], reason: String) {
-        let Some(scenario_id) = self.scenario_id(tags) else {
-            return;
-        };
-        let Some(running) = self.running.get_mut(&scenario_id) else {
+    fn fail_scenario(&mut self, execution_id: &ScenarioExecutionId, reason: String) {
+        let Some(running) = self.running.get_mut(execution_id) else {
             self.errors.push(format!(
-                "failure event for scenario `{scenario_id}` without a start"
+                "failure event for execution identity `{execution_id}` without a start"
             ));
             return;
         };
         running.failure_reasons.push(reason);
     }
 
-    fn skip_scenario(&mut self, tags: &[String], reason: String) {
-        let Some(scenario_id) = self.scenario_id(tags) else {
-            return;
-        };
-        let Some(running) = self.running.get_mut(&scenario_id) else {
+    fn skip_scenario(&mut self, execution_id: &ScenarioExecutionId, reason: String) {
+        let Some(running) = self.running.get_mut(execution_id) else {
             self.errors.push(format!(
-                "skipped event for scenario `{scenario_id}` without a start"
+                "skipped event for execution identity `{execution_id}` without a start"
             ));
             return;
         };
@@ -250,30 +252,33 @@ impl EvidenceAccumulator {
 
     fn record_teardown(
         &mut self,
-        scenario_id: &GherkinScenarioId,
+        execution_id: &ScenarioExecutionId,
         report: ScenarioTeardownReport,
     ) -> Result<(), String> {
-        let scenario_id = scenario_id.to_string();
-        if !self.expected.contains_key(&scenario_id) {
+        if !self.expected.contains_key(execution_id) {
             let error = format!(
-                "teardown evidence for scenario `{scenario_id}` was absent from validated metadata"
+                "teardown evidence for execution identity `{execution_id}` was absent from \
+                 validated metadata"
             );
             self.errors.push(error.clone());
             return Err(error);
         }
-        if self.completed.contains_key(&scenario_id) {
-            let error =
-                format!("teardown evidence for scenario `{scenario_id}` arrived after completion");
+        if self.completed.contains_key(execution_id) {
+            let error = format!(
+                "teardown evidence for execution identity `{execution_id}` arrived after \
+                 completion"
+            );
             self.errors.push(error.clone());
             return Err(error);
         }
-        match self.pending_teardowns.entry(scenario_id.clone()) {
+        match self.pending_teardowns.entry(execution_id.clone()) {
             std::collections::btree_map::Entry::Vacant(entry) => {
                 entry.insert(report);
             }
             std::collections::btree_map::Entry::Occupied(_) => {
                 let error = format!(
-                    "teardown evidence for scenario `{scenario_id}` was recorded more than once"
+                    "teardown evidence for execution identity `{execution_id}` was recorded more \
+                     than once"
                 );
                 self.errors.push(error.clone());
                 return Err(error);
@@ -282,24 +287,22 @@ impl EvidenceAccumulator {
         Ok(())
     }
 
-    fn finish_scenario(&mut self, tags: &[String], finished_at: Instant) {
-        let Some(scenario_id) = self.scenario_id(tags) else {
-            return;
-        };
-        let Some(running) = self.running.remove(&scenario_id) else {
+    fn finish_scenario(&mut self, execution_id: &ScenarioExecutionId, finished_at: Instant) {
+        let Some(running) = self.running.remove(execution_id) else {
             self.errors.push(format!(
-                "finish event for scenario `{scenario_id}` without a start"
+                "finish event for execution identity `{execution_id}` without a start"
             ));
             return;
         };
         if running.fixture_steps_started != 1 {
             self.errors.push(format!(
-                "scenario `{scenario_id}` started {} fixture-selection steps; expected exactly one",
+                "execution identity `{execution_id}` started {} fixture-selection steps; expected \
+                 exactly one",
                 running.fixture_steps_started
             ));
         }
         let mut failures = running.failure_reasons;
-        match self.pending_teardowns.remove(&scenario_id) {
+        match self.pending_teardowns.remove(execution_id) {
             Some(report) => failures.extend(report.failures().map(|failure| {
                 format!(
                     "teardown {} `{}` failed: {}",
@@ -323,7 +326,8 @@ impl EvidenceAccumulator {
             ),
         };
         let evidence = ScenarioEvidence {
-            scenario_id: scenario_id.clone(),
+            scenario_id: execution_id.scenario_id().to_string(),
+            case_id: execution_id.case_id().cloned(),
             requirement_id: running.seed.requirement_id,
             criticality: running.seed.criticality,
             oracle_class: running.seed.oracle_class,
@@ -344,25 +348,22 @@ impl EvidenceAccumulator {
         };
         if self
             .completed
-            .insert(scenario_id.clone(), evidence)
+            .insert(execution_id.clone(), evidence)
             .is_some()
         {
             self.errors.push(format!(
-                "duplicate completed scenario evidence for `{scenario_id}`"
+                "duplicate completed scenario evidence for execution identity `{execution_id}`"
             ));
         }
     }
 
-    fn observe_fixture_step(&mut self, tags: &[String], step_value: &str) {
+    fn observe_fixture_step(&mut self, execution_id: &ScenarioExecutionId, step_value: &str) {
         let Some((source_kind, fixture_name)) = fixture_step_selection(step_value) else {
             return;
         };
-        let Some(scenario_id) = self.scenario_id(tags) else {
-            return;
-        };
-        let Some(running) = self.running.get_mut(&scenario_id) else {
+        let Some(running) = self.running.get_mut(execution_id) else {
             self.errors.push(format!(
-                "fixture-selection step for scenario `{scenario_id}` without a start"
+                "fixture-selection step for execution identity `{execution_id}` without a start"
             ));
             return;
         };
@@ -371,40 +372,12 @@ impl EvidenceAccumulator {
             || source_kind != running.seed.fixture.source_kind
         {
             self.errors.push(format!(
-                "scenario `{scenario_id}` executed {} fixture `{fixture_name}` but evidence is \
-                 bound to {} fixture `{}`",
+                "execution identity `{execution_id}` executed {} fixture `{fixture_name}` but \
+                 evidence is bound to {} fixture `{}`",
                 source_kind.as_str(),
                 running.seed.fixture.source_kind.as_str(),
                 running.seed.fixture.name
             ));
-        }
-    }
-
-    fn scenario_id(&mut self, tags: &[String]) -> Option<String> {
-        let ids = tags
-            .iter()
-            .filter_map(|tag| tag.strip_prefix("scenario:"))
-            .collect::<Vec<_>>();
-        match ids.as_slice() {
-            [id] => match GherkinScenarioId::parse(*id) {
-                Ok(id) => Some(id.to_string()),
-                Err(_) => {
-                    self.errors.push(format!(
-                        "runtime event carried malformed scenario ID `{id}`"
-                    ));
-                    None
-                }
-            },
-            [] => {
-                self.errors
-                    .push("runtime event lacked a scenario ID".to_owned());
-                None
-            }
-            _ => {
-                self.errors
-                    .push("runtime event carried duplicate scenario IDs".to_owned());
-                None
-            }
         }
     }
 
@@ -413,30 +386,41 @@ impl EvidenceAccumulator {
         scenario: &cucumber::gherkin::Scenario,
         event: &ScenarioEvent<W>,
     ) {
+        let execution_id = match runtime_scenario_execution_id(scenario) {
+            Ok(execution_id) => execution_id,
+            Err(error) => {
+                if matches!(event, ScenarioEvent::Started) {
+                    self.selected += 1;
+                }
+                self.errors
+                    .push(format!("extract runtime execution identity: {error}"));
+                return;
+            }
+        };
         match event {
             ScenarioEvent::Started => {
-                self.start_scenario(&scenario.tags, Instant::now());
+                self.start_scenario(execution_id, &scenario.tags, Instant::now());
             }
             ScenarioEvent::Hook(_, Hook::Failed(_, _)) => {
-                self.fail_scenario(&scenario.tags, "scenario hook failed".to_owned());
+                self.fail_scenario(&execution_id, "scenario hook failed".to_owned());
             }
             ScenarioEvent::Step(step, StepEvent::Started)
             | ScenarioEvent::Background(step, StepEvent::Started) => {
-                self.observe_fixture_step(&scenario.tags, &step.value);
+                self.observe_fixture_step(&execution_id, &step.value);
             }
             ScenarioEvent::Step(step, StepEvent::Skipped)
             | ScenarioEvent::Background(step, StepEvent::Skipped) => {
-                self.skip_scenario(&scenario.tags, format!("step `{}` was skipped", step.value));
+                self.skip_scenario(&execution_id, format!("step `{}` was skipped", step.value));
             }
             ScenarioEvent::Step(step, StepEvent::Failed(_, _, _, error))
             | ScenarioEvent::Background(step, StepEvent::Failed(_, _, _, error)) => {
                 self.fail_scenario(
-                    &scenario.tags,
+                    &execution_id,
                     format!("step `{}` failed: {error}", step.value),
                 );
             }
             ScenarioEvent::Finished => {
-                self.finish_scenario(&scenario.tags, Instant::now());
+                self.finish_scenario(&execution_id, Instant::now());
             }
             ScenarioEvent::Hook(_, _)
             | ScenarioEvent::Step(_, _)
@@ -525,8 +509,11 @@ impl EvidenceAccumulator {
         }
         if !self.pending_teardowns.is_empty() {
             errors.push(format!(
-                "teardown evidence remained unmatched for scenarios {:?}",
-                self.pending_teardowns.keys().collect::<Vec<_>>()
+                "teardown evidence remained unmatched for execution identities {:?}",
+                self.pending_teardowns
+                    .keys()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
             ));
         }
         if self.selected == 0 {
@@ -543,12 +530,12 @@ impl EvidenceAccumulator {
         let missing = self
             .expected
             .keys()
-            .filter(|scenario_id| !self.completed.contains_key(*scenario_id))
-            .cloned()
+            .filter(|execution_id| !self.completed.contains_key(*execution_id))
+            .map(ToString::to_string)
             .collect::<Vec<_>>();
         if !missing.is_empty() {
             errors.push(format!(
-                "{} execution did not complete required scenarios {missing:?}",
+                "{} execution did not complete required identities {missing:?}",
                 self.target
             ));
         }
@@ -567,6 +554,8 @@ impl EvidenceAccumulator {
 mod envelope_tests;
 #[cfg(test)]
 mod manual_tests;
+#[cfg(test)]
+mod outline_identity_tests;
 #[cfg(test)]
 mod retry_tests;
 #[cfg(test)]

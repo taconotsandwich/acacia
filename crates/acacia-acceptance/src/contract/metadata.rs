@@ -4,6 +4,8 @@ use acacia_validation::{
     GherkinScenarioId, OracleClass, OracleIndependence, RequirementCriticality, RequirementId,
 };
 
+use super::{ScenarioCaseMetadata, ScenarioExecutionId};
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum AutomationMode {
     Automated,
@@ -421,6 +423,7 @@ pub struct ScenarioMetadata {
     pub feature: String,
     pub scenario: String,
     pub scenario_id: GherkinScenarioId,
+    pub cases: Vec<ScenarioCaseMetadata>,
     pub requirement_id: RequirementId,
     pub criticality: RequirementCriticality,
     pub oracle_class: OracleClass,
@@ -432,6 +435,21 @@ pub struct ScenarioMetadata {
     pub platform_target: Option<PlatformTarget>,
     pub adapters: BTreeSet<ScenarioAdapter>,
     pub capabilities: BTreeSet<ScenarioCapability>,
+}
+
+impl ScenarioMetadata {
+    #[must_use]
+    pub fn execution_ids(&self) -> Vec<ScenarioExecutionId> {
+        if self.cases.is_empty() {
+            return vec![ScenarioExecutionId::ordinary(self.scenario_id.clone())];
+        }
+        self.cases
+            .iter()
+            .map(|case| {
+                ScenarioExecutionId::outline(self.scenario_id.clone(), case.case_id().clone())
+            })
+            .collect()
+    }
 }
 
 pub(crate) fn parse_canonical_seed(value: &str) -> Result<u64, String> {

@@ -53,6 +53,7 @@ fn metadata_with(
         feature: "Scenario scope".to_owned(),
         scenario: "Scenario teardown".to_owned(),
         scenario_id: GherkinScenarioId::parse("runtime-scenario-scope-001").unwrap(),
+        cases: Vec::new(),
         requirement_id: RequirementId::parse("runtime.acceptance.scenario-scope").unwrap(),
         criticality: RequirementCriticality::Required,
         oracle_class: OracleClass::StateTransition,
@@ -86,17 +87,24 @@ fn installed_scope_with_metadata(
     .unwrap();
     let recorded = Rc::new(RefCell::new(Vec::new()));
     let sink_records = Rc::clone(&recorded);
-    let expected_id = metadata.scenario_id.clone();
-    let sink = ScenarioTeardownSink::from_recorder(move |scenario_id, report| {
-        if scenario_id != &expected_id {
-            return Err(format!("unexpected scenario teardown ID `{scenario_id}`"));
+    let expected_id = metadata
+        .execution_ids()
+        .into_iter()
+        .next()
+        .expect("ordinary test metadata has one execution identity");
+    let plan_id = expected_id.clone();
+    let sink = ScenarioTeardownSink::from_recorder(move |execution_id, report| {
+        if execution_id != &expected_id {
+            return Err(format!(
+                "unexpected scenario teardown execution identity `{execution_id}`"
+            ));
         }
         sink_records.borrow_mut().push(report);
         Ok(())
     });
     let mut scope = ScenarioScope::default();
     scope
-        .install(ScenarioPlan::new(metadata, fixture, sink))
+        .install(ScenarioPlan::new(plan_id, metadata, fixture, sink).unwrap())
         .unwrap();
     (scope, recorded)
 }
@@ -106,6 +114,73 @@ fn install_planned_workspace(scope: &mut ScenarioScope) -> PathBuf {
     let root = workspace.scenario_root().to_owned();
     scope.install_fixture(workspace).unwrap();
     root
+}
+
+fn scenario_plan(
+    execution_id: ScenarioExecutionId,
+    metadata: ScenarioMetadata,
+) -> Result<ScenarioPlan, String> {
+    let fixture = identify_fixture_source(
+        "falling_body",
+        FixtureSourceKind::Local,
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples"),
+    )
+    .unwrap();
+    ScenarioPlan::new(
+        execution_id,
+        metadata,
+        fixture,
+        ScenarioTeardownSink::from_recorder(|_, _| Ok(())),
+    )
+}
+
+#[test]
+fn scenario_plan_rejects_a_different_base_scenario_identity() {
+    let metadata = metadata();
+    let execution_id = ScenarioExecutionId::ordinary(
+        GherkinScenarioId::parse("runtime-different-scenario-001").unwrap(),
+    );
+
+    let error = scenario_plan(execution_id, metadata).unwrap_err();
+
+    assert!(error.contains("runtime-different-scenario-001"), "{error}");
+    assert!(error.contains("runtime-scenario-scope-001"), "{error}");
+}
+
+#[test]
+fn scenario_plan_rejects_a_case_identity_for_ordinary_metadata() {
+    let metadata = metadata();
+    let execution_id = ScenarioExecutionId::outline(
+        metadata.scenario_id.clone(),
+        crate::ScenarioCaseId::parse("unreviewed-case").unwrap(),
+    );
+
+    let error = scenario_plan(execution_id, metadata).unwrap_err();
+
+    assert!(error.contains("unreviewed-case"), "{error}");
+    assert!(error.contains("not declared by metadata"), "{error}");
+}
+
+#[test]
+fn scenario_plan_accepts_only_reviewed_outline_cases() {
+    let mut metadata = metadata();
+    metadata.cases = vec![crate::ScenarioCaseMetadata::reviewed(
+        crate::ScenarioCaseId::parse("reviewed-case").unwrap(),
+        1,
+    )
+    .unwrap()];
+    let reviewed = ScenarioExecutionId::outline(
+        metadata.scenario_id.clone(),
+        crate::ScenarioCaseId::parse("reviewed-case").unwrap(),
+    );
+    assert!(scenario_plan(reviewed, metadata.clone()).is_ok());
+
+    let unreviewed = ScenarioExecutionId::outline(
+        metadata.scenario_id.clone(),
+        crate::ScenarioCaseId::parse("unreviewed-case").unwrap(),
+    );
+    assert!(scenario_plan(unreviewed, metadata).is_err());
 }
 
 #[test]

@@ -8,10 +8,10 @@ use super::{
     format::{decode_bytes, decode_field, encode_bytes, encode_field},
     EvidenceReport,
 };
-use crate::AutomationMode;
+use crate::{AutomationMode, GherkinScenarioId, ScenarioCaseId, ScenarioExecutionId};
 
-const HEADER: &str =
-    "acacia-acceptance-manual-evidence\tschema=independent-judgment-provenance-run-report-sha256";
+const HEADER: &str = "acacia-acceptance-manual-evidence\t\
+                      schema=independent-judgment-provenance-run-report-scenario-case-sha256";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ManualJudgmentArtifact {
@@ -54,7 +54,7 @@ impl ManualJudgmentArtifact {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct ManualScenarioBinding {
-    scenario_id: String,
+    execution_id: ScenarioExecutionId,
     fixture_digest: EvidenceDigest,
 }
 
@@ -125,11 +125,13 @@ impl ManualEvidenceSubmission {
         let scenarios = report
             .scenarios()
             .iter()
-            .map(|scenario| ManualScenarioBinding {
-                scenario_id: scenario.scenario_id.clone(),
-                fixture_digest: scenario.fixture.content_digest.clone(),
+            .map(|scenario| {
+                Ok(ManualScenarioBinding {
+                    execution_id: scenario.execution_id()?,
+                    fixture_digest: scenario.fixture.content_digest.clone(),
+                })
             })
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>, String>>()?;
         let subject_digest = manual_subject_digest(
             &repository_revision,
             &reviewer_identity,
@@ -251,8 +253,14 @@ impl ManualEvidenceSubmission {
         for scenario in &self.scenarios {
             writeln!(
                 output,
-                "scenario\t{}\t{}",
-                encode_field(&scenario.scenario_id),
+                "scenario\t{}\t{}\t{}",
+                encode_field(scenario.execution_id.scenario_id().as_str()),
+                encode_field(
+                    scenario
+                        .execution_id
+                        .case_id()
+                        .map_or("-", ScenarioCaseId::as_str)
+                ),
                 scenario.fixture_digest,
             )
             .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
@@ -290,11 +298,23 @@ impl ManualEvidenceSubmission {
                 .ok_or_else(|| format!("unknown manual evidence record `{line}`"))?
                 .split('\t')
                 .collect::<Vec<_>>();
-            let [scenario_id, fixture_digest] = fields.as_slice() else {
-                return Err("manual scenario binding must contain exactly two fields".to_owned());
+            let [scenario_id, case_id, fixture_digest] = fields.as_slice() else {
+                return Err("manual scenario binding must contain exactly three fields".to_owned());
+            };
+            let scenario_id = GherkinScenarioId::parse(decode_field(scenario_id)?)
+                .map_err(|error| format!("invalid manual scenario ID: {error}"))?;
+            let case_id = decode_field(case_id)?;
+            let execution_id = if case_id == "-" {
+                ScenarioExecutionId::ordinary(scenario_id)
+            } else {
+                ScenarioExecutionId::outline(
+                    scenario_id,
+                    ScenarioCaseId::parse(case_id)
+                        .map_err(|error| format!("invalid manual case ID: {error}"))?,
+                )
             };
             declared_scenarios.push(ManualScenarioBinding {
-                scenario_id: decode_field(scenario_id)?,
+                execution_id,
                 fixture_digest: EvidenceDigest::parse(*fixture_digest)
                     .map_err(|error| format!("invalid manual fixture digest: {error}"))?,
             });
@@ -303,7 +323,7 @@ impl ManualEvidenceSubmission {
             return Err("unexpected record after manual evidence binding".to_owned());
         }
         for pair in declared_scenarios.windows(2) {
-            if pair[0].scenario_id >= pair[1].scenario_id {
+            if pair[0].execution_id >= pair[1].execution_id {
                 return Err("manual scenario bindings are duplicate or out of order".to_owned());
             }
         }
@@ -521,7 +541,17 @@ fn digest_fields(
         append_field(&mut encoded, value);
     }
     for scenario in scenarios {
-        append_field(&mut encoded, scenario.scenario_id.as_bytes());
+        append_field(
+            &mut encoded,
+            scenario.execution_id.scenario_id().as_str().as_bytes(),
+        );
+        append_field(
+            &mut encoded,
+            scenario
+                .execution_id
+                .case_id()
+                .map_or(b"-".as_slice(), |case_id| case_id.as_str().as_bytes()),
+        );
         append_field(&mut encoded, scenario.fixture_digest.as_str().as_bytes());
     }
     if let Some(run) = run {

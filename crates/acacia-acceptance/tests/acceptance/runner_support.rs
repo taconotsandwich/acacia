@@ -1,25 +1,8 @@
-use acacia_acceptance::{
-    AcceptanceEnvironment, AutomationMode, ExecutionTarget, GherkinScenarioId, PlatformTarget,
-};
+use acacia_acceptance::{AcceptanceEnvironment, AutomationMode, ExecutionTarget, PlatformTarget};
 
 pub(crate) const AUTOMATION_ENV: &str = "ACACIA_ACCEPTANCE_AUTOMATION";
 pub(crate) const ENVIRONMENT_ENV: &str = "ACACIA_ACCEPTANCE_ENVIRONMENT";
 pub(crate) const TARGET_ENV: &str = "ACACIA_ACCEPTANCE_TARGET";
-
-pub(crate) fn runtime_scenario_id(tags: &[String]) -> Result<GherkinScenarioId, String> {
-    let ids = tags
-        .iter()
-        .filter_map(|tag| tag.strip_prefix("scenario:"))
-        .collect::<Vec<_>>();
-    let [id] = ids.as_slice() else {
-        return Err(format!(
-            "runtime scenario must carry exactly one scenario ID, found {}",
-            ids.len()
-        ));
-    };
-    GherkinScenarioId::parse(*id)
-        .map_err(|error| format!("runtime scenario ID `{id}` is invalid: {error}"))
-}
 
 pub(crate) fn execution_target() -> Result<ExecutionTarget, String> {
     let arguments = std::env::args_os().skip(1).collect::<Vec<_>>();

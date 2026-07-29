@@ -3,7 +3,7 @@ mod steps;
 use std::{
     collections::BTreeSet,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -15,7 +15,10 @@ use acacia_acceptance::{
     RequirementCriticality, RequirementId, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
     ScenarioReviewStatus,
 };
-use cucumber::World;
+use cucumber::{
+    gherkin::{Feature, GherkinEnv},
+    World,
+};
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
@@ -192,6 +195,46 @@ fn checked_in_metadata_matches_the_exact_closed_schema_lock() {
 }
 
 #[test]
+fn closed_schema_lock_binds_outline_case_membership_labels_and_row_ordinals() {
+    let baseline = outline_metadata_record(
+        "",
+        "      | first-case  | low   |\n      | second-case | high  |\n",
+    );
+    let added = outline_metadata_record(
+        "",
+        "      | first-case  | low   |\n      | second-case | high  |\n      \
+         | third-case  | other |\n",
+    );
+    let removed = outline_metadata_record("", "      | first-case | low |\n");
+    let relabelled = outline_metadata_record(
+        "",
+        "      | relabelled-case | low  |\n      | second-case     | high |\n",
+    );
+    let reordered = outline_metadata_record(
+        "",
+        "      | second-case | high |\n      | first-case  | low  |\n",
+    );
+    let separated = outline_metadata_record(
+        "",
+        "      | first-case  | low   |\n      # comment between rows\n\n      \
+         | second-case | high  |\n",
+    );
+
+    assert!(baseline.contains("first-case@"));
+    assert!(baseline.contains("second-case@"));
+    for drift in [added, removed, relabelled, reordered] {
+        assert_ne!(
+            drift, baseline,
+            "case additions, removals, relabels, and row-ordinal drift must alter the lock record"
+        );
+    }
+    assert_eq!(
+        separated, baseline,
+        "blank and comment separators must not fabricate physical row provenance"
+    );
+}
+
+#[test]
 fn immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_boundary() {
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let directory = std::env::temp_dir().join(format!(
@@ -242,10 +285,10 @@ fn immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_bo
 
 fn assert_closed_schema_lock(metadata: &[ScenarioMetadata]) -> Result<(), String> {
     let expected = [
-        "physics.feature\t4\tDeterministic physics\tA falling body integrates gravity\truntime-physics-gravity-001\truntime.physics.deterministic-gravity\trequired\tproperty\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-",
-        "physics.feature\t18\tDeterministic physics\tPartitioning an equal frame count does not change the simulated body state\truntime-physics-frame-partition-001\truntime.physics.frame-partition-determinism\trequired\tmetamorphic\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-",
-        "smoke.feature\t4\tPlay-mode smoke\tThe core sample loads into play mode and yields a live world\truntime-play-smoke-001\truntime.play-mode.snapshot\trequired\tstate-transition\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-",
-        "physics.feature\t11\tDeterministic physics\tRe-entering play mode discards state mutated by the prior run\truntime-play-reset-001\truntime.play-mode.authored-state-reset\trequired\tstate-transition\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-",
+        "physics.feature\t4\tDeterministic physics\tA falling body integrates gravity\truntime-physics-gravity-001\truntime.physics.deterministic-gravity\trequired\tproperty\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-\tordinary",
+        "physics.feature\t18\tDeterministic physics\tPartitioning an equal frame count does not change the simulated body state\truntime-physics-frame-partition-001\truntime.physics.frame-partition-determinism\trequired\tmetamorphic\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-\tordinary",
+        "smoke.feature\t4\tPlay-mode smoke\tThe core sample loads into play mode and yields a live world\truntime-play-smoke-001\truntime.play-mode.snapshot\trequired\tstate-transition\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-\tordinary",
+        "physics.feature\t11\tDeterministic physics\tRe-entering play mode discards state mutated by the prior run\truntime-play-reset-001\truntime.play-mode.authored-state-reset\trequired\tstate-transition\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-\tordinary",
     ];
     let mut actual = metadata.iter().map(metadata_record).collect::<Vec<_>>();
     actual.sort();
@@ -293,8 +336,19 @@ fn metadata_record(metadata: &ScenarioMetadata) -> String {
             .collect::<Vec<_>>()
             .join(",")
     };
+    let mut cases = metadata
+        .cases
+        .iter()
+        .map(|case| format!("{}@{}", case.case_id(), case.row_ordinal()))
+        .collect::<Vec<_>>();
+    cases.sort();
+    let cases = if cases.is_empty() {
+        "ordinary".to_owned()
+    } else {
+        cases.join(",")
+    };
     format!(
-        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
         metadata
             .source_path
             .file_name()
@@ -315,5 +369,22 @@ fn metadata_record(metadata: &ScenarioMetadata) -> String {
         metadata.platform_target.map_or("-", PlatformTarget::as_str),
         adapters,
         capabilities,
+        cases,
     )
+}
+
+fn outline_metadata_record(gap_before_table: &str, rows: &str) -> String {
+    let source = format!(
+        "Feature: Outline lock\n\n  @scenario:runtime-physics-gravity-001 \
+         @requirement:runtime.physics.deterministic-gravity @criticality:required \
+         @oracle:property @independence:independently-derived @automation:automated \
+         @timestep:1/60 @randomness:none @environment:headless @adapter:runtime-play\n  \
+         Scenario Outline: Case lock\n    Given a prepared body\n    When gravity is <force>\n    \
+         Then the state is observed\n\n    Examples:\n{gap_before_table}      \
+         | case_id | force |\n{rows}"
+    );
+    let mut feature = Feature::parse(source, GherkinEnv::default()).unwrap();
+    feature.path = Some(PathBuf::from("outline-lock.feature"));
+    let metadata = validate_feature_metadata(&[feature]).unwrap();
+    metadata_record(&metadata[0])
 }

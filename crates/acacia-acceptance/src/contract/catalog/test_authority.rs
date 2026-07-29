@@ -96,6 +96,7 @@ impl TestAuthorityScenario {
             scenario: format!("Scenario {}", self.id()),
             scenario_id: GherkinScenarioId::parse(self.id())
                 .expect("fixed test authority scenario ID is valid"),
+            cases: Vec::new(),
             requirement_id: RequirementId::parse(format!("runtime.qualification.{}", self.id()))
                 .expect("fixed test authority requirement ID is valid"),
             criticality: RequirementCriticality::Required,

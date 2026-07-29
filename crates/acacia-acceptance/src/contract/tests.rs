@@ -60,6 +60,9 @@ fn valid_metadata_is_fully_typed() {
     );
     assert_eq!(scenario.source_line, 4);
     assert_eq!(scenario.scenario_id.as_str(), "runtime-play-smoke-001");
+    assert!(scenario.cases.is_empty());
+    assert_eq!(scenario.execution_ids().len(), 1);
+    assert_eq!(scenario.execution_ids()[0].case_id(), None);
     assert_eq!(
         scenario.requirement_id,
         RequirementId::parse("runtime.play-mode.snapshot").unwrap()
@@ -427,23 +430,6 @@ fn retry_skip_and_critical_escapes_are_forbidden() {
         .unwrap_err()
         .to_string()
         .contains("negative-control evidence"));
-}
-
-#[test]
-fn outlines_fail_closed_until_row_identity_is_implemented() {
-    let mut feature = Feature::parse(
-        format!(
-            "Feature: Outline\n\n  {VALID_TAGS}\n  Scenario Outline: Contract scenario\n    \
-             Then <outcome>\n\n    Examples:\n      | outcome |\n      | observed |\n"
-        ),
-        GherkinEnv::default(),
-    )
-    .unwrap();
-    feature.path = Some(PathBuf::from("outline.feature"));
-    assert!(validate_feature_schema(&[feature])
-        .unwrap_err()
-        .to_string()
-        .contains("execution-unsupported"));
 }
 
 #[test]

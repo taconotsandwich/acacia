@@ -68,27 +68,20 @@ fn other_execution_targets_do_not_poison_a_complete_partition() {
 }
 
 #[test]
-fn filtered_scenarios_are_reported_not_run() {
+fn incomplete_selected_inventory_is_rejected_before_assessment() {
     let repository = TempRepository::new();
     let selected = scenario(&repository, TestAuthorityScenario::HeadlessA);
     let omitted = scenario(&repository, TestAuthorityScenario::HeadlessB);
     let metadata = vec![selected.clone(), omitted.clone()];
     let report = report(vec![scenario_evidence(&selected)]);
 
-    let qualification = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap();
-    let omitted_assessment = qualification
-        .assessment
-        .requirements
-        .iter()
-        .find(|assessment| assessment.requirement_id == omitted.requirement_id)
-        .unwrap();
+    let error = qualify(&repository, &metadata, &fixtures(&metadata), report)
+        .unwrap_err()
+        .to_string();
 
-    assert_eq!(omitted_assessment.outcome, ValidationOutcome::NotRun);
-    assert_eq!(
-        qualification.assessment.outcome(),
-        ValidationOutcome::NotRun
-    );
-    assert!(!qualification.qualifies_scope());
+    assert!(error.contains("does not exactly match"), "{error}");
+    assert!(error.contains(omitted.scenario_id.as_str()), "{error}");
+    assert!(error.contains("missing="), "{error}");
 }
 
 #[test]

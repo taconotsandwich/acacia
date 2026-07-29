@@ -16,7 +16,7 @@ fn evidence_format_round_trips_all_orthogonal_fields() {
         .split('\t')
         .collect::<Vec<_>>();
     assert_eq!(
-        &fields[6..14],
+        &fields[7..15],
         [
             "automated",
             "timestep:1/60",
@@ -183,7 +183,7 @@ fn obsolete_evidence_schema_and_row_layout_are_rejected() {
     )
     .encode();
     let obsolete_header = encoded.replacen(
-        "schema=orthogonal-target-execution-fixture-authority-mode-bytes-sha256",
+        "schema=outline-case-orthogonal-target-execution-fixture-authority-mode-bytes-sha256",
         "schema=class-determinism-fixture-authority-mode-bytes-sha256",
         1,
     );
@@ -197,7 +197,7 @@ fn obsolete_evidence_schema_and_row_layout_are_rejected() {
     );
     assert!(EvidenceReport::parse(&obsolete_row)
         .unwrap_err()
-        .contains("exactly twenty fields"));
+        .contains("exactly twenty-one fields"));
 }
 
 #[test]
@@ -341,5 +341,53 @@ fn evidence_report_rejects_internally_inconsistent_fixture_identity() {
         EvidenceReport::new(target(AcceptanceEnvironment::Headless), vec![evidence])
             .unwrap_err()
             .contains("digest does not match recorded bytes")
+    );
+}
+
+#[test]
+fn evidence_report_rejects_duplicate_composite_execution_identities() {
+    let mut row = completed_report(
+        "runtime-evidence-001",
+        ValidationOutcome::Passed,
+        "completed",
+    )
+    .scenarios()[0]
+        .clone();
+    row.case_id = Some(crate::ScenarioCaseId::parse("first-case").unwrap());
+
+    let error = EvidenceReport::new(
+        target(AcceptanceEnvironment::Headless),
+        vec![row.clone(), row],
+    )
+    .unwrap_err();
+
+    assert!(
+        error.contains("runtime-evidence-001[first-case]"),
+        "{error}"
+    );
+    assert!(error.contains("duplicate scenario evidence"), "{error}");
+}
+
+#[test]
+fn evidence_report_rejects_mixed_ordinary_and_outline_identities() {
+    let ordinary = completed_report(
+        "runtime-evidence-001",
+        ValidationOutcome::Passed,
+        "completed",
+    )
+    .scenarios()[0]
+        .clone();
+    let mut outline = ordinary.clone();
+    outline.case_id = Some(crate::ScenarioCaseId::parse("first-case").unwrap());
+
+    let error = EvidenceReport::new(
+        target(AcceptanceEnvironment::Headless),
+        vec![ordinary, outline],
+    )
+    .unwrap_err();
+
+    assert!(
+        error.contains("mixes ordinary and Scenario Outline evidence identities"),
+        "{error}"
     );
 }

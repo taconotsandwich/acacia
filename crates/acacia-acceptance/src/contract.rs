@@ -1,5 +1,6 @@
 mod catalog;
 mod execution;
+mod execution_identity;
 mod metadata;
 mod schema;
 mod steps;
@@ -28,6 +29,9 @@ pub use execution::{
     ExecutionTarget, RunnerCapability, ANDROID_TOOLCHAIN_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV,
     GPU_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
     TARGET_DEVICE_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
+};
+pub use execution_identity::{
+    runtime_scenario_execution_id, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId,
 };
 pub(crate) use metadata::{
     criticality_tag, independence_tag, parse_criticality, parse_independence,
@@ -131,13 +135,10 @@ pub fn validate_step_definitions<World>(
 ) -> Result<(), FeatureContractError> {
     let mut violations = Vec::new();
     for feature in features {
-        let feature = match feature.clone().expand_examples() {
+        let feature = match expand_feature_examples(feature) {
             Ok(feature) => feature,
-            Err(error) => {
-                violations.push(format!(
-                    "{}: scenario examples cannot be expanded: {error}",
-                    feature_location(feature)
-                ));
+            Err(violation) => {
+                violations.push(violation);
                 continue;
             }
         };
@@ -229,10 +230,23 @@ pub fn validate_feature_suite<World>(
         (Ok(metadata), Ok(())) => Ok(metadata),
         (Err(error), Ok(())) | (Ok(_), Err(error)) => Err(error),
         (Err(mut metadata_error), Err(step_error)) => {
-            metadata_error.violations.extend(step_error.violations);
+            for violation in step_error.violations {
+                if !metadata_error.violations.contains(&violation) {
+                    metadata_error.violations.push(violation);
+                }
+            }
             Err(metadata_error)
         }
     }
+}
+
+fn expand_feature_examples(feature: &Feature) -> Result<Feature, String> {
+    feature.clone().expand_examples().map_err(|error| {
+        format!(
+            "{}: scenario examples cannot be expanded: {error}",
+            feature_location(feature)
+        )
+    })
 }
 
 fn feature_location(feature: &Feature) -> String {
@@ -242,6 +256,10 @@ fn feature_location(feature: &Feature) -> String {
     )
 }
 
+#[cfg(test)]
+mod execution_identity_tests;
+#[cfg(test)]
+mod outline_tests;
 #[cfg(test)]
 mod schema_tests;
 #[cfg(test)]

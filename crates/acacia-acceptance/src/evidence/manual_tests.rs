@@ -6,7 +6,7 @@ use super::{
     test_run_provenance, AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceReport,
     ManualEvidenceSubmission,
 };
-use crate::{AcceptanceEnvironment, AutomationMode, ExecutionTarget};
+use crate::{AcceptanceEnvironment, AutomationMode, ExecutionTarget, ScenarioCaseId};
 
 use super::tests::completed_report;
 
@@ -24,6 +24,38 @@ fn manual_report(scenario_id: &str) -> EvidenceReport {
     EvidenceReport::new(
         ExecutionTarget::new(AutomationMode::Manual, AcceptanceEnvironment::Headless),
         vec![scenario],
+    )
+    .unwrap()
+}
+
+fn manual_outline_report() -> EvidenceReport {
+    let ordinary = manual_report("runtime-manual-outline-001").scenarios()[0].clone();
+    let mut first = ordinary.clone();
+    first.case_id = Some(ScenarioCaseId::parse("first-case").unwrap());
+    let mut second = ordinary;
+    second.case_id = Some(ScenarioCaseId::parse("second-case").unwrap());
+    EvidenceReport::new(
+        ExecutionTarget::new(AutomationMode::Manual, AcceptanceEnvironment::Headless),
+        vec![first, second],
+    )
+    .unwrap()
+}
+
+fn submission_for_report(report: EvidenceReport) -> ManualEvidenceSubmission {
+    let content = b"reviewed every outline row against the authored procedure";
+    ManualEvidenceSubmission::new(
+        report,
+        "repository-revision",
+        "reviewer:alice",
+        "inspect each isolated fixture and compare the observed state independently",
+        "manual-review.txt",
+        "text/plain",
+        content,
+        EvidenceDigest::from_bytes(content),
+        "manual-run",
+        "independent reviewer",
+        "headless",
+        test_run_provenance(EvidenceDigest::from_bytes(b"manual test catalog")),
     )
     .unwrap()
 }
@@ -70,6 +102,54 @@ fn manual_submission_round_trips_with_run_report_and_artifact_binding() {
         ManualEvidenceSubmission::parse(&submission.encode()).unwrap(),
         submission
     );
+}
+
+#[test]
+fn manual_outline_submission_round_trips_two_exact_case_bindings() {
+    let submission = submission_for_report(manual_outline_report());
+    let encoded = submission.encode();
+    let bindings = encoded
+        .lines()
+        .filter(|line| line.starts_with("scenario\t"))
+        .collect::<Vec<_>>();
+
+    assert_eq!(bindings.len(), 2);
+    assert!(bindings[0].contains("\truntime-manual-outline-001\tfirst-case\t"));
+    assert!(bindings[1].contains("\truntime-manual-outline-001\tsecond-case\t"));
+    assert_eq!(
+        ManualEvidenceSubmission::parse(&encoded).unwrap(),
+        submission
+    );
+}
+
+#[test]
+fn manual_outline_submission_rejects_relabelled_duplicate_and_out_of_order_bindings() {
+    let encoded = submission_for_report(manual_outline_report()).encode();
+    let bindings = encoded
+        .lines()
+        .filter(|line| line.starts_with("scenario\t"))
+        .collect::<Vec<_>>();
+    let [first, second] = bindings.as_slice() else {
+        panic!("manual Outline submission must contain two scenario bindings");
+    };
+
+    let relabelled = encoded.replacen("\tsecond-case\t", "\tunreviewed-case\t", 1);
+    assert!(ManualEvidenceSubmission::parse(&relabelled)
+        .unwrap_err()
+        .contains("scenario and fixture bindings"));
+
+    let duplicated = encoded.replacen(second, first, 1);
+    assert!(ManualEvidenceSubmission::parse(&duplicated)
+        .unwrap_err()
+        .contains("duplicate or out of order"));
+
+    let swapped = encoded
+        .replacen(first, "__FIRST_BINDING__", 1)
+        .replacen(second, first, 1)
+        .replacen("__FIRST_BINDING__", second, 1);
+    assert!(ManualEvidenceSubmission::parse(&swapped)
+        .unwrap_err()
+        .contains("duplicate or out of order"));
 }
 
 #[test]
@@ -182,9 +262,10 @@ fn manual_submission_rejects_report_and_fixture_transplants() {
     let fixture_transplant = first.replacen(
         scenario_line,
         &format!(
-            "{}\t{}\t{}",
+            "{}\t{}\t{}\t{}",
             fields[0],
             fields[1],
+            fields[2],
             EvidenceDigest::from_bytes(b"other fixture")
         ),
         1,

@@ -574,10 +574,10 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
                         "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
                         "checked_in_automated_headless_partition_fails_closed_while_disputed",
                     ],
-                    5,
+                    6,
                 )
                 .with_passed_inventory_digest(
-                    "aaf5df4e1e226fc548dfac336cd23b2d06c976ee0810257d01bee2855603688f",
+                    "c9747933d50bdba48141bfa198e94fbafb34373cac0d85756ddbd677ed23c77a",
                 ),
             ],
         )

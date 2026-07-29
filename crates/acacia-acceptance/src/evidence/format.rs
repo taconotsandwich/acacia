@@ -10,17 +10,18 @@ use crate::{
     contract::{criticality_tag, independence_tag, parse_criticality, parse_independence},
     AcceptanceEnvironment, AutomationMode, ClockControl, ExecutionTarget, FixtureIdentity,
     GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    ScenarioCaseId, ScenarioExecutionId,
 };
 pub(super) use fixture::{decode_bytes, encode_bytes};
 use fixture::{encode_fixture_files, parse_fixture_files, validate_fixture_identity};
 
-const HEADER: &str =
-    "acacia-acceptance-evidence\tschema=orthogonal-target-execution-fixture-authority-mode-bytes-sha256";
+const HEADER: &str = "acacia-acceptance-evidence\tschema=outline-case-orthogonal-target-execution-fixture-authority-mode-bytes-sha256";
 pub const FINAL_MARKER: &str = "ACACIA_ACCEPTANCE_FINAL_V1";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScenarioEvidence {
     pub scenario_id: String,
+    pub case_id: Option<ScenarioCaseId>,
     pub requirement_id: RequirementId,
     pub criticality: RequirementCriticality,
     pub oracle_class: OracleClass,
@@ -36,6 +37,17 @@ pub struct ScenarioEvidence {
     pub outcome: ValidationOutcome,
     pub duration_ms: u128,
     pub reason: String,
+}
+
+impl ScenarioEvidence {
+    pub fn execution_id(&self) -> Result<ScenarioExecutionId, String> {
+        let scenario_id = GherkinScenarioId::parse(&self.scenario_id)
+            .map_err(|error| format!("invalid scenario ID in evidence: {error}"))?;
+        Ok(match &self.case_id {
+            Some(case_id) => ScenarioExecutionId::outline(scenario_id, case_id.clone()),
+            None => ScenarioExecutionId::ordinary(scenario_id),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -99,6 +111,9 @@ impl EvidenceReport {
                 scenario.outcome.as_str()
             ));
         }
+        for scenario in &scenarios {
+            scenario.execution_id()?;
+        }
         if let Some(scenario) = scenarios.iter().find(|scenario| {
             scenario.automation != target.automation()
                 || scenario.environment != target.environment()
@@ -109,9 +124,7 @@ impl EvidenceReport {
                 scenario.scenario_id,
                 scenario.automation,
                 scenario.environment,
-                scenario
-                    .platform_target
-                    .map_or("-", PlatformTarget::as_str)
+                scenario.platform_target.map_or("-", PlatformTarget::as_str)
             ));
         }
         for scenario in &scenarios {
@@ -136,12 +149,22 @@ impl EvidenceReport {
             }
             validate_fixture_identity(&scenario.scenario_id, &scenario.fixture)?;
         }
-        scenarios.sort_by(|left, right| left.scenario_id.cmp(&right.scenario_id));
+        scenarios.sort_by(|left, right| {
+            (&left.scenario_id, &left.case_id).cmp(&(&right.scenario_id, &right.case_id))
+        });
         for pair in scenarios.windows(2) {
-            if pair[0].scenario_id == pair[1].scenario_id {
+            if pair[0].scenario_id == pair[1].scenario_id
+                && pair[0].case_id.is_some() != pair[1].case_id.is_some()
+            {
+                return Err(format!(
+                    "scenario `{}` mixes ordinary and Scenario Outline evidence identities",
+                    pair[0].scenario_id
+                ));
+            }
+            if pair[0].scenario_id == pair[1].scenario_id && pair[0].case_id == pair[1].case_id {
                 return Err(format!(
                     "duplicate scenario evidence for `{}`",
-                    pair[0].scenario_id
+                    execution_label(&pair[0])
                 ));
             }
         }
@@ -195,8 +218,12 @@ impl EvidenceReport {
         for scenario in &self.scenarios {
             writeln!(
                 output,
-                "scenario\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                "scenario\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
                 encode_field(&scenario.scenario_id),
+                scenario
+                    .case_id
+                    .as_ref()
+                    .map_or_else(|| "-".to_owned(), |case_id| encode_field(case_id.as_str())),
                 encode_field(scenario.requirement_id.as_str()),
                 criticality_tag(scenario.criticality),
                 scenario.oracle_class.as_str(),
@@ -306,10 +333,11 @@ impl EvidenceReport {
         }
 
         for pair in scenarios.windows(2) {
-            if pair[0].scenario_id >= pair[1].scenario_id {
+            if (&pair[0].scenario_id, &pair[0].case_id) >= (&pair[1].scenario_id, &pair[1].case_id)
+            {
                 return Err(format!(
                     "scenario evidence is duplicate or out of order at `{}`",
-                    pair[1].scenario_id
+                    execution_label(&pair[1])
                 ));
             }
         }
@@ -335,15 +363,22 @@ impl EvidenceReport {
 
 fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
     let fields = fields.split('\t').collect::<Vec<_>>();
-    let [scenario_id, requirement_id, criticality, oracle, independence, automation, clock, randomness, environment, platform_target, adapters, capabilities, fixture_kind, fixture_name, fixture_source, fixture_digest, fixture_files, outcome, duration, reason] =
+    let [scenario_id, case_id, requirement_id, criticality, oracle, independence, automation, clock, randomness, environment, platform_target, adapters, capabilities, fixture_kind, fixture_name, fixture_source, fixture_digest, fixture_files, outcome, duration, reason] =
         fields.as_slice()
     else {
-        return Err("scenario evidence must contain exactly twenty fields".to_owned());
+        return Err("scenario evidence must contain exactly twenty-one fields".to_owned());
     };
 
     let scenario_id = decode_field(scenario_id)?;
     GherkinScenarioId::parse(&scenario_id)
         .map_err(|error| format!("invalid scenario ID in evidence: {error}"))?;
+    let case_id = match *case_id {
+        "-" => None,
+        value => Some(
+            ScenarioCaseId::parse(decode_field(value)?)
+                .map_err(|error| format!("invalid case ID in evidence: {error}"))?,
+        ),
+    };
     let requirement_id = RequirementId::parse(decode_field(requirement_id)?)
         .map_err(|error| format!("invalid requirement ID in evidence: {error}"))?;
     let criticality = parse_criticality(criticality)
@@ -394,6 +429,7 @@ fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
 
     Ok(ScenarioEvidence {
         scenario_id,
+        case_id,
         requirement_id,
         criticality,
         oracle_class,
@@ -410,6 +446,13 @@ fn parse_scenario(fields: &str) -> Result<ScenarioEvidence, String> {
         duration_ms,
         reason,
     })
+}
+
+fn execution_label(scenario: &ScenarioEvidence) -> String {
+    scenario.case_id.as_ref().map_or_else(
+        || scenario.scenario_id.clone(),
+        |case_id| format!("{}[{case_id}]", scenario.scenario_id),
+    )
 }
 
 fn encode_adapters(adapters: &BTreeSet<ScenarioAdapter>) -> String {

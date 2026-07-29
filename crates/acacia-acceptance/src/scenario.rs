@@ -7,7 +7,7 @@ use std::{fmt, rc::Rc};
 
 use crate::{
     FixtureIdentity, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId, ScenarioAdapter,
-    ScenarioMetadata,
+    ScenarioExecutionId, ScenarioMetadata,
 };
 
 use adapters::InstalledAdapterRegistry;
@@ -177,6 +177,7 @@ impl fmt::Display for ScenarioTeardownReport {
 
 #[derive(Clone, Debug)]
 pub struct ScenarioPlan {
+    execution_id: ScenarioExecutionId,
     metadata: ScenarioMetadata,
     fixture: FixtureIdentity,
     evidence_sink: ScenarioTeardownSink,
@@ -184,20 +185,34 @@ pub struct ScenarioPlan {
 
 impl ScenarioPlan {
     pub(crate) fn new(
+        execution_id: ScenarioExecutionId,
         metadata: ScenarioMetadata,
         fixture: FixtureIdentity,
         evidence_sink: ScenarioTeardownSink,
-    ) -> Self {
-        Self {
+    ) -> Result<Self, String> {
+        if !metadata.execution_ids().contains(&execution_id) {
+            return Err(format!(
+                "scenario plan execution identity `{execution_id}` is not declared by metadata \
+                 for `{}`",
+                metadata.scenario_id
+            ));
+        }
+        Ok(Self {
+            execution_id,
             metadata,
             fixture,
             evidence_sink,
-        }
+        })
     }
 
     #[must_use]
     pub const fn scenario_id(&self) -> &GherkinScenarioId {
-        &self.metadata.scenario_id
+        self.execution_id.scenario_id()
+    }
+
+    #[must_use]
+    pub const fn execution_id(&self) -> &ScenarioExecutionId {
+        &self.execution_id
     }
 
     #[must_use]
@@ -211,7 +226,7 @@ impl ScenarioPlan {
     }
 }
 
-type TeardownRecorder = dyn Fn(&GherkinScenarioId, ScenarioTeardownReport) -> Result<(), String>;
+type TeardownRecorder = dyn Fn(&ScenarioExecutionId, ScenarioTeardownReport) -> Result<(), String>;
 
 #[derive(Clone)]
 pub struct ScenarioTeardownSink {
@@ -220,7 +235,7 @@ pub struct ScenarioTeardownSink {
 
 impl ScenarioTeardownSink {
     pub(crate) fn from_recorder(
-        recorder: impl Fn(&GherkinScenarioId, ScenarioTeardownReport) -> Result<(), String> + 'static,
+        recorder: impl Fn(&ScenarioExecutionId, ScenarioTeardownReport) -> Result<(), String> + 'static,
     ) -> Self {
         Self {
             recorder: Rc::new(recorder),
@@ -229,10 +244,10 @@ impl ScenarioTeardownSink {
 
     fn record(
         &self,
-        scenario_id: &GherkinScenarioId,
+        execution_id: &ScenarioExecutionId,
         report: ScenarioTeardownReport,
     ) -> Result<(), String> {
-        (self.recorder)(scenario_id, report)
+        (self.recorder)(execution_id, report)
     }
 }
 
@@ -527,7 +542,7 @@ impl ScenarioScope {
             .as_ref()
             .ok_or_else(|| "scenario teardown has no installed scenario plan".to_owned())?;
         plan.evidence_sink
-            .record(plan.scenario_id(), report.clone())?;
+            .record(plan.execution_id(), report.clone())?;
         self.teardown_recorded = true;
         Ok(())
     }

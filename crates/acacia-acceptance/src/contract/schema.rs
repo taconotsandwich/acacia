@@ -7,8 +7,10 @@ use cucumber::gherkin::{Feature, Scenario};
 
 use super::{
     execution::{validate_allow_skipped, validate_automation_oracle, validate_retry_tags},
+    execution_identity::valid_case_id,
+    expand_feature_examples,
     steps::validate_scenario_step_phases,
-    FeatureContractError, ScenarioMetadata,
+    FeatureContractError, ScenarioCaseId, ScenarioCaseMetadata, ScenarioMetadata,
 };
 use metadata_values::*;
 
@@ -53,6 +55,9 @@ pub(super) fn validate_feature_schema(
     let mut scenario_count = 0usize;
 
     for feature in features {
+        if let Err(violation) = expand_feature_examples(feature) {
+            violations.push(violation);
+        }
         validate_non_scenario_tags(feature, "feature", &feature.tags, &mut violations);
         for scenario in &feature.scenarios {
             scenario_count += 1;
@@ -112,7 +117,7 @@ fn validate_scenario(
     validate_allow_skipped(&location, &scenario.tags, violations);
     validate_retry_tags(&location, &scenario.tags, violations);
     validate_legacy_tags(&scenario.tags, &location, violations);
-    validate_outline(feature, scenario, &location, violations);
+    let cases = validate_outline(feature, scenario, &location, violations);
     validate_scenario_step_phases(scenario, &location, violations);
 
     let scenario_id = parse_scenario_id(
@@ -266,6 +271,7 @@ fn validate_scenario(
             feature: feature.name.clone(),
             scenario: scenario.name.clone(),
             scenario_id,
+            cases,
             requirement_id,
             criticality,
             oracle_class,
@@ -286,24 +292,41 @@ fn validate_outline(
     scenario: &Scenario,
     location: &str,
     violations: &mut Vec<String>,
-) {
-    let is_outline = scenario.keyword.trim() != "Scenario" || !scenario.examples.is_empty();
+) -> Vec<ScenarioCaseMetadata> {
+    let keyword = scenario.keyword.trim();
+    let is_outline = match keyword {
+        "Scenario" if scenario.examples.is_empty() => false,
+        "Scenario" => {
+            violations.push(format!(
+                "{location}: `Scenario` must not declare Examples; use `Scenario Outline`"
+            ));
+            true
+        }
+        "Scenario Outline" => {
+            if scenario.examples.is_empty() {
+                violations.push(format!(
+                    "{location}: Scenario Outline requires at least one Examples table"
+                ));
+            }
+            true
+        }
+        _ => {
+            violations.push(format!(
+                "{location}: noncanonical scenario keyword `{keyword}`; expected `Scenario` or \
+                 `Scenario Outline`"
+            ));
+            !scenario.examples.is_empty()
+        }
+    };
     if !is_outline {
-        return;
+        return Vec::new();
     }
     let mut case_ids = HashMap::<String, usize>::new();
-    if scenario.examples.is_empty() {
-        violations.push(format!(
-            "{location}: Scenario Outline requires at least one Examples table"
-        ));
-    }
-    for examples in &scenario.examples {
+    let mut cases = Vec::new();
+    let mut row_ordinal = 0usize;
+    for (examples_index, examples) in scenario.examples.iter().enumerate() {
         validate_non_scenario_tags(feature, "examples", &examples.tags, violations);
-        let examples_location = format!(
-            "{}:{}: examples",
-            feature_path(feature),
-            examples.position.line
-        );
+        let examples_location = format!("{location}: Examples table {}", examples_index + 1);
         let Some(table) = examples.table.as_ref() else {
             violations.push(format!(
                 "{examples_location}: Examples requires a header and at least one data row"
@@ -316,6 +339,20 @@ fn validate_outline(
             ));
             continue;
         };
+        let mut header_columns = HashMap::new();
+        let duplicate_header = header.iter().enumerate().find_map(|(index, name)| {
+            header_columns
+                .insert(name.as_str(), index)
+                .map(|first_index| (name, first_index, index))
+        });
+        if let Some((name, first_index, duplicate_index)) = duplicate_header {
+            violations.push(format!(
+                "{examples_location}: duplicate Examples header `{name}` in columns {} and {}",
+                first_index + 1,
+                duplicate_index + 1
+            ));
+            continue;
+        }
         let case_columns = header
             .iter()
             .enumerate()
@@ -332,12 +369,18 @@ fn validate_outline(
                 "{examples_location}: Examples requires at least one data row"
             ));
         }
-        for (row_index, row) in rows.iter().enumerate() {
-            let line = examples.position.line + row_index + 2;
+        for row in rows {
+            let Some(next_ordinal) = row_ordinal.checked_add(1) else {
+                violations.push(format!(
+                    "{examples_location}: Scenario Outline row ordinal overflowed"
+                ));
+                continue;
+            };
+            row_ordinal = next_ordinal;
+            let row_location = format!("{examples_location}, Scenario Outline row {row_ordinal}");
             if row.len() != header.len() {
                 violations.push(format!(
-                    "{}:{line}: Examples row has {} cells but its header has {}",
-                    feature_path(feature),
+                    "{row_location}: Examples row has {} cells but its header has {}",
                     row.len(),
                     header.len()
                 ));
@@ -346,35 +389,28 @@ fn validate_outline(
             let case_id = &row[*case_column];
             if !valid_case_id(case_id) {
                 violations.push(format!(
-                    "{}:{line}: malformed Scenario Outline case_id `{case_id}`; expected nonempty \
-                     lowercase kebab-case",
-                    feature_path(feature)
+                    "{row_location}: malformed Scenario Outline case_id `{case_id}`; expected \
+                     nonempty lowercase kebab-case"
                 ));
                 continue;
             }
-            if let Some(first_line) = case_ids.insert(case_id.clone(), line) {
+            if let Some(first_ordinal) = case_ids.insert(case_id.clone(), row_ordinal) {
                 violations.push(format!(
-                    "{}:{line}: duplicate Scenario Outline case_id `{case_id}` first declared at \
-                     line {first_line}",
-                    feature_path(feature)
+                    "{row_location}: duplicate Scenario Outline case_id `{case_id}` first \
+                     declared at Scenario Outline row {first_ordinal}"
                 ));
+                continue;
+            }
+            match ScenarioCaseId::parse(case_id.clone()) {
+                Ok(case_id) => match ScenarioCaseMetadata::reviewed(case_id, row_ordinal) {
+                    Ok(case) => cases.push(case),
+                    Err(error) => violations.push(format!("{row_location}: {error}")),
+                },
+                Err(error) => violations.push(format!("{row_location}: {error}")),
             }
         }
     }
-    violations.push(format!(
-        "{location}: Scenario Outlines are execution-unsupported until fixture, partition, and \
-         evidence records bind every validated `case_id`"
-    ));
-}
-
-fn valid_case_id(value: &str) -> bool {
-    value.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
-        && value.split('-').all(|part| {
-            !part.is_empty()
-                && part
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        })
+    cases
 }
 
 fn metadata_value<'tags>(

@@ -6,7 +6,7 @@ use acacia_validation::{GherkinScenarioId, OracleClass, OracleIndependence};
 
 use super::{
     AcceptanceEnvironment, AutomationMode, PlatformTarget, ReviewedFeatureCorpus,
-    ScenarioCapability, ScenarioMetadata, ScenarioReviewStatus,
+    ScenarioCapability, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
 };
 
 #[cfg(test)]
@@ -119,6 +119,7 @@ impl fmt::Display for ExecutionTarget {
 pub struct ExecutionPartition {
     target: ExecutionTarget,
     scenario_ids: BTreeSet<String>,
+    execution_ids: BTreeSet<ScenarioExecutionId>,
 }
 
 impl ExecutionPartition {
@@ -154,7 +155,9 @@ impl ExecutionPartition {
         approved: &BTreeSet<&GherkinScenarioId>,
     ) -> Result<Self, String> {
         let mut inventory_ids = BTreeSet::new();
+        let mut inventory_execution_ids = BTreeSet::new();
         let mut scenario_ids = BTreeSet::new();
+        let mut execution_ids = BTreeSet::new();
         for scenario in metadata {
             if !inventory_ids.insert(scenario.scenario_id.as_str()) {
                 return Err(format!(
@@ -162,11 +165,20 @@ impl ExecutionPartition {
                     scenario.scenario_id
                 ));
             }
+            let scenario_execution_ids = scenario.execution_ids();
+            for execution_id in &scenario_execution_ids {
+                if !inventory_execution_ids.insert(execution_id.clone()) {
+                    return Err(format!(
+                        "duplicate execution identity `{execution_id}` in execution inventory"
+                    ));
+                }
+            }
             if approved.contains(&scenario.scenario_id) && target.matches(scenario) {
                 scenario_ids.insert(scenario.scenario_id.to_string());
+                execution_ids.extend(scenario_execution_ids);
             }
         }
-        if scenario_ids.is_empty() {
+        if execution_ids.is_empty() {
             return Err(format!(
                 "{target} execution partition contains no approved scenarios"
             ));
@@ -174,6 +186,7 @@ impl ExecutionPartition {
         Ok(Self {
             target,
             scenario_ids,
+            execution_ids,
         })
     }
 
@@ -185,6 +198,11 @@ impl ExecutionPartition {
     #[must_use]
     pub fn scenario_ids(&self) -> &BTreeSet<String> {
         &self.scenario_ids
+    }
+
+    #[must_use]
+    pub const fn execution_ids(&self) -> &BTreeSet<ScenarioExecutionId> {
+        &self.execution_ids
     }
 
     #[must_use]

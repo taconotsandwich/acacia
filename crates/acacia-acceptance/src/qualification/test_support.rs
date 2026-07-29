@@ -84,6 +84,7 @@ pub(super) fn scenario(
 pub(super) fn scenario_evidence(metadata: &ScenarioMetadata) -> ScenarioEvidence {
     ScenarioEvidence {
         scenario_id: metadata.scenario_id.to_string(),
+        case_id: None,
         requirement_id: metadata.requirement_id.clone(),
         criticality: metadata.criticality,
         oracle_class: metadata.oracle_class,

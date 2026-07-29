@@ -1,6 +1,7 @@
 mod aggregate;
 #[cfg(test)]
 mod binding_tests;
+mod report_mapping;
 mod repository;
 #[cfg(test)]
 mod test_support;
@@ -12,18 +13,18 @@ use std::{
 
 use acacia_validation::{
     AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError,
-    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceSubject, EvidenceValidationError,
-    Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence,
-    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity,
-    TargetCardinality, ValidationCatalog, ValidationOutcome, VerificationBoundary,
+    EvidenceBundle, EvidenceValidationError, Oracle, OracleClass, OracleId, OracleIndependence,
+    OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
+    RequirementInventory, ValidationCatalog, VerificationBoundary,
 };
 
 use crate::{
-    fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomationMode, EvidenceReport,
-    ExecutionPartition, ExecutionTarget, FixtureIdentity, ManualEvidenceSubmission,
-    ReviewedFeatureCorpus, ScenarioCatalog, ScenarioEvidence, ScenarioMetadata,
+    fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomationMode, ExecutionPartition,
+    ExecutionTarget, FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus,
+    ScenarioCatalog, ScenarioMetadata,
 };
 
+use report_mapping::{evidence_from_report, EvidenceArtifactTemplate};
 pub use repository::acceptance_catalog_digest;
 use repository::TrustedRepository;
 
@@ -412,131 +413,6 @@ fn require_fixture_inventory(
     )))
 }
 
-struct EvidenceArtifactTemplate<'a> {
-    locator: &'a str,
-    media_type: &'a str,
-    content: Vec<u8>,
-    append_scenario_locator: bool,
-}
-
-fn evidence_from_report(
-    scenario_catalog: &ScenarioCatalog,
-    metadata: &[ScenarioMetadata],
-    fixtures: &BTreeMap<String, FixtureIdentity>,
-    report: &EvidenceReport,
-    run: RunIdentity,
-    artifact_template: EvidenceArtifactTemplate<'_>,
-) -> Result<EvidenceBundle, AcceptanceQualificationError> {
-    let mut reported = report
-        .scenarios()
-        .iter()
-        .map(|scenario| (scenario.scenario_id.as_str(), scenario))
-        .collect::<BTreeMap<_, _>>();
-    if reported.len() != report.scenarios().len() {
-        return Err(AcceptanceQualificationError::InvalidInput(
-            "acceptance report contains duplicate scenario IDs".to_owned(),
-        ));
-    }
-    let mut mappings = Vec::with_capacity(metadata.len());
-    for scenario in metadata {
-        let fixture = fixtures
-            .get(scenario.scenario_id.as_str())
-            .expect("fixture set equality was checked");
-        let reported_scenario = reported.remove(scenario.scenario_id.as_str());
-        if let Some(reported_scenario) = reported_scenario {
-            validate_reported_metadata(scenario, fixture, reported_scenario)?;
-        }
-        let outcome = reported_scenario.map_or_else(
-            || {
-                if scenario.automation == AutomationMode::Manual {
-                    ValidationOutcome::ManualRequired
-                } else {
-                    ValidationOutcome::NotRun
-                }
-            },
-            |evidence| evidence.outcome,
-        );
-        let observed_targets = reported_scenario
-            .map(|_| vec![scenario.scenario_id.to_string()])
-            .unwrap_or_default();
-        let artifact = EvidenceArtifact::new(
-            if artifact_template.append_scenario_locator {
-                format!("{}#{}", artifact_template.locator, scenario.scenario_id)
-            } else {
-                artifact_template.locator.to_owned()
-            },
-            artifact_template.media_type,
-            artifact_template.content.clone(),
-        )?;
-        let targets = TargetCardinality::new(
-            format!("acceptance scenario {}", scenario.scenario_id),
-            1,
-            observed_targets,
-        )?;
-        let oracle_id = OracleId::parse(scenario.scenario_id.as_str()).map_err(|error| {
-            invalid_input(format!(
-                "scenario `{}` cannot identify an acceptance oracle: {error}",
-                scenario.scenario_id
-            ))
-        })?;
-        let evidence_id = scenario_catalog
-            .evidence_id(&scenario.scenario_id)
-            .cloned()
-            .ok_or_else(|| {
-                invalid_input(format!(
-                    "scenario `{}` has no closed-catalog evidence binding",
-                    scenario.scenario_id
-                ))
-            })?;
-        let subject = EvidenceSubject::new(
-            evidence_id,
-            scenario.requirement_id.clone(),
-            oracle_id,
-            scenario.environment.as_str(),
-        )?;
-        mappings.push(EvidenceMapping::new(
-            &run, subject, outcome, artifact, targets,
-        )?);
-    }
-    if let Some((unknown, _)) = reported.first_key_value() {
-        return Err(AcceptanceQualificationError::InvalidInput(format!(
-            "acceptance report contains unknown scenario `{unknown}`"
-        )));
-    }
-    Ok(EvidenceBundle::new(run, mappings)?)
-}
-
-fn validate_reported_metadata(
-    expected: &ScenarioMetadata,
-    expected_fixture: &FixtureIdentity,
-    actual: &ScenarioEvidence,
-) -> Result<(), AcceptanceQualificationError> {
-    let metadata_matches = expected.requirement_id == actual.requirement_id
-        && expected.criticality == actual.criticality
-        && expected.oracle_class == actual.oracle_class
-        && expected.oracle_independence == actual.oracle_independence
-        && expected.automation == actual.automation
-        && expected.clock == actual.clock
-        && expected.randomness == actual.randomness
-        && expected.environment == actual.environment
-        && expected.platform_target == actual.platform_target
-        && expected.adapters == actual.adapters
-        && expected.capabilities == actual.capabilities;
-    if !metadata_matches {
-        return Err(AcceptanceQualificationError::InvalidInput(format!(
-            "reported qualification metadata for `{}` differs from validated feature metadata",
-            expected.scenario_id
-        )));
-    }
-    if expected_fixture != &actual.fixture {
-        return Err(AcceptanceQualificationError::InvalidInput(format!(
-            "reported fixture identity for `{}` differs from resolved fixture identity",
-            expected.scenario_id
-        )));
-    }
-    Ok(())
-}
-
 fn oracle_strength(class: OracleClass, independence: OracleIndependence) -> OracleStrength {
     match class {
         OracleClass::HumanReview => OracleStrength::Manual,
@@ -582,5 +458,7 @@ struct RequirementSeed<'a> {
 
 #[cfg(test)]
 mod aggregate_tests;
+#[cfg(test)]
+mod report_mapping_tests;
 #[cfg(test)]
 mod tests;

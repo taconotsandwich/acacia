@@ -4,14 +4,14 @@ use cucumber::{cli, event::Cucumber as CucumberEvent, parser, writer::Writer, Ev
 
 use super::{EvidenceAccumulator, EvidenceReport, EvidenceSummary};
 use crate::{
-    ExecutionPartition, FixtureIdentity, GherkinScenarioId, ScenarioMetadata, ScenarioPlan,
+    ExecutionPartition, FixtureIdentity, ScenarioExecutionId, ScenarioMetadata, ScenarioPlan,
     ScenarioTeardownSink,
 };
 
 #[derive(Clone, Debug)]
 pub struct ScenarioEvidenceCollector {
     state: Rc<RefCell<EvidenceAccumulator>>,
-    plans: Rc<BTreeMap<String, ScenarioPlan>>,
+    plans: Rc<BTreeMap<ScenarioExecutionId, ScenarioPlan>>,
 }
 
 impl ScenarioEvidenceCollector {
@@ -22,7 +22,7 @@ impl ScenarioEvidenceCollector {
     ) -> Result<Self, String> {
         let plan_metadata = metadata.clone();
         let plan_fixtures = fixtures.clone();
-        let selected_ids = partition.scenario_ids().clone();
+        let selected_ids = partition.execution_ids().clone();
         let state = Rc::new(RefCell::new(EvidenceAccumulator::new(
             metadata, fixtures, partition,
         )?));
@@ -30,21 +30,39 @@ impl ScenarioEvidenceCollector {
         let sink = ScenarioTeardownSink::from_recorder(move |scenario_id, report| {
             sink_state.borrow_mut().record_teardown(scenario_id, report)
         });
-        let plans = plan_metadata
-            .into_iter()
-            .filter(|metadata| selected_ids.contains(metadata.scenario_id.as_str()))
-            .map(|metadata| {
-                let scenario_id = metadata.scenario_id.to_string();
-                let fixture = plan_fixtures
-                    .get(&scenario_id)
-                    .expect("fixture inventory was validated before plan construction")
-                    .clone();
-                (
-                    scenario_id,
-                    ScenarioPlan::new(metadata, fixture, sink.clone()),
-                )
-            })
-            .collect();
+        let mut plans = BTreeMap::new();
+        for metadata in plan_metadata {
+            let fixture = plan_fixtures
+                .get(metadata.scenario_id.as_str())
+                .expect("fixture inventory was validated before plan construction")
+                .clone();
+            for execution_id in metadata.execution_ids() {
+                if !selected_ids.contains(&execution_id) {
+                    continue;
+                }
+                let plan = ScenarioPlan::new(
+                    execution_id.clone(),
+                    metadata.clone(),
+                    fixture.clone(),
+                    sink.clone(),
+                )?;
+                if plans.insert(execution_id.clone(), plan).is_some() {
+                    return Err(format!(
+                        "duplicate scenario plan for execution identity `{execution_id}`"
+                    ));
+                }
+            }
+        }
+        if plans.len() != selected_ids.len() {
+            let missing = selected_ids
+                .iter()
+                .filter(|execution_id| !plans.contains_key(*execution_id))
+                .map(ToString::to_string)
+                .collect::<Vec<_>>();
+            return Err(format!(
+                "execution partition references identities absent from scenario plans: {missing:?}"
+            ));
+        }
         Ok(Self {
             state,
             plans: Rc::new(plans),
@@ -58,13 +76,16 @@ impl ScenarioEvidenceCollector {
         }
     }
 
-    pub fn scenario_plan(&self, scenario_id: &GherkinScenarioId) -> Result<ScenarioPlan, String> {
-        self.plans
-            .get(scenario_id.as_str())
-            .cloned()
-            .ok_or_else(|| {
-                format!("scenario `{scenario_id}` has no plan in the selected execution partition")
-            })
+    pub fn scenario_plan(
+        &self,
+        execution_id: &ScenarioExecutionId,
+    ) -> Result<ScenarioPlan, String> {
+        self.plans.get(execution_id).cloned().ok_or_else(|| {
+            format!(
+                "execution identity `{execution_id}` has no plan in the selected execution \
+                     partition"
+            )
+        })
     }
 
     pub fn finish(&self) -> Result<EvidenceReport, EvidenceAggregationError> {
