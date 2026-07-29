@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use super::*;
 
@@ -192,6 +192,31 @@ fn fixture_identity_binds_canonical_source_and_exact_file_bytes() {
         first.files[1].content_digest
     );
     assert_ne!(mutated.files[1].contents, first.files[1].contents);
+}
+
+#[test]
+fn fixture_inventory_digest_is_independent_of_checkout_location() {
+    let source = source_fixture();
+    let local = ScenarioTempDir::create().unwrap();
+    let shared = ScenarioTempDir::create().unwrap();
+    let fixture = local.path().join("bound");
+    fs::rename(source.path(), &fixture).unwrap();
+    let identity = identify_fixture_source(
+        "bound",
+        FixtureSourceKind::Local,
+        local.path(),
+        shared.path(),
+    )
+    .unwrap();
+    let mut relocated = identity.clone();
+    relocated.source_path = Path::new("/different/checkout/tests/fixtures/bound").to_owned();
+    let original_inventory = BTreeMap::from([("scenario-001".to_owned(), identity)]);
+    let relocated_inventory = BTreeMap::from([("scenario-001".to_owned(), relocated)]);
+
+    assert_eq!(
+        fixture_inventory_digest(&original_inventory).unwrap(),
+        fixture_inventory_digest(&relocated_inventory).unwrap()
+    );
 }
 
 #[test]

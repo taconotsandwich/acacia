@@ -3,7 +3,7 @@ use std::{
     ffi::OsStr,
     fs,
     io::Read as _,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use acacia_validation::EvidenceDigest;
@@ -12,6 +12,7 @@ use cucumber::gherkin::{Feature, GherkinEnv};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct FeatureSourceSnapshot {
     pub(crate) source_path: PathBuf,
+    identity_path: PathBuf,
     pub(crate) content_digest: EvidenceDigest,
     pub(crate) contents: Vec<u8>,
 }
@@ -35,6 +36,21 @@ impl FeatureCorpusSnapshot {
                 path.display()
             ));
         }
+        let canonical_input = fs::canonicalize(path)
+            .map_err(|error| format!("resolve feature input {}: {error}", path.display()))?;
+        let identity_root = if canonical_input.is_file() {
+            canonical_input
+                .parent()
+                .ok_or_else(|| {
+                    format!(
+                        "feature input {} has no identity parent",
+                        canonical_input.display()
+                    )
+                })?
+                .to_owned()
+        } else {
+            canonical_input
+        };
 
         let mut canonical_paths = BTreeSet::new();
         let mut sources = Vec::with_capacity(paths.len());
@@ -72,8 +88,19 @@ impl FeatureCorpusSnapshot {
             let mut feature = Feature::parse(text, GherkinEnv::default())
                 .map_err(|error| format!("parse {}: {error}", source_path.display()))?;
             feature.path = Some(source_path.clone());
+            let identity_path = source_path
+                .strip_prefix(&identity_root)
+                .map_err(|_| {
+                    format!(
+                        "feature source {} is outside identity root {}",
+                        source_path.display(),
+                        identity_root.display()
+                    )
+                })?
+                .to_owned();
             sources.push(FeatureSourceSnapshot {
                 source_path,
+                identity_path,
                 content_digest: EvidenceDigest::from_bytes(&contents),
                 contents,
             });
@@ -169,13 +196,12 @@ fn collect_feature_paths(path: &Path, paths: &mut Vec<PathBuf>) -> Result<(), St
 
 fn corpus_digest(sources: &[FeatureSourceSnapshot]) -> Result<EvidenceDigest, String> {
     let mut encoded = Vec::new();
-    for source in sources {
-        let path = source.source_path.to_str().ok_or_else(|| {
-            format!(
-                "canonical feature source {} is not valid UTF-8",
-                source.source_path.display()
-            )
-        })?;
+    let mut canonical_sources = sources
+        .iter()
+        .map(|source| Ok((canonical_identity_path(&source.identity_path)?, source)))
+        .collect::<Result<Vec<_>, String>>()?;
+    canonical_sources.sort_by(|left, right| left.0.cmp(&right.0));
+    for (path, source) in canonical_sources {
         append_field(&mut encoded, path.as_bytes());
         append_field(&mut encoded, source.content_digest.as_str().as_bytes());
         append_field(&mut encoded, &source.contents);
@@ -184,7 +210,46 @@ fn corpus_digest(sources: &[FeatureSourceSnapshot]) -> Result<EvidenceDigest, St
     Ok(EvidenceDigest::from_bytes(&encoded))
 }
 
+fn canonical_identity_path(path: &Path) -> Result<String, String> {
+    let components = path
+        .components()
+        .map(|component| match component {
+            Component::Normal(value) => value.to_str().map(str::to_owned).ok_or_else(|| {
+                format!(
+                    "feature identity path {} is not valid UTF-8",
+                    path.display()
+                )
+            }),
+            Component::Prefix(_)
+            | Component::RootDir
+            | Component::CurDir
+            | Component::ParentDir => Err(format!(
+                "feature identity path {} is not canonical and relative",
+                path.display()
+            )),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if components.is_empty() {
+        return Err("feature identity path must not be empty".to_owned());
+    }
+    Ok(components.join("/"))
+}
+
 fn append_field(encoded: &mut Vec<u8>, value: &[u8]) {
     encoded.extend_from_slice(&(value.len() as u64).to_be_bytes());
     encoded.extend_from_slice(value);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    #[test]
+    fn feature_identity_path_uses_a_platform_independent_separator() {
+        assert_eq!(
+            super::canonical_identity_path(Path::new("nested").join("contract.feature").as_path())
+                .unwrap(),
+            "nested/contract.feature"
+        );
+    }
 }

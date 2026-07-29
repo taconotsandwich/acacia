@@ -1,9 +1,9 @@
-use acacia_validation::OracleIndependence;
+use acacia_validation::{OracleClass, OracleIndependence};
 
 use super::ScenarioCatalogEntry;
 use crate::{
     evidence::{ExpectedValueAuthority, ExpectedValueAuthorityKind, ObservationExpectation},
-    AutomationMode,
+    AutomationMode, ScenarioMetadata,
 };
 
 pub(super) fn validate_oracle_authority(entry: &ScenarioCatalogEntry) -> Result<(), String> {
@@ -56,6 +56,26 @@ pub(super) fn validate_oracle_authority(entry: &ScenarioCatalogEntry) -> Result<
         }
     }
     Ok(())
+}
+
+pub(super) fn oracle_class_qualifies_critical(oracle_class: OracleClass) -> bool {
+    !matches!(
+        oracle_class,
+        OracleClass::Property
+            | OracleClass::RoundTrip
+            | OracleClass::StructuralInspection
+            | OracleClass::RegressionSnapshot
+            | OracleClass::HumanReview
+    )
+}
+
+pub(super) fn metadata_location(metadata: &ScenarioMetadata) -> String {
+    let path = metadata
+        .source_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("<unknown>");
+    format!("{path}:{}", metadata.source_line)
 }
 
 const fn independence_name(independence: OracleIndependence) -> &'static str {

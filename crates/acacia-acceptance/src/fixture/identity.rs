@@ -114,16 +114,9 @@ pub fn fixture_inventory_digest(
     }
     let mut encoded = Vec::new();
     for (scenario_id, fixture) in fixtures {
-        let source_path = fixture.source_path.to_str().ok_or_else(|| {
-            FixtureIsolationError::new(format!(
-                "fixture source {} is not valid UTF-8",
-                fixture.source_path.display()
-            ))
-        })?;
         append_identity_field(&mut encoded, scenario_id.as_bytes());
         append_identity_field(&mut encoded, fixture.source_kind.as_str().as_bytes());
         append_identity_field(&mut encoded, fixture.name.as_bytes());
-        append_identity_field(&mut encoded, source_path.as_bytes());
         append_identity_field(&mut encoded, fixture.content_digest.as_str().as_bytes());
         for file in &fixture.files {
             append_identity_field(&mut encoded, file.relative_path.as_bytes());

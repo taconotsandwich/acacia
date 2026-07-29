@@ -1,3 +1,5 @@
+use std::path::{Component, Path, PathBuf};
+
 use acacia_validation::{EvidenceDigest, OracleIndependence, RequirementCriticality};
 
 use super::{ScenarioCatalogEntry, ScenarioEvidencePolicy, ScenarioReviewStatus};
@@ -9,6 +11,9 @@ pub(crate) struct ScenarioEvidenceAuthority {
     metadata: ScenarioMetadata,
     policy: ScenarioEvidencePolicy,
     review_status: ScenarioReviewStatus,
+    reviewed_source_path: PathBuf,
+    reviewed_source_digest: EvidenceDigest,
+    feature_corpus_digest: EvidenceDigest,
     digest: EvidenceDigest,
 }
 
@@ -17,6 +22,8 @@ impl ScenarioEvidenceAuthority {
         entry: &ScenarioCatalogEntry,
         execution_id: ScenarioExecutionId,
         metadata: &ScenarioMetadata,
+        reviewed_source_path: &Path,
+        reviewed_source_digest: &EvidenceDigest,
         corpus_digest: &EvidenceDigest,
     ) -> Result<Self, String> {
         if !metadata.execution_ids().contains(&execution_id) {
@@ -30,25 +37,41 @@ impl ScenarioEvidenceAuthority {
                 "execution identity `{execution_id}` metadata differs from its closed catalog entry"
             ));
         }
-        let reviewed_source_path = entry
-            .reviewed_source_path
-            .as_deref()
-            .ok_or_else(|| {
-                "scenario evidence authority requires a reviewed source path".to_owned()
-            })?
-            .to_str()
-            .ok_or_else(|| {
-                "scenario evidence authority requires a UTF-8 reviewed source path".to_owned()
-            })?;
-        let reviewed_source_digest = entry.reviewed_source_digest.as_ref().ok_or_else(|| {
-            "scenario evidence authority requires a reviewed source digest".to_owned()
-        })?;
+        match (
+            entry.review_status,
+            entry.reviewed_source_path.as_deref(),
+            entry.reviewed_source_digest.as_ref(),
+        ) {
+            (ScenarioReviewStatus::Approved, Some(path), Some(digest))
+            | (ScenarioReviewStatus::Disputed, Some(path), Some(digest)) => {
+                if path != reviewed_source_path || digest != reviewed_source_digest {
+                    return Err(
+                        "scenario evidence authority source differs from its catalog review"
+                            .to_owned(),
+                    );
+                }
+            }
+            (ScenarioReviewStatus::Approved, _, _) => {
+                return Err(
+                    "approved scenario evidence authority requires a catalog-reviewed source"
+                        .to_owned(),
+                );
+            }
+            (ScenarioReviewStatus::Disputed, None, None) => {}
+            (ScenarioReviewStatus::Disputed, _, _) => {
+                return Err(
+                    "disputed scenario evidence authority has a partial catalog source binding"
+                        .to_owned(),
+                );
+            }
+        }
+        let reviewed_source_path_text = canonical_source_path(reviewed_source_path)?;
         let digest = authority_digest(
             &execution_id,
             metadata,
             &entry.evidence_policy,
             entry.review_status,
-            reviewed_source_path,
+            &reviewed_source_path_text,
             reviewed_source_digest,
             corpus_digest,
         );
@@ -57,6 +80,9 @@ impl ScenarioEvidenceAuthority {
             metadata: metadata.clone(),
             policy: entry.evidence_policy.clone(),
             review_status: entry.review_status,
+            reviewed_source_path: PathBuf::from(reviewed_source_path_text),
+            reviewed_source_digest: reviewed_source_digest.clone(),
+            feature_corpus_digest: corpus_digest.clone(),
             digest,
         })
     }
@@ -72,7 +98,14 @@ impl ScenarioEvidenceAuthority {
             metadata.execution_ids().contains(&execution_id),
             "test evidence authority must bind an execution declared by its metadata"
         );
-        let reviewed_source_path = metadata.source_path.to_string_lossy();
+        let reviewed_source_path = format!(
+            "test-fixtures/{}",
+            metadata
+                .source_path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("scenario.feature")
+        );
         let reviewed_source_digest = EvidenceDigest::from_bytes(
             format!(
                 "{}:{}:{}:{}",
@@ -95,6 +128,9 @@ impl ScenarioEvidenceAuthority {
             metadata,
             policy,
             review_status,
+            reviewed_source_path: PathBuf::from(reviewed_source_path),
+            reviewed_source_digest,
+            feature_corpus_digest: corpus_digest,
             digest,
         }
     }
@@ -120,9 +156,47 @@ impl ScenarioEvidenceAuthority {
     }
 
     #[must_use]
+    pub(crate) fn reviewed_source_path(&self) -> &Path {
+        &self.reviewed_source_path
+    }
+
+    #[must_use]
+    pub(crate) const fn reviewed_source_digest(&self) -> &EvidenceDigest {
+        &self.reviewed_source_digest
+    }
+
+    #[must_use]
+    pub(crate) const fn feature_corpus_digest(&self) -> &EvidenceDigest {
+        &self.feature_corpus_digest
+    }
+
+    #[must_use]
     pub(crate) const fn digest(&self) -> &EvidenceDigest {
         &self.digest
     }
+}
+
+fn canonical_source_path(path: &Path) -> Result<String, String> {
+    let components = path
+        .components()
+        .map(|component| match component {
+            Component::Normal(value) => value.to_str().map(str::to_owned).ok_or_else(|| {
+                "scenario evidence authority requires a UTF-8 reviewed source path".to_owned()
+            }),
+            Component::Prefix(_)
+            | Component::RootDir
+            | Component::CurDir
+            | Component::ParentDir => Err(
+                "scenario evidence authority requires a canonical relative source path".to_owned(),
+            ),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if components.is_empty() {
+        return Err(
+            "scenario evidence authority requires a nonempty reviewed source path".to_owned(),
+        );
+    }
+    Ok(components.join("/"))
 }
 
 fn authority_digest(

@@ -8,7 +8,10 @@ use acacia_validation::{
     OracleId, OracleIndependence, RequirementCriticality, RequirementId,
 };
 
-use super::{ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidencePolicy, ScenarioReviewStatus};
+use super::{
+    ReviewedFeatureCorpus, ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidencePolicy,
+    ScenarioReviewStatus,
+};
 use crate::{
     contract::{
         AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, RandomnessControl,
@@ -19,7 +22,18 @@ use crate::{
         ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
         ScenarioArtifactId,
     },
+    FeatureCorpusSnapshot,
 };
+
+impl ScenarioCatalog {
+    pub(crate) fn review_for_tests(
+        &self,
+        repository_root: &Path,
+        snapshot: FeatureCorpusSnapshot,
+    ) -> Result<ReviewedFeatureCorpus, String> {
+        self.review(repository_root, snapshot)
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TestAuthorityScenario {

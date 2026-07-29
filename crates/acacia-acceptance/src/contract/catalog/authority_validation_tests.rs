@@ -4,7 +4,8 @@ use super::{
     policy_tests::{
         catalog_entry, classification, evidence_id, exact_contract, observation_id, oracle_id,
     },
-    ScenarioCatalog, ScenarioEvidencePolicy, ScenarioReviewStatus, TestAuthorityScenario,
+    ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidenceAuthority, ScenarioEvidencePolicy,
+    ScenarioReviewStatus, TestAuthorityScenario,
 };
 use crate::evidence::{
     ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationRequirement,
@@ -15,6 +16,27 @@ use crate::{ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId};
 
 fn reviewed_corpus_digest() -> EvidenceDigest {
     EvidenceDigest::from_bytes(b"reviewed authority test corpus")
+}
+
+fn evidence_authority(
+    entry: &ScenarioCatalogEntry,
+    execution_id: ScenarioExecutionId,
+    metadata: &crate::ScenarioMetadata,
+    corpus_digest: &EvidenceDigest,
+) -> Result<ScenarioEvidenceAuthority, String> {
+    entry.evidence_authority(
+        execution_id,
+        metadata,
+        entry
+            .reviewed_source_path
+            .as_deref()
+            .expect("authority tests use source-bound catalog entries"),
+        entry
+            .reviewed_source_digest
+            .as_ref()
+            .expect("authority tests use source-bound catalog entries"),
+        corpus_digest,
+    )
 }
 
 #[test]
@@ -122,9 +144,13 @@ fn execution_authority_is_sealed_to_one_catalog_entry_and_execution_identity() {
             .unwrap();
     let metadata = scenario.metadata();
     let execution_id = ScenarioExecutionId::ordinary(metadata.scenario_id.clone());
-    let authority = catalog.entries()[0]
-        .evidence_authority(execution_id.clone(), &metadata, &reviewed_corpus_digest())
-        .unwrap();
+    let authority = evidence_authority(
+        &catalog.entries()[0],
+        execution_id.clone(),
+        &metadata,
+        &reviewed_corpus_digest(),
+    )
+    .unwrap();
     assert_eq!(authority.execution_id(), &execution_id);
     assert_eq!(authority.metadata(), &metadata);
     assert_eq!(authority.review_status(), ScenarioReviewStatus::Approved);
@@ -132,32 +158,48 @@ fn execution_authority_is_sealed_to_one_catalog_entry_and_execution_identity() {
     let disputed_catalog =
         ScenarioCatalog::from_test_authority(&[(scenario, ScenarioReviewStatus::Disputed)])
             .unwrap();
-    let disputed = disputed_catalog.entries()[0]
-        .evidence_authority(execution_id.clone(), &metadata, &reviewed_corpus_digest())
-        .unwrap();
+    let disputed = evidence_authority(
+        &disputed_catalog.entries()[0],
+        execution_id.clone(),
+        &metadata,
+        &reviewed_corpus_digest(),
+    )
+    .unwrap();
     assert_ne!(authority.digest(), disputed.digest());
 
     let mut changed_source = catalog.entries()[0].clone();
     changed_source.reviewed_source_digest = Some(EvidenceDigest::from_bytes(
         b"changed reviewed scenario source",
     ));
-    let changed_source = changed_source
-        .evidence_authority(execution_id.clone(), &metadata, &reviewed_corpus_digest())
-        .unwrap();
+    let changed_source = evidence_authority(
+        &changed_source,
+        execution_id.clone(),
+        &metadata,
+        &reviewed_corpus_digest(),
+    )
+    .unwrap();
     assert_ne!(authority.digest(), changed_source.digest());
 
     let changed_corpus_digest = EvidenceDigest::from_bytes(b"changed reviewed corpus");
-    let changed_corpus = catalog.entries()[0]
-        .evidence_authority(execution_id.clone(), &metadata, &changed_corpus_digest)
-        .unwrap();
+    let changed_corpus = evidence_authority(
+        &catalog.entries()[0],
+        execution_id.clone(),
+        &metadata,
+        &changed_corpus_digest,
+    )
+    .unwrap();
     assert_ne!(authority.digest(), changed_corpus.digest());
 
     let mut substituted = metadata;
     substituted.clock = crate::ClockControl::Wall;
-    assert!(catalog.entries()[0]
-        .evidence_authority(execution_id, &substituted, &reviewed_corpus_digest())
-        .unwrap_err()
-        .contains("differs from its closed catalog entry"));
+    assert!(evidence_authority(
+        &catalog.entries()[0],
+        execution_id,
+        &substituted,
+        &reviewed_corpus_digest(),
+    )
+    .unwrap_err()
+    .contains("differs from its closed catalog entry"));
 }
 
 #[test]
@@ -171,10 +213,11 @@ fn execution_authority_rejects_foreign_and_unlisted_execution_identities() {
     let foreign = ScenarioExecutionId::ordinary(
         acacia_validation::GherkinScenarioId::parse("authority-foreign-001").unwrap(),
     );
-    assert!(entry
-        .evidence_authority(foreign, &metadata, &reviewed_corpus_digest())
-        .unwrap_err()
-        .contains("absent from metadata"));
+    assert!(
+        evidence_authority(entry, foreign, &metadata, &reviewed_corpus_digest(),)
+            .unwrap_err()
+            .contains("absent from metadata")
+    );
 
     let mut outline = metadata;
     outline.cases =
@@ -186,8 +229,9 @@ fn execution_authority_rejects_foreign_and_unlisted_execution_identities() {
         outline.scenario_id.clone(),
         ScenarioCaseId::parse("unlisted-row").unwrap(),
     );
-    assert!(entry
-        .evidence_authority(unlisted, &outline, &reviewed_corpus_digest())
-        .unwrap_err()
-        .contains("absent from metadata"));
+    assert!(
+        evidence_authority(entry, unlisted, &outline, &reviewed_corpus_digest(),)
+            .unwrap_err()
+            .contains("absent from metadata")
+    );
 }

@@ -26,6 +26,8 @@ mod policy;
 mod policy_digest_tests;
 #[cfg(test)]
 mod policy_tests;
+mod reviewed_digest;
+mod reviewed_execution;
 #[cfg(test)]
 mod test_authority;
 pub use checked_in::checked_in_scenario_catalog;
@@ -33,6 +35,7 @@ pub(crate) use evidence_authority::ScenarioEvidenceAuthority;
 pub(crate) use policy::ScenarioEvidencePolicy;
 #[cfg(test)]
 pub(crate) use policy::ScenarioNegativeControlBinding;
+use reviewed_digest::reviewed_catalog_digest;
 #[cfg(test)]
 pub(crate) use test_authority::TestAuthorityScenario;
 
@@ -111,9 +114,18 @@ impl ScenarioCatalogEntry {
         &self,
         execution_id: ScenarioExecutionId,
         metadata: &ScenarioMetadata,
+        reviewed_source_path: &Path,
+        reviewed_source_digest: &EvidenceDigest,
         corpus_digest: &EvidenceDigest,
     ) -> Result<ScenarioEvidenceAuthority, String> {
-        ScenarioEvidenceAuthority::from_catalog_entry(self, execution_id, metadata, corpus_digest)
+        ScenarioEvidenceAuthority::from_catalog_entry(
+            self,
+            execution_id,
+            metadata,
+            reviewed_source_path,
+            reviewed_source_digest,
+            corpus_digest,
+        )
     }
 
     fn matches_metadata(&self, metadata: &ScenarioMetadata) -> bool {
@@ -143,24 +155,12 @@ pub struct ReviewedFeatureCorpus {
     snapshot: FeatureCorpusSnapshot,
     metadata: Vec<ScenarioMetadata>,
     catalog: ScenarioCatalog,
+    catalog_digest: EvidenceDigest,
 }
 
 #[derive(Debug)]
 pub struct ReviewedFeatureExecution {
     root: PathBuf,
-}
-
-impl ReviewedFeatureExecution {
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.root
-    }
-}
-
-impl Drop for ReviewedFeatureExecution {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
 }
 
 impl ReviewedFeatureCorpus {
@@ -179,6 +179,11 @@ impl ReviewedFeatureCorpus {
         self.snapshot.digest()
     }
 
+    #[must_use]
+    pub fn catalog_digest(&self) -> &EvidenceDigest {
+        &self.catalog_digest
+    }
+
     pub(crate) fn repository_root(&self) -> &Path {
         &self.repository_root
     }
@@ -191,10 +196,6 @@ impl ReviewedFeatureCorpus {
         &self.catalog
     }
 
-    #[expect(
-        dead_code,
-        reason = "the canonical NDJSON collector cutover consumes reviewed authorities next"
-    )]
     pub(crate) fn evidence_authority(
         &self,
         execution_id: &ScenarioExecutionId,
@@ -222,7 +223,26 @@ impl ReviewedFeatureCorpus {
             .ok_or_else(|| {
                 format!("execution identity `{execution_id}` is absent from the reviewed catalog")
             })?;
-        entry.evidence_authority(execution_id.clone(), metadata, self.digest())
+        let source = self.snapshot.source(&metadata.source_path).ok_or_else(|| {
+            format!(
+                "execution identity `{execution_id}` source is absent from the reviewed snapshot"
+            )
+        })?;
+        let source_path = source
+            .source_path
+            .strip_prefix(&self.repository_root)
+            .map_err(|_| {
+                format!(
+                    "execution identity `{execution_id}` source is outside the reviewed repository"
+                )
+            })?;
+        entry.evidence_authority(
+            execution_id.clone(),
+            metadata,
+            source_path,
+            &source.content_digest,
+            self.digest(),
+        )
     }
 
     pub fn materialize_for_execution(&self) -> Result<ReviewedFeatureExecution, String> {
@@ -332,7 +352,7 @@ impl ScenarioCatalog {
                         entry.scenario_id()
                     ));
                 }
-                if !oracle_class_qualifies_critical(entry.oracle_class) {
+                if !authority_validation::oracle_class_qualifies_critical(entry.oracle_class) {
                     return Err(format!(
                         "approved critical scenario `{}` uses oracle class `{}` that cannot \
                          qualify critical evidence",
@@ -371,7 +391,7 @@ impl ScenarioCatalog {
             .collect::<BTreeMap<_, _>>();
         let mut violations = Vec::new();
         for scenario in metadata {
-            let location = metadata_location(scenario);
+            let location = authority_validation::metadata_location(scenario);
             if !known_requirements.contains(&scenario.requirement_id) {
                 violations.push(format!(
                     "{location}: unknown requirement ID `{}`; it is absent from the closed \
@@ -581,14 +601,16 @@ impl ScenarioCatalog {
         if !unreviewed_sources.is_empty() {
             return Err(format!(
                 "immutable feature snapshot contains sources with no reviewed catalog scenario: \
-                 {unreviewed_sources:?}"
+                {unreviewed_sources:?}"
             ));
         }
+        let catalog_digest = reviewed_catalog_digest(&repository_root, &snapshot, &metadata, self)?;
         Ok(ReviewedFeatureCorpus {
             repository_root,
             snapshot,
             metadata,
             catalog: self.clone(),
+            catalog_digest,
         })
     }
 
@@ -611,33 +633,4 @@ impl ScenarioCatalog {
             .find(|entry| entry.scenario_id() == scenario_id)
             .and_then(ScenarioCatalogEntry::approved_evidence_policy)
     }
-
-    #[cfg(test)]
-    pub(crate) fn review_for_tests(
-        &self,
-        repository_root: &Path,
-        snapshot: FeatureCorpusSnapshot,
-    ) -> Result<ReviewedFeatureCorpus, String> {
-        self.review(repository_root, snapshot)
-    }
-}
-
-fn oracle_class_qualifies_critical(oracle_class: OracleClass) -> bool {
-    !matches!(
-        oracle_class,
-        OracleClass::Property
-            | OracleClass::RoundTrip
-            | OracleClass::StructuralInspection
-            | OracleClass::RegressionSnapshot
-            | OracleClass::HumanReview
-    )
-}
-
-fn metadata_location(metadata: &ScenarioMetadata) -> String {
-    let path = metadata
-        .source_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("<unknown>");
-    format!("{path}:{}", metadata.source_line)
 }
