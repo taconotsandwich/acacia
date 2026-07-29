@@ -1,24 +1,110 @@
-use std::fmt::Write as _;
+use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_validation::{
-    EvidenceArtifact, EvidenceDigest, OracleClass, OracleIndependence, RunIdentity, RunProvenance,
+use acacia_validation::{EvidenceDigest, RunIdentity, RunProvenance};
+
+use crate::{
+    ExecutionTarget, FixtureIdentity, ReviewedFeatureCorpus, ScenarioExecutionId,
+    ScenarioReviewStatus,
 };
 
-use super::{
-    format::{decode_bytes, decode_field, encode_bytes, encode_field},
-    EvidenceReport,
-};
-use crate::{AutomationMode, GherkinScenarioId, ScenarioCaseId, ScenarioExecutionId};
+mod authority;
+mod projection;
+mod wire;
 
-const HEADER: &str = "acacia-acceptance-manual-evidence\t\
-                      schema=independent-judgment-provenance-run-report-scenario-case-sha256";
+use authority::{validate_payload_inputs, validate_provenance_authority};
+pub(crate) use projection::{ManualQualificationProjection, ManualQualificationScenario};
+use wire::ManualWireDocument;
+
+pub const MANUAL_EVIDENCE_MEDIA_TYPE: &str =
+    "application/vnd.acacia.acceptance.manual-evidence+ndjson";
+
+pub(crate) fn manual_subject_digest(
+    target: ExecutionTarget,
+    catalog_digest: &EvidenceDigest,
+    feature_corpus_digest: &EvidenceDigest,
+    fixture_inventory_digest: &EvidenceDigest,
+    repository_revision: &str,
+) -> EvidenceDigest {
+    let mut encoded = Vec::new();
+    for value in [
+        b"acacia-manual-evidence-subject".as_slice(),
+        target.automation().as_str().as_bytes(),
+        target.environment().as_str().as_bytes(),
+        target
+            .platform_target()
+            .map_or("-", crate::PlatformTarget::as_str)
+            .as_bytes(),
+        catalog_digest.as_str().as_bytes(),
+        feature_corpus_digest.as_str().as_bytes(),
+        fixture_inventory_digest.as_str().as_bytes(),
+        repository_revision.as_bytes(),
+    ] {
+        encoded.extend_from_slice(&(value.len() as u64).to_be_bytes());
+        encoded.extend_from_slice(value);
+    }
+    EvidenceDigest::from_bytes(&encoded)
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ManualJudgment {
+    Conforms,
+    DoesNotConform,
+}
+
+impl ManualJudgment {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Conforms => "conforms",
+            Self::DoesNotConform => "does-not-conform",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct ManualScenarioJudgment {
+    execution_id: ScenarioExecutionId,
+    judgment: ManualJudgment,
+}
+
+impl ManualScenarioJudgment {
+    #[must_use]
+    pub const fn new(execution_id: ScenarioExecutionId, judgment: ManualJudgment) -> Self {
+        Self {
+            execution_id,
+            judgment,
+        }
+    }
+
+    #[must_use]
+    pub const fn execution_id(&self) -> &ScenarioExecutionId {
+        &self.execution_id
+    }
+
+    #[must_use]
+    pub const fn judgment(&self) -> ManualJudgment {
+        self.judgment
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ManualReviewerIdentityBasis {
+    AssertedProvenance,
+}
+
+impl ManualReviewerIdentityBasis {
+    #[must_use]
+    pub const fn is_cryptographically_authenticated(self) -> bool {
+        false
+    }
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ManualJudgmentArtifact {
-    locator: String,
-    media_type: String,
-    content: Vec<u8>,
-    content_digest: EvidenceDigest,
+    pub(super) locator: String,
+    pub(super) media_type: String,
+    pub(super) content: Vec<u8>,
+    pub(super) content_digest: EvidenceDigest,
 }
 
 impl ManualJudgmentArtifact {
@@ -38,43 +124,122 @@ impl ManualJudgmentArtifact {
     }
 
     #[must_use]
-    pub fn content_digest(&self) -> &EvidenceDigest {
+    pub const fn content_digest(&self) -> &EvidenceDigest {
         &self.content_digest
-    }
-
-    pub(crate) fn to_evidence_artifact(&self) -> Result<EvidenceArtifact, String> {
-        EvidenceArtifact::new(
-            self.locator.clone(),
-            self.media_type.clone(),
-            self.content.clone(),
-        )
-        .map_err(|error| format!("invalid manual judgment artifact: {error}"))
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct ManualScenarioBinding {
-    execution_id: ScenarioExecutionId,
-    fixture_digest: EvidenceDigest,
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ManualJudgmentSummary {
+    selected: u64,
+    conforms: u64,
+    does_not_conform: u64,
+}
+
+impl ManualJudgmentSummary {
+    #[must_use]
+    pub const fn selected(self) -> u64 {
+        self.selected
+    }
+
+    #[must_use]
+    pub const fn conforms(self) -> u64 {
+        self.conforms
+    }
+
+    #[must_use]
+    pub const fn does_not_conform(self) -> u64 {
+        self.does_not_conform
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ManualPayloadInput<'a> {
+    pub(super) reviewed: &'a ReviewedFeatureCorpus,
+    pub(super) fixtures: &'a BTreeMap<String, FixtureIdentity>,
+    pub(super) target: ExecutionTarget,
+    pub(super) judgments: &'a [ManualScenarioJudgment],
+    pub(super) repository_revision: &'a str,
+    pub(super) reviewer_identity: &'a str,
+    pub(super) procedure: &'a str,
+    pub(super) artifact_locator: &'a str,
+    pub(super) artifact_media_type: &'a str,
+    pub(super) artifact_content: &'a [u8],
+    pub(super) artifact_digest: &'a EvidenceDigest,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ManualRunInput<'a> {
+    pub(super) invocation_id: &'a str,
+    pub(super) executor: &'a str,
+    pub(super) environment: &'a str,
+    pub(super) provenance: &'a RunProvenance,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ManualEvidenceQualificationView<'a> {
+    pub(crate) canonical_bytes: &'a [u8],
+    pub(crate) evidence: &'a ManualQualificationProjection,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ManualEvidenceSubmission {
-    report: EvidenceReport,
-    report_digest: EvidenceDigest,
-    repository_revision: String,
-    reviewer_identity: String,
-    procedure: String,
-    judgment: ManualJudgmentArtifact,
-    scenarios: Vec<ManualScenarioBinding>,
-    run: RunIdentity,
-    binding_digest: EvidenceDigest,
+    document: ManualWireDocument,
+    encoded: Vec<u8>,
+    projection: ManualQualificationProjection,
+    judgments: Vec<ManualScenarioJudgment>,
 }
 
 impl ManualEvidenceSubmission {
     #[allow(clippy::too_many_arguments)]
+    pub fn canonical_payload_digest(
+        reviewed: &ReviewedFeatureCorpus,
+        fixtures: &BTreeMap<String, FixtureIdentity>,
+        target: ExecutionTarget,
+        judgments: &[ManualScenarioJudgment],
+        repository_revision: &str,
+        reviewer_identity: &str,
+        procedure: &str,
+        artifact_locator: &str,
+        artifact_media_type: &str,
+        artifact_content: &[u8],
+        artifact_digest: &EvidenceDigest,
+    ) -> Result<EvidenceDigest, String> {
+        let mut judgments = judgments.to_vec();
+        validate_payload_inputs(
+            reviewed,
+            fixtures,
+            target,
+            &mut judgments,
+            repository_revision,
+            reviewer_identity,
+            procedure,
+            artifact_locator,
+            artifact_media_type,
+            artifact_content,
+            artifact_digest,
+        )?;
+        ManualWireDocument::payload_digest(ManualPayloadInput {
+            reviewed,
+            fixtures,
+            target,
+            judgments: &judgments,
+            repository_revision,
+            reviewer_identity,
+            procedure,
+            artifact_locator,
+            artifact_media_type,
+            artifact_content,
+            artifact_digest,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
-        report: EvidenceReport,
+        reviewed: &ReviewedFeatureCorpus,
+        fixtures: &BTreeMap<String, FixtureIdentity>,
+        target: ExecutionTarget,
+        mut judgments: Vec<ManualScenarioJudgment>,
         repository_revision: impl Into<String>,
         reviewer_identity: impl Into<String>,
         procedure: impl Into<String>,
@@ -87,492 +252,262 @@ impl ManualEvidenceSubmission {
         environment: impl Into<String>,
         provenance: RunProvenance,
     ) -> Result<Self, String> {
-        if report.target().automation() != AutomationMode::Manual {
-            return Err("manual evidence requires a manual report scope".to_owned());
-        }
-        if report.scenarios().iter().any(|scenario| {
-            scenario.oracle_class != OracleClass::HumanReview
-                || scenario.oracle_independence != OracleIndependence::IndependentHumanJudgment
-        }) {
-            return Err(
-                "manual evidence scenarios require independent human-judgment oracles".to_owned(),
-            );
-        }
         let repository_revision = repository_revision.into();
         let reviewer_identity = reviewer_identity.into();
         let procedure = procedure.into();
-        let judgment = ManualJudgmentArtifact {
-            locator: artifact_locator.into(),
-            media_type: artifact_media_type.into(),
-            content: artifact_content.into(),
-            content_digest: artifact_digest,
+        let artifact_locator = artifact_locator.into();
+        let artifact_media_type = artifact_media_type.into();
+        let artifact_content = artifact_content.into();
+        let invocation_id = invocation_id.into();
+        let executor = executor.into();
+        let environment = environment.into();
+        validate_payload_inputs(
+            reviewed,
+            fixtures,
+            target,
+            &mut judgments,
+            &repository_revision,
+            &reviewer_identity,
+            &procedure,
+            &artifact_locator,
+            &artifact_media_type,
+            &artifact_content,
+            &artifact_digest,
+        )?;
+        let payload_input = ManualPayloadInput {
+            reviewed,
+            fixtures,
+            target,
+            judgments: &judgments,
+            repository_revision: &repository_revision,
+            reviewer_identity: &reviewer_identity,
+            procedure: &procedure,
+            artifact_locator: &artifact_locator,
+            artifact_media_type: &artifact_media_type,
+            artifact_content: &artifact_content,
+            artifact_digest: &artifact_digest,
         };
-        require_nonblank(&repository_revision, "manual repository revision")?;
-        require_nonblank(&reviewer_identity, "manual reviewer identity")?;
-        require_nonblank(&procedure, "manual independent-judgment procedure")?;
-        require_nonblank(&judgment.locator, "manual judgment artifact locator")?;
-        require_nonblank(&judgment.media_type, "manual judgment artifact media type")?;
-        if judgment.content.is_empty() {
-            return Err("manual judgment artifact content must not be empty".to_owned());
-        }
-        if EvidenceDigest::from_bytes(&judgment.content) != judgment.content_digest {
-            return Err("manual judgment artifact digest does not match its content".to_owned());
-        }
-        judgment.to_evidence_artifact()?;
+        let payload_digest = ManualWireDocument::payload_digest(payload_input)?;
+        validate_provenance_authority(
+            reviewed,
+            fixtures,
+            target,
+            &repository_revision,
+            &payload_digest,
+            &provenance,
+        )?;
+        let run_input = ManualRunInput {
+            invocation_id: &invocation_id,
+            executor: &executor,
+            environment: &environment,
+            provenance: &provenance,
+        };
+        let document = ManualWireDocument::from_reviewed(payload_input, run_input)?;
+        let encoded = document.encode()?;
+        let projection = ManualQualificationProjection::from_document(&document)?;
+        Ok(Self {
+            document,
+            encoded,
+            projection,
+            judgments,
+        })
+    }
 
-        let report_bytes = report.encode().into_bytes();
-        let report_digest = EvidenceDigest::from_bytes(&report_bytes);
-        let scenarios = report
-            .scenarios()
+    pub fn parse(source: &[u8]) -> Result<Self, String> {
+        let document = ManualWireDocument::parse(source)?;
+        let encoded = document.encode()?;
+        if encoded != source {
+            return Err("canonical manual evidence changed bytes during validation".to_owned());
+        }
+        let projection = ManualQualificationProjection::from_document(&document)?;
+        let judgments = projection
+            .scenarios
             .iter()
             .map(|scenario| {
-                Ok(ManualScenarioBinding {
-                    execution_id: scenario.execution_id()?,
-                    fixture_digest: scenario.fixture.content_digest.clone(),
-                })
+                ManualScenarioJudgment::new(
+                    scenario.metadata.execution_id.clone(),
+                    scenario.judgment,
+                )
             })
-            .collect::<Result<Vec<_>, String>>()?;
-        let subject_digest = manual_subject_digest(
-            &repository_revision,
-            &reviewer_identity,
-            &procedure,
-            &judgment,
-            &report_digest,
-            &report_bytes,
-            &scenarios,
-        );
-        let run = RunIdentity::new(
-            invocation_id,
-            subject_digest,
-            executor,
-            environment,
-            provenance,
-        )
-        .map_err(|error| format!("invalid manual run identity: {error}"))?;
-        let binding_digest = manual_binding_digest(
-            &run,
-            &repository_revision,
-            &reviewer_identity,
-            &procedure,
-            &judgment,
-            &report_digest,
-            &report_bytes,
-            &scenarios,
-        );
+            .collect();
         Ok(Self {
-            report,
-            report_digest,
-            repository_revision,
-            reviewer_identity,
-            procedure,
-            judgment,
-            scenarios,
-            run,
-            binding_digest,
+            document,
+            encoded,
+            projection,
+            judgments,
         })
     }
 
     #[must_use]
-    pub fn report(&self) -> &EvidenceReport {
-        &self.report
+    pub fn encode(&self) -> Vec<u8> {
+        self.encoded.clone()
     }
 
     #[must_use]
-    pub fn run(&self) -> &RunIdentity {
-        &self.run
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.encoded
+    }
+
+    #[must_use]
+    pub const fn target(&self) -> ExecutionTarget {
+        self.projection.subject.target
     }
 
     #[must_use]
     pub fn repository_revision(&self) -> &str {
-        &self.repository_revision
+        &self.projection.subject.repository_revision
     }
 
     #[must_use]
     pub fn reviewer_identity(&self) -> &str {
-        &self.reviewer_identity
+        &self.projection.review.reviewer_identity
+    }
+
+    #[must_use]
+    pub const fn reviewer_identity_basis(&self) -> ManualReviewerIdentityBasis {
+        self.projection.review.identity_basis
     }
 
     #[must_use]
     pub fn procedure(&self) -> &str {
-        &self.procedure
+        &self.projection.review.procedure
     }
 
     #[must_use]
-    pub fn judgment(&self) -> &ManualJudgmentArtifact {
-        &self.judgment
+    pub const fn judgment_artifact(&self) -> &ManualJudgmentArtifact {
+        &self.projection.artifact
     }
 
     #[must_use]
-    pub fn encode(&self) -> String {
-        let report = self.report.encode();
-        let mut output = String::from(HEADER);
-        output.push('\n');
-        writeln!(
-            output,
-            "reviewer\t{}",
-            encode_field(&self.reviewer_identity)
-        )
-        .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        writeln!(output, "procedure\t{}", encode_field(&self.procedure))
-            .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        writeln!(
-            output,
-            "revision\t{}",
-            encode_field(&self.repository_revision)
-        )
-        .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        writeln!(
-            output,
-            "run\t{}\t{}\t{}\t{}\t{}\t{}",
-            self.run.id(),
-            encode_field(self.run.invocation_id()),
-            self.run.subject_digest(),
-            encode_field(self.run.executor()),
-            encode_field(self.run.environment()),
-            encode_field(&self.run.provenance().encode_json()),
-        )
-        .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        writeln!(
-            output,
-            "judgment\t{}\t{}\t{}\t{}\t{}",
-            encode_field(&self.judgment.locator),
-            encode_field(&self.judgment.media_type),
-            self.judgment.content_digest,
-            self.judgment.content.len(),
-            encode_bytes(&self.judgment.content),
-        )
-        .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        writeln!(
-            output,
-            "report\t{}\t{}\t{}",
-            self.report_digest,
-            report.len(),
-            encode_bytes(report.as_bytes()),
-        )
-        .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        for scenario in &self.scenarios {
-            writeln!(
-                output,
-                "scenario\t{}\t{}\t{}",
-                encode_field(scenario.execution_id.scenario_id().as_str()),
-                encode_field(
-                    scenario
-                        .execution_id
-                        .case_id()
-                        .map_or("-", ScenarioCaseId::as_str)
-                ),
-                scenario.fixture_digest,
-            )
-            .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        }
-        writeln!(output, "binding\t{}", self.binding_digest)
-            .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        output
+    pub fn judgments(&self) -> &[ManualScenarioJudgment] {
+        &self.judgments
     }
 
-    pub fn parse(source: &str) -> Result<Self, String> {
-        if !source.ends_with('\n') {
-            return Err("manual evidence must end with a newline".to_owned());
-        }
-        let mut lines = source.lines();
-        if lines.next() != Some(HEADER) {
-            return Err(format!("expected manual evidence header `{HEADER}`"));
-        }
-        let reviewer_identity = parse_single_field(&mut lines, "reviewer")?;
-        let procedure = parse_single_field(&mut lines, "procedure")?;
-        let repository_revision = parse_single_field(&mut lines, "revision")?;
-        let run = parse_run(&mut lines)?;
-        let judgment = parse_judgment(&mut lines)?;
-        let (report, report_digest) = parse_report(&mut lines)?;
-        let mut declared_scenarios = Vec::new();
-        let declared_binding = loop {
-            let line = lines
-                .next()
-                .ok_or_else(|| "missing manual evidence binding".to_owned())?;
-            if let Some(binding) = line.strip_prefix("binding\t") {
-                break EvidenceDigest::parse(binding)
-                    .map_err(|error| format!("invalid manual binding digest: {error}"))?;
-            }
-            let fields = line
-                .strip_prefix("scenario\t")
-                .ok_or_else(|| format!("unknown manual evidence record `{line}`"))?
-                .split('\t')
-                .collect::<Vec<_>>();
-            let [scenario_id, case_id, fixture_digest] = fields.as_slice() else {
-                return Err("manual scenario binding must contain exactly three fields".to_owned());
-            };
-            let scenario_id = GherkinScenarioId::parse(decode_field(scenario_id)?)
-                .map_err(|error| format!("invalid manual scenario ID: {error}"))?;
-            let case_id = decode_field(case_id)?;
-            let execution_id = if case_id == "-" {
-                ScenarioExecutionId::ordinary(scenario_id)
-            } else {
-                ScenarioExecutionId::outline(
-                    scenario_id,
-                    ScenarioCaseId::parse(case_id)
-                        .map_err(|error| format!("invalid manual case ID: {error}"))?,
-                )
-            };
-            declared_scenarios.push(ManualScenarioBinding {
-                execution_id,
-                fixture_digest: EvidenceDigest::parse(*fixture_digest)
-                    .map_err(|error| format!("invalid manual fixture digest: {error}"))?,
-            });
-        };
-        if lines.next().is_some() {
-            return Err("unexpected record after manual evidence binding".to_owned());
-        }
-        for pair in declared_scenarios.windows(2) {
-            if pair[0].execution_id >= pair[1].execution_id {
-                return Err("manual scenario bindings are duplicate or out of order".to_owned());
-            }
-        }
+    #[must_use]
+    pub const fn run(&self) -> &RunIdentity {
+        &self.projection.run
+    }
 
-        let submission = Self::new(
-            report,
-            repository_revision,
-            reviewer_identity,
-            procedure,
-            judgment.locator,
-            judgment.media_type,
-            judgment.content,
-            judgment.content_digest,
-            run.invocation_id().to_owned(),
-            run.executor().to_owned(),
-            run.environment().to_owned(),
-            run.provenance().clone(),
-        )?;
-        if submission.report_digest != report_digest {
-            return Err("manual report digest does not match its content".to_owned());
+    #[must_use]
+    pub const fn payload_digest(&self) -> &EvidenceDigest {
+        &self.projection.payload_digest
+    }
+
+    #[must_use]
+    pub const fn binding_digest(&self) -> &EvidenceDigest {
+        &self.projection.binding_digest
+    }
+
+    #[must_use]
+    pub const fn catalog_digest(&self) -> &EvidenceDigest {
+        &self.projection.subject.closed_catalog_digest
+    }
+
+    #[must_use]
+    pub const fn feature_corpus_digest(&self) -> &EvidenceDigest {
+        &self.projection.subject.feature_corpus_digest
+    }
+
+    #[must_use]
+    pub const fn fixture_inventory_digest(&self) -> &EvidenceDigest {
+        &self.projection.subject.fixture_inventory_digest
+    }
+
+    #[must_use]
+    pub const fn summary(&self) -> ManualJudgmentSummary {
+        ManualJudgmentSummary {
+            selected: self.projection.counts.selected,
+            conforms: self.projection.counts.conforms,
+            does_not_conform: self.projection.counts.does_not_conform,
         }
-        if submission.scenarios != declared_scenarios {
-            return Err("manual scenario and fixture bindings do not match the report".to_owned());
+    }
+
+    #[must_use]
+    pub fn is_success(&self) -> bool {
+        self.projection.is_success()
+    }
+
+    #[must_use]
+    pub(crate) fn qualification_view(&self) -> ManualEvidenceQualificationView<'_> {
+        ManualEvidenceQualificationView {
+            canonical_bytes: &self.encoded,
+            evidence: &self.projection,
         }
-        if submission.run != run {
-            return Err("manual run identity is not bound to the attestation".to_owned());
-        }
-        if submission.binding_digest != declared_binding {
-            return Err("manual evidence binding digest does not match its fields".to_owned());
-        }
-        if submission.encode() != source {
-            return Err("manual evidence does not use its canonical byte encoding".to_owned());
-        }
-        Ok(submission)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn synthesize_outline_cases_for_wire_test(&self) -> Result<Vec<u8>, String> {
+        self.document.synthesize_outline_cases()
     }
 }
 
-fn parse_single_field<'a>(
-    lines: &mut impl Iterator<Item = &'a str>,
-    name: &str,
-) -> Result<String, String> {
-    lines
-        .next()
-        .and_then(|line| line.strip_prefix(&format!("{name}\t")))
-        .ok_or_else(|| format!("missing manual {name} record"))
-        .and_then(decode_field)
-}
-
-fn parse_run<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<RunIdentity, String> {
-    let fields = lines
-        .next()
-        .and_then(|line| line.strip_prefix("run\t"))
-        .ok_or_else(|| "missing manual run identity".to_owned())?
-        .split('\t')
-        .collect::<Vec<_>>();
-    let [run_id, invocation_id, subject_digest, executor, environment, provenance] =
-        fields.as_slice()
-    else {
-        return Err("manual run record must contain exactly six fields".to_owned());
-    };
-    let provenance = RunProvenance::parse_json(&decode_field(provenance)?)
-        .map_err(|error| format!("invalid manual run provenance: {error}"))?;
-    let run = RunIdentity::new(
-        decode_field(invocation_id)?,
-        EvidenceDigest::parse(*subject_digest)
-            .map_err(|error| format!("invalid manual run subject digest: {error}"))?,
-        decode_field(executor)?,
-        decode_field(environment)?,
-        provenance,
-    )
-    .map_err(|error| format!("invalid manual run identity: {error}"))?;
-    let declared = EvidenceDigest::parse(*run_id)
-        .map_err(|error| format!("invalid manual run digest: {error}"))?;
-    if declared != *run.id() {
-        return Err("manual run digest does not match its fields".to_owned());
-    }
-    Ok(run)
-}
-
-fn parse_judgment<'a>(
-    lines: &mut impl Iterator<Item = &'a str>,
-) -> Result<ManualJudgmentArtifact, String> {
-    let fields = lines
-        .next()
-        .and_then(|line| line.strip_prefix("judgment\t"))
-        .ok_or_else(|| "missing manual judgment artifact".to_owned())?
-        .split('\t')
-        .collect::<Vec<_>>();
-    let [locator, media_type, digest, length, content] = fields.as_slice() else {
-        return Err("manual judgment record must contain exactly five fields".to_owned());
-    };
-    let content = decode_bytes(content)?;
-    let declared_length = length
-        .parse::<usize>()
-        .map_err(|error| format!("invalid manual judgment length `{length}`: {error}"))?;
-    if content.len() != declared_length {
+fn target_execution_ids(
+    reviewed: &ReviewedFeatureCorpus,
+    target: ExecutionTarget,
+) -> Result<Vec<ScenarioExecutionId>, String> {
+    let execution_ids = reviewed
+        .metadata()
+        .iter()
+        .filter(|metadata| target.matches(metadata))
+        .flat_map(|metadata| metadata.execution_ids())
+        .collect::<BTreeSet<_>>();
+    if execution_ids.is_empty() {
         return Err(format!(
-            "manual judgment declares {declared_length} bytes but records {}",
-            content.len()
+            "manual target `{target}` contains no reviewed executions"
         ));
     }
-    Ok(ManualJudgmentArtifact {
-        locator: decode_field(locator)?,
-        media_type: decode_field(media_type)?,
-        content,
-        content_digest: EvidenceDigest::parse(*digest)
-            .map_err(|error| format!("invalid manual judgment digest: {error}"))?,
-    })
+    Ok(execution_ids.into_iter().collect())
 }
 
-fn parse_report<'a>(
-    lines: &mut impl Iterator<Item = &'a str>,
-) -> Result<(EvidenceReport, EvidenceDigest), String> {
-    let fields = lines
-        .next()
-        .and_then(|line| line.strip_prefix("report\t"))
-        .ok_or_else(|| "missing manual report".to_owned())?
-        .split('\t')
+fn reject_disputed_target(
+    reviewed: &ReviewedFeatureCorpus,
+    target: ExecutionTarget,
+) -> Result<(), String> {
+    let disputed = reviewed
+        .metadata()
+        .iter()
+        .filter(|metadata| target.matches(metadata))
+        .filter(|metadata| {
+            reviewed
+                .catalog()
+                .entries()
+                .iter()
+                .find(|entry| entry.scenario_id() == &metadata.scenario_id)
+                .is_some_and(|entry| entry.review_status() == ScenarioReviewStatus::Disputed)
+        })
+        .map(|metadata| metadata.scenario_id.as_str())
         .collect::<Vec<_>>();
-    let [digest, length, content] = fields.as_slice() else {
-        return Err("manual report record must contain exactly three fields".to_owned());
-    };
-    let content = decode_bytes(content)?;
-    let declared_length = length
-        .parse::<usize>()
-        .map_err(|error| format!("invalid manual report length `{length}`: {error}"))?;
-    if content.len() != declared_length {
+    if disputed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "manual target `{target}` contains disputed contracts that human judgments cannot \
+             resolve: {disputed:?}"
+        ))
+    }
+}
+
+fn require_exact_fixture_inventory(
+    reviewed: &ReviewedFeatureCorpus,
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+) -> Result<(), String> {
+    let expected = reviewed
+        .metadata()
+        .iter()
+        .map(|metadata| metadata.scenario_id.as_str())
+        .collect::<BTreeSet<_>>();
+    let actual = fixtures.keys().map(String::as_str).collect::<BTreeSet<_>>();
+    if expected != actual {
         return Err(format!(
-            "manual report declares {declared_length} bytes but records {}",
-            content.len()
+            "manual fixture inventory differs from the closed feature corpus; missing={:?}, \
+             unexpected={:?}",
+            expected.difference(&actual).collect::<Vec<_>>(),
+            actual.difference(&expected).collect::<Vec<_>>()
         ));
     }
-    let digest = EvidenceDigest::parse(*digest)
-        .map_err(|error| format!("invalid manual report digest: {error}"))?;
-    if EvidenceDigest::from_bytes(&content) != digest {
-        return Err("manual report digest does not match its content".to_owned());
-    }
-    let source = std::str::from_utf8(&content)
-        .map_err(|error| format!("manual report is not UTF-8: {error}"))?;
-    Ok((EvidenceReport::parse(source)?, digest))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn manual_subject_digest(
-    revision: &str,
-    reviewer: &str,
-    procedure: &str,
-    judgment: &ManualJudgmentArtifact,
-    report_digest: &EvidenceDigest,
-    report: &[u8],
-    scenarios: &[ManualScenarioBinding],
-) -> EvidenceDigest {
-    digest_fields(
-        b"acacia-manual-subject",
-        revision,
-        reviewer,
-        procedure,
-        judgment,
-        report_digest,
-        report,
-        scenarios,
-        None,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn manual_binding_digest(
-    run: &RunIdentity,
-    revision: &str,
-    reviewer: &str,
-    procedure: &str,
-    judgment: &ManualJudgmentArtifact,
-    report_digest: &EvidenceDigest,
-    report: &[u8],
-    scenarios: &[ManualScenarioBinding],
-) -> EvidenceDigest {
-    digest_fields(
-        b"acacia-manual-binding",
-        revision,
-        reviewer,
-        procedure,
-        judgment,
-        report_digest,
-        report,
-        scenarios,
-        Some(run),
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn digest_fields(
-    domain: &[u8],
-    revision: &str,
-    reviewer: &str,
-    procedure: &str,
-    judgment: &ManualJudgmentArtifact,
-    report_digest: &EvidenceDigest,
-    report: &[u8],
-    scenarios: &[ManualScenarioBinding],
-    run: Option<&RunIdentity>,
-) -> EvidenceDigest {
-    let mut encoded = Vec::new();
-    append_field(&mut encoded, domain);
-    for value in [
-        revision.as_bytes(),
-        reviewer.as_bytes(),
-        procedure.as_bytes(),
-        judgment.locator.as_bytes(),
-        judgment.media_type.as_bytes(),
-        judgment.content_digest.as_str().as_bytes(),
-        &judgment.content,
-        report_digest.as_str().as_bytes(),
-        report,
-    ] {
-        append_field(&mut encoded, value);
-    }
-    for scenario in scenarios {
-        append_field(
-            &mut encoded,
-            scenario.execution_id.scenario_id().as_str().as_bytes(),
-        );
-        append_field(
-            &mut encoded,
-            scenario
-                .execution_id
-                .case_id()
-                .map_or(b"-".as_slice(), |case_id| case_id.as_str().as_bytes()),
-        );
-        append_field(&mut encoded, scenario.fixture_digest.as_str().as_bytes());
-    }
-    if let Some(run) = run {
-        let provenance = run.provenance().encode_json();
-        for value in [
-            run.id().as_str().as_bytes(),
-            run.invocation_id().as_bytes(),
-            run.subject_digest().as_str().as_bytes(),
-            run.executor().as_bytes(),
-            run.environment().as_bytes(),
-            provenance.as_bytes(),
-        ] {
-            append_field(&mut encoded, value);
-        }
-    }
-    EvidenceDigest::from_bytes(&encoded)
-}
-
-fn append_field(encoded: &mut Vec<u8>, value: &[u8]) {
-    encoded.extend_from_slice(&(value.len() as u64).to_be_bytes());
-    encoded.extend_from_slice(value);
+    crate::fixture_inventory_digest(fixtures)
+        .map(|_| ())
+        .map_err(|error| format!("invalid manual fixture inventory: {error}"))
 }
 
 fn require_nonblank(value: &str, field: &str) -> Result<(), String> {

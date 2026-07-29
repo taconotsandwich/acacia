@@ -1,16 +1,15 @@
 use std::fmt;
 
 use crate::{
-    CapabilityExecutionDecision, FixtureIdentity, GherkinScenarioId, ScenarioExecutionId,
-    ScenarioMetadata,
+    contract::ScenarioEvidenceAuthority, CapabilityExecutionDecision, FixtureIdentity,
+    GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata,
 };
 
 use super::{ScenarioCompletionDraft, ScenarioTeardownReport};
 
 #[derive(Debug)]
 pub struct ScenarioPlan {
-    execution_id: ScenarioExecutionId,
-    metadata: ScenarioMetadata,
+    authority: ScenarioEvidenceAuthority,
     fixture: FixtureIdentity,
     capability_decision: CapabilityExecutionDecision,
     completion_sink: ScenarioCompletionSink,
@@ -20,6 +19,7 @@ impl ScenarioPlan {
     pub(crate) fn new(
         execution_id: ScenarioExecutionId,
         metadata: ScenarioMetadata,
+        authority: ScenarioEvidenceAuthority,
         fixture: FixtureIdentity,
         capability_decision: CapabilityExecutionDecision,
         completion_sink: ScenarioCompletionSink,
@@ -31,6 +31,19 @@ impl ScenarioPlan {
                 metadata.scenario_id
             ));
         }
+        if authority.execution_id() != &execution_id {
+            return Err(format!(
+                "scenario plan execution identity `{execution_id}` does not match sealed \
+                 evidence authority identity `{}`",
+                authority.execution_id()
+            ));
+        }
+        if authority.metadata() != &metadata {
+            return Err(format!(
+                "scenario plan metadata for execution identity `{execution_id}` differs from \
+                 its sealed evidence authority"
+            ));
+        }
         if capability_decision.execution_id() != &execution_id {
             return Err(format!(
                 "scenario plan execution identity `{execution_id}` does not match capability \
@@ -39,8 +52,7 @@ impl ScenarioPlan {
             ));
         }
         Ok(Self {
-            execution_id,
-            metadata,
+            authority,
             fixture,
             capability_decision,
             completion_sink,
@@ -49,17 +61,17 @@ impl ScenarioPlan {
 
     #[must_use]
     pub const fn scenario_id(&self) -> &GherkinScenarioId {
-        self.execution_id.scenario_id()
+        self.authority.execution_id().scenario_id()
     }
 
     #[must_use]
     pub const fn execution_id(&self) -> &ScenarioExecutionId {
-        &self.execution_id
+        self.authority.execution_id()
     }
 
     #[must_use]
     pub const fn metadata(&self) -> &ScenarioMetadata {
-        &self.metadata
+        self.authority.metadata()
     }
 
     #[must_use]
@@ -72,6 +84,10 @@ impl ScenarioPlan {
         &self.capability_decision
     }
 
+    pub(crate) const fn evidence_authority(&self) -> &ScenarioEvidenceAuthority {
+        &self.authority
+    }
+
     pub(super) fn into_completion(
         self,
     ) -> (
@@ -80,7 +96,7 @@ impl ScenarioPlan {
         ScenarioCompletionSink,
     ) {
         (
-            self.execution_id,
+            self.authority.execution_id().clone(),
             self.capability_decision,
             self.completion_sink,
         )

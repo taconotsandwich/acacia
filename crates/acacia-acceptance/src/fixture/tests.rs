@@ -195,6 +195,34 @@ fn fixture_identity_binds_canonical_source_and_exact_file_bytes() {
 }
 
 #[test]
+fn captured_fixture_identity_rejects_missing_extra_and_changed_files() {
+    let source = source_fixture();
+    let local = ScenarioTempDir::create().unwrap();
+    let shared = ScenarioTempDir::create().unwrap();
+    let fixture = local.path().join("bound");
+    fs::rename(source.path(), &fixture).unwrap();
+    let identity = identify_fixture_source(
+        "bound",
+        FixtureSourceKind::Local,
+        local.path(),
+        shared.path(),
+    )
+    .unwrap();
+    identity.validate_current_source().unwrap();
+
+    let extra = fixture.join("assets/extra.bin");
+    fs::write(&extra, b"extra").unwrap();
+    assert!(identity.validate_current_source().is_err());
+    fs::remove_file(extra).unwrap();
+
+    let data = fixture.join("assets/data.bin");
+    fs::write(&data, b"changed").unwrap();
+    assert!(identity.validate_current_source().is_err());
+    fs::remove_file(data).unwrap();
+    assert!(identity.validate_current_source().is_err());
+}
+
+#[test]
 fn fixture_inventory_digest_is_independent_of_checkout_location() {
     let source = source_fixture();
     let local = ScenarioTempDir::create().unwrap();

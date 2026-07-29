@@ -304,6 +304,11 @@ fn artifact_contract(step: &Step) -> String {
         .iter()
         .map(|artifact| format!("produces:{:?}:{}", artifact.kind, artifact.path))
         .chain(
+            step.evidence_artifacts
+                .iter()
+                .map(|artifact| format!("evidence:{:?}:{}", artifact.kind, artifact.path)),
+        )
+        .chain(
             step.required_artifacts
                 .iter()
                 .map(|artifact| format!("requires:{:?}:{}", artifact.kind, artifact.path)),
@@ -324,7 +329,7 @@ pub(crate) fn is_test_bearing(policy: &EvidencePolicy) -> bool {
     match policy {
         EvidencePolicy::LibtestTarget(_)
         | EvidencePolicy::DotnetTestTarget(_)
-        | EvidencePolicy::CustomHarness(_) => true,
+        | EvidencePolicy::AcceptanceArtifact(_) => true,
         EvidencePolicy::RequiredCapability(required) => is_test_bearing(&required.oracle),
         EvidencePolicy::MaintenanceCommand
         | EvidencePolicy::CompileOnly

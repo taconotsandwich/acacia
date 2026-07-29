@@ -26,13 +26,6 @@ pub struct NegativeControlAttemptEvidence {
 }
 
 impl NegativeControlAttemptEvidence {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the canonical NDJSON collector cutover records observed control attempts next"
-        )
-    )]
     pub(crate) fn observed(
         authority: &ScenarioEvidenceAuthority,
         control_id: &NegativeControlId,
@@ -65,13 +58,6 @@ impl NegativeControlAttemptEvidence {
         })
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the canonical NDJSON collector cutover records unobserved attempts next"
-        )
-    )]
     pub(crate) fn without_observation(
         authority: &ScenarioEvidenceAuthority,
         control_id: &NegativeControlId,
@@ -158,13 +144,42 @@ pub struct NegativeControlEvidence {
 }
 
 impl NegativeControlEvidence {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the canonical NDJSON collector cutover records negative controls next"
-        )
-    )]
+    pub(crate) fn from_catalog_attempt(
+        authority: &ScenarioEvidenceAuthority,
+        control_id: &NegativeControlId,
+        outcome: MutationOutcome,
+        observations: Option<Vec<ObservedObservation>>,
+        artifacts: ScenarioArtifactSet,
+    ) -> Result<Self, NegativeControlEvidenceError> {
+        let policy = authority.policy();
+        let binding = policy.negative_control_binding(control_id).ok_or_else(|| {
+            NegativeControlEvidenceError::UnknownControl {
+                control_id: control_id.clone(),
+            }
+        })?;
+        let mutation_id = binding.negative_control().mutation_id.clone();
+        let source = policy.negative_control_source(control_id).ok_or_else(|| {
+            NegativeControlEvidenceError::UnknownControl {
+                control_id: control_id.clone(),
+            }
+        })?;
+        let attempt = match observations {
+            Some(observations) => NegativeControlAttemptEvidence::observed(
+                authority,
+                control_id,
+                observations,
+                artifacts,
+            )?,
+            None => NegativeControlAttemptEvidence::without_observation(
+                authority, control_id, artifacts,
+            )?,
+        };
+        let mutation =
+            MutationEvidence::new(mutation_id, source, attempt.digest().clone(), outcome)
+                .map_err(NegativeControlEvidenceError::InvalidMutationEvidence)?;
+        Self::new(authority, control_id, mutation, attempt)
+    }
+
     pub(crate) fn new(
         authority: &ScenarioEvidenceAuthority,
         control_id: &NegativeControlId,

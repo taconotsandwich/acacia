@@ -49,16 +49,6 @@ impl ScenarioOutcomeRecord {
     }
 
     #[must_use]
-    pub(crate) const fn execution_id(&self) -> &ScenarioExecutionId {
-        &self.execution_id
-    }
-
-    #[must_use]
-    pub(crate) const fn authority_digest(&self) -> &EvidenceDigest {
-        &self.authority_digest
-    }
-
-    #[must_use]
     pub(crate) fn installed_adapters(&self) -> &[InstalledAdapterReport] {
         &self.installed_adapters
     }

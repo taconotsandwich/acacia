@@ -320,75 +320,49 @@ fn libtest_evidence_accounts_for_every_suite_status_line() {
 }
 
 #[test]
-fn successful_exit_without_custom_harness_evidence_fails() {
-    let temp = tempfile::tempdir().unwrap();
-    let step = Step::command(
-        "test.exit-zero-without-evidence",
-        "exit zero without marker",
-        "true",
-        vec![],
-    )
-    .with_evidence(EvidencePolicy::custom_harness(
-        "QUALIFIED count=1",
-        "count=",
-        1,
-    ));
-
-    let report = step
-        .run(
-            temp.path(),
-            &StepRunConfig {
-                index: 0,
-                timeout: Duration::from_secs(5),
-                log_dir: Some(temp.path()),
-            },
-        )
+fn acceptance_policy_requires_its_one_canonical_evidence_artifact() {
+    let policy = EvidencePolicy::acceptance_artifact("acceptance.ndjson");
+    let missing = policy.evidence_artifact_path_error(&[]).unwrap();
+    assert!(missing.contains("acceptance.ndjson"), "{missing}");
+    let wrong = policy
+        .evidence_artifact_path_error(&["other.ndjson"])
         .unwrap();
-
-    let StepOutcome::Failed(reason) = report.outcome else {
-        panic!("exit zero without evidence must fail qualification");
-    };
-    assert!(reason.contains("omitted success marker"), "{reason}");
+    assert!(wrong.contains("other.ndjson"), "{wrong}");
+    assert!(policy
+        .evidence_artifact_path_error(&["acceptance.ndjson"])
+        .is_none());
 }
 
 #[test]
-fn custom_harness_rejects_a_success_marker_with_zero_executions() {
-    let policy = EvidencePolicy::custom_harness("HARNESS passed=0", "passed=", 1);
-    let error = policy
-        .qualify(Some("HARNESS passed=0"), Some(""), 0, 0)
-        .unwrap_err();
-
-    assert!(error.contains("reported count 0"), "{error}");
-}
-
-#[test]
-fn custom_harness_rejects_repeated_success_markers() {
-    let policy = EvidencePolicy::custom_harness("HARNESS selected=1", "selected=", 1);
-    let error = policy
-        .qualify(
-            Some("HARNESS selected=1\nHARNESS selected=1\n"),
-            Some(""),
+fn acceptance_artifact_policy_requires_the_exact_runner_command() {
+    let policy = EvidencePolicy::acceptance_artifact("acceptance.ndjson");
+    assert!(policy
+        .configuration_error(
+            "cargo",
+            &["test", "-p", "acacia-acceptance", "--test", "acceptance"],
             0,
             0,
         )
-        .unwrap_err();
-
-    assert!(error.contains("expected exactly once"), "{error}");
-}
-
-#[test]
-fn custom_harness_rejects_repeated_numeric_count_prefixes() {
-    let policy = EvidencePolicy::custom_harness("HARNESS selected=1", "selected=", 1);
-    let error = policy
-        .qualify(
-            Some("diagnostic selected=99\nHARNESS selected=1\n"),
-            Some(""),
-            0,
-            0,
-        )
-        .unwrap_err();
-
-    assert!(error.contains("more than once"), "{error}");
+        .is_none());
+    for (program, args) in [
+        (
+            "cargo",
+            vec!["t", "-p", "acacia-acceptance", "--test", "acceptance"],
+        ),
+        (
+            "cargo",
+            vec!["test", "-p", "acacia-acceptance", "--test", "other"],
+        ),
+        (
+            "other",
+            vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
+        ),
+    ] {
+        assert!(
+            policy.configuration_error(program, &args, 0, 0).is_some(),
+            "acceptance artifact policy accepted {program} {args:?}"
+        );
+    }
 }
 
 #[test]

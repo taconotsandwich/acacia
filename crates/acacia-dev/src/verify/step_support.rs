@@ -1,15 +1,36 @@
-use std::path::Path;
+use std::{path::Path, process::Stdio};
 
-use super::artifact::{validate_artifact, WorkspaceArtifact};
+use super::artifact::{read_output_artifact, RetainedFile, WorkspaceArtifact};
 use super::step::HostPlatform;
 
-pub(super) fn read_log(path: Option<&Path>) -> Result<Option<String>, String> {
-    path.map(|path| {
-        std::fs::read(path)
-            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-            .map_err(|error| format!("read verifier log {}: {error}", path.display()))
-    })
-    .transpose()
+pub(super) struct StepLogFiles {
+    stdout: RetainedFile,
+    stderr: RetainedFile,
+}
+
+impl StepLogFiles {
+    pub(super) fn create(stdout_path: &Path, stderr_path: &Path) -> Result<Self, String> {
+        Ok(Self {
+            stdout: RetainedFile::create(stdout_path)?,
+            stderr: RetainedFile::create(stderr_path)?,
+        })
+    }
+
+    pub(super) fn stdio(&self) -> Result<(Stdio, Stdio), String> {
+        Ok((
+            Stdio::from(self.stdout.try_clone("stdout log")?),
+            Stdio::from(self.stderr.try_clone("stderr log")?),
+        ))
+    }
+
+    pub(super) fn read(&mut self) -> Result<(Option<String>, Option<String>), String> {
+        let stdout = self.stdout.read_stable("stdout log")?;
+        let stderr = self.stderr.read_stable("stderr log")?;
+        Ok((
+            Some(String::from_utf8_lossy(&stdout).into_owned()),
+            Some(String::from_utf8_lossy(&stderr).into_owned()),
+        ))
+    }
 }
 
 pub(super) fn read_evidence_artifacts(
@@ -19,9 +40,7 @@ pub(super) fn read_evidence_artifacts(
     artifacts
         .iter()
         .map(|artifact| {
-            let path = validate_artifact(root, artifact)?;
-            let bytes = std::fs::read(&path)
-                .map_err(|error| format!("read evidence artifact {}: {error}", path.display()))?;
+            let bytes = read_output_artifact(root, artifact)?;
             Ok((artifact.path, bytes))
         })
         .collect()

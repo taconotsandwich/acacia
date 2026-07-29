@@ -12,7 +12,10 @@ use std::{
 
 use acacia_editor_play::PlayError;
 use acacia_node::{parse_node_file, read_node_file};
-use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality, RequirementId};
+use acacia_validation::{
+    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence,
+    RequirementCriticality, RequirementId,
+};
 use cucumber::{
     given,
     writer::Verbosity,
@@ -23,12 +26,17 @@ use futures::FutureExt as _;
 
 use super::*;
 use crate::{
+    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
     identify_fixture_source, AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision,
-    ClockControl, FixedTimestep, RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    ClockControl, ExpectedValueAuthority, FixedTimestep, ObservationContract,
+    ObservationExpectation, ObservationId, ObservationRequirement, ObservationSetContract,
+    ObservationUnit, ObservationValue, RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    ScenarioReviewStatus,
 };
 
 mod adapter_installation;
 mod evidence_lifecycle;
+mod negative_control_recording;
 
 const HELPER_ROLE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_ROLE";
 const HELPER_PID_FILE_ENV: &str = "ACACIA_ACCEPTANCE_SCOPE_HELPER_PID_FILE";
@@ -71,6 +79,40 @@ fn metadata_with(
     }
 }
 
+fn test_evidence_policy() -> ScenarioEvidencePolicy {
+    let observation_id = ObservationId::parse("scenario.result").unwrap();
+    ScenarioEvidencePolicy::new(
+        EvidenceDefinitionId::parse("acceptance.runtime-scenario-scope-001").unwrap(),
+        OracleId::parse("runtime-scenario-scope-001").unwrap(),
+        vec![observation_id.clone()],
+        ObservationSetContract::new(vec![ObservationContract::new(
+            observation_id,
+            ObservationRequirement::Required,
+            ObservationUnit::Unitless,
+            ObservationExpectation::Exact(ObservationValue::Bool(true)),
+            ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
+                b"scenario scope reviewed result",
+            )),
+        )
+        .unwrap()])
+        .unwrap(),
+        Vec::new(),
+    )
+    .unwrap()
+}
+
+fn test_evidence_authority(
+    execution_id: ScenarioExecutionId,
+    metadata: ScenarioMetadata,
+) -> ScenarioEvidenceAuthority {
+    ScenarioEvidenceAuthority::for_test(
+        execution_id,
+        metadata,
+        test_evidence_policy(),
+        ScenarioReviewStatus::Approved,
+    )
+}
+
 fn installed_scope(fixture_name: &str) -> (ScenarioScope, CompletionRecords) {
     installed_scope_with_metadata(fixture_name, metadata())
 }
@@ -104,6 +146,7 @@ fn plan_with_completion(
         .next()
         .expect("ordinary test metadata has one execution identity");
     let plan_id = expected_id.clone();
+    let authority = test_evidence_authority(plan_id.clone(), metadata.clone());
     let decision = CapabilityExecutionDecision::for_test(plan_id.clone(), Vec::new());
     let sink = ScenarioCompletionSink::from_recorder(move |execution_id, draft, report| {
         if execution_id != &expected_id {
@@ -114,7 +157,7 @@ fn plan_with_completion(
         sink_records.borrow_mut().push((draft, report));
         Ok(())
     });
-    let plan = ScenarioPlan::new(plan_id, metadata, fixture, decision, sink).unwrap();
+    let plan = ScenarioPlan::new(plan_id, metadata, authority, fixture, decision, sink).unwrap();
     (plan, recorded)
 }
 
@@ -136,10 +179,17 @@ fn scenario_plan(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples"),
     )
     .unwrap();
+    let authority_id = metadata
+        .execution_ids()
+        .into_iter()
+        .next()
+        .ok_or_else(|| "test scenario metadata has no execution identity".to_owned())?;
+    let authority = test_evidence_authority(authority_id, metadata.clone());
     let decision = CapabilityExecutionDecision::for_test(execution_id.clone(), Vec::new());
     ScenarioPlan::new(
         execution_id,
         metadata,
+        authority,
         fixture,
         decision,
         ScenarioCompletionSink::from_recorder(|_, _, _| Ok(())),

@@ -1,9 +1,14 @@
 use std::{
     collections::BTreeMap,
+    fs::Metadata,
     path::{Component, Path, PathBuf},
 };
 
 use super::cache::file_digest;
+
+mod retained_file;
+
+pub(crate) use retained_file::RetainedFile;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ArtifactKind {
@@ -179,6 +184,26 @@ pub(crate) fn validate_artifact_content(
     let metadata = path
         .metadata()
         .map_err(|error| format!("{}: {error}", path.display()))?;
+    validate_artifact_metadata(&path, &metadata, artifact, output)?;
+    Ok(path)
+}
+
+pub(crate) fn read_output_artifact(
+    root: &Path,
+    artifact: &WorkspaceArtifact,
+) -> Result<Vec<u8>, String> {
+    let mut retained = RetainedFile::open_workspace(root, artifact.path)?;
+    let metadata = retained.metadata("evidence artifact")?;
+    validate_artifact_metadata(retained.path(), &metadata, artifact, true)?;
+    retained.read_stable("evidence artifact")
+}
+
+fn validate_artifact_metadata(
+    path: &Path,
+    metadata: &Metadata,
+    artifact: &WorkspaceArtifact,
+    output: bool,
+) -> Result<(), String> {
     if !metadata.is_file() {
         return Err(format!("{} is not a file", path.display()));
     }
@@ -194,7 +219,7 @@ pub(crate) fn validate_artifact_content(
             }
         }
     }
-    Ok(path)
+    Ok(())
 }
 
 pub(crate) fn snapshot_artifact_digests(
@@ -248,6 +273,16 @@ pub(crate) fn clear_produced_artifacts(
                 return Err(format!("inspect artifact {}: {error}", path.display()));
             }
         }
+    }
+    Ok(())
+}
+
+pub(crate) fn prepare_artifact_parents(
+    root: &Path,
+    artifacts: &[WorkspaceArtifact],
+) -> Result<(), String> {
+    for artifact in artifacts {
+        retained_file::prepare_workspace_parent(root, artifact.path)?;
     }
     Ok(())
 }

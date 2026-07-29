@@ -2,7 +2,9 @@ use std::{fmt::Write as FmtWrite, path::Path};
 
 use sha2::{Digest, Sha256};
 
-const VERIFIER_SOURCES: &[(&str, &str)] = &[
+mod sources;
+
+const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
     (
         ".cargo/config.toml",
         include_str!("../../../../.cargo/config.toml"),
@@ -219,6 +221,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("artifact.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/artifact/retained_file.rs",
+        include_str!("artifact/retained_file.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify/cache.rs",
         include_str!("cache.rs"),
     ),
@@ -229,6 +235,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-dev/src/verify/evidence.rs",
         include_str!("evidence.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/verify/evidence/acceptance.rs",
+        include_str!("evidence/acceptance.rs"),
     ),
     (
         "crates/acacia-dev/src/verify/evidence/configuration.rs",
@@ -323,6 +333,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("identity.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/identity/sources.rs",
+        include_str!("identity/sources.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify/initialization.rs",
         include_str!("initialization.rs"),
     ),
@@ -373,6 +387,10 @@ const VERIFIER_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-dev/src/verify/step.rs",
         include_str!("step.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/verify/step/completion.rs",
+        include_str!("step/completion.rs"),
     ),
     (
         "crates/acacia-dev/src/verify/step/environment.rs",
@@ -475,11 +493,10 @@ pub(crate) fn verifier_source_identity_error(root: &Path) -> Option<String> {
         return None;
     }
 
-    let differing = VERIFIER_SOURCES
-        .iter()
+    let differing = verifier_sources()
         .zip(&disk_sources)
         .filter_map(|((path, compiled), (_, current))| {
-            (compiled.as_bytes() != current.as_slice()).then_some(*path)
+            (compiled.as_bytes() != current.as_slice()).then_some(path)
         })
         .collect::<Vec<_>>();
     Some(format!(
@@ -488,20 +505,15 @@ pub(crate) fn verifier_source_identity_error(root: &Path) -> Option<String> {
 }
 
 pub(crate) fn compiled_verifier_identity() -> String {
-    framed_identity(
-        VERIFIER_SOURCES
-            .iter()
-            .map(|(path, source)| (*path, source.as_bytes())),
-    )
+    framed_identity(verifier_sources().map(|(path, source)| (path, source.as_bytes())))
 }
 
 fn disk_sources(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
-    VERIFIER_SOURCES
-        .iter()
+    verifier_sources()
         .map(|(relative, _)| {
             let path = root.join(relative);
             std::fs::read(&path)
-                .map(|bytes| ((*relative).to_string(), bytes))
+                .map(|bytes| (relative.to_string(), bytes))
                 .map_err(|error| {
                     format!(
                         "read verifier implementation source {}: {error}",
@@ -510,6 +522,13 @@ fn disk_sources(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
                 })
         })
         .collect()
+}
+
+fn verifier_sources() -> impl Iterator<Item = (&'static str, &'static str)> {
+    CORE_VERIFIER_SOURCES
+        .iter()
+        .chain(sources::ACCEPTANCE_SOURCES)
+        .copied()
 }
 
 fn framed_identity<'a>(sources: impl IntoIterator<Item = (&'a str, &'a [u8])>) -> String {
@@ -533,8 +552,7 @@ fn update_field(hasher: &mut Sha256, value: &[u8]) {
 
 #[cfg(test)]
 pub(crate) fn compiled_verifier_sources() -> Vec<(std::path::PathBuf, &'static [u8])> {
-    VERIFIER_SOURCES
-        .iter()
+    verifier_sources()
         .map(|(path, source)| (std::path::PathBuf::from(path), source.as_bytes()))
         .collect()
 }

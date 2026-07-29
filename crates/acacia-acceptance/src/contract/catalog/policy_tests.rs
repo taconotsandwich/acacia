@@ -444,7 +444,10 @@ fn disputed_policy_is_auditable_but_cannot_claim_pass_authority() {
     let scenario_id = GherkinScenarioId::parse("critical-disputed-001").unwrap();
 
     assert!(catalog.audit_evidence_policy(&scenario_id).is_some());
-    assert!(catalog.approved_evidence_policy(&scenario_id).is_none());
+    assert_eq!(
+        catalog.entries()[0].review_status(),
+        ScenarioReviewStatus::Disputed
+    );
 }
 
 pub(super) fn catalog_entry(

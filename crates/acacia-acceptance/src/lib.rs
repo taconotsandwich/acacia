@@ -37,11 +37,12 @@ pub use contract::{
 };
 pub use evidence::{
     ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError,
-    AuthorityBindingError, AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunSubject,
-    CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError,
-    EvidenceAggregationError, EvidenceOutput, EvidenceReport, EvidenceSummary,
-    ExpectedValueAuthority, ExpectedValueAuthorityKind, HarnessContractCode,
-    HarnessContractCodeError, ManualEvidenceSubmission, ManualJudgmentArtifact,
+    AuthorityBindingError, AutomatedEvidenceEnvelope, AutomatedEvidenceReport,
+    AutomatedEvidenceRunView, AutomatedRunAuthority, AutomatedRunSubject, CapabilityDecision,
+    CapabilityDecisionEvidence, CapabilityDecisionEvidenceError, EvidenceAggregationError,
+    EvidenceOutput, ExpectedValueAuthority, ExpectedValueAuthorityKind, HarnessContractCode,
+    HarnessContractCodeError, ManualEvidenceSubmission, ManualJudgment, ManualJudgmentArtifact,
+    ManualJudgmentSummary, ManualReviewerIdentityBasis, ManualScenarioJudgment,
     NegativeControlAttemptEvidence, NegativeControlEvidence, NegativeControlEvidenceError,
     ObservationContract, ObservationContractError, ObservationEvaluationError,
     ObservationExpectation, ObservationId, ObservationIdError, ObservationRequirement,
@@ -49,14 +50,14 @@ pub use evidence::{
     ObservationValueKind, ObservationVerdict, ObservedObservation, ProcessExitTerminal,
     ProcessFailureOutcomeView, ScenarioAdapterFailurePhase, ScenarioArtifact,
     ScenarioArtifactFailureKind, ScenarioArtifactId, ScenarioArtifactIdError, ScenarioArtifactSet,
-    ScenarioArtifactSetError, ScenarioEvidence, ScenarioEvidenceCollector,
-    ScenarioEvidenceInventoryFailure, ScenarioFailure, ScenarioFailureCategory,
-    ScenarioFailureConstructionError, ScenarioFailureView, ScenarioHookErrorKind,
-    ScenarioHookPhase, ScenarioNegativeControlFailure, ScenarioOutcome, ScenarioOutcomeEvidence,
-    ScenarioOutcomeEvidenceError, ScenarioSkip, ScenarioSkipConstructionError,
-    ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownEvidence,
-    ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted, ScenarioTeardownNotStartedKind,
-    TypedObservation, TypedObservationSet, EVIDENCE_ENV, FINAL_MARKER,
+    ScenarioArtifactSetError, ScenarioEvidenceCollector, ScenarioEvidenceInventoryFailure,
+    ScenarioFailure, ScenarioFailureCategory, ScenarioFailureConstructionError,
+    ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase, ScenarioNegativeControlFailure,
+    ScenarioOutcome, ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError, ScenarioSkip,
+    ScenarioSkipConstructionError, ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
+    ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted,
+    ScenarioTeardownNotStartedKind, TypedObservation, TypedObservationSet, EVIDENCE_ENV,
+    FINAL_MARKER, MANUAL_EVIDENCE_MEDIA_TYPE,
 };
 pub use feature_identity::FeatureCorpusSnapshot;
 pub use fixture::{
@@ -66,8 +67,9 @@ pub use fixture::{
 };
 pub use qualification::{
     acceptance_catalog_digest, qualify_acceptance_report, qualify_acceptance_reports,
-    qualify_manual_evidence, AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
-    AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
+    qualify_manual_evidence, qualify_published_acceptance_report, AcceptanceAggregateQualification,
+    AcceptanceEvidenceSubmission, AcceptanceExecutionQualification, AcceptanceQualification,
+    AcceptanceQualificationError, AcceptanceRunAuthoritySeed,
 };
 pub use scenario::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RuntimePlayAdapter,

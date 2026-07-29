@@ -3,8 +3,8 @@ use std::{fs, path::Path};
 use acacia_validation::ValidationOutcome;
 
 use super::test_support::{
-    approved_catalog, automated, catalog_with_statuses, envelope_for_reviewed, feature_snapshot,
-    fixtures, report, reviewed_corpus, scenario, scenario_evidence, TempRepository, TEST_REVISION,
+    approved_catalog, automated, automated_report, catalog_with_statuses, envelope_for_reviewed,
+    feature_snapshot, fixtures, reviewed_corpus, scenario, TempRepository, TEST_REVISION,
 };
 use super::{qualify_acceptance_report, qualify_acceptance_reports, AcceptanceEvidenceSubmission};
 use crate::{
@@ -82,25 +82,21 @@ fn approved_and_disputed_rows_coexist_without_fake_passing_or_cross_blocking() {
     assert!(!collector_report.is_success());
 
     let resolved = fixtures(reviewed.metadata());
-    let approved_report = report(vec![scenario_evidence(&approved)]);
+    let evidence =
+        envelope_for_reviewed(&reviewed, &resolved, collector_report, "mixed-review-run");
     let aggregate = qualify_acceptance_reports(
         &reviewed,
         &resolved,
         vec![AcceptanceEvidenceSubmission {
-            envelope: envelope_for_reviewed(
-                &reviewed,
-                reviewed.metadata(),
-                &resolved,
-                approved_report,
-                "mixed-review-run",
-            ),
+            envelope: evidence.envelope,
+            authority: evidence.authority,
             evidence_locator: "mixed-review.evidence".to_owned(),
         }],
         Vec::new(),
         TEST_REVISION,
     )
     .unwrap();
-    assert_eq!(aggregate.outcome(), ValidationOutcome::Disputed);
+    assert_eq!(aggregate.outcome(), ValidationOutcome::Failed);
     assert!(!aggregate.qualifies_scope());
     assert_eq!(
         aggregate.disputed_scenario_ids(),
@@ -244,13 +240,12 @@ fn immutable_reviewed_snapshot_defeats_same_metadata_step_swaps() {
     let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let resolved = fixtures(&metadata);
     let reviewed = reviewed_corpus(&repository);
-    let envelope = envelope_for_reviewed(
+    let report = automated_report(
         &reviewed,
-        &metadata,
         &resolved,
-        report(vec![scenario_evidence(&metadata[0])]),
-        "feature-binding-run",
+        automated(AcceptanceEnvironment::Headless),
     );
+    let evidence = envelope_for_reviewed(&reviewed, &resolved, report, "feature-binding-run");
     let source = repository.root().join(&metadata[0].source_path);
     let original = fs::read_to_string(&source).unwrap();
     fs::write(&source, original.replace("Then observed", "Then mutated!")).unwrap();
@@ -281,9 +276,10 @@ fn immutable_reviewed_snapshot_defeats_same_metadata_step_swaps() {
     let qualification = qualify_acceptance_report(
         &reviewed,
         &resolved,
-        &envelope,
+        &evidence.envelope,
+        &evidence.authority,
         TEST_REVISION,
-        "evidence.tsv",
+        "evidence.ndjson",
     )
     .unwrap();
     assert!(qualification.qualifies_scope());
@@ -295,13 +291,12 @@ fn qualification_rejects_permission_only_fixture_identity_mutation() {
     let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let original = fixtures(&metadata);
     let reviewed = reviewed_corpus(&repository);
-    let envelope = envelope_for_reviewed(
+    let report = automated_report(
         &reviewed,
-        &metadata,
         &original,
-        report(vec![scenario_evidence(&metadata[0])]),
-        "mode-binding-run",
+        automated(AcceptanceEnvironment::Headless),
     );
+    let evidence = envelope_for_reviewed(&reviewed, &original, report, "mode-binding-run");
     let mut changed = original;
     let fixture = changed
         .get_mut(TestAuthorityScenario::HeadlessA.id())
@@ -312,12 +307,17 @@ fn qualification_rejects_permission_only_fixture_identity_mutation() {
     let error = qualify_acceptance_report(
         &reviewed,
         &changed,
-        &envelope,
+        &evidence.envelope,
+        &evidence.authority,
         TEST_REVISION,
-        "evidence.tsv",
+        "evidence.ndjson",
     )
     .expect_err("permission-only fixture drift must invalidate captured evidence");
-    assert!(error
-        .to_string()
-        .contains("fixture inventory differs from resolved fixtures"));
+    let message = error.to_string();
+    assert!(
+        message.contains(
+            "original automated run subject differs from current qualification authority"
+        ),
+        "{message}"
+    );
 }

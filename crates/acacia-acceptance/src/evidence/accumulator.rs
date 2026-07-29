@@ -5,14 +5,14 @@ use acacia_validation::EvidenceDigest;
 use crate::{
     contract::ScenarioEvidenceAuthority, fixture::fixture_step_selection,
     CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightStatus,
-    ExecutionTarget, FixtureIdentity, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
+    ExecutionTarget, FixtureIdentity, ScenarioExecutionId, ScenarioReviewStatus,
     ScenarioTeardownReport,
 };
 
 use super::{
     collector::EvidenceAggregationError, outcome::CompletedScenarioEvidence, runtime_metadata,
-    AutomatedEvidenceReport, AutomatedEvidenceSummary, AutomatedRunFailure,
-    AutomatedScenarioEvidenceRecord, ScenarioFailure, ScenarioOutcomeEvidence, ScenarioSkip,
+    AutomatedEvidenceReport, AutomatedRunFailure, AutomatedScenarioEvidenceRecord, ScenarioFailure,
+    ScenarioOutcomeEvidence, ScenarioSkip,
 };
 use crate::scenario::ScenarioCompletionDraft;
 
@@ -199,17 +199,15 @@ impl EvidenceAccumulator {
     pub(super) fn runnable_plans(
         &self,
     ) -> Vec<(
-        ScenarioExecutionId,
-        ScenarioMetadata,
+        ScenarioEvidenceAuthority,
         FixtureIdentity,
         CapabilityExecutionDecision,
     )> {
         self.runnable
-            .iter()
-            .map(|(execution_id, scenario)| {
+            .values()
+            .map(|scenario| {
                 (
-                    execution_id.clone(),
-                    scenario.authority.metadata().clone(),
+                    scenario.authority.clone(),
                     scenario.fixture.clone(),
                     scenario.capability_decision.clone(),
                 )
@@ -512,7 +510,6 @@ impl EvidenceAccumulator {
         if self.sealed {
             return Err(EvidenceAggregationError::new(
                 "scenario evidence collector was finished more than once",
-                AutomatedEvidenceSummary::default(),
             ));
         }
         self.sealed = true;
@@ -544,9 +541,7 @@ impl EvidenceAccumulator {
             records,
             std::mem::take(&mut self.run_failures),
         )
-        .map_err(|message| {
-            EvidenceAggregationError::new(message, AutomatedEvidenceSummary::default())
-        })
+        .map_err(EvidenceAggregationError::new)
     }
 
     fn terminalize_unfinished(&mut self) {

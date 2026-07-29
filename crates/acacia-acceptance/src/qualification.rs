@@ -1,8 +1,11 @@
 mod aggregate;
 #[cfg(test)]
 mod binding_tests;
+mod manual;
+mod published;
 mod report_mapping;
 mod repository;
+mod run_authority;
 #[cfg(test)]
 mod test_support;
 
@@ -15,16 +18,16 @@ use acacia_validation::{
     AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError,
     EvidenceBundle, EvidenceValidationError, Oracle, OracleClass, OracleIndependence,
     OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
-    RequirementInventory, ValidationCatalog, VerificationBoundary,
+    RequirementInventory, ValidationCatalog, ValidationOutcome, VerificationBoundary,
 };
 
 use crate::{
-    fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomationMode, ExecutionPartition,
-    ExecutionTarget, FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus,
-    ScenarioCatalog, ScenarioMetadata,
+    fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomatedRunAuthority,
+    AutomatedRunSubject, ExecutionTarget, FixtureIdentity, ReviewedFeatureCorpus, ScenarioCatalog,
+    ScenarioMetadata,
 };
 
-use report_mapping::{evidence_from_report, EvidenceArtifactTemplate};
+use report_mapping::{evidence_from_automated_projection, EvidenceArtifactTemplate};
 pub use repository::acceptance_catalog_digest;
 use repository::TrustedRepository;
 
@@ -32,8 +35,12 @@ pub use aggregate::{
     qualify_acceptance_reports, AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
     AcceptanceExecutionQualification,
 };
+pub use manual::qualify_manual_evidence;
+pub use published::qualify_published_acceptance_report;
+pub use run_authority::AcceptanceRunAuthoritySeed;
 
-const AUTOMATED_EVIDENCE_MEDIA_TYPE: &str = "application/vnd.acacia.acceptance.automated-evidence";
+const AUTOMATED_EVIDENCE_MEDIA_TYPE: &str =
+    "application/vnd.acacia.acceptance.automated-evidence+ndjson";
 const INVENTORY_DOCUMENT: &str = "crates/acacia-acceptance/tests/features";
 
 #[derive(Debug)]
@@ -42,12 +49,18 @@ pub struct AcceptanceQualification {
     pub catalog: ValidationCatalog,
     pub evidence: EvidenceBundle,
     pub assessment: CatalogAssessment,
+    outcome: ValidationOutcome,
 }
 
 impl AcceptanceQualification {
     #[must_use]
+    pub const fn outcome(&self) -> ValidationOutcome {
+        self.outcome
+    }
+
+    #[must_use]
     pub fn qualifies_scope(&self) -> bool {
-        self.assessment.qualifies_scope()
+        self.outcome == ValidationOutcome::Passed && self.assessment.qualifies_scope()
     }
 }
 
@@ -103,6 +116,7 @@ pub fn qualify_acceptance_report(
     reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
     envelope: &AutomatedEvidenceEnvelope,
+    original_authority: &AutomatedRunAuthority,
     repository_revision: &str,
     evidence_locator: &str,
 ) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
@@ -110,12 +124,6 @@ pub fn qualify_acceptance_report(
     let scenario_catalog = reviewed.catalog();
     require_nonempty(repository_revision, "repository revision")?;
     require_nonempty(evidence_locator, "evidence locator")?;
-    if envelope.repository_revision() != repository_revision {
-        return Err(invalid_input(
-            "automated evidence repository revision does not match qualification revision"
-                .to_owned(),
-        ));
-    }
     if metadata.is_empty() {
         return Err(AcceptanceQualificationError::InvalidInput(
             "acceptance qualification requires validated scenario metadata".to_owned(),
@@ -133,37 +141,26 @@ pub fn qualify_acceptance_report(
     )?;
     authoritative_catalog.validate()?;
     require_fixture_inventory(metadata, fixtures)?;
-    let current_feature_digest = repository.feature_corpus_digest();
-    if envelope.subject().feature_corpus_digest() != &current_feature_digest {
-        return Err(invalid_input(
-            "automated evidence feature corpus differs from the trusted repository".to_owned(),
-        ));
-    }
     let current_fixture_digest =
         fixture_inventory_digest(fixtures).map_err(|error| invalid_input(error.to_string()))?;
-    if envelope.subject().fixture_inventory_digest() != &current_fixture_digest {
+    let view = envelope.qualification_view();
+    let projection = view.evidence;
+    let target = projection.subject.target;
+    if !target.is_automated() {
         return Err(invalid_input(
-            "automated evidence fixture inventory differs from resolved fixtures".to_owned(),
+            "generic automated qualification cannot consume a manual target".to_owned(),
         ));
     }
-    let report = envelope.report();
-    let target = report.target();
-    if !target.is_automated() || envelope.subject().target() != target {
-        return Err(invalid_input(
-            "generic automated qualification cannot consume manual or mismatched evidence"
-                .to_owned(),
-        ));
-    }
-    let partition = ExecutionPartition::from_reviewed(reviewed, target).map_err(invalid_input)?;
     let selected = metadata
         .iter()
-        .filter(|scenario| {
-            partition
-                .scenario_ids()
-                .contains(scenario.scenario_id.as_str())
-        })
+        .filter(|scenario| target.matches(scenario))
         .cloned()
         .collect::<Vec<_>>();
+    if selected.is_empty() {
+        return Err(invalid_input(format!(
+            "automated evidence declares unauthored execution target `{target}`"
+        )));
+    }
     let catalog = catalog_from_metadata(
         &repository,
         scenario_catalog,
@@ -172,106 +169,156 @@ pub fn qualify_acceptance_report(
         Some(target),
     )?;
     catalog.validate()?;
-    let evidence = evidence_from_report(
-        scenario_catalog,
+    validate_automated_subject(
+        reviewed,
+        projection,
+        original_authority.subject(),
+        repository_revision,
+        &current_fixture_digest,
+    )?;
+    validate_automated_run(
+        projection,
+        original_authority,
+        repository_revision,
+        catalog.digest()?,
+        &current_fixture_digest,
+    )?;
+    let evidence = evidence_from_automated_projection(
+        reviewed,
         &selected,
         fixtures,
-        report,
-        envelope.run().clone(),
+        projection,
+        original_authority.run().clone(),
         EvidenceArtifactTemplate {
             locator: evidence_locator,
             media_type: AUTOMATED_EVIDENCE_MEDIA_TYPE,
-            content: envelope.encode().into_bytes(),
+            content: view.canonical_bytes,
             append_scenario_locator: true,
         },
     )?;
     let assessment = catalog.assess(&evidence)?;
+    let outcome = if projection.run_failures.is_empty() {
+        assessment.outcome()
+    } else {
+        ValidationOutcome::Failed
+    };
     Ok(AcceptanceQualification {
         target,
         catalog,
         evidence,
         assessment,
+        outcome,
     })
 }
 
-pub fn qualify_manual_evidence(
+fn validate_automated_subject(
     reviewed: &ReviewedFeatureCorpus,
-    fixtures: &BTreeMap<String, FixtureIdentity>,
-    submission: &ManualEvidenceSubmission,
+    projection: &crate::evidence::AutomatedQualificationProjection,
+    original: &AutomatedRunSubject,
     repository_revision: &str,
-) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
-    let metadata = reviewed.metadata();
-    let scenario_catalog = reviewed.catalog();
-    require_nonempty(repository_revision, "repository revision")?;
-    if submission.repository_revision() != repository_revision {
-        return Err(invalid_input(
-            "manual evidence repository revision does not match qualification revision".to_owned(),
-        ));
-    }
-    if metadata.is_empty() {
-        return Err(invalid_input(
-            "manual qualification requires validated scenario metadata".to_owned(),
-        ));
-    }
-    let repository = TrustedRepository::open(reviewed)?;
-    repository.require_complete_inventory(metadata, scenario_catalog)?;
-    catalog_from_metadata(
-        &repository,
-        scenario_catalog,
-        metadata,
+    fixture_digest: &acacia_validation::EvidenceDigest,
+) -> Result<(), AcceptanceQualificationError> {
+    let expected = AutomatedRunSubject::new(
+        projection.subject.target,
+        original.executable_digest().clone(),
+        reviewed.digest().clone(),
+        fixture_digest.clone(),
         repository_revision,
-        None,
-    )?
-    .validate()?;
-    require_fixture_inventory(metadata, fixtures)?;
-    let target = submission.report().target();
-    if target.automation() != AutomationMode::Manual {
+    );
+    if original != &expected {
         return Err(invalid_input(
-            "manual qualification requires a manual report target".to_owned(),
+            "original automated run subject differs from current qualification authority"
+                .to_owned(),
         ));
     }
-    let partition = ExecutionPartition::from_reviewed(reviewed, target).map_err(invalid_input)?;
-    let selected = metadata
-        .iter()
-        .filter(|scenario| {
-            partition
-                .scenario_ids()
-                .contains(scenario.scenario_id.as_str())
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-    let catalog = catalog_from_metadata(
-        &repository,
-        scenario_catalog,
-        &selected,
-        repository_revision,
-        Some(target),
+    let subject_matches = projection.subject.target == original.target()
+        && projection.subject.closed_catalog_digest == *reviewed.catalog_digest()
+        && projection.subject.executable_digest == *original.executable_digest()
+        && projection.subject.feature_corpus_digest == *original.feature_corpus_digest()
+        && projection.subject.fixture_inventory_digest == *original.fixture_inventory_digest()
+        && projection.subject.repository_revision == original.repository_revision()
+        && projection.subject.subject_digest == original.digest();
+    if subject_matches {
+        Ok(())
+    } else {
+        Err(invalid_input(
+            "canonical automated subject differs from its original reviewed authority".to_owned(),
+        ))
+    }
+}
+
+fn validate_automated_run(
+    projection: &crate::evidence::AutomatedQualificationProjection,
+    original: &AutomatedRunAuthority,
+    repository_revision: &str,
+    formal_catalog_digest: acacia_validation::EvidenceDigest,
+    fixture_digest: &acacia_validation::EvidenceDigest,
+) -> Result<(), AcceptanceQualificationError> {
+    let run = original.run();
+    let projected_run_matches = projection.run.run_digest == *run.id()
+        && projection.run.invocation_id == run.invocation_id()
+        && projection.run.payload_digest == *run.subject_digest()
+        && projection.run.executor == run.executor()
+        && projection.run.environment == run.environment()
+        && projection.run.provenance == *run.provenance();
+    if !projected_run_matches {
+        return Err(invalid_input(
+            "canonical run identity differs from the independently retained original".to_owned(),
+        ));
+    }
+    if run.subject_digest() != &projection.payload_digest
+        || projection.run.payload_digest != projection.payload_digest
+        || projection.binding_run_digest != *run.id()
+        || run.environment() != projection.subject.target.environment().as_str()
+    {
+        return Err(invalid_input(
+            "canonical run does not bind its exact payload and execution target".to_owned(),
+        ));
+    }
+    let provenance = run.provenance();
+    if provenance.repository().commit().as_str() != repository_revision {
+        return Err(invalid_input(
+            "automated run repository commit differs from qualification revision".to_owned(),
+        ));
+    }
+    if provenance.catalog_digest() != &formal_catalog_digest {
+        return Err(invalid_input(
+            "automated run provenance binds a stale formal target catalog".to_owned(),
+        ));
+    }
+    require_exact_named_digest(
+        provenance.fixture_digests(),
+        "fixture-inventory",
+        fixture_digest,
+        "automated run provenance",
+        "fixture",
     )?;
-    catalog.validate()?;
-    let judgment = submission
-        .judgment()
-        .to_evidence_artifact()
-        .map_err(invalid_input)?;
-    let evidence = evidence_from_report(
-        scenario_catalog,
-        &selected,
-        fixtures,
-        submission.report(),
-        submission.run().clone(),
-        EvidenceArtifactTemplate {
-            locator: judgment.locator(),
-            media_type: judgment.media_type(),
-            content: judgment.content().to_vec(),
-            append_scenario_locator: false,
-        },
-    )?;
-    let assessment = catalog.assess(&evidence)?;
-    Ok(AcceptanceQualification {
-        target,
-        catalog,
-        evidence,
-        assessment,
-    })
+    require_exact_named_digest(
+        provenance.log_digests(),
+        "acceptance-report",
+        &projection.payload_digest,
+        "automated run provenance",
+        "payload",
+    )
+}
+
+fn require_exact_named_digest(
+    actual: &[acacia_validation::NamedDigest],
+    expected_name: &str,
+    expected_digest: &acacia_validation::EvidenceDigest,
+    context: &str,
+    field: &str,
+) -> Result<(), AcceptanceQualificationError> {
+    if actual.len() == 1
+        && actual[0].name() == expected_name
+        && actual[0].digest() == expected_digest
+    {
+        Ok(())
+    } else {
+        Err(invalid_input(format!(
+            "{context} does not bind the exact {field} digest"
+        )))
+    }
 }
 
 fn catalog_from_metadata(
@@ -323,22 +370,14 @@ fn catalog_from_metadata(
         let mut evidence = Vec::with_capacity(seed.scenarios.len());
         let mut negative_controls = Vec::new();
         for scenario in &seed.scenarios {
-            let policy = if target.is_some() {
-                scenario_catalog.approved_evidence_policy(&scenario.scenario_id)
-            } else {
-                scenario_catalog.audit_evidence_policy(&scenario.scenario_id)
-            }
-            .ok_or_else(|| {
-                let authority = if target.is_some() {
-                    "approved"
-                } else {
-                    "declared"
-                };
-                invalid_input(format!(
-                    "scenario `{}` has no {authority} closed-catalog evidence policy",
-                    scenario.scenario_id,
-                ))
-            })?;
+            let policy = scenario_catalog
+                .audit_evidence_policy(&scenario.scenario_id)
+                .ok_or_else(|| {
+                    invalid_input(format!(
+                        "scenario `{}` has no declared closed-catalog evidence policy",
+                        scenario.scenario_id,
+                    ))
+                })?;
             let oracle_id = policy.oracle_id().clone();
             let evidence_id = policy.evidence_id().clone();
             let policy_digest = policy.digest();

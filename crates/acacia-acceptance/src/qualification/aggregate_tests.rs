@@ -7,12 +7,12 @@ use super::{
 };
 use crate::{
     contract::TestAuthorityScenario, AcceptanceEnvironment, FixtureIdentity,
-    ManualEvidenceSubmission, ScenarioMetadata,
+    ManualEvidenceSubmission, ManualJudgment, ManualScenarioJudgment, ScenarioMetadata,
 };
 
 use super::test_support::{
-    automated, envelope, fixtures, manual, report, reviewed_corpus, run_provenance, scenario,
-    scenario_evidence, TempRepository, TEST_REVISION,
+    automated, envelope, exact_run_provenance, fixtures, manual, reviewed_corpus, scenario,
+    TempRepository, TEST_REVISION,
 };
 
 fn qualify_acceptance_reports(
@@ -36,16 +36,17 @@ fn submission(
     metadata: &ScenarioMetadata,
     invocation: &str,
 ) -> AcceptanceEvidenceSubmission {
+    let evidence = envelope(
+        repository,
+        resolved,
+        crate::ExecutionTarget::from_metadata(metadata),
+        invocation,
+    );
     AcceptanceEvidenceSubmission {
-        envelope: envelope(
-            repository,
-            std::slice::from_ref(metadata),
-            resolved,
-            report(vec![scenario_evidence(metadata)]),
-            invocation,
-        ),
+        envelope: evidence.envelope,
+        authority: evidence.authority,
         evidence_locator: format!(
-            "evidence-{}-{}.tsv",
+            "evidence-{}-{}.ndjson",
             metadata.automation, metadata.environment
         ),
     }
@@ -56,27 +57,63 @@ pub(super) fn manual_submission(
     metadata: &ScenarioMetadata,
     invocation: &str,
 ) -> ManualEvidenceSubmission {
+    manual_submission_with_judgment(repository, metadata, invocation, ManualJudgment::Conforms)
+}
+
+fn manual_submission_with_judgment(
+    repository: &TempRepository,
+    metadata: &ScenarioMetadata,
+    invocation: &str,
+    judgment: ManualJudgment,
+) -> ManualEvidenceSubmission {
+    let reviewed = reviewed_corpus(repository);
+    let resolved = fixtures(reviewed.metadata());
+    let target = manual(metadata.environment);
+    let judgments = reviewed
+        .metadata()
+        .iter()
+        .filter(|candidate| target.matches(candidate))
+        .flat_map(ScenarioMetadata::execution_ids)
+        .map(|execution_id| ManualScenarioJudgment::new(execution_id, judgment))
+        .collect::<Vec<_>>();
     let content = format!(
         "reviewer observed scenario {} using the independent procedure",
         metadata.scenario_id
     );
-    ManualEvidenceSubmission::new(
-        report(vec![scenario_evidence(metadata)]),
+    let artifact_digest = EvidenceDigest::from_bytes(content.as_bytes());
+    let payload_digest = ManualEvidenceSubmission::canonical_payload_digest(
+        &reviewed,
+        &resolved,
+        target,
+        &judgments,
         TEST_REVISION,
         "reviewer:acceptance-test",
         "inspect the isolated fixture and judge the authored behavior independently",
         "manual-review.txt",
         "text/plain",
         content.as_bytes(),
-        EvidenceDigest::from_bytes(content.as_bytes()),
+        &artifact_digest,
+    )
+    .unwrap();
+    let formal_catalog =
+        super::acceptance_catalog_digest(&reviewed, TEST_REVISION, target).unwrap();
+    let fixture_digest = crate::fixture_inventory_digest(&resolved).unwrap();
+    ManualEvidenceSubmission::new(
+        &reviewed,
+        &resolved,
+        target,
+        judgments,
+        TEST_REVISION,
+        "reviewer:acceptance-test",
+        "inspect the isolated fixture and judge the authored behavior independently",
+        "manual-review.txt",
+        "text/plain",
+        content.as_bytes(),
+        artifact_digest,
         invocation,
         "independent acceptance reviewer",
         metadata.environment.as_str(),
-        run_provenance(
-            repository,
-            std::slice::from_ref(metadata),
-            manual(metadata.environment),
-        ),
+        exact_run_provenance(formal_catalog, fixture_digest, payload_digest),
     )
     .unwrap()
 }
@@ -157,6 +194,45 @@ fn aggregate_qualifies_with_distinct_evidence_for_every_authored_target() {
 }
 
 #[test]
+fn canonical_manual_submission_qualifies_exact_envelope_bytes() {
+    let repository = TempRepository::new();
+    let metadata = scenario(&repository, TestAuthorityScenario::ManualHeadless);
+    let reviewed = reviewed_corpus(&repository);
+    let resolved = fixtures(reviewed.metadata());
+    let submission = manual_submission(&repository, &metadata, "manual-canonical-run");
+
+    let qualification =
+        super::qualify_manual_evidence(&reviewed, &resolved, &submission, TEST_REVISION).unwrap();
+
+    assert_eq!(qualification.outcome(), ValidationOutcome::Passed);
+    assert!(qualification.qualifies_scope());
+    assert!(qualification.evidence.mappings().iter().all(|mapping| {
+        mapping.artifact().media_type() == crate::MANUAL_EVIDENCE_MEDIA_TYPE
+            && mapping.artifact().content() == submission.as_bytes()
+    }));
+}
+
+#[test]
+fn manual_nonconformance_is_honestly_red() {
+    let repository = TempRepository::new();
+    let metadata = scenario(&repository, TestAuthorityScenario::ManualHeadless);
+    let reviewed = reviewed_corpus(&repository);
+    let resolved = fixtures(reviewed.metadata());
+    let submission = manual_submission_with_judgment(
+        &repository,
+        &metadata,
+        "manual-nonconformance-run",
+        ManualJudgment::DoesNotConform,
+    );
+
+    let qualification =
+        super::qualify_manual_evidence(&reviewed, &resolved, &submission, TEST_REVISION).unwrap();
+
+    assert_eq!(qualification.outcome(), ValidationOutcome::Failed);
+    assert!(!qualification.qualifies_scope());
+}
+
+#[test]
 fn aggregate_preserves_single_complete_automated_target_gate() {
     let repository = TempRepository::new();
     let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
@@ -185,18 +261,15 @@ fn aggregate_rejects_unauthored_duplicate_and_replayed_submissions() {
     let metadata = vec![headless.clone()];
     let resolved = fixtures(&metadata);
 
-    let mut unauthored_evidence = scenario_evidence(&headless);
-    unauthored_evidence.environment = AcceptanceEnvironment::Network;
-    let unauthored = AcceptanceEvidenceSubmission {
-        envelope: envelope(
-            &repository,
-            &metadata,
-            &resolved,
-            report(vec![unauthored_evidence]),
-            "unauthored-run",
-        ),
-        evidence_locator: "network.tsv".to_owned(),
-    };
+    let foreign_repository = TempRepository::new();
+    let foreign_gpu = scenario(&foreign_repository, TestAuthorityScenario::Gpu);
+    let foreign_fixtures = fixtures(std::slice::from_ref(&foreign_gpu));
+    let unauthored = submission(
+        &foreign_repository,
+        &foreign_fixtures,
+        &foreign_gpu,
+        "unauthored-run",
+    );
     assert!(matches!(
         qualify_acceptance_reports(&repository, &resolved, vec![unauthored], Vec::new()),
         Err(AcceptanceQualificationError::InvalidInput(message))
@@ -217,6 +290,7 @@ fn aggregate_rejects_unauthored_duplicate_and_replayed_submissions() {
     let replayed = vec![
         AcceptanceEvidenceSubmission {
             envelope: replay.envelope.clone(),
+            authority: replay.authority.clone(),
             evidence_locator: replay.evidence_locator.clone(),
         },
         replay,

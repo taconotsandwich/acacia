@@ -158,7 +158,7 @@ fn libtest_target(policy: &EvidencePolicy) -> Option<&LibtestTarget> {
 
 fn is_custom_harness(policy: &EvidencePolicy) -> bool {
     match policy {
-        EvidencePolicy::CustomHarness(_) => true,
+        EvidencePolicy::AcceptanceArtifact(_) => true,
         EvidencePolicy::RequiredCapability(required) => is_custom_harness(&required.oracle),
         _ => false,
     }
@@ -445,7 +445,7 @@ fn validate_custom_harness(
     let selected = explicitly_selected_targets(package, enabled, selection);
     if selected.len() != 1 || !matches!(selected.first(), Some(ExecutingTarget::CustomHarness(_))) {
         errors.push(format!(
-            "{}: custom-harness evidence must select exactly one Cargo custom harness, selected {selected:?}",
+            "{}: canonical acceptance evidence must select exactly one Cargo custom-harness target, selected {selected:?}",
             step.id.as_str()
         ));
     }

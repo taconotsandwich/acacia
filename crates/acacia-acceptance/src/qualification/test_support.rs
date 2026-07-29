@@ -4,26 +4,35 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
 };
 
-use acacia_validation::{EvidenceDigest, RunIdentity, ValidationOutcome};
-
-use super::{
-    catalog_from_metadata, AcceptanceQualification, AcceptanceQualificationError,
-    TrustedRepository, INVENTORY_DOCUMENT,
+use acacia_validation::{
+    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance,
+    RunProvenanceInput, ToolVersion,
 };
+
+use super::{AcceptanceQualification, AcceptanceQualificationError, INVENTORY_DOCUMENT};
 use crate::{
-    contract::TestAuthorityScenario, evidence::test_run_provenance,
-    fixture::fixture_content_digest, AcceptanceEnvironment, AutomatedEvidenceEnvelope,
-    AutomatedRunSubject, AutomationMode, EvidenceReport, ExecutionPartition, ExecutionTarget,
-    FeatureCorpusSnapshot, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
-    ReviewedFeatureCorpus, ScenarioCatalog, ScenarioEvidence, ScenarioMetadata,
-    ScenarioReviewStatus,
+    contract::TestAuthorityScenario,
+    evidence::{
+        outcome::CompletedScenarioEvidence, AutomatedScenarioEvidenceRecord,
+        ScenarioOutcomeEvidence,
+    },
+    fixture::fixture_content_digest,
+    scenario::ScenarioCompletionDraft,
+    AcceptanceEnvironment, AutomatedEvidenceEnvelope, AutomatedEvidenceReport,
+    AutomatedRunAuthority, AutomatedRunSubject, AutomationMode, CapabilityExecutionDecision,
+    ClockControl, ExecutionTarget, FeatureCorpusSnapshot, FixtureFileIdentity, FixtureIdentity,
+    FixtureSourceKind, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    ObservationId, ObservationUnit, ObservationValue, ObservedObservation, RandomnessControl,
+    ReviewedFeatureCorpus, ScenarioArtifactSet, ScenarioCatalog, ScenarioMetadata,
+    ScenarioReviewStatus, ScenarioTeardownReport,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-pub(super) const TEST_REVISION: &str = "test-revision";
+pub(super) const TEST_REVISION: &str = "1111111111111111111111111111111111111111";
 
 pub(super) const fn automated(environment: AcceptanceEnvironment) -> ExecutionTarget {
     ExecutionTarget::new(AutomationMode::Automated, environment)
@@ -79,28 +88,6 @@ pub(super) fn scenario(
     scenario: TestAuthorityScenario,
 ) -> ScenarioMetadata {
     repository.install(scenario)
-}
-
-pub(super) fn scenario_evidence(metadata: &ScenarioMetadata) -> ScenarioEvidence {
-    ScenarioEvidence {
-        scenario_id: metadata.scenario_id.to_string(),
-        case_id: None,
-        requirement_id: metadata.requirement_id.clone(),
-        criticality: metadata.criticality,
-        oracle_class: metadata.oracle_class,
-        oracle_independence: metadata.oracle_independence,
-        automation: metadata.automation,
-        clock: metadata.clock,
-        randomness: metadata.randomness,
-        environment: metadata.environment,
-        platform_target: metadata.platform_target,
-        adapters: metadata.adapters.clone(),
-        capabilities: metadata.capabilities.clone(),
-        fixture: fixture(metadata.scenario_id.as_str()),
-        outcome: ValidationOutcome::Passed,
-        duration_ms: 1,
-        reason: "qualified fixture observation".to_owned(),
-    }
 }
 
 pub(super) fn fixture(scenario_id: &str) -> FixtureIdentity {
@@ -170,128 +157,206 @@ pub(super) fn reviewed_corpus(repository: &TempRepository) -> ReviewedFeatureCor
         .expect("explicit qualification test approvals match the immutable feature snapshot")
 }
 
-pub(super) fn run_provenance(
-    repository: &TempRepository,
-    metadata: &[ScenarioMetadata],
+pub(super) struct TestAutomatedEvidence {
+    pub(super) envelope: AutomatedEvidenceEnvelope,
+    pub(super) authority: AutomatedRunAuthority,
+}
+
+pub(super) fn automated_report(
+    reviewed: &ReviewedFeatureCorpus,
+    fixtures: &BTreeMap<String, FixtureIdentity>,
     target: ExecutionTarget,
-) -> acacia_validation::RunProvenance {
-    let reviewed = reviewed_corpus(repository);
-    let catalog_digest = (|| {
-        let repository = TrustedRepository::open(&reviewed)?;
-        let selected = metadata
+) -> AutomatedEvidenceReport {
+    automated_report_with_catalog_digest(
+        reviewed,
+        fixtures,
+        target,
+        reviewed.catalog_digest().clone(),
+    )
+}
+
+pub(super) fn automated_report_with_catalog_digest(
+    reviewed: &ReviewedFeatureCorpus,
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    target: ExecutionTarget,
+    catalog_digest: EvidenceDigest,
+) -> AutomatedEvidenceReport {
+    let selected = reviewed
+        .metadata()
+        .iter()
+        .filter(|metadata| target.matches(metadata))
+        .collect::<Vec<_>>();
+    let expected = selected
+        .iter()
+        .flat_map(|metadata| metadata.execution_ids())
+        .collect::<BTreeSet<_>>();
+    let mut records = Vec::new();
+    for metadata in selected {
+        for execution_id in metadata.execution_ids() {
+            let authority = reviewed.evidence_authority(&execution_id).unwrap();
+            let outcome = if authority.review_status() == ScenarioReviewStatus::Disputed {
+                ScenarioOutcomeEvidence::disputed(&authority).unwrap()
+            } else {
+                completed_outcome(&authority)
+            };
+            records.push(
+                AutomatedScenarioEvidenceRecord::from_runtime(
+                    &authority,
+                    fixtures[metadata.scenario_id.as_str()].clone(),
+                    outcome,
+                )
+                .unwrap(),
+            );
+        }
+    }
+    AutomatedEvidenceReport::new(target, catalog_digest, expected, records, Vec::new()).unwrap()
+}
+
+fn completed_outcome(
+    authority: &crate::contract::ScenarioEvidenceAuthority,
+) -> ScenarioOutcomeEvidence {
+    let metadata = authority.metadata();
+    let execution_id = authority.execution_id().clone();
+    let installed_clock = match metadata.clock {
+        ClockControl::None => InstalledClockControl::None,
+        ClockControl::Fixed(timestep) => InstalledClockControl::FixedSeconds {
+            seconds_bits: crate::scenario::fixed_timestep_seconds(timestep)
+                .unwrap()
+                .to_bits(),
+        },
+        ClockControl::Wall => InstalledClockControl::Wall,
+    };
+    let installed_randomness = match metadata.randomness {
+        RandomnessControl::None => InstalledRandomnessControl::None,
+        RandomnessControl::Seed(seed) => InstalledRandomnessControl::Seed(seed),
+    };
+    let workspace = PathBuf::from("/qualification-test-workspace");
+    let completion = ScenarioCompletionDraft {
+        workspace_root: Some(workspace.clone()),
+        installed_adapters: metadata
+            .adapters
             .iter()
-            .filter(|scenario| target.matches(scenario))
-            .cloned()
-            .collect::<Vec<_>>();
-        catalog_from_metadata(
-            &repository,
-            reviewed.catalog(),
-            &selected,
-            TEST_REVISION,
-            Some(target),
-        )?
-        .digest()
-        .map_err(AcceptanceQualificationError::Catalog)
-    })()
-    .unwrap_or_else(|_| EvidenceDigest::from_bytes(b"invalid acceptance test catalog"));
-    test_run_provenance(catalog_digest)
+            .copied()
+            .map(|adapter| {
+                InstalledAdapterReport::observed_for_test(
+                    adapter,
+                    workspace.clone(),
+                    installed_clock,
+                    installed_randomness,
+                )
+            })
+            .collect(),
+        capability_decision: CapabilityExecutionDecision::for_test(execution_id, Vec::new()),
+        observations: vec![ObservedObservation::new(
+            ObservationId::parse("scenario.result").unwrap(),
+            ObservationUnit::Unitless,
+            ObservationValue::Bool(true),
+        )],
+        artifacts: ScenarioArtifactSet::default(),
+        negative_controls: Vec::new(),
+        failures: Vec::new(),
+        skips: Vec::new(),
+        duration: Duration::from_millis(1),
+    };
+    ScenarioOutcomeEvidence::completed(
+        authority,
+        CompletedScenarioEvidence::from_completion(
+            completion,
+            Vec::new(),
+            Vec::new(),
+            ScenarioTeardownReport::successful_for_test(),
+        ),
+    )
+    .unwrap()
 }
 
 pub(super) fn envelope(
     repository: &TempRepository,
-    metadata: &[ScenarioMetadata],
     fixtures: &BTreeMap<String, FixtureIdentity>,
-    report: EvidenceReport,
+    target: ExecutionTarget,
     invocation: &str,
-) -> AutomatedEvidenceEnvelope {
+) -> TestAutomatedEvidence {
     let reviewed = reviewed_corpus(repository);
-    envelope_for_reviewed(&reviewed, metadata, fixtures, report, invocation)
+    let report = automated_report(&reviewed, fixtures, target);
+    envelope_for_reviewed(&reviewed, fixtures, report, invocation)
 }
 
 pub(super) fn envelope_for_reviewed(
     reviewed: &ReviewedFeatureCorpus,
-    metadata: &[ScenarioMetadata],
     fixtures: &BTreeMap<String, FixtureIdentity>,
-    report: EvidenceReport,
+    report: AutomatedEvidenceReport,
     invocation: &str,
-) -> AutomatedEvidenceEnvelope {
+) -> TestAutomatedEvidence {
     let fixture_digest = crate::fixture_inventory_digest(fixtures)
         .unwrap_or_else(|_| EvidenceDigest::from_bytes(b"invalid empty fixture inventory"));
     let subject = AutomatedRunSubject::new(
         report.target(),
         EvidenceDigest::from_bytes(b"acceptance test executable"),
         reviewed.digest().clone(),
-        fixture_digest,
+        fixture_digest.clone(),
         TEST_REVISION,
     );
-    let repository = TrustedRepository::open(reviewed).unwrap();
-    let selected = ExecutionPartition::from_reviewed(reviewed, report.target())
-        .map(|partition| {
-            metadata
-                .iter()
-                .filter(|scenario| {
-                    partition
-                        .scenario_ids()
-                        .contains(scenario.scenario_id.as_str())
-                })
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    let digest = catalog_from_metadata(
-        &repository,
-        reviewed.catalog(),
-        &selected,
-        TEST_REVISION,
-        Some(report.target()),
-    )
-    .and_then(|catalog| {
-        catalog
-            .digest()
-            .map_err(AcceptanceQualificationError::Catalog)
-    })
-    .unwrap_or_else(|_| EvidenceDigest::from_bytes(b"invalid acceptance test catalog"));
+    let payload = AutomatedEvidenceEnvelope::canonical_payload_digest(&report, &subject).unwrap();
+    let formal_catalog =
+        super::acceptance_catalog_digest(reviewed, TEST_REVISION, report.target()).unwrap();
     let run = RunIdentity::new(
         invocation,
-        subject.digest(),
+        payload.clone(),
         "acacia-acceptance test",
         report.target().environment().as_str(),
-        test_run_provenance(digest),
+        exact_run_provenance(formal_catalog, fixture_digest, payload),
     )
     .unwrap();
-    AutomatedEvidenceEnvelope::new(report, run, subject).unwrap()
+    let authority = AutomatedRunAuthority::new(subject.clone(), run.clone());
+    let envelope = AutomatedEvidenceEnvelope::new(report, run, subject).unwrap();
+    TestAutomatedEvidence {
+        envelope,
+        authority,
+    }
 }
 
-pub(super) fn report(scenarios: Vec<ScenarioEvidence>) -> EvidenceReport {
-    let first = scenarios
-        .first()
-        .expect("test evidence report must not be empty");
-    let target = first.platform_target.map_or_else(
-        || ExecutionTarget::new(first.automation, first.environment),
-        |platform_target| ExecutionTarget::for_platform(first.automation, platform_target),
-    );
-    EvidenceReport::new(target, scenarios).unwrap()
+pub(super) fn exact_run_provenance(
+    catalog_digest: EvidenceDigest,
+    fixture_digest: EvidenceDigest,
+    payload_digest: EvidenceDigest,
+) -> RunProvenance {
+    RunProvenance::new(RunProvenanceInput {
+        repository: RepositoryState::new(GitCommit::parse(TEST_REVISION).unwrap(), false),
+        catalog_digest,
+        host_triple: "test-host".to_owned(),
+        tool_versions: vec![ToolVersion::new("acacia-acceptance", "test").unwrap()],
+        features: Vec::new(),
+        seed: None,
+        fixture_digests: vec![NamedDigest::new("fixture-inventory", fixture_digest).unwrap()],
+        log_digests: vec![NamedDigest::new("acceptance-report", payload_digest).unwrap()],
+    })
+    .unwrap()
 }
 
 pub(super) fn qualify(
     repository: &TempRepository,
     metadata: &[ScenarioMetadata],
     fixtures: &BTreeMap<String, FixtureIdentity>,
-    report: EvidenceReport,
 ) -> Result<AcceptanceQualification, AcceptanceQualificationError> {
     let reviewed = reviewed_corpus(repository);
-    let envelope = envelope_for_reviewed(
-        &reviewed,
-        metadata,
-        fixtures,
-        report,
+    let target = ExecutionTarget::from_metadata(
+        metadata
+            .first()
+            .expect("qualification test metadata must not be empty"),
+    );
+    let captured_fixtures = self::fixtures(metadata);
+    let evidence = envelope(
+        repository,
+        &captured_fixtures,
+        target,
         "acceptance-qualification-test",
     );
     super::qualify_acceptance_report(
         &reviewed,
         fixtures,
-        &envelope,
+        &evidence.envelope,
+        &evidence.authority,
         TEST_REVISION,
-        "evidence.tsv",
+        "evidence.ndjson",
     )
 }

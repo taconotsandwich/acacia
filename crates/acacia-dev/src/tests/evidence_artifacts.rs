@@ -146,6 +146,32 @@ fn every_dotnet_step_binds_one_unique_trx_artifact_to_its_policy() {
 }
 
 #[test]
+fn acceptance_step_binds_only_its_canonical_ndjson_evidence_path() {
+    let step = acceptance_steps()
+        .into_iter()
+        .find(|step| step.id.as_str() == "acceptance.automated-headless-scenarios")
+        .unwrap();
+    let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
+        panic!("acceptance runner must use canonical acceptance evidence");
+    };
+    assert_eq!(step.evidence_artifacts.len(), 1);
+    assert_eq!(step.evidence_artifacts[0].path, artifact.path);
+
+    let mut missing = step.clone();
+    missing.evidence_artifacts.clear();
+    assert!(missing.configuration_error().is_some());
+
+    let extra = step
+        .clone()
+        .producing_workspace_evidence("target/acacia-dev/evidence/unbound.ndjson");
+    assert!(extra.configuration_error().is_some());
+
+    let mut substituted = step;
+    substituted.evidence_artifacts[0].path = "target/acacia-dev/evidence/substituted.ndjson";
+    assert!(substituted.configuration_error().is_some());
+}
+
+#[test]
 fn artifact_declarations_require_canonical_workspace_relative_paths() {
     for (path, expected) in [
         ("", "nonempty"),

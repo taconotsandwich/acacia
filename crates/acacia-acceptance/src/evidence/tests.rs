@@ -8,7 +8,7 @@ use std::{
 
 use acacia_validation::{
     EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence,
-    RequirementCriticality, RequirementId, ValidationOutcome,
+    RequirementCriticality, RequirementId,
 };
 
 use super::{accumulator::EvidenceSeed, *};
@@ -466,36 +466,6 @@ fn fixture_substitution_is_a_typed_fixture_binding_failure() {
         .any(|failure| failure.category() == ScenarioFailureCategory::FixtureBinding));
 }
 
-pub(super) fn completed_report(
-    scenario_id: &str,
-    outcome: ValidationOutcome,
-    reason: &str,
-) -> EvidenceReport {
-    EvidenceReport::new(
-        target(AcceptanceEnvironment::Headless),
-        vec![ScenarioEvidence {
-            scenario_id: scenario_id.to_owned(),
-            case_id: None,
-            requirement_id: RequirementId::parse("runtime.evidence.test").unwrap(),
-            criticality: RequirementCriticality::Required,
-            oracle_class: OracleClass::StateTransition,
-            oracle_independence: OracleIndependence::IndependentlyDerived,
-            automation: AutomationMode::Automated,
-            clock: clock(),
-            randomness: RandomnessControl::None,
-            environment: AcceptanceEnvironment::Headless,
-            platform_target: None,
-            adapters: BTreeSet::from([ScenarioAdapter::RuntimePlay]),
-            capabilities: BTreeSet::new(),
-            fixture: fixture(),
-            outcome,
-            duration_ms: 17,
-            reason: reason.to_owned(),
-        }],
-    )
-    .unwrap()
-}
-
 pub(super) fn clock() -> ClockControl {
     ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap())
 }
@@ -526,5 +496,4 @@ fn unique_temp_directory() -> PathBuf {
     ))
 }
 
-mod format_cases;
 mod runtime_metadata;

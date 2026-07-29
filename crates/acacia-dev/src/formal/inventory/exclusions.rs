@@ -28,6 +28,13 @@ struct ExclusionIdentity {
 
 const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
     ExclusionRow {
+        package: "acacia-acceptance",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-acceptance build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
         package: "acacia-cli",
         target: "build-script-build",
         target_kind: "custom-build",

@@ -59,8 +59,12 @@ dependencies = [
  "acacia-process-supervisor",
  "acacia-script-cs",
  "acacia-validation",
+ "base64 0.22.1",
  "cucumber",
  "futures",
+ "libc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -375,6 +379,7 @@ dependencies = [
 name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
+ "acacia-acceptance",
  "acacia-asset",
  "acacia-dev-bundle",
  "acacia-editor",

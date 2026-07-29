@@ -6,8 +6,6 @@
 //! not-`Send` world never crosses a thread boundary and no async runtime is
 //! required.
 
-#[path = "acceptance/provenance.rs"]
-mod provenance;
 #[path = "acceptance/rejection_controls.rs"]
 mod rejection_controls;
 #[path = "acceptance/runner_support.rs"]
@@ -15,6 +13,7 @@ mod runner_support;
 mod steps;
 
 use std::{
+    collections::BTreeMap,
     io::{self, Write as _},
     path::{Path, PathBuf},
 };
@@ -23,13 +22,13 @@ use acacia_acceptance::{
     collect_host_capability_probes, default_features_path, default_local_fixtures_path,
     default_shared_samples_path, plan_runner_capability_environment, qualify_acceptance_report,
     required_runner_capabilities, resolve_scenario_fixtures, review_feature_corpus,
-    runtime_scenario_execution_id, validate_feature_suite, AcceptanceWorld,
-    AutomatedEvidenceEnvelope, EvidenceOutput, ExecutionPartition, FeatureCorpusSnapshot,
-    ScenarioEvidenceCollector,
+    runtime_scenario_execution_id, validate_feature_suite, AcceptanceQualification,
+    AcceptanceRunAuthoritySeed, AcceptanceWorld, AutomatedEvidenceEnvelope,
+    AutomatedEvidenceReport, AutomatedRunAuthority, EvidenceOutput, ExecutionPartition,
+    FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus, ScenarioEvidenceCollector,
 };
 use cucumber::{feature::Ext as _, gherkin::Feature, parser, writer::Basic, World, WriterExt as _};
 use futures::FutureExt as _;
-use provenance::qualification_run;
 use runner_support::execution_target;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -116,6 +115,11 @@ fn main() {
         eprintln!("acceptance fixture identity failed: {error}");
         std::process::exit(1);
     });
+    let authority_seed = AcceptanceRunAuthoritySeed::capture(&reviewed, &fixtures, target)
+        .unwrap_or_else(|error| {
+            eprintln!("acceptance authority capture failed: {error}");
+            std::process::exit(1);
+        });
     let collector = ScenarioEvidenceCollector::new(
         &reviewed,
         fixtures.clone(),
@@ -142,6 +146,10 @@ fn main() {
             eprintln!("acceptance reviewed source reload failed: {error}");
             std::process::exit(1);
         });
+    if executable_snapshot.digest() != reviewed.digest() {
+        eprintln!("materialized acceptance feature bytes differ from the reviewed feature corpus");
+        std::process::exit(1);
+    }
     let executable_features = executable_snapshot
         .features()
         .iter()
@@ -198,68 +206,22 @@ fn main() {
     );
     drop(writer);
 
-    let report = collector.finish().unwrap_or_else(|error| {
-        emit_marker(&error.marker());
+    let mut report = collector.finish().unwrap_or_else(|error| {
         eprintln!("acceptance evidence aggregation failed: {error}");
         std::process::exit(1);
     });
-    let qualified_fixtures = resolve_scenario_fixtures(
-        reviewed.features(),
-        &default_local_fixtures_path(),
-        &default_shared_samples_path(),
-    )
-    .unwrap_or_else(|error| {
-        eprintln!("acceptance fixture revalidation failed: {error}");
+    record_fixture_revalidation(&reviewed, &fixtures, &mut report).unwrap_or_else(|error| {
+        eprintln!("acceptance fixture revalidation evidence failed: {error}");
         std::process::exit(1);
     });
-    if qualified_fixtures != fixtures {
-        eprintln!("acceptance fixture sources changed while scenarios were running");
-        std::process::exit(1);
-    }
-    let (run, subject) = qualification_run(
-        &reviewed,
-        &qualified_fixtures,
-        &repository_root,
-        target,
-        &report,
-    )
-    .unwrap_or_else(|error| {
-        eprintln!("acceptance run identity failed: {error}");
-        std::process::exit(1);
-    });
-    let revision = subject.repository_revision().to_owned();
-    let envelope = AutomatedEvidenceEnvelope::new(report, run, subject).unwrap_or_else(|error| {
-        eprintln!("acceptance evidence envelope failed: {error}");
-        std::process::exit(1);
-    });
-    let qualification = qualify_acceptance_report(
-        &reviewed,
-        &qualified_fixtures,
-        &envelope,
-        &revision,
-        &output_path(),
-    )
-    .unwrap_or_else(|error| {
-        eprintln!("acceptance formal qualification failed: {error}");
-        std::process::exit(1);
-    });
-    if !envelope.report().is_success() || !qualification.qualifies_scope() {
-        emit_marker(&envelope.report().marker());
-        if !qualification.qualifies_scope() {
-            eprintln!(
-                "acceptance scope is not qualified: {}",
-                qualification.assessment.outcome().as_str()
-            );
-        }
-        std::process::exit(1);
-    }
-    output
-        .publish(envelope.encode().as_bytes())
+    let passed = qualify_and_publish(&reviewed, &fixtures, &authority_seed, report, output)
         .unwrap_or_else(|error| {
-            eprintln!("acceptance evidence publication failed: {error}");
+            eprintln!("acceptance evidence completion failed: {error}");
             std::process::exit(1);
         });
-    emit_marker(&envelope.report().marker());
+    if !passed {
+        std::process::exit(1);
+    }
 }
 
 fn repository_root() -> Result<PathBuf, String> {
@@ -275,10 +237,131 @@ fn repository_root() -> Result<PathBuf, String> {
         })
 }
 
-fn output_path() -> String {
-    std::env::var_os(acacia_acceptance::EVIDENCE_ENV)
-        .map(|value| PathBuf::from(value).display().to_string())
-        .unwrap_or_else(|| "<missing evidence output>".to_owned())
+fn record_fixture_revalidation(
+    reviewed: &ReviewedFeatureCorpus,
+    original: &BTreeMap<String, FixtureIdentity>,
+    report: &mut AutomatedEvidenceReport,
+) -> Result<(), String> {
+    match resolve_scenario_fixtures(
+        reviewed.features(),
+        &default_local_fixtures_path(),
+        &default_shared_samples_path(),
+    ) {
+        Ok(observed) if observed == *original => Ok(()),
+        Ok(_) => report.record_run_failure(
+            "run.fixture-drift",
+            "fixture sources changed after the original run authority was captured",
+        ),
+        Err(error) => report.record_run_failure("run.fixture-revalidation", error.to_string()),
+    }
+}
+
+struct BoundCanonicalEvidence {
+    document: AutomatedEvidenceEnvelope,
+    authority: AutomatedRunAuthority,
+}
+
+fn bind_canonical_evidence(
+    report: &AutomatedEvidenceReport,
+    seed: &AcceptanceRunAuthoritySeed,
+) -> Result<BoundCanonicalEvidence, String> {
+    let authority = seed.bind(report)?;
+    let constructed = AutomatedEvidenceEnvelope::from_authority(report.clone(), &authority)?;
+    let exact_bytes = constructed.encode();
+    let document = AutomatedEvidenceEnvelope::parse(&exact_bytes)?;
+    if document.as_bytes() != exact_bytes {
+        return Err("parsed canonical evidence differs from its constructed bytes".to_owned());
+    }
+    Ok(BoundCanonicalEvidence {
+        document,
+        authority,
+    })
+}
+
+fn qualify_and_publish(
+    reviewed: &ReviewedFeatureCorpus,
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    seed: &AcceptanceRunAuthoritySeed,
+    mut report: AutomatedEvidenceReport,
+    output: EvidenceOutput,
+) -> Result<bool, String> {
+    let locator = output.path().display().to_string();
+    let first = bind_canonical_evidence(&report, seed)?;
+    match qualify_bound(reviewed, fixtures, seed, &locator, &first) {
+        Ok(qualification) if qualification.qualifies_scope() == first.document.is_success() => {
+            return publish_qualified(output, &first.document, Ok(qualification));
+        }
+        Ok(qualification) => {
+            report.record_run_failure(
+                "run.qualification-invalid",
+                format!(
+                    "canonical document success={} but formal qualification success={}",
+                    first.document.is_success(),
+                    qualification.qualifies_scope()
+                ),
+            )?;
+        }
+        Err(error) => {
+            report.record_run_failure("run.qualification-invalid", error)?;
+        }
+    }
+
+    let rebuilt = bind_canonical_evidence(&report, seed)?;
+    let qualification = qualify_bound(reviewed, fixtures, seed, &locator, &rebuilt);
+    publish_qualified(output, &rebuilt.document, qualification)
+}
+
+fn qualify_bound(
+    reviewed: &ReviewedFeatureCorpus,
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    seed: &AcceptanceRunAuthoritySeed,
+    locator: &str,
+    bound: &BoundCanonicalEvidence,
+) -> Result<AcceptanceQualification, String> {
+    qualify_acceptance_report(
+        reviewed,
+        fixtures,
+        &bound.document,
+        &bound.authority,
+        seed.repository_revision(),
+        locator,
+    )
+    .map_err(|error| error.to_string())
+}
+
+fn publish_qualified(
+    output: EvidenceOutput,
+    document: &AutomatedEvidenceEnvelope,
+    qualification: Result<AcceptanceQualification, String>,
+) -> Result<bool, String> {
+    let marker = document.marker();
+    output.publish(document.as_bytes())?;
+    emit_marker(&marker);
+
+    match qualification {
+        Ok(qualification) => {
+            let document_success = document.is_success();
+            let qualification_success = qualification.qualifies_scope();
+            if document_success != qualification_success {
+                eprintln!(
+                    "acceptance document/qualification mismatch: document={document_success}, \
+                     qualification={qualification_success}"
+                );
+                return Ok(false);
+            }
+            if !qualification_success {
+                eprintln!(
+                    "acceptance scope is not qualified: {}",
+                    qualification.outcome().as_str()
+                );
+            }
+            Ok(qualification_success)
+        }
+        Err(error) => {
+            eprintln!("acceptance formal qualification failed: {error}");
+            Ok(false)
+        }
+    }
 }
 
 fn emit_marker(marker: &str) {

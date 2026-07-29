@@ -101,7 +101,7 @@ fn step_reaches_target(
 
 fn policy_uses_custom_harness(policy: &EvidencePolicy) -> bool {
     match policy {
-        EvidencePolicy::CustomHarness(_) => true,
+        EvidencePolicy::AcceptanceArtifact(_) => true,
         EvidencePolicy::RequiredCapability(required) => {
             policy_uses_custom_harness(&required.oracle)
         }

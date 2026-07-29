@@ -7,9 +7,7 @@ use acacia_validation::{
     EvidenceDigest, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
 };
 
-use crate::{
-    ExecutionPartition, ExecutionTarget, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata,
-};
+use crate::{ExecutionTarget, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata};
 
 use super::{
     catalog_from_metadata, invalid_input, require_nonempty, AcceptanceQualificationError,
@@ -32,14 +30,9 @@ pub fn acceptance_catalog_digest(
     let metadata = reviewed.metadata();
     let repository = TrustedRepository::open(reviewed)?;
     repository.require_complete_inventory(metadata, reviewed.catalog())?;
-    let partition = ExecutionPartition::from_reviewed(reviewed, target).map_err(invalid_input)?;
     let selected = metadata
         .iter()
-        .filter(|scenario| {
-            partition
-                .scenario_ids()
-                .contains(scenario.scenario_id.as_str())
-        })
+        .filter(|scenario| target.matches(scenario))
         .cloned()
         .collect::<Vec<_>>();
     catalog_from_metadata(
@@ -232,10 +225,6 @@ impl<'corpus> TrustedRepository<'corpus> {
                  mismatched={mismatched:?}"
             )))
         }
-    }
-
-    pub(super) fn feature_corpus_digest(&self) -> EvidenceDigest {
-        self.reviewed.digest().clone()
     }
 }
 

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use crate::process_helpers::step_inventory_path;
 
 use super::super::{
-    evidence::{EvidenceArtifact, EvidencePolicy},
+    evidence::{CompletedProcessEvidence, EvidenceArtifact, EvidencePolicy},
     report::StepOutcome,
 };
 use super::{Step, StepRunConfig};
@@ -29,22 +29,42 @@ pub(super) fn prepare(step: &Step, config: &StepRunConfig<'_>) -> Result<Option<
     Ok(Some(path))
 }
 
+pub(super) struct QualificationInput<'a> {
+    pub(super) repository_root: &'a Path,
+    pub(super) process_success: bool,
+    pub(super) process_failure: Option<&'a str>,
+    pub(super) stdout: Option<&'a str>,
+    pub(super) stderr: Option<&'a str>,
+    pub(super) artifacts: &'a [EvidenceArtifact<'a>],
+    pub(super) produced_artifacts: usize,
+    pub(super) required_artifacts: usize,
+    pub(super) review_path: Option<&'a Path>,
+}
+
 pub(super) fn qualify(
     policy: &EvidencePolicy,
-    stdout: Option<&str>,
-    stderr: Option<&str>,
-    artifacts: &[EvidenceArtifact<'_>],
-    produced_artifacts: usize,
-    required_artifacts: usize,
-    review_path: Option<&Path>,
+    input: QualificationInput<'_>,
 ) -> (StepOutcome, Option<String>) {
-    let qualification = policy.qualify_with_artifacts(
+    let QualificationInput {
+        process_success,
+        repository_root,
+        process_failure,
         stdout,
         stderr,
         artifacts,
         produced_artifacts,
         required_artifacts,
-    );
+        review_path,
+    } = input;
+    let qualification = policy.qualify_completed_process(CompletedProcessEvidence {
+        repository_root,
+        process_success,
+        stdout,
+        stderr,
+        artifacts,
+        produced_artifacts,
+        required_artifacts,
+    });
     let review = policy.passed_inventory_review(stdout, stderr, artifacts);
     let written_path = match (review, review_path) {
         (Ok(Some(review)), Some(path)) => match std::fs::write(path, review.contents()) {
@@ -57,8 +77,9 @@ pub(super) fn qualify(
                 return match qualification {
                     Ok(_) => (StepOutcome::Failed(reason), None),
                     Err(qualification) => (
-                        StepOutcome::Failed(format!(
-                            "evidence did not qualify: {qualification}; {reason}"
+                        StepOutcome::Failed(qualification_failure(
+                            process_failure,
+                            &format!("evidence did not qualify: {qualification}; {reason}"),
                         )),
                         None,
                     ),
@@ -75,7 +96,10 @@ pub(super) fn qualify(
                     None,
                 ),
                 Err(qualification) => (
-                    StepOutcome::Failed(format!("evidence did not qualify: {qualification}")),
+                    StepOutcome::Failed(qualification_failure(
+                        process_failure,
+                        &format!("evidence did not qualify: {qualification}"),
+                    )),
                     None,
                 ),
             };
@@ -84,15 +108,46 @@ pub(super) fn qualify(
     let review_detail = written_path
         .map(|path| format!("; passed-inventory review: {}", path.display()))
         .unwrap_or_default();
+    finish_qualification(
+        qualification,
+        process_success,
+        process_failure,
+        &review_detail,
+    )
+}
+
+fn finish_qualification(
+    qualification: Result<String, String>,
+    process_success: bool,
+    process_failure: Option<&str>,
+    review_detail: &str,
+) -> (StepOutcome, Option<String>) {
     match qualification {
-        Ok(detail) => (
+        Ok(detail) if process_success => (
             StepOutcome::Passed,
             Some(format!("{detail}{review_detail}")),
         ),
+        Ok(detail) => (
+            StepOutcome::Failed(format!(
+                "{}; canonical acceptance document reports a red outcome",
+                process_failure.unwrap_or("process failed")
+            )),
+            Some(format!("{detail}{review_detail}")),
+        ),
         Err(reason) => (
-            StepOutcome::Failed(format!("evidence did not qualify: {reason}{review_detail}")),
+            StepOutcome::Failed(qualification_failure(
+                process_failure,
+                &format!("evidence did not qualify: {reason}{review_detail}"),
+            )),
             None,
         ),
+    }
+}
+
+fn qualification_failure(process_failure: Option<&str>, reason: &str) -> String {
+    match process_failure {
+        Some(process_failure) => format!("{process_failure}; {reason}"),
+        None => reason.to_owned(),
     }
 }
 
@@ -127,12 +182,17 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
         let passed_path = temp.path().join("passed.json");
         let (outcome, evidence) = qualify(
             &policy(1),
-            Some(STDOUT),
-            Some(STDERR),
-            &[],
-            0,
-            0,
-            Some(&passed_path),
+            QualificationInput {
+                repository_root: Path::new("."),
+                process_success: true,
+                process_failure: None,
+                stdout: Some(STDOUT),
+                stderr: Some(STDERR),
+                artifacts: &[],
+                produced_artifacts: 0,
+                required_artifacts: 0,
+                review_path: Some(&passed_path),
+            },
         );
         assert_eq!(outcome, StepOutcome::Passed);
         assert!(evidence.unwrap().contains(passed_path.to_str().unwrap()));
@@ -143,12 +203,17 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
         let failed_path = temp.path().join("failed.json");
         let (outcome, evidence) = qualify(
             &policy(2),
-            Some(STDOUT),
-            Some(STDERR),
-            &[],
-            0,
-            0,
-            Some(&failed_path),
+            QualificationInput {
+                repository_root: Path::new("."),
+                process_success: true,
+                process_failure: None,
+                stdout: Some(STDOUT),
+                stderr: Some(STDERR),
+                artifacts: &[],
+                produced_artifacts: 0,
+                required_artifacts: 0,
+                review_path: Some(&failed_path),
+            },
         );
         let StepOutcome::Failed(reason) = outcome else {
             panic!("expected qualification failure");
@@ -203,5 +268,24 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
         let review = temp.path().join("01-review-step.passed-inventory.json");
         assert!(review.is_file());
         assert!(report.evidence.unwrap().contains(review.to_str().unwrap()));
+    }
+
+    #[test]
+    fn consistent_red_acceptance_evidence_is_retained_with_the_process_failure() {
+        let (outcome, evidence) = finish_qualification(
+            Ok(
+                "canonical acceptance artifact `acceptance.ndjson` binding_digest=digest"
+                    .to_owned(),
+            ),
+            false,
+            Some("exited with status 1"),
+            "",
+        );
+        let StepOutcome::Failed(reason) = outcome else {
+            panic!("a red acceptance document must fail the step");
+        };
+        assert!(reason.contains("exited with status 1"), "{reason}");
+        assert!(reason.contains("red outcome"), "{reason}");
+        assert!(evidence.unwrap().contains("binding_digest=digest"));
     }
 }

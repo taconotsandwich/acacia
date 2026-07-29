@@ -21,8 +21,8 @@ use cucumber::{
 
 use super::{
     accumulator::{EvidenceAccumulator, EvidenceSeed},
-    AutomatedEvidenceReport, AutomatedEvidenceSummary, ScenarioFailure, ScenarioHookErrorKind,
-    ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
+    AutomatedEvidenceReport, ScenarioFailure, ScenarioHookErrorKind, ScenarioHookPhase,
+    ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
 };
 use crate::{
     runtime_scenario_execution_id, CapabilityExecutionPlan, ExecutionPartition, FixtureIdentity,
@@ -94,10 +94,12 @@ impl ScenarioEvidenceCollector {
         let plan_inputs = state.borrow().runnable_plans();
         let runnable_ids = plan_inputs
             .iter()
-            .map(|(execution_id, _, _, _)| execution_id.clone())
+            .map(|(authority, _, _)| authority.execution_id().clone())
             .collect::<BTreeSet<_>>();
         let mut plans = BTreeMap::new();
-        for (execution_id, metadata, fixture, decision) in plan_inputs {
+        for (authority, fixture, decision) in plan_inputs {
+            let execution_id = authority.execution_id().clone();
+            let metadata = authority.metadata().clone();
             let sink_state = Rc::clone(&state);
             let completion_sink =
                 ScenarioCompletionSink::from_recorder(move |execution_id, draft, report| {
@@ -108,6 +110,7 @@ impl ScenarioEvidenceCollector {
             let plan = ScenarioPlan::new(
                 execution_id.clone(),
                 metadata,
+                authority,
                 fixture,
                 decision,
                 completion_sink,
@@ -177,29 +180,13 @@ impl<W: World> Writer<W> for ScenarioEvidenceWriter {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EvidenceAggregationError {
     message: String,
-    summary: AutomatedEvidenceSummary,
 }
 
 impl EvidenceAggregationError {
-    pub(super) fn new(message: impl Into<String>, summary: AutomatedEvidenceSummary) -> Self {
+    pub(super) fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
-            summary,
         }
-    }
-
-    #[must_use]
-    pub fn marker(&self) -> String {
-        format!(
-            "ACACIA_ACCEPTANCE_FINAL_V1 selected={} passed={} failed={} unavailable={} skipped={} \
-             disputed={}",
-            self.summary.selected(),
-            self.summary.passed(),
-            self.summary.failed(),
-            self.summary.unavailable(),
-            self.summary.skipped(),
-            self.summary.disputed()
-        )
     }
 }
 

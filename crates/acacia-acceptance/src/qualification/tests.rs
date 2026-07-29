@@ -2,23 +2,24 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{
     EvidenceDefinitionId, EvidenceDigest, MutationId, NegativeControl, NegativeControlId,
-    OracleIndependence, ValidationOutcome,
+    RequirementId, ValidationOutcome,
 };
 
 use super::{
-    catalog_from_metadata,
+    catalog_from_metadata, qualify_acceptance_report,
     test_support::{
-        approved_catalog, automated, feature_snapshot, fixture, fixtures, qualify, report,
-        scenario, scenario_evidence, TempRepository, TEST_REVISION,
+        approved_catalog, automated, automated_report, automated_report_with_catalog_digest,
+        catalog_with_statuses, envelope_for_reviewed, exact_run_provenance, feature_snapshot,
+        fixture, fixtures, qualify, reviewed_corpus, scenario, TempRepository, TEST_REVISION,
     },
     TrustedRepository,
 };
 use crate::{
     contract::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding, TestAuthorityScenario},
     fixture::fixture_content_digest,
-    AcceptanceEnvironment, EvidenceReport, ExpectedValueAuthority, ObservationContract,
-    ObservationExpectation, ObservationId, ObservationRequirement, ObservationSetContract,
-    ObservationUnit, ObservationValue, ScenarioReviewStatus,
+    AcceptanceEnvironment, ExpectedValueAuthority, ObservationContract, ObservationExpectation,
+    ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
+    ObservationValue, ScenarioReviewStatus,
 };
 
 #[test]
@@ -28,13 +29,7 @@ fn complete_selected_suite_qualifies_its_exact_scope() {
         scenario(&repository, TestAuthorityScenario::HeadlessA),
         scenario(&repository, TestAuthorityScenario::HeadlessB),
     ];
-    let qualification = qualify(
-        &repository,
-        &metadata,
-        &fixtures(&metadata),
-        report(metadata.iter().map(scenario_evidence).collect()),
-    )
-    .unwrap();
+    let qualification = qualify(&repository, &metadata, &fixtures(&metadata)).unwrap();
 
     assert!(qualification.qualifies_scope());
     assert_eq!(qualification.catalog.requirements.len(), 2);
@@ -172,9 +167,7 @@ fn other_execution_targets_do_not_poison_a_complete_partition() {
     let deterministic = scenario(&repository, TestAuthorityScenario::HeadlessA);
     let manual = scenario(&repository, TestAuthorityScenario::ManualHeadless);
     let metadata = vec![deterministic.clone(), manual.clone()];
-    let report = report(vec![scenario_evidence(&deterministic)]);
-
-    let qualification = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap();
+    let qualification = qualify(&repository, &metadata, &fixtures(&metadata)).unwrap();
     assert_eq!(
         qualification.target,
         automated(AcceptanceEnvironment::Headless)
@@ -197,84 +190,314 @@ fn other_execution_targets_do_not_poison_a_complete_partition() {
 }
 
 #[test]
-fn incomplete_selected_inventory_is_rejected_before_assessment() {
+fn full_target_qualification_preserves_disputed_rows() {
     let repository = TempRepository::new();
-    let selected = scenario(&repository, TestAuthorityScenario::HeadlessA);
-    let omitted = scenario(&repository, TestAuthorityScenario::HeadlessB);
-    let metadata = vec![selected.clone(), omitted.clone()];
-    let report = report(vec![scenario_evidence(&selected)]);
+    let metadata = vec![
+        scenario(&repository, TestAuthorityScenario::HeadlessA),
+        scenario(&repository, TestAuthorityScenario::HeadlessB),
+    ];
+    let catalog = catalog_with_statuses(
+        &repository,
+        &[(
+            TestAuthorityScenario::HeadlessB,
+            ScenarioReviewStatus::Disputed,
+        )],
+    );
+    let reviewed = catalog
+        .review_for_tests(repository.root(), feature_snapshot(&repository))
+        .unwrap();
+    let resolved = fixtures(&metadata);
+    let report = automated_report(
+        &reviewed,
+        &resolved,
+        automated(AcceptanceEnvironment::Headless),
+    );
+    let evidence = envelope_for_reviewed(&reviewed, &resolved, report, "disputed-run");
 
-    let error = qualify(&repository, &metadata, &fixtures(&metadata), report)
-        .unwrap_err()
-        .to_string();
-
-    assert!(error.contains("does not exactly match"), "{error}");
-    assert!(error.contains(omitted.scenario_id.as_str()), "{error}");
-    assert!(error.contains("missing="), "{error}");
-}
-
-#[test]
-fn report_metadata_drift_fails_before_assessment() {
-    let repository = TempRepository::new();
-    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
-    let mut evidence = scenario_evidence(&metadata[0]);
-    evidence.oracle_independence = OracleIndependence::ImplementationCoupled;
-    let report = report(vec![evidence]);
-
-    let error = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("differs from validated feature metadata"));
-}
-
-#[test]
-fn report_execution_scope_cannot_relabel_a_scenario_partition() {
-    let repository = TempRepository::new();
-    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
-    let gpu = scenario(&repository, TestAuthorityScenario::Gpu);
-    let metadata = vec![headless.clone(), gpu.clone()];
-    let mut relabeled = scenario_evidence(&headless);
-    relabeled.environment = AcceptanceEnvironment::Gpu;
-    let report = EvidenceReport::new(
-        automated(AcceptanceEnvironment::Gpu),
-        vec![relabeled, scenario_evidence(&gpu)],
+    let qualification = qualify_acceptance_report(
+        &reviewed,
+        &resolved,
+        &evidence.envelope,
+        &evidence.authority,
+        TEST_REVISION,
+        "evidence.ndjson",
     )
     .unwrap();
 
-    let error = qualify(&repository, &metadata, &fixtures(&metadata), report)
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("does not exactly match"), "{error}");
-    assert!(error.contains("unexpected="), "{error}");
-    assert!(error.contains(headless.scenario_id.as_str()), "{error}");
+    assert_eq!(qualification.outcome(), ValidationOutcome::Disputed);
+    assert_eq!(qualification.evidence.mappings().len(), 2);
+    assert!(qualification.evidence.mappings().iter().all(|mapping| {
+        mapping.artifact().media_type()
+            == "application/vnd.acacia.acceptance.automated-evidence+ndjson"
+            && mapping.artifact().content() == evidence.envelope.as_bytes()
+    }));
+    assert!(!qualification.qualifies_scope());
 }
 
 #[test]
-fn report_fixture_digest_drift_fails_before_assessment() {
+fn self_consistent_rehashed_authority_fails_fresh_qualification() {
+    let repository = TempRepository::new();
+    let scenario = TestAuthorityScenario::HeadlessA;
+    let metadata = vec![super::test_support::scenario(&repository, scenario)];
+    let trusted = approved_catalog(&repository)
+        .review_for_tests(repository.root(), feature_snapshot(&repository))
+        .unwrap();
+    let forged_catalog = approved_catalog(&repository)
+        .with_test_evidence_policy(scenario, tolerance_policy(scenario, 0.25))
+        .unwrap();
+    let forged = forged_catalog
+        .review_for_tests(repository.root(), feature_snapshot(&repository))
+        .unwrap();
+    let trusted_fixtures = fixtures(&metadata);
+    let mut forged_fixtures = trusted_fixtures.clone();
+    let forged_fixture = forged_fixtures.get_mut(scenario.id()).unwrap();
+    forged_fixture.files[0].contents = b"[project]\nname = \"forged\"\n".to_vec();
+    forged_fixture.files[0].byte_length = forged_fixture.files[0].contents.len() as u64;
+    forged_fixture.files[0].content_digest =
+        EvidenceDigest::from_bytes(&forged_fixture.files[0].contents);
+    forged_fixture.content_digest = fixture_content_digest(&forged_fixture.files);
+    let report = automated_report_with_catalog_digest(
+        &forged,
+        &forged_fixtures,
+        automated(AcceptanceEnvironment::Headless),
+        trusted.catalog_digest().clone(),
+    );
+    let evidence =
+        envelope_for_reviewed(&trusted, &trusted_fixtures, report, "forged-authority-run");
+    crate::AutomatedEvidenceEnvelope::parse(evidence.envelope.as_bytes())
+        .expect("the forged document is internally canonical and self-consistent");
+
+    let error = qualify_acceptance_report(
+        &trusted,
+        &trusted_fixtures,
+        &evidence.envelope,
+        &evidence.authority,
+        TEST_REVISION,
+        "evidence.ndjson",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(
+        error.contains("differs from the current reviewed authority"),
+        "{error}"
+    );
+}
+
+#[test]
+fn self_consistent_rehashed_metadata_fails_fresh_qualification() {
     let repository = TempRepository::new();
     let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
-    let expected_fixtures = fixtures(&metadata);
-    let mut evidence = scenario_evidence(&metadata[0]);
-    evidence.fixture.files[0].contents = b"[project]\nname = \"mutated\"\n".to_vec();
-    evidence.fixture.files[0].byte_length = evidence.fixture.files[0].contents.len() as u64;
-    evidence.fixture.files[0].content_digest =
-        EvidenceDigest::from_bytes(&evidence.fixture.files[0].contents);
-    evidence.fixture.content_digest = fixture_content_digest(&evidence.fixture.files);
-    let report = report(vec![evidence]);
+    let reviewed = reviewed_corpus(&repository);
+    let resolved = fixtures(&metadata);
+    let report = automated_report(
+        &reviewed,
+        &resolved,
+        automated(AcceptanceEnvironment::Headless),
+    );
+    let evidence = envelope_for_reviewed(&reviewed, &resolved, report, "forged-metadata-run");
+    let (forged_envelope, forged_authority) = evidence
+        .envelope
+        .forge_requirement_for_qualification_test(
+            RequirementId::parse("runtime.qualification.forged-metadata").unwrap(),
+        )
+        .unwrap();
+    crate::AutomatedEvidenceEnvelope::parse(forged_envelope.as_bytes())
+        .expect("the forged metadata document is internally canonical and rehashed");
 
-    let error = qualify(&repository, &metadata, &expected_fixtures, report).unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("differs from resolved fixture identity"));
+    let error = qualify_acceptance_report(
+        &reviewed,
+        &resolved,
+        &forged_envelope,
+        &forged_authority,
+        TEST_REVISION,
+        "evidence.ndjson",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(
+        error.contains("differs from the reviewed feature corpus"),
+        "{error}"
+    );
+}
+
+#[test]
+fn self_consistent_rehashed_fixture_fails_exact_byte_comparison() {
+    let repository = TempRepository::new();
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
+    let reviewed = reviewed_corpus(&repository);
+    let trusted_fixtures = fixtures(&metadata);
+    let mut forged_fixtures = trusted_fixtures.clone();
+    let forged = forged_fixtures
+        .get_mut(TestAuthorityScenario::HeadlessA.id())
+        .unwrap();
+    forged.files[0].contents = b"[project]\nname = \"forged\"\n".to_vec();
+    forged.files[0].byte_length = forged.files[0].contents.len() as u64;
+    forged.files[0].content_digest = EvidenceDigest::from_bytes(&forged.files[0].contents);
+    forged.content_digest = fixture_content_digest(&forged.files);
+    let report = automated_report(
+        &reviewed,
+        &forged_fixtures,
+        automated(AcceptanceEnvironment::Headless),
+    );
+    let evidence =
+        envelope_for_reviewed(&reviewed, &trusted_fixtures, report, "forged-fixture-run");
+    crate::AutomatedEvidenceEnvelope::parse(evidence.envelope.as_bytes())
+        .expect("the forged fixture document is internally canonical and rehashed");
+
+    let error = qualify_acceptance_report(
+        &reviewed,
+        &trusted_fixtures,
+        &evidence.envelope,
+        &evidence.authority,
+        TEST_REVISION,
+        "evidence.ndjson",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(
+        error.contains("differs from resolved fixture bytes"),
+        "{error}"
+    );
+}
+
+#[test]
+fn canonical_evidence_rejects_a_different_original_run_identity() {
+    let repository = TempRepository::new();
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
+    let reviewed = reviewed_corpus(&repository);
+    let resolved = fixtures(&metadata);
+    let report = automated_report(
+        &reviewed,
+        &resolved,
+        automated(AcceptanceEnvironment::Headless),
+    );
+    let evidence = envelope_for_reviewed(&reviewed, &resolved, report, "retained-run");
+    let retained = evidence.authority.run();
+    let other_run = acacia_validation::RunIdentity::new(
+        "different-run",
+        retained.subject_digest().clone(),
+        retained.executor(),
+        retained.environment(),
+        retained.provenance().clone(),
+    )
+    .unwrap();
+    let other_authority =
+        crate::AutomatedRunAuthority::new(evidence.authority.subject().clone(), other_run);
+
+    let error = qualify_acceptance_report(
+        &reviewed,
+        &resolved,
+        &evidence.envelope,
+        &other_authority,
+        TEST_REVISION,
+        "evidence.ndjson",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("independently retained original"), "{error}");
+}
+
+#[test]
+fn run_provenance_must_bind_the_exact_canonical_payload_digest() {
+    let repository = TempRepository::new();
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
+    let reviewed = reviewed_corpus(&repository);
+    let resolved = fixtures(&metadata);
+    let target = automated(AcceptanceEnvironment::Headless);
+    let report = automated_report(&reviewed, &resolved, target);
+    let fixture_digest = crate::fixture_inventory_digest(&resolved).unwrap();
+    let subject = crate::AutomatedRunSubject::new(
+        target,
+        EvidenceDigest::from_bytes(b"acceptance test executable"),
+        reviewed.digest().clone(),
+        fixture_digest.clone(),
+        TEST_REVISION,
+    );
+    let payload =
+        crate::AutomatedEvidenceEnvelope::canonical_payload_digest(&report, &subject).unwrap();
+    let formal_catalog =
+        super::acceptance_catalog_digest(&reviewed, TEST_REVISION, target).unwrap();
+    let run = acacia_validation::RunIdentity::new(
+        "stale-log-run",
+        payload.clone(),
+        "acacia-acceptance test",
+        target.environment().as_str(),
+        exact_run_provenance(
+            formal_catalog,
+            fixture_digest,
+            EvidenceDigest::from_bytes(b"stale payload"),
+        ),
+    )
+    .unwrap();
+    let authority = crate::AutomatedRunAuthority::new(subject.clone(), run.clone());
+    let envelope = crate::AutomatedEvidenceEnvelope::new(report, run, subject).unwrap();
+
+    let error = qualify_acceptance_report(
+        &reviewed,
+        &resolved,
+        &envelope,
+        &authority,
+        TEST_REVISION,
+        "evidence.ndjson",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("exact payload digest"), "{error}");
+}
+
+#[test]
+fn run_failures_override_outcome_without_rewriting_scenario_assessment() {
+    let repository = TempRepository::new();
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
+    let reviewed = reviewed_corpus(&repository);
+    let resolved = fixtures(&metadata);
+    let mut report = automated_report(
+        &reviewed,
+        &resolved,
+        automated(AcceptanceEnvironment::Headless),
+    );
+    report
+        .record_run_failure(
+            "qualification.test-run-failure",
+            "the runner failed after collecting complete scenario evidence",
+        )
+        .unwrap();
+    let evidence = envelope_for_reviewed(&reviewed, &resolved, report, "failed-run");
+
+    let qualification = qualify_acceptance_report(
+        &reviewed,
+        &resolved,
+        &evidence.envelope,
+        &evidence.authority,
+        TEST_REVISION,
+        "evidence.ndjson",
+    )
+    .unwrap();
+
+    assert_eq!(
+        qualification.assessment.outcome(),
+        ValidationOutcome::Passed
+    );
+    assert_eq!(qualification.outcome(), ValidationOutcome::Failed);
+    assert!(!qualification.qualifies_scope());
+}
+
+#[test]
+fn legacy_tsv_is_not_an_automated_evidence_format() {
+    let legacy = b"acacia-acceptance-evidence\tschema=legacy-tsv\n";
+    assert!(crate::AutomatedEvidenceEnvelope::parse(legacy).is_err());
 }
 
 #[test]
 fn missing_fixture_identity_fails_before_assessment() {
     let repository = TempRepository::new();
     let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
-    let report = report(vec![scenario_evidence(&metadata[0])]);
-
-    let error = qualify(&repository, &metadata, &BTreeMap::new(), report).unwrap_err();
+    let error = qualify(&repository, &metadata, &BTreeMap::new()).unwrap_err();
     assert!(error
         .to_string()
         .contains("resolved fixture identities do not exactly cover"));
@@ -284,11 +507,10 @@ fn missing_fixture_identity_fails_before_assessment() {
 fn extra_fixture_identity_fails_before_assessment() {
     let repository = TempRepository::new();
     let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
-    let report = report(vec![scenario_evidence(&metadata[0])]);
     let mut expected_fixtures = fixtures(&metadata);
     expected_fixtures.insert("fixture-extra-001".to_owned(), fixture("fixture-extra-001"));
 
-    let error = qualify(&repository, &metadata, &expected_fixtures, report).unwrap_err();
+    let error = qualify(&repository, &metadata, &expected_fixtures).unwrap_err();
     assert!(error
         .to_string()
         .contains("resolved fixture identities do not exactly cover"));

@@ -20,10 +20,12 @@ fn scenario_plan_rejects_a_foreign_capability_decision() {
     let (scope, _) = installed_scope("falling_body");
     let fixture = scope.plan().fixture().clone();
     drop(scope);
+    let authority = test_evidence_authority(execution_id.clone(), metadata.clone());
 
     let error = ScenarioPlan::new(
         execution_id,
         metadata,
+        authority,
         fixture,
         decision,
         ScenarioCompletionSink::from_recorder(|_, _, _| Ok(())),

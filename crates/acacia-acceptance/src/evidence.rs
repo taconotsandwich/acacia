@@ -15,8 +15,6 @@ mod runtime_metadata;
 mod skip;
 
 #[cfg(test)]
-use crate::{ExecutionPartition, ScenarioExecutionId, ScenarioMetadata, ScenarioTeardownReport};
-#[cfg(test)]
 use accumulator::EvidenceAccumulator;
 
 pub use artifact::{
@@ -25,7 +23,13 @@ pub use artifact::{
     ScenarioArtifactSetError,
 };
 pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
-pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
+pub use envelope::{
+    AutomatedEvidenceEnvelope, AutomatedEvidenceRunView, AutomatedRunAuthority, AutomatedRunSubject,
+};
+pub(crate) use envelope::{
+    AutomatedQualificationProjection, QualificationMutationSource, QualificationNegativeControl,
+    QualificationObservationContract, QualificationScenario,
+};
 pub use failure::{
     HarnessContractCode, HarnessContractCodeError, ProcessExitTerminal, ProcessFailureOutcomeView,
     ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioEvidenceInventoryFailure,
@@ -33,8 +37,14 @@ pub use failure::{
     ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase, ScenarioNegativeControlFailure,
     ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
 };
-pub use format::{EvidenceReport, EvidenceSummary, ScenarioEvidence, FINAL_MARKER};
-pub use manual::{ManualEvidenceSubmission, ManualJudgmentArtifact};
+pub use format::FINAL_MARKER;
+pub(crate) use manual::{
+    manual_subject_digest, ManualQualificationProjection, ManualQualificationScenario,
+};
+pub use manual::{
+    ManualEvidenceSubmission, ManualJudgment, ManualJudgmentArtifact, ManualJudgmentSummary,
+    ManualReviewerIdentityBasis, ManualScenarioJudgment, MANUAL_EVIDENCE_MEDIA_TYPE,
+};
 pub use model::{
     CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError,
     ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted,
@@ -53,10 +63,9 @@ pub use observation::{
 pub use outcome::{ScenarioOutcome, ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError};
 pub use output::{EvidenceOutput, EVIDENCE_ENV};
 pub use record::AutomatedEvidenceReport;
-pub(crate) use record::{
-    AutomatedEvidenceSummary, AutomatedRunFailure, AutomatedScenarioEvidenceRecord,
-    ScenarioAuthorityRecord,
-};
+#[cfg(test)]
+pub(crate) use record::ScenarioAuthorityRecord;
+pub(crate) use record::{AutomatedRunFailure, AutomatedScenarioEvidenceRecord};
 pub use skip::{ScenarioSkip, ScenarioSkipConstructionError};
 
 #[cfg(test)]

@@ -2,8 +2,7 @@ use std::collections::BTreeSet;
 
 use super::inventory::valid_sha256;
 use super::{
-    ArtifactInspectionCommand, CargoTestTarget, CustomHarness, LibtestOutcome, LibtestSuite,
-    LibtestTarget,
+    ArtifactInspectionCommand, CargoTestTarget, LibtestOutcome, LibtestSuite, LibtestTarget,
 };
 
 mod selection;
@@ -542,25 +541,24 @@ pub(super) fn libtest_configuration_error(
     None
 }
 
-pub(super) fn custom_harness_configuration_error(
+pub(super) fn acceptance_artifact_configuration_error(
     program: &str,
     args: &[&str],
-    harness: &CustomHarness,
 ) -> Option<String> {
-    if program == "cargo" && args.first().copied() != Some("test") {
-        Some(
-            "Cargo custom-harness evidence requires the canonical `cargo test` spelling"
-                .to_string(),
-        )
-    } else if program == "dotnet" && is_test_command(program, args) {
-        Some("dotnet test commands require exact dotnet-test-target evidence".to_string())
-    } else if harness.success_marker.is_empty() || harness.count_prefix.is_empty() {
-        Some("custom-harness evidence markers must not be empty".to_string())
-    } else if harness.minimum_count == 0 {
-        Some("custom-harness minimum count must be positive".to_string())
-    } else {
-        None
+    const COMMAND: [&str; 5] = ["test", "-p", "acacia-acceptance", "--test", "acceptance"];
+    if program != "cargo" {
+        return Some(
+            "acceptance-artifact evidence requires the canonical Cargo acceptance runner"
+                .to_owned(),
+        );
     }
+    (args != COMMAND.as_slice()).then(|| {
+        format!(
+            "acceptance-artifact evidence requires exact command `cargo {}`; found `cargo {}`",
+            COMMAND.join(" "),
+            args.join(" ")
+        )
+    })
 }
 
 fn duplicate_name<'a>(names: &'a [&str]) -> Option<&'a str> {

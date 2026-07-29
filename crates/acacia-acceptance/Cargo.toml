@@ -24,5 +24,11 @@ acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-validation = { path = "../acacia-validation" }
+base64.workspace = true
 cucumber = { workspace = true }
 futures = { workspace = true }
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.186"

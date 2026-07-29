@@ -138,6 +138,48 @@ fn verifier_identity_rejects_changed_validation_cli_semantics() {
 }
 
 #[test]
+fn verifier_identity_rejects_changed_acacia_acceptance_production_source() {
+    let changed = tempfile::tempdir().unwrap();
+    write_compiled_verifier_tree(changed.path());
+    let relative = "crates/acacia-acceptance/src/evidence/format/wire/document.rs";
+    std::fs::write(
+        changed.path().join(relative),
+        b"changed canonical acceptance document implementation\n",
+    )
+    .unwrap();
+
+    let error = verifier_source_identity_error(changed.path()).unwrap();
+
+    assert!(
+        error.contains(&format!("differing=[\"{relative}\"]")),
+        "{error}"
+    );
+}
+
+#[test]
+fn verifier_identity_rejects_changed_acacia_acceptance_manifest_and_build_script() {
+    for relative in [
+        "crates/acacia-acceptance/Cargo.toml",
+        "crates/acacia-acceptance/build.rs",
+    ] {
+        let changed = tempfile::tempdir().unwrap();
+        write_compiled_verifier_tree(changed.path());
+        std::fs::write(
+            changed.path().join(relative),
+            b"changed acceptance build input\n",
+        )
+        .unwrap();
+
+        let error = verifier_source_identity_error(changed.path()).unwrap();
+
+        assert!(
+            error.contains(&format!("differing=[\"{relative}\"]")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_shards() {
     let root = workspace_root().unwrap();
     let compiled = compiled_verifier_sources();
@@ -166,10 +208,17 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         &root.join("crates/acacia-validation/src"),
         &mut expected,
     );
+    collect_acceptance_production_rust_sources(
+        &root,
+        &root.join("crates/acacia-acceptance/src"),
+        &mut expected,
+    );
     for relative in [
         ".cargo/config.toml",
         "Cargo.lock",
         "Cargo.toml",
+        "crates/acacia-acceptance/Cargo.toml",
+        "crates/acacia-acceptance/build.rs",
         "crates/acacia-dev/Cargo.toml",
         "crates/acacia-validation/Cargo.toml",
         "crates/acacia-dev/src/actions.rs",
@@ -420,6 +469,37 @@ fn collect_validation_production_rust_sources(
         let file_stem = path.file_stem().and_then(std::ffi::OsStr::to_str);
         let test_only = path.file_name().and_then(std::ffi::OsStr::to_str) == Some("tests.rs")
             || file_stem.is_some_and(|stem| stem.ends_with("_tests"));
+        if !test_only {
+            output.insert(relative.to_path_buf());
+        }
+    }
+}
+
+fn collect_acceptance_production_rust_sources(
+    root: &Path,
+    directory: &Path,
+    output: &mut std::collections::BTreeSet<PathBuf>,
+) {
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        let relative = path.strip_prefix(root).unwrap();
+        if path.is_dir() {
+            if path.file_name().and_then(std::ffi::OsStr::to_str) != Some("tests") {
+                collect_acceptance_production_rust_sources(root, &path, output);
+            }
+            continue;
+        }
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("rs") {
+            continue;
+        }
+        let file_name = path.file_name().and_then(std::ffi::OsStr::to_str);
+        let file_stem = path.file_stem().and_then(std::ffi::OsStr::to_str);
+        let test_only = file_name == Some("tests.rs")
+            || file_stem.is_some_and(|stem| stem.ends_with("_tests"))
+            || relative == Path::new("crates/acacia-acceptance/src/qualification/test_support.rs")
+            || relative
+                == Path::new("crates/acacia-acceptance/src/contract/catalog/test_authority.rs");
         if !test_only {
             output.insert(relative.to_path_buf());
         }

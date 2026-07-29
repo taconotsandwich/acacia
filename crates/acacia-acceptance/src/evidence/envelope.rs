@@ -1,15 +1,12 @@
-use std::fmt::Write as _;
-
 use acacia_validation::{EvidenceDigest, RunIdentity, RunProvenance};
 
-use super::{
-    format::{decode_bytes, decode_field, encode_bytes, encode_field},
-    EvidenceReport,
-};
-use crate::{AcceptanceEnvironment, AutomationMode, ExecutionTarget, PlatformTarget};
+use super::{format::CanonicalWireDocument, AutomatedEvidenceReport};
+use crate::{ExecutionTarget, PlatformTarget};
 
-const HEADER: &str =
-    "acacia-acceptance-automated-evidence\tschema=trusted-target-components-revision-provenance-run-report-sha256";
+pub(crate) use super::format::{
+    AutomatedQualificationProjection, QualificationMutationSource, QualificationNegativeControl,
+    QualificationObservationContract, QualificationRun, QualificationScenario,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutomatedRunSubject {
@@ -22,7 +19,7 @@ pub struct AutomatedRunSubject {
 
 impl AutomatedRunSubject {
     #[must_use]
-    pub fn new(
+    pub(crate) fn new(
         target: ExecutionTarget,
         executable_digest: EvidenceDigest,
         feature_corpus_digest: EvidenceDigest,
@@ -44,12 +41,17 @@ impl AutomatedRunSubject {
     }
 
     #[must_use]
-    pub fn feature_corpus_digest(&self) -> &EvidenceDigest {
+    pub const fn executable_digest(&self) -> &EvidenceDigest {
+        &self.executable_digest
+    }
+
+    #[must_use]
+    pub const fn feature_corpus_digest(&self) -> &EvidenceDigest {
         &self.feature_corpus_digest
     }
 
     #[must_use]
-    pub fn fixture_inventory_digest(&self) -> &EvidenceDigest {
+    pub const fn fixture_inventory_digest(&self) -> &EvidenceDigest {
         &self.fixture_inventory_digest
     }
 
@@ -82,289 +84,294 @@ impl AutomatedRunSubject {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct AutomatedEvidenceEnvelope {
-    report: EvidenceReport,
-    run: RunIdentity,
+pub struct AutomatedRunAuthority {
     subject: AutomatedRunSubject,
-    report_digest: EvidenceDigest,
-    binding_digest: EvidenceDigest,
+    run: RunIdentity,
+}
+
+impl AutomatedRunAuthority {
+    pub(crate) fn new(subject: AutomatedRunSubject, run: RunIdentity) -> Self {
+        Self { subject, run }
+    }
+
+    pub const fn subject(&self) -> &AutomatedRunSubject {
+        &self.subject
+    }
+
+    pub const fn run(&self) -> &RunIdentity {
+        &self.run
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct AutomatedEvidenceRunView<'a> {
+    run: &'a QualificationRun,
+}
+
+impl AutomatedEvidenceRunView<'_> {
+    #[must_use]
+    pub const fn id(&self) -> &EvidenceDigest {
+        &self.run.run_digest
+    }
+
+    #[must_use]
+    pub fn invocation_id(&self) -> &str {
+        &self.run.invocation_id
+    }
+
+    #[must_use]
+    pub const fn subject_digest(&self) -> &EvidenceDigest {
+        &self.run.payload_digest
+    }
+
+    #[must_use]
+    pub fn executor(&self) -> &str {
+        &self.run.executor
+    }
+
+    #[must_use]
+    pub fn environment(&self) -> &str {
+        &self.run.environment
+    }
+
+    #[must_use]
+    pub const fn provenance(&self) -> &RunProvenance {
+        &self.run.provenance
+    }
+
+    #[must_use]
+    pub fn matches_identity(&self, identity: &RunIdentity) -> bool {
+        self.run.matches_identity(identity)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct AutomatedEvidenceQualificationView<'a> {
+    pub(crate) canonical_bytes: &'a [u8],
+    pub(crate) evidence: &'a AutomatedQualificationProjection,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AutomatedEvidenceEnvelope {
+    document: CanonicalWireDocument,
+    encoded: Vec<u8>,
+    projection: AutomatedQualificationProjection,
 }
 
 impl AutomatedEvidenceEnvelope {
-    pub fn new(
-        report: EvidenceReport,
+    pub(crate) fn new(
+        report: AutomatedEvidenceReport,
         run: RunIdentity,
         subject: AutomatedRunSubject,
     ) -> Result<Self, String> {
-        if !report.target().is_automated() {
-            return Err("manual evidence cannot use the automated evidence envelope".to_owned());
+        let document = CanonicalWireDocument::from_runtime(&report, &subject, &run)
+            .map_err(|error| error.to_string())?;
+        let encoded = document.encode().map_err(|error| error.to_string())?;
+        let projection = document
+            .qualification_projection()
+            .map_err(|error| error.to_string())?;
+        let encoded_run = AutomatedEvidenceRunView {
+            run: &projection.run,
+        };
+        if !encoded_run.matches_identity(&run) {
+            return Err("canonical document changed its supplied run identity".to_owned());
         }
-        if report.target() != subject.target {
-            return Err("automated report target does not match its run subject".to_owned());
-        }
-        if run.subject_digest() != &subject.digest() {
-            return Err(
-                "automated run subject digest does not match trusted component identities"
-                    .to_owned(),
-            );
-        }
-        if subject.repository_revision.trim().is_empty() {
-            return Err("automated repository revision must not be blank".to_owned());
-        }
-        let report_bytes = report.encode().into_bytes();
-        let report_digest = EvidenceDigest::from_bytes(&report_bytes);
-        let binding_digest = binding_digest(&run, &subject, &report_digest, &report_bytes);
         Ok(Self {
-            report,
-            run,
-            subject,
-            report_digest,
-            binding_digest,
+            document,
+            encoded,
+            projection,
         })
     }
 
-    #[must_use]
-    pub fn report(&self) -> &EvidenceReport {
-        &self.report
+    pub fn from_authority(
+        report: AutomatedEvidenceReport,
+        authority: &AutomatedRunAuthority,
+    ) -> Result<Self, String> {
+        Self::new(report, authority.run().clone(), authority.subject().clone())
+    }
+
+    pub fn parse(source: &[u8]) -> Result<Self, String> {
+        let document = CanonicalWireDocument::parse(source).map_err(|error| error.to_string())?;
+        let encoded = document.encode().map_err(|error| error.to_string())?;
+        if encoded != source {
+            return Err("canonical evidence changed bytes during validation".to_owned());
+        }
+        let projection = document
+            .qualification_projection()
+            .map_err(|error| error.to_string())?;
+        Ok(Self {
+            document,
+            encoded,
+            projection,
+        })
+    }
+
+    pub fn canonical_payload_digest(
+        report: &AutomatedEvidenceReport,
+        subject: &AutomatedRunSubject,
+    ) -> Result<EvidenceDigest, String> {
+        CanonicalWireDocument::payload_digest(report, subject).map_err(|error| error.to_string())
     }
 
     #[must_use]
-    pub fn run(&self) -> &RunIdentity {
-        &self.run
+    pub fn encode(&self) -> Vec<u8> {
+        self.encoded.clone()
     }
 
     #[must_use]
-    pub fn subject(&self) -> &AutomatedRunSubject {
-        &self.subject
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.encoded
+    }
+
+    #[must_use]
+    pub fn target(&self) -> ExecutionTarget {
+        self.projection.subject.target
     }
 
     #[must_use]
     pub fn repository_revision(&self) -> &str {
-        self.subject.repository_revision()
+        &self.projection.subject.repository_revision
     }
 
     #[must_use]
-    pub fn report_digest(&self) -> &EvidenceDigest {
-        &self.report_digest
+    pub fn run(&self) -> AutomatedEvidenceRunView<'_> {
+        AutomatedEvidenceRunView {
+            run: &self.projection.run,
+        }
+    }
+
+    #[must_use]
+    pub fn provenance(&self) -> &RunProvenance {
+        &self.projection.run.provenance
+    }
+
+    #[must_use]
+    pub fn payload_digest(&self) -> &EvidenceDigest {
+        &self.projection.payload_digest
     }
 
     #[must_use]
     pub fn binding_digest(&self) -> &EvidenceDigest {
-        &self.binding_digest
+        &self.projection.binding_digest
     }
 
     #[must_use]
-    pub fn encode(&self) -> String {
-        let report = self.report.encode();
-        let mut output = String::from(HEADER);
-        output.push('\n');
-        writeln!(
-            output,
-            "subject\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
-            self.subject.target.automation(),
-            self.subject.target.environment(),
-            self.subject
-                .target
-                .platform_target()
-                .map_or("-", PlatformTarget::as_str),
-            self.subject.executable_digest,
-            self.subject.feature_corpus_digest,
-            self.subject.fixture_inventory_digest,
-            encode_field(&self.subject.repository_revision),
-        )
-        .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        let provenance = self.run.provenance().encode_json();
-        writeln!(
-            output,
-            "run\t{}\t{}\t{}\t{}\t{}\t{}",
-            self.run.id(),
-            encode_field(self.run.invocation_id()),
-            self.run.subject_digest(),
-            encode_field(self.run.executor()),
-            encode_field(self.run.environment()),
-            encode_field(&provenance),
-        )
-        .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        writeln!(
-            output,
-            "report\t{}\t{}\t{}",
-            self.report_digest,
-            report.len(),
-            encode_bytes(report.as_bytes()),
-        )
-        .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        writeln!(output, "binding\t{}", self.binding_digest)
-            .unwrap_or_else(|_| unreachable!("writing to a String cannot fail"));
-        output
+    pub fn catalog_digest(&self) -> &EvidenceDigest {
+        &self.projection.subject.closed_catalog_digest
     }
 
-    pub fn parse(source: &str) -> Result<Self, String> {
-        if !source.ends_with('\n') {
-            return Err("automated evidence envelope must end with a newline".to_owned());
+    #[must_use]
+    pub fn executable_digest(&self) -> &EvidenceDigest {
+        &self.projection.subject.executable_digest
+    }
+
+    #[must_use]
+    pub fn feature_corpus_digest(&self) -> &EvidenceDigest {
+        &self.projection.subject.feature_corpus_digest
+    }
+
+    #[must_use]
+    pub fn fixture_inventory_digest(&self) -> &EvidenceDigest {
+        &self.projection.subject.fixture_inventory_digest
+    }
+
+    #[must_use]
+    pub fn marker(&self) -> String {
+        self.projection.marker()
+    }
+
+    #[must_use]
+    pub fn is_success(&self) -> bool {
+        self.projection.is_success()
+    }
+
+    #[must_use]
+    pub(crate) fn qualification_view(&self) -> AutomatedEvidenceQualificationView<'_> {
+        AutomatedEvidenceQualificationView {
+            canonical_bytes: &self.encoded,
+            evidence: &self.projection,
         }
-        let mut lines = source.lines();
-        if lines.next() != Some(HEADER) {
-            return Err(format!("expected automated evidence header `{HEADER}`"));
-        }
-        let subject_fields = lines
-            .next()
-            .and_then(|line| line.strip_prefix("subject\t"))
-            .ok_or_else(|| "missing automated run subject".to_owned())?
-            .split('\t')
-            .collect::<Vec<_>>();
-        let [automation, environment, platform_target, executable_digest, feature_digest, fixture_digest, repository_revision] =
-            subject_fields.as_slice()
-        else {
-            return Err("automated subject record must contain exactly seven fields".to_owned());
-        };
-        let automation = AutomationMode::parse(automation)
-            .ok_or_else(|| format!("invalid automated subject automation `{automation}`"))?;
-        let environment = AcceptanceEnvironment::parse(environment)
-            .ok_or_else(|| format!("invalid automated subject environment `{environment}`"))?;
-        let target = match *platform_target {
-            "-" if environment == AcceptanceEnvironment::Platform => {
-                return Err(
-                    "automated platform subject must declare an exact platform target".to_owned(),
-                );
-            }
-            "-" => ExecutionTarget::new(automation, environment),
-            value => {
-                if environment != AcceptanceEnvironment::Platform {
-                    return Err(
-                        "automated subject declares a platform target outside the platform \
-                         environment"
-                            .to_owned(),
-                    );
-                }
-                ExecutionTarget::for_platform(
-                    automation,
-                    PlatformTarget::parse(value).ok_or_else(|| {
-                        format!("invalid automated subject platform target `{value}`")
-                    })?,
-                )
-            }
-        };
+    }
+
+    pub(crate) fn published_authority(&self) -> Result<AutomatedRunAuthority, String> {
         let subject = AutomatedRunSubject::new(
-            target,
-            EvidenceDigest::parse(*executable_digest)
-                .map_err(|error| format!("invalid executable digest: {error}"))?,
-            EvidenceDigest::parse(*feature_digest)
-                .map_err(|error| format!("invalid feature corpus digest: {error}"))?,
-            EvidenceDigest::parse(*fixture_digest)
-                .map_err(|error| format!("invalid fixture inventory digest: {error}"))?,
-            decode_field(repository_revision)?,
+            self.projection.subject.target,
+            self.projection.subject.executable_digest.clone(),
+            self.projection.subject.feature_corpus_digest.clone(),
+            self.projection.subject.fixture_inventory_digest.clone(),
+            self.projection.subject.repository_revision.clone(),
         );
-        let run_fields = lines
-            .next()
-            .and_then(|line| line.strip_prefix("run\t"))
-            .ok_or_else(|| "missing automated evidence run identity".to_owned())?;
-        let run_fields = run_fields.split('\t').collect::<Vec<_>>();
-        let [run_id, invocation_id, subject_digest, executor, environment, provenance] =
-            run_fields.as_slice()
-        else {
-            return Err("automated evidence run record must contain exactly six fields".to_owned());
-        };
-        let provenance = RunProvenance::parse_json(&decode_field(provenance)?)
-            .map_err(|error| format!("invalid automated run provenance: {error}"))?;
+        if subject.digest() != self.projection.subject.subject_digest {
+            return Err("canonical document subject digest is not reproducible".to_owned());
+        }
         let run = RunIdentity::new(
-            decode_field(invocation_id)?,
-            EvidenceDigest::parse(*subject_digest)
-                .map_err(|error| format!("invalid automated run subject digest: {error}"))?,
-            decode_field(executor)?,
-            decode_field(environment)?,
-            provenance,
+            self.projection.run.invocation_id.clone(),
+            self.projection.run.payload_digest.clone(),
+            self.projection.run.executor.clone(),
+            self.projection.run.environment.clone(),
+            self.projection.run.provenance.clone(),
         )
-        .map_err(|error| format!("invalid automated run identity: {error}"))?;
-        let declared_run_id = EvidenceDigest::parse(*run_id)
-            .map_err(|error| format!("invalid automated run digest: {error}"))?;
-        if declared_run_id != *run.id() {
-            return Err("automated evidence run digest does not match its fields".to_owned());
+        .map_err(|error| format!("reconstruct published acceptance run identity: {error}"))?;
+        if !self.run().matches_identity(&run) {
+            return Err("canonical document run identity is not reproducible".to_owned());
         }
-
-        let report_fields = lines
-            .next()
-            .and_then(|line| line.strip_prefix("report\t"))
-            .ok_or_else(|| "missing automated evidence report".to_owned())?;
-        let report_fields = report_fields.split('\t').collect::<Vec<_>>();
-        let [report_digest, report_length, report_bytes] = report_fields.as_slice() else {
-            return Err(
-                "automated evidence report record must contain exactly three fields".to_owned(),
-            );
-        };
-        let declared_report_digest = EvidenceDigest::parse(*report_digest)
-            .map_err(|error| format!("invalid automated report digest: {error}"))?;
-        let declared_report_length = report_length.parse::<usize>().map_err(|error| {
-            format!("invalid automated report length `{report_length}`: {error}")
-        })?;
-        let report_bytes = decode_bytes(report_bytes)?;
-        if report_bytes.len() != declared_report_length {
-            return Err(format!(
-                "automated report declares {declared_report_length} bytes but records {}",
-                report_bytes.len()
-            ));
-        }
-        if EvidenceDigest::from_bytes(&report_bytes) != declared_report_digest {
-            return Err("automated report digest does not match its content".to_owned());
-        }
-        let report_source = std::str::from_utf8(&report_bytes)
-            .map_err(|error| format!("automated report is not UTF-8: {error}"))?;
-        let report = EvidenceReport::parse(report_source)?;
-
-        let binding = lines
-            .next()
-            .and_then(|line| line.strip_prefix("binding\t"))
-            .ok_or_else(|| "missing automated evidence binding digest".to_owned())?;
-        let declared_binding = EvidenceDigest::parse(binding)
-            .map_err(|error| format!("invalid automated binding digest: {error}"))?;
-        if lines.next().is_some() {
-            return Err("unexpected record after automated evidence binding".to_owned());
-        }
-
-        let envelope = Self::new(report, run, subject)?;
-        if envelope.report_digest != declared_report_digest {
-            return Err("automated report digest changed during validation".to_owned());
-        }
-        if envelope.binding_digest != declared_binding {
-            return Err("automated evidence binding does not match its run and report".to_owned());
-        }
-        if envelope.encode() != source {
-            return Err("automated evidence does not use its canonical byte encoding".to_owned());
-        }
-        Ok(envelope)
+        Ok(AutomatedRunAuthority::new(subject, run))
     }
-}
 
-fn binding_digest(
-    run: &RunIdentity,
-    subject: &AutomatedRunSubject,
-    report_digest: &EvidenceDigest,
-    report_bytes: &[u8],
-) -> EvidenceDigest {
-    let mut encoded = Vec::new();
-    let provenance = run.provenance().encode_json();
-    for value in [
-        run.id().as_str().as_bytes(),
-        run.invocation_id().as_bytes(),
-        run.subject_digest().as_str().as_bytes(),
-        run.executor().as_bytes(),
-        run.environment().as_bytes(),
-        provenance.as_bytes(),
-        subject.target.automation().as_str().as_bytes(),
-        subject.target.environment().as_str().as_bytes(),
-        subject
-            .target
-            .platform_target()
-            .map_or("-", PlatformTarget::as_str)
-            .as_bytes(),
-        subject.executable_digest.as_str().as_bytes(),
-        subject.feature_corpus_digest.as_str().as_bytes(),
-        subject.fixture_inventory_digest.as_str().as_bytes(),
-        subject.repository_revision.as_bytes(),
-        report_digest.as_str().as_bytes(),
-        report_bytes,
-    ] {
-        encoded.extend_from_slice(&(value.len() as u64).to_be_bytes());
-        encoded.extend_from_slice(value);
+    #[cfg(test)]
+    pub(crate) fn forge_requirement_for_qualification_test(
+        &self,
+        requirement_id: acacia_validation::RequirementId,
+    ) -> Result<(Self, AutomatedRunAuthority), String> {
+        let subject = AutomatedRunSubject::new(
+            self.projection.subject.target,
+            self.projection.subject.executable_digest.clone(),
+            self.projection.subject.feature_corpus_digest.clone(),
+            self.projection.subject.fixture_inventory_digest.clone(),
+            self.projection.subject.repository_revision.clone(),
+        );
+        let original_run = self.projection.run.clone();
+        let (document, run) = self
+            .document
+            .forge_requirement_for_qualification_test(requirement_id, |payload_digest| {
+                let log_digest = acacia_validation::NamedDigest::new(
+                    "acceptance-report",
+                    payload_digest.clone(),
+                )
+                .map_err(|error| error.to_string())?;
+                let provenance = RunProvenance::new(acacia_validation::RunProvenanceInput {
+                    repository: original_run.provenance.repository().clone(),
+                    catalog_digest: original_run.provenance.catalog_digest().clone(),
+                    host_triple: original_run.provenance.host_triple().to_owned(),
+                    tool_versions: original_run.provenance.tool_versions().to_vec(),
+                    features: original_run.provenance.features().to_vec(),
+                    seed: original_run.provenance.seed(),
+                    fixture_digests: original_run.provenance.fixture_digests().to_vec(),
+                    log_digests: vec![log_digest],
+                })
+                .map_err(|error| error.to_string())?;
+                RunIdentity::new(
+                    original_run.invocation_id.clone(),
+                    payload_digest.clone(),
+                    original_run.executor.clone(),
+                    original_run.environment.clone(),
+                    provenance,
+                )
+                .map_err(|error| error.to_string())
+            })
+            .map_err(|error| error.to_string())?;
+        let encoded = document.encode().map_err(|error| error.to_string())?;
+        let projection = document
+            .qualification_projection()
+            .map_err(|error| error.to_string())?;
+        let authority = AutomatedRunAuthority::new(subject, run);
+        Ok((
+            Self {
+                document,
+                encoded,
+                projection,
+            },
+            authority,
+        ))
     }
-    EvidenceDigest::from_bytes(&encoded)
 }

@@ -114,7 +114,7 @@ fn every_cargo_test_step_declares_nontrivial_evidence() {
             EvidencePolicy::RequiredCapability(required)
                 if matches!(required.oracle.as_ref(), EvidencePolicy::LibtestTarget(_)) => {}
             EvidencePolicy::CompileOnly if step.args.contains(&"--no-run") => {}
-            EvidencePolicy::CustomHarness(_)
+            EvidencePolicy::AcceptanceArtifact(_)
                 if step.id.as_str() == "acceptance.automated-headless-scenarios" => {}
             policy => panic!(
                 "{} ({}) can pass with non-libtest evidence {policy:?}",
@@ -143,17 +143,31 @@ fn every_cargo_test_step_declares_nontrivial_evidence() {
             .is_some(),
         "dotnet vstest escaped exact evidence"
     );
-    let custom = EvidencePolicy::custom_harness("HARNESS selected=1", "selected=", 1);
-    assert!(custom
-        .configuration_error("cargo", &["test", "-p", "fixture"], 0, 0)
+    let acceptance = EvidencePolicy::acceptance_artifact("acceptance.ndjson");
+    assert!(acceptance
+        .configuration_error(
+            "cargo",
+            &["test", "-p", "acacia-acceptance", "--test", "acceptance"],
+            0,
+            0,
+        )
         .is_none());
     for args in [
-        vec!["+stable", "test", "-p", "fixture"],
-        vec!["t", "-p", "fixture"],
+        vec![
+            "+stable",
+            "test",
+            "-p",
+            "acacia-acceptance",
+            "--test",
+            "acceptance",
+        ],
+        vec!["t", "-p", "acacia-acceptance", "--test", "acceptance"],
     ] {
         assert!(
-            custom.configuration_error("cargo", &args, 0, 0).is_some(),
-            "Cargo custom harness accepted noncanonical invocation {args:?}"
+            acceptance
+                .configuration_error("cargo", &args, 0, 0)
+                .is_some(),
+            "canonical acceptance evidence accepted noncanonical invocation {args:?}"
         );
     }
 

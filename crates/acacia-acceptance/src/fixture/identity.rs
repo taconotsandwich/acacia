@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, fs, io::Read as _, path::Path};
 
 use acacia_validation::EvidenceDigest;
 
@@ -60,13 +60,20 @@ pub(super) fn collect_fixture_identity(
             ))
         })?;
         let relative_path = canonical_relative_path(relative)?;
-        let bytes = fs::read(&path).map_err(|error| {
+        let mut file = fs::File::open(&path).map_err(|error| {
+            FixtureIsolationError::new(format!(
+                "open fixture identity file {}: {error}",
+                path.display()
+            ))
+        })?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(|error| {
             FixtureIsolationError::new(format!(
                 "read fixture identity file {}: {error}",
                 path.display()
             ))
         })?;
-        let after = fs::symlink_metadata(&path).map_err(|error| {
+        let after = file.metadata().map_err(|error| {
             FixtureIsolationError::new(format!(
                 "reinspect fixture identity file {}: {error}",
                 path.display()

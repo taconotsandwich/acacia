@@ -80,15 +80,13 @@ fn acceptance_tier_runs_automated_headless_scenarios_from_environment_selection(
         step.args,
         vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"]
     );
-    let EvidencePolicy::CustomHarness(harness) = &step.evidence_policy else {
-        panic!("acceptance scenarios must have custom-harness evidence");
+    let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
+        panic!("acceptance scenarios must inspect canonical acceptance evidence");
     };
     assert_eq!(
-        harness.success_marker,
-        "ACACIA_ACCEPTANCE_FINAL_V1 selected=4 passed=4 failed=0 skipped=0"
+        artifact.path,
+        "target/acacia-dev/evidence/acceptance.ndjson"
     );
-    assert_eq!(harness.count_prefix, "selected=");
-    assert_eq!(harness.minimum_count, 4);
     assert!(step
         .env
         .contains(&("ACACIA_ACCEPTANCE_AUTOMATION", "automated")));
@@ -97,23 +95,20 @@ fn acceptance_tier_runs_automated_headless_scenarios_from_environment_selection(
         .contains(&("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless")));
     assert!(step.workspace_env.contains(&(
         "ACACIA_ACCEPTANCE_EVIDENCE",
-        "target/acacia-dev/evidence/acceptance.tsv"
+        "target/acacia-dev/evidence/acceptance.ndjson"
     )));
-    assert_eq!(step.produced_artifacts.len(), 1);
+    assert!(step.produced_artifacts.is_empty());
+    assert_eq!(step.evidence_artifacts.len(), 1);
     assert_eq!(
-        step.produced_artifacts[0].path,
-        "target/acacia-dev/evidence/acceptance.tsv"
+        step.evidence_artifacts[0].path,
+        "target/acacia-dev/evidence/acceptance.ndjson"
     );
     assert_eq!(step.timeout, Duration::from_secs(600));
     assert_eq!(VerifyTier::Acceptance.steps(), acceptance_steps());
     assert!(headless_validation_steps()
         .iter()
         .any(|candidate| candidate.args == step.args));
-    for tier in [
-        VerifyTier::Mac,
-        VerifyTier::Linux,
-        VerifyTier::AllAvailable,
-    ] {
+    for tier in [VerifyTier::Mac, VerifyTier::Linux, VerifyTier::AllAvailable] {
         assert!(
             tier.steps()
                 .iter()
@@ -284,7 +279,6 @@ fn platform_aggregate_tiers_keep_native_requirements_scoped() {
             target_env = "gnu"
         ))
     );
-
 }
 
 #[test]

@@ -105,11 +105,6 @@ impl ScenarioCatalogEntry {
         &self.evidence_policy
     }
 
-    #[must_use]
-    pub(crate) fn approved_evidence_policy(&self) -> Option<&ScenarioEvidencePolicy> {
-        (self.review_status == ScenarioReviewStatus::Approved).then_some(&self.evidence_policy)
-    }
-
     fn evidence_authority(
         &self,
         execution_id: ScenarioExecutionId,
@@ -622,15 +617,5 @@ impl ScenarioCatalog {
             .iter()
             .find(|entry| entry.scenario_id() == scenario_id)
             .map(ScenarioCatalogEntry::audit_evidence_policy)
-    }
-
-    pub(crate) fn approved_evidence_policy(
-        &self,
-        scenario_id: &GherkinScenarioId,
-    ) -> Option<&ScenarioEvidencePolicy> {
-        self.entries
-            .iter()
-            .find(|entry| entry.scenario_id() == scenario_id)
-            .and_then(ScenarioCatalogEntry::approved_evidence_policy)
     }
 }

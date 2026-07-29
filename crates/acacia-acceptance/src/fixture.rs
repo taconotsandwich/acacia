@@ -65,6 +65,35 @@ pub struct FixtureFileIdentity {
     pub contents: Vec<u8>,
 }
 
+impl FixtureIdentity {
+    pub(crate) fn validate_current_source(&self) -> Result<(), FixtureIsolationError> {
+        let source_path = fs::canonicalize(&self.source_path).map_err(|error| {
+            FixtureIsolationError::new(format!(
+                "canonicalize fixture source {}: {error}",
+                self.source_path.display()
+            ))
+        })?;
+        if source_path != self.source_path {
+            return Err(FixtureIsolationError::new(format!(
+                "fixture source {} no longer resolves to its captured path {}",
+                self.source_path.display(),
+                source_path.display()
+            )));
+        }
+        let mut current_files = Vec::new();
+        collect_fixture_identity(&source_path, &source_path, &mut current_files)?;
+        if current_files != self.files
+            || fixture_content_digest(&current_files) != self.content_digest
+        {
+            return Err(FixtureIsolationError::new(format!(
+                "fixture source `{}` changed after its identity was captured",
+                self.name
+            )));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 pub struct FixtureWorkspace {
     source_root: PathBuf,

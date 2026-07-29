@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::ValidationOutcome;
 
 use crate::{
-    AutomatedEvidenceEnvelope, AutomationMode, ExecutionTarget, FixtureIdentity,
-    ManualEvidenceSubmission, ReviewedFeatureCorpus, ScenarioReviewStatus,
+    AutomatedEvidenceEnvelope, AutomatedRunAuthority, AutomationMode, ExecutionTarget,
+    FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus, ScenarioReviewStatus,
 };
 
 use super::{
@@ -16,6 +16,7 @@ use super::{
 #[derive(Debug)]
 pub struct AcceptanceEvidenceSubmission {
     pub envelope: AutomatedEvidenceEnvelope,
+    pub authority: AutomatedRunAuthority,
     pub evidence_locator: String,
 }
 
@@ -114,12 +115,6 @@ pub fn qualify_acceptance_reports(
     .validate()?;
     require_fixture_inventory(metadata, fixtures)?;
 
-    let approved_ids = scenario_catalog
-        .entries()
-        .iter()
-        .filter(|entry| entry.review_status() == ScenarioReviewStatus::Approved)
-        .map(|entry| entry.scenario_id())
-        .collect::<BTreeSet<_>>();
     let mut disputed_scenario_ids = scenario_catalog
         .entries()
         .iter()
@@ -129,14 +124,13 @@ pub fn qualify_acceptance_reports(
     disputed_scenario_ids.sort();
     let expected = metadata
         .iter()
-        .filter(|scenario| approved_ids.contains(&scenario.scenario_id))
         .map(ExecutionTarget::from_metadata)
         .collect::<BTreeSet<_>>();
     let mut automated_by_target = BTreeMap::new();
     let mut manual_by_target = BTreeMap::new();
     let mut run_ids = BTreeSet::new();
     for submission in submissions {
-        let target = submission.envelope.report().target();
+        let target = submission.envelope.target();
         if !target.is_automated() {
             return Err(AcceptanceQualificationError::InvalidInput(
                 "generic acceptance submissions cannot contain manual evidence".to_owned(),
@@ -148,10 +142,10 @@ pub fn qualify_acceptance_reports(
             )));
         }
         require_nonempty(&submission.evidence_locator, "evidence locator")?;
-        if !run_ids.insert(submission.envelope.run().id().clone()) {
+        if !run_ids.insert(submission.authority.run().id().clone()) {
             return Err(AcceptanceQualificationError::InvalidInput(format!(
                 "acceptance execution targets reuse run identity `{}`",
-                submission.envelope.run().id()
+                submission.authority.run().id()
             )));
         }
         if automated_by_target.insert(target, submission).is_some() {
@@ -161,7 +155,7 @@ pub fn qualify_acceptance_reports(
         }
     }
     for submission in &manual_submissions {
-        let target = submission.report().target();
+        let target = submission.target();
         if target.automation() != AutomationMode::Manual || !expected.contains(&target) {
             return Err(AcceptanceQualificationError::InvalidInput(
                 "manual evidence was submitted for an unauthored execution target".to_owned(),
@@ -195,7 +189,7 @@ pub fn qualify_acceptance_reports(
                 qualify_manual_evidence(reviewed, fixtures, submission, repository_revision)?;
             executions.push(AcceptanceExecutionQualification {
                 target,
-                outcome: qualification.assessment.outcome(),
+                outcome: qualification.outcome(),
                 qualification: Some(qualification),
             });
             continue;
@@ -212,12 +206,13 @@ pub fn qualify_acceptance_reports(
             reviewed,
             fixtures,
             &submission.envelope,
+            &submission.authority,
             repository_revision,
             &submission.evidence_locator,
         )?;
         executions.push(AcceptanceExecutionQualification {
             target,
-            outcome: qualification.assessment.outcome(),
+            outcome: qualification.outcome(),
             qualification: Some(qualification),
         });
     }

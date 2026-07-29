@@ -8,6 +8,7 @@ include!("tests/runner.rs");
 include!("tests/process.rs");
 include!("tests/process_signals.rs");
 include!("tests/evidence.rs");
+include!("tests/acceptance_evidence.rs");
 include!("tests/evidence_artifacts.rs");
 include!("tests/evidence_hosts.rs");
 include!("tests/evidence_structure_boundaries.rs");

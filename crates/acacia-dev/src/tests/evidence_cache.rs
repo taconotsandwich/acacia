@@ -243,13 +243,13 @@ fn test_bearing_commands_never_reuse_cached_passes() {
     }
     assert!(test_step("compile check", "cargo", vec!["check", "-p", "fixture"]).cache_eligible());
     assert!(
-        !test_step("aliased harness", "cargo", vec!["t", "-p", "fixture"])
-            .with_evidence(EvidencePolicy::custom_harness(
-                "HARNESS selected=1",
-                "selected=",
-                1,
-            ))
-            .cache_eligible(),
-        "custom harnesses must never reuse a prior output qualification"
+        !test_step(
+            "acceptance runner",
+            "cargo",
+            vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
+        )
+        .with_evidence(EvidencePolicy::acceptance_artifact("acceptance.ndjson"))
+        .cache_eligible(),
+        "canonical acceptance evidence must never reuse a prior output qualification"
     );
 }

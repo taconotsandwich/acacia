@@ -566,20 +566,18 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
                 "feature_contract",
             ],
             LibtestSelection::new(None, false, false),
-            vec![
-                LibtestSuite::new(
-                    "acacia-acceptance",
-                    CargoTestTarget::IntegrationTest("feature_contract"),
-                    vec![
-                        "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
-                        "checked_in_automated_headless_partition_fails_closed_while_disputed",
-                    ],
-                    6,
-                )
-                .with_passed_inventory_digest(
-                    "c9747933d50bdba48141bfa198e94fbafb34373cac0d85756ddbd677ed23c77a",
-                ),
-            ],
+            vec![LibtestSuite::new(
+                "acacia-acceptance",
+                CargoTestTarget::IntegrationTest("feature_contract"),
+                vec![
+                    "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
+                    "checked_in_automated_headless_partition_fails_closed_while_disputed",
+                ],
+                6,
+            )
+            .with_passed_inventory_digest(
+                "c9747933d50bdba48141bfa198e94fbafb34373cac0d85756ddbd677ed23c77a",
+            )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
@@ -589,18 +587,16 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
             "cargo",
             vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
         )
-        .with_evidence(EvidencePolicy::custom_harness(
-            "ACACIA_ACCEPTANCE_FINAL_V1 selected=4 passed=4 failed=0 skipped=0",
-            "selected=",
-            4,
+        .with_evidence(EvidencePolicy::acceptance_artifact(
+            "target/acacia-dev/evidence/acceptance.ndjson",
         ))
         .with_env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")
         .with_env("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless")
         .with_workspace_env(
             "ACACIA_ACCEPTANCE_EVIDENCE",
-            "target/acacia-dev/evidence/acceptance.tsv",
+            "target/acacia-dev/evidence/acceptance.ndjson",
         )
-        .producing_workspace_artifact("target/acacia-dev/evidence/acceptance.tsv")
+        .producing_workspace_evidence("target/acacia-dev/evidence/acceptance.ndjson")
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(600)),
     ]

@@ -421,11 +421,6 @@ fn an_exact_all_disputed_inventory_is_complete_but_red() {
     assert_eq!(report.summary().selected(), 1);
     assert_eq!(report.summary().disputed(), 1);
     assert!(!report.is_success());
-    assert_eq!(
-        report.marker(),
-        "ACACIA_ACCEPTANCE_FINAL_V1 selected=1 passed=0 failed=0 unavailable=0 skipped=0 \
-         disputed=1 run_failures=0"
-    );
 }
 
 #[test]

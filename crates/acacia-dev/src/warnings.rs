@@ -69,6 +69,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-physics3d-rapier",
     "acacia-pkg",
     "acacia-post",
+    "acacia-process-supervisor",
     "acacia-profiler",
     "acacia-project",
     "acacia-reflect",

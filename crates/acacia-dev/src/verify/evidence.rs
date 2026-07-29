@@ -1,5 +1,8 @@
+use std::path::Path;
+
 use serde_json::{json, Value};
 
+mod acceptance;
 mod configuration;
 mod dotnet;
 mod dotnet_contract;
@@ -7,12 +10,13 @@ mod inventory;
 mod libtest;
 mod libtest_contract;
 
+use self::acceptance::qualify_acceptance_artifact;
 #[cfg(test)]
 pub(crate) use self::configuration::cargo_command;
 pub(crate) use self::configuration::is_test_command;
 pub(crate) use self::configuration::no_op_mode_error;
 use self::configuration::{
-    artifact_inspection_configuration_error, custom_harness_configuration_error,
+    acceptance_artifact_configuration_error, artifact_inspection_configuration_error,
     is_compile_only_command, libtest_configuration_error, maintenance_command_error,
 };
 pub(crate) use self::configuration::{
@@ -65,11 +69,20 @@ pub(crate) struct EvidenceArtifact<'a> {
     pub(crate) bytes: &'a [u8],
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct CompletedProcessEvidence<'a> {
+    pub(crate) repository_root: &'a Path,
+    pub(crate) process_success: bool,
+    pub(crate) stdout: Option<&'a str>,
+    pub(crate) stderr: Option<&'a str>,
+    pub(crate) artifacts: &'a [EvidenceArtifact<'a>],
+    pub(crate) produced_artifacts: usize,
+    pub(crate) required_artifacts: usize,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct CustomHarness {
-    pub(crate) success_marker: &'static str,
-    pub(crate) count_prefix: &'static str,
-    pub(crate) minimum_count: usize,
+pub(crate) struct AcceptanceArtifact {
+    pub(crate) path: &'static str,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -90,7 +103,7 @@ pub(crate) enum EvidencePolicy {
     CompileOnly,
     LibtestTarget(LibtestTarget),
     DotnetTestTarget(DotnetTestTarget),
-    CustomHarness(CustomHarness),
+    AcceptanceArtifact(AcceptanceArtifact),
     ArtifactInspection(ArtifactInspectionCommand),
     RequiredCapability(RequiredCapability),
 }
@@ -124,16 +137,8 @@ impl EvidencePolicy {
         })
     }
 
-    pub(crate) fn custom_harness(
-        success_marker: &'static str,
-        count_prefix: &'static str,
-        minimum_count: usize,
-    ) -> Self {
-        Self::CustomHarness(CustomHarness {
-            success_marker,
-            count_prefix,
-            minimum_count,
-        })
+    pub(crate) const fn acceptance_artifact(path: &'static str) -> Self {
+        Self::AcceptanceArtifact(AcceptanceArtifact { path })
     }
 
     pub(crate) fn artifact_inspection(program: &'static str, args: Vec<&'static str>) -> Self {
@@ -164,7 +169,7 @@ impl EvidencePolicy {
             Self::MaintenanceCommand
             | Self::CompileOnly
             | Self::DotnetTestTarget(_)
-            | Self::CustomHarness(_)
+            | Self::AcceptanceArtifact(_)
             | Self::ArtifactInspection(_) => {}
         }
     }
@@ -175,7 +180,7 @@ impl EvidencePolicy {
             Self::CompileOnly => "compile-only",
             Self::LibtestTarget(_) => "libtest-target",
             Self::DotnetTestTarget(_) => "dotnet-test-target",
-            Self::CustomHarness(_) => "custom-harness",
+            Self::AcceptanceArtifact(_) => "acceptance-artifact",
             Self::ArtifactInspection(_) => "artifact-inspection",
             Self::RequiredCapability(_) => "required-capability",
         }
@@ -262,6 +267,12 @@ impl EvidencePolicy {
                     target.command.trx.path
                 )
             }),
+            Self::AcceptanceArtifact(artifact) => (paths != [artifact.path]).then(|| {
+                format!(
+                    "acceptance evidence requires exactly canonical artifact `{}`; found {paths:?}",
+                    artifact.path
+                )
+            }),
             Self::RequiredCapability(required) => {
                 required.oracle.evidence_artifact_path_error(paths)
             }
@@ -275,10 +286,16 @@ impl EvidencePolicy {
 
     pub(crate) fn requires_fresh_execution(&self) -> bool {
         match self {
-            Self::LibtestTarget(_) | Self::DotnetTestTarget(_) | Self::CustomHarness(_) => true,
+            Self::LibtestTarget(_) | Self::DotnetTestTarget(_) | Self::AcceptanceArtifact(_) => {
+                true
+            }
             Self::RequiredCapability(required) => required.oracle.requires_fresh_execution(),
             Self::MaintenanceCommand | Self::CompileOnly | Self::ArtifactInspection(_) => false,
         }
+    }
+
+    pub(crate) fn inspects_failed_process(&self) -> bool {
+        matches!(self, Self::AcceptanceArtifact(_))
     }
 
     pub(crate) fn descriptor(&self) -> String {
@@ -294,9 +311,9 @@ impl EvidencePolicy {
             Self::DotnetTestTarget(target) => {
                 format!("dotnet-test-target:{}", target.descriptor())
             }
-            Self::CustomHarness(harness) => format!(
-                "custom-harness:success={:?}:count-prefix={:?}:minimum={}",
-                harness.success_marker, harness.count_prefix, harness.minimum_count
+            Self::AcceptanceArtifact(artifact) => format!(
+                "acceptance-artifact:path={:?}:target=automated/headless",
+                artifact.path
             ),
             Self::RequiredCapability(required) => format!(
                 "required-capability:{}:{}",
@@ -318,7 +335,12 @@ impl EvidencePolicy {
             }),
             Self::LibtestTarget(target) => target.to_json(),
             Self::DotnetTestTarget(target) => target.to_json(),
-            Self::CustomHarness(harness) => custom_harness_json(harness),
+            Self::AcceptanceArtifact(artifact) => json!({
+                "kind": self.kind(),
+                "path": artifact.path,
+                "target": "automated/headless",
+                "mediaType": "application/vnd.acacia.acceptance.automated-evidence+ndjson",
+            }),
             Self::RequiredCapability(required) => json!({
                 "kind": self.kind(),
                 "capability": required.capability.as_str(),
@@ -347,9 +369,7 @@ impl EvidencePolicy {
             Self::DotnetTestTarget(target) => {
                 dotnet_test_configuration_error(program, args, target)
             }
-            Self::CustomHarness(harness) => {
-                custom_harness_configuration_error(program, args, harness)
-            }
+            Self::AcceptanceArtifact(_) => acceptance_artifact_configuration_error(program, args),
             Self::ArtifactInspection(command) => artifact_inspection_configuration_error(
                 program,
                 args,
@@ -377,7 +397,8 @@ impl EvidencePolicy {
         self.qualify_with_artifacts(stdout, stderr, &[], produced_artifacts, required_artifacts)
     }
 
-    pub(crate) fn qualify_with_artifacts(
+    #[cfg(test)]
+    fn qualify_with_artifacts(
         &self,
         stdout: Option<&str>,
         stderr: Option<&str>,
@@ -385,26 +406,59 @@ impl EvidencePolicy {
         produced_artifacts: usize,
         required_artifacts: usize,
     ) -> Result<String, String> {
+        self.qualify_completed_process(CompletedProcessEvidence {
+            repository_root: Path::new("."),
+            process_success: true,
+            stdout,
+            stderr,
+            artifacts: evidence_artifacts,
+            produced_artifacts,
+            required_artifacts,
+        })
+    }
+
+    pub(crate) fn qualify_completed_process(
+        &self,
+        input: CompletedProcessEvidence<'_>,
+    ) -> Result<String, String> {
+        let CompletedProcessEvidence {
+            repository_root,
+            process_success,
+            stdout,
+            stderr,
+            artifacts,
+            produced_artifacts,
+            required_artifacts,
+        } = input;
         match self {
             Self::MaintenanceCommand => Ok("qualified by command exit contract".to_string()),
             Self::CompileOnly => Ok("qualified as compile-only; no tests claimed".to_string()),
             Self::LibtestTarget(target) => qualify_libtest(target, stdout, stderr),
             Self::DotnetTestTarget(target) => {
-                qualify_dotnet_test(target, stdout, stderr, evidence_artifacts)
+                qualify_dotnet_test(target, stdout, stderr, artifacts)
             }
-            Self::CustomHarness(harness) => qualify_custom_harness(harness, stdout, stderr),
+            Self::AcceptanceArtifact(artifact) => qualify_acceptance_artifact(
+                artifact,
+                repository_root,
+                process_success,
+                stdout,
+                stderr,
+                artifacts,
+            ),
             Self::ArtifactInspection(_) => {
                 qualify_artifacts(produced_artifacts, required_artifacts)
             }
             Self::RequiredCapability(required) => required
                 .oracle
-                .qualify_with_artifacts(
+                .qualify_completed_process(CompletedProcessEvidence {
+                    repository_root,
+                    process_success,
                     stdout,
                     stderr,
-                    evidence_artifacts,
+                    artifacts,
                     produced_artifacts,
                     required_artifacts,
-                )
+                })
                 .map(|detail| format!("{} capability: {detail}", required.capability.as_str())),
         }
     }
@@ -427,80 +481,10 @@ impl EvidencePolicy {
             }
             Self::MaintenanceCommand
             | Self::CompileOnly
-            | Self::CustomHarness(_)
+            | Self::AcceptanceArtifact(_)
             | Self::ArtifactInspection(_) => Ok(None),
         }
     }
-}
-
-fn custom_harness_json(harness: &CustomHarness) -> Value {
-    json!({
-        "kind": "custom-harness",
-        "successMarker": harness.success_marker,
-        "countPrefix": harness.count_prefix,
-        "minimumCount": harness.minimum_count,
-    })
-}
-
-fn qualify_custom_harness(
-    harness: &CustomHarness,
-    stdout: Option<&str>,
-    stderr: Option<&str>,
-) -> Result<String, String> {
-    let output = captured_output(stdout, stderr)?;
-    match output.match_indices(harness.success_marker).count() {
-        0 => {
-            return Err(format!(
-                "custom harness omitted success marker {:?}",
-                harness.success_marker
-            ))
-        }
-        1 => {}
-        count => {
-            return Err(format!(
-                "custom harness emitted success marker {:?} {count} times; expected exactly once",
-                harness.success_marker
-            ))
-        }
-    }
-    let count = unique_numeric_count_after(&output, harness.count_prefix)?;
-    if count < harness.minimum_count {
-        return Err(format!(
-            "custom harness reported count {count}; required at least {}",
-            harness.minimum_count
-        ));
-    }
-    Ok(format!(
-        "custom harness reported count {count} after {:?}",
-        harness.count_prefix
-    ))
-}
-
-fn unique_numeric_count_after(output: &str, prefix: &str) -> Result<usize, String> {
-    let mut matches = output.match_indices(prefix);
-    let Some((index, _)) = matches.next() else {
-        return Err(format!(
-            "custom harness omitted numeric count after {prefix:?}"
-        ));
-    };
-    if matches.next().is_some() {
-        return Err(format!(
-            "custom harness emitted count prefix {prefix:?} more than once"
-        ));
-    }
-    let value = output[index + prefix.len()..].trim_start();
-    let digits = value
-        .chars()
-        .take_while(|character| character.is_ascii_digit())
-        .collect::<String>();
-    if digits.is_empty() {
-        return Err(format!(
-            "custom harness emitted a non-numeric count after {prefix:?}"
-        ));
-    }
-    digits
-        .parse()
-        .map_err(|error| format!("custom harness count `{digits}` is invalid: {error}"))
 }
 
 fn qualify_artifacts(

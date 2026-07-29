@@ -40,6 +40,7 @@ pub(super) use self::{
 pub(super) use self::evidence::{cargo_command, no_op_mode_error};
 #[cfg(test)]
 pub(super) use self::{
+    artifact::{read_output_artifact, RetainedFile, WorkspaceArtifact},
     cache::{
         environment_file_identity_from, inherited_environment_identity_from,
         qualification_implementation_identity, tool_identity_with, whole_tree_source_identity,

@@ -51,6 +51,11 @@ impl EvidenceOutput {
         })
     }
 
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub fn publish(self, document: &[u8]) -> Result<(), String> {
         let result = self.write_and_rename(document);
         if result.is_err() {
@@ -90,7 +95,20 @@ impl EvidenceOutput {
                 self.path.display()
             )
         })?;
-        sync_parent(&self.parent)
+        sync_parent(&self.parent)?;
+        let published = fs::read(&self.path).map_err(|error| {
+            format!(
+                "read published evidence {} for byte verification: {error}",
+                self.path.display()
+            )
+        })?;
+        if published != document {
+            return Err(format!(
+                "published evidence {} differs from the canonical document bytes",
+                self.path.display()
+            ));
+        }
+        Ok(())
     }
 }
 

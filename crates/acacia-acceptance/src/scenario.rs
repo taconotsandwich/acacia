@@ -7,9 +7,12 @@ mod tests;
 
 use std::fmt;
 
+use acacia_validation::{MutationOutcome, NegativeControlId};
+
 use crate::{
     FixtureIdentity, FixtureSourceKind, FixtureWorkspace, NegativeControlEvidence,
-    ObservedObservation, ScenarioAdapter, ScenarioArtifact, ScenarioFailure, ScenarioSkip,
+    ObservedObservation, ScenarioAdapter, ScenarioArtifact, ScenarioArtifactSet, ScenarioFailure,
+    ScenarioSkip,
 };
 #[cfg(test)]
 use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
@@ -378,10 +381,39 @@ impl ScenarioScope {
 
     pub fn record_negative_control(
         &mut self,
-        evidence: NegativeControlEvidence,
+        control_id: &NegativeControlId,
+        outcome: MutationOutcome,
+        observations: Option<Vec<ObservedObservation>>,
+        artifacts: ScenarioArtifactSet,
     ) -> Result<(), String> {
-        self.evidence_mut()?.record_negative_control(evidence);
-        Ok(())
+        if self.completion_attempted || self.teardown_report.is_some() {
+            return Err("scenario evidence cannot be recorded after completion began".to_owned());
+        }
+        if self
+            .evidence
+            .as_ref()
+            .is_some_and(|draft| draft.contains_negative_control(control_id))
+        {
+            return Err(format!(
+                "negative control `{control_id}` was recorded more than once"
+            ));
+        }
+        let authority = self
+            .plan
+            .as_ref()
+            .ok_or_else(|| {
+                "negative-control evidence requires an installed scenario plan".to_owned()
+            })?
+            .evidence_authority();
+        let evidence = NegativeControlEvidence::from_catalog_attempt(
+            authority,
+            control_id,
+            outcome,
+            observations,
+            artifacts,
+        )
+        .map_err(|error| format!("record negative control `{control_id}`: {error}"))?;
+        self.evidence_mut()?.record_negative_control(evidence)
     }
 
     pub fn record_failure(&mut self, failure: ScenarioFailure) -> Result<(), String> {

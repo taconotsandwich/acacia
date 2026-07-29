@@ -41,8 +41,27 @@ impl ScenarioEvidenceDraft {
         Ok(())
     }
 
-    pub(crate) fn record_negative_control(&mut self, evidence: NegativeControlEvidence) {
+    pub(crate) fn record_negative_control(
+        &mut self,
+        evidence: NegativeControlEvidence,
+    ) -> Result<(), String> {
+        if self.contains_negative_control(evidence.control_id()) {
+            return Err(format!(
+                "negative control `{}` was recorded more than once",
+                evidence.control_id()
+            ));
+        }
         self.negative_controls.push(evidence);
+        Ok(())
+    }
+
+    pub(crate) fn contains_negative_control(
+        &self,
+        control_id: &acacia_validation::NegativeControlId,
+    ) -> bool {
+        self.negative_controls
+            .iter()
+            .any(|recorded| recorded.control_id() == control_id)
     }
 
     pub(crate) fn record_failure(&mut self, failure: ScenarioFailure) {

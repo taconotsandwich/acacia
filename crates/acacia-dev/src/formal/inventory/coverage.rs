@@ -50,7 +50,7 @@ fn collect_policy_subjects(
         EvidencePolicy::LibtestTarget(target) => {
             collect_libtest_subjects(target, step, targets, subjects)?;
         }
-        EvidencePolicy::CustomHarness(_) => {
+        EvidencePolicy::AcceptanceArtifact(_) => {
             collect_custom_harness_subjects(step, targets, subjects)?;
         }
         EvidencePolicy::RequiredCapability(required) => {

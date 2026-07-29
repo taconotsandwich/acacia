@@ -367,22 +367,6 @@ impl AutomatedEvidenceReport {
     pub const fn is_success(&self) -> bool {
         self.summary.is_success() && self.run_failures.is_empty()
     }
-
-    #[must_use]
-    pub fn marker(&self) -> String {
-        format!(
-            "{} selected={} passed={} failed={} unavailable={} skipped={} disputed={} \
-             run_failures={}",
-            super::FINAL_MARKER,
-            self.summary.selected(),
-            self.summary.passed(),
-            self.summary.failed(),
-            self.summary.unavailable(),
-            self.summary.skipped(),
-            self.summary.disputed(),
-            self.run_failures.len(),
-        )
-    }
 }
 
 impl AutomatedScenarioEvidenceRecord {

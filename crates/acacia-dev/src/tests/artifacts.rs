@@ -175,6 +175,57 @@ fn stale_trx_evidence_does_not_satisfy_a_successful_dotnet_process() {
 
 #[cfg(unix)]
 #[test]
+fn stale_acceptance_evidence_is_removed_before_the_runner_starts() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let bin = temp.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake_cargo = bin.join("cargo");
+    std::fs::write(&fake_cargo, b"#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&fake_cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path: &'static str = Box::leak(bin.to_str().unwrap().to_owned().into_boxed_str());
+
+    const EVIDENCE_PATH: &str = "target/acacia-dev/evidence/acceptance.ndjson";
+    let stale = temp.path().join(EVIDENCE_PATH);
+    std::fs::create_dir_all(stale.parent().unwrap()).unwrap();
+    std::fs::write(&stale, b"stale acceptance evidence").unwrap();
+    let step = Step::command(
+        "test.stale-acceptance-evidence",
+        "stale acceptance evidence",
+        "cargo",
+        vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
+    )
+    .with_evidence(EvidencePolicy::acceptance_artifact(EVIDENCE_PATH))
+    .producing_workspace_evidence(EVIDENCE_PATH)
+    .with_env("PATH", path);
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 0,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    let StepOutcome::Failed(message) = report.outcome else {
+        panic!("stale acceptance evidence must not qualify a successful process");
+    };
+    assert!(
+        message.contains("declared artifact was not produced"),
+        "{message}"
+    );
+    assert!(
+        !stale.exists(),
+        "stale acceptance evidence must be removed before execution"
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn declared_executable_must_be_nonempty_and_executable() {
     let temp = tempfile::tempdir().unwrap();
     let empty = test_step(
@@ -430,4 +481,116 @@ fn workspace_artifact_paths_reject_symlinks_that_stay_inside_the_workspace() {
         panic!("an in-tree artifact symlink must fail");
     };
     assert!(message.contains("contains a symbolic link"), "{message}");
+}
+
+#[cfg(unix)]
+#[test]
+fn evidence_open_does_not_follow_a_final_symlink() {
+    use std::os::unix::fs::symlink;
+
+    let workspace = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let outside_file = outside.path().join("evidence.ndjson");
+    std::fs::write(&outside_file, b"outside").unwrap();
+    symlink(&outside_file, workspace.path().join("evidence.ndjson")).unwrap();
+    let artifact = WorkspaceArtifact {
+        path: "evidence.ndjson",
+        kind: ArtifactKind::File,
+    };
+
+    let error = read_output_artifact(workspace.path(), &artifact)
+        .expect_err("a symbolic-link evidence entry must not be opened");
+
+    assert!(error.contains("open evidence artifact"), "{error}");
+    assert_eq!(std::fs::read(outside_file).unwrap(), b"outside");
+}
+
+#[cfg(unix)]
+#[test]
+fn retained_evidence_handle_rejects_a_replaced_directory_entry() {
+    let workspace = tempfile::tempdir().unwrap();
+    let path = workspace.path().join("evidence.ndjson");
+    let original_path = workspace.path().join("original.ndjson");
+    std::fs::write(&path, b"original evidence").unwrap();
+    let mut retained = RetainedFile::open_workspace(workspace.path(), "evidence.ndjson")
+        .expect("open the original evidence entry");
+    std::fs::rename(&path, &original_path).unwrap();
+    std::fs::write(&path, b"replacement evidence").unwrap();
+
+    let error = retained
+        .read_stable("evidence artifact")
+        .expect_err("a replaced evidence pathname must not qualify");
+
+    assert!(error.contains("path was replaced"), "{error}");
+    assert_eq!(std::fs::read(original_path).unwrap(), b"original evidence");
+    assert_eq!(std::fs::read(path).unwrap(), b"replacement evidence");
+}
+
+#[cfg(unix)]
+#[test]
+fn retained_evidence_handle_rejects_a_replaced_parent_directory() {
+    let workspace = tempfile::tempdir().unwrap();
+    let parent = workspace.path().join("target");
+    let original_parent = workspace.path().join("original-target");
+    std::fs::create_dir(&parent).unwrap();
+    std::fs::write(parent.join("evidence.ndjson"), b"original evidence").unwrap();
+    let mut retained = RetainedFile::open_workspace(workspace.path(), "target/evidence.ndjson")
+        .expect("open evidence through the original parent directory");
+    std::fs::rename(&parent, &original_parent).unwrap();
+    std::fs::create_dir(&parent).unwrap();
+    std::fs::write(parent.join("evidence.ndjson"), b"replacement evidence").unwrap();
+
+    let error = retained
+        .read_stable("evidence artifact")
+        .expect_err("a replaced evidence parent directory must not qualify");
+
+    assert!(error.contains("path was replaced"), "{error}");
+    assert_eq!(
+        std::fs::read(original_parent.join("evidence.ndjson")).unwrap(),
+        b"original evidence"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn retained_log_handle_rejects_a_replaced_directory_entry() {
+    use std::io::Write as _;
+
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("stdout.log");
+    let original_path = directory.path().join("original.log");
+    let mut retained = RetainedFile::create(&path).expect("create retained verifier log");
+    let mut writer = retained.try_clone("stdout log").unwrap();
+    writer.write_all(b"captured output").unwrap();
+    writer.flush().unwrap();
+    drop(writer);
+    std::fs::rename(&path, &original_path).unwrap();
+    std::fs::write(&path, b"replacement output").unwrap();
+
+    let error = retained
+        .read_stable("stdout log")
+        .expect_err("a replaced log pathname must not qualify");
+
+    assert!(error.contains("path was replaced"), "{error}");
+    assert_eq!(std::fs::read(original_path).unwrap(), b"captured output");
+    assert_eq!(std::fs::read(path).unwrap(), b"replacement output");
+}
+
+#[cfg(unix)]
+#[test]
+fn log_creation_does_not_truncate_a_symlink_target() {
+    use std::os::unix::fs::symlink;
+
+    let directory = tempfile::tempdir().unwrap();
+    let target = directory.path().join("outside.log");
+    let link = directory.path().join("stdout.log");
+    std::fs::write(&target, b"must survive").unwrap();
+    symlink(&target, &link).unwrap();
+
+    let error = RetainedFile::create(&link)
+        .err()
+        .expect("a symbolic-link log entry must not be opened");
+
+    assert!(error.contains("create verifier log"), "{error}");
+    assert_eq!(std::fs::read(target).unwrap(), b"must survive");
 }

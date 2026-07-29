@@ -39,10 +39,7 @@ pub use execution::{
 pub use execution_identity::{
     runtime_scenario_execution_id, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId,
 };
-pub(crate) use metadata::{
-    criticality_tag, independence_tag, parse_criticality, parse_independence,
-    platform_binding_violations,
-};
+pub(crate) use metadata::{criticality_tag, independence_tag, platform_binding_violations};
 pub use metadata::{
     AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
     RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,

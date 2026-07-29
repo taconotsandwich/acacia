@@ -1,9 +1,8 @@
 use std::{
     collections::BTreeMap,
     ffi::OsStr,
-    fs::File,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
     time::{Duration, Instant},
 };
 
@@ -11,21 +10,18 @@ use crate::process_helpers::{exit_status_label, step_log_paths};
 
 use super::{
     artifact::{
-        clear_produced_artifacts, required_artifacts_unchanged, resolve_workspace_path,
-        validate_artifact_content, validate_artifact_declarations, validate_output_artifact,
-        ArtifactKind, WorkspaceArtifact,
+        clear_produced_artifacts, prepare_artifact_parents, resolve_workspace_path,
+        validate_artifact_content, validate_artifact_declarations, ArtifactKind, WorkspaceArtifact,
     },
     cache::file_digest,
     capability::RequiredCapabilityKind,
-    evidence::{
-        current_host_triple, is_test_command, EvidenceArtifact, EvidencePolicy, ModeledHostScope,
-        StepId,
-    },
+    evidence::{current_host_triple, is_test_command, EvidencePolicy, ModeledHostScope, StepId},
     process::spawn_isolated_process,
     report::{StepOutcome, StepReport},
-    step_support::{read_evidence_artifacts, read_log},
+    step_support::StepLogFiles,
 };
 
+mod completion;
 mod environment;
 mod review;
 
@@ -433,6 +429,7 @@ impl Step {
         };
         clear_produced_artifacts(root, &self.produced_artifacts)?;
         clear_produced_artifacts(root, &self.evidence_artifacts)?;
+        prepare_artifact_parents(root, &self.evidence_artifacts)?;
         let log_paths = config
             .log_dir
             .map(|log_dir| step_log_paths(log_dir, config.index, self.id.as_str()));
@@ -446,13 +443,14 @@ impl Step {
         for (key, relative_path) in &self.workspace_env {
             command.env(key, resolve_workspace_path(root, relative_path)?);
         }
-        if let Some((stdout_log, stderr_log)) = &log_paths {
-            let stdout = File::create(stdout_log)
-                .map_err(|err| format!("create stdout log {}: {err}", stdout_log.display()))?;
-            let stderr = File::create(stderr_log)
-                .map_err(|err| format!("create stderr log {}: {err}", stderr_log.display()))?;
-            command.stdout(Stdio::from(stdout));
-            command.stderr(Stdio::from(stderr));
+        let mut log_files = match &log_paths {
+            Some((stdout_log, stderr_log)) => Some(StepLogFiles::create(stdout_log, stderr_log)?),
+            None => None,
+        };
+        if let Some(log_files) = &log_files {
+            let (stdout, stderr) = log_files.stdio()?;
+            command.stdout(stdout);
+            command.stderr(stderr);
         }
         let execution_deadline = started + config.timeout;
         let mut child = match spawn_isolated_process(&mut command, execution_deadline) {
@@ -515,68 +513,16 @@ impl Step {
                 ));
             }
         };
-        let (outcome, evidence) = if status.success() {
-            if let Err(reason) =
-                required_artifacts_unchanged(root, &self.required_artifacts, &required_before)
-            {
-                return Ok(self.report(
-                    started.elapsed(),
-                    StepOutcome::Failed(reason),
-                    log_paths.as_ref().map(|(stdout, _)| stdout.clone()),
-                    log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
-                    None,
-                ));
-            }
-            let invalid = self
-                .produced_artifacts
-                .iter()
-                .chain(&self.evidence_artifacts)
-                .find_map(|artifact| validate_output_artifact(root, artifact).err());
-            if let Some(reason) = invalid {
-                (
-                    StepOutcome::Failed(format!("declared artifact was not produced: {reason}")),
-                    None,
-                )
-            } else {
-                let logs = read_log(log_paths.as_ref().map(|(path, _)| path.as_path())).and_then(
-                    |stdout| {
-                        read_log(log_paths.as_ref().map(|(_, path)| path.as_path()))
-                            .map(|stderr| (stdout, stderr))
-                    },
-                );
-                let inputs = logs.and_then(|(stdout, stderr)| {
-                    read_evidence_artifacts(root, &self.evidence_artifacts)
-                        .map(|artifacts| (stdout, stderr, artifacts))
-                });
-                match inputs {
-                    Err(reason) => (
-                        StepOutcome::Failed(format!("evidence inputs could not be read: {reason}")),
-                        None,
-                    ),
-                    Ok((stdout, stderr, artifacts)) => {
-                        let artifacts = artifacts
-                            .iter()
-                            .map(|(path, bytes)| EvidenceArtifact {
-                                path,
-                                bytes: bytes.as_slice(),
-                            })
-                            .collect::<Vec<_>>();
-                        review::qualify(
-                            &self.evidence_policy,
-                            stdout.as_deref(),
-                            stderr.as_deref(),
-                            &artifacts,
-                            self.produced_artifacts.len(),
-                            self.required_artifacts.len(),
-                            review_path.as_deref(),
-                        )
-                    }
-                }
-            }
-        } else {
-            let label = exit_status_label(status);
-            (StepOutcome::Failed(label), None)
-        };
+        let process_failure = (!status.success()).then(|| exit_status_label(status));
+        let (outcome, evidence) = completion::assess(
+            self,
+            root,
+            status.success(),
+            process_failure.as_deref(),
+            log_files.as_mut(),
+            &required_before,
+            review_path.as_deref(),
+        );
         Ok(self.report(
             started.elapsed(),
             outcome,
