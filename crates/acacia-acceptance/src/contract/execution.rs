@@ -1,6 +1,8 @@
 mod capability_plan;
 #[cfg(test)]
 mod capability_plan_tests;
+#[cfg(test)]
+mod partition_tests;
 mod preflight;
 mod probes;
 
@@ -158,7 +160,13 @@ impl ExecutionPartition {
             .iter()
             .map(|scenario| &scenario.scenario_id)
             .collect::<BTreeSet<_>>();
-        Self::from_metadata_with_approval(metadata, target, &approved)
+        let partition = Self::from_metadata_with_approval(metadata, target, &approved)?;
+        if partition.execution_ids.is_empty() {
+            return Err(format!(
+                "{target} execution partition contains no approved scenarios"
+            ));
+        }
+        Ok(partition)
     }
 
     fn from_metadata_with_approval(
@@ -193,11 +201,6 @@ impl ExecutionPartition {
                     execution_capabilities.insert(execution_id, scenario.capabilities.clone());
                 }
             }
-        }
-        if execution_ids.is_empty() {
-            return Err(format!(
-                "{target} execution partition contains no approved scenarios"
-            ));
         }
         Ok(Self {
             target,
