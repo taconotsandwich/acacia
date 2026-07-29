@@ -1,0 +1,12 @@
+[project]
+name = "zero_gravity_body"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+
+[build]
+startup_world = "assets/worlds/main.acacia"

@@ -1,0 +1,27 @@
+[node_file]
+id = "59dc72d2-ed6b-4b8c-8741-08a845ef3980"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "f6c4cc9d-5f20-4e59-a9ac-c444fac70038"
+name = "ZeroGravityBody"
+dimension = "3d"
+
+[node.transform_3d]
+position = [2.0, 10.0, -3.0]
+rotation = [0.0, 1.0, 0.0, 0.0]
+scale = [1.25, 0.75, 2.0]
+
+[node.components.Rigidbody3D]
+body_type = "Dynamic"
+gravity_scale = 0.0
+linear_damping = 0.0
+angular_damping = 0.0
+freeze_rotation = [false, false, false]
+freeze_position = [false, false, false]
+ccd_enabled = false
+
+[node.components.Collider3D]
+type = "Sphere"
+radius = 0.5
