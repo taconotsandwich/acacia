@@ -37,13 +37,18 @@ pub use contract::{
 };
 pub use evidence::{
     ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError,
-    AutomatedEvidenceEnvelope, AutomatedRunSubject, CapabilityDecision,
+    AuthorityBindingError, AutomatedEvidenceEnvelope, AutomatedRunSubject, CapabilityDecision,
     CapabilityDecisionEvidence, CapabilityDecisionEvidenceError, EvidenceAggregationError,
-    EvidenceOutput, EvidenceReport, EvidenceSummary, ManualEvidenceSubmission,
-    ManualJudgmentArtifact, ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactIdError,
-    ScenarioArtifactSet, ScenarioArtifactSetError, ScenarioEvidence, ScenarioEvidenceCollector,
-    ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted,
-    ScenarioTeardownNotStartedKind, EVIDENCE_ENV, FINAL_MARKER,
+    EvidenceOutput, EvidenceReport, EvidenceSummary, ExpectedValueAuthority,
+    ExpectedValueAuthorityKind, ManualEvidenceSubmission, ManualJudgmentArtifact,
+    ObservationContract, ObservationContractError, ObservationEvaluationError,
+    ObservationExpectation, ObservationId, ObservationIdError, ObservationRequirement,
+    ObservationSetContract, ObservationSetError, ObservationUnit, ObservationValue,
+    ObservationValueKind, ObservationVerdict, ObservedObservation, ScenarioArtifact,
+    ScenarioArtifactId, ScenarioArtifactIdError, ScenarioArtifactSet, ScenarioArtifactSetError,
+    ScenarioEvidence, ScenarioEvidenceCollector, ScenarioTeardownEvidence,
+    ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted, ScenarioTeardownNotStartedKind,
+    TypedObservation, TypedObservationSet, EVIDENCE_ENV, FINAL_MARKER,
 };
 pub use feature_identity::FeatureCorpusSnapshot;
 pub use fixture::{

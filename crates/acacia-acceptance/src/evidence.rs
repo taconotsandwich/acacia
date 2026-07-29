@@ -4,6 +4,7 @@ mod envelope;
 mod format;
 mod manual;
 mod model;
+mod observation;
 mod output;
 mod runtime_metadata;
 
@@ -40,6 +41,13 @@ pub use model::{
     CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError,
     ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted,
     ScenarioTeardownNotStartedKind,
+};
+pub use observation::{
+    AuthorityBindingError, ExpectedValueAuthority, ExpectedValueAuthorityKind, ObservationContract,
+    ObservationContractError, ObservationEvaluationError, ObservationExpectation, ObservationId,
+    ObservationIdError, ObservationRequirement, ObservationSetContract, ObservationSetError,
+    ObservationUnit, ObservationValue, ObservationValueKind, ObservationVerdict,
+    ObservedObservation, TypedObservation, TypedObservationSet,
 };
 pub use output::{EvidenceOutput, EVIDENCE_ENV};
 
@@ -570,6 +578,10 @@ mod envelope_tests;
 mod manual_tests;
 #[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod observation_relation_tests;
+#[cfg(test)]
+mod observation_tests;
 #[cfg(test)]
 mod outline_identity_tests;
 #[cfg(test)]
