@@ -8,7 +8,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_process_supervisor::{child_has_exited, wait_error_means_reaped, ProcessContainment};
+use acacia_process_supervisor::{
+    child_has_exited, wait_error_means_reaped, ProcessContainment, ProcessSpawnStage,
+};
 
 const HELPER_ROLE_ENV: &str = "ACACIA_PROCESS_SUPERVISOR_HELPER_ROLE";
 const HELPER_PID_FILE_ENV: &str = "ACACIA_PROCESS_SUPERVISOR_HELPER_PID_FILE";
@@ -44,10 +46,8 @@ fn containment_terminates_the_root_and_its_descendant() {
     let temporary = tempfile::tempdir().unwrap();
     let pid_file = temporary.path().join("process-tree.pids");
     let mut command = helper_command("root", Some(&pid_file));
-    ProcessContainment::prepare(&mut command);
-    let child = SpawnGuard::new(command.spawn().unwrap(), true);
-    let containment = ProcessContainment::attach(child.child()).unwrap();
-    let child = child.into_child();
+    let (child, containment) = ProcessContainment::spawn(&mut command).unwrap();
+    assert!(!containment.is_empty().unwrap());
     let mut tree = ChildTree::new(child, containment);
     let process_ids = wait_for_process_ids(&pid_file);
 
@@ -59,18 +59,37 @@ fn containment_terminates_the_root_and_its_descendant() {
     for process_id in process_ids {
         wait_until_process_is_gone(process_id);
     }
+    wait_until_containment_is_empty(&tree.containment);
 }
 
 #[test]
-fn containment_rejects_a_child_spawned_without_preparation() {
-    let child = SpawnGuard::new(helper_command("leaf", None).spawn().unwrap(), false);
+fn containment_empty_requires_root_reap() {
+    let mut command = helper_command("leaf", None);
+    let (mut child, containment) = ProcessContainment::spawn(&mut command).unwrap();
 
-    let error = ProcessContainment::attach(child.child()).unwrap_err();
+    containment.terminate().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !child_has_exited(&mut child).unwrap() {
+        assert!(Instant::now() < deadline, "terminated root did not exit");
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        !containment.is_empty().unwrap(),
+        "an unreaped group leader must keep containment non-empty"
+    );
 
-    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
-    let mut child = child.into_child();
-    child.kill().unwrap();
     child.wait().unwrap();
+    wait_until_containment_is_empty(&containment);
+}
+
+#[test]
+fn spawn_errors_are_classified_before_containment() {
+    let mut command = Command::new("/acacia/process-supervisor/missing-executable");
+
+    let error = ProcessContainment::spawn(&mut command).unwrap_err();
+
+    assert_eq!(error.stage(), ProcessSpawnStage::Spawn);
+    assert!(error.cleanup_complete());
 }
 
 #[test]
@@ -141,6 +160,17 @@ fn wait_until_process_is_gone(process_id: u32) {
     }
 }
 
+fn wait_until_containment_is_empty(containment: &ProcessContainment) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !containment.is_empty().unwrap() {
+        assert!(
+            Instant::now() < deadline,
+            "terminated containment retained a process"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
 fn process_exists(process_id: u32) -> bool {
     let result = unsafe { libc::kill(process_id as i32, 0) };
     result == 0 || io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
@@ -150,45 +180,6 @@ struct ChildTree {
     child: Child,
     containment: ProcessContainment,
     terminated: bool,
-}
-
-struct SpawnGuard {
-    child: Option<Child>,
-    process_group: bool,
-}
-
-impl SpawnGuard {
-    fn new(child: Child, process_group: bool) -> Self {
-        Self {
-            child: Some(child),
-            process_group,
-        }
-    }
-
-    fn child(&self) -> &Child {
-        self.child.as_ref().unwrap()
-    }
-
-    fn into_child(mut self) -> Child {
-        self.child.take().unwrap()
-    }
-}
-
-impl Drop for SpawnGuard {
-    fn drop(&mut self) {
-        let Some(mut child) = self.child.take() else {
-            return;
-        };
-        if self.process_group {
-            if let Ok(process_id) = i32::try_from(child.id()) {
-                unsafe {
-                    libc::kill(-process_id, libc::SIGKILL);
-                }
-            }
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-    }
 }
 
 impl ChildTree {

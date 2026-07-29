@@ -1,16 +1,28 @@
-use std::process::{Child, Command};
+use std::{
+    fmt,
+    process::{Child, Command},
+    thread,
+    time::{Duration, Instant},
+};
 
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
 mod windows;
 
+const SPAWN_ABORT_TIMEOUT: Duration = Duration::from_secs(5);
+const SPAWN_ABORT_POLL: Duration = Duration::from_millis(10);
+
 pub fn child_has_exited(child: &mut Child) -> std::io::Result<bool> {
     #[cfg(unix)]
     {
         unix::child_has_exited(child)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        windows::child_has_exited(child)
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         child.try_wait().map(|status| status.is_some())
     }
@@ -28,6 +40,69 @@ pub fn wait_error_means_reaped(error: &std::io::Error) -> bool {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProcessSpawnStage {
+    Spawn,
+    Containment,
+}
+
+impl fmt::Display for ProcessSpawnStage {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Spawn => "spawn",
+            Self::Containment => "containment",
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct ProcessSpawnError {
+    stage: ProcessSpawnStage,
+    source: std::io::Error,
+    cleanup_complete: bool,
+}
+
+impl ProcessSpawnError {
+    fn new(stage: ProcessSpawnStage, source: std::io::Error, cleanup_complete: bool) -> Self {
+        Self {
+            stage,
+            source,
+            cleanup_complete,
+        }
+    }
+
+    #[must_use]
+    pub const fn stage(&self) -> ProcessSpawnStage {
+        self.stage
+    }
+
+    #[must_use]
+    pub const fn cleanup_complete(&self) -> bool {
+        self.cleanup_complete
+    }
+
+    #[must_use]
+    pub fn into_source(self) -> std::io::Error {
+        self.source
+    }
+}
+
+impl fmt::Display for ProcessSpawnError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "process {} failed: {}; cleanup-complete={}",
+            self.stage, self.source, self.cleanup_complete
+        )
+    }
+}
+
+impl std::error::Error for ProcessSpawnError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
+
 #[derive(Debug)]
 pub struct ProcessContainment {
     #[cfg(unix)]
@@ -37,18 +112,22 @@ pub struct ProcessContainment {
 }
 
 impl ProcessContainment {
-    pub fn prepare(command: &mut Command) {
+    fn prepare(command: &mut Command) {
         #[cfg(unix)]
         {
             unix::prepare(command);
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            windows::prepare(command);
+        }
+        #[cfg(not(any(unix, windows)))]
         {
             let _ = command;
         }
     }
 
-    pub fn attach(child: &Child) -> std::io::Result<Self> {
+    fn attach(child: &Child) -> std::io::Result<Self> {
         #[cfg(windows)]
         {
             Ok(Self {
@@ -71,6 +150,46 @@ impl ProcessContainment {
         }
     }
 
+    pub fn spawn(command: &mut Command) -> Result<(Child, Self), ProcessSpawnError> {
+        Self::prepare(command);
+        let mut child = command
+            .spawn()
+            .map_err(|error| ProcessSpawnError::new(ProcessSpawnStage::Spawn, error, true))?;
+        let containment = match Self::attach(&child) {
+            Ok(containment) => containment,
+            Err(error) => {
+                let cleanup = abort_prepared_child(&mut child);
+                return Err(ProcessSpawnError::new(
+                    ProcessSpawnStage::Containment,
+                    std::io::Error::new(
+                        error.kind(),
+                        format!(
+                            "attach spawned process to containment: {error}; \
+                             emergency cleanup: {}",
+                            cleanup.detail
+                        ),
+                    ),
+                    cleanup.complete,
+                ));
+            }
+        };
+        if let Err(error) = resume_prepared(&child) {
+            let cleanup = abort_attached_child(&mut child, &containment);
+            return Err(ProcessSpawnError::new(
+                ProcessSpawnStage::Containment,
+                std::io::Error::new(
+                    error.kind(),
+                    format!(
+                        "resume contained process: {error}; emergency cleanup: {}",
+                        cleanup.detail
+                    ),
+                ),
+                cleanup.complete,
+            ));
+        }
+        Ok((child, containment))
+    }
+
     pub fn terminate(&self) -> std::io::Result<()> {
         #[cfg(unix)]
         {
@@ -87,5 +206,139 @@ impl ProcessContainment {
                 "process-tree containment requires Unix or Windows",
             ))
         }
+    }
+
+    pub fn is_empty(&self) -> std::io::Result<bool> {
+        #[cfg(unix)]
+        {
+            self.process_group.is_empty()
+        }
+        #[cfg(windows)]
+        {
+            self.job.is_empty()
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "process-tree containment requires Unix or Windows",
+            ))
+        }
+    }
+}
+
+struct AbortReport {
+    complete: bool,
+    detail: String,
+}
+
+fn abort_prepared_child(child: &mut Child) -> AbortReport {
+    #[cfg(unix)]
+    let process_id = child.id();
+    #[cfg(unix)]
+    let containment_cleanup = unix::abort_prepared(child);
+    #[cfg(not(unix))]
+    let containment_cleanup: std::io::Result<()> = Ok(());
+    let root_kill = child.kill();
+    let root_reap = bounded_reap(child);
+    #[cfg(unix)]
+    let containment_empty = root_reap.complete && bounded_prepared_empty(process_id);
+    #[cfg(windows)]
+    let containment_empty = root_reap.complete;
+    #[cfg(not(any(unix, windows)))]
+    let containment_empty = false;
+    AbortReport {
+        complete: root_reap.complete && containment_empty,
+        detail: format!(
+            "containment={containment_cleanup:?}, root-kill={root_kill:?}, \
+             root-reap={}, containment-empty={containment_empty}",
+            root_reap.detail
+        ),
+    }
+}
+
+fn abort_attached_child(child: &mut Child, containment: &ProcessContainment) -> AbortReport {
+    let containment_termination = containment.terminate();
+    let root_kill = child.kill();
+    let root_reap = bounded_reap(child);
+    let containment_empty = root_reap.complete && bounded_containment_empty(containment);
+    AbortReport {
+        complete: root_reap.complete && containment_empty,
+        detail: format!(
+            "containment-termination={containment_termination:?}, root-kill={root_kill:?}, \
+             root-reap={}, containment-empty={containment_empty}",
+            root_reap.detail
+        ),
+    }
+}
+
+fn bounded_reap(child: &mut Child) -> AbortReport {
+    let deadline = Instant::now() + SPAWN_ABORT_TIMEOUT;
+    loop {
+        match child_has_exited(child) {
+            Ok(true) => {
+                let result = child.wait();
+                let complete =
+                    result.is_ok() || result.as_ref().is_err_and(wait_error_means_reaped);
+                return AbortReport {
+                    complete,
+                    detail: format!("{result:?}"),
+                };
+            }
+            Ok(false) if Instant::now() < deadline => thread::sleep(SPAWN_ABORT_POLL),
+            Ok(false) => {
+                return AbortReport {
+                    complete: false,
+                    detail: "root did not exit before the abort deadline".to_owned(),
+                };
+            }
+            Err(error) if wait_error_means_reaped(&error) => {
+                return AbortReport {
+                    complete: true,
+                    detail: format!("already reaped: {error}"),
+                };
+            }
+            Err(error) => {
+                return AbortReport {
+                    complete: false,
+                    detail: format!("exit probe failed: {error}"),
+                };
+            }
+        }
+    }
+}
+
+fn bounded_containment_empty(containment: &ProcessContainment) -> bool {
+    let deadline = Instant::now() + SPAWN_ABORT_TIMEOUT;
+    loop {
+        match containment.is_empty() {
+            Ok(true) => return true,
+            Ok(false) if Instant::now() < deadline => thread::sleep(SPAWN_ABORT_POLL),
+            Ok(false) | Err(_) => return false,
+        }
+    }
+}
+
+#[cfg(unix)]
+fn bounded_prepared_empty(process_id: u32) -> bool {
+    let deadline = Instant::now() + SPAWN_ABORT_TIMEOUT;
+    loop {
+        match unix::prepared_is_empty(process_id) {
+            Ok(true) => return true,
+            Ok(false) if Instant::now() < deadline => thread::sleep(SPAWN_ABORT_POLL),
+            Ok(false) | Err(_) => return false,
+        }
+    }
+}
+
+fn resume_prepared(child: &Child) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        windows::resume_prepared(child)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = child;
+        Ok(())
     }
 }

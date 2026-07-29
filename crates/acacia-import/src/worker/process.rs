@@ -10,7 +10,9 @@ use acacia_asset::{
 use acacia_import_protocol::{SessionToken, WorkerInitialization};
 use uuid::Uuid;
 
-use super::containment::{child_has_exited, wait_error_means_reaped, ProcessContainment};
+use super::containment::{
+    child_has_exited, wait_error_means_reaped, ProcessContainment, ProcessSpawnStage,
+};
 use super::executable::{validate_worker_executable, WORKER_SESSION_TOKEN_ENV};
 use super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
 use super::process_retirement::ProcessRetirement;
@@ -288,19 +290,18 @@ fn spawn_contained(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
-    ProcessContainment::prepare(&mut command);
-    let mut child = command
-        .spawn()
-        .map_err(|source| WorkerStartupError::Spawn {
-            path: executable.to_path_buf(),
-            source,
-        })?;
-    let containment = ProcessContainment::attach(&child).map_err(|source| {
-        let _ = child.kill();
-        let _ = child.wait();
-        WorkerStartupError::Containment {
-            path: executable.to_path_buf(),
-            source,
+    let (mut child, containment) = ProcessContainment::spawn(&mut command).map_err(|error| {
+        let stage = error.stage();
+        let source = error.into_source();
+        match stage {
+            ProcessSpawnStage::Spawn => WorkerStartupError::Spawn {
+                path: executable.to_path_buf(),
+                source,
+            },
+            ProcessSpawnStage::Containment => WorkerStartupError::Containment {
+                path: executable.to_path_buf(),
+                source,
+            },
         }
     })?;
     let process_id = child.id();
