@@ -1,0 +1,85 @@
+use std::collections::BTreeSet;
+
+use acacia_core::AssetId;
+use acacia_loader::{AssetError, AssetLoader, LoadContext, TextAsset, TomlCatalog};
+
+use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
+
+use super::super::*;
+
+const RELOAD_ID: &str = "02000000-0000-4000-8000-000000000001";
+
+pub(super) fn asset_scope() -> (ScenarioScope, std::path::PathBuf) {
+    let metadata = metadata_with(
+        BTreeSet::from([ScenarioAdapter::AssetServer]),
+        ClockControl::None,
+        RandomnessControl::None,
+    );
+    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let root = install_planned_workspace(&mut scope);
+    (scope, root)
+}
+
+pub(super) fn reload_id() -> AssetId {
+    RELOAD_ID.parse().unwrap()
+}
+
+pub(super) fn reload_catalog(id: AssetId, key: &str, type_name: &str) -> TomlCatalog {
+    TomlCatalog::from_toml(&format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "{type_name}"
+content_group = 1
+offset = 0
+compressed_size = 3
+uncompressed_size = 3
+keys = ["project://assets/{key}"]
+"#
+    ))
+    .unwrap()
+}
+
+pub(super) struct PrefixLoader {
+    prefix: &'static str,
+    extension: &'static str,
+}
+
+impl PrefixLoader {
+    pub(super) const fn a() -> Self {
+        Self {
+            prefix: "a",
+            extension: "a",
+        }
+    }
+
+    pub(super) const fn b() -> Self {
+        Self {
+            prefix: "b",
+            extension: "b",
+        }
+    }
+}
+
+impl AssetLoader for PrefixLoader {
+    type Asset = TextAsset;
+
+    fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<TextAsset, AssetError> {
+        let content = std::str::from_utf8(bytes)
+            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        Ok(TextAsset {
+            text: format!("{}:{content}", self.prefix),
+        })
+    }
+
+    fn extensions(&self) -> &[&str] {
+        std::slice::from_ref(&self.extension)
+    }
+}
