@@ -1,0 +1,9 @@
+[project]
+name = "managed_runtime"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []

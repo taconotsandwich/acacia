@@ -38,6 +38,8 @@ mod adapter_installation;
 mod asset;
 mod editor_import_input_ui;
 mod evidence_lifecycle;
+#[cfg(not(target_arch = "wasm32"))]
+mod managed_runtime;
 mod negative_control_recording;
 mod runtime_partition;
 mod runtime_play_lifecycle;

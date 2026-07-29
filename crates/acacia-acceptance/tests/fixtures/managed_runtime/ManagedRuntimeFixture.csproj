@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <AcaciaGameAssembly>true</AcaciaGameAssembly>
+    <AcaciaEntryAssembly>true</AcaciaEntryAssembly>
+    <AcaciaEditor>true</AcaciaEditor>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="missing-export/**/*.cs" />
+    <CompilerVisibleProperty Include="AcaciaGameAssembly" />
+    <CompilerVisibleProperty Include="AcaciaEntryAssembly" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference
+      Include="$(AcaciaRepositoryRoot)/dotnet/Acacia/Engine/Acacia.Engine.csproj"
+      AdditionalProperties="AcaciaEditor=true" />
+    <ProjectReference
+      Include="$(AcaciaRepositoryRoot)/dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false" />
+    <ProjectReference
+      Include="$(AcaciaRepositoryRoot)/dotnet/Acacia/Weaver/Acacia.Weaver.csproj"
+      ReferenceOutputAssembly="false"
+      OutputItemType="AcaciaWeaverTool"
+      Private="false" />
+  </ItemGroup>
+  <Target
+    Name="AcaciaWeaveAssembly"
+    Condition="'$(AcaciaGameAssembly)' == 'true'"
+    AfterTargets="Compile"
+    Inputs="@(IntermediateAssembly);@(AcaciaWeaverTool)"
+    Outputs="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')">
+    <Error
+      Condition="'@(AcaciaWeaverTool)' == ''"
+      Text="The managed acceptance fixture requires the real Acacia Weaver output." />
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
+      Lines="@(ReferencePath)"
+      Overwrite="true" />
+    <Exec
+      Command="dotnet &quot;@(AcaciaWeaverTool)&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
+    <Touch
+      Files="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')"
+      AlwaysCreate="true" />
+  </Target>
+</Project>
