@@ -64,6 +64,7 @@ dependencies = [
  "acacia-node",
  "acacia-paths",
  "acacia-process-supervisor",
+ "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-rs",
  "acacia-scripting-core",
@@ -76,6 +77,8 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
