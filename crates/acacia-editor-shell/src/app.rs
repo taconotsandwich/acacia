@@ -13,6 +13,8 @@ use crate::dock::bind::DockState;
 #[cfg(test)]
 use crate::*;
 
+#[cfg(feature = "acceptance-hierarchy-driver")]
+pub(crate) mod acceptance_hierarchy_driver;
 mod action_context;
 mod action_registry;
 #[cfg(feature = "editor-package-acacia-animation")]

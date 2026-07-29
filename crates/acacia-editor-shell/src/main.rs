@@ -36,6 +36,10 @@ mod app;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(feature = "acceptance-hierarchy-driver")]
+    if app::acceptance_hierarchy_driver::requested() {
+        return app::acceptance_hierarchy_driver::run_stdio();
+    }
     if wants_help() {
         print_help();
         return Ok(());

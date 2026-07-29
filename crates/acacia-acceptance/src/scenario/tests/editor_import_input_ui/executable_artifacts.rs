@@ -25,7 +25,7 @@ impl ExecutableRole {
         match self {
             Self::AcaciaCli => "acacia",
             Self::ImportWorker => "acacia-import-worker",
-            Self::EditorUiDriver => "acacia-editor-ui-driver",
+            Self::EditorUiDriver => "acacia-editor-shell",
         }
     }
 
