@@ -1,5 +1,7 @@
+mod replication;
+
 use std::{
-    cell::{Ref, RefCell},
+    cell::{Ref, RefCell, RefMut},
     fmt,
     path::{Path, PathBuf},
     rc::Rc,
@@ -7,26 +9,42 @@ use std::{
 
 use acacia_net::core::transport::loopback::LoopbackFabric;
 
+pub use replication::{LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition};
+
 use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     ScenarioAdapterResources,
 };
+use crate::scenario::oracles::NetworkHealthProjection;
 use crate::{scenario::ScenarioScope, ScenarioAdapter};
 
 const RESOURCE_NAME: &str = "loopback";
 
 struct LoopbackState {
     fabric: Option<LoopbackFabric>,
+    replication: Option<LoopbackReplicationSession>,
+    close_trace: Vec<LoopbackCloseStep>,
 }
 
 impl LoopbackState {
     fn close(&mut self) -> Result<(), String> {
+        let mut failures = Vec::new();
+        if let Some(mut replication) = self.replication.take() {
+            if let Err(error) = replication.shutdown(&mut self.close_trace) {
+                failures.push(error);
+            }
+        }
         let fabric = self
             .fabric
             .take()
             .ok_or_else(|| "scenario loopback fabric was already closed".to_owned())?;
         drop(fabric);
-        Ok(())
+        self.close_trace.push(LoopbackCloseStep::FabricDropped);
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("; "))
+        }
     }
 }
 
@@ -64,6 +82,8 @@ impl LoopbackAdapter {
 
         let state = Rc::new(RefCell::new(LoopbackState {
             fabric: Some(LoopbackFabric::new()),
+            replication: None,
+            close_trace: Vec::with_capacity(3),
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
@@ -103,6 +123,68 @@ impl LoopbackAdapter {
                 .as_ref()
                 .expect("loopback fabric presence was checked before mapping")
         }))
+    }
+
+    pub fn start_health_replication(
+        &self,
+        initial_health: NetworkHealthProjection,
+    ) -> Result<(), String> {
+        let mut state = self
+            .state
+            .try_borrow_mut()
+            .map_err(|_| "scenario loopback fabric is already borrowed".to_owned())?;
+        if state.replication.is_some() {
+            return Err(
+                "scenario loopback replication peers were started more than once".to_owned(),
+            );
+        }
+        let fabric = state
+            .fabric
+            .as_ref()
+            .ok_or_else(|| "scenario loopback fabric is closed".to_owned())?;
+        let replication = LoopbackReplicationSession::start(fabric, initial_health)?;
+        state.replication = Some(replication);
+        Ok(())
+    }
+
+    pub fn replication(&self) -> Result<Ref<'_, LoopbackReplicationSession>, String> {
+        let state = self
+            .state
+            .try_borrow()
+            .map_err(|_| "scenario loopback state is already borrowed".to_owned())?;
+        if state.replication.is_none() {
+            return Err("scenario loopback replication peers are not running".to_owned());
+        }
+        Ok(Ref::map(state, |state| {
+            state
+                .replication
+                .as_ref()
+                .expect("loopback replication presence was checked before mapping")
+        }))
+    }
+
+    pub fn replication_mut(&self) -> Result<RefMut<'_, LoopbackReplicationSession>, String> {
+        let state = self
+            .state
+            .try_borrow_mut()
+            .map_err(|_| "scenario loopback state is already borrowed".to_owned())?;
+        if state.replication.is_none() {
+            return Err("scenario loopback replication peers are not running".to_owned());
+        }
+        Ok(RefMut::map(state, |state| {
+            state
+                .replication
+                .as_mut()
+                .expect("loopback replication presence was checked before mapping")
+        }))
+    }
+
+    pub fn close_trace(&self) -> Result<Vec<LoopbackCloseStep>, String> {
+        let state = self
+            .state
+            .try_borrow()
+            .map_err(|_| "scenario loopback state is already borrowed".to_owned())?;
+        Ok(state.close_trace.clone())
     }
 }
 

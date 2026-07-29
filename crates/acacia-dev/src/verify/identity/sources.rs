@@ -434,6 +434,12 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../acacia-acceptance/src/scenario/adapters/loopback.rs"),
     ),
     (
+        "crates/acacia-acceptance/src/scenario/adapters/loopback/replication.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/scenario/adapters/loopback/replication.rs"
+        ),
+    ),
+    (
         "crates/acacia-acceptance/src/scenario/adapters/runtime_play.rs",
         include_str!("../../../../acacia-acceptance/src/scenario/adapters/runtime_play.rs"),
     ),
@@ -444,6 +450,10 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-acceptance/src/scenario/oracles.rs",
         include_str!("../../../../acacia-acceptance/src/scenario/oracles.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/scenario/oracles/network.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/oracles/network.rs"),
     ),
     (
         "crates/acacia-acceptance/src/scenario/oracles/runtime.rs",

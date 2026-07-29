@@ -72,13 +72,19 @@ pub use qualification::{
     AcceptanceQualificationError, AcceptanceRunAuthoritySeed,
 };
 pub use scenario::{
-    project_complete_node_file, project_named_3d_node, project_world_roots, AssetServerAdapter,
+    project_complete_node_file, project_named_3d_node, project_world_roots,
+    qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
+    AppliedComponentRemovalProjection, AppliedReplicationEntryProjection,
+    AppliedReplicationMessageProjection, AssetServerAdapter, ExpectedOnePumpReplication,
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
-    RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
-    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
-    ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
-    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
+    LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
+    MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
+    NetworkStateProjection, OnePumpReplicationObservation, RuntimeNode3dProjection,
+    RuntimeNodeFileProjection, RuntimePlayAdapter, RuntimeRootNodeProjection,
+    RuntimeTransform3dProjection, RuntimeWorldRootsProjection, ScenarioAdapterResources,
+    ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry,
+    ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
+    ScenarioTeardownPhaseReport, ScenarioTeardownReport,
 };
 
 /// State threaded through the steps of one scenario.

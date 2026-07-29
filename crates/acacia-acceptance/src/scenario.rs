@@ -22,14 +22,20 @@ pub(crate) use adapters::fixed_timestep_seconds;
 use adapters::InstalledAdapterRegistry;
 pub use adapters::{
     AssetServerAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    LoopbackAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
+    LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
+    RuntimePlayAdapter, ScenarioAdapterResources,
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
 pub use oracles::{
     project_complete_node_file, project_named_3d_node, project_world_roots,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimeRootNodeProjection,
-    RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
+    qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
+    AppliedComponentRemovalProjection, AppliedReplicationEntryProjection,
+    AppliedReplicationMessageProjection, ExpectedOnePumpReplication,
+    MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
+    NetworkStateProjection, OnePumpReplicationObservation, RuntimeNode3dProjection,
+    RuntimeNodeFileProjection, RuntimeRootNodeProjection, RuntimeTransform3dProjection,
+    RuntimeWorldRootsProjection,
 };
 pub use plan::{ScenarioCompletionSink, ScenarioPlan};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
