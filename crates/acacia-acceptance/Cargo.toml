@@ -43,8 +43,11 @@ serde_json.workspace = true
 libc = "=0.2.186"
 
 [dev-dependencies]
+acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-ui = { path = "../acacia-ui", default-features = false }
+acacia-window = { path = "../acacia-window", default-features = false }
 tracing.workspace = true
 tracing-subscriber.workspace = true
