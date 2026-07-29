@@ -113,9 +113,9 @@ fn validate_assignment_policy(
         (CoverageBatch::E9, 14),
         (CoverageBatch::E10, 41),
         (CoverageBatch::E11, 26),
-        (CoverageBatch::E12, 19),
+        (CoverageBatch::E12, 20),
     ]);
-    if actual != expected || assignments.len() != 100 {
+    if actual != expected || assignments.len() != 101 {
         return Err(format!(
             "durable coverage-batch package ratchet changed; expected={expected:?}, actual={actual:?}"
         ));

@@ -60,6 +60,7 @@ acacia-obj	E10
 acacia-paths	E9
 acacia-pkg	E9
 acacia-post	E10
+acacia-process-supervisor	E12
 acacia-profiler	E11
 acacia-project	E9
 acacia-reflect	E9
