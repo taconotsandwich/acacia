@@ -15,23 +15,25 @@ use cucumber::{
 use crate::feature_identity::FeatureCorpusSnapshot;
 
 #[cfg(test)]
-pub(crate) use catalog::ScenarioApprovalSpec;
+pub(crate) use catalog::TestAuthorityScenario;
 pub use catalog::{
-    checked_in_scenario_catalog, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioCatalogEntry,
-    ScenarioReviewStatus,
+    checked_in_scenario_catalog, ReviewedFeatureCorpus, ReviewedFeatureExecution, ScenarioCatalog,
+    ScenarioCatalogEntry, ScenarioReviewStatus,
 };
 pub use execution::{
-    required_runner_capabilities, validate_runner_capability_environment, ExecutionClass,
-    ExecutionPartition, RunnerCapability, GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
+    required_runner_capabilities, validate_runner_capability_environment, ExecutionPartition,
+    ExecutionTarget, RunnerCapability, ANDROID_TOOLCHAIN_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV,
+    GPU_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
+    TARGET_DEVICE_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
 pub(crate) use metadata::{
-    criticality_tag, independence_tag, parse_canonical_seed, parse_criticality, parse_independence,
+    criticality_tag, independence_tag, parse_criticality, parse_independence,
+    platform_binding_violations,
 };
 pub use metadata::{
-    AcceptanceEnvironment, FixedTimestep, RandomnessControl, ScenarioDeterminism, ScenarioMetadata,
+    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
+    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
 };
-#[cfg(test)]
-pub(crate) use schema::EXECUTION_TAGS;
 
 /// All violations found in one feature-suite preflight.
 #[derive(Clone, Debug, Eq, PartialEq)]

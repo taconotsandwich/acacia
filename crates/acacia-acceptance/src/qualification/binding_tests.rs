@@ -1,17 +1,91 @@
 use std::{fs, path::Path};
 
-use super::qualify_acceptance_report;
+use acacia_validation::ValidationOutcome;
+
 use super::test_support::{
-    approved_catalog, envelope_for_reviewed, feature_snapshot, fixtures, report, reviewed_corpus,
-    scenario, scenario_evidence, TempRepository, TEST_REVISION,
+    approved_catalog, automated, catalog_with_statuses, envelope_for_reviewed, feature_snapshot,
+    fixtures, report, reviewed_corpus, scenario, scenario_evidence, TempRepository, TEST_REVISION,
 };
+use super::{qualify_acceptance_report, qualify_acceptance_reports, AcceptanceEvidenceSubmission};
 use crate::{
-    checked_in_scenario_catalog, fixture::fixture_content_digest, review_feature_corpus,
-    ExecutionClass, FeatureCorpusSnapshot, ScenarioReviewStatus,
+    checked_in_scenario_catalog, contract::TestAuthorityScenario, fixture::fixture_content_digest,
+    review_feature_corpus, AcceptanceEnvironment, ExecutionPartition, FeatureCorpusSnapshot,
+    ScenarioCatalog, ScenarioEvidenceCollector, ScenarioReviewStatus,
 };
 
 #[test]
-fn checked_in_disputed_catalog_blocks_review_before_any_qualification_api() {
+fn fixed_test_authority_rejects_an_empty_approval_gate() {
+    let error = ScenarioCatalog::from_test_authority(&[]).unwrap_err();
+    assert!(error.contains("must not be empty"));
+}
+
+#[test]
+fn approved_and_disputed_rows_coexist_without_fake_passing_or_cross_blocking() {
+    let repository = TempRepository::new();
+    let approved = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let disputed = scenario(&repository, TestAuthorityScenario::HeadlessB);
+    let catalog = catalog_with_statuses(
+        &repository,
+        &[(
+            TestAuthorityScenario::HeadlessB,
+            ScenarioReviewStatus::Disputed,
+        )],
+    );
+    let reviewed = catalog
+        .review_for_tests(repository.root(), feature_snapshot(&repository))
+        .unwrap();
+    let partition =
+        ExecutionPartition::from_reviewed(&reviewed, automated(AcceptanceEnvironment::Headless))
+            .unwrap();
+    assert_eq!(
+        partition.scenario_ids(),
+        &std::collections::BTreeSet::from([approved.scenario_id.to_string()])
+    );
+    assert!(!partition
+        .scenario_ids()
+        .contains(disputed.scenario_id.as_str()));
+
+    let collector = ScenarioEvidenceCollector::new(
+        reviewed.metadata().to_vec(),
+        fixtures(reviewed.metadata()),
+        partition,
+    )
+    .unwrap();
+    let error = collector
+        .finish()
+        .expect_err("an empty run must report its exact approved evidence partition");
+    assert!(error.to_string().contains(approved.scenario_id.as_str()));
+    assert!(!error.to_string().contains(disputed.scenario_id.as_str()));
+
+    let resolved = fixtures(reviewed.metadata());
+    let approved_report = report(vec![scenario_evidence(&approved)]);
+    let aggregate = qualify_acceptance_reports(
+        &reviewed,
+        &resolved,
+        vec![AcceptanceEvidenceSubmission {
+            envelope: envelope_for_reviewed(
+                &reviewed,
+                reviewed.metadata(),
+                &resolved,
+                approved_report,
+                "mixed-review-run",
+            ),
+            evidence_locator: "mixed-review.evidence".to_owned(),
+        }],
+        Vec::new(),
+        TEST_REVISION,
+    )
+    .unwrap();
+    assert_eq!(aggregate.outcome(), ValidationOutcome::Disputed);
+    assert!(!aggregate.qualifies_scope());
+    assert_eq!(
+        aggregate.disputed_scenario_ids(),
+        &[disputed.scenario_id.to_string()]
+    );
+}
+
+#[test]
+fn checked_in_disputed_catalog_reviews_but_has_no_approved_execution_partition() {
     let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
@@ -19,16 +93,16 @@ fn checked_in_disputed_catalog_blocks_review_before_any_qualification_api() {
     let snapshot =
         FeatureCorpusSnapshot::capture(repository_root.join(super::INVENTORY_DOCUMENT)).unwrap();
 
-    let error = review_feature_corpus(&repository_root, snapshot).unwrap_err();
-
-    let display = error.to_string();
+    let reviewed = review_feature_corpus(&repository_root, snapshot).unwrap();
     let catalog = checked_in_scenario_catalog();
     assert_eq!(catalog.entries().len(), 4);
     for entry in catalog.entries() {
         assert_eq!(entry.review_status(), ScenarioReviewStatus::Disputed);
-        assert!(display.contains(entry.scenario_id().as_str()));
     }
-    assert!(display.contains("remain disputed"));
+    let error =
+        ExecutionPartition::from_reviewed(&reviewed, automated(AcceptanceEnvironment::Headless))
+            .unwrap_err();
+    assert!(error.contains("contains no approved scenarios"));
 }
 
 #[test]
@@ -39,16 +113,8 @@ fn review_rejects_an_empty_or_partial_closed_catalog_inventory() {
     assert!(empty_error.contains("no .feature files"));
 
     let repository = TempRepository::new();
-    let selected = scenario(
-        &repository,
-        "review-selected-001",
-        ExecutionClass::Deterministic,
-    );
-    let _omitted = scenario(
-        &repository,
-        "review-omitted-001",
-        ExecutionClass::Deterministic,
-    );
+    let selected = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let _omitted = scenario(&repository, TestAuthorityScenario::HeadlessB);
     let partial =
         FeatureCorpusSnapshot::capture(repository.root().join(&selected.source_path)).unwrap();
     let error = approved_catalog(&repository)
@@ -56,17 +122,13 @@ fn review_rejects_an_empty_or_partial_closed_catalog_inventory() {
         .unwrap_err();
 
     assert!(error.contains("does not exactly match the closed scenario catalog"));
-    assert!(error.contains("review-omitted-001"));
+    assert!(error.contains(TestAuthorityScenario::HeadlessB.id()));
 }
 
 #[test]
-fn review_rejects_feature_sources_without_an_approved_scenario() {
+fn review_rejects_feature_sources_without_a_catalog_scenario() {
     let repository = TempRepository::new();
-    let _metadata = scenario(
-        &repository,
-        "review-bound-source-001",
-        ExecutionClass::Deterministic,
-    );
+    let _metadata = scenario(&repository, TestAuthorityScenario::HeadlessA);
     fs::write(
         repository
             .root()
@@ -80,7 +142,7 @@ fn review_rejects_feature_sources_without_an_approved_scenario() {
         .review_for_tests(repository.root(), feature_snapshot(&repository))
         .unwrap_err();
 
-    assert!(error.contains("sources with no approved catalog scenario"));
+    assert!(error.contains("sources with no reviewed catalog scenario"));
     assert!(error.contains("unreviewed.feature"));
 }
 
@@ -88,11 +150,7 @@ fn review_rejects_feature_sources_without_an_approved_scenario() {
 fn review_rejects_snapshot_sources_outside_the_trusted_inventory() {
     let trusted = TempRepository::new();
     let external = TempRepository::new();
-    let _metadata = scenario(
-        &external,
-        "review-external-001",
-        ExecutionClass::Deterministic,
-    );
+    let _metadata = scenario(&external, TestAuthorityScenario::HeadlessA);
 
     let error = approved_catalog(&external)
         .review_for_tests(trusted.root(), feature_snapshot(&external))
@@ -104,11 +162,7 @@ fn review_rejects_snapshot_sources_outside_the_trusted_inventory() {
 #[test]
 fn review_rejects_repository_sources_outside_the_trusted_inventory() {
     let repository = TempRepository::new();
-    let metadata = scenario(
-        &repository,
-        "review-wrong-inventory-001",
-        ExecutionClass::Deterministic,
-    );
+    let metadata = scenario(&repository, TestAuthorityScenario::HeadlessA);
     let outside = repository.root().join("outside.feature");
     fs::copy(repository.root().join(&metadata.source_path), &outside).unwrap();
     let snapshot = FeatureCorpusSnapshot::capture(outside).unwrap();
@@ -123,11 +177,7 @@ fn review_rejects_repository_sources_outside_the_trusted_inventory() {
 #[test]
 fn review_rejects_catalog_metadata_drift_before_digest_approval() {
     let repository = TempRepository::new();
-    let metadata = scenario(
-        &repository,
-        "review-metadata-drift-001",
-        ExecutionClass::Deterministic,
-    );
+    let metadata = scenario(&repository, TestAuthorityScenario::HeadlessA);
     let source = repository.root().join(metadata.source_path);
     let original = fs::read_to_string(&source).unwrap();
     fs::write(
@@ -147,11 +197,7 @@ fn review_rejects_catalog_metadata_drift_before_digest_approval() {
 #[test]
 fn review_rejects_approved_source_relocation_inside_the_inventory() {
     let repository = TempRepository::new();
-    let metadata = scenario(
-        &repository,
-        "review-relocated-source-001",
-        ExecutionClass::Deterministic,
-    );
+    let metadata = scenario(&repository, TestAuthorityScenario::HeadlessA);
     let original = repository.root().join(metadata.source_path);
     let relocated = repository
         .root()
@@ -170,11 +216,7 @@ fn review_rejects_approved_source_relocation_inside_the_inventory() {
 #[test]
 fn immutable_reviewed_snapshot_defeats_same_metadata_step_swaps() {
     let repository = TempRepository::new();
-    let metadata = vec![scenario(
-        &repository,
-        "binding-feature-001",
-        ExecutionClass::Deterministic,
-    )];
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let resolved = fixtures(&metadata);
     let reviewed = reviewed_corpus(&repository);
     let envelope = envelope_for_reviewed(
@@ -201,6 +243,15 @@ fn immutable_reviewed_snapshot_defeats_same_metadata_step_swaps() {
         .collect::<Vec<_>>();
     assert!(reviewed_steps.contains(&"observed"));
     assert!(!reviewed_steps.contains(&"mutated!"));
+    let execution = reviewed.materialize_for_execution().unwrap();
+    let executed_source = fs::read_to_string(
+        execution
+            .path()
+            .join(format!("{}.feature", TestAuthorityScenario::HeadlessA.id())),
+    )
+    .unwrap();
+    assert!(executed_source.contains("Then observed"));
+    assert!(!executed_source.contains("Then mutated!"));
 
     let qualification = qualify_acceptance_report(
         &reviewed,
@@ -216,11 +267,7 @@ fn immutable_reviewed_snapshot_defeats_same_metadata_step_swaps() {
 #[test]
 fn qualification_rejects_permission_only_fixture_identity_mutation() {
     let repository = TempRepository::new();
-    let metadata = vec![scenario(
-        &repository,
-        "binding-mode-001",
-        ExecutionClass::Deterministic,
-    )];
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let original = fixtures(&metadata);
     let reviewed = reviewed_corpus(&repository);
     let envelope = envelope_for_reviewed(
@@ -231,7 +278,9 @@ fn qualification_rejects_permission_only_fixture_identity_mutation() {
         "mode-binding-run",
     );
     let mut changed = original;
-    let fixture = changed.get_mut("binding-mode-001").unwrap();
+    let fixture = changed
+        .get_mut(TestAuthorityScenario::HeadlessA.id())
+        .unwrap();
     fixture.files[0].permission_mode ^= 0o100;
     fixture.content_digest = fixture_content_digest(&fixture.files);
 

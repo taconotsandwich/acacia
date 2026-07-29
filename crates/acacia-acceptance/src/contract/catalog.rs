@@ -2,7 +2,10 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Component, Path, PathBuf},
-    sync::OnceLock,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        OnceLock,
+    },
 };
 
 use acacia_validation::{
@@ -11,10 +14,15 @@ use acacia_validation::{
 };
 
 use super::{
-    validate_feature_schema, AcceptanceEnvironment, ExecutionClass, FixedTimestep,
-    RandomnessControl, ScenarioDeterminism, ScenarioMetadata,
+    validate_feature_schema, AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep,
+    PlatformTarget, RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
 };
 use crate::feature_identity::FeatureCorpusSnapshot;
+
+#[cfg(test)]
+mod test_authority;
+#[cfg(test)]
+pub(crate) use test_authority::TestAuthorityScenario;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ScenarioReviewStatus {
@@ -38,9 +46,13 @@ pub struct ScenarioCatalogEntry {
     criticality: RequirementCriticality,
     oracle_class: OracleClass,
     oracle_independence: OracleIndependence,
+    automation: AutomationMode,
+    clock: ClockControl,
+    randomness: RandomnessControl,
     environment: AcceptanceEnvironment,
-    execution_class: ExecutionClass,
-    determinism: ScenarioDeterminism,
+    platform_target: Option<PlatformTarget>,
+    adapters: BTreeSet<ScenarioAdapter>,
+    capabilities: BTreeSet<ScenarioCapability>,
     review_status: ScenarioReviewStatus,
     reviewed_source_path: Option<PathBuf>,
     reviewed_source_digest: Option<EvidenceDigest>,
@@ -86,6 +98,24 @@ pub struct ReviewedFeatureCorpus {
     catalog: ScenarioCatalog,
 }
 
+#[derive(Debug)]
+pub struct ReviewedFeatureExecution {
+    root: PathBuf,
+}
+
+impl ReviewedFeatureExecution {
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.root
+    }
+}
+
+impl Drop for ReviewedFeatureExecution {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+
 impl ReviewedFeatureCorpus {
     #[must_use]
     pub fn features(&self) -> &[cucumber::gherkin::Feature] {
@@ -113,22 +143,50 @@ impl ReviewedFeatureCorpus {
     pub(crate) fn catalog(&self) -> &ScenarioCatalog {
         &self.catalog
     }
-}
 
-#[cfg(test)]
-#[derive(Clone)]
-pub(crate) struct ScenarioApprovalSpec {
-    pub(crate) scenario_id: GherkinScenarioId,
-    pub(crate) requirement_id: RequirementId,
-    pub(crate) evidence_id: EvidenceDefinitionId,
-    pub(crate) criticality: RequirementCriticality,
-    pub(crate) oracle_class: OracleClass,
-    pub(crate) oracle_independence: OracleIndependence,
-    pub(crate) environment: AcceptanceEnvironment,
-    pub(crate) execution_class: ExecutionClass,
-    pub(crate) determinism: ScenarioDeterminism,
-    pub(crate) reviewed_source_path: PathBuf,
-    pub(crate) reviewed_source_digest: EvidenceDigest,
+    pub fn materialize_for_execution(&self) -> Result<ReviewedFeatureExecution, String> {
+        static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+        let inventory = self
+            .repository_root
+            .join("crates/acacia-acceptance/tests/features");
+        let root = std::env::temp_dir().join(format!(
+            "acacia-reviewed-features-{}-{}",
+            std::process::id(),
+            SEQUENCE.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&root).map_err(|error| {
+            format!(
+                "create immutable reviewed execution directory {}: {error}",
+                root.display()
+            )
+        })?;
+        let execution = ReviewedFeatureExecution { root };
+        for source in self.snapshot.sources() {
+            let relative = source.source_path.strip_prefix(&inventory).map_err(|_| {
+                format!(
+                    "reviewed source {} is outside trusted inventory {}",
+                    source.source_path.display(),
+                    inventory.display()
+                )
+            })?;
+            let destination = execution.root.join(relative);
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent).map_err(|error| {
+                    format!(
+                        "create reviewed execution directory {}: {error}",
+                        parent.display()
+                    )
+                })?;
+            }
+            fs::write(&destination, &source.contents).map_err(|error| {
+                format!(
+                    "write reviewed execution source {}: {error}",
+                    destination.display()
+                )
+            })?;
+        }
+        Ok(execution)
+    }
 }
 
 impl ScenarioCatalog {
@@ -201,9 +259,13 @@ impl ScenarioCatalog {
             if entry.criticality != scenario.criticality
                 || entry.oracle_class != scenario.oracle_class
                 || entry.oracle_independence != scenario.oracle_independence
+                || entry.automation != scenario.automation
+                || entry.clock != scenario.clock
+                || entry.randomness != scenario.randomness
                 || entry.environment != scenario.environment
-                || entry.execution_class != scenario.execution_class
-                || entry.determinism != scenario.determinism
+                || entry.platform_target != scenario.platform_target
+                || entry.adapters != scenario.adapters
+                || entry.capabilities != scenario.capabilities
             {
                 violations.push(format!(
                     "{location}: authored qualification metadata for scenario `{}` differs from \
@@ -275,7 +337,6 @@ impl ScenarioCatalog {
                 violations.join("; ")
             ));
         }
-        let mut disputed = Vec::new();
         let mut reviewed_sources = BTreeSet::new();
         for scenario in &metadata {
             let Some(entry) = self
@@ -295,29 +356,52 @@ impl ScenarioCatalog {
                     scenario.scenario_id, scenario.requirement_id
                 ));
             }
-            if entry.review_status == ScenarioReviewStatus::Disputed {
-                disputed.push(scenario.scenario_id.to_string());
+            let source = snapshot.source(&scenario.source_path).ok_or_else(|| {
+                format!(
+                    "source for scenario `{}` at {} is absent from the immutable feature snapshot",
+                    scenario.scenario_id,
+                    scenario.source_path.display()
+                )
+            })?;
+            reviewed_sources.insert(source.source_path.clone());
+            let approval = match (
+                entry.review_status,
+                entry.reviewed_source_path.as_ref(),
+                entry.reviewed_source_digest.as_ref(),
+            ) {
+                (ScenarioReviewStatus::Approved, Some(path), Some(digest)) => Some((path, digest)),
+                (ScenarioReviewStatus::Approved, None, _) => {
+                    return Err(format!(
+                        "approved scenario `{}` has no reviewed source path",
+                        scenario.scenario_id
+                    ));
+                }
+                (ScenarioReviewStatus::Approved, _, None) => {
+                    return Err(format!(
+                        "approved scenario `{}` has no reviewed source digest",
+                        scenario.scenario_id
+                    ));
+                }
+                (ScenarioReviewStatus::Disputed, Some(path), Some(digest)) => Some((path, digest)),
+                (ScenarioReviewStatus::Disputed, None, None) => None,
+                (ScenarioReviewStatus::Disputed, _, _) => {
+                    return Err(format!(
+                        "disputed scenario `{}` must declare both reviewed source path and digest \
+                         or neither",
+                        scenario.scenario_id
+                    ));
+                }
+            };
+            let Some((reviewed_path, reviewed_digest)) = approval else {
                 continue;
-            }
-            let reviewed_digest = entry.reviewed_source_digest.as_ref().ok_or_else(|| {
-                format!(
-                    "approved scenario `{}` has no reviewed source digest",
-                    scenario.scenario_id
-                )
-            })?;
-            let reviewed_path = entry.reviewed_source_path.as_ref().ok_or_else(|| {
-                format!(
-                    "approved scenario `{}` has no reviewed source path",
-                    scenario.scenario_id
-                )
-            })?;
+            };
             if reviewed_path.as_os_str().is_empty()
                 || !reviewed_path
                     .components()
                     .all(|component| matches!(component, Component::Normal(_)))
             {
                 return Err(format!(
-                    "approved scenario `{}` has a non-canonical reviewed source path {}",
+                    "reviewed scenario `{}` has a non-canonical source path {}",
                     scenario.scenario_id,
                     reviewed_path.display()
                 ));
@@ -325,20 +409,13 @@ impl ScenarioCatalog {
             let expected_source = repository_root.join(reviewed_path);
             if !expected_source.starts_with(&trusted_inventory) {
                 return Err(format!(
-                    "approved scenario `{}` has reviewed source path {} outside trusted feature \
+                    "reviewed scenario `{}` has source path {} outside trusted feature \
                      inventory {}",
                     scenario.scenario_id,
                     reviewed_path.display(),
                     trusted_inventory.display()
                 ));
             }
-            let source = snapshot.source(&scenario.source_path).ok_or_else(|| {
-                format!(
-                    "reviewed source for scenario `{}` at {} is absent from the immutable feature snapshot",
-                    scenario.scenario_id,
-                    scenario.source_path.display()
-                )
-            })?;
             if source.source_path != expected_source {
                 return Err(format!(
                     "reviewed source path for scenario `{}` is {}, not approved path {}",
@@ -354,13 +431,6 @@ impl ScenarioCatalog {
                     source.source_path.display()
                 ));
             }
-            reviewed_sources.insert(source.source_path.clone());
-        }
-        if !disputed.is_empty() {
-            return Err(format!(
-                "acceptance scenarios remain disputed and cannot qualify evidence before review: \
-                 {disputed:?}"
-            ));
         }
         let unreviewed_sources = snapshot
             .sources()
@@ -370,7 +440,7 @@ impl ScenarioCatalog {
             .collect::<Vec<_>>();
         if !unreviewed_sources.is_empty() {
             return Err(format!(
-                "immutable feature snapshot contains sources with no approved catalog scenario: \
+                "immutable feature snapshot contains sources with no reviewed catalog scenario: \
                  {unreviewed_sources:?}"
             ));
         }
@@ -390,30 +460,6 @@ impl ScenarioCatalog {
             .iter()
             .find(|entry| entry.scenario_id() == scenario_id)
             .map(ScenarioCatalogEntry::evidence_id)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn approved_for_tests(approvals: Vec<ScenarioApprovalSpec>) -> Self {
-        let entries = approvals
-            .iter()
-            .map(|approval| ScenarioCatalogEntry {
-                binding: GherkinScenarioBinding::new(
-                    approval.scenario_id.clone(),
-                    approval.requirement_id.clone(),
-                    approval.evidence_id.clone(),
-                ),
-                criticality: approval.criticality,
-                oracle_class: approval.oracle_class,
-                oracle_independence: approval.oracle_independence,
-                environment: approval.environment,
-                execution_class: approval.execution_class,
-                determinism: approval.determinism,
-                review_status: ScenarioReviewStatus::Approved,
-                reviewed_source_path: Some(approval.reviewed_source_path.clone()),
-                reviewed_source_digest: Some(approval.reviewed_source_digest.clone()),
-            })
-            .collect();
-        Self::new(entries).expect("explicit test approvals produce a valid scenario catalog")
     }
 
     #[cfg(test)]
@@ -471,15 +517,16 @@ pub fn checked_in_scenario_catalog() -> &'static ScenarioCatalog {
                     criticality: RequirementCriticality::Required,
                     oracle_class,
                     oracle_independence: OracleIndependence::IndependentlyDerived,
+                    automation: AutomationMode::Automated,
+                    clock: ClockControl::Fixed(
+                        FixedTimestep::parse("1/60")
+                            .expect("checked-in fixed timestep is canonical"),
+                    ),
+                    randomness: RandomnessControl::None,
                     environment: AcceptanceEnvironment::Headless,
-                    execution_class: ExecutionClass::Deterministic,
-                    determinism: ScenarioDeterminism {
-                        randomness: Some(RandomnessControl::None),
-                        fixed_timestep: Some(
-                            FixedTimestep::parse("1/60")
-                                .expect("checked-in fixed timestep is canonical"),
-                        ),
-                    },
+                    platform_target: None,
+                    adapters: BTreeSet::from([ScenarioAdapter::RuntimePlay]),
+                    capabilities: BTreeSet::new(),
                     review_status: ScenarioReviewStatus::Disputed,
                     reviewed_source_path: None,
                     reviewed_source_digest: None,

@@ -7,7 +7,9 @@ use acacia_validation::{
     EvidenceDigest, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
 };
 
-use crate::{ExecutionClass, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata};
+use crate::{
+    ExecutionPartition, ExecutionTarget, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata,
+};
 
 use super::{
     catalog_from_metadata, invalid_input, require_nonempty, AcceptanceQualificationError,
@@ -24,28 +26,28 @@ pub(super) struct TrustedRepository<'corpus> {
 pub fn acceptance_catalog_digest(
     reviewed: &ReviewedFeatureCorpus,
     repository_revision: &str,
-    execution_class: ExecutionClass,
+    target: ExecutionTarget,
 ) -> Result<EvidenceDigest, AcceptanceQualificationError> {
     require_nonempty(repository_revision, "repository revision")?;
     let metadata = reviewed.metadata();
     let repository = TrustedRepository::open(reviewed)?;
     repository.require_complete_inventory(metadata, reviewed.catalog())?;
+    let partition = ExecutionPartition::from_reviewed(reviewed, target).map_err(invalid_input)?;
     let selected = metadata
         .iter()
-        .filter(|scenario| scenario.execution_class == execution_class)
+        .filter(|scenario| {
+            partition
+                .scenario_ids()
+                .contains(scenario.scenario_id.as_str())
+        })
         .cloned()
         .collect::<Vec<_>>();
-    if selected.is_empty() {
-        return Err(invalid_input(format!(
-            "trusted acceptance inventory contains no {execution_class} scenarios"
-        )));
-    }
     catalog_from_metadata(
         &repository,
         reviewed.catalog(),
         &selected,
         repository_revision,
-        Some(execution_class),
+        Some(target),
     )?
     .digest()
     .map_err(AcceptanceQualificationError::Catalog)

@@ -3,16 +3,19 @@ use std::collections::BTreeMap;
 use acacia_validation::{EvidenceDigest, OracleIndependence, ValidationOutcome};
 
 use super::test_support::{
-    fixture, fixtures, qualify, report, scenario, scenario_evidence, TempRepository,
+    automated, fixture, fixtures, qualify, report, scenario, scenario_evidence, TempRepository,
 };
-use crate::{fixture::fixture_content_digest, EvidenceReport, ExecutionClass};
+use crate::{
+    contract::TestAuthorityScenario, fixture::fixture_content_digest, AcceptanceEnvironment,
+    EvidenceReport,
+};
 
 #[test]
 fn complete_selected_suite_qualifies_its_exact_scope() {
     let repository = TempRepository::new();
     let metadata = vec![
-        scenario(&repository, "first-001", ExecutionClass::Deterministic),
-        scenario(&repository, "second-001", ExecutionClass::Deterministic),
+        scenario(&repository, TestAuthorityScenario::HeadlessA),
+        scenario(&repository, TestAuthorityScenario::HeadlessB),
     ];
     let qualification = qualify(
         &repository,
@@ -35,15 +38,18 @@ fn complete_selected_suite_qualifies_its_exact_scope() {
 }
 
 #[test]
-fn other_execution_classes_do_not_poison_a_complete_deterministic_partition() {
+fn other_execution_targets_do_not_poison_a_complete_partition() {
     let repository = TempRepository::new();
-    let deterministic = scenario(&repository, "selected-001", ExecutionClass::Deterministic);
-    let manual = scenario(&repository, "manual-001", ExecutionClass::Manual);
+    let deterministic = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let manual = scenario(&repository, TestAuthorityScenario::ManualHeadless);
     let metadata = vec![deterministic.clone(), manual.clone()];
     let report = report(vec![scenario_evidence(&deterministic)]);
 
     let qualification = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap();
-    assert_eq!(qualification.execution_class, ExecutionClass::Deterministic);
+    assert_eq!(
+        qualification.target,
+        automated(AcceptanceEnvironment::Headless)
+    );
     assert_eq!(qualification.catalog.requirements.len(), 1);
     assert_eq!(
         qualification.catalog.requirements[0].id,
@@ -62,10 +68,10 @@ fn other_execution_classes_do_not_poison_a_complete_deterministic_partition() {
 }
 
 #[test]
-fn filtered_deterministic_scenarios_are_reported_not_run() {
+fn filtered_scenarios_are_reported_not_run() {
     let repository = TempRepository::new();
-    let selected = scenario(&repository, "selected-001", ExecutionClass::Deterministic);
-    let omitted = scenario(&repository, "omitted-001", ExecutionClass::Deterministic);
+    let selected = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let omitted = scenario(&repository, TestAuthorityScenario::HeadlessB);
     let metadata = vec![selected.clone(), omitted.clone()];
     let report = report(vec![scenario_evidence(&selected)]);
 
@@ -88,11 +94,7 @@ fn filtered_deterministic_scenarios_are_reported_not_run() {
 #[test]
 fn report_metadata_drift_fails_before_assessment() {
     let repository = TempRepository::new();
-    let metadata = vec![scenario(
-        &repository,
-        "drift-001",
-        ExecutionClass::Deterministic,
-    )];
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let mut evidence = scenario_evidence(&metadata[0]);
     evidence.oracle_independence = OracleIndependence::ImplementationCoupled;
     let report = report(vec![evidence]);
@@ -106,29 +108,20 @@ fn report_metadata_drift_fails_before_assessment() {
 #[test]
 fn report_execution_scope_cannot_relabel_a_scenario_partition() {
     let repository = TempRepository::new();
-    let metadata = vec![scenario(
-        &repository,
-        "scope-drift-001",
-        ExecutionClass::Deterministic,
-    )];
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let mut evidence = scenario_evidence(&metadata[0]);
-    evidence.execution_class = ExecutionClass::Gpu;
-    let report = EvidenceReport::new(ExecutionClass::Gpu, vec![evidence]).unwrap();
+    evidence.environment = AcceptanceEnvironment::Gpu;
+    let report =
+        EvidenceReport::new(automated(AcceptanceEnvironment::Gpu), vec![evidence]).unwrap();
 
     let error = qualify(&repository, &metadata, &fixtures(&metadata), report).unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("trusted acceptance inventory contains no gpu scenarios"));
+    assert!(error.to_string().contains("contains no approved scenarios"));
 }
 
 #[test]
 fn report_fixture_digest_drift_fails_before_assessment() {
     let repository = TempRepository::new();
-    let metadata = vec![scenario(
-        &repository,
-        "fixture-drift-001",
-        ExecutionClass::Deterministic,
-    )];
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let expected_fixtures = fixtures(&metadata);
     let mut evidence = scenario_evidence(&metadata[0]);
     evidence.fixture.files[0].contents = b"[project]\nname = \"mutated\"\n".to_vec();
@@ -147,11 +140,7 @@ fn report_fixture_digest_drift_fails_before_assessment() {
 #[test]
 fn missing_fixture_identity_fails_before_assessment() {
     let repository = TempRepository::new();
-    let metadata = vec![scenario(
-        &repository,
-        "fixture-omission-001",
-        ExecutionClass::Deterministic,
-    )];
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let report = report(vec![scenario_evidence(&metadata[0])]);
 
     let error = qualify(&repository, &metadata, &BTreeMap::new(), report).unwrap_err();
@@ -163,11 +152,7 @@ fn missing_fixture_identity_fails_before_assessment() {
 #[test]
 fn extra_fixture_identity_fails_before_assessment() {
     let repository = TempRepository::new();
-    let metadata = vec![scenario(
-        &repository,
-        "fixture-selected-001",
-        ExecutionClass::Deterministic,
-    )];
+    let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let report = report(vec![scenario_evidence(&metadata[0])]);
     let mut expected_fixtures = fixtures(&metadata);
     expected_fixtures.insert("fixture-extra-001".to_owned(), fixture("fixture-extra-001"));

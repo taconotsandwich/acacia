@@ -3,14 +3,16 @@ mod steps;
 use std::{
     collections::BTreeSet,
     fs,
+    path::Path,
     sync::atomic::{AtomicU64, Ordering},
 };
 
 use acacia_acceptance::{
-    checked_in_scenario_catalog, default_features_path, load_features, validate_feature_metadata,
-    validate_feature_suite, AcceptanceEnvironment, AcceptanceWorld, ExecutionClass,
-    ExecutionPartition, FeatureCorpusSnapshot, GherkinScenarioId, OracleClass, OracleIndependence,
-    RandomnessControl, RequirementCriticality, RequirementId, ScenarioMetadata,
+    checked_in_scenario_catalog, default_features_path, load_features, review_feature_corpus,
+    validate_feature_metadata, validate_feature_suite, AcceptanceEnvironment, AcceptanceWorld,
+    AutomationMode, ClockControl, ExecutionPartition, ExecutionTarget, FeatureCorpusSnapshot,
+    GherkinScenarioId, OracleClass, OracleIndependence, PlatformTarget, RandomnessControl,
+    RequirementCriticality, RequirementId, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
     ScenarioReviewStatus,
 };
 use cucumber::World;
@@ -30,43 +32,25 @@ fn checked_in_features_satisfy_closed_schema_and_exact_step_matches() {
 }
 
 #[test]
-fn deterministic_dev_filter_selects_the_exact_checked_in_scenarios() {
-    let features =
-        load_features(default_features_path()).expect("checked-in Gherkin features must parse");
-    let metadata = validate_feature_suite(&features, &AcceptanceWorld::collection())
-        .expect("filter selection is meaningful only for a valid feature corpus");
-    let partition = ExecutionPartition::from_metadata(&metadata, ExecutionClass::Deterministic)
-        .expect("the deterministic partition must not be empty");
-    let mut selected = BTreeSet::new();
-
-    for feature in &features {
-        for scenario in &feature.scenarios {
-            if partition.matches_tags(&scenario.tags) {
-                selected.insert(scenario_id(&scenario.tags));
-            }
-        }
-        for rule in &feature.rules {
-            for scenario in &rule.scenarios {
-                if partition.matches_tags(&scenario.tags) {
-                    selected.insert(scenario_id(&scenario.tags));
-                }
-            }
-        }
-    }
-
-    assert_eq!(&selected, partition.scenario_ids());
-    assert_eq!(
-        selected,
-        BTreeSet::from(
-            [
-                "runtime-physics-frame-partition-001",
-                "runtime-physics-gravity-001",
-                "runtime-play-reset-001",
-                "runtime-play-smoke-001",
-            ]
-            .map(str::to_owned)
-        )
-    );
+fn checked_in_automated_headless_partition_fails_closed_while_disputed() {
+    let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .unwrap();
+    let snapshot = FeatureCorpusSnapshot::capture(default_features_path()).unwrap();
+    let reviewed = review_feature_corpus(repository_root, snapshot).unwrap();
+    let target = ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Headless);
+    assert!(reviewed
+        .metadata()
+        .iter()
+        .all(|scenario| target.matches(scenario)));
+    assert!(checked_in_scenario_catalog()
+        .entries()
+        .iter()
+        .all(|entry| entry.review_status() == ScenarioReviewStatus::Disputed));
+    assert!(ExecutionPartition::from_reviewed(&reviewed, target)
+        .unwrap_err()
+        .contains("contains no approved scenarios"));
 }
 
 #[test]
@@ -175,13 +159,22 @@ fn checked_in_metadata_matches_the_exact_closed_schema_lock() {
     changed[0].environment = AcceptanceEnvironment::Managed;
     mutations.push(changed);
     let mut changed = metadata.clone();
-    changed[0].execution_class = ExecutionClass::Wallclock;
+    changed[0].automation = AutomationMode::Manual;
     mutations.push(changed);
     let mut changed = metadata.clone();
-    changed[0].determinism.randomness = Some(RandomnessControl::Seed(7));
+    changed[0].randomness = RandomnessControl::Seed(7);
     mutations.push(changed);
     let mut changed = metadata.clone();
-    changed[0].determinism.fixed_timestep = None;
+    changed[0].clock = ClockControl::Wall;
+    mutations.push(changed);
+    let mut changed = metadata.clone();
+    changed[0].platform_target = Some(PlatformTarget::Windows);
+    mutations.push(changed);
+    let mut changed = metadata.clone();
+    changed[0].adapters.insert(ScenarioAdapter::Loopback);
+    mutations.push(changed);
+    let mut changed = metadata.clone();
+    changed[0].capabilities.insert(ScenarioCapability::Gpu);
     mutations.push(changed);
     let mut changed = metadata.clone();
     changed[0].source_line += 1;
@@ -210,7 +203,8 @@ fn immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_bo
     let original = "Feature: Identity\n\n  @scenario:runtime-play-smoke-001 \
                     @requirement:runtime.play-mode.snapshot @criticality:required \
                     @oracle:state-transition @independence:independently-derived \
-                    @environment:headless @deterministic @randomness:none @timestep:1/60\n  \
+                    @automation:automated @environment:headless @randomness:none \
+                    @timestep:1/60 @adapter:runtime-play\n  \
                     Scenario: Feature identity\n    Given a stable setup\n    \
                     When the identity snapshot is captured\n    Then the original body\n";
     fs::write(&path, original).unwrap();
@@ -246,19 +240,12 @@ fn immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_bo
     fs::remove_dir(directory).unwrap();
 }
 
-fn scenario_id(tags: &[String]) -> String {
-    tags.iter()
-        .find_map(|tag| tag.strip_prefix("scenario:"))
-        .expect("validated scenarios have exactly one scenario ID")
-        .to_owned()
-}
-
 fn assert_closed_schema_lock(metadata: &[ScenarioMetadata]) -> Result<(), String> {
     let expected = [
-        "physics.feature\t4\tDeterministic physics\tA falling body integrates gravity\truntime-physics-gravity-001\truntime.physics.deterministic-gravity\trequired\tproperty\tindependently-derived\theadless\tdeterministic\tnone\t1/60",
-        "physics.feature\t18\tDeterministic physics\tPartitioning an equal frame count does not change the simulated body state\truntime-physics-frame-partition-001\truntime.physics.frame-partition-determinism\trequired\tmetamorphic\tindependently-derived\theadless\tdeterministic\tnone\t1/60",
-        "smoke.feature\t4\tPlay-mode smoke\tThe core sample loads into play mode and yields a live world\truntime-play-smoke-001\truntime.play-mode.snapshot\trequired\tstate-transition\tindependently-derived\theadless\tdeterministic\tnone\t1/60",
-        "physics.feature\t11\tDeterministic physics\tRe-entering play mode discards state mutated by the prior run\truntime-play-reset-001\truntime.play-mode.authored-state-reset\trequired\tstate-transition\tindependently-derived\theadless\tdeterministic\tnone\t1/60",
+        "physics.feature\t4\tDeterministic physics\tA falling body integrates gravity\truntime-physics-gravity-001\truntime.physics.deterministic-gravity\trequired\tproperty\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-",
+        "physics.feature\t18\tDeterministic physics\tPartitioning an equal frame count does not change the simulated body state\truntime-physics-frame-partition-001\truntime.physics.frame-partition-determinism\trequired\tmetamorphic\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-",
+        "smoke.feature\t4\tPlay-mode smoke\tThe core sample loads into play mode and yields a live world\truntime-play-smoke-001\truntime.play-mode.snapshot\trequired\tstate-transition\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-",
+        "physics.feature\t11\tDeterministic physics\tRe-entering play mode discards state mutated by the prior run\truntime-play-reset-001\truntime.play-mode.authored-state-reset\trequired\tstate-transition\tindependently-derived\tautomated\ttimestep:1/60\tnone\theadless\t-\truntime-play\t-",
     ];
     let mut actual = metadata.iter().map(metadata_record).collect::<Vec<_>>();
     actual.sort();
@@ -286,17 +273,28 @@ fn metadata_record(metadata: &ScenarioMetadata) -> String {
         OracleIndependence::ExternalAuthority => "external-authority",
         OracleIndependence::IndependentHumanJudgment => "independent-human-judgment",
     };
-    let randomness = match metadata.determinism.randomness {
-        None => "-".to_owned(),
-        Some(RandomnessControl::None) => "none".to_owned(),
-        Some(RandomnessControl::Seed(seed)) => format!("seed:{seed}"),
+    let randomness = match metadata.randomness {
+        RandomnessControl::None => "none".to_owned(),
+        RandomnessControl::Seed(seed) => format!("seed:{seed}"),
     };
-    let timestep = metadata
-        .determinism
-        .fixed_timestep
-        .map_or_else(|| "-".to_owned(), |value| value.to_string());
+    let adapters = metadata
+        .adapters
+        .iter()
+        .map(|value| value.as_str())
+        .collect::<Vec<_>>()
+        .join(",");
+    let capabilities = if metadata.capabilities.is_empty() {
+        "-".to_owned()
+    } else {
+        metadata
+            .capabilities
+            .iter()
+            .map(|value| value.as_str())
+            .collect::<Vec<_>>()
+            .join(",")
+    };
     format!(
-        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
         metadata
             .source_path
             .file_name()
@@ -310,9 +308,12 @@ fn metadata_record(metadata: &ScenarioMetadata) -> String {
         criticality,
         metadata.oracle_class.as_str(),
         independence,
-        metadata.environment.as_str(),
-        metadata.execution_class.tag(),
+        metadata.automation.as_str(),
+        metadata.clock.evidence_field(),
         randomness,
-        timestep,
+        metadata.environment.as_str(),
+        metadata.platform_target.map_or("-", PlatformTarget::as_str),
+        adapters,
+        capabilities,
     )
 }

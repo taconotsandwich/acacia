@@ -1,13 +1,56 @@
-use std::{fmt, path::PathBuf};
+use std::{collections::BTreeSet, fmt, path::PathBuf, str::FromStr};
 
 use acacia_validation::{
     GherkinScenarioId, OracleClass, OracleIndependence, RequirementCriticality, RequirementId,
 };
 
-use super::execution::ExecutionClass;
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum AutomationMode {
+    Automated,
+    Manual,
+}
+
+impl AutomationMode {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value {
+            "automated" => Some(Self::Automated),
+            "manual" => Some(Self::Manual),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Automated => "automated",
+            Self::Manual => "manual",
+        }
+    }
+
+    #[must_use]
+    pub fn tag(self) -> String {
+        format!("automation:{}", self.as_str())
+    }
+}
+
+impl fmt::Display for AutomationMode {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl FromStr for AutomationMode {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value).ok_or_else(|| {
+            format!("unknown automation mode `{value}`; expected `automated` or `manual`")
+        })
+    }
+}
 
 /// Primary execution environment required by a scenario.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum AcceptanceEnvironment {
     Headless,
     Editor,
@@ -31,7 +74,7 @@ impl AcceptanceEnvironment {
     }
 
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Headless => "headless",
             Self::Editor => "editor",
@@ -43,6 +86,67 @@ impl AcceptanceEnvironment {
     }
 }
 
+impl fmt::Display for AcceptanceEnvironment {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl FromStr for AcceptanceEnvironment {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value).ok_or_else(|| format!("unknown acceptance environment `{value}`"))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum PlatformTarget {
+    AndroidArm64,
+    WebWasm32,
+    Windows,
+    Ios,
+    Android,
+}
+
+impl PlatformTarget {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value {
+            "android-arm64" => Some(Self::AndroidArm64),
+            "web-wasm32" => Some(Self::WebWasm32),
+            "windows" => Some(Self::Windows),
+            "ios" => Some(Self::Ios),
+            "android" => Some(Self::Android),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::AndroidArm64 => "android-arm64",
+            Self::WebWasm32 => "web-wasm32",
+            Self::Windows => "windows",
+            Self::Ios => "ios",
+            Self::Android => "android",
+        }
+    }
+}
+
+impl fmt::Display for PlatformTarget {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl FromStr for PlatformTarget {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value).ok_or_else(|| format!("unknown platform target `{value}`"))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum RandomnessControl {
     None,
@@ -50,15 +154,14 @@ pub enum RandomnessControl {
 }
 
 impl RandomnessControl {
-    pub(crate) fn parse_field(value: &str) -> Result<Option<Self>, String> {
+    pub(crate) fn parse_field(value: &str) -> Result<Self, String> {
         match value {
-            "-" => Ok(None),
-            "none" => Ok(Some(Self::None)),
+            "none" => Ok(Self::None),
             _ => value
                 .strip_prefix("seed:")
-                .ok_or_else(|| format!("expected `-`, `none`, or `seed:<u64>`, found `{value}`"))
+                .ok_or_else(|| format!("expected `none` or `seed:<u64>`, found `{value}`"))
                 .and_then(parse_canonical_seed)
-                .map(|seed| Some(Self::Seed(seed))),
+                .map(Self::Seed),
         }
     }
 
@@ -124,24 +227,190 @@ impl fmt::Display for FixedTimestep {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
-pub struct ScenarioDeterminism {
-    pub randomness: Option<RandomnessControl>,
-    pub fixed_timestep: Option<FixedTimestep>,
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ClockControl {
+    None,
+    Fixed(FixedTimestep),
+    Wall,
 }
 
-impl ScenarioDeterminism {
+impl ClockControl {
     #[must_use]
-    pub fn tags(self) -> Vec<String> {
-        let mut tags = Vec::with_capacity(2);
-        if let Some(randomness) = self.randomness {
-            tags.push(randomness.tag());
+    pub fn tag(self) -> String {
+        match self {
+            Self::None => "clock:none".to_owned(),
+            Self::Fixed(timestep) => format!("timestep:{timestep}"),
+            Self::Wall => "clock:wall".to_owned(),
         }
-        if let Some(timestep) = self.fixed_timestep {
-            tags.push(format!("timestep:{timestep}"));
-        }
-        tags
     }
+
+    pub(crate) fn parse_field(value: &str) -> Result<Self, String> {
+        match value {
+            "none" => Ok(Self::None),
+            "wall" => Ok(Self::Wall),
+            _ => value
+                .strip_prefix("timestep:")
+                .ok_or_else(|| {
+                    format!("expected `none`, `wall`, or `timestep:<rational>`, found `{value}`")
+                })
+                .and_then(FixedTimestep::parse)
+                .map(Self::Fixed),
+        }
+    }
+
+    #[must_use]
+    pub fn evidence_field(self) -> String {
+        match self {
+            Self::None => "none".to_owned(),
+            Self::Fixed(timestep) => format!("timestep:{timestep}"),
+            Self::Wall => "wall".to_owned(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum ScenarioAdapter {
+    RuntimePlay,
+    AssetServer,
+    EditorSession,
+    EditorNdjsonProcess,
+    EditorUi,
+    ImportProcess,
+    CliProcess,
+    Loopback,
+    ManagedCoreclr,
+    ManagedNativeaot,
+    GpuReadback,
+    PlatformBuild,
+}
+
+impl ScenarioAdapter {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value {
+            "runtime-play" => Some(Self::RuntimePlay),
+            "asset-server" => Some(Self::AssetServer),
+            "editor-session" => Some(Self::EditorSession),
+            "editor-ndjson-process" => Some(Self::EditorNdjsonProcess),
+            "editor-ui" => Some(Self::EditorUi),
+            "import-process" => Some(Self::ImportProcess),
+            "cli-process" => Some(Self::CliProcess),
+            "loopback" => Some(Self::Loopback),
+            "managed-coreclr" => Some(Self::ManagedCoreclr),
+            "managed-nativeaot" => Some(Self::ManagedNativeaot),
+            "gpu-readback" => Some(Self::GpuReadback),
+            "platform-build" => Some(Self::PlatformBuild),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::RuntimePlay => "runtime-play",
+            Self::AssetServer => "asset-server",
+            Self::EditorSession => "editor-session",
+            Self::EditorNdjsonProcess => "editor-ndjson-process",
+            Self::EditorUi => "editor-ui",
+            Self::ImportProcess => "import-process",
+            Self::CliProcess => "cli-process",
+            Self::Loopback => "loopback",
+            Self::ManagedCoreclr => "managed-coreclr",
+            Self::ManagedNativeaot => "managed-nativeaot",
+            Self::GpuReadback => "gpu-readback",
+            Self::PlatformBuild => "platform-build",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum ScenarioCapability {
+    Gpu,
+    NativeFfi,
+    Dotnet,
+    Nativeaot,
+    AndroidToolchain,
+    WebToolchain,
+    TargetDevice,
+}
+
+impl ScenarioCapability {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value {
+            "gpu" => Some(Self::Gpu),
+            "native-ffi" => Some(Self::NativeFfi),
+            "dotnet" => Some(Self::Dotnet),
+            "nativeaot" => Some(Self::Nativeaot),
+            "android-toolchain" => Some(Self::AndroidToolchain),
+            "web-toolchain" => Some(Self::WebToolchain),
+            "target-device" => Some(Self::TargetDevice),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Gpu => "gpu",
+            Self::NativeFfi => "native-ffi",
+            Self::Dotnet => "dotnet",
+            Self::Nativeaot => "nativeaot",
+            Self::AndroidToolchain => "android-toolchain",
+            Self::WebToolchain => "web-toolchain",
+            Self::TargetDevice => "target-device",
+        }
+    }
+}
+
+pub(crate) fn platform_binding_violations(
+    environment: AcceptanceEnvironment,
+    platform_target: Option<PlatformTarget>,
+    adapters: &BTreeSet<ScenarioAdapter>,
+    capabilities: &BTreeSet<ScenarioCapability>,
+) -> Vec<String> {
+    let mut violations = Vec::new();
+    if environment != AcceptanceEnvironment::Platform && platform_target.is_some() {
+        violations
+            .push("`@target:` metadata is forbidden outside `@environment:platform`".to_owned());
+    }
+    if environment == AcceptanceEnvironment::Platform && platform_target.is_none() {
+        violations
+            .push("`@environment:platform` requires exactly one canonical `@target:`".to_owned());
+    }
+    let target_required = adapters.contains(&ScenarioAdapter::PlatformBuild)
+        || capabilities.contains(&ScenarioCapability::AndroidToolchain)
+        || capabilities.contains(&ScenarioCapability::WebToolchain)
+        || capabilities.contains(&ScenarioCapability::TargetDevice);
+    if target_required && platform_target.is_none() {
+        violations.push(
+            "platform build, toolchain, and target-device execution requires an exact \
+             `@target:<canonical-value>`"
+                .to_owned(),
+        );
+    }
+    if capabilities.contains(&ScenarioCapability::AndroidToolchain)
+        && platform_target != Some(PlatformTarget::AndroidArm64)
+    {
+        violations
+            .push("`@capability:android-toolchain` requires `@target:android-arm64`".to_owned());
+    }
+    if capabilities.contains(&ScenarioCapability::WebToolchain)
+        && platform_target != Some(PlatformTarget::WebWasm32)
+    {
+        violations.push("`@capability:web-toolchain` requires `@target:web-wasm32`".to_owned());
+    }
+    if capabilities.contains(&ScenarioCapability::TargetDevice)
+        && !matches!(
+            platform_target,
+            Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android)
+        )
+    {
+        violations.push(
+            "`@capability:target-device` requires `@target:windows`, `@target:ios`, or \
+             `@target:android`"
+                .to_owned(),
+        );
+    }
+    violations
 }
 
 /// Validated identity and qualification fields for one logical scenario.
@@ -156,9 +425,13 @@ pub struct ScenarioMetadata {
     pub criticality: RequirementCriticality,
     pub oracle_class: OracleClass,
     pub oracle_independence: OracleIndependence,
+    pub automation: AutomationMode,
+    pub clock: ClockControl,
+    pub randomness: RandomnessControl,
     pub environment: AcceptanceEnvironment,
-    pub execution_class: ExecutionClass,
-    pub determinism: ScenarioDeterminism,
+    pub platform_target: Option<PlatformTarget>,
+    pub adapters: BTreeSet<ScenarioAdapter>,
+    pub capabilities: BTreeSet<ScenarioCapability>,
 }
 
 pub(crate) fn parse_canonical_seed(value: &str) -> Result<u64, String> {

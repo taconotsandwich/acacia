@@ -1,46 +1,47 @@
+mod metadata_values;
+
 use std::collections::HashMap;
 
-use acacia_validation::{GherkinScenarioId, OracleClass, RequirementCriticality, RequirementId};
+use acacia_validation::GherkinScenarioId;
 use cucumber::gherkin::{Feature, Scenario};
 
 use super::{
-    execution::{
-        validate_allow_skipped, validate_execution_environment, validate_execution_oracle,
-        validate_retry_tags,
-    },
-    metadata::{
-        parse_canonical_seed, parse_criticality, parse_independence, AcceptanceEnvironment,
-        FixedTimestep, RandomnessControl, ScenarioDeterminism,
-    },
+    execution::{validate_allow_skipped, validate_automation_oracle, validate_retry_tags},
     steps::validate_scenario_step_phases,
-    ExecutionClass, FeatureContractError, ScenarioMetadata,
+    FeatureContractError, ScenarioMetadata,
 };
+use metadata_values::*;
 
 const SCENARIO_TAG: &str = "scenario:";
 const REQUIREMENT_TAG: &str = "requirement:";
 const CRITICALITY_TAG: &str = "criticality:";
 const ORACLE_TAG: &str = "oracle:";
 const INDEPENDENCE_TAG: &str = "independence:";
-const ENVIRONMENT_TAG: &str = "environment:";
+const AUTOMATION_TAG: &str = "automation:";
+const CLOCK_TAG: &str = "clock:";
+const TIMESTEP_TAG: &str = "timestep:";
 const RANDOMNESS_TAG: &str = "randomness:";
 const SEED_TAG: &str = "seed:";
-const TIMESTEP_TAG: &str = "timestep:";
-pub(crate) const EXECUTION_TAGS: [(&str, ExecutionClass); 4] = [
-    ("deterministic", ExecutionClass::Deterministic),
-    ("gpu", ExecutionClass::Gpu),
-    ("wallclock", ExecutionClass::Wallclock),
-    ("manual", ExecutionClass::Manual),
-];
-const METADATA_TAGS: [(&str, &str); 9] = [
+const ENVIRONMENT_TAG: &str = "environment:";
+const TARGET_TAG: &str = "target:";
+const ADAPTER_TAG: &str = "adapter:";
+const CAPABILITY_TAG: &str = "capability:";
+pub(crate) const LEGACY_EXECUTION_TAGS: [&str; 4] = ["deterministic", "gpu", "wallclock", "manual"];
+const METADATA_TAGS: [(&str, &str); 14] = [
     ("scenario ID", SCENARIO_TAG),
     ("requirement ID", REQUIREMENT_TAG),
     ("requirement criticality", CRITICALITY_TAG),
     ("oracle class", ORACLE_TAG),
     ("oracle independence", INDEPENDENCE_TAG),
-    ("environment", ENVIRONMENT_TAG),
+    ("automation", AUTOMATION_TAG),
+    ("clock control", CLOCK_TAG),
+    ("fixed timestep", TIMESTEP_TAG),
     ("randomness control", RANDOMNESS_TAG),
     ("seed", SEED_TAG),
-    ("fixed timestep", TIMESTEP_TAG),
+    ("environment", ENVIRONMENT_TAG),
+    ("platform target", TARGET_TAG),
+    ("adapter", ADAPTER_TAG),
+    ("capability", CAPABILITY_TAG),
 ];
 
 pub(super) fn validate_feature_schema(
@@ -81,7 +82,6 @@ pub(super) fn validate_feature_schema(
     if scenario_count == 0 {
         violations.push("feature suite contains no scenarios".to_owned());
     }
-
     if violations.is_empty() {
         Ok(metadata)
     } else {
@@ -109,128 +109,118 @@ fn validate_scenario(
     } else {
         Some(scenario.position.line)
     };
-
     validate_allow_skipped(&location, &scenario.tags, violations);
     validate_retry_tags(&location, &scenario.tags, violations);
+    validate_legacy_tags(&scenario.tags, &location, violations);
     validate_outline(feature, scenario, &location, violations);
     validate_scenario_step_phases(scenario, &location, violations);
 
-    let scenario_id = metadata_value(
-        &scenario.tags,
-        "scenario ID",
-        SCENARIO_TAG,
+    let scenario_id = parse_scenario_id(
+        metadata_value(
+            &scenario.tags,
+            "scenario ID",
+            SCENARIO_TAG,
+            &location,
+            violations,
+        ),
         &location,
         violations,
     );
-    let requirement_id = metadata_value(
-        &scenario.tags,
-        "requirement ID",
-        REQUIREMENT_TAG,
+    let requirement_id = parse_requirement_id(
+        metadata_value(
+            &scenario.tags,
+            "requirement ID",
+            REQUIREMENT_TAG,
+            &location,
+            violations,
+        ),
         &location,
         violations,
     );
-    let criticality = metadata_value(
-        &scenario.tags,
-        "requirement criticality",
-        CRITICALITY_TAG,
+    let criticality = parse_criticality_value(
+        metadata_value(
+            &scenario.tags,
+            "requirement criticality",
+            CRITICALITY_TAG,
+            &location,
+            violations,
+        ),
         &location,
         violations,
     );
-    let oracle = metadata_value(
-        &scenario.tags,
-        "oracle class",
-        ORACLE_TAG,
+    let oracle_class = parse_oracle(
+        metadata_value(
+            &scenario.tags,
+            "oracle class",
+            ORACLE_TAG,
+            &location,
+            violations,
+        ),
         &location,
         violations,
     );
-    let independence = metadata_value(
-        &scenario.tags,
-        "oracle independence",
-        INDEPENDENCE_TAG,
+    let oracle_independence = parse_independence_value(
+        metadata_value(
+            &scenario.tags,
+            "oracle independence",
+            INDEPENDENCE_TAG,
+            &location,
+            violations,
+        ),
         &location,
         violations,
     );
-    let environment = metadata_value(
-        &scenario.tags,
-        "environment",
-        ENVIRONMENT_TAG,
+    let automation = parse_automation(
+        metadata_value(
+            &scenario.tags,
+            "automation",
+            AUTOMATION_TAG,
+            &location,
+            violations,
+        ),
         &location,
         violations,
     );
-    let execution_class = execution_class(&scenario.tags, &location, violations);
+    let environment = parse_environment(
+        metadata_value(
+            &scenario.tags,
+            "environment",
+            ENVIRONMENT_TAG,
+            &location,
+            violations,
+        ),
+        &location,
+        violations,
+    );
+    let clock = parse_clock(&scenario.tags, &location, violations);
+    let randomness = parse_randomness(&scenario.tags, &location, violations);
+    let platform_target = parse_platform_target(&scenario.tags, &location, violations);
+    let adapters = parse_adapters(&scenario.tags, &location, violations);
+    let capabilities = parse_capabilities(&scenario.tags, &location, violations);
 
-    let scenario_id = scenario_id.and_then(|value| match GherkinScenarioId::parse(value) {
-        Ok(id) => Some(id),
-        Err(error) => {
-            violations.push(format!("{location}: {error}"));
-            None
-        }
-    });
-    let requirement_id = requirement_id.and_then(|value| match RequirementId::parse(value) {
-        Ok(id) => Some(id),
-        Err(error) => {
-            violations.push(format!(
-                "{location}: malformed requirement ID `{value}`: {error}"
-            ));
-            None
-        }
-    });
-    let criticality = criticality.and_then(|value| {
-        let parsed = parse_criticality(value);
-        if parsed.is_none() {
-            violations.push(format!(
-                "{location}: unknown requirement criticality `{value}`"
-            ));
-        }
-        if parsed == Some(RequirementCriticality::Critical) {
-            violations.push(format!(
-                "{location}: `@criticality:critical` is unsupported because this Gherkin stack \
-                 cannot author the required independent negative-control evidence"
-            ));
-        }
-        parsed
-    });
-    let oracle_class = oracle.and_then(|value| match value.parse::<OracleClass>() {
-        Ok(class) => Some(class),
-        Err(error) => {
-            violations.push(format!("{location}: {error}"));
-            None
-        }
-    });
-    let oracle_independence = independence.and_then(|value| {
-        let parsed = parse_independence(value);
-        if parsed.is_none() {
-            violations.push(format!("{location}: unknown oracle independence `{value}`"));
-        }
-        parsed
-    });
-    let environment = environment.and_then(|value| {
-        let parsed = AcceptanceEnvironment::parse(value);
-        if parsed.is_none() {
-            violations.push(format!(
-                "{location}: unknown acceptance environment `{value}`"
-            ));
-        }
-        parsed
-    });
-    let (determinism, determinism_valid) =
-        parse_determinism(&scenario.tags, execution_class, &location, violations);
-
-    if let (Some(execution_class), Some(oracle_class), Some(oracle_independence)) =
-        (execution_class, oracle_class, oracle_independence)
+    if let (Some(automation), Some(oracle_class), Some(oracle_independence)) =
+        (automation, oracle_class, oracle_independence)
     {
-        validate_execution_oracle(
-            execution_class,
+        validate_automation_oracle(
+            automation,
             oracle_class,
             oracle_independence,
             &location,
             violations,
         );
     }
-    if let (Some(execution_class), Some(environment)) = (execution_class, environment) {
-        validate_execution_environment(execution_class, environment, &location, violations);
+    if let (Some(environment), Some(adapters), Some(capabilities)) =
+        (environment, adapters.as_ref(), capabilities.as_ref())
+    {
+        validate_platform_target(
+            environment,
+            platform_target,
+            adapters,
+            capabilities,
+            &location,
+            violations,
+        );
     }
-
     if let Some(id) = scenario_id.as_ref() {
         if let Some(first_location) = scenario_ids.get(id) {
             violations.push(format!(
@@ -247,22 +237,28 @@ fn validate_scenario(
         Some(criticality),
         Some(oracle_class),
         Some(oracle_independence),
+        Some(automation),
+        Some(clock),
+        Some(randomness),
         Some(environment),
-        Some(execution_class),
+        Some(adapters),
+        Some(capabilities),
         Some(source_path),
         Some(source_line),
-        true,
     ) = (
         scenario_id,
         requirement_id,
         criticality,
         oracle_class,
         oracle_independence,
+        automation,
+        clock,
+        randomness,
         environment,
-        execution_class,
+        adapters,
+        capabilities,
         source_path,
         source_line,
-        determinism_valid,
     ) {
         metadata.push(ScenarioMetadata {
             source_path,
@@ -274,87 +270,15 @@ fn validate_scenario(
             criticality,
             oracle_class,
             oracle_independence,
+            automation,
+            clock,
+            randomness,
             environment,
-            execution_class,
-            determinism,
+            platform_target,
+            adapters,
+            capabilities,
         });
     }
-}
-
-fn parse_determinism(
-    tags: &[String],
-    execution_class: Option<ExecutionClass>,
-    location: &str,
-    violations: &mut Vec<String>,
-) -> (ScenarioDeterminism, bool) {
-    let randomness = optional_metadata_value(
-        tags,
-        "randomness control",
-        RANDOMNESS_TAG,
-        location,
-        violations,
-    );
-    let seed = optional_metadata_value(tags, "seed", SEED_TAG, location, violations);
-    let timestep =
-        optional_metadata_value(tags, "fixed timestep", TIMESTEP_TAG, location, violations);
-    let raw_randomness = randomness.as_ref().ok().and_then(|value| *value);
-    let raw_seed = seed.as_ref().ok().and_then(|value| *value);
-    let raw_timestep = timestep.as_ref().ok().and_then(|value| *value);
-    let mut valid = randomness.is_ok() && seed.is_ok() && timestep.is_ok();
-
-    let parsed_randomness = raw_randomness.and_then(|value| {
-        if value == "none" {
-            Some(RandomnessControl::None)
-        } else {
-            valid = false;
-            violations.push(format!(
-                "{location}: unknown randomness control `{value}`; expected `@randomness:none`"
-            ));
-            None
-        }
-    });
-    let parsed_seed = raw_seed.and_then(|value| match parse_canonical_seed(value) {
-        Ok(seed) => Some(RandomnessControl::Seed(seed)),
-        Err(error) => {
-            valid = false;
-            violations.push(format!("{location}: malformed seed `{value}`: {error}"));
-            None
-        }
-    });
-    if raw_randomness.is_some() && raw_seed.is_some() {
-        valid = false;
-        violations.push(format!(
-            "{location}: `@randomness:none` and `@seed:<u64>` are mutually exclusive"
-        ));
-    }
-    let parsed_timestep = raw_timestep.and_then(|value| match FixedTimestep::parse(value) {
-        Ok(timestep) => Some(timestep),
-        Err(error) => {
-            valid = false;
-            violations.push(format!(
-                "{location}: malformed fixed timestep `{value}`: {error}"
-            ));
-            None
-        }
-    });
-    if execution_class == Some(ExecutionClass::Deterministic)
-        && raw_seed.is_none()
-        && raw_timestep.is_none()
-    {
-        valid = false;
-        violations.push(format!(
-            "{location}: deterministic scenario requires `@seed:<u64>` and/or a canonical \
-             `@timestep:<numerator>/<denominator>`"
-        ));
-    }
-
-    (
-        ScenarioDeterminism {
-            randomness: parsed_seed.or(parsed_randomness),
-            fixed_timestep: parsed_timestep,
-        },
-        valid,
-    )
 }
 
 fn validate_outline(
@@ -460,71 +384,39 @@ fn metadata_value<'tags>(
     location: &str,
     violations: &mut Vec<String>,
 ) -> Option<&'tags str> {
-    match optional_metadata_value(tags, name, prefix, location, violations) {
-        Ok(Some(value)) => Some(value),
-        Ok(None) => {
+    let values = prefixed_values(tags, prefix);
+    match values.as_slice() {
+        [] => {
             violations.push(format!("{location}: missing {name} tag `@{prefix}<value>`"));
             None
         }
-        Err(()) => None,
-    }
-}
-
-fn optional_metadata_value<'tags>(
-    tags: &'tags [String],
-    name: &str,
-    prefix: &str,
-    location: &str,
-    violations: &mut Vec<String>,
-) -> Result<Option<&'tags str>, ()> {
-    let values = tags
-        .iter()
-        .filter_map(|tag| tag.strip_prefix(prefix))
-        .collect::<Vec<_>>();
-    match values.as_slice() {
-        [] => Ok(None),
         [""] => {
             violations.push(format!("{location}: {name} tag has an empty value"));
-            Err(())
+            None
         }
-        [value] => Ok(Some(*value)),
+        [value] => Some(*value),
         _ => {
             violations.push(format!(
-                "{location}: duplicate {name} tags; at most one is permitted"
+                "{location}: duplicate {name} tags; exactly one is required"
             ));
-            Err(())
+            None
         }
     }
 }
 
-fn execution_class(
-    tags: &[String],
-    location: &str,
-    violations: &mut Vec<String>,
-) -> Option<ExecutionClass> {
-    let matches = tags
-        .iter()
-        .filter_map(|tag| {
-            EXECUTION_TAGS
-                .iter()
-                .find_map(|(expected, class)| (tag == expected).then_some(*class))
-        })
-        .collect::<Vec<_>>();
-    match matches.as_slice() {
-        [] => {
+fn prefixed_values<'tags>(tags: &'tags [String], prefix: &str) -> Vec<&'tags str> {
+    tags.iter()
+        .filter_map(|tag| tag.strip_prefix(prefix))
+        .collect()
+}
+
+fn validate_legacy_tags(tags: &[String], location: &str, violations: &mut Vec<String>) {
+    for tag in tags {
+        if LEGACY_EXECUTION_TAGS.contains(&tag.as_str()) {
             violations.push(format!(
-                "{location}: missing execution class; declare exactly one of `@deterministic`, \
-                 `@gpu`, `@wallclock`, or `@manual`"
+                "{location}: legacy execution tag `@{tag}` is forbidden; declare orthogonal \
+                 automation, clock, randomness, environment, adapter, and capability metadata"
             ));
-            None
-        }
-        [class] => Some(*class),
-        _ => {
-            violations.push(format!(
-                "{location}: duplicate or conflicting execution classes; declare exactly one of \
-                 `@deterministic`, `@gpu`, `@wallclock`, or `@manual`"
-            ));
-            None
         }
     }
 }
@@ -538,20 +430,13 @@ fn validate_non_scenario_tags(
     let location = super::feature_location(feature);
     validate_allow_skipped(&format!("{location}: {scope}"), tags, violations);
     validate_retry_tags(&format!("{location}: {scope}"), tags, violations);
+    validate_legacy_tags(tags, &format!("{location}: {scope}"), violations);
     for (name, prefix) in METADATA_TAGS {
         if tags.iter().any(|tag| tag.starts_with(prefix)) {
             violations.push(format!(
                 "{location}: {name} metadata must be declared on each scenario, not on a {scope}"
             ));
         }
-    }
-    if EXECUTION_TAGS
-        .iter()
-        .any(|(execution_tag, _)| tags.iter().any(|tag| tag == execution_tag))
-    {
-        violations.push(format!(
-            "{location}: execution class must be declared on each scenario, not on a {scope}"
-        ));
     }
 }
 

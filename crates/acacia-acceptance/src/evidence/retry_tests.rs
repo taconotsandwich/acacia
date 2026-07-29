@@ -3,17 +3,16 @@ use std::time::{Duration, Instant};
 use acacia_validation::ValidationOutcome;
 use cucumber::event::Retries;
 
-use super::tests::{fixtures, metadata, observe_fixture_step, tags};
-use super::EvidenceAccumulator;
-use crate::ExecutionClass;
+use super::tests::{accumulator_for, fixtures, metadata, observe_fixture_step, tags, target};
+use crate::AcceptanceEnvironment;
 
 #[test]
 fn first_failure_followed_by_a_passing_retry_cannot_qualify() {
     let scenario_id = "runtime-retry-control-001";
-    let mut accumulator = EvidenceAccumulator::new(
+    let mut accumulator = accumulator_for(
         vec![metadata(scenario_id)],
         fixtures(scenario_id),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
 

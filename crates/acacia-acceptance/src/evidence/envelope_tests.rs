@@ -1,13 +1,13 @@
 use acacia_validation::{EvidenceDigest, RunIdentity, ValidationOutcome};
 
 use super::{test_run_provenance, AutomatedEvidenceEnvelope, AutomatedRunSubject};
-use crate::ExecutionClass;
+use crate::AcceptanceEnvironment;
 
-use super::tests::completed_report;
+use super::tests::{completed_report, target};
 
 fn envelope(invocation: &str) -> AutomatedEvidenceEnvelope {
     let subject = AutomatedRunSubject::new(
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
         EvidenceDigest::from_bytes(b"runner"),
         EvidenceDigest::from_bytes(b"features"),
         EvidenceDigest::from_bytes(b"fixtures"),

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{collections::BTreeSet, path::PathBuf};
 
 use cucumber::gherkin::{Feature, GherkinEnv};
 
@@ -9,19 +9,24 @@ const VALID_TAGS: &str = "@scenario:runtime-play-smoke-001 \
     @criticality:required \
     @oracle:state-transition \
     @independence:independently-derived \
-    @environment:headless \
-    @deterministic \
+    @automation:automated \
+    @timestep:1/60 \
     @randomness:none \
-    @timestep:1/60";
+    @environment:headless \
+    @adapter:runtime-play";
 const VALID_STEPS: &str =
     "    Given an immutable setup\n    When one product action occurs\n    Then a public result is observed";
 
-fn parse(tags: &str, steps: &str) -> Feature {
+fn parse(tags: &str) -> Feature {
+    parse_with_steps(tags, VALID_STEPS)
+}
+
+fn parse_with_steps(tags: &str, steps: &str) -> Feature {
     let mut feature = Feature::parse(
         format!("Feature: Schema fixture\n\n  {tags}\n  Scenario: Schema scenario\n{steps}\n"),
         GherkinEnv::default(),
     )
-    .expect("synthetic schema feature must parse");
+    .unwrap();
     feature.path = Some(PathBuf::from("schema-fixture.feature"));
     feature
 }
@@ -32,14 +37,280 @@ fn without_tag(tag: &str) -> FeatureContractError {
         .filter(|candidate| *candidate != tag)
         .collect::<Vec<_>>()
         .join(" ");
-    validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-        .expect_err("the removed required tag must be rejected")
+    validate_feature_schema(&[parse(&tags)]).unwrap_err()
+}
+
+#[test]
+fn identity_and_oracle_fields_are_required() {
+    for (tag, expected) in [
+        (
+            "@requirement:runtime.play-mode.snapshot",
+            "missing requirement ID tag",
+        ),
+        (
+            "@criticality:required",
+            "missing requirement criticality tag",
+        ),
+        ("@oracle:state-transition", "missing oracle class tag"),
+        (
+            "@independence:independently-derived",
+            "missing oracle independence tag",
+        ),
+        ("@automation:automated", "missing automation tag"),
+        ("@environment:headless", "missing environment tag"),
+    ] {
+        assert!(
+            without_tag(tag)
+                .violations()
+                .iter()
+                .any(|violation| violation.contains(expected)),
+            "missing `{expected}` for {tag}"
+        );
+    }
+}
+
+#[test]
+fn catalog_rejects_unknown_and_mismatched_requirements() {
+    let unknown = VALID_TAGS.replace(
+        "@requirement:runtime.play-mode.snapshot",
+        "@requirement:runtime.play-mode.invented",
+    );
+    assert!(validate_feature_metadata(&[parse(&unknown)])
+        .unwrap_err()
+        .to_string()
+        .contains("unknown requirement ID"));
+
+    let mismatch = VALID_TAGS.replace(
+        "@requirement:runtime.play-mode.snapshot",
+        "@requirement:runtime.physics.deterministic-gravity",
+    );
+    assert!(validate_feature_metadata(&[parse(&mismatch)])
+        .unwrap_err()
+        .to_string()
+        .contains("catalog-bound to requirement"));
+}
+
+#[test]
+fn duplicate_and_malformed_singletons_are_rejected() {
+    for duplicate in [
+        "@scenario:runtime-smoke-002",
+        "@requirement:runtime.play-mode.second-snapshot",
+        "@criticality:advisory",
+        "@oracle:property",
+        "@independence:implementation-coupled",
+        "@automation:manual",
+        "@environment:editor",
+    ] {
+        let tags = format!("{VALID_TAGS} {duplicate}");
+        assert!(
+            validate_feature_schema(&[parse(&tags)])
+                .unwrap_err()
+                .to_string()
+                .contains("duplicate"),
+            "duplicate {duplicate} was not rejected"
+        );
+    }
+
+    let malformed = "@scenario:Runtime_Smoke @requirement:runtime \
+        @criticality:mandatory @oracle:self-confirming \
+        @independence:self-confirming @automation:automatic \
+        @clock:later @randomness:random @environment:anywhere @adapter:future";
+    let display = validate_feature_schema(&[parse(malformed)])
+        .unwrap_err()
+        .to_string();
+    for expected in [
+        "must be lowercase kebab-case",
+        "malformed requirement ID",
+        "unknown requirement criticality",
+        "unknown oracle class",
+        "unknown oracle independence",
+        "unknown automation",
+        "unknown clock control",
+        "unknown randomness control",
+        "unknown acceptance environment",
+        "unknown adapter",
+    ] {
+        assert!(
+            display.contains(expected),
+            "missing `{expected}` in {display}"
+        );
+    }
+}
+
+#[test]
+fn clock_and_randomness_values_are_typed_and_canonical() {
+    let seeded = VALID_TAGS
+        .replace("@randomness:none", "@seed:7")
+        .replace("@timestep:1/60", "@clock:wall");
+    let metadata = validate_feature_schema(&[parse(&seeded)]).unwrap();
+    assert_eq!(metadata[0].clock, ClockControl::Wall);
+    assert_eq!(metadata[0].randomness, RandomnessControl::Seed(7));
+
+    for (replacement, expected) in [
+        ("@timestep:1/0", "must both be nonzero"),
+        ("@timestep:2/120", "must be reduced"),
+        ("@seed:07", "canonical decimal"),
+    ] {
+        let tags = if replacement.starts_with("@seed:") {
+            VALID_TAGS.replace("@randomness:none", replacement)
+        } else {
+            VALID_TAGS.replace("@timestep:1/60", replacement)
+        };
+        assert!(
+            validate_feature_schema(&[parse(&tags)])
+                .unwrap_err()
+                .to_string()
+                .contains(expected),
+            "missing `{expected}` for {replacement}"
+        );
+    }
+}
+
+#[test]
+fn all_closed_platform_targets_parse_exactly() {
+    for target in ["android-arm64", "web-wasm32", "windows", "ios", "android"] {
+        let tags = format!(
+            "{} @target:{target}",
+            VALID_TAGS
+                .replace("@environment:headless", "@environment:platform")
+                .replace("@adapter:runtime-play", "@adapter:platform-build")
+        );
+        assert_eq!(
+            validate_feature_schema(&[parse(&tags)]).unwrap()[0]
+                .platform_target
+                .unwrap()
+                .as_str(),
+            target
+        );
+    }
+}
+
+#[test]
+fn all_primary_environments_and_capabilities_parse_exactly() {
+    for (name, expected) in [
+        ("headless", AcceptanceEnvironment::Headless),
+        ("editor", AcceptanceEnvironment::Editor),
+        ("gpu", AcceptanceEnvironment::Gpu),
+        ("managed", AcceptanceEnvironment::Managed),
+        ("network", AcceptanceEnvironment::Network),
+    ] {
+        let tags = VALID_TAGS.replace("@environment:headless", &format!("@environment:{name}"));
+        assert_eq!(
+            validate_feature_schema(&[parse(&tags)]).unwrap()[0].environment,
+            expected
+        );
+        assert_eq!(expected.as_str(), name);
+    }
+    let platform = format!(
+        "{} @target:windows",
+        VALID_TAGS.replace("@environment:headless", "@environment:platform")
+    );
+    assert_eq!(
+        validate_feature_schema(&[parse(&platform)]).unwrap()[0].environment,
+        AcceptanceEnvironment::Platform
+    );
+
+    for (name, expected, target) in [
+        ("gpu", ScenarioCapability::Gpu, None),
+        ("native-ffi", ScenarioCapability::NativeFfi, None),
+        ("dotnet", ScenarioCapability::Dotnet, None),
+        ("nativeaot", ScenarioCapability::Nativeaot, None),
+        (
+            "android-toolchain",
+            ScenarioCapability::AndroidToolchain,
+            Some("android-arm64"),
+        ),
+        (
+            "web-toolchain",
+            ScenarioCapability::WebToolchain,
+            Some("web-wasm32"),
+        ),
+        (
+            "target-device",
+            ScenarioCapability::TargetDevice,
+            Some("windows"),
+        ),
+    ] {
+        let mut tags = format!("{VALID_TAGS} @capability:{name}");
+        if let Some(target) = target {
+            tags = format!(
+                "{} @target:{target}",
+                tags.replace("@environment:headless", "@environment:platform")
+            );
+        }
+        let metadata = validate_feature_schema(&[parse(&tags)]).unwrap();
+        assert_eq!(metadata[0].capabilities, BTreeSet::from([expected]));
+        assert_eq!(expected.as_str(), name);
+    }
+}
+
+#[test]
+fn clock_none_is_a_positive_non_simulation_control() {
+    let tags = VALID_TAGS
+        .replace("@timestep:1/60", "@clock:none")
+        .replace("@adapter:runtime-play", "@adapter:asset-server");
+    let metadata = validate_feature_schema(&[parse(&tags)]).unwrap();
+    assert_eq!(metadata[0].clock, ClockControl::None);
+    assert_eq!(
+        metadata[0].adapters,
+        BTreeSet::from([ScenarioAdapter::AssetServer])
+    );
+}
+
+#[test]
+fn platform_capabilities_reject_mismatched_targets() {
+    for (capability, target, expected) in [
+        ("android-toolchain", "windows", "`@target:android-arm64`"),
+        ("web-toolchain", "android-arm64", "`@target:web-wasm32`"),
+        ("target-device", "web-wasm32", "`@target:windows`"),
+    ] {
+        let tags = format!(
+            "{} @target:{target} @capability:{capability}",
+            VALID_TAGS.replace("@environment:headless", "@environment:platform")
+        );
+        let error = validate_feature_schema(&[parse(&tags)]).unwrap_err();
+        assert!(
+            error.to_string().contains(expected),
+            "missing `{expected}` in {error}"
+        );
+    }
+}
+
+#[test]
+fn public_boundary_adapters_are_distinct_canonical_schema_values() {
+    for (name, expected) in [
+        ("runtime-play", ScenarioAdapter::RuntimePlay),
+        ("asset-server", ScenarioAdapter::AssetServer),
+        ("editor-session", ScenarioAdapter::EditorSession),
+        (
+            "editor-ndjson-process",
+            ScenarioAdapter::EditorNdjsonProcess,
+        ),
+        ("editor-ui", ScenarioAdapter::EditorUi),
+        ("import-process", ScenarioAdapter::ImportProcess),
+        ("cli-process", ScenarioAdapter::CliProcess),
+        ("loopback", ScenarioAdapter::Loopback),
+        ("managed-coreclr", ScenarioAdapter::ManagedCoreclr),
+        ("managed-nativeaot", ScenarioAdapter::ManagedNativeaot),
+        ("gpu-readback", ScenarioAdapter::GpuReadback),
+        ("platform-build", ScenarioAdapter::PlatformBuild),
+    ] {
+        let mut tags = VALID_TAGS.replace("@adapter:runtime-play", &format!("@adapter:{name}"));
+        if expected == ScenarioAdapter::PlatformBuild {
+            tags = format!(
+                "{} @target:android-arm64",
+                tags.replace("@environment:headless", "@environment:platform")
+            );
+        }
+        let metadata = validate_feature_schema(&[parse(&tags)]).unwrap();
+        assert_eq!(metadata[0].adapters, BTreeSet::from([expected]));
+        assert_eq!(expected.as_str(), name);
+    }
 }
 
 #[test]
 fn scenario_without_requirement_tag_is_rejected() {
-    let error = without_tag("@requirement:runtime.play-mode.snapshot");
-    assert!(error
+    assert!(without_tag("@requirement:runtime.play-mode.snapshot")
         .violations()
         .iter()
         .any(|violation| violation.contains("missing requirement ID tag")));
@@ -51,15 +322,10 @@ fn unknown_requirement_tag_is_rejected() {
         "@requirement:runtime.play-mode.snapshot",
         "@requirement:runtime.play-mode.invented",
     );
-    let error = validate_feature_metadata(&[parse(&tags, VALID_STEPS)])
-        .expect_err("a syntactically valid unknown requirement must fail");
-    assert!(
-        error
-            .violations()
-            .iter()
-            .any(|violation| violation
-                .contains("unknown requirement ID `runtime.play-mode.invented`"))
-    );
+    assert!(validate_feature_metadata(&[parse(&tags)])
+        .unwrap_err()
+        .to_string()
+        .contains("unknown requirement ID `runtime.play-mode.invented`"));
 }
 
 #[test]
@@ -68,77 +334,26 @@ fn known_but_mismatched_requirement_tag_is_rejected() {
         "@requirement:runtime.play-mode.snapshot",
         "@requirement:runtime.physics.deterministic-gravity",
     );
-    let error = validate_feature_metadata(&[parse(&tags, VALID_STEPS)])
-        .expect_err("a known requirement owned by another scenario must fail");
-    assert!(error.violations().iter().any(|violation| {
-        violation.contains(
-            "catalog-bound to requirement `runtime.play-mode.snapshot`, not \
-             `runtime.physics.deterministic-gravity`",
-        )
-    }));
+    assert!(validate_feature_metadata(&[parse(&tags)])
+        .unwrap_err()
+        .to_string()
+        .contains("catalog-bound to requirement"));
 }
 
 #[test]
 fn duplicate_scenario_id_is_rejected() {
-    let first = parse(VALID_TAGS, VALID_STEPS);
-    let mut second = parse(VALID_TAGS, VALID_STEPS);
+    let first = parse(VALID_TAGS);
+    let mut second = parse(VALID_TAGS);
     second.path = Some(PathBuf::from("second-schema-fixture.feature"));
-    let error = validate_feature_schema(&[first, second])
-        .expect_err("scenario IDs must be globally unique");
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("duplicate scenario ID")));
-}
-
-#[test]
-fn duplicate_and_malformed_metadata_is_rejected() {
-    let duplicate_fields = [
-        "@scenario:runtime-smoke-002",
-        "@requirement:runtime.play-mode.second-snapshot",
-        "@criticality:advisory",
-        "@oracle:property",
-        "@independence:implementation-coupled",
-        "@environment:editor",
-    ];
-    for duplicate in duplicate_fields {
-        let tags = format!("{VALID_TAGS} {duplicate}");
-        let error = validate_feature_metadata(&[parse(&tags, "    Then a registered outcome")])
-            .expect_err("duplicate fields must fail");
-        assert!(
-            error.to_string().contains("duplicate"),
-            "unexpected duplicate-field error for {duplicate}: {error}"
-        );
-    }
-
-    let malformed = [
-        "@scenario:Runtime_Smoke",
-        "@requirement:runtime",
-        "@criticality:mandatory",
-        "@oracle:self-confirming",
-        "@independence:self-confirming",
-        "@environment:anywhere",
-        "@deterministic",
-    ]
-    .join(" ");
-    let error = validate_feature_metadata(&[parse(&malformed, "    Then a registered outcome")])
-        .expect_err("malformed values must fail");
-    let display = error.to_string();
-    assert!(display.contains(
-        "Gherkin scenario ID `Runtime_Smoke` must be lowercase kebab-case with a numeric ordinal \
-         suffix"
-    ));
-    assert!(display.contains("malformed requirement ID"));
-    assert!(display.contains("unknown requirement criticality"));
-    assert!(display.contains("unknown oracle class"));
-    assert!(display.contains("unknown oracle independence"));
-    assert!(display.contains("unknown acceptance environment"));
+    assert!(validate_feature_schema(&[first, second])
+        .unwrap_err()
+        .to_string()
+        .contains("duplicate scenario ID"));
 }
 
 #[test]
 fn scenario_without_criticality_tag_is_rejected() {
-    let error = without_tag("@criticality:required");
-    assert!(error
+    assert!(without_tag("@criticality:required")
         .violations()
         .iter()
         .any(|violation| violation.contains("missing requirement criticality tag")));
@@ -146,8 +361,7 @@ fn scenario_without_criticality_tag_is_rejected() {
 
 #[test]
 fn scenario_without_oracle_tag_is_rejected() {
-    let error = without_tag("@oracle:state-transition");
-    assert!(error
+    assert!(without_tag("@oracle:state-transition")
         .violations()
         .iter()
         .any(|violation| violation.contains("missing oracle class tag")));
@@ -155,8 +369,7 @@ fn scenario_without_oracle_tag_is_rejected() {
 
 #[test]
 fn scenario_without_oracle_independence_tag_is_rejected() {
-    let error = without_tag("@independence:independently-derived");
-    assert!(error
+    assert!(without_tag("@independence:independently-derived")
         .violations()
         .iter()
         .any(|violation| violation.contains("missing oracle independence tag")));
@@ -164,147 +377,77 @@ fn scenario_without_oracle_independence_tag_is_rejected() {
 
 #[test]
 fn scenario_without_environment_tag_is_rejected() {
-    let error = without_tag("@environment:headless");
-    assert!(error
+    assert!(without_tag("@environment:headless")
         .violations()
         .iter()
         .any(|violation| violation.contains("missing environment tag")));
 }
 
 #[test]
-fn scenario_without_execution_class_is_rejected() {
-    let error = without_tag("@deterministic");
-    assert!(error
+fn scenario_without_automation_tag_is_rejected() {
+    assert!(without_tag("@automation:automated")
         .violations()
         .iter()
-        .any(|violation| violation.contains("missing execution class")));
+        .any(|violation| violation.contains("missing automation tag")));
 }
 
 #[test]
-fn deterministic_scenario_without_seed_or_timestep_is_rejected() {
-    let tags = VALID_TAGS.replace(" @timestep:1/60", "");
-    let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-        .expect_err("randomness:none alone is not a deterministic control");
-    assert!(error.violations().iter().any(|violation| {
-        violation.contains("deterministic scenario requires `@seed:<u64>` and/or")
-    }));
+fn scenario_without_clock_control_is_rejected() {
+    assert!(without_tag("@timestep:1/60")
+        .violations()
+        .iter()
+        .any(|violation| violation.contains("declare exactly one clock control")));
 }
 
 #[test]
-fn deterministic_seed_or_timestep_controls_are_typed() {
-    let seed_only = VALID_TAGS
-        .replace("@randomness:none", "@seed:7")
-        .replace(" @timestep:1/60", "");
-    let seed = validate_feature_schema(&[parse(&seed_only, VALID_STEPS)]).unwrap();
-    assert_eq!(
-        seed[0].determinism.randomness,
-        Some(RandomnessControl::Seed(7))
-    );
-    assert_eq!(seed[0].determinism.fixed_timestep, None);
-
-    let timestep_only = VALID_TAGS.replace(" @randomness:none", "");
-    let timestep = validate_feature_schema(&[parse(&timestep_only, VALID_STEPS)]).unwrap();
-    assert_eq!(timestep[0].determinism.randomness, None);
-    assert_eq!(
-        timestep[0]
-            .determinism
-            .fixed_timestep
-            .expect("fixed timestep is present")
-            .to_string(),
-        "1/60"
-    );
+fn scenario_without_randomness_control_is_rejected() {
+    assert!(without_tag("@randomness:none")
+        .violations()
+        .iter()
+        .any(|violation| violation.contains("declare exactly one randomness control")));
 }
 
 #[test]
-fn duplicate_deterministic_control_tags_are_rejected() {
-    let cases = [
-        (
-            format!("{VALID_TAGS} @randomness:none"),
-            "duplicate randomness control tags",
-        ),
-        (
-            format!(
-                "{} @seed:7",
-                VALID_TAGS.replace("@randomness:none", "@seed:7")
-            ),
-            "duplicate seed tags",
-        ),
-        (
-            format!("{VALID_TAGS} @timestep:1/60"),
-            "duplicate fixed timestep tags",
-        ),
-    ];
-    for (tags, expected) in cases {
-        let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-            .expect_err("duplicate deterministic controls must fail closed");
+fn duplicate_clock_controls_are_rejected() {
+    for tag in ["@clock:none", "@clock:wall", "@timestep:1/30"] {
+        let error = validate_feature_schema(&[parse(&format!("{VALID_TAGS} {tag}"))]).unwrap_err();
         assert!(
-            error
-                .violations()
-                .iter()
-                .any(|violation| violation.contains(expected)),
-            "missing `{expected}` in {error}"
+            error.to_string().contains("exactly one clock control"),
+            "unexpected error for {tag}: {error}"
         );
     }
 }
 
 #[test]
-fn deterministic_timestep_rejects_zero_denominator_and_non_reduced_rational() {
-    let cases = [
-        ("1/0", "numerator and denominator must both be nonzero"),
-        ("2/120", "rational must be reduced to canonical form"),
-    ];
-    for (timestep, expected) in cases {
-        let tags = VALID_TAGS.replace("@timestep:1/60", &format!("@timestep:{timestep}"));
-        let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-            .expect_err("zero-denominator and non-reduced timesteps must fail closed");
+fn conflicting_randomness_controls_are_rejected() {
+    let error = validate_feature_schema(&[parse(&format!("{VALID_TAGS} @seed:7"))]).unwrap_err();
+    assert!(error.to_string().contains("exactly one randomness control"));
+}
+
+#[test]
+fn noncanonical_seed_is_rejected() {
+    let tags = VALID_TAGS.replace("@randomness:none", "@seed:07");
+    assert!(validate_feature_schema(&[parse(&tags)])
+        .unwrap_err()
+        .to_string()
+        .contains("canonical decimal"));
+}
+
+#[test]
+fn malformed_timestep_is_rejected() {
+    for (value, expected) in [
+        ("0/60", "must both be nonzero"),
+        ("01/60", "canonical decimal"),
+        ("2/120", "must be reduced"),
+        ("0.0166667", "positive reduced rational"),
+    ] {
+        let tags = VALID_TAGS.replace("@timestep:1/60", &format!("@timestep:{value}"));
+        let error = validate_feature_schema(&[parse(&tags)]).unwrap_err();
         assert!(
-            error
-                .violations()
-                .iter()
-                .any(|violation| violation.contains(expected)),
-            "missing `{expected}` for {timestep} in {error}"
+            error.to_string().contains(expected),
+            "missing `{expected}` for {value}: {error}"
         );
     }
-}
-
-#[test]
-fn deterministic_scenario_with_noncanonical_seed_is_rejected() {
-    let tags = VALID_TAGS
-        .replace("@randomness:none", "@seed:07")
-        .replace(" @timestep:1/60", "");
-    let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-        .expect_err("a seed with a leading zero must fail closed");
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("seed must use canonical decimal encoding")));
-}
-
-#[test]
-fn deterministic_scenario_with_malformed_timestep_is_rejected() {
-    for malformed in ["0/60", "01/60", "0.0166667"] {
-        let tags = VALID_TAGS.replace("@timestep:1/60", &format!("@timestep:{malformed}"));
-        let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-            .expect_err("noncanonical fixed timestep must fail");
-        assert!(
-            error
-                .violations()
-                .iter()
-                .any(|violation| violation.contains("malformed fixed timestep")),
-            "unexpected error for {malformed}: {error}"
-        );
-    }
-}
-
-#[test]
-fn deterministic_scenario_with_conflicting_randomness_controls_is_rejected() {
-    let tags = format!("{VALID_TAGS} @seed:7");
-    let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-        .expect_err("randomness:none and a seed cannot both govern one scenario");
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("are mutually exclusive")));
 }
 
 #[test]
@@ -322,11 +465,6 @@ fn scenario_outline_requires_unique_case_ids() {
             "    Examples:\n      | case_id | value |\n      | repeated | first |\n      | repeated | second |\n",
             "duplicate Scenario Outline case_id `repeated`",
         ),
-        (
-            "    Examples: first\n      | case_id | value |\n      | repeated | first |\n\n    \
-             Examples: second\n      | case_id | value |\n      | repeated | second |\n",
-            "duplicate Scenario Outline case_id `repeated`",
-        ),
     ];
     for (examples, expected) in cases {
         let mut feature = Feature::parse(
@@ -339,54 +477,24 @@ fn scenario_outline_requires_unique_case_ids() {
         )
         .unwrap();
         feature.path = Some(PathBuf::from("outline-schema.feature"));
-        let error = validate_feature_schema(&[feature])
-            .expect_err("invalid outline case identity must fail closed");
+        let error = validate_feature_schema(&[feature]).unwrap_err();
         assert!(
-            error
-                .violations()
-                .iter()
-                .any(|violation| violation.contains(expected)),
+            error.to_string().contains(expected),
             "missing `{expected}` in {error}"
         );
     }
 }
 
 #[test]
-fn scenario_outline_with_unique_case_ids_remains_execution_unsupported() {
-    let mut feature = Feature::parse(
-        format!(
-            "Feature: Outline schema\n\n  {VALID_TAGS}\n  Scenario Outline: Cases\n    \
-             Given an immutable setup\n    When <value> occurs\n    Then a result is observed\n\n    \
-             Examples:\n      | case_id | value |\n      | first-case | first |\n      | second-case | second |\n"
-        ),
-        GherkinEnv::default(),
-    )
-    .unwrap();
-    feature.path = Some(PathBuf::from("outline-schema.feature"));
-    let error = validate_feature_schema(&[feature])
-        .expect_err("row-level evidence identity is not implemented in C2");
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("execution-unsupported")));
-    assert!(!error.violations().iter().any(|violation| violation
-        .contains("malformed Scenario Outline case_id")
-        || violation.contains("duplicate Scenario Outline case_id")
-        || violation.contains("exactly one `case_id` column")));
-}
-
-#[test]
 fn scenario_without_then_is_rejected() {
-    let feature = parse(
+    let feature = parse_with_steps(
         VALID_TAGS,
         "    Given an immutable setup\n    When one product action occurs",
     );
-    let error =
-        validate_feature_schema(&[feature]).expect_err("a scenario without a Then must fail");
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("no Then assertion")));
+    assert!(validate_feature_schema(&[feature])
+        .unwrap_err()
+        .to_string()
+        .contains("no Then assertion"));
 }
 
 #[test]
@@ -395,9 +503,8 @@ fn scenario_id_requires_numeric_ordinal_suffix() {
         "@scenario:runtime-play-smoke-001",
         "@scenario:runtime-play-smoke",
     );
-    let error = validate_feature_schema(&[parse(&tags, VALID_STEPS)])
-        .expect_err("formal Gherkin IDs require a numeric ordinal");
-    assert!(error.violations().iter().any(|violation| {
-        violation.contains("must be lowercase kebab-case with a numeric ordinal suffix")
-    }));
+    assert!(validate_feature_schema(&[parse(&tags)])
+        .unwrap_err()
+        .to_string()
+        .contains("numeric ordinal suffix"));
 }

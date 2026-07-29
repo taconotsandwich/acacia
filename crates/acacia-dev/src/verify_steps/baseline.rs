@@ -572,37 +572,30 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
                     CargoTestTarget::IntegrationTest("feature_contract"),
                     vec![
                         "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
-                        "deterministic_dev_filter_selects_the_exact_checked_in_scenarios",
+                        "checked_in_automated_headless_partition_fails_closed_while_disputed",
                     ],
                     5,
                 )
                 .with_passed_inventory_digest(
-                    "d851f9b9c722ab4c0512d0ac5e5b039e6a9688d73418c09817b1b440efd206e9",
+                    "aaf5df4e1e226fc548dfac336cd23b2d06c976ee0810257d01bee2855603688f",
                 ),
             ],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
         Step::command(
-            "acceptance.deterministic-scenarios",
+            "acceptance.automated-headless-scenarios",
             "acceptance scenarios",
             "cargo",
-            vec![
-                "test",
-                "-p",
-                "acacia-acceptance",
-                "--test",
-                "acceptance",
-                "--",
-                "--tags",
-                "@deterministic and not @gpu and not @wallclock",
-            ],
+            vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
         )
         .with_evidence(EvidencePolicy::custom_harness(
             "ACACIA_ACCEPTANCE_FINAL_V1 selected=4 passed=4 failed=0 skipped=0",
             "selected=",
             4,
         ))
+        .with_env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")
+        .with_env("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless")
         .with_workspace_env(
             "ACACIA_ACCEPTANCE_EVIDENCE",
             "target/acacia-dev/evidence/acceptance.tsv",

@@ -1,35 +1,41 @@
 use std::{
     cell::RefCell,
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleIndependence, RequirementCriticality,
-    RequirementId, RunIdentity, ValidationOutcome,
-};
+use acacia_validation::{EvidenceDigest, RunIdentity, ValidationOutcome};
 
 use super::{
     catalog_from_metadata, AcceptanceQualification, AcceptanceQualificationError,
     TrustedRepository, INVENTORY_DOCUMENT,
 };
 use crate::{
-    contract::{criticality_tag, ScenarioApprovalSpec},
-    evidence::test_run_provenance,
-    fixture::fixture_content_digest,
-    AcceptanceEnvironment, AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceReport,
-    ExecutionClass, FeatureCorpusSnapshot, FixedTimestep, FixtureFileIdentity, FixtureIdentity,
-    FixtureSourceKind, GherkinScenarioId, RandomnessControl, ReviewedFeatureCorpus,
-    ScenarioCatalog, ScenarioDeterminism, ScenarioEvidence, ScenarioMetadata,
+    contract::TestAuthorityScenario, evidence::test_run_provenance,
+    fixture::fixture_content_digest, AcceptanceEnvironment, AutomatedEvidenceEnvelope,
+    AutomatedRunSubject, AutomationMode, EvidenceReport, ExecutionPartition, ExecutionTarget,
+    FeatureCorpusSnapshot, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
+    ReviewedFeatureCorpus, ScenarioCatalog, ScenarioEvidence, ScenarioMetadata,
+    ScenarioReviewStatus,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+pub(super) const TEST_REVISION: &str = "test-revision";
+
+pub(super) const fn automated(environment: AcceptanceEnvironment) -> ExecutionTarget {
+    ExecutionTarget::new(AutomationMode::Automated, environment)
+}
+
+pub(super) const fn manual(environment: AcceptanceEnvironment) -> ExecutionTarget {
+    ExecutionTarget::new(AutomationMode::Manual, environment)
+}
+
 pub(super) struct TempRepository {
     root: PathBuf,
-    approvals: RefCell<Vec<ScenarioApprovalSpec>>,
+    scenarios: RefCell<BTreeSet<TestAuthorityScenario>>,
 }
 
 impl TempRepository {
@@ -43,7 +49,7 @@ impl TempRepository {
         let root = fs::canonicalize(root).unwrap();
         Self {
             root,
-            approvals: RefCell::new(Vec::new()),
+            scenarios: RefCell::new(BTreeSet::new()),
         }
     }
 
@@ -51,67 +57,14 @@ impl TempRepository {
         &self.root
     }
 
-    fn scenario_source(
-        &self,
-        id: &str,
-        scenario_name: &str,
-        execution_class: ExecutionClass,
-        criticality: RequirementCriticality,
-    ) -> PathBuf {
-        let (oracle_tag, independence_tag, oracle_class, oracle_independence) =
-            if execution_class == ExecutionClass::Manual {
-                (
-                    "human-review",
-                    "independent-human-judgment",
-                    OracleClass::HumanReview,
-                    OracleIndependence::IndependentHumanJudgment,
-                )
-            } else {
-                (
-                    "metamorphic",
-                    "independently-derived",
-                    OracleClass::Metamorphic,
-                    OracleIndependence::IndependentlyDerived,
-                )
-            };
-        let (environment_tag, environment) = if execution_class == ExecutionClass::Gpu {
-            ("gpu", AcceptanceEnvironment::Gpu)
-        } else {
-            ("headless", AcceptanceEnvironment::Headless)
-        };
-        let determinism = scenario_determinism(execution_class);
-        let determinism_tags = if execution_class == ExecutionClass::Deterministic {
-            " @randomness:none @timestep:1/60"
-        } else {
-            ""
-        };
-        let source = format!(
-            "Feature: Qualification fixture\n\n  @scenario:{id} \
-             @requirement:runtime.qualification.{id} \
-             @criticality:{} @oracle:{oracle_tag} \
-             @independence:{independence_tag} @environment:{environment_tag} \
-             @{}{determinism_tags}\n  \
-             Scenario: {scenario_name}\n    Given prepared\n    When exercised\n    Then observed\n",
-            criticality_tag(criticality),
-            execution_class.tag()
+    fn install(&self, scenario: TestAuthorityScenario) -> ScenarioMetadata {
+        assert!(
+            self.scenarios.borrow_mut().insert(scenario),
+            "a fixed test-authority scenario may be installed only once per repository"
         );
-        let relative = Path::new(INVENTORY_DOCUMENT).join(format!("{id}.feature"));
-        let scenario_id = GherkinScenarioId::parse(id).unwrap();
-        self.approvals.borrow_mut().push(ScenarioApprovalSpec {
-            scenario_id: scenario_id.clone(),
-            requirement_id: RequirementId::parse(format!("runtime.qualification.{id}")).unwrap(),
-            evidence_id: EvidenceDefinitionId::parse(format!("acceptance.{id}")).unwrap(),
-            criticality,
-            oracle_class,
-            oracle_independence,
-            environment,
-            execution_class,
-            determinism,
-            reviewed_source_path: relative.clone(),
-            reviewed_source_digest: EvidenceDigest::from_bytes(source.as_bytes()),
-        });
-        fs::write(self.root.join(&relative), source).unwrap();
-        relative
+        let relative = scenario.relative_path();
+        fs::write(self.root.join(&relative), scenario.source()).unwrap();
+        scenario.metadata()
     }
 }
 
@@ -123,56 +76,9 @@ impl Drop for TempRepository {
 
 pub(super) fn scenario(
     repository: &TempRepository,
-    id: &str,
-    execution_class: ExecutionClass,
+    scenario: TestAuthorityScenario,
 ) -> ScenarioMetadata {
-    scenario_with_criticality(
-        repository,
-        id,
-        execution_class,
-        RequirementCriticality::Required,
-    )
-}
-
-fn scenario_with_criticality(
-    repository: &TempRepository,
-    id: &str,
-    execution_class: ExecutionClass,
-    criticality: RequirementCriticality,
-) -> ScenarioMetadata {
-    let id = test_scenario_id(id);
-    let id = id.as_str();
-    let scenario_name = format!("Scenario {id}");
-    let (oracle_class, oracle_independence) = if execution_class == ExecutionClass::Manual {
-        (
-            OracleClass::HumanReview,
-            OracleIndependence::IndependentHumanJudgment,
-        )
-    } else {
-        (
-            OracleClass::Metamorphic,
-            OracleIndependence::IndependentlyDerived,
-        )
-    };
-    let environment = if execution_class == ExecutionClass::Gpu {
-        AcceptanceEnvironment::Gpu
-    } else {
-        AcceptanceEnvironment::Headless
-    };
-    ScenarioMetadata {
-        source_path: repository.scenario_source(id, &scenario_name, execution_class, criticality),
-        source_line: 4,
-        feature: "Qualification fixture".to_owned(),
-        scenario: scenario_name,
-        scenario_id: GherkinScenarioId::parse(id).unwrap(),
-        requirement_id: RequirementId::parse(format!("runtime.qualification.{id}")).unwrap(),
-        criticality,
-        oracle_class,
-        oracle_independence,
-        environment,
-        execution_class,
-        determinism: scenario_determinism(execution_class),
-    }
+    repository.install(scenario)
 }
 
 pub(super) fn scenario_evidence(metadata: &ScenarioMetadata) -> ScenarioEvidence {
@@ -182,9 +88,13 @@ pub(super) fn scenario_evidence(metadata: &ScenarioMetadata) -> ScenarioEvidence
         criticality: metadata.criticality,
         oracle_class: metadata.oracle_class,
         oracle_independence: metadata.oracle_independence,
+        automation: metadata.automation,
+        clock: metadata.clock,
+        randomness: metadata.randomness,
         environment: metadata.environment,
-        execution_class: metadata.execution_class,
-        determinism: metadata.determinism,
+        platform_target: metadata.platform_target,
+        adapters: metadata.adapters.clone(),
+        capabilities: metadata.capabilities.clone(),
         fixture: fixture(metadata.scenario_id.as_str()),
         outcome: ValidationOutcome::Passed,
         duration_ms: 1,
@@ -223,12 +133,34 @@ pub(super) fn fixtures(metadata: &[ScenarioMetadata]) -> BTreeMap<String, Fixtur
 }
 
 pub(super) fn approved_catalog(repository: &TempRepository) -> ScenarioCatalog {
-    ScenarioCatalog::approved_for_tests(repository.approvals.borrow().clone())
+    catalog_with_statuses(repository, &[])
+}
+
+pub(super) fn catalog_with_statuses(
+    repository: &TempRepository,
+    overrides: &[(TestAuthorityScenario, ScenarioReviewStatus)],
+) -> ScenarioCatalog {
+    let overrides = overrides.iter().copied().collect::<BTreeMap<_, _>>();
+    let specs = repository
+        .scenarios
+        .borrow()
+        .iter()
+        .map(|scenario| {
+            (
+                *scenario,
+                overrides
+                    .get(scenario)
+                    .copied()
+                    .unwrap_or(ScenarioReviewStatus::Approved),
+            )
+        })
+        .collect::<Vec<_>>();
+    ScenarioCatalog::from_test_authority(&specs)
+        .expect("fixed test authority must contain at least one unique scenario")
 }
 
 pub(super) fn feature_snapshot(repository: &TempRepository) -> FeatureCorpusSnapshot {
-    FeatureCorpusSnapshot::capture(repository.root().join(INVENTORY_DOCUMENT))
-        .expect("qualification test feature snapshot is readable")
+    FeatureCorpusSnapshot::capture(repository.root().join(INVENTORY_DOCUMENT)).unwrap()
 }
 
 pub(super) fn reviewed_corpus(repository: &TempRepository) -> ReviewedFeatureCorpus {
@@ -237,34 +169,17 @@ pub(super) fn reviewed_corpus(repository: &TempRepository) -> ReviewedFeatureCor
         .expect("explicit qualification test approvals match the immutable feature snapshot")
 }
 
-fn test_scenario_id(id: &str) -> GherkinScenarioId {
-    GherkinScenarioId::parse(id)
-        .or_else(|_| GherkinScenarioId::parse(format!("qualification-{id}")))
-        .expect("qualification test IDs can be made canonical")
-}
-
-fn scenario_determinism(execution_class: ExecutionClass) -> ScenarioDeterminism {
-    if execution_class == ExecutionClass::Deterministic {
-        ScenarioDeterminism {
-            randomness: Some(RandomnessControl::None),
-            fixed_timestep: Some(FixedTimestep::parse("1/60").unwrap()),
-        }
-    } else {
-        ScenarioDeterminism::default()
-    }
-}
-
 pub(super) fn run_provenance(
     repository: &TempRepository,
     metadata: &[ScenarioMetadata],
-    execution_class: ExecutionClass,
+    target: ExecutionTarget,
 ) -> acacia_validation::RunProvenance {
     let reviewed = reviewed_corpus(repository);
     let catalog_digest = (|| {
         let repository = TrustedRepository::open(&reviewed)?;
         let selected = metadata
             .iter()
-            .filter(|scenario| scenario.execution_class == execution_class)
+            .filter(|scenario| target.matches(scenario))
             .cloned()
             .collect::<Vec<_>>();
         catalog_from_metadata(
@@ -272,7 +187,7 @@ pub(super) fn run_provenance(
             reviewed.catalog(),
             &selected,
             TEST_REVISION,
-            Some(execution_class),
+            Some(target),
         )?
         .digest()
         .map_err(AcceptanceQualificationError::Catalog)
@@ -280,8 +195,6 @@ pub(super) fn run_provenance(
     .unwrap_or_else(|_| EvidenceDigest::from_bytes(b"invalid acceptance test catalog"));
     test_run_provenance(catalog_digest)
 }
-
-pub(super) const TEST_REVISION: &str = "test-revision";
 
 pub(super) fn envelope(
     repository: &TempRepository,
@@ -304,30 +217,32 @@ pub(super) fn envelope_for_reviewed(
     let fixture_digest = crate::fixture_inventory_digest(fixtures)
         .unwrap_or_else(|_| EvidenceDigest::from_bytes(b"invalid empty fixture inventory"));
     let subject = AutomatedRunSubject::new(
-        report.execution_class(),
+        report.target(),
         EvidenceDigest::from_bytes(b"acceptance test executable"),
         reviewed.digest().clone(),
         fixture_digest,
         TEST_REVISION,
     );
-    let environment = report
-        .scenarios()
-        .first()
-        .expect("qualification test reports contain evidence")
-        .environment
-        .as_str();
     let repository = TrustedRepository::open(reviewed).unwrap();
-    let selected = metadata
-        .iter()
-        .filter(|scenario| scenario.execution_class == report.execution_class())
-        .cloned()
-        .collect::<Vec<_>>();
+    let selected = ExecutionPartition::from_reviewed(reviewed, report.target())
+        .map(|partition| {
+            metadata
+                .iter()
+                .filter(|scenario| {
+                    partition
+                        .scenario_ids()
+                        .contains(scenario.scenario_id.as_str())
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
     let digest = catalog_from_metadata(
         &repository,
         reviewed.catalog(),
         &selected,
         TEST_REVISION,
-        Some(report.execution_class()),
+        Some(report.target()),
     )
     .and_then(|catalog| {
         catalog
@@ -339,7 +254,7 @@ pub(super) fn envelope_for_reviewed(
         invocation,
         subject.digest(),
         "acacia-acceptance test",
-        environment,
+        report.target().environment().as_str(),
         test_run_provenance(digest),
     )
     .unwrap();
@@ -347,11 +262,14 @@ pub(super) fn envelope_for_reviewed(
 }
 
 pub(super) fn report(scenarios: Vec<ScenarioEvidence>) -> EvidenceReport {
-    let execution_class = scenarios
+    let first = scenarios
         .first()
-        .expect("test evidence report must not be empty")
-        .execution_class;
-    EvidenceReport::new(execution_class, scenarios).unwrap()
+        .expect("test evidence report must not be empty");
+    let target = first.platform_target.map_or_else(
+        || ExecutionTarget::new(first.automation, first.environment),
+        |platform_target| ExecutionTarget::for_platform(first.automation, platform_target),
+    );
+    EvidenceReport::new(target, scenarios).unwrap()
 }
 
 pub(super) fn qualify(

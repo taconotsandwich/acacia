@@ -49,7 +49,7 @@ fn physics_tier_gates_all_four_backend_crates() {
 }
 
 #[test]
-fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
+fn acceptance_tier_runs_automated_headless_scenarios_from_environment_selection() {
     let steps = acceptance_steps();
     assert_eq!(steps.len(), 2);
     let contract = steps
@@ -72,22 +72,13 @@ fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
     );
     let step = steps
         .iter()
-        .find(|step| step.id.as_str() == "acceptance.deterministic-scenarios")
-        .expect("acceptance tier must execute deterministic scenarios");
+        .find(|step| step.id.as_str() == "acceptance.automated-headless-scenarios")
+        .expect("acceptance tier must execute the automated headless partition");
     assert_eq!(step.program, "cargo");
     assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
     assert_eq!(
         step.args,
-        vec![
-            "test",
-            "-p",
-            "acacia-acceptance",
-            "--test",
-            "acceptance",
-            "--",
-            "--tags",
-            "@deterministic and not @gpu and not @wallclock",
-        ]
+        vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"]
     );
     let EvidencePolicy::CustomHarness(harness) = &step.evidence_policy else {
         panic!("acceptance scenarios must have custom-harness evidence");
@@ -98,10 +89,12 @@ fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
     );
     assert_eq!(harness.count_prefix, "selected=");
     assert_eq!(harness.minimum_count, 4);
-    assert!(step.workspace_env.contains(&(
-        "ACACIA_ACCEPTANCE_FEATURES",
-        "crates/acacia-acceptance/tests/features"
-    )));
+    assert!(step
+        .env
+        .contains(&("ACACIA_ACCEPTANCE_AUTOMATION", "automated")));
+    assert!(step
+        .env
+        .contains(&("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless")));
     assert!(step.workspace_env.contains(&(
         "ACACIA_ACCEPTANCE_EVIDENCE",
         "target/acacia-dev/evidence/acceptance.tsv"
@@ -131,21 +124,25 @@ fn acceptance_tier_runs_deterministic_scenarios_under_the_tag_filter() {
 }
 
 #[test]
-fn acceptance_gate_cannot_inherit_an_external_feature_directory() {
+fn acceptance_gate_cannot_inherit_external_execution_selection() {
     let step = acceptance_steps()
         .into_iter()
-        .find(|step| step.id.as_str() == "acceptance.deterministic-scenarios")
+        .find(|step| step.id.as_str() == "acceptance.automated-headless-scenarios")
         .unwrap();
 
     assert_eq!(
-        step.workspace_env
+        step.env
             .iter()
-            .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_FEATURES"),
-        Some(&(
-            "ACACIA_ACCEPTANCE_FEATURES",
-            "crates/acacia-acceptance/tests/features"
-        )),
-        "the command environment must replace any inherited feature override"
+            .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_AUTOMATION"),
+        Some(&("ACACIA_ACCEPTANCE_AUTOMATION", "automated")),
+        "the command environment must replace any inherited automation override"
+    );
+    assert_eq!(
+        step.env
+            .iter()
+            .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_ENVIRONMENT"),
+        Some(&("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless")),
+        "the command environment must replace any inherited environment override"
     );
 }
 

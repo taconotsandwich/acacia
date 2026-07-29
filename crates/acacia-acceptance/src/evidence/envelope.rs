@@ -6,14 +6,14 @@ use super::{
     format::{decode_bytes, decode_field, encode_bytes, encode_field},
     EvidenceReport,
 };
-use crate::ExecutionClass;
+use crate::{AcceptanceEnvironment, AutomationMode, ExecutionTarget, PlatformTarget};
 
 const HEADER: &str =
-    "acacia-acceptance-automated-evidence\tschema=trusted-components-revision-provenance-run-report-sha256";
+    "acacia-acceptance-automated-evidence\tschema=trusted-target-components-revision-provenance-run-report-sha256";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutomatedRunSubject {
-    execution_class: ExecutionClass,
+    target: ExecutionTarget,
     executable_digest: EvidenceDigest,
     feature_corpus_digest: EvidenceDigest,
     fixture_inventory_digest: EvidenceDigest,
@@ -23,14 +23,14 @@ pub struct AutomatedRunSubject {
 impl AutomatedRunSubject {
     #[must_use]
     pub fn new(
-        execution_class: ExecutionClass,
+        target: ExecutionTarget,
         executable_digest: EvidenceDigest,
         feature_corpus_digest: EvidenceDigest,
         fixture_inventory_digest: EvidenceDigest,
         repository_revision: impl Into<String>,
     ) -> Self {
         Self {
-            execution_class,
+            target,
             executable_digest,
             feature_corpus_digest,
             fixture_inventory_digest,
@@ -39,8 +39,8 @@ impl AutomatedRunSubject {
     }
 
     #[must_use]
-    pub const fn execution_class(&self) -> ExecutionClass {
-        self.execution_class
+    pub const fn target(&self) -> ExecutionTarget {
+        self.target
     }
 
     #[must_use]
@@ -63,7 +63,12 @@ impl AutomatedRunSubject {
         let mut encoded = Vec::new();
         for value in [
             b"acacia-automated-run-subject".as_slice(),
-            self.execution_class.tag().as_bytes(),
+            self.target.automation().as_str().as_bytes(),
+            self.target.environment().as_str().as_bytes(),
+            self.target
+                .platform_target()
+                .map_or("-", PlatformTarget::as_str)
+                .as_bytes(),
             self.executable_digest.as_str().as_bytes(),
             self.feature_corpus_digest.as_str().as_bytes(),
             self.fixture_inventory_digest.as_str().as_bytes(),
@@ -91,13 +96,11 @@ impl AutomatedEvidenceEnvelope {
         run: RunIdentity,
         subject: AutomatedRunSubject,
     ) -> Result<Self, String> {
-        if !report.execution_class().is_automated() {
+        if !report.target().is_automated() {
             return Err("manual evidence cannot use the automated evidence envelope".to_owned());
         }
-        if report.execution_class() != subject.execution_class {
-            return Err(
-                "automated report execution class does not match its run subject".to_owned(),
-            );
+        if report.target() != subject.target {
+            return Err("automated report target does not match its run subject".to_owned());
         }
         if run.subject_digest() != &subject.digest() {
             return Err(
@@ -157,8 +160,13 @@ impl AutomatedEvidenceEnvelope {
         output.push('\n');
         writeln!(
             output,
-            "subject\t{}\t{}\t{}\t{}\t{}",
-            self.subject.execution_class,
+            "subject\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            self.subject.target.automation(),
+            self.subject.target.environment(),
+            self.subject
+                .target
+                .platform_target()
+                .map_or("-", PlatformTarget::as_str),
             self.subject.executable_digest,
             self.subject.feature_corpus_digest,
             self.subject.fixture_inventory_digest,
@@ -204,13 +212,40 @@ impl AutomatedEvidenceEnvelope {
             .ok_or_else(|| "missing automated run subject".to_owned())?
             .split('\t')
             .collect::<Vec<_>>();
-        let [execution_class, executable_digest, feature_digest, fixture_digest, repository_revision] =
+        let [automation, environment, platform_target, executable_digest, feature_digest, fixture_digest, repository_revision] =
             subject_fields.as_slice()
         else {
-            return Err("automated subject record must contain exactly five fields".to_owned());
+            return Err("automated subject record must contain exactly seven fields".to_owned());
+        };
+        let automation = AutomationMode::parse(automation)
+            .ok_or_else(|| format!("invalid automated subject automation `{automation}`"))?;
+        let environment = AcceptanceEnvironment::parse(environment)
+            .ok_or_else(|| format!("invalid automated subject environment `{environment}`"))?;
+        let target = match *platform_target {
+            "-" if environment == AcceptanceEnvironment::Platform => {
+                return Err(
+                    "automated platform subject must declare an exact platform target".to_owned(),
+                );
+            }
+            "-" => ExecutionTarget::new(automation, environment),
+            value => {
+                if environment != AcceptanceEnvironment::Platform {
+                    return Err(
+                        "automated subject declares a platform target outside the platform \
+                         environment"
+                            .to_owned(),
+                    );
+                }
+                ExecutionTarget::for_platform(
+                    automation,
+                    PlatformTarget::parse(value).ok_or_else(|| {
+                        format!("invalid automated subject platform target `{value}`")
+                    })?,
+                )
+            }
         };
         let subject = AutomatedRunSubject::new(
-            execution_class.parse::<ExecutionClass>()?,
+            target,
             EvidenceDigest::parse(*executable_digest)
                 .map_err(|error| format!("invalid executable digest: {error}"))?,
             EvidenceDigest::parse(*feature_digest)
@@ -314,7 +349,13 @@ fn binding_digest(
         run.executor().as_bytes(),
         run.environment().as_bytes(),
         provenance.as_bytes(),
-        subject.execution_class.tag().as_bytes(),
+        subject.target.automation().as_str().as_bytes(),
+        subject.target.environment().as_str().as_bytes(),
+        subject
+            .target
+            .platform_target()
+            .map_or("-", PlatformTarget::as_str)
+            .as_bytes(),
         subject.executable_digest.as_str().as_bytes(),
         subject.feature_corpus_digest.as_str().as_bytes(),
         subject.fixture_inventory_digest.as_str().as_bytes(),

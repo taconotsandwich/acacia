@@ -1,12 +1,12 @@
-mod determinism;
 mod envelope;
 mod format;
 mod manual;
 mod output;
+mod runtime_metadata;
 
 use std::{
     cell::RefCell,
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fmt,
     rc::Rc,
     time::Instant,
@@ -24,8 +24,9 @@ use cucumber::{
 };
 
 use crate::{
-    fixture::fixture_step_selection, ExecutionClass, ExecutionPartition, FixtureIdentity,
-    GherkinScenarioId, ScenarioDeterminism, ScenarioMetadata,
+    fixture::fixture_step_selection, AutomationMode, ClockControl, ExecutionPartition,
+    ExecutionTarget, FixtureIdentity, GherkinScenarioId, PlatformTarget, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
 };
 
 pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
@@ -70,9 +71,13 @@ struct EvidenceSeed {
     criticality: acacia_validation::RequirementCriticality,
     oracle_class: acacia_validation::OracleClass,
     oracle_independence: acacia_validation::OracleIndependence,
+    automation: AutomationMode,
+    clock: ClockControl,
+    randomness: RandomnessControl,
     environment: crate::AcceptanceEnvironment,
-    execution_class: crate::ExecutionClass,
-    determinism: ScenarioDeterminism,
+    platform_target: Option<PlatformTarget>,
+    adapters: BTreeSet<ScenarioAdapter>,
+    capabilities: BTreeSet<ScenarioCapability>,
     fixture: FixtureIdentity,
 }
 
@@ -87,7 +92,7 @@ struct RunningScenario {
 
 #[derive(Debug)]
 struct EvidenceAccumulator {
-    execution_class: ExecutionClass,
+    target: ExecutionTarget,
     expected: HashMap<String, EvidenceSeed>,
     running: HashMap<String, RunningScenario>,
     completed: BTreeMap<String, ScenarioEvidence>,
@@ -100,33 +105,57 @@ impl EvidenceAccumulator {
     fn new(
         metadata: Vec<ScenarioMetadata>,
         mut fixtures: BTreeMap<String, FixtureIdentity>,
-        execution_class: ExecutionClass,
+        partition: ExecutionPartition,
     ) -> Result<Self, String> {
-        let partition = ExecutionPartition::from_metadata(&metadata, execution_class)?;
+        let target = partition.target();
+        let metadata_ids = metadata
+            .iter()
+            .map(|scenario| scenario.scenario_id.to_string())
+            .collect::<BTreeSet<_>>();
+        let fixture_ids = fixtures.keys().cloned().collect::<BTreeSet<_>>();
+        if metadata_ids != fixture_ids {
+            let missing = metadata_ids
+                .difference(&fixture_ids)
+                .cloned()
+                .collect::<Vec<_>>();
+            let unexpected = fixture_ids
+                .difference(&metadata_ids)
+                .cloned()
+                .collect::<Vec<_>>();
+            return Err(format!(
+                "fixture identity inventory does not exactly match scenario metadata; \
+                 missing={missing:?}, unexpected={unexpected:?}"
+            ));
+        }
         let mut expected = HashMap::new();
         for scenario in metadata {
-            let fixture = fixtures
-                .remove(scenario.scenario_id.as_str())
-                .ok_or_else(|| {
-                    format!(
-                        "scenario `{}` has no resolved fixture identity",
-                        scenario.scenario_id
-                    )
-                })?;
             if !partition
                 .scenario_ids()
                 .contains(scenario.scenario_id.as_str())
             {
                 continue;
             }
+            if !target.matches(&scenario) {
+                return Err(format!(
+                    "partition selects scenario `{}` outside execution target `{target}`",
+                    scenario.scenario_id
+                ));
+            }
+            let fixture = fixtures
+                .remove(scenario.scenario_id.as_str())
+                .expect("fixture inventory was checked against metadata");
             let seed = EvidenceSeed {
                 requirement_id: scenario.requirement_id,
                 criticality: scenario.criticality,
                 oracle_class: scenario.oracle_class,
                 oracle_independence: scenario.oracle_independence,
+                automation: scenario.automation,
+                clock: scenario.clock,
+                randomness: scenario.randomness,
                 environment: scenario.environment,
-                execution_class: scenario.execution_class,
-                determinism: scenario.determinism,
+                platform_target: scenario.platform_target,
+                adapters: scenario.adapters,
+                capabilities: scenario.capabilities,
                 fixture,
             };
             if expected
@@ -139,13 +168,20 @@ impl EvidenceAccumulator {
                 ));
             }
         }
-        if let Some((scenario_id, _)) = fixtures.first_key_value() {
+        if expected.len() != partition.scenario_ids().len() {
+            let expected_ids = expected.keys().map(String::as_str).collect::<BTreeSet<_>>();
+            let missing = partition
+                .scenario_ids()
+                .iter()
+                .map(String::as_str)
+                .filter(|scenario_id| !expected_ids.contains(scenario_id))
+                .collect::<Vec<_>>();
             return Err(format!(
-                "fixture identity references unknown scenario `{scenario_id}`"
+                "execution partition references scenarios absent from metadata: {missing:?}"
             ));
         }
         Ok(Self {
-            execution_class,
+            target,
             expected,
             running: HashMap::new(),
             completed: BTreeMap::new(),
@@ -172,7 +208,7 @@ impl EvidenceAccumulator {
             ));
             return;
         };
-        if let Err(error) = validate_runtime_tags(tags, &scenario_id, &seed) {
+        if let Err(error) = runtime_metadata::validate_runtime_tags(tags, &scenario_id, &seed) {
             self.errors.push(error);
             return;
         }
@@ -252,9 +288,13 @@ impl EvidenceAccumulator {
             criticality: running.seed.criticality,
             oracle_class: running.seed.oracle_class,
             oracle_independence: running.seed.oracle_independence,
+            automation: running.seed.automation,
+            clock: running.seed.clock,
+            randomness: running.seed.randomness,
             environment: running.seed.environment,
-            execution_class: running.seed.execution_class,
-            determinism: running.seed.determinism,
+            platform_target: running.seed.platform_target,
+            adapters: running.seed.adapters,
+            capabilities: running.seed.capabilities,
             fixture: running.seed.fixture,
             outcome,
             duration_ms: finished_at
@@ -449,7 +489,7 @@ impl EvidenceAccumulator {
         if self.selected != self.expected.len() {
             errors.push(format!(
                 "{} execution selected {} scenario(s), but its validated partition contains {}",
-                self.execution_class,
+                self.target,
                 self.selected,
                 self.expected.len()
             ));
@@ -463,7 +503,7 @@ impl EvidenceAccumulator {
         if !missing.is_empty() {
             errors.push(format!(
                 "{} execution did not complete required scenarios {missing:?}",
-                self.execution_class
+                self.target
             ));
         }
         if !errors.is_empty() {
@@ -472,84 +512,9 @@ impl EvidenceAccumulator {
                 summary,
             });
         }
-        EvidenceReport::new(self.execution_class, scenarios)
+        EvidenceReport::new(self.target, scenarios)
             .map_err(|message| EvidenceAggregationError { message, summary })
     }
-}
-
-fn validate_runtime_tags(
-    tags: &[String],
-    scenario_id: &str,
-    seed: &EvidenceSeed,
-) -> Result<(), String> {
-    validate_runtime_metadata_tag(
-        tags,
-        scenario_id,
-        "requirement",
-        "requirement:",
-        seed.requirement_id.as_str(),
-    )?;
-    validate_runtime_metadata_tag(
-        tags,
-        scenario_id,
-        "criticality",
-        "criticality:",
-        crate::contract::criticality_tag(seed.criticality),
-    )?;
-    validate_runtime_metadata_tag(
-        tags,
-        scenario_id,
-        "oracle",
-        "oracle:",
-        seed.oracle_class.as_str(),
-    )?;
-    validate_runtime_metadata_tag(
-        tags,
-        scenario_id,
-        "oracle independence",
-        "independence:",
-        crate::contract::independence_tag(seed.oracle_independence),
-    )?;
-    validate_runtime_metadata_tag(
-        tags,
-        scenario_id,
-        "environment",
-        "environment:",
-        seed.environment.as_str(),
-    )?;
-
-    let execution_tags = tags
-        .iter()
-        .filter(|tag| crate::ExecutionClass::parse_tag(tag).is_some())
-        .collect::<Vec<_>>();
-    if execution_tags.as_slice() != [seed.execution_class.tag()] {
-        return Err(format!(
-            "runtime execution class for `{scenario_id}` does not exactly match validated tag `{}`",
-            seed.execution_class.tag()
-        ));
-    }
-    determinism::validate_runtime_tags(tags, scenario_id, seed.determinism)?;
-    Ok(())
-}
-
-fn validate_runtime_metadata_tag(
-    tags: &[String],
-    scenario_id: &str,
-    name: &str,
-    prefix: &str,
-    expected: &str,
-) -> Result<(), String> {
-    let values = tags
-        .iter()
-        .filter_map(|tag| tag.strip_prefix(prefix))
-        .collect::<Vec<_>>();
-    if values.as_slice() != [expected] {
-        return Err(format!(
-            "runtime {name} metadata for `{scenario_id}` does not exactly match validated tag \
-             `@{prefix}{expected}`"
-        ));
-    }
-    Ok(())
 }
 
 #[derive(Clone, Debug)]
@@ -561,13 +526,11 @@ impl ScenarioEvidenceCollector {
     pub fn new(
         metadata: Vec<ScenarioMetadata>,
         fixtures: BTreeMap<String, FixtureIdentity>,
-        execution_class: ExecutionClass,
+        partition: ExecutionPartition,
     ) -> Result<Self, String> {
         Ok(Self {
             state: Rc::new(RefCell::new(EvidenceAccumulator::new(
-                metadata,
-                fixtures,
-                execution_class,
+                metadata, fixtures, partition,
             )?)),
         })
     }

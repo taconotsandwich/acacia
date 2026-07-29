@@ -3,7 +3,7 @@ use acacia_validation::{
     ValidationOutcome,
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
@@ -12,18 +12,21 @@ use std::{
 
 use super::*;
 use crate::{
-    fixture::fixture_content_digest, AcceptanceEnvironment, ExecutionClass, FixedTimestep,
-    FixtureFileIdentity, FixtureIdentity, FixtureSourceKind, GherkinScenarioId, RandomnessControl,
-    ScenarioDeterminism,
+    fixture::fixture_content_digest, AcceptanceEnvironment, AutomationMode, ClockControl,
+    ExecutionTarget, FixedTimestep, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
+    GherkinScenarioId, RandomnessControl, ScenarioAdapter,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 pub(super) fn metadata(scenario_id: &str) -> ScenarioMetadata {
-    metadata_for_class(scenario_id, ExecutionClass::Deterministic)
+    metadata_for_environment(scenario_id, AcceptanceEnvironment::Headless)
 }
 
-fn metadata_for_class(scenario_id: &str, execution_class: ExecutionClass) -> ScenarioMetadata {
+fn metadata_for_environment(
+    scenario_id: &str,
+    environment: AcceptanceEnvironment,
+) -> ScenarioMetadata {
     ScenarioMetadata {
         source_path: PathBuf::from("evidence-fixture.feature"),
         source_line: 1,
@@ -34,28 +37,46 @@ fn metadata_for_class(scenario_id: &str, execution_class: ExecutionClass) -> Sce
         criticality: RequirementCriticality::Required,
         oracle_class: OracleClass::StateTransition,
         oracle_independence: OracleIndependence::IndependentlyDerived,
-        environment: AcceptanceEnvironment::Headless,
-        execution_class,
-        determinism: determinism(),
+        automation: AutomationMode::Automated,
+        clock: clock(),
+        randomness: RandomnessControl::None,
+        environment,
+        platform_target: None,
+        adapters: BTreeSet::from([ScenarioAdapter::RuntimePlay]),
+        capabilities: BTreeSet::new(),
     }
 }
 
 pub(super) fn tags(scenario_id: &str) -> Vec<String> {
-    tags_for_class(scenario_id, ExecutionClass::Deterministic)
+    tags_for_environment(scenario_id, AcceptanceEnvironment::Headless)
 }
 
-fn tags_for_class(scenario_id: &str, execution_class: ExecutionClass) -> Vec<String> {
+fn tags_for_environment(scenario_id: &str, environment: AcceptanceEnvironment) -> Vec<String> {
     vec![
         format!("scenario:{scenario_id}"),
         "requirement:runtime.evidence.test".to_owned(),
         "criticality:required".to_owned(),
         "oracle:state-transition".to_owned(),
         "independence:independently-derived".to_owned(),
-        "environment:headless".to_owned(),
-        execution_class.tag().to_owned(),
+        "automation:automated".to_owned(),
         "randomness:none".to_owned(),
         "timestep:1/60".to_owned(),
+        format!("environment:{environment}"),
+        "adapter:runtime-play".to_owned(),
     ]
+}
+
+pub(super) const fn target(environment: AcceptanceEnvironment) -> ExecutionTarget {
+    ExecutionTarget::new(AutomationMode::Automated, environment)
+}
+
+pub(super) fn accumulator_for(
+    metadata: Vec<ScenarioMetadata>,
+    fixtures: BTreeMap<String, FixtureIdentity>,
+    target: ExecutionTarget,
+) -> Result<EvidenceAccumulator, String> {
+    let partition = ExecutionPartition::from_metadata(&metadata, target)?;
+    EvidenceAccumulator::new(metadata, fixtures, partition)
 }
 
 fn fixture() -> FixtureIdentity {
@@ -81,7 +102,7 @@ pub(super) fn fixtures(scenario_id: &str) -> BTreeMap<String, FixtureIdentity> {
 
 fn automated_envelope(report: EvidenceReport) -> AutomatedEvidenceEnvelope {
     let subject = AutomatedRunSubject::new(
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
         EvidenceDigest::from_bytes(b"runner"),
         EvidenceDigest::from_bytes(b"features"),
         EvidenceDigest::from_bytes(b"fixtures"),
@@ -111,16 +132,20 @@ pub(super) fn completed_report(
     reason: &str,
 ) -> EvidenceReport {
     EvidenceReport::new(
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
         vec![ScenarioEvidence {
             scenario_id: scenario_id.to_owned(),
             requirement_id: RequirementId::parse("runtime.evidence.test").unwrap(),
             criticality: RequirementCriticality::Required,
             oracle_class: OracleClass::StateTransition,
             oracle_independence: OracleIndependence::IndependentlyDerived,
+            automation: AutomationMode::Automated,
+            clock: clock(),
+            randomness: RandomnessControl::None,
             environment: AcceptanceEnvironment::Headless,
-            execution_class: ExecutionClass::Deterministic,
-            determinism: determinism(),
+            platform_target: None,
+            adapters: BTreeSet::from([ScenarioAdapter::RuntimePlay]),
+            capabilities: BTreeSet::new(),
             fixture: fixture(),
             outcome,
             duration_ms: 17,
@@ -130,23 +155,20 @@ pub(super) fn completed_report(
     .unwrap()
 }
 
-fn determinism() -> ScenarioDeterminism {
-    ScenarioDeterminism {
-        randomness: Some(RandomnessControl::None),
-        fixed_timestep: Some(FixedTimestep::parse("1/60").unwrap()),
-    }
+pub(super) fn clock() -> ClockControl {
+    ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap())
 }
 
 mod format_cases;
-mod runtime_determinism;
+mod runtime_metadata;
 
 #[test]
 fn zero_selected_scenarios_is_an_aggregation_failure() {
     let scenario_id = "runtime-evidence-001";
-    let mut accumulator = EvidenceAccumulator::new(
+    let mut accumulator = accumulator_for(
         vec![metadata(scenario_id)],
         fixtures(scenario_id),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
     accumulator.run_finished = true;
@@ -162,49 +184,49 @@ fn zero_selected_scenarios_is_an_aggregation_failure() {
 
 #[test]
 fn evidence_accumulator_completes_only_its_exact_execution_partition() {
-    let deterministic_id = "runtime-evidence-deterministic-001";
+    let headless_id = "runtime-evidence-headless-001";
     let gpu_id = "runtime-evidence-gpu-001";
     let inventory = vec![
-        metadata_for_class(deterministic_id, ExecutionClass::Deterministic),
-        metadata_for_class(gpu_id, ExecutionClass::Gpu),
+        metadata_for_environment(headless_id, AcceptanceEnvironment::Headless),
+        metadata_for_environment(gpu_id, AcceptanceEnvironment::Gpu),
     ];
     let resolved = BTreeMap::from([
-        (deterministic_id.to_owned(), fixture()),
+        (headless_id.to_owned(), fixture()),
         (gpu_id.to_owned(), fixture()),
     ]);
     let mut accumulator =
-        EvidenceAccumulator::new(inventory, resolved, ExecutionClass::Deterministic).unwrap();
+        accumulator_for(inventory, resolved, target(AcceptanceEnvironment::Headless)).unwrap();
     let started = Instant::now();
-    accumulator.start_scenario(&tags(deterministic_id), started);
-    observe_fixture_step(&mut accumulator, deterministic_id);
-    accumulator.finish_scenario(&tags(deterministic_id), started + Duration::from_millis(1));
+    accumulator.start_scenario(&tags(headless_id), started);
+    observe_fixture_step(&mut accumulator, headless_id);
+    accumulator.finish_scenario(&tags(headless_id), started + Duration::from_millis(1));
     accumulator.run_finished = true;
 
     let report = accumulator.finish().unwrap();
-    assert_eq!(report.execution_class(), ExecutionClass::Deterministic);
+    assert_eq!(report.target(), target(AcceptanceEnvironment::Headless));
     assert_eq!(report.scenarios().len(), 1);
-    assert_eq!(report.scenarios()[0].scenario_id, deterministic_id);
+    assert_eq!(report.scenarios()[0].scenario_id, headless_id);
 }
 
 #[test]
-fn evidence_accumulator_rejects_missing_same_class_and_other_class_events() {
+fn evidence_accumulator_rejects_missing_same_target_and_other_target_events() {
     let first = "runtime-evidence-first-001";
     let second = "runtime-evidence-second-001";
     let gpu = "runtime-evidence-gpu-001";
     let inventory = vec![
         metadata(first),
         metadata(second),
-        metadata_for_class(gpu, ExecutionClass::Gpu),
+        metadata_for_environment(gpu, AcceptanceEnvironment::Gpu),
     ];
     let resolved = BTreeMap::from([
         (first.to_owned(), fixture()),
         (second.to_owned(), fixture()),
         (gpu.to_owned(), fixture()),
     ]);
-    let mut incomplete = EvidenceAccumulator::new(
+    let mut incomplete = accumulator_for(
         inventory.clone(),
         resolved.clone(),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
     let started = Instant::now();
@@ -214,14 +236,17 @@ fn evidence_accumulator_rejects_missing_same_class_and_other_class_events() {
     incomplete.run_finished = true;
     let error = incomplete
         .finish()
-        .expect_err("omitted scenarios in the same class must fail");
+        .expect_err("omitted scenarios in the same target must fail");
     assert!(error.to_string().contains(second));
 
-    let mut wrong_class =
-        EvidenceAccumulator::new(inventory, resolved, ExecutionClass::Deterministic).unwrap();
-    wrong_class.start_scenario(&tags_for_class(gpu, ExecutionClass::Gpu), Instant::now());
-    wrong_class.run_finished = true;
-    assert!(wrong_class
+    let mut wrong_target =
+        accumulator_for(inventory, resolved, target(AcceptanceEnvironment::Headless)).unwrap();
+    wrong_target.start_scenario(
+        &tags_for_environment(gpu, AcceptanceEnvironment::Gpu),
+        Instant::now(),
+    );
+    wrong_target.run_finished = true;
+    assert!(wrong_target
         .finish()
         .unwrap_err()
         .to_string()
@@ -231,10 +256,10 @@ fn evidence_accumulator_rejects_missing_same_class_and_other_class_events() {
 #[test]
 fn duplicate_runtime_evidence_is_an_aggregation_failure() {
     let scenario_id = "runtime-evidence-001";
-    let mut accumulator = EvidenceAccumulator::new(
+    let mut accumulator = accumulator_for(
         vec![metadata(scenario_id)],
         fixtures(scenario_id),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
     let started = Instant::now();
@@ -261,10 +286,10 @@ fn conflicting_runtime_metadata_is_an_aggregation_failure() {
     let mut runtime_tags = tags(scenario_id);
     runtime_tags.push("requirement:runtime.evidence.changed".to_owned());
     runtime_tags.push("gpu".to_owned());
-    let mut accumulator = EvidenceAccumulator::new(
+    let mut accumulator = accumulator_for(
         vec![metadata(scenario_id)],
         fixtures(scenario_id),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
 
@@ -284,10 +309,10 @@ fn conflicting_runtime_metadata_is_an_aggregation_failure() {
 #[test]
 fn failed_scenario_is_reported_once_and_fails_the_summary() {
     let scenario_id = "runtime-evidence-001";
-    let mut accumulator = EvidenceAccumulator::new(
+    let mut accumulator = accumulator_for(
         vec![metadata(scenario_id)],
         fixtures(scenario_id),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
     let started = Instant::now();
@@ -312,10 +337,10 @@ fn failed_scenario_is_reported_once_and_fails_the_summary() {
 #[test]
 fn skipped_scenario_is_reported_and_fails_the_summary() {
     let scenario_id = "runtime-evidence-001";
-    let mut accumulator = EvidenceAccumulator::new(
+    let mut accumulator = accumulator_for(
         vec![metadata(scenario_id)],
         fixtures(scenario_id),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
     let started = Instant::now();
@@ -336,13 +361,14 @@ fn skipped_scenario_is_reported_and_fails_the_summary() {
 
 #[test]
 fn evidence_accumulator_rejects_missing_fixture_identity() {
-    let error = EvidenceAccumulator::new(
+    let error = accumulator_for(
         vec![metadata("runtime-evidence-001")],
         BTreeMap::new(),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .expect_err("fixture omission must fail before execution");
-    assert!(error.contains("has no resolved fixture identity"));
+    assert!(error.contains("fixture identity inventory does not exactly match"));
+    assert!(error.contains("runtime-evidence-001"));
 }
 
 #[test]
@@ -350,22 +376,23 @@ fn evidence_accumulator_rejects_fixture_for_unknown_scenario() {
     let scenario_id = "runtime-evidence-001";
     let mut resolved = fixtures(scenario_id);
     resolved.insert("runtime-evidence-002".to_owned(), fixture());
-    let error = EvidenceAccumulator::new(
+    let error = accumulator_for(
         vec![metadata(scenario_id)],
         resolved,
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .expect_err("unbound fixture identity must fail before execution");
-    assert!(error.contains("references unknown scenario"));
+    assert!(error.contains("fixture identity inventory does not exactly match"));
+    assert!(error.contains("runtime-evidence-002"));
 }
 
 #[test]
 fn runtime_fixture_omission_is_an_aggregation_failure() {
     let scenario_id = "runtime-evidence-001";
-    let mut accumulator = EvidenceAccumulator::new(
+    let mut accumulator = accumulator_for(
         vec![metadata(scenario_id)],
         fixtures(scenario_id),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
     let started = Instant::now();
@@ -384,10 +411,10 @@ fn runtime_fixture_omission_is_an_aggregation_failure() {
 #[test]
 fn runtime_fixture_substitution_is_an_aggregation_failure() {
     let scenario_id = "runtime-evidence-001";
-    let mut accumulator = EvidenceAccumulator::new(
+    let mut accumulator = accumulator_for(
         vec![metadata(scenario_id)],
         fixtures(scenario_id),
-        ExecutionClass::Deterministic,
+        target(AcceptanceEnvironment::Headless),
     )
     .unwrap();
     let started = Instant::now();

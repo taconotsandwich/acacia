@@ -8,7 +8,7 @@ use super::{
     format::{decode_bytes, decode_field, encode_bytes, encode_field},
     EvidenceReport,
 };
-use crate::ExecutionClass;
+use crate::AutomationMode;
 
 const HEADER: &str =
     "acacia-acceptance-manual-evidence\tschema=independent-judgment-provenance-run-report-sha256";
@@ -87,7 +87,7 @@ impl ManualEvidenceSubmission {
         environment: impl Into<String>,
         provenance: RunProvenance,
     ) -> Result<Self, String> {
-        if report.execution_class() != ExecutionClass::Manual {
+        if report.target().automation() != AutomationMode::Manual {
             return Err("manual evidence requires a manual report scope".to_owned());
         }
         if report.scenarios().iter().any(|scenario| {

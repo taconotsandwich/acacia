@@ -115,7 +115,7 @@ fn every_cargo_test_step_declares_nontrivial_evidence() {
                 if matches!(required.oracle.as_ref(), EvidencePolicy::LibtestTarget(_)) => {}
             EvidencePolicy::CompileOnly if step.args.contains(&"--no-run") => {}
             EvidencePolicy::CustomHarness(_)
-                if step.id.as_str() == "acceptance.deterministic-scenarios" => {}
+                if step.id.as_str() == "acceptance.automated-headless-scenarios" => {}
             policy => panic!(
                 "{} ({}) can pass with non-libtest evidence {policy:?}",
                 step.name,

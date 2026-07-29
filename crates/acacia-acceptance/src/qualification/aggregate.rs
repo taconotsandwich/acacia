@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::ValidationOutcome;
 
 use crate::{
-    AutomatedEvidenceEnvelope, ExecutionClass, FixtureIdentity, ManualEvidenceSubmission,
-    ReviewedFeatureCorpus,
+    AutomatedEvidenceEnvelope, AutomationMode, ExecutionTarget, FixtureIdentity,
+    ManualEvidenceSubmission, ReviewedFeatureCorpus, ScenarioReviewStatus,
 };
 
 use super::{
@@ -21,7 +21,7 @@ pub struct AcceptanceEvidenceSubmission {
 
 #[derive(Debug)]
 pub struct AcceptanceExecutionQualification {
-    pub execution_class: ExecutionClass,
+    pub target: ExecutionTarget,
     pub outcome: ValidationOutcome,
     pub qualification: Option<AcceptanceQualification>,
 }
@@ -29,6 +29,7 @@ pub struct AcceptanceExecutionQualification {
 #[derive(Debug)]
 pub struct AcceptanceAggregateQualification {
     executions: Vec<AcceptanceExecutionQualification>,
+    disputed_scenario_ids: Vec<String>,
 }
 
 impl AcceptanceAggregateQualification {
@@ -38,13 +39,30 @@ impl AcceptanceAggregateQualification {
     }
 
     #[must_use]
+    pub fn disputed_scenario_ids(&self) -> &[String] {
+        &self.disputed_scenario_ids
+    }
+
+    #[must_use]
     pub fn outcome(&self) -> ValidationOutcome {
         if self.executions.is_empty() {
-            return ValidationOutcome::NotRun;
+            return if self.disputed_scenario_ids.is_empty() {
+                ValidationOutcome::NotRun
+            } else {
+                ValidationOutcome::Disputed
+            };
+        }
+        if self
+            .executions
+            .iter()
+            .any(|execution| execution.outcome == ValidationOutcome::Failed)
+        {
+            return ValidationOutcome::Failed;
+        }
+        if !self.disputed_scenario_ids.is_empty() {
+            return ValidationOutcome::Disputed;
         }
         for outcome in [
-            ValidationOutcome::Failed,
-            ValidationOutcome::Disputed,
             ValidationOutcome::Unavailable,
             ValidationOutcome::Unsupported,
             ValidationOutcome::ManualRequired,
@@ -96,66 +114,78 @@ pub fn qualify_acceptance_reports(
     .validate()?;
     require_fixture_inventory(metadata, fixtures)?;
 
+    let approved_ids = scenario_catalog
+        .entries()
+        .iter()
+        .filter(|entry| entry.review_status() == ScenarioReviewStatus::Approved)
+        .map(|entry| entry.scenario_id())
+        .collect::<BTreeSet<_>>();
+    let mut disputed_scenario_ids = scenario_catalog
+        .entries()
+        .iter()
+        .filter(|entry| entry.review_status() == ScenarioReviewStatus::Disputed)
+        .map(|entry| entry.scenario_id().to_string())
+        .collect::<Vec<_>>();
+    disputed_scenario_ids.sort();
     let expected = metadata
         .iter()
-        .map(|scenario| scenario.execution_class)
+        .filter(|scenario| approved_ids.contains(&scenario.scenario_id))
+        .map(ExecutionTarget::from_metadata)
         .collect::<BTreeSet<_>>();
-    let mut by_class = BTreeMap::new();
+    let mut automated_by_target = BTreeMap::new();
+    let mut manual_by_target = BTreeMap::new();
     let mut run_ids = BTreeSet::new();
     for submission in submissions {
-        let execution_class = submission.envelope.report().execution_class();
-        if !execution_class.is_automated() {
+        let target = submission.envelope.report().target();
+        if !target.is_automated() {
             return Err(AcceptanceQualificationError::InvalidInput(
                 "generic acceptance submissions cannot contain manual evidence".to_owned(),
             ));
         }
-        if !expected.contains(&execution_class) {
+        if !expected.contains(&target) {
             return Err(AcceptanceQualificationError::InvalidInput(format!(
-                "acceptance evidence declares unauthored execution class `{execution_class}`"
+                "acceptance evidence declares unauthored execution target `{target}`"
             )));
         }
         require_nonempty(&submission.evidence_locator, "evidence locator")?;
         if !run_ids.insert(submission.envelope.run().id().clone()) {
             return Err(AcceptanceQualificationError::InvalidInput(format!(
-                "acceptance execution classes reuse run identity `{}`",
+                "acceptance execution targets reuse run identity `{}`",
                 submission.envelope.run().id()
             )));
         }
-        if by_class.insert(execution_class, submission).is_some() {
+        if automated_by_target.insert(target, submission).is_some() {
             return Err(AcceptanceQualificationError::InvalidInput(format!(
-                "duplicate acceptance evidence for execution class `{execution_class}`"
+                "duplicate acceptance evidence for execution target `{target}`"
             )));
         }
     }
-    let manual_submission = match manual_submissions.as_slice() {
-        [] => None,
-        [submission] => {
-            if !expected.contains(&ExecutionClass::Manual) {
-                return Err(AcceptanceQualificationError::InvalidInput(
-                    "manual evidence was submitted for an unauthored execution class".to_owned(),
-                ));
-            }
-            if !run_ids.insert(submission.run().id().clone()) {
-                return Err(AcceptanceQualificationError::InvalidInput(format!(
-                    "acceptance execution classes reuse run identity `{}`",
-                    submission.run().id()
-                )));
-            }
-            Some(submission)
-        }
-        _ => {
+    for submission in &manual_submissions {
+        let target = submission.report().target();
+        if target.automation() != AutomationMode::Manual || !expected.contains(&target) {
             return Err(AcceptanceQualificationError::InvalidInput(
-                "duplicate manual reviewer attestations for the manual execution class".to_owned(),
+                "manual evidence was submitted for an unauthored execution target".to_owned(),
             ));
         }
-    };
+        if !run_ids.insert(submission.run().id().clone()) {
+            return Err(AcceptanceQualificationError::InvalidInput(format!(
+                "acceptance execution targets reuse run identity `{}`",
+                submission.run().id()
+            )));
+        }
+        if manual_by_target.insert(target, submission).is_some() {
+            return Err(AcceptanceQualificationError::InvalidInput(format!(
+                "duplicate manual reviewer attestations for execution target `{target}`"
+            )));
+        }
+    }
 
     let mut executions = Vec::with_capacity(expected.len());
-    for execution_class in expected {
-        if execution_class == ExecutionClass::Manual {
-            let Some(submission) = manual_submission else {
+    for target in expected {
+        if target.automation() == AutomationMode::Manual {
+            let Some(submission) = manual_by_target.remove(&target) else {
                 executions.push(AcceptanceExecutionQualification {
-                    execution_class,
+                    target,
                     outcome: ValidationOutcome::ManualRequired,
                     qualification: None,
                 });
@@ -164,15 +194,15 @@ pub fn qualify_acceptance_reports(
             let qualification =
                 qualify_manual_evidence(reviewed, fixtures, submission, repository_revision)?;
             executions.push(AcceptanceExecutionQualification {
-                execution_class,
+                target,
                 outcome: qualification.assessment.outcome(),
                 qualification: Some(qualification),
             });
             continue;
         }
-        let Some(submission) = by_class.remove(&execution_class) else {
+        let Some(submission) = automated_by_target.remove(&target) else {
             executions.push(AcceptanceExecutionQualification {
-                execution_class,
+                target,
                 outcome: ValidationOutcome::NotRun,
                 qualification: None,
             });
@@ -186,10 +216,13 @@ pub fn qualify_acceptance_reports(
             &submission.evidence_locator,
         )?;
         executions.push(AcceptanceExecutionQualification {
-            execution_class,
+            target,
             outcome: qualification.assessment.outcome(),
             qualification: Some(qualification),
         });
     }
-    Ok(AcceptanceAggregateQualification { executions })
+    Ok(AcceptanceAggregateQualification {
+        executions,
+        disputed_scenario_ids,
+    })
 }

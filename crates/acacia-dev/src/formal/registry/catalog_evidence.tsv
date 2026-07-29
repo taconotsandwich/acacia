@@ -36,7 +36,7 @@ formal.physics.2d-api	physics	headless
 formal.physics.3d-rapier	physics	headless
 formal.physics.2d-rapier	physics	headless
 formal.acceptance.feature-contract	acceptance	unix-desktop
-formal.acceptance.deterministic-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-headless-scenarios	acceptance	unix-desktop
 formal.coreclr.scripted-play	coreclr	unix-desktop
 formal.coreclr.input-injection	coreclr	unix-desktop
 formal.coreclr.managed-abi-handshake	coreclr	unix-desktop

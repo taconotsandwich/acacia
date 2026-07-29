@@ -9,7 +9,7 @@
 mod steps;
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
@@ -21,10 +21,10 @@ use acacia_acceptance::{
     acceptance_catalog_digest, default_features_path, default_local_fixtures_path,
     default_shared_samples_path, fixture_inventory_digest, qualify_acceptance_report,
     required_runner_capabilities, resolve_scenario_fixtures, review_feature_corpus,
-    validate_feature_suite, validate_runner_capability_environment, AcceptanceWorld,
-    AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceOutput, EvidenceReport, ExecutionClass,
-    ExecutionPartition, FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus,
-    ScenarioEvidenceCollector,
+    validate_feature_suite, validate_runner_capability_environment, AcceptanceEnvironment,
+    AcceptanceWorld, AutomatedEvidenceEnvelope, AutomatedRunSubject, AutomationMode,
+    EvidenceOutput, EvidenceReport, ExecutionPartition, ExecutionTarget, FeatureCorpusSnapshot,
+    FixtureIdentity, ReviewedFeatureCorpus, ScenarioEvidenceCollector,
 };
 use acacia_validation::{
     EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance,
@@ -32,7 +32,9 @@ use acacia_validation::{
 };
 use cucumber::{gherkin::Feature, parser, writer::Basic, World, WriterExt as _};
 
-const EXECUTION_CLASS_ENV: &str = "ACACIA_ACCEPTANCE_CLASS";
+const AUTOMATION_ENV: &str = "ACACIA_ACCEPTANCE_AUTOMATION";
+const ENVIRONMENT_ENV: &str = "ACACIA_ACCEPTANCE_ENVIRONMENT";
+const TARGET_ENV: &str = "ACACIA_ACCEPTANCE_TARGET";
 const REJECTION_CHILD_ENV: &str = "ACACIA_ACCEPTANCE_REJECTION_CHILD";
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -62,7 +64,7 @@ fn main() {
         eprintln!("acceptance evidence setup failed: {error}");
         std::process::exit(1);
     });
-    let execution_class = execution_class().unwrap_or_else(|error| {
+    let target = execution_target().unwrap_or_else(|error| {
         eprintln!("acceptance execution selection failed: {error}");
         std::process::exit(1);
     });
@@ -91,13 +93,12 @@ fn main() {
         std::process::exit(1);
     }
     let metadata = reviewed.metadata().to_vec();
-    let partition =
-        ExecutionPartition::from_metadata(&metadata, execution_class).unwrap_or_else(|error| {
-            eprintln!("acceptance execution partition failed: {error}");
-            std::process::exit(1);
-        });
+    let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap_or_else(|error| {
+        eprintln!("acceptance execution partition failed: {error}");
+        std::process::exit(1);
+    });
     let capabilities =
-        required_runner_capabilities(&metadata, execution_class).unwrap_or_else(|error| {
+        required_runner_capabilities(&metadata, &partition).unwrap_or_else(|error| {
             eprintln!("acceptance runner capability policy failed: {error}");
             std::process::exit(1);
         });
@@ -119,7 +120,7 @@ fn main() {
         std::process::exit(1);
     });
     let collector =
-        ScenarioEvidenceCollector::new(metadata.clone(), fixtures.clone(), execution_class)
+        ScenarioEvidenceCollector::new(metadata.clone(), fixtures.clone(), partition.clone())
             .unwrap_or_else(|error| {
                 eprintln!("acceptance evidence metadata failed: {error}");
                 std::process::exit(1);
@@ -128,7 +129,18 @@ fn main() {
     let evidence_writer = collector.writer().assert_normalized();
 
     let selected_partition = partition.clone();
-    let executable_features = reviewed.features().to_vec();
+    let reviewed_execution = reviewed
+        .materialize_for_execution()
+        .unwrap_or_else(|error| {
+            eprintln!("acceptance reviewed source materialization failed: {error}");
+            std::process::exit(1);
+        });
+    let executable_snapshot = FeatureCorpusSnapshot::capture(reviewed_execution.path())
+        .unwrap_or_else(|error| {
+            eprintln!("acceptance reviewed source reload failed: {error}");
+            std::process::exit(1);
+        });
+    let executable_features = executable_snapshot.features().to_vec();
     let writer = futures::executor::block_on(
         AcceptanceWorld::cucumber::<PathBuf>()
             .with_parser::<SnapshotParser, Vec<Feature>>(SnapshotParser)
@@ -163,7 +175,7 @@ fn main() {
         &reviewed,
         &qualified_fixtures,
         &repository_root,
-        execution_class,
+        target,
         &report,
     )
     .unwrap_or_else(|error| {
@@ -206,35 +218,85 @@ fn main() {
 fn run_rejection_controls() -> Result<(), String> {
     struct Probe {
         name: &'static str,
-        execution_class: Option<&'static str>,
+        automation: Option<&'static str>,
+        environment: Option<&'static str>,
+        target: Option<&'static str>,
         arguments: &'static [&'static str],
         expected_error: &'static str,
     }
 
     let probes = [
         Probe {
-            name: "invalid-class",
-            execution_class: Some("automatic"),
+            name: "invalid-automation",
+            automation: Some("automatic"),
+            environment: Some("headless"),
+            target: None,
             arguments: &[],
-            expected_error: "unknown execution class",
+            expected_error: "unknown automation mode",
         },
         Probe {
-            name: "missing-class",
-            execution_class: None,
+            name: "missing-automation",
+            automation: None,
+            environment: Some("headless"),
+            target: None,
             arguments: &[],
-            expected_error: "must select an automated execution class",
+            expected_error: "must select `automated`",
         },
         Probe {
-            name: "manual-class",
-            execution_class: Some("manual"),
+            name: "missing-environment",
+            automation: Some("automated"),
+            environment: None,
+            target: None,
+            arguments: &[],
+            expected_error: "must select a primary environment",
+        },
+        Probe {
+            name: "manual-automation",
+            automation: Some("manual"),
+            environment: Some("headless"),
+            target: None,
             arguments: &[],
             expected_error: "requires explicit human evidence",
         },
         Probe {
+            name: "invalid-environment",
+            automation: Some("automated"),
+            environment: Some("terminal"),
+            target: None,
+            arguments: &[],
+            expected_error: "unknown acceptance environment",
+        },
+        Probe {
             name: "runner-filter",
-            execution_class: Some("deterministic"),
+            automation: Some("automated"),
+            environment: Some("headless"),
+            target: None,
             arguments: &["--tags", "@smoke"],
             expected_error: "runner arguments are not permitted",
+        },
+        Probe {
+            name: "target-outside-platform",
+            automation: Some("automated"),
+            environment: Some("headless"),
+            target: Some("windows"),
+            arguments: &[],
+            expected_error: "is forbidden outside the platform environment",
+        },
+        Probe {
+            name: "missing-platform-target",
+            automation: Some("automated"),
+            environment: Some("platform"),
+            target: None,
+            arguments: &[],
+            expected_error: "must select an exact platform target",
+        },
+        Probe {
+            name: "invalid-platform-target",
+            automation: Some("automated"),
+            environment: Some("platform"),
+            target: Some("linux"),
+            arguments: &[],
+            expected_error: "unknown platform target",
         },
     ];
     let executable = std::env::current_exe()
@@ -270,10 +332,18 @@ fn run_rejection_controls() -> Result<(), String> {
         command
             .env(REJECTION_CHILD_ENV, "1")
             .env(acacia_acceptance::EVIDENCE_ENV, &evidence)
-            .env_remove(EXECUTION_CLASS_ENV)
+            .env_remove(AUTOMATION_ENV)
+            .env_remove(ENVIRONMENT_ENV)
+            .env_remove(TARGET_ENV)
             .args(probe.arguments);
-        if let Some(execution_class) = probe.execution_class {
-            command.env(EXECUTION_CLASS_ENV, execution_class);
+        if let Some(automation) = probe.automation {
+            command.env(AUTOMATION_ENV, automation);
+        }
+        if let Some(environment) = probe.environment {
+            command.env(ENVIRONMENT_ENV, environment);
+        }
+        if let Some(target) = probe.target {
+            command.env(TARGET_ENV, target);
         }
         let output = command
             .output()
@@ -326,7 +396,7 @@ fn qualification_run(
     reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
     repository_root: &Path,
-    execution_class: ExecutionClass,
+    target: ExecutionTarget,
     report: &EvidenceReport,
 ) -> Result<(RunIdentity, AutomatedRunSubject), String> {
     let executable = std::env::current_exe()
@@ -364,31 +434,11 @@ fn qualification_run(
     let fixture_digest = fixture_inventory_digest(fixtures).map_err(|error| error.to_string())?;
     let (repository_revision, repository_state) =
         trusted_repository_identity(repository_root, &feature_digest, &fixture_digest)?;
-    let catalog_digest = acceptance_catalog_digest(reviewed, &repository_revision, execution_class)
+    let catalog_digest = acceptance_catalog_digest(reviewed, &repository_revision, target)
         .map_err(|error| format!("construct acceptance catalog digest: {error}"))?;
     let report_digest = EvidenceDigest::from_bytes(report.encode().as_bytes());
-    let environments = reviewed
-        .metadata()
-        .iter()
-        .filter(|scenario| scenario.execution_class == execution_class)
-        .map(|scenario| scenario.environment.as_str())
-        .collect::<BTreeSet<_>>();
-    let environment = match environments.iter().copied().collect::<Vec<_>>().as_slice() {
-        [environment] => *environment,
-        [] => {
-            return Err(format!(
-                "acceptance {execution_class} run has no declared evidence environment"
-            ));
-        }
-        _ => {
-            return Err(format!(
-                "acceptance {execution_class} run spans multiple evidence environments: \
-                 {environments:?}"
-            ));
-        }
-    };
     let subject = AutomatedRunSubject::new(
-        execution_class,
+        target,
         executable_digest,
         feature_digest,
         fixture_digest.clone(),
@@ -418,7 +468,7 @@ fn qualification_run(
         format!("acceptance-{}-{now}", std::process::id()),
         subject.digest(),
         executable.display().to_string(),
-        environment,
+        target.environment().as_str(),
         provenance,
     )
     .map_err(|error| format!("construct acceptance run identity: {error}"))?;
@@ -479,26 +529,50 @@ fn trusted_repository_identity(
     ))
 }
 
-fn execution_class() -> Result<ExecutionClass, String> {
+fn execution_target() -> Result<ExecutionTarget, String> {
     let arguments = std::env::args_os().skip(1).collect::<Vec<_>>();
     if !arguments.is_empty() {
         return Err(format!(
-            "runner arguments are not permitted; select a class only with {EXECUTION_CLASS_ENV}; \
-             received {arguments:?}"
+            "runner arguments are not permitted; select execution only with {AUTOMATION_ENV} and \
+             {ENVIRONMENT_ENV}; received {arguments:?}"
         ));
     }
-    let value = std::env::var_os(EXECUTION_CLASS_ENV)
-        .ok_or_else(|| format!("{EXECUTION_CLASS_ENV} must select an automated execution class"))?
+    let automation = std::env::var_os(AUTOMATION_ENV)
+        .ok_or_else(|| format!("{AUTOMATION_ENV} must select `automated`"))?
         .into_string()
-        .map_err(|_| format!("{EXECUTION_CLASS_ENV} must be valid UTF-8"))?;
-    let execution_class = value.parse::<ExecutionClass>()?;
-    if !execution_class.is_automated() {
+        .map_err(|_| format!("{AUTOMATION_ENV} must be valid UTF-8"))?
+        .parse::<AutomationMode>()?;
+    if automation != AutomationMode::Automated {
         return Err(format!(
-            "{EXECUTION_CLASS_ENV}=manual requires explicit human evidence and cannot use the \
+            "{AUTOMATION_ENV}=manual requires explicit human evidence and cannot use the \
              automated Cucumber runner"
         ));
     }
-    Ok(execution_class)
+    let environment = std::env::var_os(ENVIRONMENT_ENV)
+        .ok_or_else(|| format!("{ENVIRONMENT_ENV} must select a primary environment"))?
+        .into_string()
+        .map_err(|_| format!("{ENVIRONMENT_ENV} must be valid UTF-8"))?
+        .parse::<AcceptanceEnvironment>()?;
+    let platform_target = std::env::var_os(TARGET_ENV)
+        .map(|value| {
+            value
+                .into_string()
+                .map_err(|_| format!("{TARGET_ENV} must be valid UTF-8"))?
+                .parse::<acacia_acceptance::PlatformTarget>()
+        })
+        .transpose()?;
+    match (environment, platform_target) {
+        (AcceptanceEnvironment::Platform, Some(platform_target)) => {
+            Ok(ExecutionTarget::for_platform(automation, platform_target))
+        }
+        (AcceptanceEnvironment::Platform, None) => Err(format!(
+            "{TARGET_ENV} must select an exact platform target for the platform environment"
+        )),
+        (_, Some(_)) => Err(format!(
+            "{TARGET_ENV} is forbidden outside the platform environment"
+        )),
+        (_, None) => Ok(ExecutionTarget::new(automation, environment)),
+    }
 }
 
 #[cfg(unix)]

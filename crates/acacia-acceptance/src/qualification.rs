@@ -19,9 +19,9 @@ use acacia_validation::{
 };
 
 use crate::{
-    fixture_inventory_digest, AutomatedEvidenceEnvelope, EvidenceReport, ExecutionClass,
-    FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus, ScenarioCatalog,
-    ScenarioEvidence, ScenarioMetadata,
+    fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomationMode, EvidenceReport,
+    ExecutionPartition, ExecutionTarget, FixtureIdentity, ManualEvidenceSubmission,
+    ReviewedFeatureCorpus, ScenarioCatalog, ScenarioEvidence, ScenarioMetadata,
 };
 
 pub use repository::acceptance_catalog_digest;
@@ -37,7 +37,7 @@ const INVENTORY_DOCUMENT: &str = "crates/acacia-acceptance/tests/features";
 
 #[derive(Debug)]
 pub struct AcceptanceQualification {
-    pub execution_class: ExecutionClass,
+    pub target: ExecutionTarget,
     pub catalog: ValidationCatalog,
     pub evidence: EvidenceBundle,
     pub assessment: CatalogAssessment,
@@ -146,29 +146,29 @@ pub fn qualify_acceptance_report(
         ));
     }
     let report = envelope.report();
-    let execution_class = report.execution_class();
-    if !execution_class.is_automated() || envelope.subject().execution_class() != execution_class {
+    let target = report.target();
+    if !target.is_automated() || envelope.subject().target() != target {
         return Err(invalid_input(
             "generic automated qualification cannot consume manual or mismatched evidence"
                 .to_owned(),
         ));
     }
+    let partition = ExecutionPartition::from_reviewed(reviewed, target).map_err(invalid_input)?;
     let selected = metadata
         .iter()
-        .filter(|scenario| scenario.execution_class == execution_class)
+        .filter(|scenario| {
+            partition
+                .scenario_ids()
+                .contains(scenario.scenario_id.as_str())
+        })
         .cloned()
         .collect::<Vec<_>>();
-    if selected.is_empty() {
-        return Err(AcceptanceQualificationError::InvalidInput(format!(
-            "trusted acceptance inventory contains no {execution_class} scenarios"
-        )));
-    }
     let catalog = catalog_from_metadata(
         &repository,
         scenario_catalog,
         &selected,
         repository_revision,
-        Some(execution_class),
+        Some(target),
     )?;
     catalog.validate()?;
     let evidence = evidence_from_report(
@@ -186,7 +186,7 @@ pub fn qualify_acceptance_report(
     )?;
     let assessment = catalog.assess(&evidence)?;
     Ok(AcceptanceQualification {
-        execution_class,
+        target,
         catalog,
         evidence,
         assessment,
@@ -223,22 +223,28 @@ pub fn qualify_manual_evidence(
     )?
     .validate()?;
     require_fixture_inventory(metadata, fixtures)?;
-    let selected = metadata
-        .iter()
-        .filter(|scenario| scenario.execution_class == ExecutionClass::Manual)
-        .cloned()
-        .collect::<Vec<_>>();
-    if selected.is_empty() {
+    let target = submission.report().target();
+    if target.automation() != AutomationMode::Manual {
         return Err(invalid_input(
-            "trusted acceptance inventory contains no manual scenarios".to_owned(),
+            "manual qualification requires a manual report target".to_owned(),
         ));
     }
+    let partition = ExecutionPartition::from_reviewed(reviewed, target).map_err(invalid_input)?;
+    let selected = metadata
+        .iter()
+        .filter(|scenario| {
+            partition
+                .scenario_ids()
+                .contains(scenario.scenario_id.as_str())
+        })
+        .cloned()
+        .collect::<Vec<_>>();
     let catalog = catalog_from_metadata(
         &repository,
         scenario_catalog,
         &selected,
         repository_revision,
-        Some(ExecutionClass::Manual),
+        Some(target),
     )?;
     catalog.validate()?;
     let judgment = submission
@@ -260,7 +266,7 @@ pub fn qualify_manual_evidence(
     )?;
     let assessment = catalog.assess(&evidence)?;
     Ok(AcceptanceQualification {
-        execution_class: ExecutionClass::Manual,
+        target,
         catalog,
         evidence,
         assessment,
@@ -272,7 +278,7 @@ fn catalog_from_metadata(
     scenario_catalog: &ScenarioCatalog,
     metadata: &[ScenarioMetadata],
     repository_revision: &str,
-    execution_class: Option<ExecutionClass>,
+    target: Option<ExecutionTarget>,
 ) -> Result<ValidationCatalog, AcceptanceQualificationError> {
     let mut grouped = BTreeMap::<RequirementId, RequirementSeed>::new();
     let mut scenario_ids = BTreeMap::<&str, &str>::new();
@@ -340,7 +346,7 @@ fn catalog_from_metadata(
                     "{} [{} / {}]",
                     scenario.scenario,
                     scenario.environment.as_str(),
-                    scenario.execution_class.tag()
+                    scenario.automation
                 ),
             });
             evidence.push(RequiredEvidence {
@@ -366,14 +372,9 @@ fn catalog_from_metadata(
         });
     }
     Ok(ValidationCatalog {
-        scope: execution_class.map_or_else(
+        scope: target.map_or_else(
             || "checked-in Acacia Gherkin acceptance requirements".to_owned(),
-            |execution_class| {
-                format!(
-                    "checked-in Acacia Gherkin {} execution requirements",
-                    execution_class
-                )
-            },
+            |target| format!("checked-in Acacia Gherkin {target} execution requirements"),
         ),
         completeness: CatalogCompleteness::Complete {
             inventory: RequirementInventory {
@@ -447,7 +448,7 @@ fn evidence_from_report(
         }
         let outcome = reported_scenario.map_or_else(
             || {
-                if scenario.execution_class == ExecutionClass::Manual {
+                if scenario.automation == AutomationMode::Manual {
                     ValidationOutcome::ManualRequired
                 } else {
                     ValidationOutcome::NotRun
@@ -514,9 +515,13 @@ fn validate_reported_metadata(
         && expected.criticality == actual.criticality
         && expected.oracle_class == actual.oracle_class
         && expected.oracle_independence == actual.oracle_independence
+        && expected.automation == actual.automation
+        && expected.clock == actual.clock
+        && expected.randomness == actual.randomness
         && expected.environment == actual.environment
-        && expected.execution_class == actual.execution_class
-        && expected.determinism == actual.determinism;
+        && expected.platform_target == actual.platform_target
+        && expected.adapters == actual.adapters
+        && expected.capabilities == actual.capabilities;
     if !metadata_matches {
         return Err(AcceptanceQualificationError::InvalidInput(format!(
             "reported qualification metadata for `{}` differs from validated feature metadata",

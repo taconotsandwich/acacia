@@ -37,24 +37,43 @@ fn prewarm_test_step_keeps_value_taking_flags() {
 
 #[test]
 fn prewarm_test_step_drops_the_tail_after_the_separator() {
-    let commands = derive_all(vec![test_step(
-        "acceptance scenarios",
-        "cargo",
-        vec![
-            "test",
-            "-p",
-            "acacia-acceptance",
-            "--test",
-            "acceptance",
-            "--",
-            "--tags",
-            "@deterministic and not @gpu and not @wallclock",
-        ],
-    )]);
+    let commands = derive_all(vec![
+        test_step(
+            "synthetic libtest separator fixture",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-dev",
+                "--lib",
+                "--",
+                "--exact",
+                "synthetic-case",
+            ],
+        ),
+        test_step(
+            "acceptance scenarios",
+            "cargo",
+            vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
+        )
+        .with_env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")
+        .with_env("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless"),
+    ]);
 
     assert_eq!(
         args_of(&commands[0]),
+        ["test", "-p", "acacia-dev", "--lib", "--no-run"]
+    );
+    assert_eq!(
+        args_of(&commands[1]),
         ["test", "-p", "acacia-acceptance", "--test", "acceptance", "--no-run"]
+    );
+    assert_eq!(
+        commands[1].env,
+        vec![
+            ("ACACIA_ACCEPTANCE_AUTOMATION", "automated"),
+            ("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless"),
+        ]
     );
 }
 

@@ -21,10 +21,13 @@ pub use contract::{
     checked_in_scenario_catalog, load_features, required_runner_capabilities,
     review_feature_corpus, validate_feature_catalog, validate_feature_metadata,
     validate_feature_suite, validate_runner_capability_environment, validate_step_definitions,
-    AcceptanceEnvironment, ExecutionClass, ExecutionPartition, FeatureContractError, FixedTimestep,
-    RandomnessControl, ReviewedFeatureCorpus, RunnerCapability, ScenarioCatalog,
-    ScenarioCatalogEntry, ScenarioDeterminism, ScenarioMetadata, ScenarioReviewStatus,
-    GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
+    AcceptanceEnvironment, AutomationMode, ClockControl, ExecutionPartition, ExecutionTarget,
+    FeatureContractError, FixedTimestep, PlatformTarget, RandomnessControl, ReviewedFeatureCorpus,
+    ReviewedFeatureExecution, RunnerCapability, ScenarioAdapter, ScenarioCapability,
+    ScenarioCatalog, ScenarioCatalogEntry, ScenarioMetadata, ScenarioReviewStatus,
+    ANDROID_TOOLCHAIN_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
+    NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV, TARGET_DEVICE_CAPABILITY_ENV,
+    WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
 pub use evidence::{
     AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceAggregationError, EvidenceOutput,

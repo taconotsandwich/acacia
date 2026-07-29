@@ -1,91 +1,146 @@
-use std::{collections::BTreeSet, fmt, str::FromStr};
+use std::{collections::BTreeSet, fmt};
 
 use acacia_validation::{GherkinScenarioId, OracleClass, OracleIndependence};
 
-use super::{AcceptanceEnvironment, ScenarioMetadata};
+use super::{
+    AcceptanceEnvironment, AutomationMode, PlatformTarget, ReviewedFeatureCorpus,
+    ScenarioCapability, ScenarioMetadata, ScenarioReviewStatus,
+};
 
 const SCENARIO_TAG: &str = "scenario:";
+const AUTOMATION_TAG: &str = "automation:";
+const ENVIRONMENT_TAG: &str = "environment:";
+const TARGET_TAG: &str = "target:";
+const LEGACY_EXECUTION_TAGS: [&str; 4] = ["deterministic", "gpu", "wallclock", "manual"];
+
 pub const GPU_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_GPU";
 pub const NATIVE_FFI_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVE_FFI";
+pub const DOTNET_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_DOTNET";
+pub const NATIVEAOT_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVEAOT";
+pub const ANDROID_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_ANDROID_TOOLCHAIN";
+pub const WEB_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_WEB_TOOLCHAIN";
+pub const TARGET_DEVICE_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RunnerCapability {
+    pub capability: ScenarioCapability,
     pub environment_variable: &'static str,
     pub required_value: &'static str,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum ExecutionClass {
-    Deterministic,
-    Gpu,
-    Wallclock,
-    Manual,
+pub struct ExecutionTarget {
+    automation: AutomationMode,
+    environment: AcceptanceEnvironment,
+    platform_target: Option<PlatformTarget>,
 }
 
-impl ExecutionClass {
-    pub const ALL: [Self; 4] = [
-        Self::Deterministic,
-        Self::Gpu,
-        Self::Wallclock,
-        Self::Manual,
-    ];
-
-    pub const AUTOMATED: [Self; 3] = [Self::Deterministic, Self::Gpu, Self::Wallclock];
-
+impl ExecutionTarget {
     #[must_use]
-    pub fn tag(self) -> &'static str {
-        match self {
-            Self::Deterministic => "deterministic",
-            Self::Gpu => "gpu",
-            Self::Wallclock => "wallclock",
-            Self::Manual => "manual",
+    pub const fn new(automation: AutomationMode, environment: AcceptanceEnvironment) -> Self {
+        assert!(
+            !matches!(environment, AcceptanceEnvironment::Platform),
+            "platform execution targets require ExecutionTarget::for_platform"
+        );
+        Self {
+            automation,
+            environment,
+            platform_target: None,
         }
     }
 
-    pub(crate) fn parse_tag(value: &str) -> Option<Self> {
-        match value {
-            "deterministic" => Some(Self::Deterministic),
-            "gpu" => Some(Self::Gpu),
-            "wallclock" => Some(Self::Wallclock),
-            "manual" => Some(Self::Manual),
-            _ => None,
+    #[must_use]
+    pub const fn for_platform(automation: AutomationMode, platform_target: PlatformTarget) -> Self {
+        Self {
+            automation,
+            environment: AcceptanceEnvironment::Platform,
+            platform_target: Some(platform_target),
         }
+    }
+
+    #[must_use]
+    pub(crate) const fn from_metadata(metadata: &ScenarioMetadata) -> Self {
+        match metadata.platform_target {
+            Some(platform_target) => Self::for_platform(metadata.automation, platform_target),
+            None => Self::new(metadata.automation, metadata.environment),
+        }
+    }
+
+    #[must_use]
+    pub const fn automation(self) -> AutomationMode {
+        self.automation
+    }
+
+    #[must_use]
+    pub const fn environment(self) -> AcceptanceEnvironment {
+        self.environment
+    }
+
+    #[must_use]
+    pub const fn platform_target(self) -> Option<PlatformTarget> {
+        self.platform_target
     }
 
     #[must_use]
     pub const fn is_automated(self) -> bool {
-        !matches!(self, Self::Manual)
+        matches!(self.automation, AutomationMode::Automated)
+    }
+
+    #[must_use]
+    pub fn matches(self, metadata: &ScenarioMetadata) -> bool {
+        metadata.automation == self.automation
+            && metadata.environment == self.environment
+            && metadata.platform_target == self.platform_target
     }
 }
 
-impl fmt::Display for ExecutionClass {
+impl fmt::Display for ExecutionTarget {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.tag())
-    }
-}
-
-impl FromStr for ExecutionClass {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        Self::parse_tag(value).ok_or_else(|| {
-            format!(
-                "unknown execution class `{value}`; expected deterministic, gpu, wallclock, or manual"
-            )
-        })
+        write!(formatter, "{}/{}", self.automation, self.environment)?;
+        if let Some(platform_target) = self.platform_target {
+            write!(formatter, "/{platform_target}")?;
+        }
+        Ok(())
     }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExecutionPartition {
-    execution_class: ExecutionClass,
+    target: ExecutionTarget,
     scenario_ids: BTreeSet<String>,
 }
 
 impl ExecutionPartition {
-    pub fn from_metadata(
+    pub fn from_reviewed(
+        reviewed: &ReviewedFeatureCorpus,
+        target: ExecutionTarget,
+    ) -> Result<Self, String> {
+        let approved = reviewed
+            .catalog()
+            .entries()
+            .iter()
+            .filter(|entry| entry.review_status() == ScenarioReviewStatus::Approved)
+            .map(|entry| entry.scenario_id())
+            .collect::<BTreeSet<_>>();
+        Self::from_metadata_with_approval(reviewed.metadata(), target, &approved)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_metadata(
         metadata: &[ScenarioMetadata],
-        execution_class: ExecutionClass,
+        target: ExecutionTarget,
+    ) -> Result<Self, String> {
+        let approved = metadata
+            .iter()
+            .map(|scenario| &scenario.scenario_id)
+            .collect::<BTreeSet<_>>();
+        Self::from_metadata_with_approval(metadata, target, &approved)
+    }
+
+    fn from_metadata_with_approval(
+        metadata: &[ScenarioMetadata],
+        target: ExecutionTarget,
+        approved: &BTreeSet<&GherkinScenarioId>,
     ) -> Result<Self, String> {
         let mut inventory_ids = BTreeSet::new();
         let mut scenario_ids = BTreeSet::new();
@@ -96,24 +151,24 @@ impl ExecutionPartition {
                     scenario.scenario_id
                 ));
             }
-            if scenario.execution_class == execution_class {
-                scenario_ids.insert(scenario.scenario_id.as_str().to_owned());
+            if approved.contains(&scenario.scenario_id) && target.matches(scenario) {
+                scenario_ids.insert(scenario.scenario_id.to_string());
             }
         }
         if scenario_ids.is_empty() {
             return Err(format!(
-                "{execution_class} execution partition contains no scenarios"
+                "{target} execution partition contains no approved scenarios"
             ));
         }
         Ok(Self {
-            execution_class,
+            target,
             scenario_ids,
         })
     }
 
     #[must_use]
-    pub const fn execution_class(&self) -> ExecutionClass {
-        self.execution_class
+    pub const fn target(&self) -> ExecutionTarget {
+        self.target
     }
 
     #[must_use]
@@ -123,6 +178,12 @@ impl ExecutionPartition {
 
     #[must_use]
     pub fn matches_tags(&self, tags: &[String]) -> bool {
+        if tags
+            .iter()
+            .any(|tag| LEGACY_EXECUTION_TAGS.contains(&tag.as_str()))
+        {
+            return false;
+        }
         let scenario_ids = tags
             .iter()
             .filter_map(|tag| tag.strip_prefix(SCENARIO_TAG))
@@ -131,83 +192,92 @@ impl ExecutionPartition {
         let Ok(scenario_ids) = scenario_ids else {
             return false;
         };
-        let execution_classes = tags
+        let automation = tags
             .iter()
-            .filter_map(|tag| ExecutionClass::parse_tag(tag))
-            .collect::<Vec<_>>();
+            .filter_map(|tag| tag.strip_prefix(AUTOMATION_TAG))
+            .map(|value| AutomationMode::parse(value).ok_or(value))
+            .collect::<Result<Vec<_>, _>>();
+        let Ok(automation) = automation else {
+            return false;
+        };
+        let environments = tags
+            .iter()
+            .filter_map(|tag| tag.strip_prefix(ENVIRONMENT_TAG))
+            .map(|value| AcceptanceEnvironment::parse(value).ok_or(value))
+            .collect::<Result<Vec<_>, _>>();
+        let Ok(environments) = environments else {
+            return false;
+        };
+        let platform_targets = tags
+            .iter()
+            .filter_map(|tag| tag.strip_prefix(TARGET_TAG))
+            .map(|value| PlatformTarget::parse(value).ok_or(value))
+            .collect::<Result<Vec<_>, _>>();
+        let Ok(platform_targets) = platform_targets else {
+            return false;
+        };
+        let platform_target_matches =
+            match (self.target.platform_target, platform_targets.as_slice()) {
+                (None, []) => true,
+                (Some(expected), [actual]) => expected == *actual,
+                _ => false,
+            };
         matches!(
-            (scenario_ids.as_slice(), execution_classes.as_slice()),
-            ([scenario_id], [execution_class])
+            (
+                scenario_ids.as_slice(),
+                automation.as_slice(),
+                environments.as_slice()
+            ),
+            ([scenario_id], [automation], [environment])
                 if self.scenario_ids.contains(scenario_id.as_str())
-                    && *execution_class == self.execution_class
-        )
+                    && *automation == self.target.automation
+                    && *environment == self.target.environment
+        ) && platform_target_matches
     }
 }
 
 pub fn required_runner_capabilities(
     metadata: &[ScenarioMetadata],
-    execution_class: ExecutionClass,
+    partition: &ExecutionPartition,
 ) -> Result<Vec<RunnerCapability>, String> {
-    if !execution_class.is_automated() {
+    if !partition.target.is_automated() {
         return Err("manual execution has no automated runner capability policy".to_owned());
     }
-    let partition = ExecutionPartition::from_metadata(metadata, execution_class)?;
-    let mut gpu = false;
-    let mut native_ffi = false;
+    let mut required = BTreeSet::new();
     for scenario in metadata.iter().filter(|scenario| {
         partition
             .scenario_ids
             .contains(scenario.scenario_id.as_str())
     }) {
-        match scenario.environment {
-            AcceptanceEnvironment::Headless => {
-                if execution_class == ExecutionClass::Gpu {
-                    return Err(
-                        "GPU execution requires every scenario to declare `@environment:gpu`"
-                            .to_owned(),
-                    );
-                }
-            }
-            AcceptanceEnvironment::Gpu => {
-                if execution_class != ExecutionClass::Gpu {
-                    return Err("only GPU execution may declare the GPU environment".to_owned());
-                }
-                gpu = true;
-            }
-            AcceptanceEnvironment::Managed => {
-                if execution_class == ExecutionClass::Gpu {
-                    return Err(
-                        "GPU execution requires every scenario to declare `@environment:gpu`"
-                            .to_owned(),
-                    );
-                }
-                native_ffi = true;
-            }
-            AcceptanceEnvironment::Editor
-            | AcceptanceEnvironment::Network
-            | AcceptanceEnvironment::Platform => {
-                return Err(format!(
-                    "automated {} execution does not support the `{}` environment",
-                    execution_class,
-                    scenario.environment.as_str()
-                ));
-            }
+        if !partition.target.matches(scenario) {
+            return Err(format!(
+                "scenario `{}` does not match execution target {}",
+                scenario.scenario_id, partition.target
+            ));
         }
+        required.extend(scenario.capabilities.iter().copied());
     }
-    let mut capabilities = Vec::new();
-    if gpu {
-        capabilities.push(RunnerCapability {
-            environment_variable: GPU_CAPABILITY_ENV,
-            required_value: "1",
-        });
+    Ok(required
+        .into_iter()
+        .map(runner_capability)
+        .collect::<Vec<_>>())
+}
+
+fn runner_capability(capability: ScenarioCapability) -> RunnerCapability {
+    let environment_variable = match capability {
+        ScenarioCapability::Gpu => GPU_CAPABILITY_ENV,
+        ScenarioCapability::NativeFfi => NATIVE_FFI_CAPABILITY_ENV,
+        ScenarioCapability::Dotnet => DOTNET_CAPABILITY_ENV,
+        ScenarioCapability::Nativeaot => NATIVEAOT_CAPABILITY_ENV,
+        ScenarioCapability::AndroidToolchain => ANDROID_TOOLCHAIN_CAPABILITY_ENV,
+        ScenarioCapability::WebToolchain => WEB_TOOLCHAIN_CAPABILITY_ENV,
+        ScenarioCapability::TargetDevice => TARGET_DEVICE_CAPABILITY_ENV,
+    };
+    RunnerCapability {
+        capability,
+        environment_variable,
+        required_value: "1",
     }
-    if native_ffi {
-        capabilities.push(RunnerCapability {
-            environment_variable: NATIVE_FFI_CAPABILITY_ENV,
-            required_value: "1",
-        });
-    }
-    Ok(capabilities)
 }
 
 pub fn validate_runner_capability_environment(
@@ -224,42 +294,18 @@ pub(super) fn validate_runner_capability_values(
         let actual = value(capability.environment_variable);
         if actual.as_deref() != Some(std::ffi::OsStr::new(capability.required_value)) {
             return Err(format!(
-                "{} must equal `{}` for this acceptance execution partition",
-                capability.environment_variable, capability.required_value
+                "{} must equal `{}` for required `{}` capability",
+                capability.environment_variable,
+                capability.required_value,
+                capability.capability.as_str()
             ));
         }
     }
     Ok(())
 }
 
-pub(super) fn validate_execution_environment(
-    execution_class: ExecutionClass,
-    environment: AcceptanceEnvironment,
-    location: &str,
-    violations: &mut Vec<String>,
-) {
-    if execution_class == ExecutionClass::Manual {
-        return;
-    }
-    let valid = match environment {
-        AcceptanceEnvironment::Headless => execution_class != ExecutionClass::Gpu,
-        AcceptanceEnvironment::Gpu => execution_class == ExecutionClass::Gpu,
-        AcceptanceEnvironment::Managed => execution_class != ExecutionClass::Gpu,
-        AcceptanceEnvironment::Editor
-        | AcceptanceEnvironment::Network
-        | AcceptanceEnvironment::Platform => false,
-    };
-    if !valid {
-        violations.push(format!(
-            "{location}: automated `{execution_class}` execution cannot use \
-             `@environment:{}` under the current runner capability policy",
-            environment.as_str()
-        ));
-    }
-}
-
-pub(super) fn validate_execution_oracle(
-    execution_class: ExecutionClass,
+pub(super) fn validate_automation_oracle(
+    automation: AutomationMode,
     oracle_class: OracleClass,
     independence: OracleIndependence,
     location: &str,
@@ -267,12 +313,12 @@ pub(super) fn validate_execution_oracle(
 ) {
     let human_oracle = oracle_class == OracleClass::HumanReview
         && independence == OracleIndependence::IndependentHumanJudgment;
-    if execution_class == ExecutionClass::Manual && !human_oracle {
+    if automation == AutomationMode::Manual && !human_oracle {
         violations.push(format!(
-            "{location}: manual execution requires `@oracle:human-review` and \
+            "{location}: manual automation requires `@oracle:human-review` and \
              `@independence:independent-human-judgment`"
         ));
-    } else if execution_class.is_automated()
+    } else if automation == AutomationMode::Automated
         && (oracle_class == OracleClass::HumanReview
             || independence == OracleIndependence::IndependentHumanJudgment)
     {

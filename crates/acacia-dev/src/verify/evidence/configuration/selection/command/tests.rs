@@ -275,15 +275,15 @@ fn current_catalog_test_shapes_remain_modeled() {
     let custom = custom_harness_command_selection(&[
         "test",
         "-p",
-        "acacia-acceptance",
+        "synthetic-custom-harness",
         "--test",
-        "acceptance",
+        "fixture-runner",
         "--",
         "--tags",
-        "@deterministic",
+        "@fixture-only",
     ])
     .unwrap();
-    assert_eq!(custom.tags, Some("@deterministic"));
+    assert_eq!(custom.tags, Some("@fixture-only"));
 }
 
 #[test]
@@ -291,12 +291,12 @@ fn standard_libtest_dialect_rejects_custom_harness_tags() {
     assert!(command_selection(&[
         "test",
         "-p",
-        "acacia-acceptance",
+        "synthetic-custom-harness",
         "--test",
-        "acceptance",
+        "fixture-runner",
         "--",
         "--tags",
-        "@deterministic",
+        "@fixture-only",
     ])
     .is_err());
 }

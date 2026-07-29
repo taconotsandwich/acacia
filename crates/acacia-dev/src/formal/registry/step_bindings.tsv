@@ -36,7 +36,7 @@ physics.2d-api	formal.physics.2d-api
 physics.3d-rapier	formal.physics.3d-rapier
 physics.2d-rapier	formal.physics.2d-rapier
 acceptance.feature-contract	formal.acceptance.feature-contract
-acceptance.deterministic-scenarios	formal.acceptance.deterministic-scenarios
+acceptance.automated-headless-scenarios	formal.acceptance.automated-headless-scenarios
 coreclr.scripted-play	formal.coreclr.scripted-play
 coreclr.input-injection	formal.coreclr.input-injection
 coreclr.managed-abi-handshake	formal.coreclr.managed-abi-handshake

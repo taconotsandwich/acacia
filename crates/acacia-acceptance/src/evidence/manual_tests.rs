@@ -6,7 +6,7 @@ use super::{
     test_run_provenance, AutomatedEvidenceEnvelope, AutomatedRunSubject, EvidenceReport,
     ManualEvidenceSubmission,
 };
-use crate::ExecutionClass;
+use crate::{AcceptanceEnvironment, AutomationMode, ExecutionTarget};
 
 use super::tests::completed_report;
 
@@ -18,10 +18,14 @@ fn manual_report(scenario_id: &str) -> EvidenceReport {
     )
     .scenarios()[0]
         .clone();
-    scenario.execution_class = ExecutionClass::Manual;
+    scenario.automation = AutomationMode::Manual;
     scenario.oracle_class = OracleClass::HumanReview;
     scenario.oracle_independence = OracleIndependence::IndependentHumanJudgment;
-    EvidenceReport::new(ExecutionClass::Manual, vec![scenario]).unwrap()
+    EvidenceReport::new(
+        ExecutionTarget::new(AutomationMode::Manual, AcceptanceEnvironment::Headless),
+        vec![scenario],
+    )
+    .unwrap()
 }
 
 fn submission_with(
@@ -72,7 +76,7 @@ fn manual_submission_round_trips_with_run_report_and_artifact_binding() {
 fn generic_automated_envelope_rejects_manual_reports() {
     let report = manual_report("runtime-manual-001");
     let subject = AutomatedRunSubject::new(
-        ExecutionClass::Manual,
+        ExecutionTarget::new(AutomationMode::Manual, AcceptanceEnvironment::Headless),
         EvidenceDigest::from_bytes(b"runner"),
         EvidenceDigest::from_bytes(b"features"),
         EvidenceDigest::from_bytes(b"fixtures"),

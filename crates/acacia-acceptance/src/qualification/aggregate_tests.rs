@@ -5,28 +5,28 @@ use acacia_validation::{EvidenceDigest, ValidationOutcome};
 use super::{
     AcceptanceAggregateQualification, AcceptanceEvidenceSubmission, AcceptanceQualificationError,
 };
-use crate::{ExecutionClass, FixtureIdentity, ManualEvidenceSubmission, ScenarioMetadata};
+use crate::{
+    contract::TestAuthorityScenario, AcceptanceEnvironment, FixtureIdentity,
+    ManualEvidenceSubmission, ScenarioMetadata,
+};
 
 use super::test_support::{
-    envelope, fixtures, report, reviewed_corpus, run_provenance, scenario, scenario_evidence,
-    TempRepository, TEST_REVISION,
+    automated, envelope, fixtures, manual, report, reviewed_corpus, run_provenance, scenario,
+    scenario_evidence, TempRepository, TEST_REVISION,
 };
 
 fn qualify_acceptance_reports(
     repository: &TempRepository,
-    _metadata: &[ScenarioMetadata],
     fixtures: &BTreeMap<String, FixtureIdentity>,
     submissions: Vec<AcceptanceEvidenceSubmission>,
     manual_submissions: Vec<ManualEvidenceSubmission>,
-    repository_revision: &str,
 ) -> Result<AcceptanceAggregateQualification, AcceptanceQualificationError> {
-    let reviewed = reviewed_corpus(repository);
     super::aggregate::qualify_acceptance_reports(
-        &reviewed,
+        &reviewed_corpus(repository),
         fixtures,
         submissions,
         manual_submissions,
-        repository_revision,
+        TEST_REVISION,
     )
 }
 
@@ -44,7 +44,10 @@ fn submission(
             report(vec![scenario_evidence(metadata)]),
             invocation,
         ),
-        evidence_locator: format!("evidence-{}.tsv", metadata.execution_class),
+        evidence_locator: format!(
+            "evidence-{}-{}.tsv",
+            metadata.automation, metadata.environment
+        ),
     }
 }
 
@@ -72,47 +75,40 @@ pub(super) fn manual_submission(
         run_provenance(
             repository,
             std::slice::from_ref(metadata),
-            ExecutionClass::Manual,
+            manual(metadata.environment),
         ),
     )
     .unwrap()
 }
 
 #[test]
-fn aggregate_requires_every_authored_automated_and_manual_class() {
+fn aggregate_reports_missing_automated_and_manual_targets_without_fake_passes() {
     let repository = TempRepository::new();
-    let deterministic = scenario(
-        &repository,
-        "aggregate-deterministic-001",
-        ExecutionClass::Deterministic,
-    );
-    let gpu = scenario(&repository, "aggregate-gpu-001", ExecutionClass::Gpu);
-    let manual = scenario(&repository, "aggregate-manual-001", ExecutionClass::Manual);
-    let metadata = vec![deterministic.clone(), gpu, manual];
+    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let gpu = scenario(&repository, TestAuthorityScenario::Gpu);
+    let manual_scenario = scenario(&repository, TestAuthorityScenario::ManualHeadless);
+    let metadata = vec![headless.clone(), gpu, manual_scenario];
     let resolved = fixtures(&metadata);
 
     let aggregate = qualify_acceptance_reports(
         &repository,
-        &metadata,
         &resolved,
         vec![submission(
             &repository,
             &resolved,
-            &deterministic,
-            "deterministic-run",
+            &headless,
+            "headless-run",
         )],
         Vec::new(),
-        TEST_REVISION,
     )
     .unwrap();
 
     assert_eq!(aggregate.executions().len(), 3);
-    assert_eq!(aggregate.executions()[0].outcome, ValidationOutcome::Passed);
     assert_eq!(
         aggregate
             .executions()
             .iter()
-            .find(|execution| execution.execution_class == ExecutionClass::Gpu)
+            .find(|execution| execution.target == automated(AcceptanceEnvironment::Gpu))
             .unwrap()
             .outcome,
         ValidationOutcome::NotRun
@@ -121,62 +117,34 @@ fn aggregate_requires_every_authored_automated_and_manual_class() {
         aggregate
             .executions()
             .iter()
-            .find(|execution| execution.execution_class == ExecutionClass::Manual)
+            .find(|execution| execution.target == manual(AcceptanceEnvironment::Headless))
             .unwrap()
             .outcome,
         ValidationOutcome::ManualRequired
     );
     assert_eq!(aggregate.outcome(), ValidationOutcome::ManualRequired);
-    assert!(!aggregate.qualifies_scope());
 }
 
 #[test]
-fn aggregate_qualifies_only_with_distinct_evidence_for_all_four_classes() {
+fn aggregate_qualifies_with_distinct_evidence_for_every_authored_target() {
     let repository = TempRepository::new();
-    let metadata = vec![
-        scenario(
-            &repository,
-            "aggregate-deterministic-001",
-            ExecutionClass::Deterministic,
-        ),
-        scenario(&repository, "aggregate-gpu-001", ExecutionClass::Gpu),
-        scenario(
-            &repository,
-            "aggregate-wallclock-001",
-            ExecutionClass::Wallclock,
-        ),
-        scenario(&repository, "aggregate-manual-001", ExecutionClass::Manual),
-    ];
+    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let gpu = scenario(&repository, TestAuthorityScenario::Gpu);
+    let manual_scenario = scenario(&repository, TestAuthorityScenario::ManualEditor);
+    let metadata = vec![headless.clone(), gpu.clone(), manual_scenario.clone()];
     let resolved = fixtures(&metadata);
-    let submissions = metadata
-        .iter()
-        .filter(|scenario| scenario.execution_class.is_automated())
-        .enumerate()
-        .map(|(index, metadata)| {
-            submission(
-                &repository,
-                &resolved,
-                metadata,
-                &format!("automated-run-{index}"),
-            )
-        })
-        .collect();
-    let manual = manual_submission(
-        &repository,
-        metadata
-            .iter()
-            .find(|scenario| scenario.execution_class == ExecutionClass::Manual)
-            .unwrap(),
-        "manual-run",
-    );
-
     let aggregate = qualify_acceptance_reports(
         &repository,
-        &metadata,
         &resolved,
-        submissions,
-        vec![manual],
-        TEST_REVISION,
+        vec![
+            submission(&repository, &resolved, &headless, "headless-run"),
+            submission(&repository, &resolved, &gpu, "gpu-run"),
+        ],
+        vec![manual_submission(
+            &repository,
+            &manual_scenario,
+            "manual-run",
+        )],
     )
     .unwrap();
 
@@ -189,31 +157,23 @@ fn aggregate_qualifies_only_with_distinct_evidence_for_all_four_classes() {
 }
 
 #[test]
-fn aggregate_preserves_the_single_complete_deterministic_gate() {
+fn aggregate_preserves_single_complete_automated_target_gate() {
     let repository = TempRepository::new();
-    let deterministic = scenario(
-        &repository,
-        "aggregate-deterministic-001",
-        ExecutionClass::Deterministic,
-    );
-    let metadata = vec![deterministic.clone()];
+    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let metadata = vec![headless.clone()];
     let resolved = fixtures(&metadata);
-
     let aggregate = qualify_acceptance_reports(
         &repository,
-        &metadata,
         &resolved,
         vec![submission(
             &repository,
             &resolved,
-            &deterministic,
-            "deterministic-only-run",
+            &headless,
+            "headless-only-run",
         )],
         Vec::new(),
-        TEST_REVISION,
     )
     .unwrap();
-
     assert_eq!(aggregate.outcome(), ValidationOutcome::Passed);
     assert!(aggregate.qualifies_scope());
 }
@@ -221,146 +181,97 @@ fn aggregate_preserves_the_single_complete_deterministic_gate() {
 #[test]
 fn aggregate_rejects_unauthored_duplicate_and_replayed_submissions() {
     let repository = TempRepository::new();
-    let deterministic = scenario(
-        &repository,
-        "aggregate-deterministic-001",
-        ExecutionClass::Deterministic,
-    );
-    let gpu = scenario(&repository, "aggregate-gpu-001", ExecutionClass::Gpu);
-    let metadata = vec![deterministic.clone(), gpu];
+    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let metadata = vec![headless.clone()];
     let resolved = fixtures(&metadata);
 
-    let mut unauthored_evidence = scenario_evidence(&deterministic);
-    unauthored_evidence.execution_class = ExecutionClass::Wallclock;
-    let unauthored = qualify_acceptance_reports(
-        &repository,
-        &metadata,
-        &resolved,
-        vec![AcceptanceEvidenceSubmission {
-            envelope: envelope(
-                &repository,
-                &metadata,
-                &resolved,
-                report(vec![unauthored_evidence]),
-                "unauthored-run",
-            ),
-            evidence_locator: "wallclock.tsv".to_owned(),
-        }],
-        Vec::new(),
-        TEST_REVISION,
-    )
-    .unwrap_err();
+    let mut unauthored_evidence = scenario_evidence(&headless);
+    unauthored_evidence.environment = AcceptanceEnvironment::Network;
+    let unauthored = AcceptanceEvidenceSubmission {
+        envelope: envelope(
+            &repository,
+            &metadata,
+            &resolved,
+            report(vec![unauthored_evidence]),
+            "unauthored-run",
+        ),
+        evidence_locator: "network.tsv".to_owned(),
+    };
     assert!(matches!(
-        unauthored,
-        AcceptanceQualificationError::InvalidInput(ref message)
-            if message.contains("unauthored execution class")
+        qualify_acceptance_reports(&repository, &resolved, vec![unauthored], Vec::new()),
+        Err(AcceptanceQualificationError::InvalidInput(message))
+            if message.contains("unauthored execution target")
     ));
 
-    let duplicate_class = qualify_acceptance_reports(
-        &repository,
-        &metadata,
-        &resolved,
-        vec![
-            submission(
-                &repository,
-                &resolved,
-                &deterministic,
-                "deterministic-run-one",
-            ),
-            submission(
-                &repository,
-                &resolved,
-                &deterministic,
-                "deterministic-run-two",
-            ),
-        ],
-        Vec::new(),
-        TEST_REVISION,
-    )
-    .unwrap_err();
+    let duplicate = vec![
+        submission(&repository, &resolved, &headless, "headless-run-one"),
+        submission(&repository, &resolved, &headless, "headless-run-two"),
+    ];
     assert!(matches!(
-        duplicate_class,
-        AcceptanceQualificationError::InvalidInput(ref message)
+        qualify_acceptance_reports(&repository, &resolved, duplicate, Vec::new()),
+        Err(AcceptanceQualificationError::InvalidInput(message))
             if message.contains("duplicate acceptance evidence")
     ));
 
-    let replay = submission(&repository, &resolved, &deterministic, "replayed-run");
-    let replayed = qualify_acceptance_reports(
-        &repository,
-        &metadata,
-        &resolved,
-        vec![
-            AcceptanceEvidenceSubmission {
-                envelope: replay.envelope.clone(),
-                evidence_locator: replay.evidence_locator.clone(),
-            },
-            replay,
-        ],
-        Vec::new(),
-        TEST_REVISION,
-    )
-    .unwrap_err();
+    let replay = submission(&repository, &resolved, &headless, "replayed-run");
+    let replayed = vec![
+        AcceptanceEvidenceSubmission {
+            envelope: replay.envelope.clone(),
+            evidence_locator: replay.evidence_locator.clone(),
+        },
+        replay,
+    ];
     assert!(matches!(
-        replayed,
-        AcceptanceQualificationError::InvalidInput(ref message)
+        qualify_acceptance_reports(&repository, &resolved, replayed, Vec::new()),
+        Err(AcceptanceQualificationError::InvalidInput(message))
             if message.contains("reuse run identity")
     ));
 }
 
 #[test]
-fn aggregate_rejects_duplicate_or_unauthored_manual_attestations() {
+fn aggregate_rejects_duplicate_manual_target_attestations() {
     let repository = TempRepository::new();
-    let manual = scenario(&repository, "aggregate-manual-001", ExecutionClass::Manual);
-    let metadata = vec![manual.clone()];
+    let manual_scenario = scenario(&repository, TestAuthorityScenario::ManualHeadless);
+    let metadata = vec![manual_scenario.clone()];
     let resolved = fixtures(&metadata);
-
-    let duplicate = qualify_acceptance_reports(
-        &repository,
-        &metadata,
-        &resolved,
-        Vec::new(),
-        vec![
-            manual_submission(&repository, &manual, "manual-run-one"),
-            manual_submission(&repository, &manual, "manual-run-two"),
-        ],
-        TEST_REVISION,
-    )
-    .unwrap_err();
+    let submissions = vec![
+        manual_submission(&repository, &manual_scenario, "manual-run-one"),
+        manual_submission(&repository, &manual_scenario, "manual-run-two"),
+    ];
     assert!(matches!(
-        duplicate,
-        AcceptanceQualificationError::InvalidInput(ref message)
+        qualify_acceptance_reports(&repository, &resolved, Vec::new(), submissions),
+        Err(AcceptanceQualificationError::InvalidInput(message))
             if message.contains("duplicate manual reviewer attestations")
     ));
+}
+
+#[test]
+fn aggregate_rejects_unauthored_manual_attestations() {
+    let manual_repository = TempRepository::new();
+    let manual_scenario = scenario(&manual_repository, TestAuthorityScenario::ManualHeadless);
+    let unauthored_manual = manual_submission(
+        &manual_repository,
+        &manual_scenario,
+        "unauthored-manual-run",
+    );
 
     let automated_repository = TempRepository::new();
-    let automated = scenario(
-        &automated_repository,
-        "aggregate-automated-001",
-        ExecutionClass::Deterministic,
-    );
-    let automated_metadata = vec![automated.clone()];
-    let automated_resolved = fixtures(&automated_metadata);
-    let unauthored = qualify_acceptance_reports(
-        &automated_repository,
-        &automated_metadata,
-        &automated_resolved,
-        vec![submission(
-            &automated_repository,
-            &automated_resolved,
-            &automated,
-            "automated-run",
-        )],
-        vec![manual_submission(
-            &repository,
-            &manual,
-            "unauthored-manual-run",
-        )],
-        TEST_REVISION,
-    )
-    .unwrap_err();
+    let automated = scenario(&automated_repository, TestAuthorityScenario::HeadlessA);
+    let metadata = vec![automated.clone()];
+    let resolved = fixtures(&metadata);
     assert!(matches!(
-        unauthored,
-        AcceptanceQualificationError::InvalidInput(ref message)
-            if message.contains("manual evidence was submitted for an unauthored execution class")
+        qualify_acceptance_reports(
+            &automated_repository,
+            &resolved,
+            vec![submission(
+                &automated_repository,
+                &resolved,
+                &automated,
+                "automated-run",
+            )],
+            vec![unauthored_manual],
+        ),
+        Err(AcceptanceQualificationError::InvalidInput(message))
+            if message.contains("manual evidence was submitted for an unauthored execution target")
     ));
 }
