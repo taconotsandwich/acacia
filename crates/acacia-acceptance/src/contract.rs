@@ -15,12 +15,15 @@ use cucumber::{
 
 use crate::feature_identity::FeatureCorpusSnapshot;
 
+#[cfg(test)]
+pub(crate) use catalog::ScenarioNegativeControlBinding;
+#[cfg(test)]
+pub(crate) use catalog::TestAuthorityScenario;
 pub use catalog::{
     checked_in_scenario_catalog, ReviewedFeatureCorpus, ReviewedFeatureExecution, ScenarioCatalog,
     ScenarioCatalogEntry, ScenarioReviewStatus,
 };
-#[cfg(test)]
-pub(crate) use catalog::{ScenarioEvidencePolicy, TestAuthorityScenario};
+pub(crate) use catalog::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy};
 pub(crate) use execution::runner_capability;
 pub use execution::{
     collect_host_capability_probes, plan_runner_capability_environment,

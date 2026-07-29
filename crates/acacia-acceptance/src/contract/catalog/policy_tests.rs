@@ -8,7 +8,7 @@ use acacia_validation::{
 
 use super::{
     policy::ScenarioEvidencePolicyError, ScenarioCatalog, ScenarioCatalogEntry,
-    ScenarioEvidencePolicy, ScenarioReviewStatus,
+    ScenarioEvidencePolicy, ScenarioNegativeControlBinding, ScenarioReviewStatus,
 };
 use crate::{
     contract::{
@@ -110,12 +110,50 @@ fn policy_rejects_unknown_and_duplicate_negative_control_links() {
             oracle.clone(),
             vec![observation_id("result.primary")],
             contract.clone(),
-            vec![unknown],
+            vec![bind_control(unknown, "result.primary")],
         )
         .unwrap_err(),
         ScenarioEvidencePolicyError::UnknownNegativeControlOracle {
             control_id: control_id("control.unknown"),
             oracle_id: oracle_id("oracle.other"),
+        }
+    );
+
+    let support_contract = ObservationSetContract::new(vec![
+        exact_contract(
+            "result.primary",
+            ObservationRequirement::Required,
+            ObservationUnit::Unitless,
+            ObservationValue::Bool(true),
+            "primary-authority",
+        ),
+        exact_contract(
+            "result.support",
+            ObservationRequirement::Required,
+            ObservationUnit::Unitless,
+            ObservationValue::Bool(true),
+            "support-authority",
+        ),
+    ])
+    .unwrap();
+    let wrong_observation = negative_control(
+        "control.wrong-observation",
+        "mutation.wrong-observation",
+        oracle.as_str(),
+        "substitute a support observation",
+    );
+    assert_eq!(
+        ScenarioEvidencePolicy::new(
+            evidence_id("acceptance.wrong-observation"),
+            oracle.clone(),
+            vec![observation_id("result.primary")],
+            support_contract,
+            vec![bind_control(wrong_observation, "result.support")],
+        )
+        .unwrap_err(),
+        ScenarioEvidencePolicyError::UnknownNegativeControlObservation {
+            control_id: control_id("control.wrong-observation"),
+            observation_id: observation_id("result.support"),
         }
     );
 
@@ -131,11 +169,14 @@ fn policy_rejects_unknown_and_duplicate_negative_control_links() {
         vec![observation_id("result.primary")],
         contract.clone(),
         vec![
-            duplicated_control.clone(),
-            NegativeControl {
-                mutation_id: mutation_id("mutation.second"),
-                ..duplicated_control
-            },
+            bind_control(duplicated_control.clone(), "result.primary"),
+            bind_control(
+                NegativeControl {
+                    mutation_id: mutation_id("mutation.second"),
+                    ..duplicated_control
+                },
+                "result.primary",
+            ),
         ],
     )
     .unwrap_err();
@@ -164,7 +205,10 @@ fn policy_rejects_unknown_and_duplicate_negative_control_links() {
             oracle,
             vec![observation_id("result.primary")],
             contract,
-            vec![first, second],
+            vec![
+                bind_control(first, "result.primary"),
+                bind_control(second, "result.primary"),
+            ],
         )
         .unwrap_err(),
         ScenarioEvidencePolicyError::DuplicateMutationId {
@@ -180,20 +224,24 @@ fn catalog_rejects_global_policy_identity_collisions() {
         "acceptance.policy-first",
         "oracle.first",
         Vec::new(),
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Required,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Required,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     let duplicate_oracle = catalog_entry(
         "policy-second-001",
         "acceptance.policy-second",
         "oracle.first",
         Vec::new(),
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Required,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Required,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     assert!(ScenarioCatalog::new(vec![first.clone(), duplicate_oracle])
         .unwrap_err()
@@ -204,10 +252,12 @@ fn catalog_rejects_global_policy_identity_collisions() {
         "acceptance.policy-first",
         "oracle.second",
         Vec::new(),
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Required,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Required,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     assert!(ScenarioCatalog::new(vec![first, duplicate_evidence])
         .unwrap_err()
@@ -230,20 +280,24 @@ fn catalog_rejects_global_policy_identity_collisions() {
         "acceptance.policy-first",
         "oracle.first",
         vec![first_control],
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Required,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Required,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     let controlled_second = catalog_entry(
         "policy-second-001",
         "acceptance.policy-second",
         "oracle.second",
         vec![second_control],
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Required,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Required,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     assert!(
         ScenarioCatalog::new(vec![controlled_first, controlled_second])
@@ -268,20 +322,24 @@ fn catalog_rejects_global_policy_identity_collisions() {
         "acceptance.policy-first",
         "oracle.first",
         vec![first_mutation],
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Required,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Required,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     let mutated_second = catalog_entry(
         "policy-second-001",
         "acceptance.policy-second",
         "oracle.second",
         vec![second_mutation],
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Required,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Required,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     assert!(ScenarioCatalog::new(vec![mutated_first, mutated_second])
         .unwrap_err()
@@ -300,10 +358,12 @@ fn approved_critical_policy_requires_a_qualified_controlled_oracle() {
             "oracle.critical-coupled",
             "substitute a coupled result",
         )],
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Critical,
-        OracleClass::ReferenceModel,
-        OracleIndependence::ImplementationCoupled,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Critical,
+            OracleClass::ReferenceModel,
+            OracleIndependence::ImplementationCoupled,
+        ),
     );
     assert!(ScenarioCatalog::new(vec![coupled])
         .unwrap_err()
@@ -319,10 +379,12 @@ fn approved_critical_policy_requires_a_qualified_controlled_oracle() {
             "oracle.critical-weak",
             "substitute a weak result",
         )],
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Critical,
-        OracleClass::Property,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Critical,
+            OracleClass::Property,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     assert!(ScenarioCatalog::new(vec![weak])
         .unwrap_err()
@@ -333,10 +395,12 @@ fn approved_critical_policy_requires_a_qualified_controlled_oracle() {
         "acceptance.critical-uncontrolled",
         "oracle.critical-uncontrolled",
         Vec::new(),
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Critical,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Critical,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     assert!(ScenarioCatalog::new(vec![uncontrolled])
         .unwrap_err()
@@ -352,10 +416,12 @@ fn approved_critical_policy_requires_a_qualified_controlled_oracle() {
             "oracle.critical-qualified",
             "substitute the independently derived result",
         )],
-        ScenarioReviewStatus::Approved,
-        RequirementCriticality::Critical,
-        OracleClass::ReferenceModel,
-        OracleIndependence::IndependentlyDerived,
+        classification(
+            ScenarioReviewStatus::Approved,
+            RequirementCriticality::Critical,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
     );
     assert!(ScenarioCatalog::new(vec![qualified]).is_ok());
 }
@@ -367,10 +433,12 @@ fn disputed_policy_is_auditable_but_cannot_claim_pass_authority() {
         "acceptance.critical-disputed",
         "oracle.critical-disputed",
         Vec::new(),
-        ScenarioReviewStatus::Disputed,
-        RequirementCriticality::Critical,
-        OracleClass::Property,
-        OracleIndependence::ImplementationCoupled,
+        classification(
+            ScenarioReviewStatus::Disputed,
+            RequirementCriticality::Critical,
+            OracleClass::Property,
+            OracleIndependence::ImplementationCoupled,
+        ),
     );
     let catalog = ScenarioCatalog::new(vec![entry]).unwrap();
     let scenario_id = GherkinScenarioId::parse("critical-disputed-001").unwrap();
@@ -379,15 +447,12 @@ fn disputed_policy_is_auditable_but_cannot_claim_pass_authority() {
     assert!(catalog.approved_evidence_policy(&scenario_id).is_none());
 }
 
-fn catalog_entry(
+pub(super) fn catalog_entry(
     scenario: &str,
     evidence: &str,
     oracle: &str,
     controls: Vec<NegativeControl>,
-    review_status: ScenarioReviewStatus,
-    criticality: RequirementCriticality,
-    oracle_class: OracleClass,
-    oracle_independence: OracleIndependence,
+    classification: CatalogEntryClassification,
 ) -> ScenarioCatalogEntry {
     let evidence_id = evidence_id(evidence);
     let observation_id = observation_id("scenario.result");
@@ -403,7 +468,10 @@ fn catalog_entry(
             "catalog-entry-authority",
         )])
         .unwrap(),
-        controls,
+        controls
+            .into_iter()
+            .map(|control| ScenarioNegativeControlBinding::new(control, observation_id.clone()))
+            .collect(),
     )
     .unwrap();
     ScenarioCatalogEntry {
@@ -412,9 +480,9 @@ fn catalog_entry(
             RequirementId::parse(format!("runtime.policy.{scenario}")).unwrap(),
             evidence_id,
         ),
-        criticality,
-        oracle_class,
-        oracle_independence,
+        criticality: classification.criticality,
+        oracle_class: classification.oracle_class,
+        oracle_independence: classification.oracle_independence,
         automation: AutomationMode::Automated,
         clock: ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
         randomness: RandomnessControl::None,
@@ -423,11 +491,33 @@ fn catalog_entry(
         adapters: BTreeSet::from([ScenarioAdapter::RuntimePlay]),
         capabilities: BTreeSet::new(),
         evidence_policy: policy,
-        review_status,
+        review_status: classification.review_status,
         reviewed_source_path: Some(PathBuf::from(format!(
             "crates/acacia-acceptance/tests/features/{scenario}.feature"
         ))),
         reviewed_source_digest: Some(EvidenceDigest::from_bytes(scenario.as_bytes())),
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct CatalogEntryClassification {
+    review_status: ScenarioReviewStatus,
+    criticality: RequirementCriticality,
+    oracle_class: OracleClass,
+    oracle_independence: OracleIndependence,
+}
+
+pub(super) const fn classification(
+    review_status: ScenarioReviewStatus,
+    criticality: RequirementCriticality,
+    oracle_class: OracleClass,
+    oracle_independence: OracleIndependence,
+) -> CatalogEntryClassification {
+    CatalogEntryClassification {
+        review_status,
+        criticality,
+        oracle_class,
+        oracle_independence,
     }
 }
 
@@ -442,7 +532,7 @@ fn one_required_contract(id: &str) -> ObservationSetContract {
     .unwrap()
 }
 
-fn exact_contract(
+pub(super) fn exact_contract(
     id: &str,
     requirement: ObservationRequirement,
     unit: ObservationUnit,
@@ -474,15 +564,22 @@ fn negative_control(
     }
 }
 
-fn evidence_id(value: &str) -> EvidenceDefinitionId {
+fn bind_control(
+    negative_control: NegativeControl,
+    oracle_observation_id: &str,
+) -> ScenarioNegativeControlBinding {
+    ScenarioNegativeControlBinding::new(negative_control, observation_id(oracle_observation_id))
+}
+
+pub(super) fn evidence_id(value: &str) -> EvidenceDefinitionId {
     EvidenceDefinitionId::parse(value).unwrap()
 }
 
-fn oracle_id(value: &str) -> OracleId {
+pub(super) fn oracle_id(value: &str) -> OracleId {
     OracleId::parse(value).unwrap()
 }
 
-fn observation_id(value: &str) -> ObservationId {
+pub(super) fn observation_id(value: &str) -> ObservationId {
     ObservationId::parse(value).unwrap()
 }
 

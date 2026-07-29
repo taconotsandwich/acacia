@@ -1,7 +1,8 @@
 use std::{collections::BTreeSet, fmt};
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, MutationId, NegativeControl, NegativeControlId, OracleId,
+    EvidenceDefinitionId, EvidenceDigest, MutationId, MutationSource, NegativeControl,
+    NegativeControlId, OracleId,
 };
 
 use crate::evidence::{
@@ -10,12 +11,42 @@ use crate::evidence::{
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ScenarioNegativeControlBinding {
+    negative_control: NegativeControl,
+    oracle_observation_id: ObservationId,
+}
+
+impl ScenarioNegativeControlBinding {
+    #[must_use]
+    #[cfg(test)]
+    pub(crate) const fn new(
+        negative_control: NegativeControl,
+        oracle_observation_id: ObservationId,
+    ) -> Self {
+        Self {
+            negative_control,
+            oracle_observation_id,
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn negative_control(&self) -> &NegativeControl {
+        &self.negative_control
+    }
+
+    #[must_use]
+    pub(crate) const fn oracle_observation_id(&self) -> &ObservationId {
+        &self.oracle_observation_id
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ScenarioEvidencePolicy {
     evidence_id: EvidenceDefinitionId,
     oracle_id: OracleId,
     oracle_observation_ids: BTreeSet<ObservationId>,
     observation_contract: ObservationSetContract,
-    negative_controls: Vec<NegativeControl>,
+    negative_control_bindings: Vec<ScenarioNegativeControlBinding>,
 }
 
 impl ScenarioEvidencePolicy {
@@ -24,7 +55,7 @@ impl ScenarioEvidencePolicy {
         oracle_id: OracleId,
         oracle_observation_ids: Vec<ObservationId>,
         observation_contract: ObservationSetContract,
-        mut negative_controls: Vec<NegativeControl>,
+        mut negative_control_bindings: Vec<ScenarioNegativeControlBinding>,
     ) -> Result<Self, ScenarioEvidencePolicyError> {
         if oracle_observation_ids.is_empty() {
             return Err(ScenarioEvidencePolicyError::EmptyOracleObservationSet);
@@ -56,7 +87,8 @@ impl ScenarioEvidencePolicy {
 
         let mut control_ids = BTreeSet::new();
         let mut mutation_ids = BTreeSet::new();
-        for control in &negative_controls {
+        for binding in &negative_control_bindings {
+            let control = binding.negative_control();
             if !control_ids.insert(control.id.clone()) {
                 return Err(ScenarioEvidencePolicyError::DuplicateNegativeControlId {
                     control_id: control.id.clone(),
@@ -73,6 +105,14 @@ impl ScenarioEvidencePolicy {
                     oracle_id: control.oracle_id.clone(),
                 });
             }
+            if !oracle_observations.contains(binding.oracle_observation_id()) {
+                return Err(
+                    ScenarioEvidencePolicyError::UnknownNegativeControlObservation {
+                        control_id: control.id.clone(),
+                        observation_id: binding.oracle_observation_id().clone(),
+                    },
+                );
+            }
             if control.mutation.trim().is_empty() {
                 return Err(ScenarioEvidencePolicyError::BlankNegativeControlField {
                     control_id: control.id.clone(),
@@ -86,13 +126,14 @@ impl ScenarioEvidencePolicy {
                 });
             }
         }
-        negative_controls.sort_by(|left, right| left.id.cmp(&right.id));
+        negative_control_bindings
+            .sort_by(|left, right| left.negative_control().id.cmp(&right.negative_control().id));
         Ok(Self {
             evidence_id,
             oracle_id,
             oracle_observation_ids: oracle_observations,
             observation_contract,
-            negative_controls,
+            negative_control_bindings,
         })
     }
 
@@ -117,8 +158,41 @@ impl ScenarioEvidencePolicy {
     }
 
     #[must_use]
-    pub(crate) fn negative_controls(&self) -> &[NegativeControl] {
-        &self.negative_controls
+    pub(crate) fn negative_control_bindings(&self) -> &[ScenarioNegativeControlBinding] {
+        &self.negative_control_bindings
+    }
+
+    #[must_use]
+    pub(crate) fn negative_control_binding(
+        &self,
+        control_id: &NegativeControlId,
+    ) -> Option<&ScenarioNegativeControlBinding> {
+        self.negative_control_bindings
+            .binary_search_by(|binding| binding.negative_control().id.cmp(control_id))
+            .ok()
+            .map(|index| &self.negative_control_bindings[index])
+    }
+
+    #[must_use]
+    pub(crate) fn negative_control_source(
+        &self,
+        control_id: &NegativeControlId,
+    ) -> Option<MutationSource> {
+        let binding = self.negative_control_binding(control_id)?;
+        let control = binding.negative_control();
+        let mut encoded = Vec::new();
+        push_text(&mut encoded, "acacia-scenario-negative-control-stimulus");
+        push_text(&mut encoded, self.digest().as_str());
+        push_text(&mut encoded, control.id.as_str());
+        push_text(&mut encoded, control.oracle_id.as_str());
+        push_text(&mut encoded, binding.oracle_observation_id().as_str());
+        push_text(&mut encoded, control.mutation_id.as_str());
+        push_text(&mut encoded, &control.mutation);
+        push_text(&mut encoded, &control.expected_detection);
+        Some(MutationSource::control_stimulus(
+            control.id.clone(),
+            encoded,
+        ))
     }
 
     #[must_use]
@@ -139,10 +213,12 @@ impl ScenarioEvidencePolicy {
         for contract in self.observation_contract().contracts() {
             push_contract(&mut encoded, contract);
         }
-        push_count(&mut encoded, self.negative_controls.len());
-        for control in &self.negative_controls {
+        push_count(&mut encoded, self.negative_control_bindings.len());
+        for binding in &self.negative_control_bindings {
+            let control = binding.negative_control();
             push_text(&mut encoded, control.id.as_str());
             push_text(&mut encoded, control.oracle_id.as_str());
+            push_text(&mut encoded, binding.oracle_observation_id().as_str());
             push_text(&mut encoded, control.mutation_id.as_str());
             push_text(&mut encoded, &control.mutation);
             push_text(&mut encoded, &control.expected_detection);
@@ -170,6 +246,10 @@ pub(crate) enum ScenarioEvidencePolicyError {
     UnknownNegativeControlOracle {
         control_id: NegativeControlId,
         oracle_id: OracleId,
+    },
+    UnknownNegativeControlObservation {
+        control_id: NegativeControlId,
+        observation_id: ObservationId,
     },
     BlankNegativeControlField {
         control_id: NegativeControlId,
@@ -209,6 +289,14 @@ impl fmt::Display for ScenarioEvidencePolicyError {
             } => write!(
                 formatter,
                 "negative control `{control_id}` references undeclared oracle `{oracle_id}`"
+            ),
+            Self::UnknownNegativeControlObservation {
+                control_id,
+                observation_id,
+            } => write!(
+                formatter,
+                "negative control `{control_id}` references observation `{observation_id}` outside \
+                 the exact oracle observation set"
             ),
             Self::BlankNegativeControlField { control_id, field } => write!(
                 formatter,

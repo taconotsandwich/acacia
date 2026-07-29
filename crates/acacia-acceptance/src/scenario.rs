@@ -10,6 +10,7 @@ use crate::{FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioAdapte
 #[cfg(test)]
 use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 
+pub(crate) use adapters::fixed_timestep_seconds;
 use adapters::InstalledAdapterRegistry;
 pub use adapters::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, RuntimePlayAdapter,

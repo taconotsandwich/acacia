@@ -361,7 +361,12 @@ fn catalog_from_metadata(
                 environment: scenario.environment.as_str().to_owned(),
                 required: true,
             });
-            negative_controls.extend(policy.negative_controls().iter().cloned());
+            negative_controls.extend(
+                policy
+                    .negative_control_bindings()
+                    .iter()
+                    .map(|binding| binding.negative_control().clone()),
+            );
         }
         requirements.push(Requirement {
             id,

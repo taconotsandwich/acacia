@@ -12,11 +12,15 @@ use acacia_validation::{
 
 use super::{
     validate_feature_schema, AcceptanceEnvironment, AutomationMode, ClockControl, PlatformTarget,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
+    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
 };
 use crate::feature_identity::FeatureCorpusSnapshot;
 
+mod authority_validation;
+#[cfg(test)]
+mod authority_validation_tests;
 mod checked_in;
+mod evidence_authority;
 mod policy;
 #[cfg(test)]
 mod policy_digest_tests;
@@ -25,7 +29,10 @@ mod policy_tests;
 #[cfg(test)]
 mod test_authority;
 pub use checked_in::checked_in_scenario_catalog;
+pub(crate) use evidence_authority::ScenarioEvidenceAuthority;
 pub(crate) use policy::ScenarioEvidencePolicy;
+#[cfg(test)]
+pub(crate) use policy::ScenarioNegativeControlBinding;
 #[cfg(test)]
 pub(crate) use test_authority::TestAuthorityScenario;
 
@@ -99,6 +106,30 @@ impl ScenarioCatalogEntry {
     pub(crate) fn approved_evidence_policy(&self) -> Option<&ScenarioEvidencePolicy> {
         (self.review_status == ScenarioReviewStatus::Approved).then_some(&self.evidence_policy)
     }
+
+    fn evidence_authority(
+        &self,
+        execution_id: ScenarioExecutionId,
+        metadata: &ScenarioMetadata,
+        corpus_digest: &EvidenceDigest,
+    ) -> Result<ScenarioEvidenceAuthority, String> {
+        ScenarioEvidenceAuthority::from_catalog_entry(self, execution_id, metadata, corpus_digest)
+    }
+
+    fn matches_metadata(&self, metadata: &ScenarioMetadata) -> bool {
+        self.scenario_id() == &metadata.scenario_id
+            && self.requirement_id() == &metadata.requirement_id
+            && self.criticality == metadata.criticality
+            && self.oracle_class == metadata.oracle_class
+            && self.oracle_independence == metadata.oracle_independence
+            && self.automation == metadata.automation
+            && self.clock == metadata.clock
+            && self.randomness == metadata.randomness
+            && self.environment == metadata.environment
+            && self.platform_target == metadata.platform_target
+            && self.adapters == metadata.adapters
+            && self.capabilities == metadata.capabilities
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -160,6 +191,40 @@ impl ReviewedFeatureCorpus {
         &self.catalog
     }
 
+    #[expect(
+        dead_code,
+        reason = "the canonical NDJSON collector cutover consumes reviewed authorities next"
+    )]
+    pub(crate) fn evidence_authority(
+        &self,
+        execution_id: &ScenarioExecutionId,
+    ) -> Result<ScenarioEvidenceAuthority, String> {
+        let metadata = self
+            .metadata
+            .iter()
+            .find(|metadata| metadata.scenario_id == *execution_id.scenario_id())
+            .ok_or_else(|| {
+                format!(
+                    "execution identity `{execution_id}` is absent from the reviewed feature corpus"
+                )
+            })?;
+        if !metadata.execution_ids().contains(execution_id) {
+            return Err(format!(
+                "execution identity `{execution_id}` is absent from reviewed scenario `{}`",
+                metadata.scenario_id
+            ));
+        }
+        let entry = self
+            .catalog
+            .entries
+            .iter()
+            .find(|entry| entry.scenario_id() == execution_id.scenario_id())
+            .ok_or_else(|| {
+                format!("execution identity `{execution_id}` is absent from the reviewed catalog")
+            })?;
+        entry.evidence_authority(execution_id.clone(), metadata, self.digest())
+    }
+
     pub fn materialize_for_execution(&self) -> Result<ReviewedFeatureExecution, String> {
         static SEQUENCE: AtomicU64 = AtomicU64::new(0);
         let inventory = self
@@ -216,6 +281,7 @@ impl ScenarioCatalog {
         let mut negative_control_ids = BTreeSet::new();
         let mut mutation_ids = BTreeSet::new();
         for entry in &entries {
+            authority_validation::validate_oracle_authority(entry)?;
             if !scenario_ids.insert(entry.scenario_id()) {
                 return Err(format!(
                     "scenario catalog contains duplicate scenario ID `{}`",
@@ -242,7 +308,8 @@ impl ScenarioCatalog {
                     entry.evidence_policy.oracle_id()
                 ));
             }
-            for control in entry.evidence_policy.negative_controls() {
+            for binding in entry.evidence_policy.negative_control_bindings() {
+                let control = binding.negative_control();
                 if !negative_control_ids.insert(&control.id) {
                     return Err(format!(
                         "scenario catalog contains duplicate negative-control ID `{}`",
@@ -273,7 +340,7 @@ impl ScenarioCatalog {
                         entry.oracle_class.as_str()
                     ));
                 }
-                if entry.evidence_policy.negative_controls().is_empty() {
+                if entry.evidence_policy.negative_control_bindings().is_empty() {
                     return Err(format!(
                         "approved critical scenario `{}` requires a negative control linked to \
                          oracle `{}`",

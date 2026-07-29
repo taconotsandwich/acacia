@@ -64,6 +64,16 @@ impl InstalledAdapterReport {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn observed_for_test(
+        adapter: ScenarioAdapter,
+        filesystem_root: PathBuf,
+        clock: InstalledClockControl,
+        randomness: InstalledRandomnessControl,
+    ) -> Self {
+        Self::observed(adapter, filesystem_root, clock, randomness)
+    }
+
     #[must_use]
     pub const fn adapter(&self) -> ScenarioAdapter {
         self.adapter
@@ -284,7 +294,7 @@ fn validate_randomness<'a>(
     }
 }
 
-pub(super) fn fixed_timestep_seconds(timestep: FixedTimestep) -> Result<f32, String> {
+pub(crate) fn fixed_timestep_seconds(timestep: FixedTimestep) -> Result<f32, String> {
     let seconds = timestep.numerator() as f64 / timestep.denominator() as f64;
     let seconds = seconds as f32;
     if !seconds.is_finite() || seconds <= 0.0 {

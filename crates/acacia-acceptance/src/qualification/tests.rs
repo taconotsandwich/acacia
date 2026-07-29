@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, OracleIndependence, ValidationOutcome,
+    EvidenceDefinitionId, EvidenceDigest, MutationId, NegativeControl, NegativeControlId,
+    OracleIndependence, ValidationOutcome,
 };
 
 use super::{
@@ -13,7 +14,7 @@ use super::{
     TrustedRepository,
 };
 use crate::{
-    contract::{ScenarioEvidencePolicy, TestAuthorityScenario},
+    contract::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding, TestAuthorityScenario},
     fixture::fixture_content_digest,
     AcceptanceEnvironment, EvidenceReport, ExpectedValueAuthority, ObservationContract,
     ObservationExpectation, ObservationId, ObservationRequirement, ObservationSetContract,
@@ -122,6 +123,47 @@ fn formal_catalog_digest_binds_observation_policy_tolerance() {
     };
 
     assert_ne!(digest(&base_reviewed), digest(&changed_reviewed));
+}
+
+#[test]
+fn formal_catalog_projects_the_bound_negative_control_definition() {
+    let repository = TempRepository::new();
+    let scenario = TestAuthorityScenario::HeadlessA;
+    let metadata = vec![super::test_support::scenario(&repository, scenario)];
+    let control = NegativeControl {
+        id: NegativeControlId::parse("control.projected").unwrap(),
+        oracle_id: scenario.oracle_id(),
+        mutation_id: MutationId::parse("mutation.projected").unwrap(),
+        mutation: "substitute the reviewed result".to_owned(),
+        expected_detection: "the bound scenario result mismatches".to_owned(),
+    };
+    let catalog = approved_catalog(&repository)
+        .with_test_evidence_policy(
+            scenario,
+            tolerance_policy_with_bindings(
+                scenario,
+                0.25,
+                vec![ScenarioNegativeControlBinding::new(
+                    control.clone(),
+                    ObservationId::parse("scenario.result").unwrap(),
+                )],
+            ),
+        )
+        .unwrap();
+    let reviewed = catalog
+        .review_for_tests(repository.root(), feature_snapshot(&repository))
+        .unwrap();
+    let trusted = TrustedRepository::open(&reviewed).unwrap();
+    let formal = catalog_from_metadata(
+        &trusted,
+        reviewed.catalog(),
+        &metadata,
+        TEST_REVISION,
+        Some(automated(AcceptanceEnvironment::Headless)),
+    )
+    .unwrap();
+
+    assert_eq!(formal.requirements[0].negative_controls, vec![control]);
 }
 
 #[test]
@@ -244,6 +286,14 @@ fn extra_fixture_identity_fails_before_assessment() {
 }
 
 fn tolerance_policy(scenario: TestAuthorityScenario, tolerance: f64) -> ScenarioEvidencePolicy {
+    tolerance_policy_with_bindings(scenario, tolerance, Vec::new())
+}
+
+fn tolerance_policy_with_bindings(
+    scenario: TestAuthorityScenario,
+    tolerance: f64,
+    negative_control_bindings: Vec<ScenarioNegativeControlBinding>,
+) -> ScenarioEvidencePolicy {
     let observation_id = ObservationId::parse("scenario.result").unwrap();
     ScenarioEvidencePolicy::new(
         EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.id())).unwrap(),
@@ -263,7 +313,7 @@ fn tolerance_policy(scenario: TestAuthorityScenario, tolerance: f64) -> Scenario
         )
         .unwrap()])
         .unwrap(),
-        Vec::new(),
+        negative_control_bindings,
     )
     .unwrap()
 }

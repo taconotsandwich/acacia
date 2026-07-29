@@ -6,9 +6,12 @@ mod failure;
 mod format;
 mod manual;
 mod model;
+mod negative_control;
 mod observation;
+pub(crate) mod outcome;
 mod output;
 mod runtime_metadata;
+mod skip;
 
 #[cfg(test)]
 use crate::{ExecutionPartition, ScenarioExecutionId, ScenarioMetadata, ScenarioTeardownReport};
@@ -24,10 +27,10 @@ pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
 pub use envelope::{AutomatedEvidenceEnvelope, AutomatedRunSubject};
 pub use failure::{
     HarnessContractCode, HarnessContractCodeError, ProcessFailureOutcomeView,
-    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioFailure,
-    ScenarioFailureCategory, ScenarioFailureConstructionError, ScenarioFailureView,
-    ScenarioHookErrorKind, ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind,
-    ScenarioStepPhase,
+    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioEvidenceInventoryFailure,
+    ScenarioFailure, ScenarioFailureCategory, ScenarioFailureConstructionError,
+    ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase, ScenarioNegativeControlFailure,
+    ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
 };
 pub use format::{EvidenceReport, EvidenceSummary, ScenarioEvidence, FINAL_MARKER};
 pub use manual::{ManualEvidenceSubmission, ManualJudgmentArtifact};
@@ -36,6 +39,9 @@ pub use model::{
     ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted,
     ScenarioTeardownNotStartedKind,
 };
+pub use negative_control::{
+    NegativeControlAttemptEvidence, NegativeControlEvidence, NegativeControlEvidenceError,
+};
 pub use observation::{
     AuthorityBindingError, ExpectedValueAuthority, ExpectedValueAuthorityKind, ObservationContract,
     ObservationContractError, ObservationEvaluationError, ObservationExpectation, ObservationId,
@@ -43,7 +49,9 @@ pub use observation::{
     ObservationUnit, ObservationValue, ObservationValueKind, ObservationVerdict,
     ObservedObservation, TypedObservation, TypedObservationSet,
 };
+pub use outcome::{ScenarioOutcome, ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError};
 pub use output::{EvidenceOutput, EVIDENCE_ENV};
+pub use skip::{ScenarioSkip, ScenarioSkipConstructionError};
 
 #[cfg(test)]
 pub(crate) fn test_run_provenance(
@@ -87,12 +95,22 @@ mod manual_tests;
 #[cfg(test)]
 mod model_tests;
 #[cfg(test)]
+mod negative_control_tests;
+#[cfg(test)]
 mod observation_relation_tests;
 #[cfg(test)]
 mod observation_tests;
 #[cfg(test)]
+mod outcome_binding_tests;
+#[cfg(test)]
+mod outcome_terminal_tests;
+#[cfg(test)]
+mod outcome_tests;
+#[cfg(test)]
 mod outline_identity_tests;
 #[cfg(test)]
 mod retry_tests;
+#[cfg(test)]
+mod skip_tests;
 #[cfg(test)]
 mod tests;

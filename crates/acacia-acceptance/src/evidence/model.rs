@@ -259,6 +259,23 @@ impl ScenarioTeardownEvidence {
         }))
     }
 
+    pub fn harness_failed(
+        mut decisions: Vec<CapabilityDecisionEvidence>,
+    ) -> Result<Self, ScenarioTeardownEvidenceError> {
+        validate_unique_capabilities(&decisions)?;
+        if decisions
+            .iter()
+            .any(|decision| decision.status() != CapabilityPreflightStatus::Available)
+        {
+            return Err(ScenarioTeardownEvidenceError::InvalidCapabilityTerminal);
+        }
+        decisions.sort_by_key(|decision| decision.requirement().capability);
+        Ok(Self::NotStarted(ScenarioTeardownNotStarted {
+            kind: ScenarioTeardownNotStartedKind::HarnessFailed,
+            capability_decisions: decisions,
+        }))
+    }
+
     #[must_use]
     pub fn disputed() -> Self {
         Self::NotStarted(ScenarioTeardownNotStarted {
@@ -306,6 +323,7 @@ impl ScenarioTeardownEvidence {
 pub enum ScenarioTeardownNotStartedKind {
     CapabilityUnavailable,
     CapabilityFailed,
+    HarnessFailed,
     Disputed,
     Manual,
 }

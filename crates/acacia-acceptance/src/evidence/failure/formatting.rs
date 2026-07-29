@@ -37,6 +37,15 @@ impl fmt::Display for ScenarioFailureConstructionError {
             Self::EqualArtifactDigests => {
                 "equal artifact digests cannot become a digest-mismatch failure"
             }
+            Self::EmptyEvidenceInventory => {
+                "scenario evidence inventory failure must name missing evidence"
+            }
+            Self::NonCanonicalEvidenceInventory => {
+                "scenario evidence inventory failure IDs must be sorted and unique"
+            }
+            Self::CaughtNegativeControl => {
+                "a caught negative control cannot become a negative-control failure"
+            }
         })
     }
 }
@@ -87,6 +96,20 @@ impl fmt::Display for ScenarioFailure {
                 formatter,
                 "observation `{}` did not match its reviewed contract",
                 observation.id()
+            ),
+            ScenarioFailureView::EvidenceInventory(inventory) => write!(
+                formatter,
+                "scenario evidence is incomplete; missing_observations={:?}, \
+                 missing_negative_controls={:?}",
+                inventory.missing_observations(),
+                inventory.missing_negative_controls()
+            ),
+            ScenarioFailureView::NegativeControl(control) => write!(
+                formatter,
+                "negative control `{}` mutation `{}` ended as `{}`",
+                control.control_id(),
+                control.mutation_id(),
+                control.outcome()
             ),
             ScenarioFailureView::Adapter {
                 adapter,

@@ -2,7 +2,7 @@ use acacia_validation::{
     EvidenceDefinitionId, EvidenceDigest, MutationId, NegativeControl, NegativeControlId, OracleId,
 };
 
-use super::ScenarioEvidencePolicy;
+use super::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding};
 use crate::evidence::{
     ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
     ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
@@ -101,6 +101,19 @@ fn policy_digest_binds_expectation_tolerance_unit_authority_and_controls() {
         reviewed_authority("authority-a"),
         expected_detection,
     );
+    let changed_control_observation = digest_policy_with_binding(
+        ObservationUnit::WorldUnits,
+        10.0,
+        0.25,
+        reviewed_authority("authority-a"),
+        negative_control(
+            "control.digest-policy",
+            "mutation.digest-policy",
+            "oracle.digest-policy",
+            "reverse the sign",
+        ),
+        "physics.velocity-y",
+    );
 
     for changed in [
         changed_expectation,
@@ -112,9 +125,73 @@ fn policy_digest_binds_expectation_tolerance_unit_authority_and_controls() {
         changed_control_id,
         changed_mutation_id,
         changed_expected_detection,
+        changed_control_observation,
     ] {
         assert_ne!(base, changed);
     }
+}
+
+#[test]
+fn negative_control_source_binds_the_exact_policy_and_control() {
+    let policy = policy_with_binding(
+        ObservationUnit::WorldUnits,
+        10.0,
+        0.25,
+        reviewed_authority("authority-a"),
+        negative_control(
+            "control.digest-policy",
+            "mutation.digest-policy",
+            "oracle.digest-policy",
+            "reverse the sign",
+        ),
+        "physics.position-y",
+    );
+    let changed = policy_with_binding(
+        ObservationUnit::WorldUnits,
+        10.0,
+        0.5,
+        reviewed_authority("authority-a"),
+        negative_control(
+            "control.digest-policy",
+            "mutation.digest-policy",
+            "oracle.digest-policy",
+            "reverse the sign",
+        ),
+        "physics.position-y",
+    );
+    let changed_control = policy_with_binding(
+        ObservationUnit::WorldUnits,
+        10.0,
+        0.25,
+        reviewed_authority("authority-a"),
+        negative_control(
+            "control.digest-policy",
+            "mutation.digest-policy",
+            "oracle.digest-policy",
+            "substitute zero instead",
+        ),
+        "physics.position-y",
+    );
+    let position_id = ObservationId::parse("physics.position-y").unwrap();
+    let control_id = NegativeControlId::parse("control.digest-policy").unwrap();
+
+    assert_ne!(
+        policy.negative_control_source(&control_id),
+        changed.negative_control_source(&control_id)
+    );
+    assert_ne!(
+        policy.negative_control_source(&control_id),
+        changed_control.negative_control_source(&control_id)
+    );
+    assert_eq!(
+        policy
+            .negative_control_binding(&control_id)
+            .map(ScenarioNegativeControlBinding::oracle_observation_id),
+        Some(&position_id)
+    );
+    assert!(policy
+        .negative_control_binding(&NegativeControlId::parse("control.unknown").unwrap())
+        .is_none());
 }
 
 fn digest_policy(
@@ -145,27 +222,77 @@ fn digest_policy_with_control(
     authority: ExpectedValueAuthority,
     control: NegativeControl,
 ) -> EvidenceDigest {
-    let observation_id = ObservationId::parse("physics.position-y").unwrap();
+    digest_policy_with_binding(
+        unit,
+        expected,
+        tolerance,
+        authority,
+        control,
+        "physics.position-y",
+    )
+}
+
+fn digest_policy_with_binding(
+    unit: ObservationUnit,
+    expected: f64,
+    tolerance: f64,
+    authority: ExpectedValueAuthority,
+    control: NegativeControl,
+    control_observation_id: &str,
+) -> EvidenceDigest {
+    policy_with_binding(
+        unit,
+        expected,
+        tolerance,
+        authority,
+        control,
+        control_observation_id,
+    )
+    .digest()
+}
+
+fn policy_with_binding(
+    unit: ObservationUnit,
+    expected: f64,
+    tolerance: f64,
+    authority: ExpectedValueAuthority,
+    control: NegativeControl,
+    control_observation_id: &str,
+) -> ScenarioEvidencePolicy {
+    let position_id = ObservationId::parse("physics.position-y").unwrap();
+    let velocity_id = ObservationId::parse("physics.velocity-y").unwrap();
     ScenarioEvidencePolicy::new(
         EvidenceDefinitionId::parse("acceptance.digest-policy").unwrap(),
         OracleId::parse("oracle.digest-policy").unwrap(),
-        vec![observation_id.clone()],
-        ObservationSetContract::new(vec![ObservationContract::new(
-            observation_id,
-            ObservationRequirement::Required,
-            unit,
-            ObservationExpectation::WithinAbsolute {
-                expected: ObservationValue::from_f64(expected),
-                tolerance: ObservationValue::from_f64(tolerance),
-            },
-            authority,
-        )
-        .unwrap()])
+        vec![position_id.clone(), velocity_id.clone()],
+        ObservationSetContract::new(vec![
+            ObservationContract::new(
+                position_id,
+                ObservationRequirement::Required,
+                unit,
+                ObservationExpectation::WithinAbsolute {
+                    expected: ObservationValue::from_f64(expected),
+                    tolerance: ObservationValue::from_f64(tolerance),
+                },
+                authority,
+            )
+            .unwrap(),
+            ObservationContract::new(
+                velocity_id,
+                ObservationRequirement::Required,
+                ObservationUnit::WorldUnitsPerSecond,
+                ObservationExpectation::Exact(ObservationValue::from_f64(0.0)),
+                reviewed_authority("velocity-authority"),
+            )
+            .unwrap(),
+        ])
         .unwrap(),
-        vec![control],
+        vec![ScenarioNegativeControlBinding::new(
+            control,
+            ObservationId::parse(control_observation_id).unwrap(),
+        )],
     )
     .unwrap()
-    .digest()
 }
 
 fn reviewed_authority(value: &str) -> ExpectedValueAuthority {

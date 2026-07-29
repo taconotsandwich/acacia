@@ -236,6 +236,23 @@ impl ObservationSetContract {
         observations: Vec<ObservedObservation>,
         artifacts: &ScenarioArtifactSet,
     ) -> Result<TypedObservationSet, ObservationSetError> {
+        self.finalize_with_inventory(observations, artifacts, true)
+    }
+
+    pub(crate) fn finalize_partial(
+        &self,
+        observations: Vec<ObservedObservation>,
+        artifacts: &ScenarioArtifactSet,
+    ) -> Result<TypedObservationSet, ObservationSetError> {
+        self.finalize_with_inventory(observations, artifacts, false)
+    }
+
+    fn finalize_with_inventory(
+        &self,
+        observations: Vec<ObservedObservation>,
+        artifacts: &ScenarioArtifactSet,
+        require_complete: bool,
+    ) -> Result<TypedObservationSet, ObservationSetError> {
         let declared = self.contracts.keys().cloned().collect::<BTreeSet<_>>();
         let required = self
             .contracts
@@ -248,7 +265,11 @@ impl ObservationSetContract {
             *counts.entry(observation.id.clone()).or_default() += 1;
         }
         let actual = counts.keys().cloned().collect::<BTreeSet<_>>();
-        let missing = required.difference(&actual).cloned().collect::<Vec<_>>();
+        let missing = if require_complete {
+            required.difference(&actual).cloned().collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         let unexpected = actual.difference(&declared).cloned().collect::<Vec<_>>();
         let duplicate = counts
             .into_iter()

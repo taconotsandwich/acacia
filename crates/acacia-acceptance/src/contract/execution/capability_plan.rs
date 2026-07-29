@@ -26,6 +26,14 @@ impl CapabilityExecutionDecision {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn for_test(
+        execution_id: ScenarioExecutionId,
+        outcomes: Vec<CapabilityPreflightOutcome>,
+    ) -> Self {
+        Self::new(execution_id, outcomes)
+    }
+
     #[must_use]
     pub const fn execution_id(&self) -> &ScenarioExecutionId {
         &self.execution_id

@@ -10,6 +10,7 @@ use super::{
     panic_payload, ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport,
 };
 
+pub(crate) use installation::fixed_timestep_seconds;
 pub(super) use installation::InstalledAdapterRegistry;
 pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl};
 pub use runtime_play::RuntimePlayAdapter;

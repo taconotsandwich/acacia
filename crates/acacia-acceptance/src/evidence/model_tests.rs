@@ -1,7 +1,8 @@
 use crate::{
-    CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
-    CapabilityProbeFacts, CapabilityProbeLease, RunnerCapability, ScenarioCapability,
-    ScenarioTeardownPhase, ScenarioTeardownReport, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
+    CapabilityExecutionDecision, CapabilityPreflightOutcome, CapabilityPreflightReason,
+    CapabilityPreflightStatus, CapabilityProbeFacts, CapabilityProbeLease, RunnerCapability,
+    ScenarioCapability, ScenarioExecutionId, ScenarioTeardownPhase, ScenarioTeardownReport,
+    DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
 };
 
 use super::model::{
@@ -18,6 +19,16 @@ pub(super) fn gpu_requirement() -> RunnerCapability {
 }
 
 pub(super) fn available_gpu_decision() -> CapabilityDecisionEvidence {
+    CapabilityDecisionEvidence::try_from_preflight(&available_outcome()).unwrap()
+}
+
+pub(super) fn available_gpu_execution_decision(
+    execution_id: ScenarioExecutionId,
+) -> CapabilityExecutionDecision {
+    CapabilityExecutionDecision::for_test(execution_id, vec![available_outcome()])
+}
+
+fn available_outcome() -> CapabilityPreflightOutcome {
     let facts = CapabilityProbeFacts::Gpu {
         backend_id: 1,
         backend_name: "test-backend".to_owned(),
@@ -29,7 +40,7 @@ pub(super) fn available_gpu_decision() -> CapabilityDecisionEvidence {
         driver: Some("test-driver".to_owned()),
         selection_attempt_count: 1,
     };
-    CapabilityDecisionEvidence::try_from_preflight(&CapabilityPreflightOutcome::Available {
+    CapabilityPreflightOutcome::Available {
         requirement: gpu_requirement(),
         probe: CapabilityProbeLease::from_probe(
             ScenarioCapability::Gpu,
@@ -38,8 +49,19 @@ pub(super) fn available_gpu_decision() -> CapabilityDecisionEvidence {
             String::from("owned device"),
         )
         .unwrap(),
-    })
-    .unwrap()
+    }
+}
+
+pub(super) fn unavailable_gpu_execution_decision(
+    execution_id: ScenarioExecutionId,
+) -> CapabilityExecutionDecision {
+    CapabilityExecutionDecision::for_test(execution_id, vec![unavailable_outcome()])
+}
+
+pub(super) fn failed_gpu_execution_decision(
+    execution_id: ScenarioExecutionId,
+) -> CapabilityExecutionDecision {
+    CapabilityExecutionDecision::for_test(execution_id, vec![failed_outcome()])
 }
 
 fn dotnet_requirement() -> RunnerCapability {

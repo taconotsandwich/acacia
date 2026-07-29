@@ -17,6 +17,7 @@ use crate::{
     evidence::{
         ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
         ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
+        ScenarioArtifactId,
     },
 };
 
@@ -160,6 +161,14 @@ impl ScenarioCatalog {
                         .expect("fixed test authority evidence ID is valid");
                 let observation_id = ObservationId::parse("scenario.result")
                     .expect("fixed test authority observation ID is valid");
+                let authority = if scenario.automation() == AutomationMode::Manual {
+                    ExpectedValueAuthority::human_judgment_artifact(
+                        ScenarioArtifactId::parse("manual-judgment").expect("fixed ID is valid"),
+                        source_digest.clone(),
+                    )
+                } else {
+                    ExpectedValueAuthority::reviewed_literal(source_digest.clone())
+                };
                 let evidence_policy = ScenarioEvidencePolicy::new(
                     evidence_id.clone(),
                     scenario.oracle_id(),
@@ -169,7 +178,7 @@ impl ScenarioCatalog {
                         ObservationRequirement::Required,
                         ObservationUnit::Unitless,
                         ObservationExpectation::Exact(ObservationValue::Bool(true)),
-                        ExpectedValueAuthority::reviewed_literal(source_digest.clone()),
+                        authority,
                     )
                     .expect("fixed test authority observation contract is valid")])
                     .expect("fixed test authority observation set is valid"),

@@ -1,6 +1,6 @@
 use std::{num::NonZeroUsize, process::ExitStatus, time::Duration};
 
-use acacia_validation::EvidenceDigest;
+use acacia_validation::{EvidenceDigest, MutationId, MutationOutcome, NegativeControlId};
 
 use crate::{
     CapabilityPreflightStatus, FixtureIdentity, FixtureSourceKind, ScenarioAdapter,
@@ -10,107 +10,29 @@ use crate::{
 use super::{
     artifact::ScenarioArtifactId,
     model::CapabilityDecisionEvidence,
-    observation::{ObservationSetError, ObservationVerdict, TypedObservation},
+    observation::{ObservationId, ObservationSetError, ObservationVerdict, TypedObservation},
 };
 
+mod control;
 mod formatting;
 mod identity;
+mod inventory;
+mod kind;
 mod validation;
 
+pub use control::ScenarioNegativeControlFailure;
 pub use identity::{HarnessContractCode, HarnessContractCodeError};
+pub use inventory::ScenarioEvidenceInventoryFailure;
+pub use kind::{
+    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioFailureCategory,
+    ScenarioHookErrorKind, ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind,
+    ScenarioStepPhase,
+};
 
 use validation::{
     validate_diagnostic, validate_fixture_binding, validate_observation_set_error,
     validate_process_name, validate_step_text, validate_teardown_failure,
 };
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioFailureCategory {
-    Hook,
-    Step,
-    FixtureBinding,
-    ObservationContract,
-    ObservationInventory,
-    ObservationMismatch,
-    Adapter,
-    Capability,
-    Process,
-    Artifact,
-    Teardown,
-    HarnessContract,
-}
-
-impl ScenarioFailureCategory {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Hook => "hook",
-            Self::Step => "step",
-            Self::FixtureBinding => "fixture-binding",
-            Self::ObservationContract => "observation-contract",
-            Self::ObservationInventory => "observation-inventory",
-            Self::ObservationMismatch => "observation-mismatch",
-            Self::Adapter => "adapter",
-            Self::Capability => "capability",
-            Self::Process => "process",
-            Self::Artifact => "artifact",
-            Self::Teardown => "teardown",
-            Self::HarnessContract => "harness-contract",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioHookPhase {
-    Before,
-    After,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioHookErrorKind {
-    Execution,
-    Timeout,
-    Panic,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioStepPhase {
-    Background,
-    Scenario,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioStepKind {
-    Given,
-    When,
-    Then,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioStepErrorKind {
-    MissingDefinition,
-    AmbiguousDefinition,
-    Assertion,
-    Execution,
-    Timeout,
-    Panic,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioAdapterFailurePhase {
-    Installation,
-    Readback,
-    Execution,
-    Close,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioArtifactFailureKind {
-    Capture,
-    DigestMismatch,
-    Missing,
-    Publication,
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum ProcessFailureOutcome {
@@ -156,6 +78,8 @@ enum ScenarioFailureDetail {
     },
     ObservationSet(ObservationSetError),
     ObservationMismatch(TypedObservation),
+    EvidenceInventory(ScenarioEvidenceInventoryFailure),
+    NegativeControl(ScenarioNegativeControlFailure),
     Adapter {
         adapter: ScenarioAdapter,
         phase: ScenarioAdapterFailurePhase,
@@ -211,6 +135,8 @@ pub enum ScenarioFailureView<'a> {
     },
     ObservationSet(&'a ObservationSetError),
     ObservationMismatch(&'a TypedObservation),
+    EvidenceInventory(&'a ScenarioEvidenceInventoryFailure),
+    NegativeControl(&'a ScenarioNegativeControlFailure),
     Adapter {
         adapter: ScenarioAdapter,
         phase: ScenarioAdapterFailurePhase,
@@ -310,6 +236,34 @@ impl ScenarioFailure {
         }
         Ok(Self {
             detail: ScenarioFailureDetail::ObservationMismatch(observation),
+        })
+    }
+
+    pub fn evidence_inventory(
+        missing_observations: Vec<ObservationId>,
+        missing_negative_controls: Vec<acacia_validation::NegativeControlId>,
+    ) -> Result<Self, ScenarioFailureConstructionError> {
+        Ok(Self {
+            detail: ScenarioFailureDetail::EvidenceInventory(
+                ScenarioEvidenceInventoryFailure::new(
+                    missing_observations,
+                    missing_negative_controls,
+                )?,
+            ),
+        })
+    }
+
+    pub fn negative_control(
+        control_id: NegativeControlId,
+        mutation_id: MutationId,
+        outcome: MutationOutcome,
+    ) -> Result<Self, ScenarioFailureConstructionError> {
+        Ok(Self {
+            detail: ScenarioFailureDetail::NegativeControl(ScenarioNegativeControlFailure::new(
+                control_id,
+                mutation_id,
+                outcome,
+            )?),
         })
     }
 
@@ -458,6 +412,10 @@ impl ScenarioFailure {
             ScenarioFailureDetail::ObservationMismatch(_) => {
                 ScenarioFailureCategory::ObservationMismatch
             }
+            ScenarioFailureDetail::EvidenceInventory(_) => {
+                ScenarioFailureCategory::EvidenceInventory
+            }
+            ScenarioFailureDetail::NegativeControl(_) => ScenarioFailureCategory::NegativeControl,
             ScenarioFailureDetail::Adapter { .. } => ScenarioFailureCategory::Adapter,
             ScenarioFailureDetail::Capability(_) => ScenarioFailureCategory::Capability,
             ScenarioFailureDetail::Process { .. } => ScenarioFailureCategory::Process,
@@ -512,6 +470,12 @@ impl ScenarioFailure {
             }
             ScenarioFailureDetail::ObservationMismatch(observation) => {
                 ScenarioFailureView::ObservationMismatch(observation)
+            }
+            ScenarioFailureDetail::EvidenceInventory(inventory) => {
+                ScenarioFailureView::EvidenceInventory(inventory)
+            }
+            ScenarioFailureDetail::NegativeControl(control) => {
+                ScenarioFailureView::NegativeControl(control)
             }
             ScenarioFailureDetail::Adapter {
                 adapter,
@@ -599,4 +563,7 @@ pub enum ScenarioFailureConstructionError {
     MatchingFixtureBinding,
     EmptyTeardownFailure,
     EqualArtifactDigests,
+    EmptyEvidenceInventory,
+    NonCanonicalEvidenceInventory,
+    CaughtNegativeControl,
 }

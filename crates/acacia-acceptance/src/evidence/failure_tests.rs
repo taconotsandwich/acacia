@@ -1,6 +1,6 @@
 use std::{num::NonZeroUsize, path::PathBuf, time::Duration};
 
-use acacia_validation::EvidenceDigest;
+use acacia_validation::{EvidenceDigest, MutationId, MutationOutcome, NegativeControlId};
 
 use crate::{
     FixtureIdentity, FixtureSourceKind, ScenarioAdapter, ScenarioTeardownFailure,
@@ -31,6 +31,42 @@ fn fixture() -> FixtureIdentity {
         content_digest: EvidenceDigest::from_bytes(b"fixture"),
         files: Vec::new(),
     }
+}
+
+#[test]
+fn evidence_inventory_failure_preserves_sorted_missing_identities() {
+    let observations = vec![
+        observation_id("missing.first"),
+        observation_id("missing.second"),
+    ];
+    let controls = vec![NegativeControlId::parse("control.missing").unwrap()];
+    let failure =
+        ScenarioFailure::evidence_inventory(observations.clone(), controls.clone()).unwrap();
+
+    assert_eq!(
+        failure.category(),
+        ScenarioFailureCategory::EvidenceInventory
+    );
+    let ScenarioFailureView::EvidenceInventory(inventory) = failure.view() else {
+        panic!("expected evidence-inventory failure");
+    };
+    assert_eq!(inventory.missing_observations(), observations);
+    assert_eq!(inventory.missing_negative_controls(), controls);
+    assert_eq!(
+        ScenarioFailure::evidence_inventory(Vec::new(), Vec::new()).unwrap_err(),
+        ScenarioFailureConstructionError::EmptyEvidenceInventory
+    );
+    assert_eq!(
+        ScenarioFailure::evidence_inventory(
+            vec![
+                observation_id("missing.second"),
+                observation_id("missing.first")
+            ],
+            Vec::new(),
+        )
+        .unwrap_err(),
+        ScenarioFailureConstructionError::NonCanonicalEvidenceInventory
+    );
 }
 
 fn typed_observation(actual: u64) -> super::TypedObservation {
@@ -388,6 +424,38 @@ fn artifact_digest_failure_requires_distinct_structured_digests() {
         .unwrap_err(),
         ScenarioFailureConstructionError::EqualArtifactDigests
     );
+}
+
+#[test]
+fn negative_control_failure_rejects_caught_and_preserves_nonpassing_outcomes() {
+    let control_id = NegativeControlId::parse("control.failure-ledger").unwrap();
+    let mutation_id = MutationId::parse("mutation.failure-ledger").unwrap();
+    assert_eq!(
+        ScenarioFailure::negative_control(
+            control_id.clone(),
+            mutation_id.clone(),
+            MutationOutcome::Caught,
+        )
+        .unwrap_err(),
+        ScenarioFailureConstructionError::CaughtNegativeControl
+    );
+
+    for outcome in [
+        MutationOutcome::Survived,
+        MutationOutcome::Timeout,
+        MutationOutcome::Unviable,
+    ] {
+        let failure =
+            ScenarioFailure::negative_control(control_id.clone(), mutation_id.clone(), outcome)
+                .unwrap();
+        assert_eq!(failure.category(), ScenarioFailureCategory::NegativeControl);
+        let ScenarioFailureView::NegativeControl(control) = failure.view() else {
+            panic!("negative-control failure changed view");
+        };
+        assert_eq!(control.control_id(), &control_id);
+        assert_eq!(control.mutation_id(), &mutation_id);
+        assert_eq!(control.outcome(), outcome);
+    }
 }
 
 #[test]
