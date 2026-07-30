@@ -8,6 +8,8 @@ use acacia_bindgen::{ApiModel, FunctionDesc};
 mod export_inventory;
 #[path = "managed_abi_contract/managed_imports.rs"]
 mod managed_imports;
+#[path = "managed_abi_contract/marshalling.rs"]
+mod marshalling;
 
 use managed_imports::{collect_managed_imports, AbiSignature, AbiType, ManagedImport};
 
@@ -27,6 +29,11 @@ fn checked_in_managed_abi_matches_descriptors_and_retained_exports() {
         &contract.retention_declarations,
         &contract.retention_references,
         &contract.managed_imports,
+    ));
+    errors.extend(marshalling::validate_import_marshalling(
+        &workspace_root(),
+        &contract.managed_imports,
+        &contract.blittable_types,
     ));
 
     assert!(
@@ -75,6 +82,7 @@ struct ContractFixture {
     retention_declarations: BTreeMap<String, usize>,
     retention_references: BTreeMap<String, usize>,
     managed_imports: Vec<ManagedImport>,
+    blittable_types: BTreeSet<String>,
 }
 
 impl ContractFixture {
@@ -91,10 +99,12 @@ impl ContractFixture {
             fs::read_to_string(root.join("bindings/output/acacia.h")).expect("read C ABI header");
         let retention = fs::read_to_string(root.join("bindings/output/ffi_retain.rs"))
             .expect("read Rust retention output");
-        let managed_imports =
-            collect_managed_imports(&root.join("dotnet/Acacia")).unwrap_or_else(|error| {
-                panic!("read managed native imports: {error}");
-            });
+        let managed_root = root.join("dotnet/Acacia");
+        let managed_imports = collect_managed_imports(&managed_root).unwrap_or_else(|error| {
+            panic!("read managed native imports: {error}");
+        });
+        let blittable_types = marshalling::collect_blittable_types(&managed_root)
+            .unwrap_or_else(|error| panic!("read managed blittable types: {error}"));
 
         Self {
             model,
@@ -102,6 +112,7 @@ impl ContractFixture {
             retention_declarations: parse_retention_symbols(&retention, "fn "),
             retention_references: parse_retention_symbols(&retention, "black_box("),
             managed_imports,
+            blittable_types,
         }
     }
 }

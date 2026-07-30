@@ -1,0 +1,179 @@
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use super::{scan_blittable_types, validate_import_marshalling};
+use crate::managed_imports::parse_managed_imports;
+
+const CDECL: &str = "[UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]";
+
+fn declared_types() -> BTreeSet<String> {
+    let mut types = BTreeSet::new();
+    scan_blittable_types(
+        "[StructLayout(LayoutKind.Sequential)]\n\
+         internal struct Entity\n{\n    public ulong Bits;\n}\n\
+         internal enum StatusCode : int\n{\n    Ok = 0,\n}\n\
+         internal struct LooseLayout\n{\n    public ulong Bits;\n}\n\
+         internal enum LooseWidth\n{\n    Ok = 0,\n}\n",
+        &mut types,
+    );
+    types
+}
+
+fn marshalling_errors(source: &str) -> Vec<String> {
+    let mut imports = Vec::new();
+    parse_managed_imports(Path::new("fixture.cs"), source, &mut imports)
+        .expect("parse marshalling fixture");
+    validate_import_marshalling(Path::new(""), &imports, &declared_types())
+}
+
+#[test]
+fn marshalling_validator_requires_utf8_strings_and_one_byte_bools() {
+    assert_eq!(
+        declared_types(),
+        BTreeSet::from(["Entity".to_owned(), "StatusCode".to_owned()])
+    );
+
+    let accepted = format!(
+        "[LibraryImport(\"acacia_ffi\", StringMarshalling = StringMarshalling.Utf8)]\n{CDECL}\n\
+         internal static partial int acacia_set_name(string name, int overwrite);\n\
+         [LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+         [return: MarshalAs(UnmanagedType.U1)]\n\
+         internal static partial bool acacia_get_flag([MarshalAs(UnmanagedType.I1)] bool flag);\n\
+         [LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+         internal static partial StatusCode acacia_read(Entity entity, out ulong value);\n"
+    );
+    assert!(marshalling_errors(&accepted).is_empty(), "{accepted}");
+
+    let rejected = [
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 internal static partial int acacia_set_name(string name);\n"
+            ),
+            "passes a string parameter without StringMarshalling.Utf8",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\", StringMarshalling = StringMarshalling.Utf16)]\n{CDECL}\n\
+                 internal static partial int acacia_set_name(string name);\n"
+            ),
+            "declares unmodelled StringMarshalling StringMarshalling.Utf16",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\", StringMarshalling = StringMarshalling.Utf8)]\n{CDECL}\n\
+                 internal static partial int acacia_set_name(int overwrite);\n"
+            ),
+            "declares StringMarshalling without a string parameter or return",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 internal static partial int acacia_get_flag(bool flag);\n"
+            ),
+            "passes a bool parameter without explicit one-byte marshalling",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 internal static partial int acacia_get_flag([MarshalAs(UnmanagedType.Bool)] bool flag);\n"
+            ),
+            "marshals a bool parameter as UnmanagedType.Bool instead of one byte",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 [return: MarshalAs(UnmanagedType.Bool)]\n\
+                 internal static partial bool acacia_get_flag();\n"
+            ),
+            "marshals a bool return as UnmanagedType.Bool instead of one byte",
+        ),
+    ];
+    for (source, expected) in rejected {
+        let errors = marshalling_errors(&source);
+        assert!(
+            errors.iter().any(|error| error.contains(expected)),
+            "expected `{expected}` for `{source}`, found {errors:#?}"
+        );
+    }
+}
+
+#[test]
+fn marshalling_validator_fails_closed_on_unmodelled_constructs() {
+    let rejected = [
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 internal static partial int acacia_read(LooseLayout value);\n"
+            ),
+            "crosses the boundary with non-blittable LooseLayout parameter",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 internal static partial LooseWidth acacia_read();\n"
+            ),
+            "crosses the boundary with non-blittable LooseWidth return",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 internal static partial int acacia_read(char value);\n"
+            ),
+            "crosses the boundary with non-blittable char parameter",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 internal static partial int acacia_read([MarshalAs(UnmanagedType.U4)] uint value);\n"
+            ),
+            "declares unmodelled MarshalAs(UnmanagedType.U4) on a uint parameter",
+        ),
+    ];
+    for (source, expected) in rejected {
+        let errors = marshalling_errors(&source);
+        assert!(
+            errors.iter().any(|error| error.contains(expected)),
+            "expected `{expected}` for `{source}`, found {errors:#?}"
+        );
+    }
+
+    let unparsed = [
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\", SetLastError = true)]\n{CDECL}\n\
+                 internal static partial int acacia_read();\n"
+            ),
+            "LibraryImport declares unmodelled option `SetLastError`",
+        ),
+        (
+            "[DllImport(\"acacia_ffi\", StringMarshalling = StringMarshalling.Utf8)]\n\
+             internal static extern int acacia_read(string name);\n"
+                .to_owned(),
+            "DllImport declares unmodelled option `StringMarshalling`",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 internal static partial int acacia_read([MarshalUsing(typeof(Custom))] string name);\n"
+            ),
+            "unmodelled parameter attribute `[MarshalUsing(typeof(Custom))]`",
+        ),
+        (
+            format!(
+                "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+                 [param: MarshalAs(UnmanagedType.U1)]\n\
+                 internal static partial int acacia_read();\n"
+            ),
+            "unmodelled marshalling attribute `[param: MarshalAs(UnmanagedType.U1)]`",
+        ),
+    ];
+    for (source, expected) in unparsed {
+        let error = parse_managed_imports(Path::new("fixture.cs"), &source, &mut Vec::new())
+            .expect_err("unmodelled marshalling construct must fail closed");
+        assert!(
+            error.contains(expected),
+            "expected `{expected}`, got {error}"
+        );
+    }
+}

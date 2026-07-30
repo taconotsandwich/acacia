@@ -23,6 +23,19 @@ pub(crate) struct AbiSignature {
     pub(crate) params: Vec<AbiType>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ManagedSlot {
+    pub(crate) ty: String,
+    pub(crate) by_reference: bool,
+    pub(crate) marshal_as: Option<String>,
+}
+
+impl ManagedSlot {
+    fn abi_type(&self) -> AbiType {
+        parse_managed_type(&self.ty, self.by_reference)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct ManagedImport {
     pub(crate) library: String,
@@ -31,6 +44,9 @@ pub(crate) struct ManagedImport {
     pub(crate) cdecl: bool,
     pub(crate) source: PathBuf,
     pub(crate) line: usize,
+    pub(crate) string_marshalling: Option<String>,
+    pub(crate) returns: ManagedSlot,
+    pub(crate) params: Vec<ManagedSlot>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -91,6 +107,8 @@ struct PendingImport {
     entrypoint: Option<String>,
     cdecl: bool,
     line: usize,
+    string_marshalling: Option<String>,
+    return_marshal_as: Option<String>,
 }
 
 struct PendingAttribute {
@@ -100,16 +118,19 @@ struct PendingAttribute {
 }
 
 pub(crate) fn collect_managed_imports(root: &Path) -> Result<Vec<ManagedImport>, String> {
-    let mut paths = Vec::new();
-    collect_csharp_paths(root, &mut paths).map_err(|error| error.to_string())?;
-    paths.sort();
-
     let mut imports = Vec::new();
-    for path in paths {
+    for path in csharp_paths(root)? {
         let source = fs::read_to_string(&path).map_err(|error| error.to_string())?;
         parse_managed_imports(&path, &source, &mut imports)?;
     }
     Ok(imports)
+}
+
+pub(crate) fn csharp_paths(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut paths = Vec::new();
+    collect_csharp_paths(root, &mut paths).map_err(|error| error.to_string())?;
+    paths.sort();
+    Ok(paths)
 }
 
 fn collect_csharp_paths(root: &Path, paths: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -192,16 +213,21 @@ pub(crate) fn parse_managed_imports(
             continue;
         };
         if declaration.is_empty() {
-            if declaration_attribute {
+            if declaration_attribute || trimmed.starts_with('[') {
                 if pending.kind == ImportKind::Library && trimmed.contains("CallConvCdecl") {
                     pending.cdecl = true;
                 }
-                declaration_attribute = !trimmed.ends_with(']');
-                continue;
-            }
-            if trimmed.starts_with('[') {
-                if pending.kind == ImportKind::Library && trimmed.contains("CallConvCdecl") {
-                    pending.cdecl = true;
+                if trimmed.contains("MarshalAs") {
+                    let value = parse_return_marshal_as(trimmed).map_err(|error| {
+                        format!("{}:{}: {error}", path.display(), line_index + 1)
+                    })?;
+                    if pending.return_marshal_as.replace(value).is_some() {
+                        return Err(format!(
+                            "{}:{}: declares [return: MarshalAs] more than once",
+                            path.display(),
+                            line_index + 1
+                        ));
+                    }
                 }
                 declaration_attribute = !trimmed.ends_with(']');
                 continue;
@@ -220,15 +246,22 @@ pub(crate) fn parse_managed_imports(
         }
 
         let pending = pending_import.take().expect("pending import checked above");
-        let (method, signature) = parse_managed_declaration(&declaration, pending.kind)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+        let (method, returns, params) =
+            parse_managed_declaration(&declaration, pending.kind, pending.return_marshal_as)
+                .map_err(|error| format!("{}: {error}", path.display()))?;
         imports.push(ManagedImport {
             library: pending.library,
             symbol: pending.entrypoint.unwrap_or(method),
-            signature,
+            signature: AbiSignature {
+                returns: returns.abi_type(),
+                params: params.iter().map(ManagedSlot::abi_type).collect(),
+            },
             cdecl: pending.cdecl,
             source: path.to_path_buf(),
             line: pending.line,
+            string_marshalling: pending.string_marshalling,
+            returns,
+            params,
         });
         declaration.clear();
     }
@@ -262,20 +295,6 @@ fn parse_pending_import(
     kind: ImportKind,
     line: usize,
 ) -> Result<PendingImport, String> {
-    let (library, entrypoint, cdecl) = parse_import_attribute(attribute, kind)?;
-    Ok(PendingImport {
-        kind,
-        library,
-        entrypoint,
-        cdecl,
-        line,
-    })
-}
-
-fn parse_import_attribute(
-    attribute: &str,
-    kind: ImportKind,
-) -> Result<(String, Option<String>, bool), String> {
     if ImportKind::from_attribute(attribute) != Some(kind) {
         return Err(format!(
             "malformed {} attribute: `{attribute}`",
@@ -296,6 +315,7 @@ fn parse_import_attribute(
         .to_owned();
     let mut entrypoint = None;
     let mut calling_convention = None;
+    let mut string_marshalling = None;
     for option in parts {
         let option = option.trim();
         let Some((name, value)) = option.split_once('=') else {
@@ -325,11 +345,40 @@ fn parse_import_attribute(
                     return Err("DllImport declares CallingConvention more than once".to_owned());
                 }
             }
-            _ => {}
+            "StringMarshalling" if kind == ImportKind::Library => {
+                if string_marshalling.replace(value.to_owned()).is_some() {
+                    return Err(
+                        "LibraryImport declares StringMarshalling more than once".to_owned()
+                    );
+                }
+            }
+            _ => {
+                return Err(format!(
+                    "{} declares unmodelled option `{name}`",
+                    kind.attribute()
+                ))
+            }
         }
     }
-    let cdecl = calling_convention.is_some_and(is_cdecl_calling_convention);
-    Ok((library, entrypoint, cdecl))
+    Ok(PendingImport {
+        kind,
+        library,
+        entrypoint,
+        cdecl: calling_convention.is_some_and(is_cdecl_calling_convention),
+        line,
+        string_marshalling,
+        return_marshal_as: None,
+    })
+}
+
+fn parse_return_marshal_as(attribute: &str) -> Result<String, String> {
+    attribute
+        .strip_prefix("[return:")
+        .map(str::trim_start)
+        .and_then(|tail| tail.strip_prefix("MarshalAs("))
+        .and_then(|tail| tail.strip_suffix(")]"))
+        .map(str::to_owned)
+        .ok_or_else(|| format!("unmodelled marshalling attribute `{attribute}`"))
 }
 
 fn is_cdecl_calling_convention(value: &str) -> bool {
@@ -347,7 +396,8 @@ fn is_declaration_trivia(source: &str) -> bool {
 fn parse_managed_declaration(
     declaration: &str,
     kind: ImportKind,
-) -> Result<(String, AbiSignature), String> {
+    return_marshal_as: Option<String>,
+) -> Result<(String, ManagedSlot, Vec<ManagedSlot>), String> {
     let normalized = declaration.split_whitespace().collect::<Vec<_>>().join(" ");
     let open = normalized
         .find('(')
@@ -376,29 +426,50 @@ fn parse_managed_declaration(
         ));
     }
 
-    let returns = parse_managed_type(prefix[prefix.len() - 2], false);
+    let returns = ManagedSlot {
+        ty: prefix[prefix.len() - 2].to_owned(),
+        by_reference: false,
+        marshal_as: return_marshal_as,
+    };
     let method = prefix[prefix.len() - 1].to_owned();
     let params = split_managed_params(&normalized[open + 1..close])?;
-    Ok((method, AbiSignature { returns, params }))
+    Ok((method, returns, params))
 }
 
-fn split_managed_params(params: &str) -> Result<Vec<AbiType>, String> {
+fn split_managed_params(params: &str) -> Result<Vec<ManagedSlot>, String> {
     if params.trim().is_empty() {
         return Ok(Vec::new());
     }
-    params
-        .split(',')
-        .map(|param| {
-            let tokens = param.split_whitespace().collect::<Vec<_>>();
-            if tokens.len() < 2 {
-                return Err(format!("unexpected managed parameter `{param}`"));
+    params.split(',').map(parse_managed_slot).collect()
+}
+
+fn parse_managed_slot(param: &str) -> Result<ManagedSlot, String> {
+    let tokens = param.split_whitespace().collect::<Vec<_>>();
+    if tokens.len() < 2 {
+        return Err(format!("unexpected managed parameter `{param}`"));
+    }
+    let mut by_reference = false;
+    let mut marshal_as = None;
+    for token in &tokens[..tokens.len() - 2] {
+        match *token {
+            "in" | "out" | "ref" => by_reference = true,
+            _ if token.starts_with('[') => {
+                let value = token
+                    .strip_prefix("[MarshalAs(")
+                    .and_then(|tail| tail.strip_suffix(")]"))
+                    .ok_or_else(|| format!("unmodelled parameter attribute `{token}`"))?;
+                if marshal_as.replace(value.to_owned()).is_some() {
+                    return Err(format!("parameter declares MarshalAs twice: `{param}`"));
+                }
             }
-            let by_reference = tokens[..tokens.len() - 1]
-                .iter()
-                .any(|token| matches!(*token, "in" | "out" | "ref"));
-            Ok(parse_managed_type(tokens[tokens.len() - 2], by_reference))
-        })
-        .collect()
+            _ => return Err(format!("unmodelled parameter modifier `{token}`")),
+        }
+    }
+    Ok(ManagedSlot {
+        ty: tokens[tokens.len() - 2].to_owned(),
+        by_reference,
+        marshal_as,
+    })
 }
 
 fn parse_managed_type(ty: &str, by_reference: bool) -> AbiType {
