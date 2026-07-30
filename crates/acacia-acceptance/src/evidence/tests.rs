@@ -140,6 +140,7 @@ fn seed_for_execution(
             review_status,
         ),
         fixture: Some(fixture()),
+        fixture_selection_step_expected: true,
     }
 }
 
@@ -247,16 +248,21 @@ fn completion_handoff_becomes_one_typed_passed_record() {
 }
 
 #[test]
-fn approved_programmatic_input_needs_no_project_fixture_selection() {
-    let metadata = metadata("runtime-evidence-programmatic-001");
-    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+fn approved_inputs_only_require_declared_fixture_selection_steps() {
+    let programmatic_metadata = metadata("runtime-evidence-programmatic-001");
+    let execution_id = programmatic_metadata
+        .execution_ids()
+        .into_iter()
+        .next()
+        .unwrap();
     let mut seed = seed_for_execution(
-        &metadata,
+        &programmatic_metadata,
         execution_id.clone(),
         ScenarioReviewStatus::Approved,
     );
     seed.fixture = None;
-    let decision = available_decision(&metadata);
+    seed.fixture_selection_step_expected = false;
+    let decision = available_decision(&programmatic_metadata);
     let mut accumulator = EvidenceAccumulator::for_test(
         target(AcceptanceEnvironment::Headless),
         vec![seed],
@@ -267,11 +273,11 @@ fn approved_programmatic_input_needs_no_project_fixture_selection() {
     assert_eq!(plans.len(), 1);
     assert!(plans[0].1.is_none());
 
-    accumulator.start_scenario(execution_id.clone(), &tags_for(&metadata));
+    accumulator.start_scenario(execution_id.clone(), &tags_for(&programmatic_metadata));
     accumulator
         .record_completion(
             &execution_id,
-            completion(&metadata, decision),
+            completion(&programmatic_metadata, decision),
             ScenarioTeardownReport::successful_for_test(),
         )
         .unwrap();
@@ -282,6 +288,39 @@ fn approved_programmatic_input_needs_no_project_fixture_selection() {
     assert!(report.is_success());
     assert!(report.scenarios()[0].fixture().is_none());
     assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Passed);
+
+    let fixture_execution_id = ScenarioExecutionId::ordinary(
+        GherkinScenarioId::parse("runtime-evidence-catalog-fixture-001").unwrap(),
+    );
+    let fixture_metadata = metadata("runtime-evidence-catalog-fixture-001");
+    let mut fixture_seed = seed_for_execution(
+        &fixture_metadata,
+        fixture_execution_id.clone(),
+        ScenarioReviewStatus::Approved,
+    );
+    fixture_seed.fixture_selection_step_expected = false;
+    let fixture_decision = available_decision(&fixture_metadata);
+    let mut fixture_accumulator = EvidenceAccumulator::for_test(
+        target(AcceptanceEnvironment::Headless),
+        vec![fixture_seed],
+        vec![fixture_decision.clone()],
+    )
+    .unwrap();
+    fixture_accumulator.start_scenario(fixture_execution_id.clone(), &tags_for(&fixture_metadata));
+    fixture_accumulator
+        .record_completion(
+            &fixture_execution_id,
+            completion(&fixture_metadata, fixture_decision),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap();
+    fixture_accumulator.finish_scenario(&fixture_execution_id);
+    fixture_accumulator.mark_run_finished();
+
+    let fixture_report = fixture_accumulator.finish().unwrap();
+    assert!(fixture_report.is_success());
+    assert!(fixture_report.scenarios()[0].fixture().is_some());
+    assert_eq!(outcome(&fixture_report).outcome(), ScenarioOutcome::Passed);
 }
 
 #[test]

@@ -46,6 +46,9 @@ impl ScenarioEvidenceCollector {
     ) -> Result<Self, String> {
         let target = partition.target();
         validate_fixture_inventory(reviewed, &fixtures)?;
+        let explicit_fixture_steps =
+            crate::fixture::explicit_fixture_selection_scenario_ids(reviewed.features())
+                .map_err(|error| error.to_string())?;
         let mut seeds = Vec::new();
         let mut approved_ids = BTreeSet::new();
         for metadata in reviewed
@@ -62,6 +65,8 @@ impl ScenarioEvidenceCollector {
                 seeds.push(EvidenceSeed {
                     authority,
                     fixture: fixture.clone(),
+                    fixture_selection_step_expected: explicit_fixture_steps
+                        .contains(metadata.scenario_id.as_str()),
                 });
             }
         }

@@ -22,12 +22,14 @@ mod lifecycle;
 pub(super) struct EvidenceSeed {
     pub(super) authority: ScenarioEvidenceAuthority,
     pub(super) fixture: Option<FixtureIdentity>,
+    pub(super) fixture_selection_step_expected: bool,
 }
 
 #[derive(Clone, Debug)]
 struct RunnableScenario {
     authority: ScenarioEvidenceAuthority,
     fixture: Option<FixtureIdentity>,
+    fixture_selection_step_expected: bool,
     capability_decision: CapabilityExecutionDecision,
 }
 
@@ -153,6 +155,12 @@ impl EvidenceAccumulator {
                 "duplicate scenario evidence authority for execution identity `{execution_id}`"
             ));
         }
+        if seed.fixture_selection_step_expected && seed.fixture.is_none() {
+            return Err(format!(
+                "execution identity `{execution_id}` declares a fixture-selection step without a \
+                 reviewed fixture identity"
+            ));
+        }
         match seed.authority.review_status() {
             ScenarioReviewStatus::Disputed => {
                 let outcome = ScenarioOutcomeEvidence::disputed(&seed.authority)
@@ -172,6 +180,8 @@ impl EvidenceAccumulator {
                             RunnableScenario {
                                 authority: seed.authority,
                                 fixture: seed.fixture,
+                                fixture_selection_step_expected: seed
+                                    .fixture_selection_step_expected,
                                 capability_decision: decision.clone(),
                             },
                         );
@@ -385,15 +395,15 @@ impl EvidenceAccumulator {
             );
             return;
         };
-        let fixture_expected = self
+        let fixture_selection_step_expected = self
             .runnable
             .get(execution_id)
             .expect("a running scenario must retain its reviewed seed")
-            .fixture
-            .is_some();
-        if let Some(failure) =
-            lifecycle::fixture_selection_failure(running.fixture_steps_started, fixture_expected)
-        {
+            .fixture_selection_step_expected;
+        if let Some(failure) = lifecycle::fixture_selection_failure(
+            running.fixture_steps_started,
+            fixture_selection_step_expected,
+        ) {
             running.failures.push(failure);
         }
         let Some(completion) = self.completions.remove(execution_id) else {
@@ -574,15 +584,14 @@ impl EvidenceAccumulator {
                     )
                 })
                 .unwrap_or_default();
-            let fixture_expected = self
+            let fixture_selection_step_expected = self
                 .runnable
                 .get(&execution_id)
                 .expect("an unfinished scenario must retain its reviewed seed")
-                .fixture
-                .is_some();
-            if let Some(failure) = fixture_steps_started
-                .and_then(|count| lifecycle::fixture_selection_failure(count, fixture_expected))
-            {
+                .fixture_selection_step_expected;
+            if let Some(failure) = fixture_steps_started.and_then(|count| {
+                lifecycle::fixture_selection_failure(count, fixture_selection_step_expected)
+            }) {
                 failures.push(failure);
             }
             let completion = self.completions.remove(&execution_id);

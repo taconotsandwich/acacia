@@ -4,7 +4,7 @@ mod identity;
 mod tests;
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     env, fmt, fs, io,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -226,6 +226,15 @@ pub fn identify_fixture_directory_source(
 }
 
 type ScenarioFixtureSelection = Option<(FixtureSourceKind, String)>;
+
+pub(crate) fn explicit_fixture_selection_scenario_ids(
+    features: &[Feature],
+) -> Result<BTreeSet<String>, FixtureIsolationError> {
+    Ok(collect_scenario_fixture_selections(features)?
+        .into_iter()
+        .filter_map(|(scenario_id, selection)| selection.map(|_| scenario_id))
+        .collect())
+}
 
 fn collect_scenario_fixture_selections(
     features: &[Feature],

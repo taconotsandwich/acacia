@@ -6,9 +6,9 @@ use crate::{
 
 pub(super) fn fixture_selection_failure(
     count: usize,
-    fixture_expected: bool,
+    fixture_selection_step_expected: bool,
 ) -> Option<ScenarioFailure> {
-    let (code, diagnostic) = match (fixture_expected, count) {
+    let (code, diagnostic) = match (fixture_selection_step_expected, count) {
         (true, 1) | (false, 0) => return None,
         (true, 0) => (
             "fixture.selection.missing",
@@ -21,8 +21,8 @@ pub(super) fn fixture_selection_failure(
         (false, count) => (
             "fixture.selection.unexpected",
             format!(
-                "scenario started {count} fixture-selection steps but its reviewed input is \
-                 constructed programmatically"
+                "scenario started {count} fixture-selection steps but its reviewed feature does \
+                 not declare one"
             ),
         ),
     };
