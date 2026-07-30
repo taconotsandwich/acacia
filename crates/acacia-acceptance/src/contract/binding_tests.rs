@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 
 use super::*;
 
-const ALL_CAPABILITIES: [ScenarioCapability; 8] = [
+const ALL_CAPABILITIES: [ScenarioCapability; 9] = [
     ScenarioCapability::Gpu,
     ScenarioCapability::UnixEditorHost,
+    ScenarioCapability::CompleteDescendantContainment,
     ScenarioCapability::NativeFfi,
     ScenarioCapability::Dotnet,
     ScenarioCapability::Nativeaot,
@@ -13,11 +14,12 @@ const ALL_CAPABILITIES: [ScenarioCapability; 8] = [
     ScenarioCapability::TargetDevice,
 ];
 
-const CAPABILITY_FREE_ADAPTERS: [ScenarioAdapter; 5] = [
-    ScenarioAdapter::RuntimePlay,
+const CAPABILITY_FREE_ADAPTERS: [ScenarioAdapter; 6] = [
+    ScenarioAdapter::NavigationQuery,
+    ScenarioAdapter::PersistenceStore,
+    ScenarioAdapter::InputFrame,
+    ScenarioAdapter::SemanticUi,
     ScenarioAdapter::AssetServer,
-    ScenarioAdapter::ImportProcess,
-    ScenarioAdapter::CliProcess,
     ScenarioAdapter::Loopback,
 ];
 
@@ -92,28 +94,135 @@ fn capability_free_adapters_reject_every_capability_as_extra() {
 }
 
 #[test]
+fn process_boundary_adapters_require_complete_descendant_containment() {
+    for adapter in [ScenarioAdapter::ImportProcess, ScenarioAdapter::CliProcess] {
+        assert_valid_binding(
+            AcceptanceEnvironment::Headless,
+            None,
+            &[adapter],
+            &[ScenarioCapability::CompleteDescendantContainment],
+        );
+        assert_closed_binding_error(
+            AcceptanceEnvironment::Headless,
+            None,
+            &[adapter],
+            &[],
+            ScenarioCapability::CompleteDescendantContainment.as_str(),
+        );
+    }
+    assert_valid_binding(
+        AcceptanceEnvironment::Editor,
+        None,
+        &[ScenarioAdapter::ImportProcess],
+        &[
+            ScenarioCapability::UnixEditorHost,
+            ScenarioCapability::CompleteDescendantContainment,
+        ],
+    );
+    assert_closed_binding_error(
+        AcceptanceEnvironment::Editor,
+        None,
+        &[ScenarioAdapter::ImportProcess],
+        &[
+            ScenarioCapability::Dotnet,
+            ScenarioCapability::CompleteDescendantContainment,
+        ],
+        ScenarioCapability::Dotnet.as_str(),
+    );
+}
+
+#[test]
+fn in_process_runtime_and_editor_ui_allow_but_do_not_force_containment() {
+    assert_valid_binding(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::RuntimePlay],
+        &[],
+    );
+    assert_valid_binding(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::RuntimePlay],
+        &[ScenarioCapability::CompleteDescendantContainment],
+    );
+    assert_valid_binding(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::RuntimePlay],
+        &[
+            ScenarioCapability::NativeFfi,
+            ScenarioCapability::CompleteDescendantContainment,
+        ],
+    );
+    assert_closed_binding_error(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::RuntimePlay],
+        &[
+            ScenarioCapability::Dotnet,
+            ScenarioCapability::CompleteDescendantContainment,
+        ],
+        ScenarioCapability::Dotnet.as_str(),
+    );
+    for capabilities in [
+        vec![ScenarioCapability::UnixEditorHost],
+        vec![
+            ScenarioCapability::UnixEditorHost,
+            ScenarioCapability::CompleteDescendantContainment,
+        ],
+    ] {
+        assert_valid_binding(
+            AcceptanceEnvironment::Editor,
+            None,
+            &[ScenarioAdapter::EditorUi],
+            &capabilities,
+        );
+    }
+    assert_closed_binding_error(
+        AcceptanceEnvironment::Editor,
+        None,
+        &[ScenarioAdapter::EditorUi],
+        &[ScenarioCapability::UnixEditorHost, ScenarioCapability::Gpu],
+        ScenarioCapability::Gpu.as_str(),
+    );
+}
+
+#[test]
 fn concrete_boundary_adapters_require_their_exact_capability_sets() {
     let cases: &[(&[ScenarioAdapter], &[ScenarioCapability])] = &[
-        (&[ScenarioAdapter::GpuReadback], &[ScenarioCapability::Gpu]),
+        (
+            &[ScenarioAdapter::GpuReadback],
+            &[
+                ScenarioCapability::Gpu,
+                ScenarioCapability::CompleteDescendantContainment,
+            ],
+        ),
         (
             &[ScenarioAdapter::EditorSession],
             &[ScenarioCapability::UnixEditorHost],
         ),
         (
             &[ScenarioAdapter::EditorNdjsonProcess],
-            &[ScenarioCapability::UnixEditorHost],
-        ),
-        (
-            &[ScenarioAdapter::EditorUi],
-            &[ScenarioCapability::UnixEditorHost],
+            &[
+                ScenarioCapability::UnixEditorHost,
+                ScenarioCapability::CompleteDescendantContainment,
+            ],
         ),
         (
             &[ScenarioAdapter::ManagedCoreclr],
-            &[ScenarioCapability::NativeFfi, ScenarioCapability::Dotnet],
+            &[
+                ScenarioCapability::NativeFfi,
+                ScenarioCapability::Dotnet,
+                ScenarioCapability::CompleteDescendantContainment,
+            ],
         ),
         (
             &[ScenarioAdapter::ManagedNativeaot],
-            &[ScenarioCapability::NativeFfi, ScenarioCapability::Nativeaot],
+            &[
+                ScenarioCapability::NativeFfi,
+                ScenarioCapability::Nativeaot,
+                ScenarioCapability::CompleteDescendantContainment,
+            ],
         ),
     ];
     for (adapters, capabilities) in cases {
@@ -167,24 +276,30 @@ fn platform_build_toolchains_are_exact_for_structural_build_targets() {
             AcceptanceEnvironment::Platform,
             Some(target),
             &[ScenarioAdapter::PlatformBuild],
-            &[required],
+            &[required, ScenarioCapability::CompleteDescendantContainment],
         );
         assert_closed_binding_error(
             AcceptanceEnvironment::Platform,
             Some(target),
             &[ScenarioAdapter::PlatformBuild],
-            &[],
+            &[ScenarioCapability::CompleteDescendantContainment],
             required.as_str(),
         );
         for extra in ALL_CAPABILITIES {
-            if extra == required {
+            if matches!(extra, ScenarioCapability::CompleteDescendantContainment)
+                || extra == required
+            {
                 continue;
             }
             assert_closed_binding_error(
                 AcceptanceEnvironment::Platform,
                 Some(target),
                 &[ScenarioAdapter::PlatformBuild],
-                &[required, extra],
+                &[
+                    required,
+                    ScenarioCapability::CompleteDescendantContainment,
+                    extra,
+                ],
                 extra.as_str(),
             );
         }
@@ -202,13 +317,16 @@ fn target_device_is_an_authored_platform_launch_distinction() {
             AcceptanceEnvironment::Platform,
             Some(target),
             &[ScenarioAdapter::PlatformBuild],
-            &[],
+            &[ScenarioCapability::CompleteDescendantContainment],
         );
         assert_valid_binding(
             AcceptanceEnvironment::Platform,
             Some(target),
             &[ScenarioAdapter::PlatformBuild],
-            &[ScenarioCapability::TargetDevice],
+            &[
+                ScenarioCapability::CompleteDescendantContainment,
+                ScenarioCapability::TargetDevice,
+            ],
         );
         assert_closed_binding_error(
             AcceptanceEnvironment::Platform,
@@ -218,14 +336,18 @@ fn target_device_is_an_authored_platform_launch_distinction() {
             ScenarioCapability::TargetDevice.as_str(),
         );
         for extra in ALL_CAPABILITIES {
-            if extra == ScenarioCapability::TargetDevice {
+            if matches!(
+                extra,
+                ScenarioCapability::CompleteDescendantContainment
+                    | ScenarioCapability::TargetDevice
+            ) {
                 continue;
             }
             assert_closed_binding_error(
                 AcceptanceEnvironment::Platform,
                 Some(target),
                 &[ScenarioAdapter::PlatformBuild],
-                &[extra],
+                &[ScenarioCapability::CompleteDescendantContainment, extra],
                 extra.as_str(),
             );
         }
@@ -249,6 +371,7 @@ fn combined_adapters_require_the_exact_union_without_duplicates() {
         ScenarioCapability::Dotnet,
         ScenarioCapability::Nativeaot,
         ScenarioCapability::AndroidToolchain,
+        ScenarioCapability::CompleteDescendantContainment,
     ];
     assert_valid_binding(
         AcceptanceEnvironment::Platform,
@@ -292,6 +415,7 @@ fn combined_launch_adapters_allow_only_target_device_beyond_the_required_union()
         ScenarioCapability::Gpu,
         ScenarioCapability::NativeFfi,
         ScenarioCapability::Dotnet,
+        ScenarioCapability::CompleteDescendantContainment,
     ];
     assert_valid_binding(
         AcceptanceEnvironment::Platform,

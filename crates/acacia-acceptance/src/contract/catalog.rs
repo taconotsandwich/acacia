@@ -33,7 +33,6 @@ mod test_authority;
 pub use checked_in::checked_in_scenario_catalog;
 pub(crate) use evidence_authority::ScenarioEvidenceAuthority;
 pub(crate) use policy::ScenarioEvidencePolicy;
-#[cfg(test)]
 pub(crate) use policy::ScenarioNegativeControlBinding;
 use reviewed_digest::reviewed_catalog_digest;
 #[cfg(test)]
@@ -338,18 +337,16 @@ impl ScenarioCatalog {
                     ));
                 }
             }
-            if entry.review_status == ScenarioReviewStatus::Approved
-                && entry.criticality == RequirementCriticality::Critical
-            {
+            if entry.criticality == RequirementCriticality::Critical {
                 if !entry.oracle_independence.is_independent() {
                     return Err(format!(
-                        "approved critical scenario `{}` requires an independent oracle",
+                        "critical scenario `{}` requires an independent oracle",
                         entry.scenario_id()
                     ));
                 }
                 if !authority_validation::oracle_class_qualifies_critical(entry.oracle_class) {
                     return Err(format!(
-                        "approved critical scenario `{}` uses oracle class `{}` that cannot \
+                        "critical scenario `{}` uses oracle class `{}` that cannot \
                          qualify critical evidence",
                         entry.scenario_id(),
                         entry.oracle_class.as_str()
@@ -357,7 +354,7 @@ impl ScenarioCatalog {
                 }
                 if entry.evidence_policy.negative_control_bindings().is_empty() {
                     return Err(format!(
-                        "approved critical scenario `{}` requires a negative control linked to \
+                        "critical scenario `{}` requires a negative control linked to \
                          oracle `{}`",
                         entry.scenario_id(),
                         entry.evidence_policy.oracle_id()

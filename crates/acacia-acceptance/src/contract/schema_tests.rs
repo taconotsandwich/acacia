@@ -82,7 +82,7 @@ fn catalog_rejects_unknown_and_mismatched_requirements() {
 
     let mismatch = VALID_TAGS.replace(
         "@requirement:runtime.play-mode.snapshot",
-        "@requirement:runtime.physics.deterministic-gravity",
+        "@requirement:runtime.physics.zero-gravity-invariant",
     );
     assert!(validate_feature_metadata(&[parse(&mismatch)])
         .unwrap_err()
@@ -170,9 +170,13 @@ fn clock_and_randomness_values_are_typed_and_canonical() {
 fn all_closed_platform_targets_parse_exactly() {
     for target in ["android-arm64", "web-wasm32", "windows", "ios", "android"] {
         let capability = match target {
-            "android-arm64" => " @capability:android-toolchain",
-            "web-wasm32" => " @capability:web-toolchain",
-            "windows" | "ios" | "android" => "",
+            "android-arm64" => {
+                " @capability:android-toolchain @capability:complete-descendant-containment"
+            }
+            "web-wasm32" => {
+                " @capability:web-toolchain @capability:complete-descendant-containment"
+            }
+            "windows" | "ios" | "android" => " @capability:complete-descendant-containment",
             _ => unreachable!("closed target table"),
         };
         let tags = format!(
@@ -225,38 +229,58 @@ fn all_primary_environments_and_capabilities_parse_exactly() {
         ),
         (
             "gpu-readback",
-            &["gpu"][..],
-            BTreeSet::from([ScenarioCapability::Gpu]),
+            &["gpu", "complete-descendant-containment"][..],
+            BTreeSet::from([
+                ScenarioCapability::Gpu,
+                ScenarioCapability::CompleteDescendantContainment,
+            ]),
             None,
         ),
         (
             "managed-coreclr",
-            &["native-ffi", "dotnet"][..],
-            BTreeSet::from([ScenarioCapability::NativeFfi, ScenarioCapability::Dotnet]),
+            &["complete-descendant-containment", "native-ffi", "dotnet"][..],
+            BTreeSet::from([
+                ScenarioCapability::NativeFfi,
+                ScenarioCapability::Dotnet,
+                ScenarioCapability::CompleteDescendantContainment,
+            ]),
             None,
         ),
         (
             "managed-nativeaot",
-            &["native-ffi", "nativeaot"][..],
-            BTreeSet::from([ScenarioCapability::NativeFfi, ScenarioCapability::Nativeaot]),
+            &["complete-descendant-containment", "native-ffi", "nativeaot"][..],
+            BTreeSet::from([
+                ScenarioCapability::NativeFfi,
+                ScenarioCapability::Nativeaot,
+                ScenarioCapability::CompleteDescendantContainment,
+            ]),
             None,
         ),
         (
             "platform-build",
-            &["android-toolchain"][..],
-            BTreeSet::from([ScenarioCapability::AndroidToolchain]),
+            &["complete-descendant-containment", "android-toolchain"][..],
+            BTreeSet::from([
+                ScenarioCapability::AndroidToolchain,
+                ScenarioCapability::CompleteDescendantContainment,
+            ]),
             Some("android-arm64"),
         ),
         (
             "platform-build",
-            &["web-toolchain"][..],
-            BTreeSet::from([ScenarioCapability::WebToolchain]),
+            &["complete-descendant-containment", "web-toolchain"][..],
+            BTreeSet::from([
+                ScenarioCapability::WebToolchain,
+                ScenarioCapability::CompleteDescendantContainment,
+            ]),
             Some("web-wasm32"),
         ),
         (
             "platform-build",
-            &["target-device"][..],
-            BTreeSet::from([ScenarioCapability::TargetDevice]),
+            &["complete-descendant-containment", "target-device"][..],
+            BTreeSet::from([
+                ScenarioCapability::TargetDevice,
+                ScenarioCapability::CompleteDescendantContainment,
+            ]),
             Some("windows"),
         ),
     ] {
@@ -321,6 +345,10 @@ fn platform_capabilities_reject_mismatched_targets() {
 fn public_boundary_adapters_are_distinct_canonical_schema_values() {
     for (name, expected) in [
         ("runtime-play", ScenarioAdapter::RuntimePlay),
+        ("navigation-query", ScenarioAdapter::NavigationQuery),
+        ("persistence-store", ScenarioAdapter::PersistenceStore),
+        ("input-frame", ScenarioAdapter::InputFrame),
+        ("semantic-ui", ScenarioAdapter::SemanticUi),
         ("asset-server", ScenarioAdapter::AssetServer),
         ("editor-session", ScenarioAdapter::EditorSession),
         (
@@ -338,28 +366,46 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
     ] {
         let mut tags = VALID_TAGS.replace("@adapter:runtime-play", &format!("@adapter:{name}"));
         match expected {
-            ScenarioAdapter::EditorSession
-            | ScenarioAdapter::EditorNdjsonProcess
-            | ScenarioAdapter::EditorUi => {
+            ScenarioAdapter::EditorSession | ScenarioAdapter::EditorUi => {
                 tags.push_str(" @capability:unix-editor-host");
             }
-            ScenarioAdapter::GpuReadback => tags.push_str(" @capability:gpu"),
+            ScenarioAdapter::EditorNdjsonProcess => {
+                tags.push_str(
+                    " @capability:unix-editor-host \
+                     @capability:complete-descendant-containment",
+                );
+            }
+            ScenarioAdapter::ImportProcess | ScenarioAdapter::CliProcess => {
+                tags.push_str(" @capability:complete-descendant-containment");
+            }
+            ScenarioAdapter::GpuReadback => {
+                tags.push_str(" @capability:gpu @capability:complete-descendant-containment");
+            }
             ScenarioAdapter::ManagedCoreclr => {
-                tags.push_str(" @capability:native-ffi @capability:dotnet");
+                tags.push_str(
+                    " @capability:native-ffi @capability:dotnet \
+                     @capability:complete-descendant-containment",
+                );
             }
             ScenarioAdapter::ManagedNativeaot => {
-                tags.push_str(" @capability:native-ffi @capability:nativeaot");
+                tags.push_str(
+                    " @capability:native-ffi @capability:nativeaot \
+                     @capability:complete-descendant-containment",
+                );
             }
             ScenarioAdapter::PlatformBuild => {
                 tags = format!(
-                    "{} @target:android-arm64 @capability:android-toolchain",
+                    "{} @target:android-arm64 @capability:android-toolchain \
+                     @capability:complete-descendant-containment",
                     tags.replace("@environment:headless", "@environment:platform")
                 );
             }
             ScenarioAdapter::RuntimePlay
+            | ScenarioAdapter::NavigationQuery
+            | ScenarioAdapter::PersistenceStore
+            | ScenarioAdapter::InputFrame
+            | ScenarioAdapter::SemanticUi
             | ScenarioAdapter::AssetServer
-            | ScenarioAdapter::ImportProcess
-            | ScenarioAdapter::CliProcess
             | ScenarioAdapter::Loopback => {}
         }
         let metadata = validate_feature_schema(&[parse(&tags)]).unwrap();
@@ -392,7 +438,7 @@ fn unknown_requirement_tag_is_rejected() {
 fn known_but_mismatched_requirement_tag_is_rejected() {
     let tags = VALID_TAGS.replace(
         "@requirement:runtime.play-mode.snapshot",
-        "@requirement:runtime.physics.deterministic-gravity",
+        "@requirement:runtime.physics.zero-gravity-invariant",
     );
     assert!(validate_feature_metadata(&[parse(&tags)])
         .unwrap_err()

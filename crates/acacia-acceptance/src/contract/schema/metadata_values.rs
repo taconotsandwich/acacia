@@ -54,12 +54,6 @@ pub(super) fn parse_criticality_value(
                 "{location}: unknown requirement criticality `{value}`"
             ));
         }
-        if parsed == Some(RequirementCriticality::Critical) {
-            violations.push(format!(
-                "{location}: `@criticality:critical` is unsupported because this Gherkin stack \
-                 cannot author the required independent negative-control evidence"
-            ));
-        }
         parsed
     })
 }

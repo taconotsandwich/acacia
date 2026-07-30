@@ -10,9 +10,9 @@ use super::*;
 
 const VALID_TAGS: &str = "@scenario:runtime-play-smoke-001 \
     @requirement:runtime.play-mode.snapshot \
-    @criticality:required \
-    @oracle:state-transition \
-    @independence:independently-derived \
+    @criticality:advisory \
+    @oracle:structural-inspection \
+    @independence:implementation-coupled \
     @automation:automated \
     @timestep:1/60 \
     @randomness:none \
@@ -67,11 +67,11 @@ fn valid_metadata_is_fully_typed() {
         scenario.requirement_id,
         RequirementId::parse("runtime.play-mode.snapshot").unwrap()
     );
-    assert_eq!(scenario.criticality, RequirementCriticality::Required);
-    assert_eq!(scenario.oracle_class, OracleClass::StateTransition);
+    assert_eq!(scenario.criticality, RequirementCriticality::Advisory);
+    assert_eq!(scenario.oracle_class, OracleClass::StructuralInspection);
     assert_eq!(
         scenario.oracle_independence,
-        OracleIndependence::IndependentlyDerived
+        OracleIndependence::ImplementationCoupled
     );
     assert_eq!(scenario.automation, AutomationMode::Automated);
     assert_eq!(
@@ -93,9 +93,9 @@ fn required_singleton_dimensions_fail_closed() {
     for missing in [
         "@scenario:runtime-play-smoke-001",
         "@requirement:runtime.play-mode.snapshot",
-        "@criticality:required",
-        "@oracle:state-transition",
-        "@independence:independently-derived",
+        "@criticality:advisory",
+        "@oracle:structural-inspection",
+        "@independence:implementation-coupled",
         "@automation:automated",
         "@timestep:1/60",
         "@randomness:none",
@@ -165,7 +165,8 @@ fn adapters_and_capabilities_are_closed_duplicate_rejecting_sets() {
     }
     let tags = format!(
         "{VALID_TAGS} @adapter:loopback @adapter:asset-server @adapter:gpu-readback \
-         @adapter:managed-coreclr @capability:gpu @capability:native-ffi @capability:dotnet"
+         @adapter:managed-coreclr @capability:gpu @capability:complete-descendant-containment \
+         @capability:native-ffi @capability:dotnet"
     );
     let metadata = validate_feature_schema(&[parse(&tags, VALID_STEPS)]).unwrap();
     assert_eq!(
@@ -182,6 +183,7 @@ fn adapters_and_capabilities_are_closed_duplicate_rejecting_sets() {
         metadata[0].capabilities,
         BTreeSet::from([
             ScenarioCapability::Gpu,
+            ScenarioCapability::CompleteDescendantContainment,
             ScenarioCapability::NativeFfi,
             ScenarioCapability::Dotnet,
         ])
@@ -214,7 +216,10 @@ fn platform_target_is_closed_and_environment_bound() {
     let duplicate = format!("{} @target:android @target:android-arm64", missing);
     assert!(validate_feature_schema(&[parse(&duplicate, VALID_STEPS)]).is_err());
 
-    let valid = format!("{missing} @target:android-arm64 @capability:android-toolchain");
+    let valid = format!(
+        "{missing} @target:android-arm64 @capability:android-toolchain \
+         @capability:complete-descendant-containment"
+    );
     let metadata = validate_feature_schema(&[parse(&valid, VALID_STEPS)]).unwrap();
     assert_eq!(
         metadata[0].platform_target,
@@ -233,9 +238,9 @@ fn manual_and_automated_oracles_cannot_impersonate_each_other() {
     );
 
     let automated_human = VALID_TAGS
-        .replace("@oracle:state-transition", "@oracle:human-review")
+        .replace("@oracle:structural-inspection", "@oracle:human-review")
         .replace(
-            "@independence:independently-derived",
+            "@independence:implementation-coupled",
             "@independence:independent-human-judgment",
         );
     assert!(
@@ -262,9 +267,9 @@ fn execution_partitions_are_automation_and_environment_exact() {
     let manual_tags = VALID_TAGS
         .replace("runtime-play-smoke-001", manual_id)
         .replace("@automation:automated", "@automation:manual")
-        .replace("@oracle:state-transition", "@oracle:human-review")
+        .replace("@oracle:structural-inspection", "@oracle:human-review")
         .replace(
-            "@independence:independently-derived",
+            "@independence:implementation-coupled",
             "@independence:independent-human-judgment",
         );
     let manual = parse(&manual_tags, VALID_STEPS);
@@ -309,14 +314,16 @@ fn platform_execution_partitions_are_target_exact() {
     let windows_id = "partition-windows-001";
     let android_id = "partition-android-001";
     let windows_tags = format!(
-        "{} @target:windows @capability:target-device",
+        "{} @target:windows @capability:target-device \
+         @capability:complete-descendant-containment",
         VALID_TAGS
             .replace("runtime-play-smoke-001", windows_id)
             .replace("@environment:headless", "@environment:platform")
             .replace("@adapter:runtime-play", "@adapter:platform-build")
     );
     let android_tags = format!(
-        "{} @target:android @capability:target-device",
+        "{} @target:android @capability:target-device \
+         @capability:complete-descendant-containment",
         VALID_TAGS
             .replace("runtime-play-smoke-001", android_id)
             .replace("@environment:headless", "@environment:platform")
@@ -341,7 +348,8 @@ fn platform_execution_partitions_are_target_exact() {
 #[test]
 fn runner_capabilities_are_only_explicitly_authored_requirements() {
     let tags = format!(
-        "{} @capability:native-ffi @capability:dotnet",
+        "{} @capability:complete-descendant-containment \
+         @capability:native-ffi @capability:dotnet",
         VALID_TAGS.replace("@adapter:runtime-play", "@adapter:managed-coreclr")
     );
     let metadata = validate_feature_schema(&[parse(&tags, VALID_STEPS)]).unwrap();
@@ -354,6 +362,11 @@ fn runner_capabilities_are_only_explicitly_authored_requirements() {
     assert_eq!(
         capabilities,
         vec![
+            RunnerCapability {
+                capability: ScenarioCapability::CompleteDescendantContainment,
+                environment_variable: COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
+                required_value: "1",
+            },
             RunnerCapability {
                 capability: ScenarioCapability::NativeFfi,
                 environment_variable: NATIVE_FFI_CAPABILITY_ENV,
@@ -430,17 +443,18 @@ fn step_phases_and_registry_matches_fail_closed() {
 }
 
 #[test]
-fn retry_skip_and_critical_escapes_are_forbidden() {
+fn retry_and_skip_escapes_are_forbidden() {
     for tag in ["retry", "retry(2)", "allow-skipped", "ALLOW_SKIPPED:reason"] {
         let mut feature = valid_feature();
         feature.scenarios[0].tags.push(tag.to_owned());
         assert!(validate_feature_schema(&[feature]).is_err());
     }
-    let critical = VALID_TAGS.replace("@criticality:required", "@criticality:critical");
-    assert!(validate_feature_schema(&[parse(&critical, VALID_STEPS)])
-        .unwrap_err()
-        .to_string()
-        .contains("negative-control evidence"));
+}
+
+#[test]
+fn criticality_tag_is_schema_valid_and_catalog_governed() {
+    let critical = VALID_TAGS.replace("@criticality:advisory", "@criticality:critical");
+    validate_feature_schema(&[parse(&critical, VALID_STEPS)]).unwrap();
 }
 
 #[test]

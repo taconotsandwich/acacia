@@ -1,2 +1,62 @@
-mod lifecycle;
-mod physics;
+fn fail_disputed_step(step: &'static str) -> ! {
+    panic!(
+        "acceptance step `{step}` is disputed and unreviewed; no executable adapter binding has \
+         been approved"
+    )
+}
+
+macro_rules! disputed_given {
+    ($name:ident, $text:literal) => {
+        #[cucumber::given($text)]
+        fn $name(_: &mut acacia_acceptance::AcceptanceWorld) {
+            crate::steps::fail_disputed_step($text);
+        }
+    };
+}
+
+macro_rules! disputed_when {
+    ($name:ident, $text:literal) => {
+        #[cucumber::when($text)]
+        fn $name(_: &mut acacia_acceptance::AcceptanceWorld) {
+            crate::steps::fail_disputed_step($text);
+        }
+    };
+}
+
+macro_rules! disputed_then {
+    ($name:ident, $text:literal) => {
+        #[cucumber::then($text)]
+        fn $name(_: &mut acacia_acceptance::AcceptanceWorld) {
+            crate::steps::fail_disputed_step($text);
+        }
+    };
+}
+
+macro_rules! disputed_given_regex {
+    ($name:ident, $pattern:literal, $step:literal) => {
+        #[cucumber::given(regex = $pattern)]
+        fn $name(_: &mut acacia_acceptance::AcceptanceWorld) {
+            crate::steps::fail_disputed_step($step);
+        }
+    };
+}
+
+macro_rules! disputed_when_regex {
+    ($name:ident, $pattern:literal, $step:literal) => {
+        #[cucumber::when(regex = $pattern)]
+        fn $name(_: &mut acacia_acceptance::AcceptanceWorld) {
+            crate::steps::fail_disputed_step($step);
+        }
+    };
+}
+
+macro_rules! disputed_then_regex {
+    ($name:ident, $pattern:literal, $step:literal) => {
+        #[cucumber::then(regex = $pattern)]
+        fn $name(_: &mut acacia_acceptance::AcceptanceWorld) {
+            crate::steps::fail_disputed_step($step);
+        }
+    };
+}
+
+mod disputed;

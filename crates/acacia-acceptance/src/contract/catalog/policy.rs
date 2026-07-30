@@ -18,7 +18,6 @@ pub(crate) struct ScenarioNegativeControlBinding {
 
 impl ScenarioNegativeControlBinding {
     #[must_use]
-    #[cfg(test)]
     pub(crate) const fn new(
         negative_control: NegativeControl,
         oracle_observation_id: ObservationId,

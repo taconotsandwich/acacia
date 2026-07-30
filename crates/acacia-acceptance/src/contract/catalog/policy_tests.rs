@@ -427,21 +427,41 @@ fn approved_critical_policy_requires_a_qualified_controlled_oracle() {
 }
 
 #[test]
-fn disputed_policy_is_auditable_but_cannot_claim_pass_authority() {
+fn disputed_status_cannot_bypass_critical_oracle_controls() {
     let entry = catalog_entry(
-        "critical-disputed-001",
-        "acceptance.critical-disputed",
-        "oracle.critical-disputed",
+        "critical-disputed-uncontrolled-001",
+        "acceptance.critical-disputed-uncontrolled",
+        "oracle.critical-disputed-uncontrolled",
         Vec::new(),
         classification(
             ScenarioReviewStatus::Disputed,
             RequirementCriticality::Critical,
+            OracleClass::ReferenceModel,
+            OracleIndependence::IndependentlyDerived,
+        ),
+    );
+
+    assert!(ScenarioCatalog::new(vec![entry])
+        .unwrap_err()
+        .contains("requires a negative control"));
+}
+
+#[test]
+fn disputed_policy_is_auditable_but_cannot_claim_pass_authority() {
+    let entry = catalog_entry(
+        "required-disputed-001",
+        "acceptance.required-disputed",
+        "oracle.required-disputed",
+        Vec::new(),
+        classification(
+            ScenarioReviewStatus::Disputed,
+            RequirementCriticality::Required,
             OracleClass::Property,
             OracleIndependence::ImplementationCoupled,
         ),
     );
     let catalog = ScenarioCatalog::new(vec![entry]).unwrap();
-    let scenario_id = GherkinScenarioId::parse("critical-disputed-001").unwrap();
+    let scenario_id = GherkinScenarioId::parse("required-disputed-001").unwrap();
 
     assert!(catalog.audit_evidence_policy(&scenario_id).is_some());
     assert_eq!(
