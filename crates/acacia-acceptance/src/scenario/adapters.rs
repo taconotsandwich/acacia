@@ -1,6 +1,7 @@
 mod asset_server;
 mod installation;
 mod loopback;
+mod platform_build;
 mod runtime_play;
 
 use std::{
@@ -18,6 +19,16 @@ pub(super) use installation::InstalledAdapterRegistry;
 pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl};
 pub use loopback::{
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
+};
+#[cfg(test)]
+pub(in crate::scenario) use platform_build::environment::{
+    prepare_command_environment, set_controlled_command_path, system_command_directories,
+};
+pub use platform_build::{PlatformBuildAdapter, TargetDeviceConfiguration};
+#[cfg(test)]
+pub(crate) use platform_build::{
+    PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,
+    PLATFORM_WEB_RUST_LLD_ENV,
 };
 pub use runtime_play::RuntimePlayAdapter;
 
@@ -121,6 +132,12 @@ impl ScenarioAdapterResources {
                 resource.close = None;
             }
         }
+    }
+
+    pub(super) fn all_closed(&self) -> bool {
+        self.resources
+            .iter()
+            .all(|resource| resource.close.is_none())
     }
 }
 

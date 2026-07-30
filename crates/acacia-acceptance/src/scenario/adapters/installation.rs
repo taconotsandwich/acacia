@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::scenario::ScenarioScope;
 use crate::{ClockControl, FixedTimestep, RandomnessControl, ScenarioAdapter, ScenarioMetadata};
 
 /// Clock control observed from a concrete adapter after installation.
@@ -169,6 +170,26 @@ impl InstalledAdapterRegistry {
         validate_clock(metadata.clock, reports.iter(), &mut failures);
         validate_randomness(metadata.randomness, reports.iter(), &mut failures);
         failures
+    }
+}
+
+impl ScenarioScope {
+    #[must_use]
+    pub fn installed_adapter_reports(&self) -> Vec<InstalledAdapterReport> {
+        let mut reports = Vec::with_capacity(4);
+        if let Some(runtime_play) = &self.runtime_play {
+            reports.push(runtime_play.installation());
+        }
+        if let Some(asset_server) = &self.asset_server {
+            reports.push(asset_server.installation());
+        }
+        if let Some(loopback) = &self.loopback {
+            reports.push(loopback.installation());
+        }
+        if let Some(platform_build) = &self.platform_build {
+            reports.push(platform_build.installation());
+        }
+        reports
     }
 }
 

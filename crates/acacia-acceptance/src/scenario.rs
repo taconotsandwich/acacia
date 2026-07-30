@@ -1,6 +1,8 @@
 mod adapters;
+mod containment;
 mod evidence;
 mod oracles;
+mod panic_support;
 mod plan;
 mod processes;
 #[cfg(test)]
@@ -20,10 +22,16 @@ use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
 use adapters::InstalledAdapterRegistry;
+#[cfg(test)]
+pub(in crate::scenario) use adapters::{
+    prepare_command_environment, set_controlled_command_path, system_command_directories,
+    PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,
+    PLATFORM_WEB_RUST_LLD_ENV,
+};
 pub use adapters::{
     AssetServerAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
-    RuntimePlayAdapter, ScenarioAdapterResources,
+    PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources, TargetDeviceConfiguration,
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
@@ -37,6 +45,7 @@ pub use oracles::{
     RuntimeNodeFileProjection, RuntimeRootNodeProjection, RuntimeTransform3dProjection,
     RuntimeWorldRootsProjection,
 };
+pub(crate) use panic_support::panic_payload;
 pub use plan::{ScenarioCompletionSink, ScenarioPlan};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 
@@ -246,6 +255,7 @@ pub struct ScenarioScope {
     runtime_play: Option<RuntimePlayAdapter>,
     asset_server: Option<AssetServerAdapter>,
     loopback: Option<LoopbackAdapter>,
+    platform_build: Option<PlatformBuildAdapter>,
     installed_adapters: InstalledAdapterRegistry,
     fixture: Option<FixtureWorkspace>,
     processes: ScenarioProcessRegistry,
@@ -324,6 +334,14 @@ impl ScenarioScope {
         {
             self.install_loopback()?;
         }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::PlatformBuild)
+        {
+            self.install_platform_build()?;
+        }
         Ok(())
     }
 
@@ -387,21 +405,6 @@ impl ScenarioScope {
         self.runtime_play
             .as_mut()
             .ok_or_else(|| "runtime-play adapter is not installed".to_owned())
-    }
-
-    #[must_use]
-    pub fn installed_adapter_reports(&self) -> Vec<InstalledAdapterReport> {
-        let mut reports = Vec::with_capacity(3);
-        if let Some(runtime_play) = &self.runtime_play {
-            reports.push(runtime_play.installation());
-        }
-        if let Some(asset_server) = &self.asset_server {
-            reports.push(asset_server.installation());
-        }
-        if let Some(loopback) = &self.loopback {
-            reports.push(loopback.installation());
-        }
-        reports
     }
 
     pub const fn processes_mut(&mut self) -> &mut ScenarioProcessRegistry {
@@ -542,10 +545,8 @@ impl ScenarioScope {
             ScenarioTeardownPhase::TerminateProcessTrees,
             self.processes.terminate_all(),
         );
-        report.push(
-            ScenarioTeardownPhase::ReapProcesses,
-            self.processes.reap_all(),
-        );
+        let reaping = self.reap_processes_and_revalidate_containment();
+        report.push(ScenarioTeardownPhase::ReapProcesses, reaping);
         let mut adapter_cleanup = self.cleanup_resources.close_all();
         match self.plan.as_ref() {
             Some(plan) => {
@@ -567,7 +568,9 @@ impl ScenarioScope {
             }),
         }
         report.push(ScenarioTeardownPhase::CloseAdapters, adapter_cleanup);
-        let workspace = if self.processes.all_reaped() {
+        let processes_reaped = self.processes.all_reaped();
+        let adapters_closed = self.cleanup_resources.all_closed();
+        let workspace = if processes_reaped && adapters_closed {
             match self.fixture.take() {
                 Some(fixture) => {
                     let root = fixture.scenario_root().display().to_string();
@@ -592,10 +595,15 @@ impl ScenarioScope {
                     "no workspace was installed",
                 ),
             }
-        } else {
+        } else if !processes_reaped {
             ResourceCleanupReport::failure(
                 "fixture-workspace",
                 "workspace removal is blocked until every process tree is reaped",
+            )
+        } else {
+            ResourceCleanupReport::failure(
+                "fixture-workspace",
+                "workspace removal is blocked until every adapter resource is closed",
             )
         };
         report.push(ScenarioTeardownPhase::RemoveWorkspace, workspace);
@@ -615,22 +623,12 @@ impl ScenarioScope {
         let processes_reaped = self.processes.emergency_cleanup();
         self.cleanup_resources.emergency_close();
         if let Some(fixture) = self.fixture.take() {
-            if processes_reaped {
+            if processes_reaped && self.cleanup_resources.all_closed() {
                 let _ = fixture.remove();
             } else {
                 std::mem::forget(fixture);
             }
         }
-    }
-}
-
-fn panic_payload(payload: Box<dyn std::any::Any + Send>) -> String {
-    if let Some(message) = payload.downcast_ref::<&str>() {
-        (*message).to_owned()
-    } else if let Some(message) = payload.downcast_ref::<String>() {
-        message.clone()
-    } else {
-        "non-string panic payload".to_owned()
     }
 }
 

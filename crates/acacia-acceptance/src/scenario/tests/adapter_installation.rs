@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::{cell::Cell, collections::BTreeSet, rc::Rc};
 
 use acacia_node::{parse_node_file, read_node_file};
 
@@ -216,6 +216,38 @@ fn asset_server_teardown_closes_the_owned_runtime_before_workspace_removal() {
     assert!(close.observations.iter().any(|observation| {
         observation.resource == "asset-server" && observation.detail == "adapter closed"
     }));
+}
+
+#[test]
+fn failed_adapter_close_blocks_workspace_removal_in_the_qualifying_report() {
+    let (mut scope, _) = installed_scope("falling_body");
+    let scenario_root = install_planned_workspace(&mut scope);
+    let attempts = Rc::new(Cell::new(0_u32));
+    let close_attempts = Rc::clone(&attempts);
+    scope
+        .cleanup_resources
+        .register("injected-close-failure", move || {
+            let attempt = close_attempts.get() + 1;
+            close_attempts.set(attempt);
+            if attempt == 1 {
+                Err("injected adapter close failure".to_owned())
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap();
+
+    let report = scope.teardown().unwrap();
+
+    assert!(!report.is_success());
+    assert!(scenario_root.exists());
+    assert!(report.failures().any(|failure| {
+        failure.phase == ScenarioTeardownPhase::RemoveWorkspace
+            && failure.message.contains("every adapter resource is closed")
+    }));
+    drop(scope);
+    assert_eq!(attempts.get(), 2);
+    assert!(!scenario_root.exists());
 }
 
 #[test]

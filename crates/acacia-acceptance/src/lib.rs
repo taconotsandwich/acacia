@@ -86,12 +86,13 @@ pub use scenario::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter,
     LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
     MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
-    NetworkStateProjection, OnePumpReplicationObservation, RuntimeNode3dProjection,
-    RuntimeNodeFileProjection, RuntimePlayAdapter, RuntimeRootNodeProjection,
-    RuntimeTransform3dProjection, RuntimeWorldRootsProjection, ScenarioAdapterResources,
-    ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry,
-    ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
-    ScenarioTeardownPhaseReport, ScenarioTeardownReport,
+    NetworkStateProjection, OnePumpReplicationObservation, PlatformBuildAdapter,
+    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
+    RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
+    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
+    ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
+    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
+    TargetDeviceConfiguration,
 };
 
 /// State threaded through the steps of one scenario.
