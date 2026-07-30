@@ -68,13 +68,13 @@ fn acceptance_tier_runs_automated_headless_scenarios_from_environment_selection(
         contract_outcome.required_tests,
         vec![
             "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
-            "checked_in_automated_partitions_run_nothing_while_disputed",
+            "checked_in_automated_partitions_exactly_cover_the_approved_corpus",
         ]
     );
     assert_eq!(contract_outcome.expected_executed, 7);
     assert_eq!(
         contract_outcome.passed_inventory_digest,
-        Some("01fa8aca16910c3ebdf6bedfa3b2b528fe6c2d5e7ef14f8c9f840ab113d58436")
+        Some("ea01d1d7b3a10b5e0e2b40718483711a93076175646d9dda305f6dc7be52787a")
     );
     assert_eq!(contract.timeout, Duration::from_secs(600));
     let step = steps

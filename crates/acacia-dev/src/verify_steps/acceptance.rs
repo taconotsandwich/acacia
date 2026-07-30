@@ -89,12 +89,12 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("feature_contract"),
                 vec![
                     "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
-                    "checked_in_automated_partitions_run_nothing_while_disputed",
+                    "checked_in_automated_partitions_exactly_cover_the_approved_corpus",
                 ],
                 7,
             )
             .with_passed_inventory_digest(
-                "01fa8aca16910c3ebdf6bedfa3b2b528fe6c2d5e7ef14f8c9f840ab113d58436",
+                "ea01d1d7b3a10b5e0e2b40718483711a93076175646d9dda305f6dc7be52787a",
             )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
