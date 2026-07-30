@@ -2033,7 +2033,6 @@ dependencies = [
  "acacia-gpu",
  "acacia-image",
  "acacia-render",
- "acacia-render2d",
  "acacia-shader",
  "acacia-wgsl-minify",
  "acacia-window",
