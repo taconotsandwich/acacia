@@ -73,10 +73,11 @@ pub use fixture::{
     FixtureSourceKind, FixtureWorkspace,
 };
 pub use qualification::{
-    acceptance_catalog_digest, qualify_acceptance_report, qualify_acceptance_reports,
-    qualify_manual_evidence, qualify_published_acceptance_report, AcceptanceAggregateQualification,
-    AcceptanceEvidenceSubmission, AcceptanceExecutionQualification, AcceptanceQualification,
-    AcceptanceQualificationError, AcceptanceRunAuthoritySeed,
+    acceptance_catalog, acceptance_catalog_digest, qualify_acceptance_report,
+    qualify_acceptance_reports, qualify_manual_evidence, qualify_published_acceptance_report,
+    AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
+    AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
+    AcceptanceRunAuthoritySeed,
 };
 pub use scenario::{
     project_complete_node_file, project_named_3d_node, project_world_roots,

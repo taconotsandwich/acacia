@@ -5,6 +5,7 @@ use std::{
 
 use acacia_validation::{
     EvidenceDigest, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
+    ValidationCatalog,
 };
 
 use crate::{ExecutionTarget, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata};
@@ -44,6 +45,23 @@ pub fn acceptance_catalog_digest(
     )?
     .digest()
     .map_err(AcceptanceQualificationError::Catalog)
+}
+
+pub fn acceptance_catalog(
+    reviewed: &ReviewedFeatureCorpus,
+    repository_revision: &str,
+) -> Result<ValidationCatalog, AcceptanceQualificationError> {
+    require_nonempty(repository_revision, "repository revision")?;
+    let metadata = reviewed.metadata();
+    let repository = TrustedRepository::open(reviewed)?;
+    repository.require_complete_inventory(metadata, reviewed.catalog())?;
+    catalog_from_metadata(
+        &repository,
+        reviewed.catalog(),
+        metadata,
+        repository_revision,
+        None,
+    )
 }
 
 impl<'corpus> TrustedRepository<'corpus> {

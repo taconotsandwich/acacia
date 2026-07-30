@@ -6,7 +6,7 @@ use acacia_validation::{
 };
 
 use super::{
-    catalog_from_metadata, qualify_acceptance_report,
+    acceptance_catalog, catalog_from_metadata, qualify_acceptance_report,
     test_support::{
         approved_catalog, automated, automated_report, automated_report_with_catalog_digest,
         catalog_with_statuses, envelope_for_reviewed, exact_run_provenance, feature_snapshot,
@@ -21,6 +21,42 @@ use crate::{
     ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
     ObservationValue, ScenarioReviewStatus,
 };
+
+#[test]
+fn reviewed_acceptance_catalog_covers_the_exact_feature_inventory() {
+    let repository = TempRepository::new();
+    scenario(&repository, TestAuthorityScenario::HeadlessA);
+    scenario(&repository, TestAuthorityScenario::HeadlessB);
+    scenario(&repository, TestAuthorityScenario::Gpu);
+    let reviewed = reviewed_corpus(&repository);
+    let catalog = acceptance_catalog(&reviewed, TEST_REVISION).unwrap();
+    let expected_requirements = reviewed
+        .metadata()
+        .iter()
+        .map(|scenario| scenario.requirement_id.clone())
+        .collect::<BTreeSet<_>>();
+    let actual_requirements = catalog
+        .requirements
+        .iter()
+        .map(|requirement| requirement.id.clone())
+        .collect::<BTreeSet<_>>();
+    let actual_evidence = catalog
+        .requirements
+        .iter()
+        .flat_map(|requirement| requirement.evidence.iter())
+        .map(|evidence| evidence.id.clone())
+        .collect::<BTreeSet<_>>();
+    let expected_evidence = reviewed
+        .catalog()
+        .entries()
+        .iter()
+        .map(|entry| entry.evidence_id().clone())
+        .collect::<BTreeSet<_>>();
+
+    assert!(catalog.completeness.is_complete());
+    assert_eq!(actual_requirements, expected_requirements);
+    assert_eq!(actual_evidence, expected_evidence);
+}
 
 #[test]
 fn complete_selected_suite_qualifies_its_exact_scope() {

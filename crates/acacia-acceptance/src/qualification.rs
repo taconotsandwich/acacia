@@ -25,8 +25,8 @@ use crate::{
 };
 
 use report_mapping::{evidence_from_automated_projection, EvidenceArtifactTemplate};
-pub use repository::acceptance_catalog_digest;
 use repository::TrustedRepository;
+pub use repository::{acceptance_catalog, acceptance_catalog_digest};
 
 pub use aggregate::{
     qualify_acceptance_reports, AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
