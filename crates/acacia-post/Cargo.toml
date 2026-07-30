@@ -25,7 +25,6 @@ bytemuck.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
-acacia-material = { path = "../acacia-material" }
 half.workspace = true
 
 [[test]]

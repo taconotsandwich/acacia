@@ -1429,7 +1429,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
- "acacia-material",
  "acacia-render",
  "acacia-shader",
  "acacia-wgsl-minify",
