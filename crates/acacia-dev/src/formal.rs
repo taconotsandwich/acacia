@@ -19,7 +19,7 @@ pub(crate) use projection::{is_test_bearing, live_projection, projection_fingerp
 
 #[cfg(test)]
 pub(crate) use artifacts::{
-    exact_materializer_for_consumer, formal_report_step, FORMAL_CATALOG_ARTIFACT,
+    exact_materializer_for_consumer, formal_gate_step, FORMAL_CATALOG_ARTIFACT,
     FORMAL_INVENTORY_ARTIFACT,
 };
 #[cfg(test)]

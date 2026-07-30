@@ -107,10 +107,10 @@ pub(crate) fn formal_materializer_step() -> Step {
     .no_cache()
 }
 
-pub(crate) fn formal_report_step() -> Step {
+pub(crate) fn formal_gate_step() -> Step {
     Step::command(
-        "formal.structure-report",
-        "emit live formal completeness diagnostic (not a gate)",
+        "formal.structure-gate",
+        "require complete formal evidence for release scope",
         "cargo",
         vec![
             "run",
@@ -123,7 +123,6 @@ pub(crate) fn formal_report_step() -> Step {
             "--inventory",
             FORMAL_INVENTORY_ARTIFACT,
             FORMAL_CATALOG_ARTIFACT,
-            "--report-only",
         ],
     )
     .requiring_workspace_artifact(FORMAL_CATALOG_ARTIFACT)
@@ -133,13 +132,13 @@ pub(crate) fn formal_report_step() -> Step {
 }
 
 pub(crate) fn formal_structure_steps() -> Vec<Step> {
-    vec![formal_materializer_step(), formal_report_step()]
+    vec![formal_materializer_step(), formal_gate_step()]
 }
 
 pub(crate) fn validate_formal_structure_plan(steps: &[Step]) -> Result<(), String> {
     if let Some(consumer_index) = steps
         .iter()
-        .position(|step| step.id.as_str() == "formal.structure-report")
+        .position(|step| step.id.as_str() == "formal.structure-gate")
     {
         exact_materializer_for_consumer(steps, consumer_index)?;
     } else if let Some(producer) = steps
@@ -164,11 +163,11 @@ pub(crate) fn exact_materializer_for_consumer(
         .get(consumer_index)
         .ok_or_else(|| "formal structure consumer index is outside the selected plan".to_owned())?;
     let expected_producer = formal_materializer_step();
-    let expected_consumer = formal_report_step();
+    let expected_consumer = formal_gate_step();
     validate_step_fields(
         consumer,
         &expected_consumer,
-        "formal.structure-report has a substituted",
+        "formal.structure-gate has a substituted",
     )?;
 
     let materializers = steps
@@ -178,13 +177,13 @@ pub(crate) fn exact_materializer_for_consumer(
         .collect::<Vec<_>>();
     let [(producer_index, producer)] = materializers.as_slice() else {
         return Err(
-            "formal.structure-report requires one unique selected exact producer `formal.materialize-structure`"
+            "formal.structure-gate requires one unique selected exact producer `formal.materialize-structure`"
                 .to_owned(),
         );
     };
     if *producer_index >= consumer_index {
         return Err(
-            "formal.structure-report requires its exact materializer to execute earlier".to_owned(),
+            "formal.structure-gate requires its exact materializer to execute earlier".to_owned(),
         );
     }
     validate_step_fields(
@@ -194,7 +193,7 @@ pub(crate) fn exact_materializer_for_consumer(
     )?;
     if producer_index.checked_add(1) != Some(consumer_index) {
         return Err(
-            "formal.materialize-structure must immediately precede formal.structure-report"
+            "formal.materialize-structure must immediately precede formal.structure-gate"
                 .to_owned(),
         );
     }

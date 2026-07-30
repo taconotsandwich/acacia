@@ -1,9 +1,9 @@
 #[test]
-fn formal_materializer_and_report_keep_the_exact_diagnostic_contract() {
+fn formal_materializer_and_gate_keep_the_exact_enforcement_contract() {
     let steps = formal::formal_structure_steps();
     assert_eq!(steps.len(), 2);
     assert_eq!(steps[0].id.as_str(), "formal.materialize-structure");
-    assert_eq!(steps[1].id.as_str(), "formal.structure-report");
+    assert_eq!(steps[1].id.as_str(), "formal.structure-gate");
     assert_eq!(steps[0].evidence_policy, EvidencePolicy::MaintenanceCommand);
     assert_eq!(steps[1].evidence_policy, EvidencePolicy::MaintenanceCommand);
     assert_eq!(
@@ -16,7 +16,10 @@ fn formal_materializer_and_report_keep_the_exact_diagnostic_contract() {
     );
     assert!(steps[0].no_cache);
     assert!(steps[1].no_cache);
-    assert!(steps[1].name.contains("not a gate"));
+    assert_eq!(
+        steps[1].name,
+        "require complete formal evidence for release scope"
+    );
     assert_eq!(steps[0].program, "cargo");
     assert_eq!(
         steps[0].args,
@@ -36,8 +39,14 @@ fn formal_materializer_and_report_keep_the_exact_diagnostic_contract() {
             "--inventory",
             formal::FORMAL_INVENTORY_ARTIFACT,
             formal::FORMAL_CATALOG_ARTIFACT,
-            "--report-only",
         ]
+    );
+    assert!(
+        !steps[1]
+            .args
+            .iter()
+            .any(|argument| *argument == "--report-only"),
+        "the release gate must propagate an incomplete structural verdict"
     );
     assert_eq!(
         steps[0]
@@ -98,12 +107,17 @@ fn formal_materializer_rejects_substitution_and_shared_output_ownership() {
     let error = formal::exact_materializer_for_consumer(&shared, 1).unwrap_err();
     assert!(error.contains("produced exclusively"), "{error}");
 
-    let consumer_only = vec![formal::formal_report_step()];
+    let consumer_only = vec![formal::formal_gate_step()];
     let error = formal::validate_formal_structure_plan(&consumer_only).unwrap_err();
     assert!(
         error.contains("one unique selected exact producer"),
         "{error}"
     );
+
+    let mut report_only = formal::formal_structure_steps();
+    report_only[1].args.push("--report-only");
+    let error = formal::exact_materializer_for_consumer(&report_only, 1).unwrap_err();
+    assert!(error.contains("substituted arguments"), "{error}");
 }
 
 #[test]
@@ -120,17 +134,17 @@ fn quality_and_aggregate_tiers_contain_one_adjacent_formal_structure_pair() {
             .enumerate()
             .filter(|(_, step)| step.id.as_str() == "formal.materialize-structure")
             .collect::<Vec<_>>();
-        let reports = steps
+        let gates = steps
             .iter()
             .enumerate()
-            .filter(|(_, step)| step.id.as_str() == "formal.structure-report")
+            .filter(|(_, step)| step.id.as_str() == "formal.structure-gate")
             .collect::<Vec<_>>();
 
         assert_eq!(materializers.len(), 1, "{} tier", tier.name());
-        assert_eq!(reports.len(), 1, "{} tier", tier.name());
+        assert_eq!(gates.len(), 1, "{} tier", tier.name());
         assert_eq!(
             materializers[0].0 + 1,
-            reports[0].0,
+            gates[0].0,
             "{} tier must execute the canonical producer immediately before its consumer",
             tier.name()
         );
@@ -139,11 +153,11 @@ fn quality_and_aggregate_tiers_contain_one_adjacent_formal_structure_pair() {
 }
 
 #[test]
-fn real_selector_rejects_orphaned_formal_report_for_check_and_plan() {
+fn real_selector_rejects_orphaned_formal_gate_for_check_and_plan() {
     let root = workspace_root().unwrap();
     for mode in [VerifyMode::Check, VerifyMode::Plan] {
         for filter in [
-            "--only=formal.structure-report",
+            "--only=formal.structure-gate",
             "--skip=formal.materialize-structure",
         ] {
             let mut output = Vec::new();
@@ -208,7 +222,7 @@ fn real_plan_selector_accepts_the_complete_formal_structure_pair() {
             "formal.reachability.terrain-hot-paths",
             "formal.reachability.tilemap-collision-regeneration",
             "formal.materialize-structure",
-            "formal.structure-report"
+            "formal.structure-gate"
         ]
     );
 }
@@ -221,9 +235,8 @@ fn formal_maintenance_steps_are_absent_from_test_bearing_projection() {
         .into_iter()
         .map(|step| step.id.as_str().to_owned())
         .collect::<Vec<_>>();
-    step_ids.extend(
-        ["formal.materialize-structure", "formal.structure-report"].map(str::to_owned),
-    );
+    step_ids
+        .extend(["formal.materialize-structure", "formal.structure-gate"].map(str::to_owned));
     for step_id in step_ids {
         assert!(
             projection.verifier_step(&step_id).is_none(),

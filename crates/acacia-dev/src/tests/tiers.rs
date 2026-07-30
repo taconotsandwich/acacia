@@ -419,7 +419,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "formal.reachability.terrain-hot-paths",
             "formal.reachability.tilemap-collision-regeneration",
             "formal.materialize-structure",
-            "formal.structure-report",
+            "formal.structure-gate",
             "quality.dependency-contract",
             "quality.managed-abi-contract",
             "quality.warnings-runtime-clean",
