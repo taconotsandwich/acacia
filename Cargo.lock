@@ -1921,7 +1921,6 @@ dependencies = [
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
- "acacia-import",
  "acacia-loader",
  "acacia-node",
  "acacia-physics2d",

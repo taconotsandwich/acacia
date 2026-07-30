@@ -61,7 +61,6 @@ acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-render2d"] }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 criterion.workspace = true
 image.workspace = true
