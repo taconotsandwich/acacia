@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acacia_core::AssetId;
+use acacia_core::{Asset, AssetId, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext, TextAsset, TomlCatalog};
 
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
@@ -9,6 +9,7 @@ use super::super::*;
 
 const RELOAD_ID: &str = "02000000-0000-4000-8000-000000000001";
 pub(super) const REVIEWED_REJECTION: &str = "reviewed reload rejection";
+pub(super) const INCOMPATIBLE_ASSET_TYPE: &str = "IncompatibleAsset";
 
 pub(super) fn asset_scope() -> (ScenarioScope, std::path::PathBuf) {
     let metadata = metadata_with(
@@ -52,6 +53,25 @@ pub(super) struct PrefixLoader {
     prefix: &'static str,
     extension: &'static str,
     reject: bool,
+}
+
+pub(super) struct IncompatibleAsset;
+
+impl Resource for IncompatibleAsset {}
+impl Asset for IncompatibleAsset {}
+
+pub(super) struct IncompatibleLoader;
+
+impl AssetLoader for IncompatibleLoader {
+    type Asset = IncompatibleAsset;
+
+    fn load(&self, _: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
+        Ok(IncompatibleAsset)
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["incompatible"]
+    }
 }
 
 impl PrefixLoader {
