@@ -15,44 +15,6 @@ disputed_then!(
     "the synchronous and asynchronous projections exactly match each other"
 );
 disputed_given!(
-    distinguishable_suffix_loaders,
-    "suffix-A and suffix-B loaders with distinguishable reviewed payloads"
-);
-disputed_given!(
-    catalogued_sound_loaded,
-    "catalogued asset sound.b is loaded from bytes that produce b:old"
-);
-disputed_when!(
-    reload_catalogued_sound,
-    "I reload sound.b from bytes that produce b:new"
-);
-disputed_then!(
-    reloaded_sound_payload,
-    "its handle remains loaded with the exact payload b:new"
-);
-disputed_then!(
-    successful_reload_events,
-    "exactly 1 Reloaded event and 0 ReloadFailed events are observed"
-);
-disputed_given!(loaded_text_asset, "a loaded TextAsset containing old");
-disputed_when!(
-    incompatible_reload,
-    "a reload attempts to replace it through an incompatible asset type"
-);
-disputed_then!(
-    typed_reload_mismatch,
-    "the typed mismatch names the asset, TextAsset, and the incompatible replacement type"
-);
-disputed_then!(
-    original_asset_preserved,
-    "the original handle remains loaded with old"
-);
-disputed_then!(
-    failed_reload_events,
-    "exactly 1 ReloadFailed event and 0 Reloaded events are observed"
-);
-
-disputed_given!(
     textured_gltf,
     "a textured glTF with reviewed geometry, image, and dependency bytes"
 );
