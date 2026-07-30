@@ -497,6 +497,10 @@ fn collect_acceptance_production_rust_sources(
         let file_stem = path.file_stem().and_then(std::ffi::OsStr::to_str);
         let test_only = file_name == Some("tests.rs")
             || file_stem.is_some_and(|stem| stem.ends_with("_tests"))
+            || relative
+                == Path::new(
+                    "crates/acacia-acceptance/src/contract/execution/probes/toolchain_test_support.rs",
+                )
             || relative == Path::new("crates/acacia-acceptance/src/qualification/test_support.rs")
             || relative
                 == Path::new("crates/acacia-acceptance/src/contract/catalog/test_authority.rs");

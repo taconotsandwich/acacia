@@ -32,6 +32,7 @@ include!("tests/default_feature_isolation.rs");
 include!("tests/distribution_artifacts.rs");
 include!("tests/gpu_tiers.rs");
 include!("tests/gpu_inventory.rs");
+include!("tests/acceptance_tier.rs");
 include!("tests/tiers.rs");
 include!("tests/coverage.rs");
 include!("tests/formal.rs");

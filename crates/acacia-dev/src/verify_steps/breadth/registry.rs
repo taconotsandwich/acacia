@@ -28,6 +28,7 @@ enum SelectionMode {
 enum Fixture {
     None,
     ImportWorker,
+    AcceptanceExecutables,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -209,6 +210,14 @@ fn parse_row(
         "import-worker" => {
             return Err(format!(
                 "breadth {batch} line {line_number} assigns the import worker to `{package}`"
+            ))
+        }
+        "acceptance-executables" if package == "acacia-acceptance" => {
+            Fixture::AcceptanceExecutables
+        }
+        "acceptance-executables" => {
+            return Err(format!(
+                "breadth {batch} line {line_number} assigns acceptance executables to `{package}`"
             ))
         }
         value => {
@@ -398,11 +407,13 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
         if first.capability == Capability::GpuAdapter {
             step = step.with_env("ACACIA_REQUIRE_GPU", "1");
         }
-        if first.fixture == Fixture::ImportWorker {
-            step = step
+        step = match first.fixture {
+            Fixture::None => step,
+            Fixture::ImportWorker => step
                 .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", super::IMPORT_FIXTURE_WORKER)
-                .requiring_workspace_executable(super::IMPORT_FIXTURE_WORKER);
-        }
+                .requiring_workspace_executable(super::IMPORT_FIXTURE_WORKER),
+            Fixture::AcceptanceExecutables => super::with_acceptance_executables(step),
+        };
         steps.push(step);
         offset = end;
     }

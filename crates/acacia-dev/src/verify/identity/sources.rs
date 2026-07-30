@@ -8,6 +8,22 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../acacia-acceptance/build.rs"),
     ),
     (
+        "crates/acacia-acceptance/src/bounded_file.rs",
+        include_str!("../../../../acacia-acceptance/src/bounded_file.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/bounded_process.rs",
+        include_str!("../../../../acacia-acceptance/src/bounded_process.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/bounded_wasm.rs",
+        include_str!("../../../../acacia-acceptance/src/bounded_wasm.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/bounded_wasm/preflight.rs",
+        include_str!("../../../../acacia-acceptance/src/bounded_wasm/preflight.rs"),
+    ),
+    (
         "crates/acacia-acceptance/src/contract.rs",
         include_str!("../../../../acacia-acceptance/src/contract.rs"),
     ),
@@ -24,6 +40,40 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-acceptance/src/contract/catalog/checked_in.rs",
         include_str!("../../../../acacia-acceptance/src/contract/catalog/checked_in.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/catalog/checked_in/build_platform.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/catalog/checked_in/build_platform.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/catalog/checked_in/editor.rs",
+        include_str!("../../../../acacia-acceptance/src/contract/catalog/checked_in/editor.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/catalog/checked_in/managed_gpu.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/catalog/checked_in/managed_gpu.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/catalog/checked_in/navigation.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/catalog/checked_in/navigation.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_core.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/catalog/checked_in/runtime_core.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_io.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/catalog/checked_in/runtime_io.rs"
+        ),
     ),
     (
         "crates/acacia-acceptance/src/contract/catalog/evidence_authority.rs",
@@ -60,8 +110,66 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         ),
     ),
     (
+        "crates/acacia-acceptance/src/contract/execution/preflight/lease/containment.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/preflight/lease/containment.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/preflight/lease/toolchain.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/preflight/lease/toolchain.rs"
+        ),
+    ),
+    (
         "crates/acacia-acceptance/src/contract/execution/probes.rs",
         include_str!("../../../../acacia-acceptance/src/contract/execution/probes.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/probes/android.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/probes/android.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/probes/collection.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/probes/collection.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/probes/containment.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/probes/containment.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/probes/toolchain.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/probes/toolchain.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/probes/toolchain/host_environment.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/probes/toolchain/host_environment.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/probes/toolchain/target_compile.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/probes/toolchain/target_compile.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/probes/toolchain/web_linker.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/contract/execution/probes/toolchain/web_linker.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/contract/execution/probes/web.rs",
+        include_str!("../../../../acacia-acceptance/src/contract/execution/probes/web.rs"),
     ),
     (
         "crates/acacia-acceptance/src/contract/execution_identity.rs",
@@ -150,6 +258,12 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-acceptance/src/evidence/format/wire/capability.rs",
         include_str!("../../../../acacia-acceptance/src/evidence/format/wire/capability.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/evidence/format/wire/capability/containment.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/evidence/format/wire/capability/containment.rs"
+        ),
     ),
     (
         "crates/acacia-acceptance/src/evidence/format/wire/control.rs",
@@ -366,6 +480,18 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../acacia-acceptance/src/evidence/skip.rs"),
     ),
     (
+        "crates/acacia-acceptance/src/executable_artifact.rs",
+        include_str!("../../../../acacia-acceptance/src/executable_artifact.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/executable_artifact/capture.rs",
+        include_str!("../../../../acacia-acceptance/src/executable_artifact/capture.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/executable_artifact/error.rs",
+        include_str!("../../../../acacia-acceptance/src/executable_artifact/error.rs"),
+    ),
+    (
         "crates/acacia-acceptance/src/feature_identity.rs",
         include_str!("../../../../acacia-acceptance/src/feature_identity.rs"),
     ),
@@ -440,6 +566,22 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         ),
     ),
     (
+        "crates/acacia-acceptance/src/scenario/adapters/platform_build.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/adapters/platform_build.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/scenario/adapters/platform_build/environment.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/scenario/adapters/platform_build/environment.rs"
+        ),
+    ),
+    (
+        "crates/acacia-acceptance/src/scenario/adapters/platform_build/target_device.rs",
+        include_str!(
+            "../../../../acacia-acceptance/src/scenario/adapters/platform_build/target_device.rs"
+        ),
+    ),
+    (
         "crates/acacia-acceptance/src/scenario/adapters/runtime_play.rs",
         include_str!("../../../../acacia-acceptance/src/scenario/adapters/runtime_play.rs"),
     ),
@@ -448,8 +590,16 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../acacia-acceptance/src/scenario/evidence.rs"),
     ),
     (
+        "crates/acacia-acceptance/src/scenario/containment.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/containment.rs"),
+    ),
+    (
         "crates/acacia-acceptance/src/scenario/oracles.rs",
         include_str!("../../../../acacia-acceptance/src/scenario/oracles.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/scenario/oracles/gpu.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/oracles/gpu.rs"),
     ),
     (
         "crates/acacia-acceptance/src/scenario/oracles/network.rs",
@@ -458,6 +608,10 @@ pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-acceptance/src/scenario/oracles/runtime.rs",
         include_str!("../../../../acacia-acceptance/src/scenario/oracles/runtime.rs"),
+    ),
+    (
+        "crates/acacia-acceptance/src/scenario/panic_support.rs",
+        include_str!("../../../../acacia-acceptance/src/scenario/panic_support.rs"),
     ),
     (
         "crates/acacia-acceptance/src/scenario/plan.rs",

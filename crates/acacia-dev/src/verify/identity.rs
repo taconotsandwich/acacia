@@ -413,6 +413,10 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("../verify_steps/baseline.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify_steps/acceptance.rs",
+        include_str!("../verify_steps/acceptance.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify_steps/breadth.rs",
         include_str!("../verify_steps/breadth.rs"),
     ),

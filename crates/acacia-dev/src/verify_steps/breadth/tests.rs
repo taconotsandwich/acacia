@@ -228,6 +228,44 @@ fn parser_rejects_import_worker_for_unrelated_owner() {
 }
 
 #[test]
+fn parser_scopes_acceptance_executables_to_the_acceptance_package() {
+    let accepted = row(
+        "breadth.e9.acceptance",
+        "acacia-acceptance",
+        [
+            "wide",
+            "test|-p|acacia-acceptance",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            DIGEST,
+            "acceptance-executables",
+        ],
+    );
+    let rows = parse_shard("e9", source(&accepted)).unwrap();
+    assert_eq!(rows[0].fixture, Fixture::AcceptanceExecutables);
+
+    let rejected = row(
+        "breadth.e9.core",
+        "acacia-core",
+        [
+            "wide",
+            "test|-p|acacia-core",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            DIGEST,
+            "acceptance-executables",
+        ],
+    );
+    let error = parse_shard("e9", source(&rejected)).unwrap_err();
+    assert!(error.contains("acceptance executables"), "{error}");
+    assert!(error.contains("acacia-core"), "{error}");
+}
+
+#[test]
 fn parser_accepts_exact_ignored_doctest_names() {
     let ignored =
         "crates/acacia-core/src/lib.rs - first (line 10);crates/acacia-core/src/lib.rs - second (line 20)";

@@ -86,6 +86,7 @@ fn required_ui_libtest_step(
 }
 
 include!("verify_steps/baseline.rs");
+include!("verify_steps/acceptance.rs");
 include!("verify_steps/breadth.rs");
 include!("verify_steps/coreclr.rs");
 include!("verify_steps/editor.rs");
