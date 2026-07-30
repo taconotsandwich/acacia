@@ -9,7 +9,6 @@ use acacia_asset::Sha256Digest;
 use sha2::{Digest as _, Sha256};
 
 use super::ExecutableFileIdentity;
-#[cfg(test)]
 use super::{ExecutableArtifactError, ExecutableRole};
 
 pub(super) const MAX_EXECUTABLE_BYTES: u64 = 256 * 1024 * 1024;
@@ -57,11 +56,8 @@ impl PermissionIdentity {
 
 pub(super) struct CapturedExecutable {
     pub(super) identity: ExecutableFileIdentity,
-    #[cfg(test)]
     pub(super) file: File,
-    #[cfg(test)]
     pub(super) permissions: fs::Permissions,
-    #[cfg(test)]
     pub(super) metadata: Metadata,
 }
 
@@ -105,7 +101,6 @@ pub(super) enum ExecutableCaptureError {
 }
 
 impl ExecutableCaptureError {
-    #[cfg(test)]
     pub(super) fn with_role(self, role: ExecutableRole) -> ExecutableArtifactError {
         match self {
             Self::NotAbsolute { candidate } => {
@@ -334,11 +329,8 @@ pub(super) fn capture_executable(
             platform_identity: platform_file_identity(&observed),
             permission_identity: Some(permission_identity),
         },
-        #[cfg(test)]
         file,
-        #[cfg(test)]
         permissions: observed.permissions(),
-        #[cfg(test)]
         metadata: observed,
     })
 }
@@ -365,7 +357,6 @@ fn open_file_no_follow(path: &Path) -> io::Result<File> {
     options.open(path)
 }
 
-#[cfg(test)]
 pub(super) fn open_directory_no_follow(directory: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);

@@ -37,9 +37,9 @@ pub(in crate::scenario) use adapters::{
     PLATFORM_WEB_RUST_LLD_ENV,
 };
 pub use adapters::{
-    AssetServerAdapter, HeadlessCanvas, InputFrameAdapter, InstalledAdapterReport,
-    InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep,
-    LoopbackReplicationSession, LoopbackSetupTransition, NavigationQueryAdapter,
+    AssetServerAdapter, CliProcessAdapter, HeadlessCanvas, InputFrameAdapter,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter,
+    LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, NavigationQueryAdapter,
     PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
     SemanticUiAdapter, TargetDeviceConfiguration,
 };
@@ -326,6 +326,7 @@ pub struct ScenarioScope {
     evidence: Option<ScenarioEvidenceDraft>,
     runtime_play: Option<RuntimePlayAdapter>,
     asset_server: Option<AssetServerAdapter>,
+    cli_process: Option<CliProcessAdapter>,
     input_frame: Option<InputFrameAdapter>,
     loopback: Option<LoopbackAdapter>,
     navigation_query: Option<NavigationQueryAdapter>,
@@ -429,6 +430,14 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::AssetServer)
         {
             self.install_asset_server()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::CliProcess)
+        {
+            self.install_cli_process()?;
         }
         if self
             .plan()

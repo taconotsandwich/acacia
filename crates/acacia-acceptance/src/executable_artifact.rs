@@ -1,48 +1,45 @@
 use std::path::{Path, PathBuf};
-#[cfg(test)]
 use std::{
     fs::File,
     io::{self, Read, Seek as _, SeekFrom, Write},
 };
 
 use acacia_asset::{hash_bytes, Sha256Digest};
-#[cfg(test)]
 use sha2::{Digest as _, Sha256};
 
 mod capture;
-#[cfg(test)]
 mod error;
 
 use capture::{capture_executable, PermissionIdentity, PlatformFileIdentity, MAX_EXECUTABLE_BYTES};
-#[cfg(test)]
 use capture::{
     permission_identity, platform_file_identity, same_file_identity, stable_metadata,
     CapturedExecutable,
 };
-#[cfg(test)]
 pub(crate) use error::ExecutableArtifactError;
-#[cfg(test)]
 use error::{prepare_host_destination, validate_hosted_path};
 
-#[cfg(test)]
 impl std::error::Error for ExecutableArtifactError {}
 
-#[cfg(test)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ExecutableRole {
     AcaciaCli,
+    #[cfg(test)]
     ImportWorker,
+    #[cfg(test)]
     EditorUiDriver,
+    #[cfg(test)]
     WasmBindgen,
 }
 
-#[cfg(test)]
 impl ExecutableRole {
     pub(crate) const fn environment_variable(self) -> &'static str {
         match self {
             Self::AcaciaCli => "ACACIA_ACCEPTANCE_ACACIA_PATH",
+            #[cfg(test)]
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
+            #[cfg(test)]
             Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
+            #[cfg(test)]
             Self::WasmBindgen => "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH",
         }
     }
@@ -50,8 +47,11 @@ impl ExecutableRole {
     const fn file_stem(self) -> &'static str {
         match self {
             Self::AcaciaCli => "acacia",
+            #[cfg(test)]
             Self::ImportWorker => "acacia-import-worker",
+            #[cfg(test)]
             Self::EditorUiDriver => "acacia-editor-shell",
+            #[cfg(test)]
             Self::WasmBindgen => "wasm-bindgen",
         }
     }
@@ -208,7 +208,6 @@ impl ExecutableFileIdentity {
         &self.canonical_path
     }
 
-    #[cfg(test)]
     fn same_artifact_content(&self, retained: &Self) -> bool {
         self.byte_length == retained.byte_length
             && self.sha256 == retained.sha256
@@ -250,14 +249,12 @@ pub(crate) fn executable_identity_token(
     Ok(hash_bytes(&projection).to_string())
 }
 
-#[cfg(test)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RequiredExecutableArtifact {
     role: ExecutableRole,
     identity: ExecutableFileIdentity,
 }
 
-#[cfg(test)]
 impl RequiredExecutableArtifact {
     pub(crate) fn from_environment(role: ExecutableRole) -> Result<Self, ExecutableArtifactError> {
         let variable = role.environment_variable();
@@ -303,10 +300,12 @@ impl RequiredExecutableArtifact {
         &self.identity.canonical_path
     }
 
+    #[cfg(test)]
     pub(crate) const fn sha256(&self) -> &Sha256Digest {
         &self.identity.sha256
     }
 
+    #[cfg(test)]
     pub(crate) const fn byte_length(&self) -> u64 {
         self.identity.byte_length
     }
@@ -370,7 +369,6 @@ impl RequiredExecutableArtifact {
     }
 }
 
-#[cfg(test)]
 struct PendingHostedCopy {
     prepared: error::PreparedHostDestination,
     hosted: File,
@@ -378,7 +376,6 @@ struct PendingHostedCopy {
     committed: bool,
 }
 
-#[cfg(test)]
 impl PendingHostedCopy {
     fn identity(&self) -> &ExecutableFileIdentity {
         self.identity
@@ -404,7 +401,6 @@ impl PendingHostedCopy {
     }
 }
 
-#[cfg(test)]
 impl Drop for PendingHostedCopy {
     fn drop(&mut self) {
         if !self.committed {
@@ -413,7 +409,6 @@ impl Drop for PendingHostedCopy {
     }
 }
 
-#[cfg(test)]
 fn copy_file_create_new(
     source: &mut CapturedExecutable,
     prepared: error::PreparedHostDestination,
@@ -478,19 +473,16 @@ fn copy_file_create_new(
     Ok(pending)
 }
 
-#[cfg(test)]
 struct StreamedIdentity {
     sha256: Sha256Digest,
     byte_length: u64,
 }
 
-#[cfg(test)]
 fn hash_bounded(reader: &mut impl Read) -> io::Result<StreamedIdentity> {
     let mut sink = io::sink();
     copy_and_hash_bounded(reader, &mut sink)
 }
 
-#[cfg(test)]
 fn copy_and_hash_bounded(
     reader: &mut impl Read,
     writer: &mut impl Write,
@@ -524,18 +516,17 @@ fn copy_and_hash_bounded(
     })
 }
 
-#[cfg(test)]
 #[derive(Debug)]
 pub(crate) struct HostedExecutableArtifact {
     artifact: RequiredExecutableArtifact,
 }
 
-#[cfg(test)]
 impl HostedExecutableArtifact {
     pub(crate) fn canonical_path(&self) -> &Path {
         self.artifact.canonical_path()
     }
 
+    #[cfg(test)]
     pub(crate) fn identity(&self) -> &ExecutableFileIdentity {
         &self.artifact.identity
     }
