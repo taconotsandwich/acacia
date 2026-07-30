@@ -1,3 +1,30 @@
+#[cucumber::given("a reviewed packed diamond dependency graph")]
+fn packed_diamond_graph(world: &mut acacia_acceptance::AcceptanceWorld) {
+    crate::steps::require_reviewed_step(world.prepare_reviewed_asset_given());
+}
+
+#[cucumber::when("independent asset servers load its parent synchronously and asynchronously")]
+fn load_parent_two_ways(world: &mut acacia_acceptance::AcceptanceWorld) {
+    crate::steps::require_reviewed_step(world.execute_reviewed_asset_when());
+}
+
+#[cucumber::then(
+    "each exact graph, payload, handle-state, and dependency projection matches the reviewed projection"
+)]
+fn exact_asset_projection(world: &mut acacia_acceptance::AcceptanceWorld) {
+    crate::steps::require_reviewed_step(
+        world
+            .record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::GraphProjection),
+    );
+}
+
+#[cucumber::then("the synchronous and asynchronous projections exactly match each other")]
+fn asset_routes_match(world: &mut acacia_acceptance::AcceptanceWorld) {
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::GraphParity),
+    );
+}
+
 #[cucumber::given("suffix-A and suffix-B loaders with distinguishable reviewed payloads")]
 fn distinguishable_suffix_loaders(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.prepare_reviewed_asset_given());

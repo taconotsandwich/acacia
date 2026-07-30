@@ -1,20 +1,4 @@
 disputed_given!(
-    packed_diamond_graph,
-    "a reviewed packed diamond dependency graph"
-);
-disputed_when!(
-    load_parent_two_ways,
-    "independent asset servers load its parent synchronously and asynchronously"
-);
-disputed_then!(
-    exact_asset_projection,
-    "each exact graph, payload, handle-state, and dependency projection matches the reviewed projection"
-);
-disputed_then!(
-    asset_routes_match,
-    "the synchronous and asynchronous projections exactly match each other"
-);
-disputed_given!(
     textured_gltf,
     "a textured glTF with reviewed geometry, image, and dependency bytes"
 );

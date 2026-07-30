@@ -4,12 +4,15 @@ use crate::{
     AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
 };
 
+mod graph;
 mod reload;
 
+use graph::GraphResult;
 use reload::{ReloadFailureResult, ReloadSelectionResult};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum AssetScenario {
+    GraphParity,
     ReloadSelection,
     ReloadFailure,
 }
@@ -17,6 +20,7 @@ enum AssetScenario {
 impl AssetScenario {
     fn parse(value: &str) -> Result<Self, String> {
         match value {
+            "asset-sync-async-parity-001" => Ok(Self::GraphParity),
             "asset-reload-loader-selection-001" => Ok(Self::ReloadSelection),
             "asset-failed-reload-preservation-001" => Ok(Self::ReloadFailure),
             other => Err(format!(
@@ -27,6 +31,7 @@ impl AssetScenario {
 
     const fn expected_given_count(self) -> u8 {
         match self {
+            Self::GraphParity => 1,
             Self::ReloadSelection => 2,
             Self::ReloadFailure => 1,
         }
@@ -35,12 +40,15 @@ impl AssetScenario {
 
 #[derive(Clone, Debug)]
 enum AssetResult {
+    Graph(GraphResult),
     ReloadSelection(ReloadSelectionResult),
     ReloadFailure(ReloadFailureResult),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReviewedAssetAssertion {
+    GraphProjection,
+    GraphParity,
     ReloadSelectionState,
     ReloadSelectionEvents,
     ReloadFailureMismatch,
@@ -81,6 +89,7 @@ impl AcceptanceWorld {
 
         let adapter = self.scope.asset_server()?;
         match (scenario, self.reviewed_assets.given_count) {
+            (AssetScenario::GraphParity, 1) => graph::prepare(adapter),
             (AssetScenario::ReloadSelection, 1) => reload::prepare_selection_loaders(adapter),
             (AssetScenario::ReloadSelection, 2) => reload::load_selection_baseline(adapter),
             (AssetScenario::ReloadFailure, 1) => reload::prepare_failure_baseline(adapter),
@@ -106,6 +115,7 @@ impl AcceptanceWorld {
         }
         let adapter = self.scope.asset_server()?;
         let result = match scenario {
+            AssetScenario::GraphParity => AssetResult::Graph(graph::execute(adapter)?),
             AssetScenario::ReloadSelection => {
                 AssetResult::ReloadSelection(reload::execute_selection(adapter)?)
             }
@@ -147,6 +157,65 @@ impl AcceptanceWorld {
             .as_ref()
             .ok_or_else(|| "reviewed asset Then ran before When".to_owned())?;
         match (assertion, result) {
+            (ReviewedAssetAssertion::GraphProjection, AssetResult::Graph(result)) => {
+                result.validate_reviewed_projections()?;
+                Ok(vec![
+                    (
+                        "sync.graph",
+                        ObservationUnit::Unitless,
+                        ObservationValue::Text(
+                            "exact reviewed diamond dependency graph".to_owned(),
+                        ),
+                    ),
+                    (
+                        "sync.payloads",
+                        ObservationUnit::Unitless,
+                        ObservationValue::Text("exact reviewed asset payloads".to_owned()),
+                    ),
+                    (
+                        "sync.handle-states",
+                        ObservationUnit::Unitless,
+                        ObservationValue::Text("exact reviewed loaded handle states".to_owned()),
+                    ),
+                    (
+                        "sync.dependencies",
+                        ObservationUnit::Unitless,
+                        ObservationValue::Text("exact reviewed dependency projection".to_owned()),
+                    ),
+                    (
+                        "async.graph",
+                        ObservationUnit::Unitless,
+                        ObservationValue::Text(
+                            "exact reviewed diamond dependency graph".to_owned(),
+                        ),
+                    ),
+                    (
+                        "async.payloads",
+                        ObservationUnit::Unitless,
+                        ObservationValue::Text("exact reviewed asset payloads".to_owned()),
+                    ),
+                    (
+                        "async.handle-states",
+                        ObservationUnit::Unitless,
+                        ObservationValue::Text("exact reviewed loaded handle states".to_owned()),
+                    ),
+                    (
+                        "async.dependencies",
+                        ObservationUnit::Unitless,
+                        ObservationValue::Text("exact reviewed dependency projection".to_owned()),
+                    ),
+                ])
+            }
+            (ReviewedAssetAssertion::GraphParity, AssetResult::Graph(result)) => {
+                result.validate_parity()?;
+                Ok(vec![(
+                    "sync-async.full-projection",
+                    ObservationUnit::Unitless,
+                    ObservationValue::Text(
+                        "sync and async graph, payload, handle-state, and dependency projections are identical".to_owned(),
+                    ),
+                )])
+            }
             (
                 ReviewedAssetAssertion::ReloadSelectionState,
                 AssetResult::ReloadSelection(result),
