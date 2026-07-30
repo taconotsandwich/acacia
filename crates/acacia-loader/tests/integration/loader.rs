@@ -2,51 +2,20 @@ use std::path::PathBuf;
 
 use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1, AssetGroupV1};
 use acacia_core::AssetId;
-use acacia_image::{Image, ImageLoader};
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId, TomlCatalog};
 use acacia_loader::handle::HandleState;
 use acacia_loader::server::{AssetEvent, AssetServer};
-use acacia_loader::{BinaryCatalog, DevelopmentCatalog, DevelopmentProvider, LocalProvider};
-use acacia_mesh::{encode_mesh, BoundingBox, Mesh, MeshLoader, VertexFormat};
+use acacia_loader::{
+    BinaryAsset, BinaryAssetLoader, BinaryCatalog, DevelopmentCatalog, DevelopmentProvider,
+    LocalProvider, TextAsset, TextAssetLoader,
+};
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn sample_mesh() -> Mesh {
-    let uvs = vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
-    Mesh {
-        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-        normals: vec![[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
-        uvs: uvs.clone(),
-        uv_sets: vec![uvs],
-        colors: Vec::new(),
-        tangents: vec![[1.0, 0.0, 0.0, 1.0]; 3],
-        indices: vec![0, 1, 2],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [1.0, 1.0, 0.0],
-        },
-        vertex_format: VertexFormat::PositionNormalUv,
-        lods: Vec::new(),
-    }
-}
-
-fn minimal_2x2_png() -> Vec<u8> {
-    let mut buf = Vec::new();
-    let encoder = image::codecs::png::PngEncoder::new(std::io::Cursor::new(&mut buf));
-    use image::ImageEncoder;
-    let data: [u8; 16] = [
-        255, 0, 0, 255, // (0,0) red
-        0, 255, 0, 255, // (1,0) green
-        0, 0, 255, 255, // (0,1) blue
-        255, 255, 0, 255, // (1,1) yellow
-    ];
-    encoder
-        .write_image(&data, 2, 2, image::ExtendedColorType::Rgba8)
-        .expect("encode failed");
-    buf
-}
+const BINARY_BYTES: &[u8] = &[0, 1, 2, 3, 0xfe, 0xff];
+const TEXT_BYTES: &[u8] = b"loader integration text";
 
 fn temp_dir_unique(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -89,21 +58,19 @@ fn wait_for_handle_loaded<T: acacia_core::Asset>(handle: &acacia_loader::Handle<
 #[test]
 fn full_round_trip_pack_catalog_load() {
     // 1. Create assets
-    let mesh = sample_mesh();
-    let mesh_bytes = encode_mesh(&mesh);
-
-    let png_bytes = minimal_2x2_png();
+    let binary_bytes = BINARY_BYTES.to_vec();
+    let text_bytes = TEXT_BYTES.to_vec();
 
     // 2. Assign AssetIds
-    let mesh_id = AssetId::new();
-    let image_id = AssetId::new();
+    let binary_id = AssetId::new();
+    let text_id = AssetId::new();
 
     // 3. Pack both assets into the runtime's compact V1 content group.
     let encoded_group = encode_asset_group_v1(
         AssetGroupCompressionV1::None,
         &[
-            (mesh_id, mesh_bytes.as_slice()),
-            (image_id, png_bytes.as_slice()),
+            (binary_id, binary_bytes.as_slice()),
+            (text_id, text_bytes.as_slice()),
         ],
     )
     .expect("failed to encode group file");
@@ -115,39 +82,39 @@ fn full_round_trip_pack_catalog_load() {
     assert_eq!(records.len(), 2);
 
     assert_eq!(
-        group_file.encoded_asset(mesh_id),
-        Some(mesh_bytes.as_slice())
+        group_file.encoded_asset(binary_id),
+        Some(binary_bytes.as_slice())
     );
     assert_eq!(
-        group_file.encoded_asset(image_id),
-        Some(png_bytes.as_slice())
+        group_file.encoded_asset(text_id),
+        Some(text_bytes.as_slice())
     );
     // 5. Build catalog entries from the canonical V1 record metadata.
     let group_id = GroupId(1);
 
-    let mesh_record = records.iter().find(|r| r.asset_id == mesh_id).unwrap();
-    let image_record = records.iter().find(|r| r.asset_id == image_id).unwrap();
+    let binary_record = records.iter().find(|r| r.asset_id == binary_id).unwrap();
+    let text_record = records.iter().find(|r| r.asset_id == text_id).unwrap();
     let entries = vec![
         CatalogEntry {
-            asset_id: mesh_id,
-            type_name: "Mesh".to_string(),
+            asset_id: binary_id,
+            type_name: "BinaryAsset".to_string(),
             content_group: group_id,
-            offset: mesh_record.offset,
-            compressed_size: mesh_record.compressed_size,
-            uncompressed_size: mesh_bytes.len() as u32,
+            offset: binary_record.offset,
+            compressed_size: binary_record.compressed_size,
+            uncompressed_size: binary_bytes.len() as u32,
             dependencies: vec![],
-            keys: vec!["project://assets/meshes/triangle.mesh".to_string()],
+            keys: vec!["project://assets/data/payload.bin".to_string()],
             labels: vec!["level_1".to_string()],
         },
         CatalogEntry {
-            asset_id: image_id,
-            type_name: "Image".to_string(),
+            asset_id: text_id,
+            type_name: "TextAsset".to_string(),
             content_group: group_id,
-            offset: image_record.offset,
-            compressed_size: image_record.compressed_size,
-            uncompressed_size: png_bytes.len() as u32,
+            offset: text_record.offset,
+            compressed_size: text_record.compressed_size,
+            uncompressed_size: text_bytes.len() as u32,
             dependencies: vec![],
-            keys: vec!["project://assets/textures/test.png".to_string()],
+            keys: vec!["project://assets/data/message.txt".to_string()],
             labels: vec!["level_1".to_string()],
         },
     ];
@@ -170,8 +137,8 @@ fn full_round_trip_pack_catalog_load() {
 
     // 7. Create an AssetServer with both loaders
     let mut server = AssetServer::new();
-    server.register_loader(MeshLoader);
-    server.register_loader(ImageLoader);
+    server.register_loader(BinaryAssetLoader);
+    server.register_loader(TextAssetLoader);
 
     // 8. Create a LocalProvider pointing at the tempdir
     let provider = LocalProvider::new(&tmp);
@@ -181,27 +148,20 @@ fn full_round_trip_pack_catalog_load() {
     server.add_provider(provider);
 
     // 11. Load each asset by ID
-    let mesh_handle = server.load::<Mesh>(mesh_id);
-    let image_handle = server.load::<Image>(image_id);
+    let binary_handle = server.load::<BinaryAsset>(binary_id);
+    let text_handle = server.load::<TextAsset>(text_id);
 
     // 12. Wait for async completion
-    wait_for_handle_loaded(&mesh_handle);
-    wait_for_handle_loaded(&image_handle);
+    wait_for_handle_loaded(&binary_handle);
+    wait_for_handle_loaded(&text_handle);
 
-    // 13. Verify the Mesh
-    let loaded_mesh = mesh_handle.get().expect("mesh should be loaded");
-    assert_eq!(loaded_mesh.vertex_count(), 3);
-    assert_eq!(loaded_mesh.positions, mesh.positions);
-    assert_eq!(loaded_mesh.normals, mesh.normals);
-    assert_eq!(loaded_mesh.uvs, mesh.uvs);
-    assert_eq!(loaded_mesh.indices, mesh.indices);
-    assert_eq!(loaded_mesh.vertex_format, VertexFormat::PositionNormalUv);
+    // 13. Verify the binary asset
+    let loaded_binary = binary_handle.get().expect("binary asset should be loaded");
+    assert_eq!(loaded_binary.bytes, binary_bytes);
 
-    // 14. Verify the Image
-    let loaded_image = image_handle.get().expect("image should be loaded");
-    assert_eq!(loaded_image.width, 2);
-    assert_eq!(loaded_image.height, 2);
-    assert_eq!(loaded_image.data.len(), 16); // 2x2 RGBA8
+    // 14. Verify the text asset
+    let loaded_text = text_handle.get().expect("text asset should be loaded");
+    assert_eq!(loaded_text.text.as_bytes(), text_bytes);
 
     // Verify events were emitted
     let events = server.drain_events();
@@ -213,15 +173,15 @@ fn full_round_trip_pack_catalog_load() {
             _ => None,
         })
         .collect();
-    assert!(loaded_ids.contains(&mesh_id));
-    assert!(loaded_ids.contains(&image_id));
+    assert!(loaded_ids.contains(&binary_id));
+    assert!(loaded_ids.contains(&text_id));
 
     // Also test loading by key
-    let mesh_by_key = server
-        .load_key::<Mesh>("project://assets/meshes/triangle.mesh")
+    let binary_by_key = server
+        .load_key::<BinaryAsset>("project://assets/data/payload.bin")
         .expect("key lookup should succeed");
-    assert_eq!(mesh_by_key.id(), mesh_id);
-    assert_eq!(mesh_by_key.state(), HandleState::Loaded);
+    assert_eq!(binary_by_key.id(), binary_id);
+    assert_eq!(binary_by_key.state(), HandleState::Loaded);
 
     // Cleanup
     let _ = std::fs::remove_dir_all(&tmp);
@@ -236,56 +196,55 @@ fn development_catalog_provider_flow() {
     let cache_dir = temp_dir_unique("editor-flow");
 
     // 1. Write raw asset bytes to individual files in the cache directory
-    let mesh = sample_mesh();
-    let mesh_bytes = encode_mesh(&mesh);
-    std::fs::write(cache_dir.join("triangle.mesh"), &mesh_bytes)
-        .expect("failed to write mesh cache");
-
-    let png_bytes = minimal_2x2_png();
-    std::fs::write(cache_dir.join("test.png"), &png_bytes).expect("failed to write image cache");
+    std::fs::write(cache_dir.join("payload.bin"), BINARY_BYTES)
+        .expect("failed to write binary cache");
+    std::fs::write(cache_dir.join("message.txt"), TEXT_BYTES).expect("failed to write text cache");
 
     // 2. Create an DevelopmentCatalog, register each asset
-    let mesh_id = AssetId::new();
-    let image_id = AssetId::new();
+    let binary_id = AssetId::new();
+    let text_id = AssetId::new();
 
     let mut development_catalog = DevelopmentCatalog::new();
     development_catalog.register(
-        mesh_id,
-        "Mesh",
-        "triangle.mesh",
-        Some("meshes/triangle.mesh"),
+        binary_id,
+        "BinaryAsset",
+        "payload.bin",
+        Some("data/payload.bin"),
     );
-    development_catalog.register(image_id, "Image", "test.png", Some("textures/test.png"));
+    development_catalog.register(
+        text_id,
+        "TextAsset",
+        "message.txt",
+        Some("data/message.txt"),
+    );
 
     // 3. Create an DevelopmentProvider pointing at the cache dir
     let development_provider = DevelopmentProvider::new(&cache_dir);
 
     // 4. Create an AssetServer with loaders, add the catalog and provider
     let mut server = AssetServer::new();
-    server.register_loader(MeshLoader);
-    server.register_loader(ImageLoader);
+    server.register_loader(BinaryAssetLoader);
+    server.register_loader(TextAssetLoader);
     server.add_catalog(development_catalog);
     server.add_provider(development_provider);
 
     // 5. Load assets by key
-    let mesh_handle = server
-        .load_key::<Mesh>("meshes/triangle.mesh")
-        .expect("mesh key should resolve");
-    let image_handle = server
-        .load_key::<Image>("textures/test.png")
-        .expect("image key should resolve");
-    wait_for_handle_loaded(&mesh_handle);
-    wait_for_handle_loaded(&image_handle);
+    let binary_handle = server
+        .load_key::<BinaryAsset>("data/payload.bin")
+        .expect("binary key should resolve");
+    let text_handle = server
+        .load_key::<TextAsset>("data/message.txt")
+        .expect("text key should resolve");
+    wait_for_handle_loaded(&binary_handle);
+    wait_for_handle_loaded(&text_handle);
 
-    // Verify mesh
-    let loaded_mesh = mesh_handle.get().expect("mesh should be loaded");
-    assert_eq!(loaded_mesh.vertex_count(), 3);
-    assert_eq!(loaded_mesh.positions, mesh.positions);
+    // Verify binary asset
+    let loaded_binary = binary_handle.get().expect("binary asset should be loaded");
+    assert_eq!(loaded_binary.bytes, BINARY_BYTES);
 
-    // Verify image
-    let loaded_image = image_handle.get().expect("image should be loaded");
-    assert_eq!(loaded_image.width, 2);
-    assert_eq!(loaded_image.height, 2);
+    // Verify text asset
+    let loaded_text = text_handle.get().expect("text asset should be loaded");
+    assert_eq!(loaded_text.text.as_bytes(), TEXT_BYTES);
 
     // Cleanup
     let _ = std::fs::remove_dir_all(&cache_dir);
@@ -500,25 +459,22 @@ fn app_integration_with_all_plugins() {
     // 3. Register the runtime asset loaders on the AssetServer resource
     {
         let server = app.world.resource_mut::<AssetServer>();
-        server.register_loader(MeshLoader);
-        server.register_loader(ImageLoader);
+        server.register_loader(BinaryAssetLoader);
+        server.register_loader(TextAssetLoader);
     }
 
-    // 4. Load a mesh from bytes via load_from_bytes
-    let mesh = sample_mesh();
-    let mesh_bytes = encode_mesh(&mesh);
-    let mesh_id = AssetId::new();
+    // 4. Load a binary asset from bytes via load_from_bytes
+    let binary_id = AssetId::new();
 
     let handle = {
         let server = app.world.resource::<AssetServer>();
-        server.load_from_bytes::<Mesh>(mesh_id, &mesh_bytes)
+        server.load_from_bytes::<BinaryAsset>(binary_id, BINARY_BYTES)
     };
 
     // 5. Verify the handle is Loaded immediately (sync path)
     assert_eq!(handle.state(), HandleState::Loaded);
-    let loaded_mesh = handle.get().expect("mesh should be loaded");
-    assert_eq!(loaded_mesh.vertex_count(), 3);
-    assert_eq!(loaded_mesh.positions, mesh.positions);
+    let loaded_binary = handle.get().expect("binary asset should be loaded");
+    assert_eq!(loaded_binary.bytes, BINARY_BYTES);
 
     // 6. Run app.update() twice to process events through the command pipeline
     app.update();
@@ -527,36 +483,35 @@ fn app_integration_with_all_plugins() {
     // 7. Verify AssetEvent::Loaded was emitted via the ECS event system
     let events = app.world.read_events::<AssetEvent>().unwrap();
     assert_eq!(events.len(), 1);
-    assert!(matches!(&events[0], AssetEvent::Loaded { id, .. } if *id == mesh_id));
+    assert!(matches!(&events[0], AssetEvent::Loaded { id, .. } if *id == binary_id));
 
-    // Also test image loading through the App pipeline
-    let png_bytes = minimal_2x2_png();
-    let image_id = AssetId::new();
-    let image_catalog = TomlCatalog::from_toml(&format!(
+    // Also test text loading through the App pipeline
+    let text_id = AssetId::new();
+    let text_catalog = TomlCatalog::from_toml(&format!(
         "schema = 1\n\n\
          [[entries]]\n\
-         asset_id = \"{image_id}\"\n\
-         type_name = \"Texture\"\n\
+         asset_id = \"{text_id}\"\n\
+         type_name = \"TextAsset\"\n\
          content_group = 1\n\
          offset = 0\n\
          compressed_size = {}\n\
          uncompressed_size = {}\n\
-         keys = [\"project://assets/test.png\"]\n",
-        png_bytes.len(),
-        png_bytes.len()
+         keys = [\"project://assets/message.txt\"]\n",
+        TEXT_BYTES.len(),
+        TEXT_BYTES.len()
     ))
     .unwrap();
     app.world
         .resource_mut::<AssetServer>()
-        .add_catalog(image_catalog);
-    let image_handle = {
+        .add_catalog(text_catalog);
+    let text_handle = {
         let server = app.world.resource::<AssetServer>();
-        server.load_from_bytes::<Image>(image_id, &png_bytes)
+        server.load_from_bytes::<TextAsset>(text_id, TEXT_BYTES)
     };
-    assert_eq!(image_handle.state(), HandleState::Loaded);
-    assert_eq!(image_handle.get().unwrap().width, 2);
+    assert_eq!(text_handle.state(), HandleState::Loaded);
+    assert_eq!(text_handle.get().unwrap().text.as_bytes(), TEXT_BYTES);
 
-    // Two more updates to flush the image event
+    // Two more updates to flush the text event
     app.update();
     app.update();
 
@@ -569,5 +524,5 @@ fn app_integration_with_all_plugins() {
             _ => None,
         })
         .collect();
-    assert!(loaded_ids.contains(&image_id));
+    assert!(loaded_ids.contains(&text_id));
 }
