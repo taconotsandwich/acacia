@@ -9,20 +9,26 @@
 //!    triggers `ViolationKind::SpeedHack`; mirrored for `LocalTransform2D`.
 //! 3. `Health` range clamp — setting `current = -10.0` clamps to 0.
 //! 4. `AuthHandler::Reject` closes the connection before any
-//!    `NetEvent::Connected` is emitted.
+//!    `NetEvent::Connected` is emitted; the section-4 tests run over real
+//!    QUIC and so require the `quic` feature.
 
 #![cfg(feature = "authority")]
 
+#[cfg(feature = "quic")]
 use std::net::{SocketAddr, UdpSocket};
+#[cfg(feature = "quic")]
 use std::sync::Arc;
+#[cfg(feature = "quic")]
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "quic")]
 use acacia_app::App;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::LocalTransform3D;
 use acacia_ecs::World;
+#[cfg(feature = "quic")]
 use acacia_net::{
     AuthHandler, AuthResult, ClientData, JoinTicketIdentity, NetEvent, NetPlugin,
     NetworkCredentials, NetworkSession, QuicLocalDevelopmentIdentity, RejectReason,
@@ -260,17 +266,22 @@ fn velocity_over_cap_is_clamped() {
 // ---------------------------------------------------------------------------
 
 /// Always-reject auth handler used in the reject test.
+#[cfg(feature = "quic")]
 struct AlwaysReject;
+#[cfg(feature = "quic")]
 impl AuthHandler for AlwaysReject {
     fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> AuthResult {
         AuthResult::Reject(RejectReason::new("test policy: deny all"))
     }
 }
 
+#[cfg(feature = "quic")]
 const TEST_JOIN_TICKET: [u8; 93] = [0x5A; 93];
 
+#[cfg(feature = "quic")]
 struct AcceptTestTicket;
 
+#[cfg(feature = "quic")]
 fn accepted_client_data() -> ClientData {
     ClientData {
         join_ticket: Some(JoinTicketIdentity {
@@ -283,6 +294,7 @@ fn accepted_client_data() -> ClientData {
     }
 }
 
+#[cfg(feature = "quic")]
 impl AuthHandler for AcceptTestTicket {
     fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> AuthResult {
         if token == TEST_JOIN_TICKET {
@@ -293,19 +305,23 @@ impl AuthHandler for AcceptTestTicket {
     }
 }
 
+#[cfg(feature = "quic")]
 fn test_credentials() -> NetworkCredentials {
     NetworkCredentials::join_ticket(TEST_JOIN_TICKET.to_vec()).expect("test credentials")
 }
 
+#[cfg(feature = "quic")]
 fn addr(port: u16) -> SocketAddr {
     format!("127.0.0.1:{port}").parse().unwrap()
 }
 
+#[cfg(feature = "quic")]
 fn available_quic_addr() -> SocketAddr {
     let socket = UdpSocket::bind("127.0.0.1:0").expect("reserve UDP address");
     socket.local_addr().expect("reserved UDP address")
 }
 
+#[cfg(feature = "quic")]
 #[test]
 fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     let development =
@@ -486,6 +502,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     );
 }
 
+#[cfg(feature = "quic")]
 #[test]
 fn auth_reject_closes_connection_before_connected_event() {
     let development =

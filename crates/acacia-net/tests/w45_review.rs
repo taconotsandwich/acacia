@@ -10,7 +10,8 @@
 //!    entries for owned entities (B2 + B10 integration).
 //! 3. Replication + interest composition: tracker filters which entities
 //!    replication ships (B9 integration).
-//! 4. AuthRejected reason surfaces on the client side (S7 ergonomics).
+//! 4. AuthRejected reason surfaces on the client side (S7 ergonomics);
+//!    this one runs over real QUIC and so requires the `quic` feature.
 
 #![cfg(all(feature = "authority", feature = "interest", feature = "replication"))]
 
@@ -30,10 +31,11 @@ use acacia_net::replication::{
     NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
 };
 use acacia_net::{
-    ConnectionId, NetPlugin, NetworkCredentials, NetworkOwner, NetworkSession,
-    QuicLocalDevelopmentIdentity, Replicated, TransportConfig, ValidationBaseline,
+    ConnectionId, NetPlugin, NetworkOwner, NetworkSession, Replicated, ValidationBaseline,
     ValidatorRegistry,
 };
+#[cfg(feature = "quic")]
+use acacia_net::{NetworkCredentials, QuicLocalDevelopmentIdentity, TransportConfig};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -387,14 +389,17 @@ fn replication_gates_through_interest_tracker() {
 // 4) AuthRejected reason surfaces on the client.
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "quic")]
 struct RejectWithReason(&'static str);
 
+#[cfg(feature = "quic")]
 impl acacia_net::AuthHandler for RejectWithReason {
     fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> acacia_net::AuthResult {
         acacia_net::AuthResult::Reject(acacia_net::RejectReason::new(self.0))
     }
 }
 
+#[cfg(feature = "quic")]
 #[test]
 fn auth_reject_reason_surfaces_on_client_disconnect() {
     use std::time::{Duration, Instant};

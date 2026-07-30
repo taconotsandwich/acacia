@@ -1,3 +1,4 @@
+#[cfg(feature = "quic")]
 use super::*;
 
 #[test]
