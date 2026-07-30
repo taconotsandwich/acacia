@@ -67,6 +67,7 @@ mod disputed;
 mod reviewed_assets;
 mod reviewed_cli;
 mod reviewed_input;
+mod reviewed_loopback;
 mod reviewed_native_scripts;
 mod reviewed_navigation;
 mod reviewed_persistence;

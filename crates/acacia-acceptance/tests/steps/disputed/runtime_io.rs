@@ -1,25 +1,4 @@
 disputed_given!(
-    mapped_network_entities,
-    "one mapped server and client entity with an exact Health component"
-);
-disputed_when!(
-    deterministic_loopback_tick,
-    "the server changes Health and I pump exactly 1 deterministic loopback tick"
-);
-disputed_then!(
-    client_entity_mapping,
-    "the client retains exactly 1 entity mapping"
-);
-disputed_then!(
-    replicated_health,
-    "the client contains the exact changed Health component"
-);
-disputed_then!(
-    no_unrelated_network_message,
-    "no unrelated applied message is observed"
-);
-
-disputed_given!(
     quadrant_gpu_textures,
     "four reviewed 4-by-3 solid RGBA8 source textures and an empty 8-by-6 TextureStore target"
 );
