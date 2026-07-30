@@ -160,7 +160,7 @@ impl ScenarioAuthorityRecord {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AutomatedScenarioEvidenceRecord {
     authority: ScenarioAuthorityRecord,
-    fixture: FixtureIdentity,
+    fixture: Option<FixtureIdentity>,
     outcome: ScenarioOutcomeRecord,
 }
 
@@ -372,7 +372,7 @@ impl AutomatedEvidenceReport {
 impl AutomatedScenarioEvidenceRecord {
     pub(crate) fn from_runtime(
         authority: &ScenarioEvidenceAuthority,
-        fixture: FixtureIdentity,
+        fixture: Option<FixtureIdentity>,
         outcome: ScenarioOutcomeEvidence,
     ) -> Result<Self, String> {
         if outcome.execution_id() != authority.execution_id() {
@@ -385,6 +385,12 @@ impl AutomatedScenarioEvidenceRecord {
         if outcome.authority_digest() != authority.digest() {
             return Err(format!(
                 "scenario outcome authority digest does not match execution `{}`",
+                authority.execution_id()
+            ));
+        }
+        if authority.review_status() == ScenarioReviewStatus::Approved && fixture.is_none() {
+            return Err(format!(
+                "approved execution identity `{}` has no explicit fixture binding",
                 authority.execution_id()
             ));
         }
@@ -406,8 +412,8 @@ impl AutomatedScenarioEvidenceRecord {
     }
 
     #[must_use]
-    pub(crate) const fn fixture(&self) -> &FixtureIdentity {
-        &self.fixture
+    pub(crate) const fn fixture(&self) -> Option<&FixtureIdentity> {
+        self.fixture.as_ref()
     }
 
     #[must_use]

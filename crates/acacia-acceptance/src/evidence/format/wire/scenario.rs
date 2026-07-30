@@ -208,7 +208,7 @@ pub(super) struct WireScenarioExecution {
 pub(super) struct WireScenarioBody {
     pub(super) metadata: WireScenarioMetadata,
     pub(super) authority: WireScenarioAuthority,
-    pub(super) fixture: WireFixture,
+    pub(super) fixture: Option<WireFixture>,
     pub(super) declared_controls: WireDeclaredControls,
     pub(super) execution: WireScenarioExecution,
 }
@@ -277,7 +277,7 @@ impl WireScenarioBody {
                 fixture_inventory_digest: fixture_inventory_digest.clone(),
                 authority_digest: authority.authority_digest().clone(),
             },
-            fixture: WireFixture::from_identity(value.fixture()),
+            fixture: value.fixture().map(WireFixture::from_identity),
             declared_controls: WireDeclaredControls {
                 clock: metadata.clock.into(),
                 randomness: metadata.randomness.into(),

@@ -26,9 +26,12 @@ pub(in crate::qualification) fn evidence_from_manual_projection(
     let run = projection.run.clone();
     let mut mappings = Vec::with_capacity(metadata.len());
     for scenario in metadata {
-        let fixture = fixtures
-            .get(scenario.scenario_id.as_str())
-            .expect("fixture set equality was checked");
+        let fixture = fixtures.get(scenario.scenario_id.as_str()).ok_or_else(|| {
+            invalid_input(format!(
+                "manual scenario `{}` has no explicit fixture identity",
+                scenario.scenario_id
+            ))
+        })?;
         let execution_ids = scenario.execution_ids();
         let rows = execution_ids
             .iter()

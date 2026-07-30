@@ -9,10 +9,7 @@ mod run_authority;
 #[cfg(test)]
 mod test_support;
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fmt,
-};
+use std::{collections::BTreeMap, fmt};
 
 use acacia_validation::{
     AssessmentError, CatalogAssessment, CatalogCompleteness, CatalogValidationError,
@@ -140,7 +137,7 @@ pub fn qualify_acceptance_report(
         None,
     )?;
     authoritative_catalog.validate()?;
-    require_fixture_inventory(metadata, fixtures)?;
+    require_fixture_inventory(reviewed, fixtures)?;
     let current_fixture_digest =
         fixture_inventory_digest(fixtures).map_err(|error| invalid_input(error.to_string()))?;
     let view = envelope.qualification_view();
@@ -438,29 +435,11 @@ fn catalog_from_metadata(
 }
 
 fn require_fixture_inventory(
-    metadata: &[ScenarioMetadata],
+    reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
 ) -> Result<(), AcceptanceQualificationError> {
-    let metadata_ids = metadata
-        .iter()
-        .map(|scenario| scenario.scenario_id.as_str())
-        .collect::<BTreeSet<_>>();
-    let fixture_ids = fixtures.keys().map(String::as_str).collect::<BTreeSet<_>>();
-    if metadata_ids == fixture_ids {
-        return Ok(());
-    }
-    let missing = metadata_ids
-        .difference(&fixture_ids)
-        .copied()
-        .collect::<Vec<_>>();
-    let unexpected = fixture_ids
-        .difference(&metadata_ids)
-        .copied()
-        .collect::<Vec<_>>();
-    Err(AcceptanceQualificationError::InvalidInput(format!(
-        "resolved fixture identities do not exactly cover scenario metadata; \
-         missing={missing:?}, unexpected={unexpected:?}"
-    )))
+    crate::fixture::validate_scenario_fixture_inventory(reviewed.features(), fixtures)
+        .map_err(|error| invalid_input(error.to_string()))
 }
 
 fn oracle_strength(class: OracleClass, independence: OracleIndependence) -> OracleStrength {

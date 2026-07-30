@@ -21,7 +21,7 @@ mod lifecycle;
 #[derive(Clone, Debug)]
 pub(super) struct EvidenceSeed {
     pub(super) authority: ScenarioEvidenceAuthority,
-    pub(super) fixture: FixtureIdentity,
+    pub(super) fixture: Option<FixtureIdentity>,
 }
 
 #[derive(Clone, Debug)]
@@ -160,6 +160,12 @@ impl EvidenceAccumulator {
                 self.insert_record(seed.authority, seed.fixture, outcome)?;
             }
             ScenarioReviewStatus::Approved => {
+                let fixture = seed.fixture.ok_or_else(|| {
+                    format!(
+                        "approved execution identity `{execution_id}` has no explicit fixture \
+                         binding"
+                    )
+                })?;
                 let decision = decisions.get(&execution_id).ok_or_else(|| {
                     format!(
                         "approved execution identity `{execution_id}` has no capability decision"
@@ -171,7 +177,7 @@ impl EvidenceAccumulator {
                             execution_id,
                             RunnableScenario {
                                 authority: seed.authority,
-                                fixture: seed.fixture,
+                                fixture,
                                 capability_decision: decision.clone(),
                             },
                         );
@@ -182,13 +188,13 @@ impl EvidenceAccumulator {
                             decision,
                         )
                         .map_err(|error| error.to_string())?;
-                        self.insert_record(seed.authority, seed.fixture, outcome)?;
+                        self.insert_record(seed.authority, Some(fixture), outcome)?;
                     }
                     CapabilityPreflightStatus::Failed => {
                         let outcome =
                             ScenarioOutcomeEvidence::capability_failed(&seed.authority, decision)
                                 .map_err(|error| error.to_string())?;
-                        self.insert_record(seed.authority, seed.fixture, outcome)?;
+                        self.insert_record(seed.authority, Some(fixture), outcome)?;
                     }
                 }
             }
@@ -410,7 +416,7 @@ impl EvidenceAccumulator {
         match ScenarioOutcomeEvidence::completed(&expected.authority, completed) {
             Ok(outcome) => {
                 if let Err(error) =
-                    self.insert_record(expected.authority, expected.fixture, outcome)
+                    self.insert_record(expected.authority, Some(expected.fixture), outcome)
                 {
                     self.record_internal_error("scenario.record.invalid", error);
                 }
@@ -441,7 +447,7 @@ impl EvidenceAccumulator {
         ) {
             Ok(outcome) => {
                 if let Err(error) =
-                    self.insert_record(expected.authority, expected.fixture, outcome)
+                    self.insert_record(expected.authority, Some(expected.fixture), outcome)
                 {
                     self.record_internal_error("scenario.record.invalid", error);
                 }
@@ -466,7 +472,7 @@ impl EvidenceAccumulator {
     fn insert_record(
         &mut self,
         authority: ScenarioEvidenceAuthority,
-        fixture: FixtureIdentity,
+        fixture: Option<FixtureIdentity>,
         outcome: ScenarioOutcomeEvidence,
     ) -> Result<(), String> {
         let execution_id = authority.execution_id().clone();
@@ -619,7 +625,7 @@ impl EvidenceAccumulator {
         match ScenarioOutcomeEvidence::completed(&expected.authority, completed) {
             Ok(outcome) => {
                 if let Err(error) =
-                    self.insert_record(expected.authority, expected.fixture, outcome)
+                    self.insert_record(expected.authority, Some(expected.fixture), outcome)
                 {
                     self.record_internal_error("scenario.record.invalid", error);
                 }

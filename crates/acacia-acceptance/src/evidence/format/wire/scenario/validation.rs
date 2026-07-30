@@ -41,7 +41,11 @@ pub(super) fn recomputed_authority_digest(
 pub(super) fn validate_body(value: &WireScenarioBody, target: &WireTarget) -> Result<(), String> {
     value.metadata.execution.validate()?;
     validate_metadata(value, target)?;
-    value.fixture.validate()?;
+    if let Some(fixture) = &value.fixture {
+        fixture.validate()?;
+    } else if value.execution.outcome != WireScenarioOutcome::Disputed {
+        return Err("non-disputed scenario has no explicit fixture binding".to_owned());
+    }
     value.declared_controls.clock.validate()?;
     validate_unique(&value.declared_controls.adapters, "declared adapters")?;
     validate_unique(

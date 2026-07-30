@@ -167,7 +167,7 @@ pub(crate) struct QualificationScenario {
     pub(crate) scenario_digest: EvidenceDigest,
     pub(crate) metadata: QualificationScenarioMetadata,
     pub(crate) authority: QualificationScenarioAuthority,
-    pub(crate) fixture: QualificationFixture,
+    pub(crate) fixture: Option<QualificationFixture>,
     pub(crate) declared_controls: QualificationDeclaredControls,
     pub(crate) execution: QualificationScenarioExecution,
 }
@@ -311,7 +311,7 @@ fn scenario(
         scenario_digest: digest.clone(),
         metadata: metadata(&body.metadata)?,
         authority: authority(&body.authority)?,
-        fixture: fixture(&body.fixture)?,
+        fixture: body.fixture.as_ref().map(fixture).transpose()?,
         declared_controls: declared_controls(&body.declared_controls)?,
         execution: execution(&body.execution)?,
     })

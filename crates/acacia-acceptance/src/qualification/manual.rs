@@ -38,7 +38,7 @@ pub fn qualify_manual_evidence(
         None,
     )?
     .validate()?;
-    require_fixture_inventory(metadata, fixtures)?;
+    require_fixture_inventory(reviewed, fixtures)?;
     let fixture_digest =
         fixture_inventory_digest(fixtures).map_err(|error| invalid_input(error.to_string()))?;
     let view = submission.qualification_view();

@@ -4,7 +4,7 @@ use std::{
     io::Read as _,
     path::Path,
     process::Command,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use acacia_validation::{
@@ -14,10 +14,13 @@ use acacia_validation::{
 
 use super::{acceptance_catalog_digest, require_fixture_inventory, INVENTORY_DOCUMENT};
 use crate::{
+    bounded_process::{display_output, run_bounded},
     fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomatedEvidenceReport,
     AutomatedRunAuthority, AutomatedRunSubject, ExecutionTarget, FeatureCorpusSnapshot,
     FixtureIdentity, ReviewedFeatureCorpus,
 };
+
+const GIT_COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]
 pub struct AcceptanceRunAuthoritySeed {
@@ -35,8 +38,7 @@ impl AcceptanceRunAuthoritySeed {
         target: ExecutionTarget,
     ) -> Result<Self, String> {
         require_automated_authored_target(reviewed, target)?;
-        require_fixture_inventory(reviewed.metadata(), fixtures)
-            .map_err(|error| error.to_string())?;
+        require_fixture_inventory(reviewed, fixtures).map_err(|error| error.to_string())?;
         let repository_root = reviewed.repository_root();
         let (repository, captured) =
             capture_stable_repository_state(repository_root, |revision| {
@@ -253,15 +255,20 @@ fn capture_stable_observation<T>(
 }
 
 fn read_git_head(repository_root: &Path) -> Result<GitCommit, String> {
-    let output = Command::new("git")
+    let mut command = Command::new("git");
+    command
         .arg("-C")
         .arg(repository_root)
-        .args(["rev-parse", "--verify", "HEAD^{commit}"])
-        .output()
-        .map_err(|error| format!("derive trusted Git HEAD revision: {error}"))?;
+        .args(["rev-parse", "--verify", "HEAD^{commit}"]);
+    let output = run_bounded(
+        &mut command,
+        "derive trusted Git HEAD revision",
+        GIT_COMMAND_TIMEOUT,
+    )?;
     if !output.status.success() {
         return Err(command_failure(
             "derive trusted Git HEAD revision",
+            &output.stdout,
             &output.stderr,
         ));
     }
@@ -278,23 +285,33 @@ fn parse_git_head(output: &[u8]) -> Result<GitCommit, String> {
 }
 
 fn read_git_status(repository_root: &Path) -> Result<Vec<u8>, String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(repository_root)
-        .args(["status", "--porcelain=v1", "--untracked-files=all"])
-        .output()
-        .map_err(|error| format!("derive trusted Git worktree status: {error}"))?;
+    let mut command = Command::new("git");
+    command.arg("-C").arg(repository_root).args([
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=all",
+    ]);
+    let output = run_bounded(
+        &mut command,
+        "derive trusted Git worktree status",
+        GIT_COMMAND_TIMEOUT,
+    )?;
     if !output.status.success() {
         return Err(command_failure(
             "derive trusted Git worktree status",
+            &output.stdout,
             &output.stderr,
         ));
     }
     Ok(output.stdout)
 }
 
-fn command_failure(context: &str, stderr: &[u8]) -> String {
-    format!("{context}: {}", String::from_utf8_lossy(stderr).trim())
+fn command_failure(context: &str, stdout: &[u8], stderr: &[u8]) -> String {
+    format!(
+        "{context}: stdout: {}; stderr: {}",
+        display_output(stdout),
+        display_output(stderr)
+    )
 }
 
 #[cfg(test)]

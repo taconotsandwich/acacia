@@ -94,11 +94,13 @@ impl TestAuthorityScenario {
              @independence:{independence} @automation:{} \
              @timestep:1/60 @randomness:none @environment:{} \
              @adapter:runtime-play\n  \
-             Scenario: Scenario {}\n    Given prepared\n    When exercised\n    Then observed\n",
+             Scenario: Scenario {}\n    Given the local fixture project fixture-{}\n    \
+             And prepared\n    When exercised\n    Then observed\n",
             self.id(),
             self.id(),
             self.automation(),
             self.environment(),
+            self.id(),
             self.id(),
         )
     }

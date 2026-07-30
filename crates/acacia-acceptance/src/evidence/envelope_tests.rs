@@ -91,7 +91,8 @@ fn report(target: ExecutionTarget, fixture_outcome: FixtureOutcome) -> Automated
     )
     .unwrap();
     let record =
-        AutomatedScenarioEvidenceRecord::from_runtime(&authority, fixture(), outcome).unwrap();
+        AutomatedScenarioEvidenceRecord::from_runtime(&authority, Some(fixture()), outcome)
+            .unwrap();
     AutomatedEvidenceReport::new(
         target,
         EvidenceDigest::from_bytes(b"acceptance test catalog"),
@@ -236,7 +237,9 @@ fn qualification_view_borrows_the_exact_document_and_semantic_evidence() {
     assert_eq!(view.evidence.subject.target, envelope.target());
     assert_eq!(view.evidence.scenarios.len(), 1);
     assert_eq!(
-        view.evidence.scenarios[0].fixture.files[0].content.bytes,
+        view.evidence.scenarios[0].fixture.as_ref().unwrap().files[0]
+            .content
+            .bytes,
         b"[project]\nname = \"envelope-tests\"\n"
     );
     assert_eq!(

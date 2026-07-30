@@ -1,5 +1,7 @@
 use std::{collections::BTreeMap, fs, path::Path};
 
+use cucumber::gherkin::{Feature, GherkinEnv};
+
 use super::*;
 
 fn source_fixture() -> ScenarioTempDir {
@@ -245,6 +247,103 @@ fn fixture_inventory_digest_is_independent_of_checkout_location() {
         fixture_inventory_digest(&original_inventory).unwrap(),
         fixture_inventory_digest(&relocated_inventory).unwrap()
     );
+}
+
+#[test]
+fn fixture_resolution_distinguishes_fixtureless_and_explicitly_bound_scenarios() {
+    let source = source_fixture();
+    let local = ScenarioTempDir::create().unwrap();
+    let shared = ScenarioTempDir::create().unwrap();
+    fs::rename(source.path(), local.path().join("bound")).unwrap();
+    let feature = Feature::parse(
+        "\
+Feature: fixture authority
+
+  @scenario:fixtureless-001
+  Scenario: programmatic scenario
+    Given a programmatic seed
+
+  @scenario:bound-001
+  Scenario: file-bound scenario
+    Given the local fixture project bound
+",
+        GherkinEnv::default(),
+    )
+    .unwrap();
+
+    let features = [feature];
+    let fixtures = resolve_scenario_fixtures(&features, local.path(), shared.path()).unwrap();
+    assert_eq!(
+        fixtures.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["bound-001"]
+    );
+    assert_eq!(fixtures["bound-001"].name, "bound");
+    validate_scenario_fixture_inventory(&features, &fixtures).unwrap();
+
+    let mut missing = fixtures.clone();
+    missing.clear();
+    assert!(validate_scenario_fixture_inventory(&features, &missing).is_err());
+
+    let mut unexpected = fixtures.clone();
+    unexpected.insert("fixtureless-001".to_owned(), fixtures["bound-001"].clone());
+    assert!(validate_scenario_fixture_inventory(&features, &unexpected).is_err());
+
+    let mut wrong_authority = fixtures;
+    wrong_authority.get_mut("bound-001").unwrap().source_kind = FixtureSourceKind::Shared;
+    assert!(validate_scenario_fixture_inventory(&features, &wrong_authority).is_err());
+}
+
+#[test]
+fn fixture_resolution_rejects_multiple_explicit_bindings() {
+    let local = ScenarioTempDir::create().unwrap();
+    let shared = ScenarioTempDir::create().unwrap();
+    let feature = Feature::parse(
+        "\
+Feature: fixture authority
+
+  @scenario:ambiguous-001
+  Scenario: ambiguous file authority
+    Given the local fixture project first
+    And the shared sample project second
+",
+        GherkinEnv::default(),
+    )
+    .unwrap();
+
+    let error = resolve_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
+    assert!(error.to_string().contains("at most one explicit"));
+}
+
+#[test]
+fn empty_fixture_inventory_has_a_stable_bound_digest() {
+    let empty = BTreeMap::new();
+    let first = fixture_inventory_digest(&empty).unwrap();
+    let second = fixture_inventory_digest(&empty).unwrap();
+    assert_eq!(first, second);
+}
+
+#[test]
+fn fixture_resolution_rejects_duplicate_fixtureless_scenario_ids() {
+    let local = ScenarioTempDir::create().unwrap();
+    let shared = ScenarioTempDir::create().unwrap();
+    let feature = Feature::parse(
+        "\
+Feature: fixture authority
+
+  @scenario:duplicate-001
+  Scenario: first
+    Given a programmatic seed
+
+  @scenario:duplicate-001
+  Scenario: second
+    Given another programmatic seed
+",
+        GherkinEnv::default(),
+    )
+    .unwrap();
+
+    let error = resolve_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
+    assert!(error.to_string().contains("duplicate scenario ID"));
 }
 
 #[test]

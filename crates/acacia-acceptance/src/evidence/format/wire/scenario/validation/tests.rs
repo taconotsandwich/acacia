@@ -524,7 +524,7 @@ fn fixture_failure_must_expect_the_scenario_fixture() {
         observed_digest: None,
     };
 
-    assert!(validate_fixture_failures(&fixture, &[failure])
+    assert!(validate_fixture_failures(Some(&fixture), &[failure])
         .unwrap_err()
         .contains("different scenario fixture"));
 }

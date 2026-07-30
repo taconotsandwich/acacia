@@ -12,7 +12,7 @@ pub(super) fn validate(value: &WireScenarioBody) -> Result<(), String> {
     validate_negative_control_failures(&execution.negative_controls, &execution.failures)?;
     validate_capability_failures(&execution.capability_decisions, &execution.failures)?;
     validate_teardown_failures(&execution.teardown, &execution.failures)?;
-    validate_fixture_failures(&value.fixture, &execution.failures)
+    validate_fixture_failures(value.fixture.as_ref(), &execution.failures)
 }
 
 pub(super) fn validate_observation_failures(
@@ -193,14 +193,15 @@ pub(super) fn validate_teardown_failures(
 }
 
 pub(super) fn validate_fixture_failures(
-    fixture: &WireFixture,
+    fixture: Option<&WireFixture>,
     failures: &[WireScenarioFailure],
 ) -> Result<(), String> {
     for failure in failures {
         if let WireScenarioFailure::FixtureBinding { expected, .. } = failure {
-            if expected != fixture {
+            if fixture != Some(expected) {
                 return Err(
-                    "fixture-binding failure expects a different scenario fixture".to_owned(),
+                    "fixture-binding failure expects a missing or different scenario fixture"
+                        .to_owned(),
                 );
             }
         }

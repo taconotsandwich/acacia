@@ -500,7 +500,7 @@ fn missing_fixture_identity_fails_before_assessment() {
     let error = qualify(&repository, &metadata, &BTreeMap::new()).unwrap_err();
     assert!(error
         .to_string()
-        .contains("resolved fixture identities do not exactly cover"));
+        .contains("fixture identity inventory differs from explicit reviewed bindings"));
 }
 
 #[test]
@@ -513,7 +513,7 @@ fn extra_fixture_identity_fails_before_assessment() {
     let error = qualify(&repository, &metadata, &expected_fixtures).unwrap_err();
     assert!(error
         .to_string()
-        .contains("resolved fixture identities do not exactly cover"));
+        .contains("fixture identity inventory differs from explicit reviewed bindings"));
 }
 
 fn tolerance_policy(scenario: TestAuthorityScenario, tolerance: f64) -> ScenarioEvidencePolicy {

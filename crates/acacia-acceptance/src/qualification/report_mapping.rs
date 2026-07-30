@@ -39,9 +39,7 @@ pub(super) fn evidence_from_automated_projection(
     require_exact_projected_inventory(metadata, &reported)?;
     let mut mappings = Vec::with_capacity(metadata.len());
     for scenario in metadata {
-        let fixture = fixtures
-            .get(scenario.scenario_id.as_str())
-            .expect("fixture set equality was checked");
+        let fixture = fixtures.get(scenario.scenario_id.as_str());
         let execution_ids = scenario.execution_ids();
         let rows = execution_ids
             .iter()
@@ -193,7 +191,7 @@ fn require_exact_projected_inventory(
 fn validate_projected_scenario(
     reviewed: &ReviewedFeatureCorpus,
     expected: &ScenarioMetadata,
-    expected_fixture: &FixtureIdentity,
+    expected_fixture: Option<&FixtureIdentity>,
     actual: &QualificationScenario,
     projection: &AutomatedQualificationProjection,
 ) -> Result<(), AcceptanceQualificationError> {
@@ -289,32 +287,39 @@ fn expected_case_row_ordinal(
 
 fn validate_fixture(
     execution_id: &ScenarioExecutionId,
-    expected: &FixtureIdentity,
+    expected: Option<&FixtureIdentity>,
     actual: &QualificationScenario,
 ) -> Result<(), AcceptanceQualificationError> {
-    let files_match = actual.fixture.files.len() == expected.files.len()
-        && actual
-            .fixture
-            .files
-            .iter()
-            .zip(&expected.files)
-            .all(|(actual, expected)| {
-                actual.relative_path == expected.relative_path
-                    && actual.permission_mode == expected.permission_mode
-                    && actual.content.declared_length == expected.byte_length
-                    && actual.content.digest == expected.content_digest
-                    && actual.content.bytes == expected.contents
-            });
-    if actual.fixture.name == expected.name
-        && actual.fixture.source_kind == expected.source_kind
-        && actual.fixture.source_digest == expected.content_digest
-        && files_match
-    {
-        Ok(())
-    } else {
-        Err(invalid_input(format!(
-            "canonical fixture for `{execution_id}` differs from resolved fixture bytes"
-        )))
+    match (expected, actual.fixture.as_ref()) {
+        (None, None) => Ok(()),
+        (Some(expected), Some(actual)) => {
+            let files_match = actual.files.len() == expected.files.len()
+                && actual
+                    .files
+                    .iter()
+                    .zip(&expected.files)
+                    .all(|(actual, expected)| {
+                        actual.relative_path == expected.relative_path
+                            && actual.permission_mode == expected.permission_mode
+                            && actual.content.declared_length == expected.byte_length
+                            && actual.content.digest == expected.content_digest
+                            && actual.content.bytes == expected.contents
+                    });
+            if actual.name == expected.name
+                && actual.source_kind == expected.source_kind
+                && actual.source_digest == expected.content_digest
+                && files_match
+            {
+                return Ok(());
+            }
+            Err(invalid_input(format!(
+                "canonical fixture for `{execution_id}` differs from resolved fixture bytes"
+            )))
+        }
+        _ => Err(invalid_input(format!(
+            "canonical fixture binding for `{execution_id}` differs from the reviewed fixture \
+             inventory"
+        ))),
     }
 }
 

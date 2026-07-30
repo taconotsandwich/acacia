@@ -202,7 +202,7 @@ pub(super) fn automated_report_with_catalog_digest(
             records.push(
                 AutomatedScenarioEvidenceRecord::from_runtime(
                     &authority,
-                    fixtures[metadata.scenario_id.as_str()].clone(),
+                    Some(fixtures[metadata.scenario_id.as_str()].clone()),
                     outcome,
                 )
                 .unwrap(),

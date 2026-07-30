@@ -198,26 +198,87 @@ pub fn resolve_scenario_fixtures(
     local_fixtures: &Path,
     shared_samples: &Path,
 ) -> Result<BTreeMap<String, FixtureIdentity>, FixtureIsolationError> {
-    let mut identities_by_source = BTreeMap::new();
+    let selections = collect_scenario_fixture_selections(features)?;
+    let mut identities_by_source: BTreeMap<(FixtureSourceKind, String), FixtureIdentity> =
+        BTreeMap::new();
     let mut scenarios = BTreeMap::new();
+    for (scenario_id, selection) in selections {
+        let Some((source_kind, fixture_name)) = selection else {
+            continue;
+        };
+        let cache_key = (source_kind, fixture_name.clone());
+        let identity = if let Some(identity) = identities_by_source.get(&cache_key) {
+            identity.clone()
+        } else {
+            let identity = identify_fixture_source(
+                &fixture_name,
+                source_kind,
+                local_fixtures,
+                shared_samples,
+            )?;
+            identities_by_source.insert(cache_key, identity.clone());
+            identity
+        };
+        scenarios.insert(scenario_id, identity);
+    }
+    Ok(scenarios)
+}
+
+pub(crate) fn validate_scenario_fixture_inventory(
+    features: &[Feature],
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+) -> Result<(), FixtureIsolationError> {
+    let selections = collect_scenario_fixture_selections(features)?;
+    let expected = selections
+        .into_iter()
+        .filter_map(|(scenario_id, selection)| selection.map(|selection| (scenario_id, selection)))
+        .collect::<BTreeMap<_, _>>();
+    let expected_ids = expected.keys().map(String::as_str).collect::<Vec<_>>();
+    let actual_ids = fixtures.keys().map(String::as_str).collect::<Vec<_>>();
+    if expected_ids != actual_ids {
+        return Err(FixtureIsolationError::new(format!(
+            "fixture identity inventory differs from explicit reviewed bindings; \
+             expected={expected_ids:?}, actual={actual_ids:?}"
+        )));
+    }
+    for (scenario_id, fixture) in fixtures {
+        let (source_kind, fixture_name) = expected
+            .get(scenario_id)
+            .expect("exact fixture scenario inventory was checked");
+        if fixture.source_kind != *source_kind || fixture.name != *fixture_name {
+            return Err(FixtureIsolationError::new(format!(
+                "fixture identity for scenario `{scenario_id}` is {} `{}`; expected {} `{}`",
+                fixture.source_kind.as_str(),
+                fixture.name,
+                source_kind.as_str(),
+                fixture_name
+            )));
+        }
+    }
+    Ok(())
+}
+
+type ScenarioFixtureSelection = Option<(FixtureSourceKind, String)>;
+
+fn collect_scenario_fixture_selections(
+    features: &[Feature],
+) -> Result<BTreeMap<String, ScenarioFixtureSelection>, FixtureIsolationError> {
+    let mut selections = BTreeMap::new();
     for feature in features {
         for scenario in &feature.scenarios {
-            bind_scenario_fixture(
+            collect_scenario_fixture_selection(
                 scenario,
                 feature
                     .background
                     .as_ref()
                     .map(|background| background.steps.as_slice()),
                 None,
-                local_fixtures,
-                shared_samples,
-                &mut identities_by_source,
-                &mut scenarios,
+                &mut selections,
             )?;
         }
         for rule in &feature.rules {
             for scenario in &rule.scenarios {
-                bind_scenario_fixture(
+                collect_scenario_fixture_selection(
                     scenario,
                     feature
                         .background
@@ -226,25 +287,19 @@ pub fn resolve_scenario_fixtures(
                     rule.background
                         .as_ref()
                         .map(|background| background.steps.as_slice()),
-                    local_fixtures,
-                    shared_samples,
-                    &mut identities_by_source,
-                    &mut scenarios,
+                    &mut selections,
                 )?;
             }
         }
     }
-    Ok(scenarios)
+    Ok(selections)
 }
 
-fn bind_scenario_fixture(
+fn collect_scenario_fixture_selection(
     scenario: &Scenario,
     feature_background: Option<&[Step]>,
     rule_background: Option<&[Step]>,
-    local_fixtures: &Path,
-    shared_samples: &Path,
-    identities_by_source: &mut BTreeMap<(FixtureSourceKind, String), FixtureIdentity>,
-    scenarios: &mut BTreeMap<String, FixtureIdentity>,
+    selections: &mut BTreeMap<String, ScenarioFixtureSelection>,
 ) -> Result<(), FixtureIsolationError> {
     let scenario_id = scenario
         .tags
@@ -264,28 +319,23 @@ fn bind_scenario_fixture(
         .chain(scenario.steps.iter())
         .filter_map(|step| fixture_step_selection(&step.value))
         .collect::<Vec<_>>();
-    let [(source_kind, fixture_name)] = fixture_selections.as_slice() else {
-        return Err(FixtureIsolationError::new(format!(
-            "scenario `{scenario_id}` must resolve exactly one explicit local-fixture or \
-             shared-sample step; found {}",
-            fixture_selections.len()
-        )));
+    let selection = match fixture_selections.as_slice() {
+        [] => None,
+        [(source_kind, fixture_name)] => Some((*source_kind, (*fixture_name).to_owned())),
+        selections => {
+            return Err(FixtureIsolationError::new(format!(
+                "scenario `{scenario_id}` must resolve at most one explicit local-fixture or \
+                 shared-sample step; found {}",
+                selections.len()
+            )));
+        }
     };
-    let cache_key = (*source_kind, (*fixture_name).to_owned());
-    let identity = if let Some(identity) = identities_by_source.get(&cache_key) {
-        identity.clone()
-    } else {
-        let identity =
-            identify_fixture_source(fixture_name, *source_kind, local_fixtures, shared_samples)?;
-        identities_by_source.insert(cache_key, identity.clone());
-        identity
-    };
-    if scenarios
-        .insert((*scenario_id).to_owned(), identity)
+    if selections
+        .insert((*scenario_id).to_owned(), selection)
         .is_some()
     {
         return Err(FixtureIsolationError::new(format!(
-            "duplicate fixture binding for scenario `{scenario_id}`"
+            "duplicate scenario ID while resolving fixture authority: `{scenario_id}`"
         )));
     }
     Ok(())
@@ -508,6 +558,13 @@ impl ScenarioTempDir {
         let Some(path) = self.path.as_ref() else {
             return Ok(());
         };
+        #[cfg(windows)]
+        make_fixture_tree_writable(path).map_err(|error| {
+            FixtureIsolationError::new(format!(
+                "make scenario fixture directory removable {}: {error}",
+                path.display()
+            ))
+        })?;
         match fs::remove_dir_all(path) {
             Ok(()) => {
                 self.path = None;
@@ -523,6 +580,27 @@ impl ScenarioTempDir {
             ))),
         }
     }
+}
+
+#[cfg(windows)]
+fn make_fixture_tree_writable(root: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let path = entry.path();
+        let metadata = fs::symlink_metadata(&path)?;
+        if metadata.file_type().is_symlink() {
+            continue;
+        }
+        if metadata.is_dir() {
+            make_fixture_tree_writable(&path)?;
+        }
+        let mut permissions = metadata.permissions();
+        if permissions.readonly() {
+            permissions.set_readonly(false);
+            fs::set_permissions(path, permissions)?;
+        }
+    }
+    Ok(())
 }
 
 impl Drop for ScenarioTempDir {

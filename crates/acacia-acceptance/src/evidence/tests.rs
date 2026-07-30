@@ -139,7 +139,7 @@ fn seed_for_execution(
             evidence_policy(),
             review_status,
         ),
-        fixture: fixture(),
+        fixture: Some(fixture()),
     }
 }
 

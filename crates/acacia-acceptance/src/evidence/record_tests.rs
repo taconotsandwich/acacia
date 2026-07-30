@@ -96,7 +96,7 @@ fn passed_record(
     let policy = outcome_tests::policy();
     let authority = authority(&metadata, &policy, ScenarioReviewStatus::Approved);
     let outcome = completed_outcome(&authority, Some(true), artifacts, Vec::new());
-    AutomatedScenarioEvidenceRecord::from_runtime(&authority, fixture(), outcome).unwrap()
+    AutomatedScenarioEvidenceRecord::from_runtime(&authority, Some(fixture()), outcome).unwrap()
 }
 
 fn failed_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
@@ -109,7 +109,7 @@ fn failed_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
         ScenarioArtifactSet::default(),
         Vec::new(),
     );
-    AutomatedScenarioEvidenceRecord::from_runtime(&authority, fixture(), outcome).unwrap()
+    AutomatedScenarioEvidenceRecord::from_runtime(&authority, Some(fixture()), outcome).unwrap()
 }
 
 fn skipped_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
@@ -125,7 +125,7 @@ fn skipped_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
     )
     .unwrap();
     let outcome = completed_outcome(&authority, None, ScenarioArtifactSet::default(), vec![skip]);
-    AutomatedScenarioEvidenceRecord::from_runtime(&authority, fixture(), outcome).unwrap()
+    AutomatedScenarioEvidenceRecord::from_runtime(&authority, Some(fixture()), outcome).unwrap()
 }
 
 fn unavailable_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
@@ -135,7 +135,7 @@ fn unavailable_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
     let authority = authority(&metadata, &policy, ScenarioReviewStatus::Approved);
     let decision = unavailable_gpu_execution_decision(authority.execution_id().clone());
     let outcome = ScenarioOutcomeEvidence::capability_unavailable(&authority, &decision).unwrap();
-    AutomatedScenarioEvidenceRecord::from_runtime(&authority, fixture(), outcome).unwrap()
+    AutomatedScenarioEvidenceRecord::from_runtime(&authority, Some(fixture()), outcome).unwrap()
 }
 
 fn disputed_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
@@ -143,7 +143,7 @@ fn disputed_record(scenario_id: &str) -> AutomatedScenarioEvidenceRecord {
     let policy = outcome_tests::policy();
     let authority = authority(&metadata, &policy, ScenarioReviewStatus::Disputed);
     let outcome = ScenarioOutcomeEvidence::disputed(&authority).unwrap();
-    AutomatedScenarioEvidenceRecord::from_runtime(&authority, fixture(), outcome).unwrap()
+    AutomatedScenarioEvidenceRecord::from_runtime(&authority, None, outcome).unwrap()
 }
 
 fn expected_ids(
@@ -234,7 +234,7 @@ fn scenario_record_rejects_foreign_execution_identity_and_authority_digest() {
 
     let identity_error = AutomatedScenarioEvidenceRecord::from_runtime(
         &expected_authority,
-        fixture(),
+        Some(fixture()),
         foreign_outcome,
     )
     .unwrap_err();
@@ -262,11 +262,31 @@ fn scenario_record_rejects_foreign_execution_identity_and_authority_digest() {
 
     let digest_error = AutomatedScenarioEvidenceRecord::from_runtime(
         &expected_authority,
-        fixture(),
+        Some(fixture()),
         changed_outcome,
     )
     .unwrap_err();
     assert!(digest_error.contains("authority digest does not match"));
+}
+
+#[test]
+fn approved_record_rejects_a_missing_explicit_fixture_binding() {
+    let metadata = metadata(
+        "record-missing-fixture-001",
+        AcceptanceEnvironment::Headless,
+    );
+    let policy = outcome_tests::policy();
+    let authority = authority(&metadata, &policy, ScenarioReviewStatus::Approved);
+    let outcome = completed_outcome(
+        &authority,
+        Some(true),
+        ScenarioArtifactSet::default(),
+        Vec::new(),
+    );
+
+    let error =
+        AutomatedScenarioEvidenceRecord::from_runtime(&authority, None, outcome).unwrap_err();
+    assert!(error.contains("no explicit fixture binding"));
 }
 
 #[test]

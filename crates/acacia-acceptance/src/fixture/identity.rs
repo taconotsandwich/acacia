@@ -114,11 +114,6 @@ pub(crate) fn fixture_content_digest(files: &[FixtureFileIdentity]) -> EvidenceD
 pub fn fixture_inventory_digest(
     fixtures: &BTreeMap<String, FixtureIdentity>,
 ) -> Result<EvidenceDigest, FixtureIsolationError> {
-    if fixtures.is_empty() {
-        return Err(FixtureIsolationError::new(
-            "fixture inventory must not be empty".to_owned(),
-        ));
-    }
     let mut encoded = Vec::new();
     for (scenario_id, fixture) in fixtures {
         append_identity_field(&mut encoded, scenario_id.as_bytes());

@@ -113,7 +113,7 @@ pub fn qualify_acceptance_reports(
         None,
     )?
     .validate()?;
-    require_fixture_inventory(metadata, fixtures)?;
+    require_fixture_inventory(reviewed, fixtures)?;
 
     let mut disputed_scenario_ids = scenario_catalog
         .entries()

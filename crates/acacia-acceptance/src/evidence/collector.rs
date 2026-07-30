@@ -53,10 +53,7 @@ impl ScenarioEvidenceCollector {
             .iter()
             .filter(|metadata| target.matches(metadata))
         {
-            let fixture = fixtures
-                .get(metadata.scenario_id.as_str())
-                .expect("reviewed fixture inventory was validated")
-                .clone();
+            let fixture = fixtures.get(metadata.scenario_id.as_str()).cloned();
             for execution_id in metadata.execution_ids() {
                 let authority = reviewed.evidence_authority(&execution_id)?;
                 if authority.review_status() == ScenarioReviewStatus::Approved {
@@ -408,27 +405,8 @@ fn validate_fixture_inventory(
     reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
 ) -> Result<(), String> {
-    let metadata_ids = reviewed
-        .metadata()
-        .iter()
-        .map(|scenario| scenario.scenario_id.to_string())
-        .collect::<BTreeSet<_>>();
-    let fixture_ids = fixtures.keys().cloned().collect::<BTreeSet<_>>();
-    if metadata_ids == fixture_ids {
-        return Ok(());
-    }
-    let missing = metadata_ids
-        .difference(&fixture_ids)
-        .cloned()
-        .collect::<Vec<_>>();
-    let unexpected = fixture_ids
-        .difference(&metadata_ids)
-        .cloned()
-        .collect::<Vec<_>>();
-    Err(format!(
-        "fixture identity inventory does not exactly match reviewed scenarios; \
-         missing={missing:?}, unexpected={unexpected:?}"
-    ))
+    crate::fixture::validate_scenario_fixture_inventory(reviewed.features(), fixtures)
+        .map_err(|error| error.to_string())
 }
 
 fn execution_inventory_mismatch(
