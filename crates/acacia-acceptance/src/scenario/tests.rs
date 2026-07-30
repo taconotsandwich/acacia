@@ -48,6 +48,8 @@ mod navigation;
 mod negative_control_recording;
 mod plan_identity;
 mod reviewed_cli;
+#[cfg(unix)]
+mod reviewed_editor;
 mod reviewed_hierarchy;
 mod reviewed_imports;
 mod runtime_partition;
