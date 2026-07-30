@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
@@ -9,11 +9,10 @@ use acacia_storage::PersistenceManager;
 use acacia_validation::EvidenceDigest;
 
 use super::super::super::*;
+use crate::scenario::reviewed_persistence::decode_hex;
 pub(super) use crate::scenario::reviewed_persistence::{
-    apply_slot, FixtureLoadError, LivePersistenceState, ProjectionError,
-};
-use crate::scenario::reviewed_persistence::{
-    decode_hex, InspectedSave, InspectedValue, REVIEWED_FORMAT, REVIEWED_SCHEMA,
+    apply_slot, expected_inspection, reviewed_metadata, FixtureLoadError, LivePersistenceState,
+    ProjectionError,
 };
 
 const APPROVED_SAVE_HEX: &str =
@@ -100,38 +99,6 @@ pub(super) fn corrupt_save_bytes() -> Vec<u8> {
     let mut bytes = approved_save_bytes();
     bytes.pop();
     bytes
-}
-
-pub(super) fn expected_inspection(timestamp_unix_seconds: i64) -> InspectedSave {
-    InspectedSave {
-        format: REVIEWED_FORMAT,
-        schema: REVIEWED_SCHEMA,
-        timestamp_unix_seconds,
-        metadata: reviewed_metadata(),
-        fields: BTreeMap::from([
-            ("health".to_owned(), InspectedValue::Int64(87)),
-            (
-                "inventory".to_owned(),
-                InspectedValue::Array(vec![
-                    InspectedValue::String("bronze-key".to_owned()),
-                    InspectedValue::String("healing-herb".to_owned()),
-                    InspectedValue::String("moon-shard".to_owned()),
-                ]),
-            ),
-            (
-                "level".to_owned(),
-                InspectedValue::String("forest-temple".to_owned()),
-            ),
-            ("score".to_owned(), InspectedValue::Int64(4_200)),
-        ]),
-    }
-}
-
-pub(super) fn reviewed_metadata() -> BTreeMap<String, String> {
-    BTreeMap::from([
-        ("character".to_owned(), "Aria".to_owned()),
-        ("checkpoint".to_owned(), "forest-gate".to_owned()),
-    ])
 }
 
 pub(super) fn with_schema(mut bytes: Vec<u8>, schema: u32) -> Vec<u8> {

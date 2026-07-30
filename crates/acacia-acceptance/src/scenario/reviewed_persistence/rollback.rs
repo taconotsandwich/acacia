@@ -37,6 +37,7 @@ impl RecordedLiveProjection {
         }
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) const fn state(&self) -> &LivePersistenceState {
         &self.state
     }

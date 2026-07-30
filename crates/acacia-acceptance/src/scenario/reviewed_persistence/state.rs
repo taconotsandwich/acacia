@@ -1,3 +1,5 @@
+use std::fmt;
+
 use acacia_storage::{
     PersistenceError, PersistenceFields, PersistenceManager, PersistenceValue, SaveDocument,
 };
@@ -88,6 +90,15 @@ pub(in crate::scenario) enum ProjectionError {
 pub(in crate::scenario) enum FixtureLoadError {
     Persistence(PersistenceError),
     Projection(ProjectionError),
+}
+
+impl fmt::Display for FixtureLoadError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Persistence(error) => write!(formatter, "persistence error: {error}"),
+            Self::Projection(error) => write!(formatter, "projection error: {error:?}"),
+        }
+    }
 }
 
 pub(in crate::scenario) fn apply_slot(

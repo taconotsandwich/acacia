@@ -1,7 +1,14 @@
+mod driver;
 mod inspector;
 mod rollback;
 mod state;
 
+use std::collections::BTreeMap;
+
+pub(crate) use driver::ReviewedPersistenceDriver;
+pub use driver::{
+    ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,
+};
 pub(in crate::scenario) use inspector::{
     inspect_reviewed_save, inspect_save, InspectedSave, InspectedValue, ReviewedSaveError,
     REVIEWED_FORMAT, REVIEWED_SCHEMA,
@@ -10,9 +17,41 @@ pub(in crate::scenario) use rollback::{
     observe_rollback, qualify_rollback, RecordedLiveProjection, RecordedSlotProjection,
     RollbackExpectation, RollbackLoadOutcome, RollbackObservation, RollbackViolation,
 };
-pub(in crate::scenario) use state::{
-    apply_slot, FixtureLoadError, LivePersistenceState, ProjectionError,
-};
+pub(in crate::scenario) use state::{apply_slot, LivePersistenceState};
+#[cfg(test)]
+pub(in crate::scenario) use state::{FixtureLoadError, ProjectionError};
+
+pub(in crate::scenario) fn expected_inspection(timestamp_unix_seconds: i64) -> InspectedSave {
+    InspectedSave {
+        format: REVIEWED_FORMAT,
+        schema: REVIEWED_SCHEMA,
+        timestamp_unix_seconds,
+        metadata: reviewed_metadata(),
+        fields: BTreeMap::from([
+            ("health".to_owned(), InspectedValue::Int64(87)),
+            (
+                "inventory".to_owned(),
+                InspectedValue::Array(vec![
+                    InspectedValue::String("bronze-key".to_owned()),
+                    InspectedValue::String("healing-herb".to_owned()),
+                    InspectedValue::String("moon-shard".to_owned()),
+                ]),
+            ),
+            (
+                "level".to_owned(),
+                InspectedValue::String("forest-temple".to_owned()),
+            ),
+            ("score".to_owned(), InspectedValue::Int64(4_200)),
+        ]),
+    }
+}
+
+pub(in crate::scenario) fn reviewed_metadata() -> BTreeMap<String, String> {
+    BTreeMap::from([
+        ("character".to_owned(), "Aria".to_owned()),
+        ("checkpoint".to_owned(), "forest-gate".to_owned()),
+    ])
+}
 
 pub(in crate::scenario) fn decode_hex(source: &str) -> Result<Vec<u8>, String> {
     let compact = source

@@ -88,7 +88,8 @@ pub use scenario::{
     LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
     MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
     NetworkStateProjection, OnePumpReplicationObservation, PersistenceStoreAdapter,
-    PlatformBuildAdapter, ReviewedAssetAssertion, ReviewedRuntimeAssertion,
+    PlatformBuildAdapter, ReviewedAssetAssertion, ReviewedPersistenceAction,
+    ReviewedPersistenceAssertion, ReviewedPersistenceGiven, ReviewedRuntimeAssertion,
     RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
     RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
     ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
@@ -108,6 +109,7 @@ pub struct AcceptanceWorld {
     pub snapshot: Option<NodeFile>,
     pub frame: u64,
     reviewed_assets: scenario::ReviewedAssetDriver,
+    reviewed_persistence: scenario::ReviewedPersistenceDriver,
     reviewed_runtime: scenario::ReviewedRuntimeDriver,
 }
 

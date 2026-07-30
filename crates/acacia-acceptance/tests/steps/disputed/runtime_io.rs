@@ -56,61 +56,6 @@ disputed_then_regex!(
 );
 
 disputed_given!(
-    reviewed_live_persistence_values,
-    "exact reviewed live values for level, score, health, and inventory"
-);
-disputed_given!(empty_save_slot, "an empty scenario-owned save slot");
-disputed_when!(save_live_state, "I save the live state to that slot");
-disputed_then!(
-    inspect_acsv_artifact,
-    "an independent ACSV artifact inspector reports the exact typed fields and container metadata"
-);
-disputed_then!(
-    live_state_unchanged,
-    "the live state remains exactly unchanged"
-);
-disputed_given!(
-    independently_authored_save,
-    "an independently authored approved save with the reviewed typed projection"
-);
-disputed_given!(
-    sentinel_live_state,
-    "live state contains distinct sentinel values"
-);
-disputed_when!(load_approved_save, "I load the approved save");
-disputed_then!(
-    loaded_save_projection,
-    "the live typed state exactly matches the reviewed save projection"
-);
-disputed_given!(
-    recorded_live_state,
-    "live state has a recorded typed projection"
-);
-disputed_given!(
-    corrupt_save_slot,
-    "the save slot contains a corrupt payload with recorded digest D"
-);
-disputed_when!(load_corrupt_save, "I load the corrupt save slot");
-disputed_then!(invalid_save_error, "a typed invalid-data error is returned");
-disputed_then!(
-    failed_load_state_unchanged,
-    "the live state exactly matches its recorded projection"
-);
-disputed_then!(failed_load_slot_unchanged, "the save slot digest remains D");
-disputed_given!(
-    unsupported_schema_save_slot,
-    "the save slot contains a structurally valid schema-2 container with recorded digest D"
-);
-disputed_when!(
-    load_unsupported_schema_save,
-    "I load the unsupported-schema save slot"
-);
-disputed_then!(
-    unsupported_schema_error,
-    "a typed unsupported-schema error identifies schema version 2"
-);
-
-disputed_given!(
     sub_unit_navigation_graph,
     "a reviewed two-route navigation graph whose passable area costs are below one"
 );
