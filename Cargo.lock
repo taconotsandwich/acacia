@@ -1953,8 +1953,6 @@ dependencies = [
  "acacia-derive",
  "acacia-ecs",
  "acacia-profiler",
- "acacia-scripting-core",
- "acacia-scripting-ffi",
  "glam 0.30.10",
  "hashbrown 0.17.1",
  "insta",

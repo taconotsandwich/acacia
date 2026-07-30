@@ -8,7 +8,6 @@ publish = false
 default = []
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
-ffi-test-support = ["acacia-scripting-ffi/internal-core3d"]
 profiler = ["dep:acacia-profiler"]
 
 [dependencies]
@@ -22,15 +21,8 @@ smallvec = { workspace = true }
 
 [dev-dependencies]
 acacia-derive = { path = "../acacia-derive" }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
-acacia-scripting-ffi = { path = "../acacia-scripting-ffi", features = ["acacia-camera"] }
 insta = { workspace = true }
 proptest = { workspace = true }
-
-[[test]]
-name = "ffi_tests"
-path = "tests/ffi_tests.rs"
-required-features = ["dimension-3d", "ffi-test-support"]
 
 [[test]]
 name = "property_tests"

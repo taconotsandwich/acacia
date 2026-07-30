@@ -116,17 +116,17 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "isolation.tween-ffi-test-compile",
-            "tween FFI test compile",
+            "scripting FFI tween test compile",
             "cargo",
             vec![
                 "test",
                 "-p",
-                "acacia-tween",
+                "acacia-scripting-ffi",
                 "--no-default-features",
                 "--features",
-                "dimension-3d,ffi-test-support",
+                "acacia-camera,internal-core3d",
                 "--test",
-                "ffi_tests",
+                "tween_ffi",
                 "--no-run",
             ],
         )

@@ -219,6 +219,11 @@ serde_json.workspace = true
 serde.workspace = true
 xxhash-rust.workspace = true
 
+[[test]]
+name = "tween_ffi"
+path = "tests/tween_ffi.rs"
+required-features = ["acacia-camera", "internal-core3d"]
+
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, default-features = false, features = ["rt-multi-thread", "fs", "sync", "macros"] }
 

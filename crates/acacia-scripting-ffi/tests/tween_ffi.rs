@@ -4,8 +4,6 @@
 //! entry points exposed by `acacia_scripting_ffi::ffi::tween`, and clears the
 //! pointer on the way out so other tests start clean.
 
-#![cfg(feature = "dimension-3d")]
-
 use acacia_core::Entity;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
