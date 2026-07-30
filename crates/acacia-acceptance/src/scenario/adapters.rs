@@ -1,5 +1,6 @@
 mod asset_server;
 mod cli_process;
+mod import_process;
 mod input_frame;
 mod installation;
 mod loopback;
@@ -20,6 +21,7 @@ use super::{
 
 pub use asset_server::AssetServerAdapter;
 pub use cli_process::CliProcessAdapter;
+pub use import_process::ImportProcessAdapter;
 pub use input_frame::InputFrameAdapter;
 pub(crate) use installation::fixed_timestep_seconds;
 pub(super) use installation::InstalledAdapterRegistry;

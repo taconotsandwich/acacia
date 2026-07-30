@@ -24,9 +24,8 @@ impl std::error::Error for ExecutableArtifactError {}
 pub(crate) enum ExecutableRole {
     AcaciaCli,
     AcceptanceTest,
-    NativeScriptProbe,
-    #[cfg(test)]
     ImportWorker,
+    NativeScriptProbe,
     #[cfg(test)]
     EditorUiDriver,
     #[cfg(test)]
@@ -38,9 +37,8 @@ impl ExecutableRole {
         match self {
             Self::AcaciaCli => "ACACIA_ACCEPTANCE_ACACIA_PATH",
             Self::AcceptanceTest => "ACACIA_ACCEPTANCE_TEST_PATH",
-            Self::NativeScriptProbe => "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
-            #[cfg(test)]
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
+            Self::NativeScriptProbe => "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
             #[cfg(test)]
             Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
             #[cfg(test)]
@@ -54,12 +52,11 @@ impl ExecutableRole {
             Self::AcceptanceTest => {
                 format!("acacia-acceptance-test{}", std::env::consts::EXE_SUFFIX)
             }
-            Self::NativeScriptProbe => {
-                acacia_dylib::dylib_filename("acacia-acceptance-native-script-probe")
-            }
-            #[cfg(test)]
             Self::ImportWorker => {
                 format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)
+            }
+            Self::NativeScriptProbe => {
+                acacia_dylib::dylib_filename("acacia-acceptance-native-script-probe")
             }
             #[cfg(test)]
             Self::EditorUiDriver => {

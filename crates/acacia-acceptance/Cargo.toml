@@ -24,6 +24,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-gpu = { path = "../acacia-gpu" }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain", "import-worker-fixtures"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["replication"] }
@@ -64,7 +65,6 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 
 [dev-dependencies]
 acacia-build = { path = "../acacia-build" }
-acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain", "import-worker-fixtures"] }
 acacia-import-cli = { path = "../acacia-import-cli", features = ["import-worker-fixtures"] }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }
