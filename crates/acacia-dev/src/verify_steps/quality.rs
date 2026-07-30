@@ -2,6 +2,7 @@ pub(crate) fn quality_steps() -> Vec<Step> {
     let mut steps = crate::formal::formal_reachability_steps();
     steps.extend(crate::formal::formal_structure_steps());
     steps.extend([
+        quality_toolchain_pin_step(),
         quality_dependency_contract_step(),
         quality_managed_abi_contract_step(),
         quality_runtime_clean_warnings_step(),
@@ -11,6 +12,18 @@ pub(crate) fn quality_steps() -> Vec<Step> {
         quality_deny_step(),
     ]);
     steps
+}
+
+fn quality_toolchain_pin_step() -> Step {
+    Step::command(
+        "quality.toolchain-pins",
+        "active Rust and .NET toolchain pins",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "toolchain-check"],
+    )
+    .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(300))
 }
 
 fn quality_dependency_contract_step() -> Step {

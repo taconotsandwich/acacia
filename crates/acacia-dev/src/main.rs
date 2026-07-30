@@ -26,6 +26,7 @@ mod process_helpers;
 #[cfg(test)]
 mod source_text_ratchet;
 mod test_artifacts;
+mod toolchain;
 mod ui_session;
 mod verify;
 mod warnings;
@@ -97,6 +98,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "managed-native-ffi" => managed_artifacts::stage_managed_native_ffi(args),
         "plan" => verify::plan(args),
         "tiers" => verify::tiers(args),
+        "toolchain-check" => toolchain::check(args),
         "warnings" => warnings::warnings(args),
         "help" | "-h" | "--help" => {
             print_help();

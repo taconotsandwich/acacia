@@ -441,6 +441,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "formal.reachability.tilemap-collision-regeneration",
             "formal.materialize-structure",
             "formal.structure-gate",
+            "quality.toolchain-pins",
             "quality.dependency-contract",
             "quality.managed-abi-contract",
             "quality.warnings-runtime-clean",
@@ -458,6 +459,20 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             && step.args.contains(&"--test")
             && step.args.contains(&"managed_abi_contract")
     }));
+    let toolchain = steps
+        .iter()
+        .find(|step| step.id.as_str() == "quality.toolchain-pins")
+        .expect("quality tier must verify active toolchain pins");
+    assert_eq!(
+        toolchain.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
+    assert_eq!(
+        toolchain.args,
+        vec!["run", "-p", "acacia-dev", "--", "toolchain-check"]
+    );
+    assert!(toolchain.no_cache);
+    assert!(!toolchain.cache_eligible());
     let runtime_clean = steps
         .iter()
         .find(|step| step.id.as_str() == "quality.warnings-runtime-clean")
@@ -519,6 +534,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
         assert!(editor.args.windows(2).any(|pair| pair == ["-p", package]));
     }
     for id in [
+        "quality.toolchain-pins",
         "quality.dependency-contract",
         "quality.cargo-machete",
         "quality.cargo-deny",
