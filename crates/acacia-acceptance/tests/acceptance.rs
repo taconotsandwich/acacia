@@ -96,7 +96,7 @@ fn main() {
             eprintln!("acceptance runner capability policy failed: {error}");
             std::process::exit(1);
         });
-    let probes = collect_host_capability_probes(&capabilities).unwrap_or_else(|error| {
+    let probes = collect_host_capability_probes(&capabilities, target).unwrap_or_else(|error| {
         eprintln!("acceptance runner capability probes failed: {error}");
         std::process::exit(1);
     });
