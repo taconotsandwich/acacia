@@ -84,7 +84,7 @@ enum PreparedInput {
         action: ActionId,
         type_id: u64,
         valid_schema_hash: u64,
-        before: oracle::InputProjection,
+        before: Box<oracle::InputProjection>,
     },
 }
 
@@ -98,7 +98,7 @@ struct MalformedInputResult {
 #[derive(Debug)]
 enum ReviewedInputResult {
     Routing(Vec<RoutingFrameProjection>),
-    Malformed(MalformedInputResult),
+    Malformed(Box<MalformedInputResult>),
 }
 
 #[derive(Debug, Default)]
@@ -183,7 +183,7 @@ impl AcceptanceWorld {
                     action,
                     type_id,
                     valid_schema_hash,
-                    before,
+                    before: Box::new(before),
                 }
             }
         };
@@ -251,11 +251,11 @@ impl AcceptanceWorld {
                 input.set_provider(Box::new(provider));
                 input.poll_tick();
                 let after = oracle::InputProjection::capture(&input, action);
-                ReviewedInputResult::Malformed(MalformedInputResult {
+                ReviewedInputResult::Malformed(Box::new(MalformedInputResult {
                     error: None,
-                    before,
+                    before: *before,
                     after,
-                })
+                }))
             }
             (action, prepared) => {
                 return Err(format!(

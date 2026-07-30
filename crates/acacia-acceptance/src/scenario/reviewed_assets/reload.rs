@@ -138,7 +138,7 @@ pub(super) fn load_selection_baseline(adapter: &AssetServerAdapter) -> Result<()
     let id = reload_id()?;
     let handle = server.load_from_bytes::<TextAsset>(id, b"old");
     if handle.state() != HandleState::Loaded
-        || !handle.get().is_some_and(|asset| asset.text == "b:old")
+        || handle.get().is_none_or(|asset| asset.text != "b:old")
     {
         return Err("catalogued sound.b baseline did not load as b:old".to_owned());
     }
@@ -178,7 +178,7 @@ pub(super) fn prepare_failure_baseline(adapter: &AssetServerAdapter) -> Result<(
     server.add_catalog(reload_catalog(id, "asset.b", "TextAsset")?);
     let handle = server.load_from_bytes::<TextAsset>(id, b"old");
     if handle.state() != HandleState::Loaded
-        || !handle.get().is_some_and(|asset| asset.text == "b:old")
+        || handle.get().is_none_or(|asset| asset.text != "b:old")
     {
         return Err("TextAsset failure-control baseline did not load as b:old".to_owned());
     }
