@@ -32,6 +32,20 @@ fn validate_managed_abi_version(actual: i32) -> Result<(), ScriptingError> {
     )))
 }
 
+fn managed_bootstrap_error(rc: i32) -> ScriptingError {
+    let detail = std::env::var("ACACIA_MANAGED_BOOTSTRAP_ERROR")
+        .ok()
+        .map(|detail| detail.trim().to_owned())
+        .filter(|detail| !detail.is_empty());
+    match detail {
+        Some(detail) => {
+            std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+            ScriptingError::ManagedLoadFailed(detail)
+        }
+        None => ScriptingError::LoadFailed(rc),
+    }
+}
+
 /// A NativeAOT runtime. On most targets it is loaded from a pre-compiled shared
 /// library; on iOS, where `dlopen` of an app-private library is not available,
 /// it is bound to the managed archive statically linked into the app binary.
@@ -90,7 +104,7 @@ impl NativeAotRuntime {
         // Safety: The function pointer was resolved from a valid NativeAOT build.
         let rc = unsafe { (self.init)() };
         if rc != 0 {
-            return Err(ScriptingError::LoadFailed(rc));
+            return Err(managed_bootstrap_error(rc));
         }
         Ok((
             ScriptDispatcher {
@@ -126,6 +140,26 @@ mod tests {
                     i32::MAX
                 )
         ));
+    }
+
+    #[test]
+    fn bootstrap_failure_reports_managed_exception_text_once() {
+        std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+        assert!(matches!(
+            managed_bootstrap_error(-1),
+            ScriptingError::LoadFailed(-1)
+        ));
+
+        std::env::set_var(
+            "ACACIA_MANAGED_BOOTSTRAP_ERROR",
+            "  System.TypeInitializationException: registration failed\n   at Register()  ",
+        );
+        assert!(matches!(
+            managed_bootstrap_error(-1),
+            ScriptingError::ManagedLoadFailed(detail)
+                if detail == "System.TypeInitializationException: registration failed\n   at Register()"
+        ));
+        assert!(std::env::var_os("ACACIA_MANAGED_BOOTSTRAP_ERROR").is_none());
     }
 
     #[test]

@@ -99,7 +99,7 @@ pub(crate) fn load_managed_scripts(
     if coreclr::first_coreclr_runtime_config(&scripts_dir).is_some() {
         return coreclr::load_coreclr_scripts(app, &scripts_dir);
     }
-    if nativeaot::load_native_scripts(app, &scripts_dir) {
+    if nativeaot::load_native_scripts(app, &scripts_dir)? {
         Ok(())
     } else {
         let has_files = collect_files(&scripts_dir)

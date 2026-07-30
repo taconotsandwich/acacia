@@ -6,7 +6,10 @@ pub(super) struct ManagedNativeRuntimeResource {
 
 impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
 
-pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
+pub(super) fn load_native_scripts(
+    app: &mut App,
+    scripts_dir: &std::path::Path,
+) -> Result<bool, String> {
     // `acacia_managed_init` loads the paired ECS field map, but the managed
     // probe list cannot see every staged layout: NativeAOT has no
     // `Assembly.Location`, and the macOS .app bundle stages scripts in
@@ -20,26 +23,15 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
         std::env::set_var("ACACIA_MANAGED_FIELD_MAP_PATH", &field_map);
     }
     let Some((runtime_result, source)) = open_native_runtime(scripts_dir) else {
-        return false;
+        return Ok(false);
     };
-    let runtime = match runtime_result {
-        Ok(runtime) => runtime,
-        Err(error) => {
-            tracing::error!("failed to load NativeAOT scripts: {error}");
-            return false;
-        }
-    };
-    if let Err(error) = runtime.validate_abi() {
-        tracing::error!("failed to validate NativeAOT scripts: {error}");
-        return false;
-    }
-    let owner = match super::play::begin_managed_play_session() {
-        Ok(owner) => owner,
-        Err(error) => {
-            tracing::error!("failed to begin NativeAOT managed play session: {error}");
-            return false;
-        }
-    };
+    let runtime =
+        runtime_result.map_err(|error| format!("failed to load NativeAOT scripts: {error}"))?;
+    runtime
+        .validate_abi()
+        .map_err(|error| format!("failed to validate NativeAOT scripts: {error}"))?;
+    let owner = super::play::begin_managed_play_session()
+        .map_err(|error| format!("failed to begin NativeAOT managed play session: {error}"))?;
     app.world
         .insert_resource(super::play::ManagedPlaySessionOwner(owner));
     super::play::register_packaged_managed_play_shutdown(app);
@@ -57,8 +49,7 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
             .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
         app.world.remove_resource::<ManagedNativeRuntimeResource>();
         super::play::cancel_managed_play_session_start(&mut app.world, owner);
-        tracing::error!("failed to load NativeAOT scripts: world pointer is unavailable");
-        return false;
+        return Err("failed to load NativeAOT scripts: world pointer is unavailable".to_string());
     };
     if let Err(error) = super::play::activate_managed_play_generation(&app.world) {
         drop(_world_guard);
@@ -68,14 +59,13 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
                 .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
             app.world.remove_resource::<ManagedNativeRuntimeResource>();
         }
-        tracing::error!(
+        return Err(format!(
             "failed to activate NativeAOT managed play generation: {error}{}",
             cleanup
                 .err()
                 .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
                 .unwrap_or_default()
-        );
-        return false;
+        ));
     }
 
     let initialization = app
@@ -93,14 +83,13 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
                     .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
                 app.world.remove_resource::<ManagedNativeRuntimeResource>();
             }
-            tracing::error!(
+            return Err(format!(
                 "failed to initialize NativeAOT scripts: {error}{}",
                 cleanup
                     .err()
                     .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
                     .unwrap_or_default()
-            );
-            return false;
+            ));
         }
     };
     app.world.insert_resource(dispatcher);
@@ -112,7 +101,7 @@ pub(super) fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) 
         });
     acacia_script_cs::reconcile_managed_lifecycle_graph(app);
     tracing::info!("loaded NativeAOT scripts from {source}");
-    true
+    Ok(true)
 }
 
 type NativeRuntimeLoad = (
