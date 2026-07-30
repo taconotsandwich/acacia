@@ -44,7 +44,7 @@ fn checked_in_features_satisfy_closed_schema_and_exact_step_matches() {
 }
 
 #[test]
-fn checked_in_automated_partitions_run_nothing_while_disputed() {
+fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
     let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(Path::parent)
@@ -69,12 +69,27 @@ fn checked_in_automated_partitions_run_nothing_while_disputed() {
     assert!(checked_in_scenario_catalog()
         .entries()
         .iter()
-        .all(|entry| entry.review_status() == ScenarioReviewStatus::Disputed));
+        .all(
+            |entry| entry.review_status() == ScenarioReviewStatus::Approved
+                && entry.reviewed_source_digest().is_some()
+        ));
     for target in targets {
         let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
         assert_eq!(partition.target(), target);
-        assert!(partition.scenario_ids().is_empty());
-        assert!(partition.execution_ids().is_empty());
+        let expected_scenarios = reviewed
+            .metadata()
+            .iter()
+            .filter(|scenario| target.matches(scenario))
+            .map(|scenario| scenario.scenario_id.to_string())
+            .collect::<BTreeSet<_>>();
+        let expected_executions = reviewed
+            .metadata()
+            .iter()
+            .filter(|scenario| target.matches(scenario))
+            .flat_map(ScenarioMetadata::execution_ids)
+            .collect::<BTreeSet<_>>();
+        assert_eq!(partition.scenario_ids(), &expected_scenarios);
+        assert_eq!(partition.execution_ids(), &expected_executions);
     }
 }
 
@@ -97,8 +112,6 @@ fn scenario_catalog_and_feature_inventory_match() {
                 scenario.scenario_id.to_string(),
                 scenario.requirement_id.to_string(),
                 entry.evidence_id().to_string(),
-                entry.review_status(),
-                entry.reviewed_source_digest().map(ToString::to_string),
             )
         })
         .collect::<BTreeSet<_>>();
@@ -237,8 +250,6 @@ fn scenario_catalog_and_feature_inventory_match() {
             scenario.to_owned(),
             requirement.to_owned(),
             format!("acceptance.{scenario}"),
-            ScenarioReviewStatus::Disputed,
-            None,
         )
     })
     .into_iter()

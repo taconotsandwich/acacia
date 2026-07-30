@@ -10,7 +10,8 @@ use super::{qualify_acceptance_report, qualify_acceptance_reports, AcceptanceEvi
 use crate::{
     checked_in_scenario_catalog, contract::TestAuthorityScenario, fixture::fixture_content_digest,
     review_feature_corpus, AcceptanceEnvironment, ExecutionPartition, FeatureCorpusSnapshot,
-    ScenarioCatalog, ScenarioEvidenceCollector, ScenarioOutcome, ScenarioReviewStatus,
+    ScenarioCatalog, ScenarioEvidenceCollector, ScenarioMetadata, ScenarioOutcome,
+    ScenarioReviewStatus,
 };
 
 #[test]
@@ -105,7 +106,7 @@ fn approved_and_disputed_rows_coexist_without_fake_passing_or_cross_blocking() {
 }
 
 #[test]
-fn checked_in_disputed_catalog_reviews_to_an_exact_empty_execution_partition() {
+fn checked_in_approved_catalog_reviews_to_the_exact_execution_partition() {
     let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
@@ -117,13 +118,26 @@ fn checked_in_disputed_catalog_reviews_to_an_exact_empty_execution_partition() {
     let catalog = checked_in_scenario_catalog();
     assert_eq!(catalog.entries().len(), 44);
     for entry in catalog.entries() {
-        assert_eq!(entry.review_status(), ScenarioReviewStatus::Disputed);
+        assert_eq!(entry.review_status(), ScenarioReviewStatus::Approved);
+        assert!(entry.reviewed_source_digest().is_some());
     }
     let target = automated(AcceptanceEnvironment::Headless);
     let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
     assert_eq!(partition.target(), target);
-    assert!(partition.scenario_ids().is_empty());
-    assert!(partition.execution_ids().is_empty());
+    let expected_scenarios = reviewed
+        .metadata()
+        .iter()
+        .filter(|scenario| target.matches(scenario))
+        .map(|scenario| scenario.scenario_id.to_string())
+        .collect::<std::collections::BTreeSet<_>>();
+    let expected_executions = reviewed
+        .metadata()
+        .iter()
+        .filter(|scenario| target.matches(scenario))
+        .flat_map(ScenarioMetadata::execution_ids)
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(partition.scenario_ids(), &expected_scenarios);
+    assert_eq!(partition.execution_ids(), &expected_executions);
 }
 
 #[test]

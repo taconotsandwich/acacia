@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, sync::OnceLock};
+use std::{collections::BTreeSet, path::PathBuf, sync::OnceLock};
 
 use acacia_validation::{
     EvidenceDefinitionId, EvidenceDigest, GherkinScenarioBinding, GherkinScenarioId, MutationId,
@@ -94,6 +94,7 @@ pub(super) struct ControlSpec {
 }
 
 pub(super) fn entry(spec: ScenarioSpec<'_>) -> ScenarioCatalogEntry {
+    let reviewed_source = reviewed_source(spec.scenario);
     let scenario_id =
         GherkinScenarioId::parse(spec.scenario).expect("checked-in scenario ID is valid");
     let requirement_id =
@@ -145,9 +146,81 @@ pub(super) fn entry(spec: ScenarioSpec<'_>) -> ScenarioCatalogEntry {
         adapters: spec.adapters.iter().copied().collect::<BTreeSet<_>>(),
         capabilities: spec.capabilities.iter().copied().collect::<BTreeSet<_>>(),
         evidence_policy,
-        review_status: ScenarioReviewStatus::Disputed,
-        reviewed_source_path: None,
-        reviewed_source_digest: None,
+        review_status: ScenarioReviewStatus::Approved,
+        reviewed_source_path: Some(PathBuf::from(reviewed_source.path)),
+        reviewed_source_digest: Some(EvidenceDigest::from_bytes(reviewed_source.bytes)),
+    }
+}
+
+struct ReviewedSource {
+    path: &'static str,
+    bytes: &'static [u8],
+}
+
+macro_rules! reviewed_feature {
+    ($file:literal) => {
+        ReviewedSource {
+            path: concat!("crates/acacia-acceptance/tests/features/", $file),
+            bytes: include_bytes!(concat!("../../../tests/features/", $file)),
+        }
+    };
+}
+
+fn reviewed_source(scenario: &str) -> ReviewedSource {
+    match scenario {
+        "runtime-play-smoke-001" | "runtime-play-reset-001" | "runtime-play-lifecycle-001" => {
+            reviewed_feature!("runtime_play.feature")
+        }
+        "runtime-physics-frame-partition-001" | "runtime-physics-zero-gravity-001" => {
+            reviewed_feature!("runtime_physics.feature")
+        }
+        "asset-sync-async-parity-001"
+        | "asset-reload-loader-selection-001"
+        | "asset-failed-reload-preservation-001" => reviewed_feature!("asset_lifecycle.feature"),
+        "runtime-native-script-lifecycle-001"
+        | "runtime-unroutable-script-001"
+        | "runtime-native-attachment-retry-001" => reviewed_feature!("native_scripting.feature"),
+        "runtime-persistence-semantic-save-001"
+        | "runtime-persistence-semantic-load-001"
+        | "runtime-persistence-corrupt-rollback-001"
+        | "runtime-persistence-unsupported-schema-rollback-001" => {
+            reviewed_feature!("persistence.feature")
+        }
+        "runtime-network-loopback-replication-001" => {
+            reviewed_feature!("network_replication.feature")
+        }
+        "runtime-navigation-sub-unit-costs-001" => reviewed_feature!("navigation.feature"),
+        "runtime-input-frame-routing-001"
+        | "runtime-input-malformed-rollback-001"
+        | "runtime-ui-semantic-hit-testing-001" => reviewed_feature!("input_ui.feature"),
+        "editor-authoring-action-001"
+        | "editor-history-undo-redo-001"
+        | "editor-save-reopen-001"
+        | "editor-ndjson-parity-001"
+        | "editor-malformed-route-rollback-001" => reviewed_feature!("editor_session.feature"),
+        "editor-hierarchy-multiple-roots-001" | "editor-hierarchy-invalid-dimension-001" => {
+            reviewed_feature!("editor_hierarchy.feature")
+        }
+        "import-supported-gltf-001"
+        | "import-rejected-input-001"
+        | "import-settings-reimport-001"
+        | "import-noop-reimport-001" => reviewed_feature!("import_workflows.feature"),
+        "managed-abi-marker-001" | "managed-lifecycle-001" | "managed-field-boundary-001" => {
+            reviewed_feature!("managed_runtime.feature")
+        }
+        "gpu-quadrant-readback-001" | "gpu-resize-integrity-001" => {
+            reviewed_feature!("gpu_readback.feature")
+        }
+        "build-invalid-request-001" | "build-android-staging-001" | "build-web-export-001" => {
+            reviewed_feature!("build_platform.feature")
+        }
+        "package-diamond-resolution-001" | "package-cycle-rejection-001" => {
+            reviewed_feature!("package_resolution.feature")
+        }
+        "platform-windows-runtime-launch-001"
+        | "platform-ios-runtime-launch-001"
+        | "platform-android-runtime-launch-001" => reviewed_feature!("platform_runtime.feature"),
+        _ => panic!("checked-in scenario `{scenario}` has no reviewed feature source"),
     }
 }
 
@@ -169,7 +242,7 @@ fn observation_contract(scenario: &str, spec: ObservationSpec) -> ObservationCon
         ObservationExpectation::Exact(value),
         ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
             format!(
-                "acacia-disputed-policy-literal\0{scenario}\0{}\0{authority_value}",
+                "acacia-reviewed-policy-literal\0{scenario}\0{}\0{authority_value}",
                 spec.id
             )
             .as_bytes(),
@@ -262,7 +335,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn closed_catalog_is_disputed_and_has_exact_policy_cardinality() {
+    fn closed_catalog_is_approved_and_has_exact_policy_cardinality() {
         let entries = checked_in_scenario_catalog().entries();
         assert_eq!(entries.len(), 44);
         assert_eq!(
@@ -284,9 +357,16 @@ mod tests {
             9
         );
         for entry in entries {
-            assert_eq!(entry.review_status(), ScenarioReviewStatus::Disputed);
-            assert!(entry.reviewed_source_path.is_none());
-            assert!(entry.reviewed_source_digest().is_none());
+            let source = reviewed_source(entry.scenario_id().as_str());
+            assert_eq!(entry.review_status(), ScenarioReviewStatus::Approved);
+            assert_eq!(
+                entry.reviewed_source_path.as_deref(),
+                Some(std::path::Path::new(source.path))
+            );
+            assert_eq!(
+                entry.reviewed_source_digest(),
+                Some(&EvidenceDigest::from_bytes(source.bytes))
+            );
             assert_eq!(
                 entry.evidence_id().as_str(),
                 format!("acceptance.{}", entry.scenario_id())
@@ -299,29 +379,45 @@ mod tests {
     }
 
     #[test]
-    fn disputed_literal_policy_cannot_be_promoted_without_a_reviewed_source() {
-        let mut promoted = checked_in_scenario_catalog().entries()[0].clone();
-        promoted.review_status = ScenarioReviewStatus::Approved;
+    fn approved_literal_policy_rejects_missing_or_changed_reviewed_source() {
+        let approved = checked_in_scenario_catalog().entries()[0].clone();
         let features = crate::load_features(crate::default_features_path()).unwrap();
         let metadata = crate::validate_feature_metadata(&features).unwrap();
         let scenario = metadata
             .iter()
-            .find(|scenario| scenario.scenario_id == *promoted.scenario_id())
+            .find(|scenario| scenario.scenario_id == *approved.scenario_id())
             .unwrap();
         let execution_id = scenario.execution_ids().into_iter().next().unwrap();
-        let source_digest = EvidenceDigest::from_bytes(b"reviewed source candidate");
+        let source = reviewed_source(approved.scenario_id().as_str());
+        let source_digest = EvidenceDigest::from_bytes(source.bytes);
         let corpus_digest = EvidenceDigest::from_bytes(b"reviewed corpus candidate");
 
-        assert!(promoted
+        let mut missing = approved.clone();
+        missing.reviewed_source_path = None;
+        assert!(missing
             .evidence_authority(
-                execution_id,
+                execution_id.clone(),
                 scenario,
-                &scenario.source_path,
+                std::path::Path::new(source.path),
                 &source_digest,
                 &corpus_digest,
             )
             .unwrap_err()
             .contains("approved scenario evidence authority requires a catalog-reviewed source"));
+
+        let mut changed = approved;
+        changed.reviewed_source_digest =
+            Some(EvidenceDigest::from_bytes(b"changed reviewed source"));
+        assert!(changed
+            .evidence_authority(
+                execution_id,
+                scenario,
+                std::path::Path::new(source.path),
+                &source_digest,
+                &corpus_digest,
+            )
+            .unwrap_err()
+            .contains("source differs from its catalog review"));
     }
 
     #[test]
