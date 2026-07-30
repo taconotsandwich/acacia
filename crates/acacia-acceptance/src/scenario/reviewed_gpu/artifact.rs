@@ -247,6 +247,7 @@ impl GpuWorkerArtifact {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(in crate::scenario) const fn case(&self) -> GpuWorkerCase {
         self.case
     }

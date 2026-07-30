@@ -81,6 +81,8 @@ pub use reviewed_cli::ReviewedCliAssertion;
 pub(crate) use reviewed_cli::ReviewedCliDriver;
 pub use reviewed_editor::ReviewedEditorAssertion;
 pub(crate) use reviewed_editor::ReviewedEditorDriver;
+pub use reviewed_gpu::ReviewedGpuAssertion;
+pub(crate) use reviewed_gpu::ReviewedGpuDriver;
 pub use reviewed_hierarchy::ReviewedHierarchyAssertion;
 pub(crate) use reviewed_hierarchy::ReviewedHierarchyDriver;
 pub use reviewed_imports::ReviewedImportAssertion;

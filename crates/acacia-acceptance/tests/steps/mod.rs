@@ -40,6 +40,7 @@ mod disputed;
 mod reviewed_assets;
 mod reviewed_cli;
 mod reviewed_editor;
+mod reviewed_gpu;
 mod reviewed_hierarchy;
 mod reviewed_imports;
 mod reviewed_input;

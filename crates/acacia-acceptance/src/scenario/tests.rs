@@ -50,6 +50,8 @@ mod plan_identity;
 mod reviewed_cli;
 #[cfg(unix)]
 mod reviewed_editor;
+#[cfg(not(target_arch = "wasm32"))]
+mod reviewed_gpu;
 mod reviewed_hierarchy;
 mod reviewed_imports;
 #[cfg(not(target_arch = "wasm32"))]

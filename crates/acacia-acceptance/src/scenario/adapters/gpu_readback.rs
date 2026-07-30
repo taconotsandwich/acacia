@@ -1,8 +1,3 @@
-#![allow(
-    dead_code,
-    reason = "worker execution is consumed by the reviewed GPU binding landed after ownership"
-)]
-
 use std::{
     cell::RefCell,
     fs::{File, OpenOptions},
