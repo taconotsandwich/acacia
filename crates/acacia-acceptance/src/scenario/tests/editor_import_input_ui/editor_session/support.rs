@@ -10,7 +10,7 @@ use acacia_editor::{
 
 use crate::{identify_fixture_source, FixtureIdentity, FixtureSourceKind, FixtureWorkspace};
 
-use super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact};
+use super::super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact};
 
 pub(super) const CAMERA_ID: &str = "81000000-0000-4000-8000-000000000011";
 pub(super) const DISABLED_ROOT_ID: &str = "81000000-0000-4000-8000-000000000012";

@@ -19,7 +19,7 @@ use crate::{
     ScenarioProcessId, ScenarioProcessRegistry,
 };
 
-use super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact};
+use super::super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact};
 use super::support::{
     DirectEditorFixture, CAMERA_ID, DISABLED_ROOT_ID, FIXTURE_NAME, WORLD_ROOT_ID,
 };

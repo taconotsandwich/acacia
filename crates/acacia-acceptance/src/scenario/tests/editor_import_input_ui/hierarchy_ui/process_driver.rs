@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::ScenarioProcessRegistry;
 
 use super::{
-    super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact},
+    super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact},
     run_mixed_dimension_callback, run_multiple_root_callback, CallbackDropZone,
     HeadlessSlintHierarchyCallback, HierarchyCallbackObservation, HierarchyCallbackRequest,
 };

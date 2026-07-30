@@ -9,7 +9,7 @@ use acacia_core::AssetId;
 use acacia_import::{HostPluginRole, ProjectImportService};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 
-use super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact};
+use super::super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact};
 
 const IMPORT_WORKER_ENV: &str = "ACACIA_IMPORT_FIXTURE_WORKER_PATH";
 const FIXTURE_ROOT: &str = concat!(
