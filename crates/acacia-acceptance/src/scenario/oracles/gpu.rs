@@ -36,6 +36,8 @@ pub struct QuadrantReadbackObservation {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResizeReadbackObservation {
+    pub released_handle_invalid: bool,
+    pub replacement_handle_distinct: bool,
     pub before_tight: Rgba8ReadbackProjection,
     pub before_padded: Rgba8ReadbackProjection,
     pub after_tight: Rgba8ReadbackProjection,
@@ -92,6 +94,12 @@ pub fn qualify_resize_readback(
     let before = solid_pixels(RESIZE_BEFORE_WIDTH, RESIZE_BEFORE_HEIGHT, RED);
     let after = solid_pixels(RESIZE_AFTER_WIDTH, RESIZE_AFTER_HEIGHT, BLUE);
     let mut violations = Vec::new();
+    if !observation.released_handle_invalid {
+        violations.push("released texture handle remained live after replacement".to_owned());
+    }
+    if !observation.replacement_handle_distinct {
+        violations.push("replacement texture reused the released handle identity".to_owned());
+    }
     qualify_tight_readback(
         &mut violations,
         "pre-resize tight readback",
@@ -496,6 +504,34 @@ mod tests {
     }
 
     #[test]
+    fn live_released_handle_is_rejected() {
+        let mut observation = exact_resize_observation();
+        observation.released_handle_invalid = false;
+
+        let error = qualify_resize_readback(&observation)
+            .expect_err("a released handle that remains live must not qualify");
+
+        assert!(error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("remained live")));
+    }
+
+    #[test]
+    fn reused_replacement_handle_identity_is_rejected() {
+        let mut observation = exact_resize_observation();
+        observation.replacement_handle_distinct = false;
+
+        let error = qualify_resize_readback(&observation)
+            .expect_err("a replacement that reuses the released handle must not qualify");
+
+        assert!(error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("reused the released handle identity")));
+    }
+
+    #[test]
     fn self_reported_tight_pitch_cannot_masquerade_as_padded_readback() {
         let tight = quadrant_pixels();
         let observation = QuadrantReadbackObservation {
@@ -516,6 +552,8 @@ mod tests {
         let before = solid_pixels(RESIZE_BEFORE_WIDTH, RESIZE_BEFORE_HEIGHT, RED);
         let after = solid_pixels(RESIZE_AFTER_WIDTH, RESIZE_AFTER_HEIGHT, BLUE);
         ResizeReadbackObservation {
+            released_handle_invalid: true,
+            replacement_handle_distinct: true,
             before_tight: tight_projection(
                 RESIZE_BEFORE_WIDTH,
                 RESIZE_BEFORE_HEIGHT,

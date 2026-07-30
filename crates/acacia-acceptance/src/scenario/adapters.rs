@@ -5,6 +5,7 @@ mod editor_ndjson_process;
 #[cfg(unix)]
 mod editor_session;
 mod editor_ui;
+mod gpu_readback;
 mod import_process;
 mod input_frame;
 mod installation;
@@ -32,6 +33,7 @@ pub use editor_ndjson_process::EditorNdjsonProcessAdapter;
 #[cfg(unix)]
 pub use editor_session::EditorSessionAdapter;
 pub use editor_ui::EditorUiAdapter;
+pub use gpu_readback::GpuReadbackAdapter;
 pub use import_process::ImportProcessAdapter;
 pub use input_frame::InputFrameAdapter;
 pub(crate) use installation::fixed_timestep_seconds;

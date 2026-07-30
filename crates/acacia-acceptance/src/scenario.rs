@@ -10,6 +10,7 @@ mod processes;
 mod reviewed_assets;
 mod reviewed_cli;
 mod reviewed_editor;
+mod reviewed_gpu;
 mod reviewed_hierarchy;
 mod reviewed_imports;
 mod reviewed_input;
@@ -43,11 +44,12 @@ pub(in crate::scenario) use adapters::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,
 };
 pub use adapters::{
-    AssetServerAdapter, CliProcessAdapter, EditorUiAdapter, HeadlessCanvas, ImportProcessAdapter,
-    InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
-    ManagedCoreclrAdapter, NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter,
-    RuntimePlayAdapter, ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
+    AssetServerAdapter, CliProcessAdapter, EditorUiAdapter, GpuReadbackAdapter, HeadlessCanvas,
+    ImportProcessAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl,
+    InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession,
+    LoopbackSetupTransition, ManagedCoreclrAdapter, NavigationQueryAdapter,
+    PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
+    SemanticUiAdapter, TargetDeviceConfiguration,
 };
 #[cfg(unix)]
 pub use adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
@@ -61,12 +63,13 @@ use evidence::ScenarioEvidenceDraft;
 pub use oracles::{
     project_complete_node_file, project_named_3d_node, project_world_roots,
     qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
-    AppliedComponentRemovalProjection, AppliedReplicationEntryProjection,
-    AppliedReplicationMessageProjection, ExpectedOnePumpReplication,
-    MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
-    NetworkStateProjection, OnePumpReplicationObservation, RuntimeNode3dProjection,
-    RuntimeNodeFileProjection, RuntimeRootNodeProjection, RuntimeTransform3dProjection,
-    RuntimeWorldRootsProjection,
+    qualify_quadrant_readback, qualify_resize_readback, AppliedComponentRemovalProjection,
+    AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
+    ExpectedOnePumpReplication, MalformedPacketCounterObservation, NetworkHealthProjection,
+    NetworkOracleError, NetworkStateProjection, OnePumpReplicationObservation,
+    QuadrantReadbackObservation, ResizeReadbackObservation, Rgba8ReadbackProjection,
+    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimeRootNodeProjection,
+    RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
 };
 pub(crate) use panic_support::panic_payload;
 pub use plan::{ScenarioCompletionSink, ScenarioPlan};
@@ -360,6 +363,7 @@ pub struct ScenarioScope {
     editor_ndjson_process: Option<EditorNdjsonProcessAdapter>,
     #[cfg(unix)]
     editor_session: Option<EditorSessionAdapter>,
+    gpu_readback: Option<GpuReadbackAdapter>,
     import_process: Option<ImportProcessAdapter>,
     input_frame: Option<InputFrameAdapter>,
     loopback: Option<LoopbackAdapter>,
@@ -500,6 +504,14 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::EditorNdjsonProcess)
         {
             self.install_editor_ndjson_process()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::GpuReadback)
+        {
+            self.install_gpu_readback()?;
         }
         if self
             .plan()

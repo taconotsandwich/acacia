@@ -435,10 +435,6 @@ impl CapabilityProbeLease {
         &self.facts
     }
 
-    #[allow(
-        dead_code,
-        reason = "used by GPU acceptance adapters that consume the retained device"
-    )]
     pub(crate) fn gpu_device(&self) -> Result<Rc<GpuDevice>, String> {
         self.validate_access(ScenarioCapability::Gpu)?;
         let CapabilityLeaseOwner::Gpu(device) = &self.owner else {
