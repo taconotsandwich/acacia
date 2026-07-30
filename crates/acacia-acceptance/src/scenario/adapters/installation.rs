@@ -176,7 +176,7 @@ impl InstalledAdapterRegistry {
 impl ScenarioScope {
     #[must_use]
     pub fn installed_adapter_reports(&self) -> Vec<InstalledAdapterReport> {
-        let mut reports = Vec::with_capacity(6);
+        let mut reports = Vec::with_capacity(7);
         if let Some(runtime_play) = &self.runtime_play {
             reports.push(runtime_play.installation());
         }
@@ -191,6 +191,9 @@ impl ScenarioScope {
         }
         if let Some(persistence_store) = &self.persistence_store {
             reports.push(persistence_store.installation());
+        }
+        if let Some(semantic_ui) = &self.semantic_ui {
+            reports.push(semantic_ui.installation());
         }
         if let Some(platform_build) = &self.platform_build {
             reports.push(platform_build.installation());

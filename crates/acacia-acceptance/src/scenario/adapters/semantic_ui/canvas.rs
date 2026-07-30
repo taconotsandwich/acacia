@@ -10,13 +10,14 @@ use acacia_ui::{
 };
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
-pub(super) struct HeadlessCanvas {
+pub struct HeadlessCanvas {
     world: World,
     entity: acacia_core::Entity,
 }
 
 impl HeadlessCanvas {
-    pub(super) fn new(html: &str, width: u32, height: u32) -> Self {
+    #[must_use]
+    pub fn new(html: &str, width: u32, height: u32) -> Self {
         let document = parse_ui_document(html);
         let state = build_canvas_state_from_doc(
             &document,
@@ -50,89 +51,99 @@ impl HeadlessCanvas {
         let entity = world.spawn();
         world
             .get_resource_mut::<UiDocumentStore>()
-            .expect("headless UI store must be installed")
+            .expect("new headless UI world owns its document store")
             .insert(entity, state);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
         Self { world, entity }
     }
 
-    pub(super) fn node(&self, selector: &str) -> u32 {
-        self.state()
+    pub fn node(&self, selector: &str) -> Result<u32, String> {
+        self.state()?
             .dom
             .query_selector(selector)
-            .unwrap_or_else(|| panic!("selector `{selector}` must resolve"))
+            .ok_or_else(|| format!("reviewed selector `{selector}` did not resolve"))
     }
 
-    pub(super) fn hit(&self, position: [f32; 2]) -> Option<u32> {
-        hit_test_canvas_at(self.state(), position)
+    pub fn hit(&self, position: [f32; 2]) -> Result<Option<u32>, String> {
+        Ok(hit_test_canvas_at(self.state()?, position))
     }
 
-    pub(super) fn click(&mut self, position: [f32; 2]) {
-        self.pointer_frame(position, &["LeftButton"]);
-        self.pointer_frame(position, &[]);
+    pub fn click(&mut self, position: [f32; 2]) -> Result<(), String> {
+        self.pointer_frame(position, &["LeftButton"])?;
+        self.pointer_frame(position, &[])
     }
 
-    pub(super) fn type_text(&mut self, pointer_position: [f32; 2], text: &str) {
+    pub fn type_text(&mut self, pointer_position: [f32; 2], text: &str) -> Result<(), String> {
         {
             let input = self
                 .world
                 .get_resource_mut::<InputResource>()
-                .expect("headless input resource must remain installed");
+                .ok_or_else(|| "headless UI input resource is absent".to_owned())?;
             input.drive_pointer(pointer_position, &[] as &[&str]);
             input.raw_state.keyboard.begin_frame();
             input.raw_state.keyboard.push_text(text);
         }
         ui_input_system(&mut self.world);
+        Ok(())
     }
 
-    pub(super) fn focused_node(&self) -> Option<u32> {
-        self.state().focused_node
+    pub fn focused_node(&self) -> Result<Option<u32>, String> {
+        Ok(self.state()?.focused_node)
     }
 
-    pub(super) fn node_text(&self, node: u32) -> Option<&str> {
-        self.state().dom.node(node).text_content.as_deref()
+    pub fn node_text(&self, node: u32) -> Result<Option<String>, String> {
+        Ok(self
+            .state()?
+            .dom
+            .node(node)
+            .text_content
+            .as_ref()
+            .map(ToOwned::to_owned))
     }
 
-    pub(super) fn click_recipients(&self) -> Vec<u32> {
-        self.events()
+    pub fn click_recipients(&self) -> Result<Vec<u32>, String> {
+        Ok(self
+            .events()?
             .iter()
             .filter(|event| event.event_type == UiEventType::Click)
             .map(|event| event.dom_index)
-            .collect()
+            .collect())
     }
 
-    pub(super) fn clear_events(&mut self) {
+    pub fn clear_events(&mut self) -> Result<(), String> {
         self.world
             .get_resource_mut::<UiEventQueue>()
-            .expect("headless event queue must remain installed")
+            .ok_or_else(|| "headless UI event queue is absent".to_owned())?
             .events
             .clear();
+        Ok(())
     }
 
-    fn pointer_frame(&mut self, position: [f32; 2], buttons: &[&str]) {
+    fn pointer_frame(&mut self, position: [f32; 2], buttons: &[&str]) -> Result<(), String> {
         let input = self
             .world
             .get_resource_mut::<InputResource>()
-            .expect("headless input resource must remain installed");
+            .ok_or_else(|| "headless UI input resource is absent".to_owned())?;
         input.drive_pointer(position, buttons);
         input.raw_state.keyboard.begin_frame();
         ui_input_system(&mut self.world);
+        Ok(())
     }
 
-    fn state(&self) -> &UICanvasState {
+    fn state(&self) -> Result<&UICanvasState, String> {
         self.world
             .get_resource::<UiDocumentStore>()
-            .expect("headless UI store must remain installed")
+            .ok_or_else(|| "headless UI document store is absent".to_owned())?
             .get(self.entity)
-            .expect("headless canvas must remain mounted")
+            .ok_or_else(|| "headless UI canvas is not mounted".to_owned())
     }
 
-    fn events(&self) -> &[UiEvent] {
-        &self
+    fn events(&self) -> Result<&[UiEvent], String> {
+        Ok(&self
             .world
             .get_resource::<UiEventQueue>()
-            .expect("headless event queue must remain installed")
-            .events
+            .ok_or_else(|| "headless UI event queue is absent".to_owned())?
+            .events)
     }
 }

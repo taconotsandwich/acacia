@@ -1,8 +1,8 @@
 use super::{
     contained::{require_contained_helper_passes, require_helper_marker},
-    headless_ui::HeadlessCanvas,
     oracle::{activation_recipient, focus_recipient, physical_recipient, Rect, SemanticNode},
 };
+use crate::scenario::HeadlessCanvas;
 
 const CLIPPING_HELPER_ENV: &str = "ACACIA_ACCEPTANCE_UI_CLIPPING_HELPER";
 const CLIPPING_HELPER_TEST: &str =
@@ -27,12 +27,12 @@ fn z_order_routes_activation_to_the_independently_selected_topmost_node() {
     assert_eq!(expected, "high", "independent z-order control");
 
     let mut canvas = HeadlessCanvas::new(Z_ORDER_DOCUMENT, 200, 200);
-    let high = canvas.node("#high");
-    let low = canvas.node("#low");
-    assert_eq!(canvas.hit(point), Some(high));
-    canvas.click(point);
+    let high = canvas.node("#high").unwrap();
+    let low = canvas.node("#low").unwrap();
+    assert_eq!(canvas.hit(point).unwrap(), Some(high));
+    canvas.click(point).unwrap();
     assert_eq!(
-        canvas.click_recipients(),
+        canvas.click_recipients().unwrap(),
         [high],
         "only the independent topmost node may receive activation"
     );
@@ -56,18 +56,18 @@ fn disabled_state_blocks_activation_without_affecting_an_enabled_peer() {
     assert_eq!(activation_recipient(&nodes, [110.0, 10.0]), Some("enabled"));
 
     let mut canvas = HeadlessCanvas::new(DISABLED_DOCUMENT, 200, 100);
-    let enabled = canvas.node("#enabled");
-    canvas.click([10.0, 10.0]);
+    let enabled = canvas.node("#enabled").unwrap();
+    canvas.click([10.0, 10.0]).unwrap();
     assert!(
-        canvas.click_recipients().is_empty(),
+        canvas.click_recipients().unwrap().is_empty(),
         "disabled control must dispatch no activation"
     );
-    assert_eq!(canvas.focused_node(), None);
+    assert_eq!(canvas.focused_node().unwrap(), None);
 
-    canvas.clear_events();
-    canvas.click([110.0, 10.0]);
+    canvas.clear_events().unwrap();
+    canvas.click([110.0, 10.0]).unwrap();
     assert_eq!(
-        canvas.click_recipients(),
+        canvas.click_recipients().unwrap(),
         [enabled],
         "enabled peer must receive exactly one activation"
     );
@@ -83,20 +83,20 @@ fn focus_and_typed_text_follow_the_independently_selected_input() {
     assert_eq!(focus_recipient(&nodes, [10.0, 50.0]), Some("second"));
 
     let mut canvas = HeadlessCanvas::new(FOCUS_DOCUMENT, 200, 100);
-    let first = canvas.node("#first");
-    let second = canvas.node("#second");
+    let first = canvas.node("#first").unwrap();
+    let second = canvas.node("#second").unwrap();
 
-    canvas.click([10.0, 10.0]);
-    assert_eq!(canvas.focused_node(), Some(first));
-    canvas.type_text([10.0, 10.0], "A");
-    assert_eq!(canvas.node_text(first), Some("A"));
-    assert_eq!(canvas.node_text(second).unwrap_or_default(), "");
+    canvas.click([10.0, 10.0]).unwrap();
+    assert_eq!(canvas.focused_node().unwrap(), Some(first));
+    canvas.type_text([10.0, 10.0], "A").unwrap();
+    assert_eq!(canvas.node_text(first).unwrap(), Some("A".to_owned()));
+    assert_eq!(canvas.node_text(second).unwrap().unwrap_or_default(), "");
 
-    canvas.click([10.0, 50.0]);
-    assert_eq!(canvas.focused_node(), Some(second));
-    canvas.type_text([10.0, 50.0], "B");
-    assert_eq!(canvas.node_text(first), Some("A"));
-    assert_eq!(canvas.node_text(second), Some("B"));
+    canvas.click([10.0, 50.0]).unwrap();
+    assert_eq!(canvas.focused_node().unwrap(), Some(second));
+    canvas.type_text([10.0, 50.0], "B").unwrap();
+    assert_eq!(canvas.node_text(first).unwrap(), Some("A".to_owned()));
+    assert_eq!(canvas.node_text(second).unwrap(), Some("B".to_owned()));
 }
 
 #[test]
@@ -140,10 +140,13 @@ fn expose_ignored_ancestor_overflow() {
     assert_eq!(expected, Some("background"), "independent clipping control");
 
     let mut canvas = HeadlessCanvas::new(CLIPPING_DOCUMENT, 200, 100);
-    let background = canvas.node("#background");
-    canvas.click(point);
+    let background = canvas.node("#background").unwrap();
+    canvas.click(point).unwrap();
     assert_eq!(
-        (canvas.hit(point), canvas.click_recipients()),
+        (
+            canvas.hit(point).unwrap(),
+            canvas.click_recipients().unwrap()
+        ),
         (Some(background), vec![background]),
         "overflow:hidden must exclude the child outside its ancestor and reveal the background"
     );

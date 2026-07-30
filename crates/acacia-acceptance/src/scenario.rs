@@ -34,10 +34,11 @@ pub(in crate::scenario) use adapters::{
     PLATFORM_WEB_RUST_LLD_ENV,
 };
 pub use adapters::{
-    AssetServerAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession,
-    LoopbackSetupTransition, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
-    ScenarioAdapterResources, TargetDeviceConfiguration,
+    AssetServerAdapter, HeadlessCanvas, InputFrameAdapter, InstalledAdapterReport,
+    InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep,
+    LoopbackReplicationSession, LoopbackSetupTransition, PersistenceStoreAdapter,
+    PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources, SemanticUiAdapter,
+    TargetDeviceConfiguration,
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
@@ -317,6 +318,7 @@ pub struct ScenarioScope {
     loopback: Option<LoopbackAdapter>,
     persistence_store: Option<PersistenceStoreAdapter>,
     platform_build: Option<PlatformBuildAdapter>,
+    semantic_ui: Option<SemanticUiAdapter>,
     installed_adapters: InstalledAdapterRegistry,
     workspace: Option<ScenarioWorkspace>,
     processes: ScenarioProcessRegistry,
@@ -438,6 +440,14 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::PersistenceStore)
         {
             self.install_persistence_store()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::SemanticUi)
+        {
+            self.install_semantic_ui()?;
         }
         if self
             .plan()

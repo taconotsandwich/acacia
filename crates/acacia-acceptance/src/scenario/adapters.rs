@@ -5,6 +5,7 @@ mod loopback;
 mod persistence_store;
 mod platform_build;
 mod runtime_play;
+mod semantic_ui;
 
 use std::{
     fmt,
@@ -35,6 +36,7 @@ pub(crate) use platform_build::{
     PLATFORM_WEB_RUST_LLD_ENV,
 };
 pub use runtime_play::RuntimePlayAdapter;
+pub use semantic_ui::{HeadlessCanvas, SemanticUiAdapter};
 
 type CloseAction = Box<dyn FnMut() -> Result<(), String>>;
 

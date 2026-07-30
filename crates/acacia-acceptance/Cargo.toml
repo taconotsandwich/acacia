@@ -32,7 +32,9 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-storage = { path = "../acacia-storage" }
+acacia-ui = { path = "../acacia-ui", default-features = false }
 acacia-validation = { path = "../acacia-validation" }
+acacia-window = { path = "../acacia-window", default-features = false }
 base64.workspace = true
 bincode.workspace = true
 cucumber = { workspace = true }
@@ -61,8 +63,6 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }
-acacia-ui = { path = "../acacia-ui", default-features = false }
-acacia-window = { path = "../acacia-window", default-features = false }
 glam.workspace = true
 goblin = "=0.10.7"
 semver.workspace = true
