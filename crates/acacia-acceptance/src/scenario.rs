@@ -6,6 +6,7 @@ mod panic_support;
 mod plan;
 mod processes;
 mod reviewed_assets;
+mod reviewed_input;
 mod reviewed_persistence;
 mod reviewed_runtime;
 #[cfg(test)]
@@ -55,6 +56,8 @@ pub use plan::{ScenarioCompletionSink, ScenarioPlan};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 pub use reviewed_assets::ReviewedAssetAssertion;
 pub(crate) use reviewed_assets::ReviewedAssetDriver;
+pub(crate) use reviewed_input::ReviewedInputDriver;
+pub use reviewed_input::{ReviewedInputAction, ReviewedInputAssertion, ReviewedInputGiven};
 pub(crate) use reviewed_persistence::ReviewedPersistenceDriver;
 pub use reviewed_persistence::{
     ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,

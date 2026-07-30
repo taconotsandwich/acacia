@@ -2,42 +2,15 @@ use acacia_input::{
     config::InputConfig,
     provider::{MockProvider, RawInputEvent},
     types::{custom_value_type_id, ActionValue},
-    ActionId, DeviceId, InputContextDescriptor, InputResource,
+    DeviceId, InputContextDescriptor, InputResource,
 };
 
 use super::contained::{require_contained_helper_passes, require_helper_marker};
+use crate::scenario::reviewed_input::{action_id, InputProjection, CUSTOM_CONFIG};
 
 const HELPER_ENV: &str = "ACACIA_ACCEPTANCE_MALFORMED_INPUT_HELPER";
 const HELPER_TEST: &str = "scenario::tests::editor_import_input_ui::input_ui::malformed_input::\
                            malformed_custom_input_subprocess_helper";
-const CUSTOM_CONFIG: &str = r#"
-[input]
-
-[valueTypes.HandJoint]
-fields = [
-  { name = "B0", type = "Button" },
-  { name = "B1", type = "Button" },
-  { name = "B2", type = "Button" },
-  { name = "B3", type = "Button" },
-]
-
-[input.maps.Debug.actions.Hand]
-type = "PassThrough"
-value = "HandJoint"
-
-[[input.maps.Debug.actions.Hand.bindings]]
-path = "XRController/Left/Joint"
-"#;
-
-#[derive(Debug, PartialEq, Eq)]
-struct InputProjection {
-    frame: u64,
-    snapshot_count: usize,
-    action_actuated: bool,
-    pending_action_events: usize,
-    known_devices: usize,
-}
-
 #[test]
 fn malformed_custom_input_requires_typed_rejection_and_atomic_frame_state() {
     require_contained_helper_passes(
@@ -65,12 +38,7 @@ fn expose_current_silent_filter_and_frame_advance() {
         consume_all: false,
         modal: false,
     });
-    let action = ActionId(
-        input
-            .interner
-            .lookup("Debug/Hand")
-            .expect("reviewed custom action must be interned"),
-    );
+    let action = action_id(&input, "Debug/Hand").unwrap();
     let type_id = custom_value_type_id("HandJoint");
     let valid_schema_hash = input.action_maps.custom_value_schema_hash(type_id);
     let mut provider = MockProvider::new();
@@ -81,17 +49,19 @@ fn expose_current_silent_filter_and_frame_advance() {
     });
     input.set_provider(Box::new(provider));
 
-    let before = project(&input, action);
+    let before = InputProjection::capture(&input, action);
     input.poll_tick();
-    let after = project(&input, action);
+    let after = InputProjection::capture(&input, action);
 
-    assert!(!after.action_actuated, "malformed input must not actuate");
+    assert!(!after.action_actuated(), "malformed input must not actuate");
     assert_eq!(
-        after.pending_action_events, 0,
+        after.pending_action_event_count(),
+        0,
         "malformed input must not publish an action event"
     );
     assert_eq!(
-        after.known_devices, before.known_devices,
+        after.known_device_count(),
+        before.known_device_count(),
         "malformed input must not alter the device projection"
     );
     assert_eq!(
@@ -99,14 +69,4 @@ fn expose_current_silent_filter_and_frame_advance() {
         "the public boundary currently returns `()` after silently filtering the malformed \
          payload and advances frame/snapshot state instead of returning a typed error"
     );
-}
-
-fn project(input: &InputResource, action: ActionId) -> InputProjection {
-    InputProjection {
-        frame: input.frame,
-        snapshot_count: input.snapshot_history.len(),
-        action_actuated: input.intent_log.current_value(action, None).as_bool(),
-        pending_action_events: input.pending_action_events.len(),
-        known_devices: input.known_device_ids.len(),
-    }
 }

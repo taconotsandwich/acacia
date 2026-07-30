@@ -1,39 +1,3 @@
-disputed_given!(
-    neutral_input_bindings,
-    "Space is bound to Jump, Enter is bound to Unrelated, and input state is neutral"
-);
-disputed_when!(
-    drive_input_frames,
-    "I drive neutral, Space press, Space held, Space release, and neutral across frames 1 through 5"
-);
-disputed_then!(
-    jump_phase_sequence,
-    "Jump phases are exactly Waiting, Started, Performed, Canceled, and Waiting"
-);
-disputed_then!(
-    jump_event_frames,
-    "Jump emits events exactly on frames 2, 3, and 4 with the reviewed values"
-);
-disputed_then!(
-    unrelated_input_unchanged,
-    "Unrelated remains Waiting and emits no event on every frame"
-);
-disputed_given!(
-    recorded_custom_input,
-    "a recorded input projection for the HandJoint custom value schema"
-);
-disputed_when!(
-    malformed_custom_input,
-    "I submit a HandJoint payload with a mismatched schema hash"
-);
-disputed_then!(
-    malformed_input_error,
-    "a typed malformed-input error is returned"
-);
-disputed_then!(
-    malformed_input_rollback,
-    "devices, actions, pending events, frame number, and snapshot history remain exactly unchanged"
-);
 disputed_given_regex!(
     semantic_ui_projection,
     r"^(?:the hand-authored <setup> semantic UI projection|the hand-authored clipped overflowing child above a background semantic UI projection|the hand-authored high and low controls with overlapping geometry semantic UI projection|the hand-authored disabled control and one enabled peer semantic UI projection|the hand-authored two independently positioned focusable text inputs semantic UI projection)$",

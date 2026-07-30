@@ -65,5 +65,6 @@ macro_rules! disputed_then_regex {
 
 mod disputed;
 mod reviewed_assets;
+mod reviewed_input;
 mod reviewed_persistence;
 mod reviewed_runtime;

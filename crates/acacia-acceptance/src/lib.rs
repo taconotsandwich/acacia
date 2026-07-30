@@ -88,14 +88,14 @@ pub use scenario::{
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
     MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
     NetworkStateProjection, OnePumpReplicationObservation, PersistenceStoreAdapter,
-    PlatformBuildAdapter, ReviewedAssetAssertion, ReviewedPersistenceAction,
-    ReviewedPersistenceAssertion, ReviewedPersistenceGiven, ReviewedRuntimeAssertion,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
-    RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
-    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
-    ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
-    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
-    TargetDeviceConfiguration,
+    PlatformBuildAdapter, ReviewedAssetAssertion, ReviewedInputAction, ReviewedInputAssertion,
+    ReviewedInputGiven, ReviewedPersistenceAction, ReviewedPersistenceAssertion,
+    ReviewedPersistenceGiven, ReviewedRuntimeAssertion, RuntimeNode3dProjection,
+    RuntimeNodeFileProjection, RuntimePlayAdapter, RuntimeRootNodeProjection,
+    RuntimeTransform3dProjection, RuntimeWorldRootsProjection, ScenarioAdapterResources,
+    ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId, ScenarioProcessRegistry,
+    ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
+    ScenarioTeardownPhaseReport, ScenarioTeardownReport, TargetDeviceConfiguration,
 };
 
 /// State threaded through the steps of one scenario.
@@ -109,6 +109,7 @@ pub struct AcceptanceWorld {
     pub snapshot: Option<NodeFile>,
     pub frame: u64,
     reviewed_assets: scenario::ReviewedAssetDriver,
+    reviewed_input: scenario::ReviewedInputDriver,
     reviewed_persistence: scenario::ReviewedPersistenceDriver,
     reviewed_runtime: scenario::ReviewedRuntimeDriver,
 }
