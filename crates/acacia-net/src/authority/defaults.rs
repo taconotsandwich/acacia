@@ -1,9 +1,9 @@
 //! Default validators that ship with the authority module.
 //!
 //! Two dimension-neutral defaults are registered by
-//! [`register_default_validators`]. A third validator is registered when the
-//! `dimension-3d` capability is selected:
-//! 1. `LocalTransformValidator` — distance moved / dt against
+//! [`register_default_validators`]. Transform validators are also registered
+//! for each selected dimension:
+//! 1. `LocalTransform2DValidator` / `LocalTransformValidator` — distance moved / dt against
 //!    `ctx.max_speed`; violation maps to `ViolationKind::SpeedHack` and
 //!    is **rejected** (baseline restored). The spec example uses
 //!    `self.translation` but the Rust component is named `position`
@@ -19,6 +19,8 @@
 //! Default validators are not gateway-only: the same validator runs on
 //! every owned entity that has the component.
 
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::LocalTransform3D;
 
@@ -28,8 +30,29 @@ use crate::authority::validator::{
 };
 
 // ---------------------------------------------------------------------------
-// LocalTransform3D: speed-hack detection.
+// Local transforms: speed-hack detection.
 // ---------------------------------------------------------------------------
+
+/// Marker struct documenting the default `LocalTransform2D` validator.
+#[cfg(feature = "dimension-2d")]
+pub struct LocalTransform2DValidator;
+
+#[cfg(feature = "dimension-2d")]
+impl NetworkValidator for LocalTransform2D {
+    fn validate(&self, prev: &Self, dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
+        let dist = (self.position - prev.position).length();
+        if dt <= 0.0 {
+            if dist > 0.0 {
+                return Err(ViolationKind::SpeedHack);
+            }
+            return Ok(());
+        }
+        if dist > ctx.max_speed * dt {
+            return Err(ViolationKind::SpeedHack);
+        }
+        Ok(())
+    }
+}
 
 /// Marker struct documenting that the engine ships a default validator
 /// for `LocalTransform3D`. The validator is registered on the
@@ -125,12 +148,14 @@ impl NetworkValidator for Health {
 // Registration helper.
 // ---------------------------------------------------------------------------
 
-/// Register the dimension-neutral defaults and the 3D transform validator when
-/// that capability is selected.
+/// Register the dimension-neutral defaults and transform validators for the
+/// selected dimensions.
 ///
 /// Call this from your `App` setup (or rely on [`crate::authority::AuthorityPlugin`]
 /// which calls it for you).
 pub fn register_default_validators(registry: &mut ValidatorRegistry) {
+    #[cfg(feature = "dimension-2d")]
+    registry.register::<LocalTransform2D>();
     #[cfg(feature = "dimension-3d")]
     registry.register::<LocalTransform3D>();
     registry.register::<Velocity>();
@@ -140,15 +165,48 @@ pub fn register_default_validators(registry: &mut ValidatorRegistry) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "dimension-2d")]
+    use acacia_ecs::LocalTransform2D;
     #[cfg(feature = "dimension-3d")]
     use acacia_ecs::LocalTransform3D;
     use acacia_ecs::World;
     #[cfg(feature = "dimension-3d")]
     use glam::Quat;
+    #[cfg(feature = "dimension-2d")]
+    use glam::Vec2;
     use glam::Vec3;
 
     fn ctx(world: &World) -> ValidationCtx<'_> {
         ValidationCtx::defaults(world)
+    }
+
+    #[cfg(feature = "dimension-2d")]
+    #[test]
+    fn local_transform_2d_validator_accepts_within_speed() {
+        let world = World::new();
+        let prev = LocalTransform2D::identity();
+        let curr = LocalTransform2D {
+            position: Vec2::new(1.0, 0.0),
+            rotation: 0.0,
+            scale: Vec2::ONE,
+        };
+        assert!(curr.validate(&prev, 1.0, &ctx(&world)).is_ok());
+    }
+
+    #[cfg(feature = "dimension-2d")]
+    #[test]
+    fn local_transform_2d_validator_rejects_speed_hack() {
+        let world = World::new();
+        let mut c = ValidationCtx::defaults(&world);
+        c.max_speed = 50.0;
+        let prev = LocalTransform2D::identity();
+        let curr = LocalTransform2D {
+            position: Vec2::new(100.0, 0.0),
+            rotation: 0.0,
+            scale: Vec2::ONE,
+        };
+        let result = curr.validate(&prev, 0.001, &c);
+        assert_eq!(result, Err(ViolationKind::SpeedHack));
     }
 
     #[cfg(feature = "dimension-3d")]
@@ -242,12 +300,13 @@ mod tests {
     fn register_default_validators_populates_registry() {
         let mut reg = ValidatorRegistry::new();
         register_default_validators(&mut reg);
-        // The 3D transform validator is only registered when `dimension-3d`
-        // is selected; the dimension-neutral Velocity and Health validators
-        // always register.
-        #[cfg(feature = "dimension-3d")]
+        #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+        assert_eq!(reg.len(), 4);
+        #[cfg(all(feature = "dimension-2d", not(feature = "dimension-3d")))]
         assert_eq!(reg.len(), 3);
-        #[cfg(not(feature = "dimension-3d"))]
+        #[cfg(all(not(feature = "dimension-2d"), feature = "dimension-3d"))]
+        assert_eq!(reg.len(), 3);
+        #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
         assert_eq!(reg.len(), 2);
     }
 }

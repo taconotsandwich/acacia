@@ -14,8 +14,10 @@
 //! - [`NetworkValidator`] is a per-component validator trait. New ownable
 //!   entity types require no new validator code; only new component types
 //!   do.
-//! - Default validators ship for [`LocalTransform3D`](acacia_ecs::LocalTransform3D)
-//!   (speed-hack detection), [`Velocity`], and [`Health`] (range clamp).
+//! - Default validators ship for
+//!   [`LocalTransform2D`](acacia_ecs::LocalTransform2D) and
+//!   [`LocalTransform3D`](acacia_ecs::LocalTransform3D) (speed-hack
+//!   detection), plus [`Velocity`] and [`Health`] (range clamp).
 //! - The validation pipeline runs as the `net_validate` system set inside
 //!   `LateUpdate`, scheduled before `net_sync`. It iterates `NetworkOwner`-
 //!   owned entities, calls each registered validator's `validate(curr,
@@ -34,6 +36,8 @@ mod validator;
 
 pub use baseline::ValidationBaseline;
 pub use components::{Health, Velocity};
+#[cfg(feature = "dimension-2d")]
+pub use defaults::LocalTransform2DValidator;
 #[cfg(feature = "dimension-3d")]
 pub use defaults::LocalTransformValidator;
 pub use defaults::{register_default_validators, HealthValidator, VelocityValidator};

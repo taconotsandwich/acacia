@@ -135,6 +135,7 @@ internal-core2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
     "acacia-audio?/dimension-2d",
+    "acacia-net?/dimension-2d",
     "acacia-script-cs?/internal-core2d",
     "acacia-script-rs?/dimension-2d",
     "acacia-scripting-core?/dimension-2d",

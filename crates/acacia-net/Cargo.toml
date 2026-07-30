@@ -24,7 +24,8 @@ prediction = []
 interpolation = ["replication"]
 interest = []
 authority = []
-dimension-3d = ["acacia-ecs/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core?/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core?/dimension-3d"]
 rpc = []
 
 # QUIC/TLS transport (quinn + rustls + rcgen + webpki-roots + tokio), on by
