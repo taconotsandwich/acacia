@@ -6,7 +6,7 @@
 //! 1. `NetworkOwner` allows multi-entity per `ConnectionId` (Con 8
 //!    mitigation, spec ~line 631 / line 614).
 //! 2. `LocalTransform3D` speed-hack rejection — 100m in 1ms at max_speed=50
-//!    triggers `ViolationKind::SpeedHack`.
+//!    triggers `ViolationKind::SpeedHack`; mirrored for `LocalTransform2D`.
 //! 3. `Health` range clamp — setting `current = -10.0` clamps to 0.
 //! 4. `AuthHandler::Reject` closes the connection before any
 //!    `NetEvent::Connected` is emitted.
@@ -18,6 +18,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::LocalTransform3D;
 use acacia_ecs::World;
@@ -29,6 +31,8 @@ use acacia_net::{
 use acacia_net::{
     ConnectionId, Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity,
 };
+#[cfg(feature = "dimension-2d")]
+use glam::Vec2;
 use glam::Vec3;
 
 // ---------------------------------------------------------------------------
@@ -123,6 +127,53 @@ fn local_transform_speed_hack_rejected() {
     assert_eq!(
         final_pos,
         Vec3::ZERO,
+        "speed-hack should have been rejected back to baseline"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2b) LocalTransform2D speed-hack rejection.
+// ---------------------------------------------------------------------------
+
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn local_transform_2d_speed_hack_rejected() {
+    use acacia_net::authority::run_validation_once;
+    // The validator parameters: max_speed = 50 m/s (default), dt = 1ms.
+    // 50 * 0.001 = 0.05m allowed; 100m teleport is well above.
+
+    let mut world = World::new();
+    world.register_component::<NetworkOwner>("NetworkOwner");
+    world.register_component::<LocalTransform2D>("LocalTransform2D");
+
+    let mut registry = ValidatorRegistry::new();
+    acacia_net::authority::register_default_validators(&mut registry);
+    world.insert_resource(registry);
+    world.insert_resource(ValidationBaseline::new());
+
+    let e = world.spawn();
+    world.add_component(e, NetworkOwner(ConnectionId(1)));
+    world.add_component(e, LocalTransform2D::identity());
+
+    // Tick 1: seed the baseline at the origin.
+    run_validation_once(&mut world, 1.0 / 60.0);
+
+    // Try to teleport 100m in 1ms.
+    if let Some(t) = world.get_component_mut::<LocalTransform2D>(e) {
+        t.position = Vec2::new(100.0, 0.0);
+    }
+    // dt = 1ms (the malicious "shortcut" frame).
+    let dt = 0.001_f32;
+    run_validation_once(&mut world, dt);
+
+    // The speed-hack validator rejects -> baseline restored.
+    let final_pos = world
+        .get_component::<LocalTransform2D>(e)
+        .expect("present")
+        .position;
+    assert_eq!(
+        final_pos,
+        Vec2::ZERO,
         "speed-hack should have been rejected back to baseline"
     );
 }

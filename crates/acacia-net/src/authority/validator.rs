@@ -29,7 +29,7 @@ use crate::core::net::ConnectionId;
 #[derive(Clone)]
 pub struct ValidationCtx<'a> {
     /// Maximum world-space speed in meters/second for the
-    /// `LocalTransform3D` validator. Default: 50.0.
+    /// `LocalTransform2D` and `LocalTransform3D` validators. Default: 50.0.
     pub max_speed: f32,
     /// Maximum allowed `Velocity` magnitude in meters/second. Default: 100.0.
     pub max_velocity: f32,
