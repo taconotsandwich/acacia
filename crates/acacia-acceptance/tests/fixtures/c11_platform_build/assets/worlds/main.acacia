@@ -1,0 +1,9 @@
+[node_file]
+id = "94114bea-0781-4668-86a7-13535d0e4329"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "3bedbb6f-7aa3-493d-be99-9b45d3ad4d6c"
+name = "PlatformProbeRoot"
+dimension = "3d"

@@ -1,0 +1,12 @@
+[project]
+name = "C11PlatformProbe"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-platform-android", "acacia-platform-web", "acacia-window"]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
