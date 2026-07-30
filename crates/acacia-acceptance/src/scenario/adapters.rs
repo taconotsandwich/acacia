@@ -1,6 +1,7 @@
 mod asset_server;
 mod installation;
 mod loopback;
+mod persistence_store;
 mod platform_build;
 mod runtime_play;
 
@@ -20,6 +21,7 @@ pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledR
 pub use loopback::{
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
 };
+pub use persistence_store::PersistenceStoreAdapter;
 #[cfg(test)]
 pub(in crate::scenario) use platform_build::environment::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,

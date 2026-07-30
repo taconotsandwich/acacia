@@ -11,7 +11,7 @@ fn loopback_metadata() -> ScenarioMetadata {
 }
 
 #[test]
-fn runtime_play_installs_scenario_owned_user_paths() {
+fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
     let (mut scope, _) = installed_scope("falling_body");
     let scenario_root = install_planned_workspace(&mut scope);
     let working_root = scope.fixture().unwrap().working_root().to_owned();
@@ -30,6 +30,48 @@ fn runtime_play_installs_scenario_owned_user_paths() {
 
     assert!(scope.teardown().unwrap().is_success());
     assert!(!scenario_root.exists());
+
+    let metadata = metadata_with(
+        BTreeSet::from([ScenarioAdapter::PersistenceStore]),
+        ClockControl::Wall,
+        RandomnessControl::None,
+    );
+    let (mut persistence_scope, _) = installed_scope_with_metadata("persistence_state", metadata);
+    let persistence_root = install_planned_workspace(&mut persistence_scope);
+    let project_root = persistence_scope
+        .fixture()
+        .unwrap()
+        .working_root()
+        .to_owned();
+    let adapter = persistence_scope.persistence_store().unwrap();
+    let reports = persistence_scope.installed_adapter_reports();
+
+    assert!(adapter.storage_root().starts_with(&persistence_root));
+    assert!(!adapter.storage_root().starts_with(&project_root));
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].adapter(), ScenarioAdapter::PersistenceStore);
+    assert_eq!(reports[0].filesystem_root(), project_root);
+    assert_eq!(adapter.installation().clock(), InstalledClockControl::Wall);
+    assert_eq!(reports[0].randomness(), InstalledRandomnessControl::None);
+    assert_eq!(reports[0], adapter.installation());
+    assert!(adapter.manager().is_ok());
+
+    let report = persistence_scope.teardown().unwrap();
+    assert!(report.is_success(), "{report}");
+    assert!(persistence_scope
+        .persistence_store()
+        .unwrap()
+        .manager()
+        .is_err());
+    assert!(!persistence_root.exists());
+    let close = report
+        .phases()
+        .iter()
+        .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
+        .unwrap();
+    assert!(close.observations.iter().any(|observation| {
+        observation.resource == "persistence-store" && observation.detail == "adapter closed"
+    }));
 }
 
 #[test]
