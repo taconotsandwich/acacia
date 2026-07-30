@@ -33,7 +33,6 @@
 //! obstacle silhouette.
 
 use glam::{Vec2, Vec3};
-use hashbrown::HashMap;
 
 use crate::bake::clip::subtract_obstacles_from_polygon;
 use crate::bake::mesh::{build_adjacency, retriangulate_polygons};
@@ -550,69 +549,6 @@ fn y_ranges_overlap(a_min: f32, a_max: f32, b_min: f32, b_max: f32) -> bool {
     let expanded_a_min = a_min - Y_OVERLAP_TOLERANCE;
     let expanded_a_max = a_max + Y_OVERLAP_TOLERANCE;
     !(expanded_a_max < b_min || b_max < expanded_a_min)
-}
-
-/// Statistics about a carve operation. Currently used only by tests and
-/// downstream debug visualization; tracked in a small struct so it can be
-/// extended without breaking callers.
-#[allow(dead_code)]
-#[derive(Debug, Default, Clone)]
-pub(crate) struct CarveStats {
-    pub removed_polygons: u32,
-    pub kept_polygons: u32,
-}
-
-/// Compute carving statistics for `(base, carved)`. Used by the
-/// nav_mesh_obstacle_system to log how aggressively each tick carves.
-#[allow(dead_code)]
-pub(crate) fn carve_stats(base: &NavMesh, carved: &NavMesh) -> CarveStats {
-    let base_n = base.polygons().len() as u32;
-    let kept_n = carved.polygons().len() as u32;
-    CarveStats {
-        removed_polygons: base_n.saturating_sub(kept_n),
-        kept_polygons: kept_n,
-    }
-}
-
-/// Public-in-crate centroid helper. Used by tests to assert that a removed
-/// polygon's centroid is no longer inside any kept polygon.
-#[allow(dead_code)]
-pub(crate) fn polygon_centroid_xz(poly: &NavMeshPolygon, vertices: &[Vec3]) -> Vec2 {
-    let xz = polygon_xz(poly, vertices);
-    if xz.is_empty() {
-        return Vec2::ZERO;
-    }
-    let mut acc = Vec2::ZERO;
-    for v in &xz {
-        acc += *v;
-    }
-    acc / xz.len() as f32
-}
-
-/// Centroid set for a navmesh's polygons. Used by tests to compare carved
-/// variants without serializing the full mesh.
-#[allow(dead_code)]
-pub(crate) fn navmesh_centroid_set(mesh: &NavMesh) -> Vec<Vec2> {
-    mesh.polygons()
-        .iter()
-        .map(|p| polygon_centroid_xz(p, mesh.vertices()))
-        .collect()
-}
-
-/// Snapshot of `(old_index -> new_index)` from a carve. Exposed mainly for
-/// debug tooling; the carving algorithm does not surface it directly.
-#[allow(dead_code)]
-pub(crate) fn build_carve_remap(removed: &[bool]) -> HashMap<u32, u32> {
-    let mut remap = HashMap::new();
-    let mut next = 0_u32;
-    for (i, drop) in removed.iter().enumerate() {
-        if *drop {
-            continue;
-        }
-        remap.insert(i as u32, next);
-        next += 1;
-    }
-    remap
 }
 
 #[cfg(test)]

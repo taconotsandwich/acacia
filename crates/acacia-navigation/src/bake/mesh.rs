@@ -456,7 +456,6 @@ pub(crate) fn build_adjacency(polygons: &mut [NavMeshPolygon]) {
 /// supplied `polygons` / `area_ids` slices, building adjacency for the new
 /// polygons. Exposed to the runtime obstacle-carving branch which uses the
 /// same merge logic when re-tessellating boundary regions.
-#[allow(dead_code)] // consumed by the obstacle-carving branch
 pub(crate) fn retriangulate_polygons(
     outline_indices: &[u32],
     vertices: &[Vec3],

@@ -32,17 +32,7 @@
 //! ## Verification
 //!
 //! The wiring (pass registration, resource discovery, closure
-//! construction) is covered by the `#[test]` module below. Rendered-
-//! output correctness — heightmap displacement, splat blending,
-//! triplanar, LOD/multi-ring coverage, computed + precomputed normals,
-//! hole discard, the shadow-atlas depth contribution, and the debug-LOD
-//! overlay — is covered by real-GPU readback tests in the
-//! [`crate::gpu_golden`] module. Those render each path on a hardware
-//! adapter, assert behavioural invariants, and lock the exact image as a
-//! per-backend golden PNG (`insta::assert_binary_snapshot!`). Spec §15's
-//! "cannot be tested in a software rasterizer" caveat applies only to a
-//! CPU fallback adapter: the golden tests self-skip when no hardware
-//! adapter (or an unsupported backend) is present.
+//! construction) is covered by the `#[test]` module below.
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;

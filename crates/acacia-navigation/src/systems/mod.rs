@@ -1,7 +1,6 @@
-//! ECS systems wiring the navigation runtime into the schedule. Foundation
-//! provides stub systems with the signatures expected by the plugin. The
-//! `ecs-systems` fan-out branch fills in agent steering, RVO integration,
-//! and obstacle carving.
+//! ECS systems wiring the navigation runtime into the schedule. The modules
+//! provide agent steering, RVO integration, obstacle carving, configuration,
+//! and debug systems used by the plugin.
 
 pub mod agent;
 pub mod config;

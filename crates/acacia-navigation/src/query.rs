@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use glam::Vec3;
-use hashbrown::{HashMap, HashSet};
+use hashbrown::HashSet;
 
 use crate::area::MAX_AREAS;
 use crate::navmesh::{NavMesh, NavMeshPolygon};
@@ -575,10 +575,4 @@ fn segment_segment_intersection_xz(p: Vec3, q: Vec3, a: Vec3, b: Vec3) -> Option
     let pz = p.z + t * rz;
     let py = p.y + t * (q.y - p.y);
     Some((t, Vec3::new(px, py, pz)))
-}
-
-// HashMap import kept silent when functions above only need HashSet/VecDeque.
-#[allow(dead_code)]
-fn _unused_hashmap_silencer() -> HashMap<u32, u32> {
-    HashMap::new()
 }
