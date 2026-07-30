@@ -34,6 +34,7 @@ acacia-pkg = { path = "../acacia-pkg" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting", "scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-storage = { path = "../acacia-storage" }
 acacia-ui = { path = "../acacia-ui", default-features = false }
@@ -66,7 +67,6 @@ acacia-build = { path = "../acacia-build" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain", "import-worker-fixtures"] }
 acacia-import-cli = { path = "../acacia-import-cli", features = ["import-worker-fixtures"] }
 acacia-mesh = { path = "../acacia-mesh" }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }
 goblin = "=0.10.7"
 tree-sitter = "=0.25.8"

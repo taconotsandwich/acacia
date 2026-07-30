@@ -5,22 +5,13 @@ use std::{
     time::Duration,
 };
 
-use acacia_dylib::DynamicLibrary;
-use acacia_script_rs::{NativeScriptRegistry, ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL};
-
 use super::super::super::{unique_feature_directory, ScenarioProcessRegistry, ScenarioScope};
+pub(super) use crate::scenario::reviewed_native_scripts::fixture::{
+    NativeScriptProbeLibrary, TRACE_ATTACH, TRACE_DESTROY, TRACE_UPDATE_1, TRACE_UPDATE_2,
+};
 
 const BUILD_TIMEOUT: Duration = Duration::from_secs(300);
 const PROBE_CRATE_NAME: &str = "acacia-acceptance-native-script-probe";
-const PROBE_RESET_SYMBOL: &[u8] = b"acacia_acceptance_native_script_probe_reset\0";
-const PROBE_TRACE_EVENT_SYMBOL: &[u8] = b"acacia_acceptance_native_script_probe_trace_event\0";
-const PROBE_TRACE_LEN_SYMBOL: &[u8] = b"acacia_acceptance_native_script_probe_trace_len\0";
-
-pub(super) const PROBE_SCRIPT_NAME: &str = "acacia_acceptance_native_script_probe::LifecycleProbe";
-pub(super) const TRACE_ATTACH: u8 = 1;
-pub(super) const TRACE_UPDATE_1: u8 = 2;
-pub(super) const TRACE_UPDATE_2: u8 = 3;
-pub(super) const TRACE_DESTROY: u8 = 4;
 
 pub(super) struct BuiltNativeScriptProbe {
     dylib_path: PathBuf,
@@ -69,6 +60,10 @@ impl StandaloneProbeBuild {
         self.probe
             .as_ref()
             .expect("standalone native-script probe must remain available before finish")
+    }
+
+    pub(super) fn owner_root(&self) -> &Path {
+        &self.root
     }
 
     pub(super) fn finish(mut self) {
@@ -168,66 +163,5 @@ fn build_probe(
     BuiltNativeScriptProbe {
         dylib_path: staged_dylib,
         plugin_root,
-    }
-}
-
-pub(super) struct NativeScriptProbeLibrary {
-    library: DynamicLibrary,
-}
-
-impl NativeScriptProbeLibrary {
-    pub(super) fn load(path: &Path) -> Self {
-        // SAFETY: this is the acceptance-owned cdylib fixture built from the
-        // checked-in source above. The handle stays alive while any resolved
-        // function or manifest thunk can be used.
-        let library =
-            unsafe { DynamicLibrary::load(path) }.expect("native-script probe dylib must load");
-        Self { library }
-    }
-
-    pub(super) fn reset(&self) {
-        // SAFETY: the fixture exports this exact zero-argument reset function.
-        let reset = unsafe {
-            self.library
-                .symbol_value::<extern "C" fn()>(PROBE_RESET_SYMBOL)
-        }
-        .expect("native-script probe reset symbol must resolve");
-        reset();
-    }
-
-    pub(super) fn trace(&self) -> Vec<u8> {
-        // SAFETY: both requested signatures exactly match the fixture exports.
-        let len = unsafe {
-            self.library
-                .symbol_value::<extern "C" fn() -> usize>(PROBE_TRACE_LEN_SYMBOL)
-        }
-        .expect("native-script probe trace-length symbol must resolve");
-        let event = unsafe {
-            self.library
-                .symbol_value::<extern "C" fn(usize) -> u8>(PROBE_TRACE_EVENT_SYMBOL)
-        }
-        .expect("native-script probe trace-event symbol must resolve");
-        (0..len()).map(|index| event(index)).collect()
-    }
-
-    pub(super) fn register_manifest(&self, registry: &mut NativeScriptRegistry) {
-        // SAFETY: `_acacia_scripts` is emitted by `export_scripts!` with the
-        // declared `ScriptsManifestFn` ABI. The fixture library and its static
-        // records outlive `registry` and the world that consumes its thunks.
-        let getter = unsafe {
-            self.library
-                .symbol_value::<ScriptsManifestFn>(SCRIPTS_MANIFEST_SYMBOL)
-        }
-        .expect("native-script probe manifest symbol must resolve");
-        // SAFETY: the derive-emitted getter returns its static manifest.
-        let manifest = unsafe { getter() };
-        assert!(
-            !manifest.is_null(),
-            "native-script probe manifest must not be null"
-        );
-        // SAFETY: the pointer references the fixture's static manifest and the
-        // loaded library remains alive for every subsequent thunk invocation.
-        unsafe { registry.register_manifest(&*manifest, None) }
-            .expect("native-script probe manifest must register");
     }
 }

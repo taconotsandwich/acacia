@@ -70,14 +70,14 @@ fn exercise_runtime_play_lifecycle() {
     let built = build_probe_for_scope(&mut scope, &scenario_root);
     write_native_plugin_project(&working_root, built.plugin_root());
 
-    let probe = NativeScriptProbeLibrary::load(built.dylib_path());
-    probe.reset();
+    let probe = NativeScriptProbeLibrary::load(built.dylib_path()).unwrap();
+    probe.reset().unwrap();
     let world = parse_node_file(NATIVE_SCRIPT_WORLD).unwrap();
 
     let entered = scope.runtime_play_mut().unwrap().enter(&world).unwrap();
     assert_eq!(entered.frame, 0);
     assert_eq!(
-        probe.trace(),
+        probe.trace().unwrap(),
         [TRACE_ATTACH],
         "Awake is the fixture's successful-attachment observation"
     );
@@ -85,7 +85,7 @@ fn exercise_runtime_play_lifecycle() {
     let stepped = scope.runtime_play_mut().unwrap().step(2).unwrap();
     assert_eq!(stepped.frame, 2);
     assert_eq!(
-        probe.trace(),
+        probe.trace().unwrap(),
         [TRACE_ATTACH, TRACE_UPDATE_1, TRACE_UPDATE_2, TRACE_DESTROY,],
         "the second Update must enqueue self-despawn and teardown must run in the same flush"
     );
