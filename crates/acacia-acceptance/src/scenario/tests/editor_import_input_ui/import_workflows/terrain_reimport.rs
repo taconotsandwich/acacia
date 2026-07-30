@@ -91,6 +91,14 @@ fn unchanged_terrain_reimport_is_skipped_with_identical_artifact_digests() {
         .stale_assets()
         .expect("read initial stale set")
         .is_empty());
+    let initial_store =
+        ProjectImportStore::open(project.path()).expect("open initial terrain import store");
+    let initial_generation = initial_store
+        .generation_sha256()
+        .cloned()
+        .expect("initial terrain import publishes one exact generation");
+    let head_path = initial_store.head_path();
+    let initial_head = fs::read(&head_path).expect("read initial project import HEAD");
 
     let outcomes = service.import_all().expect("run unchanged terrain import");
     assert_eq!(outcomes.len(), 1);
@@ -110,10 +118,27 @@ fn unchanged_terrain_reimport_is_skipped_with_identical_artifact_digests() {
         initial_artifacts,
         "every artifact identity, dependency, and object digest remains exact"
     );
+    assert_eq!(
+        skipped.changed_asset_ids().collect::<Vec<_>>(),
+        [],
+        "the public outcome exposes no changed asset identity"
+    );
     assert!(service
         .stale_assets()
         .expect("read no-op stale set")
         .is_empty());
+    let current_store =
+        ProjectImportStore::open(project.path()).expect("open no-op terrain import store");
+    assert_eq!(
+        current_store.generation_sha256(),
+        Some(&initial_generation),
+        "the no-op retains the exact registry and manifest generation"
+    );
+    assert_eq!(
+        fs::read(&head_path).expect("read no-op project import HEAD"),
+        initial_head,
+        "the public project-import HEAD bytes remain exact"
+    );
     assert_artifact_digests_are_real(skipped);
     service.finish();
 }
