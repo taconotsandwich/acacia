@@ -1,8 +1,12 @@
 //! Shared world state and contract validation for Acacia's Gherkin acceptance
 //! suite.
 
+mod bounded_file;
+mod bounded_process;
+mod bounded_wasm;
 mod contract;
 mod evidence;
+mod executable_artifact;
 mod feature_identity;
 mod fixture;
 mod qualification;
