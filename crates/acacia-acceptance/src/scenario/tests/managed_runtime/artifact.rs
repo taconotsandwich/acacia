@@ -100,6 +100,7 @@ pub(super) enum ManagedWorkerResult {
         script_dispatch_ready: bool,
         data_dispatch_ready: bool,
         play_dispatch_ready: bool,
+        engine_assembly: ManagedProducerFileArtifact,
     },
     Lifecycle {
         trace: Vec<String>,
