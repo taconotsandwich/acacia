@@ -5,6 +5,10 @@ fn fail_disputed_step(step: &'static str) -> ! {
     )
 }
 
+fn require_reviewed_step(result: Result<(), String>) {
+    result.unwrap_or_else(|error| panic!("{error}"));
+}
+
 macro_rules! disputed_given {
     ($name:ident, $text:literal) => {
         #[cucumber::given($text)]
@@ -60,3 +64,4 @@ macro_rules! disputed_then_regex {
 }
 
 mod disputed;
+mod reviewed_runtime;

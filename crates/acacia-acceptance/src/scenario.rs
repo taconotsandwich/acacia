@@ -5,6 +5,7 @@ mod oracles;
 mod panic_support;
 mod plan;
 mod processes;
+mod reviewed_runtime;
 #[cfg(test)]
 mod tests;
 
@@ -48,6 +49,8 @@ pub use oracles::{
 pub(crate) use panic_support::panic_payload;
 pub use plan::{ScenarioCompletionSink, ScenarioPlan};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
+pub use reviewed_runtime::ReviewedRuntimeAssertion;
+pub(crate) use reviewed_runtime::ReviewedRuntimeDriver;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScenarioTeardownPhase {

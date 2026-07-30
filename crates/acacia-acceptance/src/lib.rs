@@ -88,12 +88,12 @@ pub use scenario::{
     LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
     MalformedPacketCounterObservation, NetworkHealthProjection, NetworkOracleError,
     NetworkStateProjection, OnePumpReplicationObservation, PlatformBuildAdapter,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
-    RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
-    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
-    ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
-    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
-    TargetDeviceConfiguration,
+    ReviewedRuntimeAssertion, RuntimeNode3dProjection, RuntimeNodeFileProjection,
+    RuntimePlayAdapter, RuntimeRootNodeProjection, RuntimeTransform3dProjection,
+    RuntimeWorldRootsProjection, ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan,
+    ScenarioProcessId, ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure,
+    ScenarioTeardownObservation, ScenarioTeardownPhase, ScenarioTeardownPhaseReport,
+    ScenarioTeardownReport, TargetDeviceConfiguration,
 };
 
 /// State threaded through the steps of one scenario.
@@ -106,6 +106,7 @@ pub struct AcceptanceWorld {
     /// The world read back after stepping, which the `Then` steps assert on.
     pub snapshot: Option<NodeFile>,
     pub frame: u64,
+    reviewed_runtime: scenario::ReviewedRuntimeDriver,
 }
 
 /// Return the checked-in feature directory without applying runner overrides.
