@@ -42,8 +42,8 @@ fn dotnet_engine_test_step() -> Step {
                 "Acacia.Engine.Tests.PluginErrorTests.GetLastError_AfterFailedPluginCall_ReturnsPluginMessage",
             ),
         ],
-        1_692,
-        Some("beb242601ce767c406f6b60323baaa594e40826e582b0137ecebea2ad7c144f5"),
+        1_694,
+        Some("6bd7b1d29d4f46953ceaa22e905b5f1a8cbe9955c0e7df770438d07a5e1482e0"),
     )
     .with_env("ACACIA_REQUIRE_NATIVE_FFI", "1")
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")

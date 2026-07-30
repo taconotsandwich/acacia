@@ -31,7 +31,7 @@ public static class ReloadBridge
     {
         try
         {
-            Environment.SetEnvironmentVariable("ACACIA_MANAGED_PLAY_LOAD_ERROR", null);
+            NativeProcessEnvironment.Set("ACACIA_MANAGED_PLAY_LOAD_ERROR", null);
             if (assemblyPathPtr == null || assemblyPathLen <= 0)
                 return -1;
 
@@ -44,7 +44,7 @@ public static class ReloadBridge
         catch (Exception ex)
         {
             var message = ex.ToString();
-            Environment.SetEnvironmentVariable("ACACIA_MANAGED_PLAY_LOAD_ERROR", message);
+            NativeProcessEnvironment.Set("ACACIA_MANAGED_PLAY_LOAD_ERROR", message);
             Console.Error.WriteLine("Acacia gameplay assembly initialize failed: " + message);
             return -2;
         }
