@@ -1,5 +1,10 @@
+mod android;
+mod collection;
+mod containment;
+mod toolchain;
+mod web;
+
 use std::{
-    collections::BTreeSet,
     fmt,
     path::{Path, PathBuf},
 };
@@ -8,9 +13,15 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_script_cs::hosting::hostfxr::{discover_hostfxr, Hostfxr, HostfxrError};
 
 use super::{
-    CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry, RunnerCapability,
+    AndroidToolchainOwner, CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry,
+    ExecutionTarget, RunnerCapability, WebToolchainOwner,
 };
-use crate::contract::ScenarioCapability;
+use crate::contract::{PlatformTarget, ScenarioCapability};
+use android::android_toolchain_probe;
+use collection::collect_host_capability_probes_with;
+#[cfg(test)]
+use collection::is_supported_host_capability;
+use web::web_toolchain_probe;
 
 const GPU_PROBE_ID: &str = "gpu-device";
 const UNIX_EDITOR_HOST_PROBE_ID: &str = "unix-editor-host";
@@ -18,6 +29,11 @@ const NATIVE_FFI_PROBE_ID: &str = "native-ffi-main-program";
 const NATIVE_FFI_SYMBOL: &str = "acacia_ffi_main_program_marker";
 const NATIVE_FFI_SYMBOL_BYTES: &[u8] = b"acacia_ffi_main_program_marker\0";
 const DOTNET_PROBE_ID: &str = "dotnet-hostfxr";
+const ANDROID_TOOLCHAIN_PROBE_ID: &str = "android-build-toolchain";
+const WEB_TOOLCHAIN_PROBE_ID: &str = "web-rust-toolchain";
+const WINDOWS_TARGET_DEVICE_PROBE_ID: &str = "windows-actual-target-runner";
+const IOS_TARGET_DEVICE_PROBE_ID: &str = "ios-actual-target-runner";
+const ANDROID_TARGET_DEVICE_PROBE_ID: &str = "android-actual-target-runner";
 
 type NativeFfiMarker = extern "C" fn() -> u32;
 
@@ -55,7 +71,7 @@ impl fmt::Display for HostCapabilityProbeCollectionError {
 
 impl std::error::Error for HostCapabilityProbeCollectionError {}
 
-enum ConcreteProbeResult<Owner> {
+pub(super) enum ConcreteProbeResult<Owner> {
     Available {
         facts: CapabilityProbeFacts,
         owner: Owner,
@@ -70,52 +86,18 @@ enum ConcreteProbeResult<Owner> {
 
 pub fn collect_host_capability_probes(
     requirements: &[RunnerCapability],
+    execution_target: ExecutionTarget,
 ) -> Result<CapabilityProbeRegistry, HostCapabilityProbeCollectionError> {
-    collect_host_capability_probes_with(requirements, probe_supported_host_capability)
-}
-
-fn collect_host_capability_probes_with(
-    requirements: &[RunnerCapability],
-    mut probe: impl FnMut(ScenarioCapability, &mut CapabilityProbeRegistry) -> Result<(), String>,
-) -> Result<CapabilityProbeRegistry, HostCapabilityProbeCollectionError> {
-    let requested = requirements
-        .iter()
-        .map(|requirement| requirement.capability)
-        .collect::<BTreeSet<_>>();
-    let unsupported = requested
-        .iter()
-        .copied()
-        .filter(|capability| !is_supported_host_capability(*capability))
-        .collect::<Vec<_>>();
-    if !unsupported.is_empty() {
-        return Err(
-            HostCapabilityProbeCollectionError::UnsupportedCapabilities {
-                capabilities: unsupported,
-            },
-        );
-    }
-
-    let mut registry = CapabilityProbeRegistry::default();
-    for capability in requested {
-        probe(capability, &mut registry).map_err(|reason| {
-            HostCapabilityProbeCollectionError::ProbeRegistration { capability, reason }
-        })?;
-    }
-    Ok(registry)
-}
-
-const fn is_supported_host_capability(capability: ScenarioCapability) -> bool {
-    matches!(
-        capability,
-        ScenarioCapability::Gpu
-            | ScenarioCapability::UnixEditorHost
-            | ScenarioCapability::NativeFfi
-            | ScenarioCapability::Dotnet
+    collect_host_capability_probes_with(
+        requirements,
+        execution_target,
+        probe_supported_host_capability,
     )
 }
 
 fn probe_supported_host_capability(
     capability: ScenarioCapability,
+    execution_target: ExecutionTarget,
     registry: &mut CapabilityProbeRegistry,
 ) -> Result<(), String> {
     match capability {
@@ -123,16 +105,59 @@ fn probe_supported_host_capability(
         ScenarioCapability::UnixEditorHost => {
             register_unix_editor_host_probe(registry, unix_editor_host_probe())
         }
+        ScenarioCapability::CompleteDescendantContainment => {
+            containment::register_complete_descendant_containment_probe(registry)
+        }
         ScenarioCapability::NativeFfi => register_native_ffi_probe(registry, native_ffi_probe()),
         ScenarioCapability::Dotnet => register_dotnet_probe(registry, dotnet_probe()),
-        ScenarioCapability::Nativeaot
-        | ScenarioCapability::AndroidToolchain
-        | ScenarioCapability::WebToolchain
-        | ScenarioCapability::TargetDevice => Err(format!(
+        ScenarioCapability::AndroidToolchain => {
+            register_android_toolchain_probe(registry, android_toolchain_probe())
+        }
+        ScenarioCapability::WebToolchain => {
+            register_web_toolchain_probe(registry, web_toolchain_probe())
+        }
+        ScenarioCapability::TargetDevice => {
+            register_target_device_unavailable(registry, execution_target)
+        }
+        ScenarioCapability::Nativeaot => Err(format!(
             "unsupported capability `{}` reached the host probe dispatcher",
             capability.as_str()
         )),
     }
+}
+
+fn register_target_device_unavailable(
+    registry: &mut CapabilityProbeRegistry,
+    execution_target: ExecutionTarget,
+) -> Result<(), String> {
+    let (probe_id, target_name) = match execution_target.platform_target() {
+        Some(PlatformTarget::Windows) => (WINDOWS_TARGET_DEVICE_PROBE_ID, "Windows"),
+        Some(PlatformTarget::Ios) => (IOS_TARGET_DEVICE_PROBE_ID, "iOS"),
+        Some(PlatformTarget::Android) => (ANDROID_TARGET_DEVICE_PROBE_ID, "Android"),
+        Some(PlatformTarget::AndroidArm64) => {
+            return Err(
+                "android-arm64 selects Android build staging, not Android runtime execution"
+                    .to_owned(),
+            );
+        }
+        Some(PlatformTarget::WebWasm32) => {
+            return Err("web export is not target-device runtime execution".to_owned());
+        }
+        None => {
+            return Err(
+                "target-device launch requires an exact Windows, iOS, or Android execution target"
+                    .to_owned(),
+            );
+        }
+    };
+    registry.register_unavailable(
+        ScenarioCapability::TargetDevice,
+        probe_id,
+        format!(
+            "{target_name} actual-target runner is unavailable; cross-compiling or inspecting a \
+             package cannot mark runtime execution passed"
+        ),
+    )
 }
 
 fn register_gpu_probe(
@@ -191,6 +216,32 @@ fn register_dotnet_probe(
         DOTNET_PROBE_ID,
         result,
         CapabilityProbeLease::from_dotnet_probe,
+    )
+}
+
+fn register_android_toolchain_probe(
+    registry: &mut CapabilityProbeRegistry,
+    result: ConcreteProbeResult<AndroidToolchainOwner>,
+) -> Result<(), String> {
+    register_probe_result(
+        registry,
+        ScenarioCapability::AndroidToolchain,
+        ANDROID_TOOLCHAIN_PROBE_ID,
+        result,
+        CapabilityProbeLease::from_android_toolchain_probe,
+    )
+}
+
+fn register_web_toolchain_probe(
+    registry: &mut CapabilityProbeRegistry,
+    result: ConcreteProbeResult<WebToolchainOwner>,
+) -> Result<(), String> {
+    register_probe_result(
+        registry,
+        ScenarioCapability::WebToolchain,
+        WEB_TOOLCHAIN_PROBE_ID,
+        result,
+        CapabilityProbeLease::from_web_toolchain_probe,
     )
 }
 
@@ -486,5 +537,9 @@ const fn hostfxr_library_name() -> &'static str {
     }
 }
 
+#[cfg(test)]
+mod collection_tests;
+#[cfg(test)]
+mod target_device_tests;
 #[cfg(test)]
 mod tests;

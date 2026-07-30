@@ -1,3 +1,7 @@
+mod containment;
+
+use containment::validate_containment_facts;
+pub(super) use containment::{WireProcessContainmentBackend, WireProcessContainmentGuarantee};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -54,6 +58,12 @@ pub(super) enum WireCapabilityFacts {
         operating_system: String,
         architecture: String,
     },
+    CompleteDescendantContainment {
+        expected: WireProcessContainmentGuarantee,
+        observed: Option<WireProcessContainmentGuarantee>,
+        backend: WireProcessContainmentBackend,
+        owner_identity: String,
+    },
     NativeFfi {
         library_path: String,
         loaded_symbol: String,
@@ -70,7 +80,8 @@ pub(super) enum WireCapabilityFacts {
     AndroidToolchain {
         sdk_root: String,
         ndk_root: String,
-        java_home: String,
+        rustc_path: String,
+        target: String,
     },
     WebToolchain {
         rustc_path: String,
@@ -117,6 +128,14 @@ impl WireCapabilityFacts {
                 operating_system: operating_system.clone(),
                 architecture: architecture.clone(),
             },
+            CapabilityProbeFacts::CompleteDescendantContainment(facts) => {
+                Self::CompleteDescendantContainment {
+                    expected: facts.expected().into(),
+                    observed: facts.observed().map(Into::into),
+                    backend: facts.backend().into(),
+                    owner_identity: facts.owner_identity().to_owned(),
+                }
+            }
             CapabilityProbeFacts::NativeFfi {
                 library_path,
                 loaded_symbol,
@@ -143,11 +162,13 @@ impl WireCapabilityFacts {
             CapabilityProbeFacts::AndroidToolchain {
                 sdk_root,
                 ndk_root,
-                java_home,
+                rustc_path,
+                target,
             } => Self::AndroidToolchain {
                 sdk_root: utf8_path_text(sdk_root, "Android SDK")?,
                 ndk_root: utf8_path_text(ndk_root, "Android NDK")?,
-                java_home: utf8_path_text(java_home, "Java home")?,
+                rustc_path: utf8_path_text(rustc_path, "Android rustc")?,
+                target: target.clone(),
             },
             CapabilityProbeFacts::WebToolchain { rustc_path, target } => Self::WebToolchain {
                 rustc_path: utf8_path_text(rustc_path, "Web rustc")?,
@@ -190,6 +211,12 @@ impl WireCapabilityFacts {
                 require_text(operating_system, "Unix editor host operating system")?;
                 require_text(architecture, "Unix editor host architecture")?;
             }
+            Self::CompleteDescendantContainment {
+                expected,
+                observed,
+                backend,
+                owner_identity,
+            } => validate_containment_facts(*expected, *observed, *backend, owner_identity)?,
             Self::NativeFfi {
                 library_path,
                 loaded_symbol,
@@ -218,14 +245,18 @@ impl WireCapabilityFacts {
             Self::AndroidToolchain {
                 sdk_root,
                 ndk_root,
-                java_home,
+                rustc_path,
+                target,
             } => {
                 require_text(sdk_root, "Android SDK root")?;
                 require_text(ndk_root, "Android NDK root")?;
-                require_text(java_home, "Java home")?;
+                require_text(rustc_path, "Android rustc path")?;
                 require_absolute_path(sdk_root, "Android SDK root")?;
                 require_absolute_path(ndk_root, "Android NDK root")?;
-                require_absolute_path(java_home, "Java home")?;
+                require_absolute_path(rustc_path, "Android rustc path")?;
+                if target != "aarch64-linux-android" {
+                    return Err("Android toolchain target is not aarch64-linux-android".to_owned());
+                }
             }
             Self::WebToolchain { rustc_path, target } => {
                 require_text(rustc_path, "Web rustc path")?;
@@ -276,6 +307,13 @@ pub(super) enum WireCapabilityReason {
         probe_id: String,
         reason: String,
     },
+    InsufficientGuarantee {
+        probe_id: String,
+        expected: WireProcessContainmentGuarantee,
+        observed: Option<WireProcessContainmentGuarantee>,
+        backend: WireProcessContainmentBackend,
+        owner_identity: String,
+    },
     ProbeFailed {
         probe_id: String,
         reason: String,
@@ -315,6 +353,15 @@ impl WireCapabilityReason {
                     reason: reason.clone(),
                 }
             }
+            CapabilityPreflightReason::InsufficientGuarantee { probe_id, facts } => {
+                Self::InsufficientGuarantee {
+                    probe_id: probe_id.clone(),
+                    expected: facts.expected().into(),
+                    observed: facts.observed().map(Into::into),
+                    backend: facts.backend().into(),
+                    owner_identity: facts.owner_identity().to_owned(),
+                }
+            }
             CapabilityPreflightReason::ProbeFailed { probe_id, reason } => Self::ProbeFailed {
                 probe_id: probe_id.clone(),
                 reason: reason.clone(),
@@ -352,6 +399,19 @@ impl WireCapabilityReason {
             | Self::ProbeFailed { probe_id, reason } => {
                 require_text(probe_id, "capability probe ID")?;
                 require_text(reason, "capability probe reason")?;
+            }
+            Self::InsufficientGuarantee {
+                probe_id,
+                expected,
+                observed,
+                backend,
+                owner_identity,
+            } => {
+                require_text(probe_id, "capability probe ID")?;
+                validate_containment_facts(*expected, *observed, *backend, owner_identity)?;
+                if *observed == Some(WireProcessContainmentGuarantee::CompleteDescendantTree) {
+                    return Err("insufficient guarantee reports complete containment".to_owned());
+                }
             }
             Self::ProbeResultMissing => {}
         }
@@ -442,6 +502,10 @@ impl WireCapabilityDecision {
                             WireCapabilityFacts::UnixEditorHost { .. }
                         )
                         | (
+                            WireCapability::CompleteDescendantContainment,
+                            WireCapabilityFacts::CompleteDescendantContainment { .. }
+                        )
+                        | (
                             WireCapability::NativeFfi,
                             WireCapabilityFacts::NativeFfi { .. }
                         )
@@ -469,10 +533,19 @@ impl WireCapabilityDecision {
             }
             WireCapabilityResult::Unavailable { reason } => {
                 reason.validate()?;
+                if matches!(reason, WireCapabilityReason::InsufficientGuarantee { .. })
+                    && self.capability != WireCapability::CompleteDescendantContainment
+                {
+                    return Err(
+                        "insufficient containment guarantee describes a different capability"
+                            .to_owned(),
+                    );
+                }
                 if !matches!(
                     reason,
                     WireCapabilityReason::RunnerDeclarationMissing { .. }
                         | WireCapabilityReason::ProbeUnavailable { .. }
+                        | WireCapabilityReason::InsufficientGuarantee { .. }
                 ) {
                     return Err("unavailable capability carries a failed-only reason".to_owned());
                 }
@@ -554,3 +627,6 @@ fn require_absolute_path(value: &str, field: &str) -> Result<(), String> {
         Err(format!("{field} must be absolute"))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,9 +1,12 @@
 use std::{cell::Cell, rc::Rc};
 
 use super::*;
-use crate::contract::{
-    DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
-    TARGET_DEVICE_CAPABILITY_ENV,
+use crate::{
+    contract::{
+        COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
+        NATIVE_FFI_CAPABILITY_ENV, TARGET_DEVICE_CAPABILITY_ENV,
+    },
+    executable_artifact::ExecutableFileIdentity,
 };
 
 fn requirement(
@@ -52,6 +55,43 @@ fn native_ffi_lease() -> CapabilityProbeLease {
         matching_marker,
     )
     .unwrap()
+}
+
+fn android_owner(root: &std::path::Path) -> AndroidToolchainOwner {
+    let rustc = root.join("rust/bin/rustc");
+    let cargo = root.join("rust/bin/cargo");
+    let ndk_bin = root.join("sdk/ndk/26.1/toolchains/llvm/prebuilt/host/bin");
+    AndroidToolchainOwner::from_observed(
+        root.join("sdk"),
+        root.join("sdk/ndk/26.1"),
+        ndk_bin.clone(),
+        observed_identity(rustc),
+        observed_identity(cargo),
+        AndroidNdkExecutableIdentities::new(
+            observed_identity(ndk_bin.join("aarch64-linux-android26-clang")),
+            observed_identity(ndk_bin.join("aarch64-linux-android26-clang++")),
+            observed_identity(ndk_bin.join("clang")),
+            observed_identity(ndk_bin.join("clang++")),
+            observed_identity(ndk_bin.join("ld.lld")),
+            observed_identity(ndk_bin.join("llvm-ar")),
+        ),
+        root.join("rust/lib/rustlib/aarch64-linux-android/lib"),
+    )
+    .unwrap()
+}
+
+fn web_owner(root: &std::path::Path) -> WebToolchainOwner {
+    WebToolchainOwner::from_observed(
+        observed_identity(root.join("rust/bin/rustc")),
+        observed_identity(root.join("rust/bin/cargo")),
+        observed_identity(root.join("rust/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld")),
+        root.join("rust/lib/rustlib/wasm32-unknown-unknown/lib"),
+    )
+    .unwrap()
+}
+
+fn observed_identity(path: std::path::PathBuf) -> ExecutableFileIdentity {
+    ExecutableFileIdentity::from_observed_bytes(path, b"reviewed tool identity").unwrap()
 }
 
 #[test]
@@ -171,6 +211,88 @@ fn native_ffi_accessor_preserves_pointer_identity_across_lease_clones() {
     assert_eq!(first(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
 }
 
+#[test]
+fn platform_toolchain_leases_require_facts_that_exactly_match_their_owners() {
+    let root = std::env::temp_dir().join("acacia-platform-lease-facts");
+    let owner = android_owner(&root);
+    let error = CapabilityProbeLease::from_android_toolchain_probe(
+        "android-build-toolchain",
+        CapabilityProbeFacts::AndroidToolchain {
+            sdk_root: root.join("different-sdk"),
+            ndk_root: owner.ndk_root().to_path_buf(),
+            rustc_path: owner.rustc_path().to_path_buf(),
+            target: "aarch64-linux-android".to_owned(),
+        },
+        owner,
+    )
+    .unwrap_err();
+    assert!(error.contains("do not exactly describe"));
+
+    let owner = android_owner(&root);
+    let error = CapabilityProbeLease::from_android_toolchain_probe(
+        "android-wrong-rust-target",
+        CapabilityProbeFacts::AndroidToolchain {
+            sdk_root: owner.sdk_root().to_path_buf(),
+            ndk_root: owner.ndk_root().to_path_buf(),
+            rustc_path: owner.rustc_path().to_path_buf(),
+            target: "x86_64-linux-android".to_owned(),
+        },
+        owner,
+    )
+    .unwrap_err();
+    assert!(error.contains("must be `aarch64-linux-android`"));
+
+    let web = web_owner(&root);
+    let error = CapabilityProbeLease::from_web_toolchain_probe(
+        "web-rust-toolchain",
+        CapabilityProbeFacts::WebToolchain {
+            rustc_path: root.join("different-rustc"),
+            target: "wasm32-unknown-unknown".to_owned(),
+        },
+        web,
+    )
+    .unwrap_err();
+    assert!(error.contains("do not exactly describe"));
+}
+
+#[test]
+fn platform_toolchain_accessors_retain_owner_identity_across_lease_clones() {
+    let root = std::env::temp_dir().join("acacia-platform-lease-owner");
+    let android_owner = android_owner(&root);
+    let android = CapabilityProbeLease::from_android_toolchain_probe(
+        "android-build-toolchain",
+        CapabilityProbeFacts::AndroidToolchain {
+            sdk_root: android_owner.sdk_root().to_path_buf(),
+            ndk_root: android_owner.ndk_root().to_path_buf(),
+            rustc_path: android_owner.rustc_path().to_path_buf(),
+            target: "aarch64-linux-android".to_owned(),
+        },
+        android_owner,
+    )
+    .unwrap();
+    let android_clone = android.clone();
+    assert!(Rc::ptr_eq(
+        &android.android_toolchain().unwrap(),
+        &android_clone.android_toolchain().unwrap()
+    ));
+
+    let web_owner = web_owner(&root);
+    let web = CapabilityProbeLease::from_web_toolchain_probe(
+        "web-rust-toolchain",
+        CapabilityProbeFacts::WebToolchain {
+            rustc_path: web_owner.rustc_path().to_path_buf(),
+            target: "wasm32-unknown-unknown".to_owned(),
+        },
+        web_owner,
+    )
+    .unwrap();
+    let web_clone = web.clone();
+    assert!(Rc::ptr_eq(
+        &web.web_toolchain().unwrap(),
+        &web_clone.web_toolchain().unwrap()
+    ));
+}
+
 struct DropOwner {
     drops: Rc<Cell<usize>>,
 }
@@ -232,6 +354,118 @@ fn target_device_missing_and_failed_preflights_never_qualify_execution() {
         preflight_runner_capability_values(&target_device, &failed_probe, |_| Some("1".into()));
     assert_eq!(failed.status(), CapabilityPreflightStatus::Failed);
     assert!(!failed.qualifies_execution());
+}
+
+#[test]
+fn runner_declaration_can_be_rejected_before_capability_collection() {
+    let gpu = requirement(ScenarioCapability::Gpu, GPU_CAPABILITY_ENV);
+    assert_eq!(
+        validate_runner_capability_declaration_value(gpu, None),
+        Err(CapabilityPreflightReason::RunnerDeclarationMissing {
+            environment_variable: GPU_CAPABILITY_ENV,
+            required_value: "1",
+        })
+    );
+    assert_eq!(
+        validate_runner_capability_declaration_value(gpu, Some("0".into())),
+        Err(CapabilityPreflightReason::RunnerDeclarationMalformed {
+            environment_variable: GPU_CAPABILITY_ENV,
+            required_value: "1",
+            actual_value: "0".to_owned(),
+        })
+    );
+    assert_eq!(
+        validate_runner_capability_declaration_value(gpu, Some("1".into())),
+        Ok(())
+    );
+}
+
+fn insufficient_containment_facts() -> CompleteDescendantContainmentFacts {
+    CompleteDescendantContainmentFacts::new(
+        acacia_process_supervisor::ProcessContainmentGuarantee::CompleteDescendantTree,
+        Some(acacia_process_supervisor::ProcessContainmentGuarantee::ProcessGroupOnly),
+        ProcessContainmentBackend::UnixProcessGroup,
+        COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+    )
+    .unwrap()
+}
+
+#[test]
+fn containment_insufficient_guarantee_is_typed_unavailable() {
+    let requirement = requirement(
+        ScenarioCapability::CompleteDescendantContainment,
+        COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
+    );
+    let facts = insufficient_containment_facts();
+    let mut probes = CapabilityProbeRegistry::default();
+    probes
+        .register_insufficient_guarantee("complete-descendant-containment", facts.clone())
+        .unwrap();
+
+    let summary = preflight_runner_capability_values(&[requirement], &probes, |_| Some("1".into()));
+
+    assert_eq!(summary.status(), CapabilityPreflightStatus::Unavailable);
+    assert!(matches!(
+        summary.outcomes(),
+        [CapabilityPreflightOutcome::Unavailable {
+            reason: CapabilityPreflightReason::InsufficientGuarantee {
+                probe_id,
+                facts: observed,
+            },
+            ..
+        }] if probe_id == "complete-descendant-containment" && observed == &facts
+    ));
+}
+
+#[test]
+fn declared_containment_with_missing_probe_is_failed_not_available_or_skipped() {
+    let requirement = requirement(
+        ScenarioCapability::CompleteDescendantContainment,
+        COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
+    );
+    let summary = preflight_runner_capability_values(
+        &[requirement],
+        &CapabilityProbeRegistry::default(),
+        |_| Some("1".into()),
+    );
+
+    assert_eq!(summary.status(), CapabilityPreflightStatus::Failed);
+    assert!(matches!(
+        summary.outcomes(),
+        [CapabilityPreflightOutcome::Failed {
+            reason: CapabilityPreflightReason::ProbeResultMissing,
+            ..
+        }]
+    ));
+}
+
+#[test]
+fn malformed_containment_declaration_fails_before_an_insufficient_probe_can_count() {
+    let requirement = requirement(
+        ScenarioCapability::CompleteDescendantContainment,
+        COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
+    );
+    let mut probes = CapabilityProbeRegistry::default();
+    probes
+        .register_insufficient_guarantee(
+            "complete-descendant-containment",
+            insufficient_containment_facts(),
+        )
+        .unwrap();
+    let summary =
+        preflight_runner_capability_values(&[requirement], &probes, |_| Some("true".into()));
+
+    assert_eq!(summary.status(), CapabilityPreflightStatus::Failed);
+    assert!(matches!(
+        summary.outcomes(),
+        [CapabilityPreflightOutcome::Failed {
+            reason: CapabilityPreflightReason::RunnerDeclarationMalformed {
+                actual_value,
+                ..
+            },
+            ..
+        }] if actual_value == "true"
+    ));
 }
 
 #[cfg(unix)]

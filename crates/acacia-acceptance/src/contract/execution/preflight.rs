@@ -5,13 +5,27 @@ use std::{collections::BTreeMap, ffi::OsString, fmt};
 use super::RunnerCapability;
 use crate::contract::ScenarioCapability;
 
-pub use lease::{CapabilityProbeFacts, CapabilityProbeLease};
+pub(crate) use lease::{AndroidNdkExecutableIdentities, AndroidToolchainOwner, WebToolchainOwner};
+pub use lease::{
+    CapabilityProbeFacts, CapabilityProbeLease, CompleteDescendantContainmentFacts,
+    ProcessContainmentBackend, COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum RegisteredCapabilityProbe {
     Available(CapabilityProbeLease),
-    Unavailable { probe_id: String, reason: String },
-    Failed { probe_id: String, reason: String },
+    Unavailable {
+        probe_id: String,
+        reason: String,
+    },
+    InsufficientGuarantee {
+        probe_id: String,
+        facts: CompleteDescendantContainmentFacts,
+    },
+    Failed {
+        probe_id: String,
+        reason: String,
+    },
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -53,6 +67,24 @@ impl CapabilityProbeRegistry {
         )
     }
 
+    pub fn register_insufficient_guarantee(
+        &mut self,
+        probe_id: impl Into<String>,
+        facts: CompleteDescendantContainmentFacts,
+    ) -> Result<(), String> {
+        let probe_id = validated_probe_id(probe_id)?;
+        facts.validate()?;
+        if facts.is_complete() {
+            return Err(
+                "insufficient-guarantee probe result reports a complete descendant tree".to_owned(),
+            );
+        }
+        self.insert(
+            ScenarioCapability::CompleteDescendantContainment,
+            RegisteredCapabilityProbe::InsufficientGuarantee { probe_id, facts },
+        )
+    }
+
     fn insert(
         &mut self,
         capability: ScenarioCapability,
@@ -73,12 +105,21 @@ fn validated_probe_issue(
     probe_id: impl Into<String>,
     reason: impl Into<String>,
 ) -> Result<(String, String), String> {
-    let probe_id = probe_id.into();
+    let probe_id = validated_probe_id(probe_id)?;
     let reason = reason.into();
-    if probe_id.trim().is_empty() || reason.trim().is_empty() {
+    if reason.trim().is_empty() {
         return Err("capability probe ID and reason must not be empty".to_owned());
     }
     Ok((probe_id, reason))
+}
+
+fn validated_probe_id(probe_id: impl Into<String>) -> Result<String, String> {
+    let probe_id = probe_id.into();
+    if probe_id.trim().is_empty() {
+        Err("capability probe ID must not be empty".to_owned())
+    } else {
+        Ok(probe_id)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -107,6 +148,10 @@ pub enum CapabilityPreflightReason {
     ProbeUnavailable {
         probe_id: String,
         reason: String,
+    },
+    InsufficientGuarantee {
+        probe_id: String,
+        facts: CompleteDescendantContainmentFacts,
     },
     ProbeFailed {
         probe_id: String,
@@ -220,6 +265,15 @@ pub fn preflight_runner_capability_environment(
     preflight_runner_capability_values(capabilities, probes, |name| std::env::var_os(name))
 }
 
+pub fn validate_runner_capability_declaration_environment(
+    requirement: RunnerCapability,
+) -> Result<(), CapabilityPreflightReason> {
+    validate_runner_capability_declaration_value(
+        requirement,
+        std::env::var_os(requirement.environment_variable),
+    )
+}
+
 pub fn validate_runner_capability_environment(
     capabilities: &[RunnerCapability],
 ) -> Result<CapabilityPreflightSummary, CapabilityPreflightError> {
@@ -251,34 +305,17 @@ fn preflight_runner_capability(
     probes: &CapabilityProbeRegistry,
     declaration: Option<OsString>,
 ) -> CapabilityPreflightOutcome {
-    let Some(declaration) = declaration else {
-        return CapabilityPreflightOutcome::Unavailable {
-            requirement,
-            reason: CapabilityPreflightReason::RunnerDeclarationMissing {
-                environment_variable: requirement.environment_variable,
-                required_value: requirement.required_value,
-            },
-        };
-    };
-    let declaration = match declaration.into_string() {
-        Ok(value) => value,
-        Err(_) => {
-            return CapabilityPreflightOutcome::Failed {
+    if let Err(reason) = validate_runner_capability_declaration_value(requirement, declaration) {
+        return match reason {
+            reason @ CapabilityPreflightReason::RunnerDeclarationMissing { .. } => {
+                CapabilityPreflightOutcome::Unavailable {
+                    requirement,
+                    reason,
+                }
+            }
+            reason => CapabilityPreflightOutcome::Failed {
                 requirement,
-                reason: CapabilityPreflightReason::RunnerDeclarationNotUnicode {
-                    environment_variable: requirement.environment_variable,
-                    required_value: requirement.required_value,
-                },
-            };
-        }
-    };
-    if declaration != requirement.required_value {
-        return CapabilityPreflightOutcome::Failed {
-            requirement,
-            reason: CapabilityPreflightReason::RunnerDeclarationMalformed {
-                environment_variable: requirement.environment_variable,
-                required_value: requirement.required_value,
-                actual_value: declaration,
+                reason,
             },
         };
     }
@@ -298,6 +335,15 @@ fn preflight_runner_capability(
                 },
             }
         }
+        Some(RegisteredCapabilityProbe::InsufficientGuarantee { probe_id, facts }) => {
+            CapabilityPreflightOutcome::Unavailable {
+                requirement,
+                reason: CapabilityPreflightReason::InsufficientGuarantee {
+                    probe_id: probe_id.clone(),
+                    facts: facts.clone(),
+                },
+            }
+        }
         Some(RegisteredCapabilityProbe::Failed { probe_id, reason }) => {
             CapabilityPreflightOutcome::Failed {
                 requirement,
@@ -312,6 +358,35 @@ fn preflight_runner_capability(
             reason: CapabilityPreflightReason::ProbeResultMissing,
         },
     }
+}
+
+fn validate_runner_capability_declaration_value(
+    requirement: RunnerCapability,
+    declaration: Option<OsString>,
+) -> Result<(), CapabilityPreflightReason> {
+    let Some(declaration) = declaration else {
+        return Err(CapabilityPreflightReason::RunnerDeclarationMissing {
+            environment_variable: requirement.environment_variable,
+            required_value: requirement.required_value,
+        });
+    };
+    let declaration = match declaration.into_string() {
+        Ok(value) => value,
+        Err(_) => {
+            return Err(CapabilityPreflightReason::RunnerDeclarationNotUnicode {
+                environment_variable: requirement.environment_variable,
+                required_value: requirement.required_value,
+            });
+        }
+    };
+    if declaration != requirement.required_value {
+        return Err(CapabilityPreflightReason::RunnerDeclarationMalformed {
+            environment_variable: requirement.environment_variable,
+            required_value: requirement.required_value,
+            actual_value: declaration,
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]

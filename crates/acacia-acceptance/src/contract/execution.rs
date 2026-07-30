@@ -24,10 +24,15 @@ pub use capability_plan::{
 #[cfg(test)]
 pub(crate) use preflight::preflight_runner_capability_values;
 pub use preflight::{
-    preflight_runner_capability_environment, validate_runner_capability_environment,
-    CapabilityPreflightError, CapabilityPreflightOutcome, CapabilityPreflightReason,
-    CapabilityPreflightStatus, CapabilityPreflightSummary, CapabilityProbeFacts,
-    CapabilityProbeLease, CapabilityProbeRegistry,
+    preflight_runner_capability_environment, validate_runner_capability_declaration_environment,
+    validate_runner_capability_environment, CapabilityPreflightError, CapabilityPreflightOutcome,
+    CapabilityPreflightReason, CapabilityPreflightStatus, CapabilityPreflightSummary,
+    CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry,
+    CompleteDescendantContainmentFacts, ProcessContainmentBackend,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+};
+pub(crate) use preflight::{
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, WebToolchainOwner,
 };
 pub use probes::{collect_host_capability_probes, HostCapabilityProbeCollectionError};
 
@@ -39,6 +44,8 @@ const LEGACY_EXECUTION_TAGS: [&str; 4] = ["deterministic", "gpu", "wallclock", "
 
 pub const GPU_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_GPU";
 pub const UNIX_EDITOR_HOST_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_UNIX_EDITOR_HOST";
+pub const COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV: &str =
+    "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT";
 pub const NATIVE_FFI_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVE_FFI";
 pub const DOTNET_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_DOTNET";
 pub const NATIVEAOT_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVEAOT";
@@ -317,6 +324,9 @@ pub(crate) fn runner_capability(capability: ScenarioCapability) -> RunnerCapabil
     let environment_variable = match capability {
         ScenarioCapability::Gpu => GPU_CAPABILITY_ENV,
         ScenarioCapability::UnixEditorHost => UNIX_EDITOR_HOST_CAPABILITY_ENV,
+        ScenarioCapability::CompleteDescendantContainment => {
+            COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV
+        }
         ScenarioCapability::NativeFfi => NATIVE_FFI_CAPABILITY_ENV,
         ScenarioCapability::Dotnet => DOTNET_CAPABILITY_ENV,
         ScenarioCapability::Nativeaot => NATIVEAOT_CAPABILITY_ENV,

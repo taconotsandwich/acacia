@@ -80,6 +80,10 @@ pub(super) fn validate_capabilities(
 pub(super) const fn adapter_to_domain(adapter: WireAdapter) -> crate::ScenarioAdapter {
     match adapter {
         WireAdapter::RuntimePlay => crate::ScenarioAdapter::RuntimePlay,
+        WireAdapter::NavigationQuery => crate::ScenarioAdapter::NavigationQuery,
+        WireAdapter::PersistenceStore => crate::ScenarioAdapter::PersistenceStore,
+        WireAdapter::InputFrame => crate::ScenarioAdapter::InputFrame,
+        WireAdapter::SemanticUi => crate::ScenarioAdapter::SemanticUi,
         WireAdapter::AssetServer => crate::ScenarioAdapter::AssetServer,
         WireAdapter::EditorSession => crate::ScenarioAdapter::EditorSession,
         WireAdapter::EditorNdjsonProcess => crate::ScenarioAdapter::EditorNdjsonProcess,

@@ -61,6 +61,32 @@ impl CapabilityExecutionDecision {
             | CapabilityPreflightOutcome::Failed { .. } => None,
         })
     }
+
+    pub(crate) fn revalidate_complete_descendant_containment(&self) -> Result<bool, String> {
+        let mut matching = self.outcomes.iter().filter(|outcome| {
+            outcome_requirement(outcome).capability
+                == ScenarioCapability::CompleteDescendantContainment
+        });
+        let Some(outcome) = matching.next() else {
+            return Ok(false);
+        };
+        if matching.next().is_some() {
+            return Err(
+                "complete-descendant-containment has more than one execution outcome".to_owned(),
+            );
+        }
+        match outcome {
+            CapabilityPreflightOutcome::Available { probe, .. } => probe
+                .validate_complete_descendant_containment()
+                .map(|()| true),
+            CapabilityPreflightOutcome::Unavailable { .. }
+            | CapabilityPreflightOutcome::Failed { .. } => Err(
+                "scenario execution reached teardown without an available complete-descendant \
+                 containment lease"
+                    .to_owned(),
+            ),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

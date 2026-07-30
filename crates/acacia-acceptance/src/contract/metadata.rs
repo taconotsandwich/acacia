@@ -273,6 +273,10 @@ impl ClockControl {
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ScenarioAdapter {
     RuntimePlay,
+    NavigationQuery,
+    PersistenceStore,
+    InputFrame,
+    SemanticUi,
     AssetServer,
     EditorSession,
     EditorNdjsonProcess,
@@ -290,6 +294,10 @@ impl ScenarioAdapter {
     pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "runtime-play" => Some(Self::RuntimePlay),
+            "navigation-query" => Some(Self::NavigationQuery),
+            "persistence-store" => Some(Self::PersistenceStore),
+            "input-frame" => Some(Self::InputFrame),
+            "semantic-ui" => Some(Self::SemanticUi),
             "asset-server" => Some(Self::AssetServer),
             "editor-session" => Some(Self::EditorSession),
             "editor-ndjson-process" => Some(Self::EditorNdjsonProcess),
@@ -309,6 +317,10 @@ impl ScenarioAdapter {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::RuntimePlay => "runtime-play",
+            Self::NavigationQuery => "navigation-query",
+            Self::PersistenceStore => "persistence-store",
+            Self::InputFrame => "input-frame",
+            Self::SemanticUi => "semantic-ui",
             Self::AssetServer => "asset-server",
             Self::EditorSession => "editor-session",
             Self::EditorNdjsonProcess => "editor-ndjson-process",
@@ -328,6 +340,7 @@ impl ScenarioAdapter {
 pub enum ScenarioCapability {
     Gpu,
     UnixEditorHost,
+    CompleteDescendantContainment,
     NativeFfi,
     Dotnet,
     Nativeaot,
@@ -341,6 +354,7 @@ impl ScenarioCapability {
         match value {
             "gpu" => Some(Self::Gpu),
             "unix-editor-host" => Some(Self::UnixEditorHost),
+            "complete-descendant-containment" => Some(Self::CompleteDescendantContainment),
             "native-ffi" => Some(Self::NativeFfi),
             "dotnet" => Some(Self::Dotnet),
             "nativeaot" => Some(Self::Nativeaot),
@@ -356,6 +370,7 @@ impl ScenarioCapability {
         match self {
             Self::Gpu => "gpu",
             Self::UnixEditorHost => "unix-editor-host",
+            Self::CompleteDescendantContainment => "complete-descendant-containment",
             Self::NativeFfi => "native-ffi",
             Self::Dotnet => "dotnet",
             Self::Nativeaot => "nativeaot",
@@ -446,6 +461,20 @@ fn required_adapter_capabilities(
     if adapters.iter().any(|adapter| {
         matches!(
             adapter,
+            ScenarioAdapter::EditorNdjsonProcess
+                | ScenarioAdapter::ImportProcess
+                | ScenarioAdapter::CliProcess
+                | ScenarioAdapter::ManagedCoreclr
+                | ScenarioAdapter::ManagedNativeaot
+                | ScenarioAdapter::GpuReadback
+                | ScenarioAdapter::PlatformBuild
+        )
+    }) {
+        required.insert(ScenarioCapability::CompleteDescendantContainment);
+    }
+    if adapters.iter().any(|adapter| {
+        matches!(
+            adapter,
             ScenarioAdapter::EditorSession
                 | ScenarioAdapter::EditorNdjsonProcess
                 | ScenarioAdapter::EditorUi
@@ -478,16 +507,30 @@ fn optional_adapter_capabilities(
     adapters: &BTreeSet<ScenarioAdapter>,
     platform_target: Option<PlatformTarget>,
 ) -> BTreeSet<ScenarioCapability> {
+    let mut optional = BTreeSet::new();
+    if adapters.iter().any(|adapter| {
+        matches!(
+            adapter,
+            ScenarioAdapter::RuntimePlay | ScenarioAdapter::EditorUi
+        )
+    }) {
+        optional.insert(ScenarioCapability::CompleteDescendantContainment);
+    }
+    if adapters.contains(&ScenarioAdapter::RuntimePlay) {
+        optional.insert(ScenarioCapability::NativeFfi);
+    }
+    if adapters.contains(&ScenarioAdapter::ImportProcess) {
+        optional.insert(ScenarioCapability::UnixEditorHost);
+    }
     if adapters.contains(&ScenarioAdapter::PlatformBuild)
         && matches!(
             platform_target,
             Some(PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android)
         )
     {
-        BTreeSet::from([ScenarioCapability::TargetDevice])
-    } else {
-        BTreeSet::new()
+        optional.insert(ScenarioCapability::TargetDevice);
     }
+    optional
 }
 
 /// Validated identity and qualification fields for one logical scenario.

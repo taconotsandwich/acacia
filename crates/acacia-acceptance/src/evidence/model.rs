@@ -3,7 +3,8 @@ use std::{collections::BTreeSet, fmt};
 use crate::{
     contract::runner_capability, CapabilityPreflightOutcome, CapabilityPreflightReason,
     CapabilityPreflightStatus, CapabilityProbeFacts, CapabilityProbeLease, RunnerCapability,
-    ScenarioTeardownFailure, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
+    ScenarioCapability, ScenarioTeardownFailure, ScenarioTeardownPhaseReport,
+    ScenarioTeardownReport,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -156,6 +157,7 @@ fn validate_preflight_reason(
             CapabilityPreflightStatus::Unavailable,
             CapabilityPreflightReason::RunnerDeclarationMissing { .. }
                 | CapabilityPreflightReason::ProbeUnavailable { .. }
+                | CapabilityPreflightReason::InsufficientGuarantee { .. }
         ) | (
             CapabilityPreflightStatus::Failed,
             CapabilityPreflightReason::RunnerDeclarationMalformed { .. }
@@ -197,6 +199,15 @@ fn validate_preflight_reason(
         CapabilityPreflightReason::ProbeUnavailable { probe_id, reason }
         | CapabilityPreflightReason::ProbeFailed { probe_id, reason } => {
             if probe_id.trim().is_empty() || reason.trim().is_empty() {
+                return Err(CapabilityDecisionEvidenceError::EmptyProbeIssue);
+            }
+        }
+        CapabilityPreflightReason::InsufficientGuarantee { probe_id, facts } => {
+            if requirement.capability != ScenarioCapability::CompleteDescendantContainment
+                || probe_id.trim().is_empty()
+                || facts.validate().is_err()
+                || facts.is_complete()
+            {
                 return Err(CapabilityDecisionEvidenceError::EmptyProbeIssue);
             }
         }

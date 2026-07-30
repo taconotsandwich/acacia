@@ -12,12 +12,15 @@ use super::{
     capability_plan::plan_runner_capability_values, CapabilityExecutionPlan,
     CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
     CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry, ExecutionPartition,
-    ExecutionTarget, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
+    ExecutionTarget, COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV,
+    GPU_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
 };
 use crate::contract::{
-    ScenarioAdapter, ScenarioCapability, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId,
-    ScenarioMetadata, TestAuthorityScenario,
+    CompleteDescendantContainmentFacts, ProcessContainmentBackend, ScenarioAdapter,
+    ScenarioCapability, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId,
+    ScenarioMetadata, TestAuthorityScenario, COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
 };
+use crate::ProcessContainmentGuarantee;
 
 fn metadata(
     scenario_id: &str,
@@ -351,6 +354,50 @@ fn failed_outcome_has_precedence_over_unavailable_for_one_execution_only() {
             .status(),
         CapabilityPreflightStatus::Available
     );
+}
+
+#[test]
+fn unavailable_complete_containment_never_invokes_the_selected_execution_closure() {
+    let contained = metadata(
+        "capability-containment-unavailable-001",
+        [ScenarioAdapter::RuntimePlay],
+        [ScenarioCapability::CompleteDescendantContainment],
+    );
+    let metadata = [contained];
+    let partition =
+        ExecutionPartition::from_metadata(&metadata, ExecutionTarget::from_metadata(&metadata[0]))
+            .expect("containment partition must be valid");
+    let facts = CompleteDescendantContainmentFacts::new(
+        ProcessContainmentGuarantee::CompleteDescendantTree,
+        Some(ProcessContainmentGuarantee::ProcessGroupOnly),
+        ProcessContainmentBackend::UnixProcessGroup,
+        COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+    )
+    .unwrap();
+    let mut probes = CapabilityProbeRegistry::default();
+    probes
+        .register_insufficient_guarantee("complete-descendant-containment", facts)
+        .unwrap();
+    let plan = plan_with_declarations(
+        &metadata,
+        &partition,
+        &probes,
+        &[(COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, "1")],
+    )
+    .unwrap();
+    let executed = Cell::new(false);
+
+    for execution_id in partition.execution_ids() {
+        if plan.available_ids().contains(execution_id) {
+            executed.set(true);
+        }
+    }
+
+    assert!(!executed.get());
+    let decision = plan
+        .decision(&ordinary_id("capability-containment-unavailable-001"))
+        .unwrap();
+    assert_eq!(decision.status(), CapabilityPreflightStatus::Unavailable);
 }
 
 #[test]

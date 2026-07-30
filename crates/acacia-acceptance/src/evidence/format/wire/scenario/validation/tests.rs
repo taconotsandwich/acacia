@@ -327,7 +327,10 @@ fn platform_binding_accepts_exact_android_build_contract() {
 
     assert!(validate_platform_binding(
         &[WireAdapter::PlatformBuild],
-        &[WireCapability::AndroidToolchain],
+        &[
+            WireCapability::AndroidToolchain,
+            WireCapability::CompleteDescendantContainment,
+        ],
         &target,
     )
     .is_ok());

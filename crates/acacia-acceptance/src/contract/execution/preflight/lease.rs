@@ -1,3 +1,6 @@
+mod containment;
+mod toolchain;
+
 use std::{
     fmt,
     path::{Path, PathBuf},
@@ -8,6 +11,14 @@ use acacia_gpu::GpuDevice;
 use acacia_script_cs::hosting::hostfxr::Hostfxr;
 
 use crate::contract::{PlatformTarget, ScenarioCapability};
+
+pub use containment::{
+    CompleteDescendantContainmentFacts, ProcessContainmentBackend,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+};
+pub(crate) use toolchain::{
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, WebToolchainOwner,
+};
 
 pub(crate) type NativeFfiMarker = extern "C" fn() -> u32;
 
@@ -28,6 +39,7 @@ pub enum CapabilityProbeFacts {
         operating_system: String,
         architecture: String,
     },
+    CompleteDescendantContainment(CompleteDescendantContainmentFacts),
     NativeFfi {
         library_path: PathBuf,
         loaded_symbol: String,
@@ -44,7 +56,8 @@ pub enum CapabilityProbeFacts {
     AndroidToolchain {
         sdk_root: PathBuf,
         ndk_root: PathBuf,
-        java_home: PathBuf,
+        rustc_path: PathBuf,
+        target: String,
     },
     WebToolchain {
         rustc_path: PathBuf,
@@ -63,6 +76,9 @@ impl CapabilityProbeFacts {
         match self {
             Self::Gpu { .. } => ScenarioCapability::Gpu,
             Self::UnixEditorHost { .. } => ScenarioCapability::UnixEditorHost,
+            Self::CompleteDescendantContainment(_) => {
+                ScenarioCapability::CompleteDescendantContainment
+            }
             Self::NativeFfi { .. } => ScenarioCapability::NativeFfi,
             Self::Dotnet { .. } => ScenarioCapability::Dotnet,
             Self::Nativeaot { .. } => ScenarioCapability::Nativeaot,
@@ -101,6 +117,7 @@ impl CapabilityProbeFacts {
                 operating_system,
                 architecture,
             } => require_strings([operating_system, architecture]),
+            Self::CompleteDescendantContainment(facts) => facts.validate(),
             Self::NativeFfi {
                 library_path,
                 loaded_symbol,
@@ -133,12 +150,22 @@ impl CapabilityProbeFacts {
             Self::AndroidToolchain {
                 sdk_root,
                 ndk_root,
-                java_home,
-            } => require_absolute_paths([
-                sdk_root.as_path(),
-                ndk_root.as_path(),
-                java_home.as_path(),
-            ]),
+                rustc_path,
+                target,
+            } => {
+                require_absolute_paths([
+                    sdk_root.as_path(),
+                    ndk_root.as_path(),
+                    rustc_path.as_path(),
+                ])?;
+                if target != "aarch64-linux-android" {
+                    return Err(
+                        "Android capability probe target must be `aarch64-linux-android`"
+                            .to_owned(),
+                    );
+                }
+                Ok(())
+            }
             Self::WebToolchain { rustc_path, target } => {
                 require_absolute_paths([rustc_path.as_path()])?;
                 if target != "wasm32-unknown-unknown" {
@@ -193,8 +220,11 @@ impl<Owner: 'static> SyntheticLeaseOwner for Owner {}
 enum CapabilityLeaseOwner {
     Gpu(Rc<GpuDevice>),
     UnixEditorHost(Rc<UnixEditorHostOwner>),
+    CompleteDescendantContainment(Rc<containment::CompleteDescendantContainmentOwner>),
     NativeFfi(Rc<NativeFfiMarker>),
     Dotnet(Rc<Hostfxr>),
+    AndroidToolchain(Rc<AndroidToolchainOwner>),
+    WebToolchain(Rc<WebToolchainOwner>),
     #[cfg(test)]
     Synthetic {
         capability: ScenarioCapability,
@@ -207,8 +237,13 @@ impl CapabilityLeaseOwner {
         match self {
             Self::Gpu(_) => ScenarioCapability::Gpu,
             Self::UnixEditorHost(_) => ScenarioCapability::UnixEditorHost,
+            Self::CompleteDescendantContainment(_) => {
+                ScenarioCapability::CompleteDescendantContainment
+            }
             Self::NativeFfi(_) => ScenarioCapability::NativeFfi,
             Self::Dotnet(_) => ScenarioCapability::Dotnet,
+            Self::AndroidToolchain(_) => ScenarioCapability::AndroidToolchain,
+            Self::WebToolchain(_) => ScenarioCapability::WebToolchain,
             #[cfg(test)]
             Self::Synthetic { capability, .. } => *capability,
         }
@@ -218,8 +253,11 @@ impl CapabilityLeaseOwner {
         match self {
             Self::Gpu(owner) => Rc::strong_count(owner),
             Self::UnixEditorHost(owner) => Rc::strong_count(owner),
+            Self::CompleteDescendantContainment(owner) => Rc::strong_count(owner),
             Self::NativeFfi(owner) => Rc::strong_count(owner),
             Self::Dotnet(owner) => Rc::strong_count(owner),
+            Self::AndroidToolchain(owner) => Rc::strong_count(owner),
+            Self::WebToolchain(owner) => Rc::strong_count(owner),
             #[cfg(test)]
             Self::Synthetic { owner, .. } => Rc::strong_count(owner),
         }
@@ -229,8 +267,16 @@ impl CapabilityLeaseOwner {
         match (self, other) {
             (Self::Gpu(left), Self::Gpu(right)) => Rc::ptr_eq(left, right),
             (Self::UnixEditorHost(left), Self::UnixEditorHost(right)) => Rc::ptr_eq(left, right),
+            (
+                Self::CompleteDescendantContainment(left),
+                Self::CompleteDescendantContainment(right),
+            ) => Rc::ptr_eq(left, right),
             (Self::NativeFfi(left), Self::NativeFfi(right)) => Rc::ptr_eq(left, right),
             (Self::Dotnet(left), Self::Dotnet(right)) => Rc::ptr_eq(left, right),
+            (Self::AndroidToolchain(left), Self::AndroidToolchain(right)) => {
+                Rc::ptr_eq(left, right)
+            }
+            (Self::WebToolchain(left), Self::WebToolchain(right)) => Rc::ptr_eq(left, right),
             #[cfg(test)]
             (
                 Self::Synthetic {

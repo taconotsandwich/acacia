@@ -1,9 +1,12 @@
-use crate::{CapabilityPreflightStatus, PlatformTarget, ScenarioCapability};
+use crate::{
+    CapabilityPreflightStatus, PlatformTarget, ProcessContainmentBackend,
+    ProcessContainmentGuarantee, ScenarioCapability,
+};
 
 use super::super::{
     capability::{
         WireCapabilityDecision, WireCapabilityFacts, WireCapabilityReason, WireCapabilityResult,
-        WireGpuDeviceClass,
+        WireGpuDeviceClass, WireProcessContainmentBackend, WireProcessContainmentGuarantee,
     },
     scalar::{WireCapability, WirePlatformTarget},
 };
@@ -25,6 +28,12 @@ pub(crate) enum QualificationCapabilityFacts {
         operating_system: String,
         architecture: String,
     },
+    CompleteDescendantContainment {
+        expected: ProcessContainmentGuarantee,
+        observed: Option<ProcessContainmentGuarantee>,
+        backend: ProcessContainmentBackend,
+        owner_identity: String,
+    },
     NativeFfi {
         library_path: String,
         loaded_symbol: String,
@@ -41,7 +50,8 @@ pub(crate) enum QualificationCapabilityFacts {
     AndroidToolchain {
         sdk_root: String,
         ndk_root: String,
-        java_home: String,
+        rustc_path: String,
+        target: String,
     },
     WebToolchain {
         rustc_path: String,
@@ -73,6 +83,13 @@ pub(crate) enum QualificationCapabilityReason {
     ProbeUnavailable {
         probe_id: String,
         reason: String,
+    },
+    InsufficientGuarantee {
+        probe_id: String,
+        expected: ProcessContainmentGuarantee,
+        observed: Option<ProcessContainmentGuarantee>,
+        backend: ProcessContainmentBackend,
+        owner_identity: String,
     },
     ProbeFailed {
         probe_id: String,
@@ -162,6 +179,17 @@ fn capability_facts(value: &WireCapabilityFacts) -> QualificationCapabilityFacts
             operating_system: operating_system.clone(),
             architecture: architecture.clone(),
         },
+        WireCapabilityFacts::CompleteDescendantContainment {
+            expected,
+            observed,
+            backend,
+            owner_identity,
+        } => QualificationCapabilityFacts::CompleteDescendantContainment {
+            expected: containment_guarantee(*expected),
+            observed: observed.map(containment_guarantee),
+            backend: containment_backend(*backend),
+            owner_identity: owner_identity.clone(),
+        },
         WireCapabilityFacts::NativeFfi {
             library_path,
             loaded_symbol,
@@ -188,11 +216,13 @@ fn capability_facts(value: &WireCapabilityFacts) -> QualificationCapabilityFacts
         WireCapabilityFacts::AndroidToolchain {
             sdk_root,
             ndk_root,
-            java_home,
+            rustc_path,
+            target,
         } => QualificationCapabilityFacts::AndroidToolchain {
             sdk_root: sdk_root.clone(),
             ndk_root: ndk_root.clone(),
-            java_home: java_home.clone(),
+            rustc_path: rustc_path.clone(),
+            target: target.clone(),
         },
         WireCapabilityFacts::WebToolchain { rustc_path, target } => {
             QualificationCapabilityFacts::WebToolchain {
@@ -246,6 +276,19 @@ fn capability_reason(value: &WireCapabilityReason) -> QualificationCapabilityRea
                 reason: reason.clone(),
             }
         }
+        WireCapabilityReason::InsufficientGuarantee {
+            probe_id,
+            expected,
+            observed,
+            backend,
+            owner_identity,
+        } => QualificationCapabilityReason::InsufficientGuarantee {
+            probe_id: probe_id.clone(),
+            expected: containment_guarantee(*expected),
+            observed: observed.map(containment_guarantee),
+            backend: containment_backend(*backend),
+            owner_identity: owner_identity.clone(),
+        },
         WireCapabilityReason::ProbeFailed { probe_id, reason } => {
             QualificationCapabilityReason::ProbeFailed {
                 probe_id: probe_id.clone(),
@@ -259,12 +302,40 @@ pub(super) const fn capability(value: WireCapability) -> ScenarioCapability {
     match value {
         WireCapability::Gpu => ScenarioCapability::Gpu,
         WireCapability::UnixEditorHost => ScenarioCapability::UnixEditorHost,
+        WireCapability::CompleteDescendantContainment => {
+            ScenarioCapability::CompleteDescendantContainment
+        }
         WireCapability::NativeFfi => ScenarioCapability::NativeFfi,
         WireCapability::Dotnet => ScenarioCapability::Dotnet,
         WireCapability::Nativeaot => ScenarioCapability::Nativeaot,
         WireCapability::AndroidToolchain => ScenarioCapability::AndroidToolchain,
         WireCapability::WebToolchain => ScenarioCapability::WebToolchain,
         WireCapability::TargetDevice => ScenarioCapability::TargetDevice,
+    }
+}
+
+const fn containment_guarantee(
+    value: WireProcessContainmentGuarantee,
+) -> ProcessContainmentGuarantee {
+    match value {
+        WireProcessContainmentGuarantee::CompleteDescendantTree => {
+            ProcessContainmentGuarantee::CompleteDescendantTree
+        }
+        WireProcessContainmentGuarantee::ProcessGroupOnly => {
+            ProcessContainmentGuarantee::ProcessGroupOnly
+        }
+    }
+}
+
+const fn containment_backend(value: WireProcessContainmentBackend) -> ProcessContainmentBackend {
+    match value {
+        WireProcessContainmentBackend::WindowsJobObject => {
+            ProcessContainmentBackend::WindowsJobObject
+        }
+        WireProcessContainmentBackend::UnixProcessGroup => {
+            ProcessContainmentBackend::UnixProcessGroup
+        }
+        WireProcessContainmentBackend::Unsupported => ProcessContainmentBackend::Unsupported,
     }
 }
 
@@ -287,5 +358,69 @@ const fn device_class_to_domain(value: WireGpuDeviceClass) -> acacia_gpu::Device
         WireGpuDeviceClass::Software => acacia_gpu::DeviceClass::Software,
         WireGpuDeviceClass::Other => acacia_gpu::DeviceClass::Other,
         WireGpuDeviceClass::Unknown => acacia_gpu::DeviceClass::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn android_projection_retains_the_exact_rust_target_inputs() {
+        let facts = WireCapabilityFacts::AndroidToolchain {
+            sdk_root: "/android/sdk".to_owned(),
+            ndk_root: "/android/sdk/ndk/26.1".to_owned(),
+            rustc_path: "/rust/bin/rustc".to_owned(),
+            target: "aarch64-linux-android".to_owned(),
+        };
+        assert_eq!(
+            capability_facts(&facts),
+            QualificationCapabilityFacts::AndroidToolchain {
+                sdk_root: "/android/sdk".to_owned(),
+                ndk_root: "/android/sdk/ndk/26.1".to_owned(),
+                rustc_path: "/rust/bin/rustc".to_owned(),
+                target: "aarch64-linux-android".to_owned(),
+            }
+        );
+    }
+
+    #[test]
+    fn containment_projection_retains_typed_guarantee_backend_and_owner() {
+        let facts = WireCapabilityFacts::CompleteDescendantContainment {
+            expected: WireProcessContainmentGuarantee::CompleteDescendantTree,
+            observed: Some(WireProcessContainmentGuarantee::ProcessGroupOnly),
+            backend: WireProcessContainmentBackend::UnixProcessGroup,
+            owner_identity: "acacia-process-supervisor/process-containment".to_owned(),
+        };
+        assert_eq!(
+            capability_facts(&facts),
+            QualificationCapabilityFacts::CompleteDescendantContainment {
+                expected: ProcessContainmentGuarantee::CompleteDescendantTree,
+                observed: Some(ProcessContainmentGuarantee::ProcessGroupOnly),
+                backend: ProcessContainmentBackend::UnixProcessGroup,
+                owner_identity: "acacia-process-supervisor/process-containment".to_owned(),
+            }
+        );
+    }
+
+    #[test]
+    fn insufficient_guarantee_projection_is_not_a_text_only_probe_reason() {
+        let reason = WireCapabilityReason::InsufficientGuarantee {
+            probe_id: "complete-descendant-containment".to_owned(),
+            expected: WireProcessContainmentGuarantee::CompleteDescendantTree,
+            observed: None,
+            backend: WireProcessContainmentBackend::Unsupported,
+            owner_identity: "acacia-process-supervisor/process-containment".to_owned(),
+        };
+        assert_eq!(
+            capability_reason(&reason),
+            QualificationCapabilityReason::InsufficientGuarantee {
+                probe_id: "complete-descendant-containment".to_owned(),
+                expected: ProcessContainmentGuarantee::CompleteDescendantTree,
+                observed: None,
+                backend: ProcessContainmentBackend::Unsupported,
+                owner_identity: "acacia-process-supervisor/process-containment".to_owned(),
+            }
+        );
     }
 }

@@ -526,6 +526,10 @@ fn declared_clock(value: WireDeclaredClock) -> Result<ClockControl, String> {
 pub(super) const fn adapter(value: WireAdapter) -> ScenarioAdapter {
     match value {
         WireAdapter::RuntimePlay => ScenarioAdapter::RuntimePlay,
+        WireAdapter::NavigationQuery => ScenarioAdapter::NavigationQuery,
+        WireAdapter::PersistenceStore => ScenarioAdapter::PersistenceStore,
+        WireAdapter::InputFrame => ScenarioAdapter::InputFrame,
+        WireAdapter::SemanticUi => ScenarioAdapter::SemanticUi,
         WireAdapter::AssetServer => ScenarioAdapter::AssetServer,
         WireAdapter::EditorSession => ScenarioAdapter::EditorSession,
         WireAdapter::EditorNdjsonProcess => ScenarioAdapter::EditorNdjsonProcess,

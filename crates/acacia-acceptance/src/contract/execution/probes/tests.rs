@@ -8,9 +8,12 @@ use acacia_gpu::{DeviceClass, GpuError, SelectionFailure};
 use acacia_script_cs::hosting::hostfxr::HostfxrError;
 
 use super::*;
-use crate::contract::execution::{
-    preflight_runner_capability_values, CapabilityPreflightOutcome, RunnerCapability,
-    GPU_CAPABILITY_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV,
+use crate::contract::{
+    execution::{
+        preflight_runner_capability_values, CapabilityPreflightOutcome, RunnerCapability,
+        GPU_CAPABILITY_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV,
+    },
+    AcceptanceEnvironment, AutomationMode,
 };
 
 fn gpu_facts() -> CapabilityProbeFacts {
@@ -370,49 +373,6 @@ fn dotnet_version_requires_exact_host_fxr_layout() {
 }
 
 #[test]
-fn collector_rejects_every_unsupported_capability_before_probing() {
-    let requirements = [
-        RunnerCapability {
-            capability: ScenarioCapability::TargetDevice,
-            environment_variable: "TEST_TARGET_DEVICE",
-            required_value: "1",
-        },
-        RunnerCapability {
-            capability: ScenarioCapability::Gpu,
-            environment_variable: "TEST_GPU",
-            required_value: "1",
-        },
-        RunnerCapability {
-            capability: ScenarioCapability::Nativeaot,
-            environment_variable: "TEST_NATIVEAOT",
-            required_value: "1",
-        },
-        RunnerCapability {
-            capability: ScenarioCapability::WebToolchain,
-            environment_variable: "TEST_WEB",
-            required_value: "1",
-        },
-    ];
-    let mut probe_calls = 0;
-    let error = collect_host_capability_probes_with(&requirements, |_, _| {
-        probe_calls += 1;
-        Ok(())
-    })
-    .unwrap_err();
-    assert_eq!(probe_calls, 0);
-    assert_eq!(
-        error,
-        HostCapabilityProbeCollectionError::UnsupportedCapabilities {
-            capabilities: vec![
-                ScenarioCapability::Nativeaot,
-                ScenarioCapability::WebToolchain,
-                ScenarioCapability::TargetDevice,
-            ],
-        }
-    );
-}
-
-#[test]
 fn collector_probes_each_requested_supported_capability_once() {
     let requirements = [
         RunnerCapability {
@@ -442,59 +402,64 @@ fn collector_probes_each_requested_supported_capability_once() {
         },
     ];
     let mut calls = Vec::new();
-    let registry = collect_host_capability_probes_with(&requirements, |capability, registry| {
-        calls.push(capability);
-        match capability {
-            ScenarioCapability::Gpu => {
-                registry.register_available(CapabilityProbeLease::from_probe(
-                    capability,
-                    GPU_PROBE_ID,
-                    gpu_facts(),
-                    Cell::new(1_u32),
-                )?)
+    let registry = collect_host_capability_probes_with(
+        &requirements,
+        ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Headless),
+        |capability, _, registry| {
+            calls.push(capability);
+            match capability {
+                ScenarioCapability::Gpu => {
+                    registry.register_available(CapabilityProbeLease::from_probe(
+                        capability,
+                        GPU_PROBE_ID,
+                        gpu_facts(),
+                        Cell::new(1_u32),
+                    )?)
+                }
+                ScenarioCapability::UnixEditorHost => {
+                    registry.register_available(CapabilityProbeLease::from_unix_editor_host_probe(
+                        UNIX_EDITOR_HOST_PROBE_ID,
+                        CapabilityProbeFacts::UnixEditorHost {
+                            operating_system: "macos".to_owned(),
+                            architecture: "aarch64".to_owned(),
+                        },
+                        "macos".to_owned(),
+                        "aarch64".to_owned(),
+                    )?)
+                }
+                ScenarioCapability::NativeFfi => {
+                    registry.register_available(CapabilityProbeLease::from_probe(
+                        capability,
+                        NATIVE_FFI_PROBE_ID,
+                        CapabilityProbeFacts::NativeFfi {
+                            library_path: std::env::temp_dir().join("acceptance-host"),
+                            loaded_symbol: NATIVE_FFI_SYMBOL.to_owned(),
+                            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+                        },
+                        matching_marker as NativeFfiMarker,
+                    )?)
+                }
+                ScenarioCapability::Dotnet => {
+                    registry.register_available(CapabilityProbeLease::from_probe(
+                        capability,
+                        DOTNET_PROBE_ID,
+                        CapabilityProbeFacts::Dotnet {
+                            host_path: hostfxr_path("10.0.1"),
+                            runtime_version: "10.0.1".to_owned(),
+                        },
+                        Cell::new(3_u32),
+                    )?)
+                }
+                ScenarioCapability::CompleteDescendantContainment
+                | ScenarioCapability::Nativeaot
+                | ScenarioCapability::AndroidToolchain
+                | ScenarioCapability::WebToolchain
+                | ScenarioCapability::TargetDevice => {
+                    panic!("unsupported capability must be rejected before dispatch")
+                }
             }
-            ScenarioCapability::UnixEditorHost => {
-                registry.register_available(CapabilityProbeLease::from_unix_editor_host_probe(
-                    UNIX_EDITOR_HOST_PROBE_ID,
-                    CapabilityProbeFacts::UnixEditorHost {
-                        operating_system: "macos".to_owned(),
-                        architecture: "aarch64".to_owned(),
-                    },
-                    "macos".to_owned(),
-                    "aarch64".to_owned(),
-                )?)
-            }
-            ScenarioCapability::NativeFfi => {
-                registry.register_available(CapabilityProbeLease::from_probe(
-                    capability,
-                    NATIVE_FFI_PROBE_ID,
-                    CapabilityProbeFacts::NativeFfi {
-                        library_path: std::env::temp_dir().join("acceptance-host"),
-                        loaded_symbol: NATIVE_FFI_SYMBOL.to_owned(),
-                        abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
-                    },
-                    matching_marker as NativeFfiMarker,
-                )?)
-            }
-            ScenarioCapability::Dotnet => {
-                registry.register_available(CapabilityProbeLease::from_probe(
-                    capability,
-                    DOTNET_PROBE_ID,
-                    CapabilityProbeFacts::Dotnet {
-                        host_path: hostfxr_path("10.0.1"),
-                        runtime_version: "10.0.1".to_owned(),
-                    },
-                    Cell::new(3_u32),
-                )?)
-            }
-            ScenarioCapability::Nativeaot
-            | ScenarioCapability::AndroidToolchain
-            | ScenarioCapability::WebToolchain
-            | ScenarioCapability::TargetDevice => {
-                panic!("unsupported capability must be rejected before dispatch")
-            }
-        }
-    })
+        },
+    )
     .unwrap();
     assert_eq!(
         calls,
@@ -521,7 +486,11 @@ fn current_host_editor_probe_reports_a_typed_host_decision() {
         environment_variable: UNIX_EDITOR_HOST_CAPABILITY_ENV,
         required_value: "1",
     };
-    let registry = collect_host_capability_probes(&[requirement]).unwrap();
+    let registry = collect_host_capability_probes(
+        &[requirement],
+        ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Editor),
+    )
+    .unwrap();
     let summary =
         preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
     if cfg!(unix) {
@@ -545,9 +514,12 @@ fn current_host_editor_probe_reports_a_typed_host_decision() {
 
 #[test]
 fn empty_collector_produces_an_empty_registry() {
-    let registry =
-        collect_host_capability_probes_with(&[], |_, _| panic!("empty collection must not probe"))
-            .unwrap();
+    let registry = collect_host_capability_probes_with(
+        &[],
+        ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Headless),
+        |_, _, _| panic!("empty collection must not probe"),
+    )
+    .unwrap();
     assert_eq!(registry, CapabilityProbeRegistry::default());
 }
 
@@ -558,7 +530,11 @@ fn current_process_native_ffi_probe_resolves_and_retains_exported_marker() {
         environment_variable: "TEST_NATIVE_FFI",
         required_value: "1",
     };
-    let registry = collect_host_capability_probes(&[requirement]).unwrap();
+    let registry = collect_host_capability_probes(
+        &[requirement],
+        ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Managed),
+    )
+    .unwrap();
     let summary =
         preflight_runner_capability_values(&[requirement], &registry, |_| Some("1".into()));
     let CapabilityPreflightOutcome::Available { probe, .. } = &summary.outcomes()[0] else {

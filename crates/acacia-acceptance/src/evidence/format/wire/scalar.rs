@@ -188,6 +188,10 @@ impl From<ScenarioReviewStatus> for WireReviewStatus {
 #[serde(rename_all = "kebab-case")]
 pub(super) enum WireAdapter {
     RuntimePlay,
+    NavigationQuery,
+    PersistenceStore,
+    InputFrame,
+    SemanticUi,
     AssetServer,
     EditorSession,
     EditorNdjsonProcess,
@@ -205,6 +209,10 @@ impl From<ScenarioAdapter> for WireAdapter {
     fn from(value: ScenarioAdapter) -> Self {
         match value {
             ScenarioAdapter::RuntimePlay => Self::RuntimePlay,
+            ScenarioAdapter::NavigationQuery => Self::NavigationQuery,
+            ScenarioAdapter::PersistenceStore => Self::PersistenceStore,
+            ScenarioAdapter::InputFrame => Self::InputFrame,
+            ScenarioAdapter::SemanticUi => Self::SemanticUi,
             ScenarioAdapter::AssetServer => Self::AssetServer,
             ScenarioAdapter::EditorSession => Self::EditorSession,
             ScenarioAdapter::EditorNdjsonProcess => Self::EditorNdjsonProcess,
@@ -225,6 +233,7 @@ impl From<ScenarioAdapter> for WireAdapter {
 pub(super) enum WireCapability {
     Gpu,
     UnixEditorHost,
+    CompleteDescendantContainment,
     NativeFfi,
     Dotnet,
     Nativeaot,
@@ -238,6 +247,9 @@ impl From<ScenarioCapability> for WireCapability {
         match value {
             ScenarioCapability::Gpu => Self::Gpu,
             ScenarioCapability::UnixEditorHost => Self::UnixEditorHost,
+            ScenarioCapability::CompleteDescendantContainment => {
+                Self::CompleteDescendantContainment
+            }
             ScenarioCapability::NativeFfi => Self::NativeFfi,
             ScenarioCapability::Dotnet => Self::Dotnet,
             ScenarioCapability::Nativeaot => Self::Nativeaot,
@@ -253,6 +265,9 @@ impl WireCapability {
         match self {
             Self::Gpu => ScenarioCapability::Gpu,
             Self::UnixEditorHost => ScenarioCapability::UnixEditorHost,
+            Self::CompleteDescendantContainment => {
+                ScenarioCapability::CompleteDescendantContainment
+            }
             Self::NativeFfi => ScenarioCapability::NativeFfi,
             Self::Dotnet => ScenarioCapability::Dotnet,
             Self::Nativeaot => ScenarioCapability::Nativeaot,

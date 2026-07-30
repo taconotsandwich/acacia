@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use acacia_node::NodeFile;
 use cucumber::World;
 
+pub use acacia_process_supervisor::ProcessContainmentGuarantee;
 pub use acacia_validation::{
     GherkinScenarioId, OracleClass, OracleIndependence, RequirementCriticality, RequirementId,
     ValidationOutcome,
@@ -26,16 +27,18 @@ pub use contract::{
     plan_runner_capability_environment, preflight_runner_capability_environment,
     required_runner_capabilities, review_feature_corpus, runtime_scenario_execution_id,
     validate_feature_catalog, validate_feature_metadata, validate_feature_suite,
-    validate_runner_capability_environment, validate_step_definitions, AcceptanceEnvironment,
-    AutomationMode, CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightError,
-    CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
-    CapabilityPreflightSummary, CapabilityProbeFacts, CapabilityProbeLease,
-    CapabilityProbeRegistry, ClockControl, ExecutionPartition, ExecutionTarget,
-    FeatureContractError, FixedTimestep, HostCapabilityProbeCollectionError, PlatformTarget,
+    validate_runner_capability_declaration_environment, validate_runner_capability_environment,
+    validate_step_definitions, AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision,
+    CapabilityExecutionPlan, CapabilityPreflightError, CapabilityPreflightOutcome,
+    CapabilityPreflightReason, CapabilityPreflightStatus, CapabilityPreflightSummary,
+    CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry, ClockControl,
+    CompleteDescendantContainmentFacts, ExecutionPartition, ExecutionTarget, FeatureContractError,
+    FixedTimestep, HostCapabilityProbeCollectionError, PlatformTarget, ProcessContainmentBackend,
     RandomnessControl, ReviewedFeatureCorpus, ReviewedFeatureExecution, RunnerCapability,
     ScenarioAdapter, ScenarioCapability, ScenarioCaseId, ScenarioCaseMetadata, ScenarioCatalog,
     ScenarioCatalogEntry, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
-    ANDROID_TOOLCHAIN_CAPABILITY_ENV, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
+    ANDROID_TOOLCHAIN_CAPABILITY_ENV, COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
     NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV, TARGET_DEVICE_CAPABILITY_ENV,
     UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
