@@ -27,6 +27,7 @@ acacia-gpu = { path = "../acacia-gpu" }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["replication"] }
+acacia-navigation = { path = "../acacia-navigation" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
@@ -39,6 +40,7 @@ base64.workspace = true
 bincode.workspace = true
 cucumber = { workspace = true }
 futures = { workspace = true }
+glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -57,13 +59,11 @@ acacia-build = { path = "../acacia-build" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain", "import-worker-fixtures"] }
 acacia-import-cli = { path = "../acacia-import-cli", features = ["import-worker-fixtures"] }
 acacia-mesh = { path = "../acacia-mesh" }
-acacia-navigation = { path = "../acacia-navigation" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting", "scripting-rs"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }
-glam.workspace = true
 goblin = "=0.10.7"
 semver.workspace = true
 toml.workspace = true

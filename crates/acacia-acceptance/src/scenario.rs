@@ -37,9 +37,9 @@ pub(in crate::scenario) use adapters::{
 pub use adapters::{
     AssetServerAdapter, HeadlessCanvas, InputFrameAdapter, InstalledAdapterReport,
     InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep,
-    LoopbackReplicationSession, LoopbackSetupTransition, PersistenceStoreAdapter,
-    PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources, SemanticUiAdapter,
-    TargetDeviceConfiguration,
+    LoopbackReplicationSession, LoopbackSetupTransition, NavigationQueryAdapter,
+    PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
+    SemanticUiAdapter, TargetDeviceConfiguration,
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
@@ -322,6 +322,7 @@ pub struct ScenarioScope {
     asset_server: Option<AssetServerAdapter>,
     input_frame: Option<InputFrameAdapter>,
     loopback: Option<LoopbackAdapter>,
+    navigation_query: Option<NavigationQueryAdapter>,
     persistence_store: Option<PersistenceStoreAdapter>,
     platform_build: Option<PlatformBuildAdapter>,
     semantic_ui: Option<SemanticUiAdapter>,
@@ -438,6 +439,14 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::Loopback)
         {
             self.install_loopback()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::NavigationQuery)
+        {
+            self.install_navigation_query()?;
         }
         if self
             .plan()

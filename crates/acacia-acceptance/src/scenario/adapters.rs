@@ -2,6 +2,7 @@ mod asset_server;
 mod input_frame;
 mod installation;
 mod loopback;
+mod navigation_query;
 mod persistence_store;
 mod platform_build;
 mod runtime_play;
@@ -24,6 +25,7 @@ pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledR
 pub use loopback::{
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
 };
+pub use navigation_query::NavigationQueryAdapter;
 pub use persistence_store::PersistenceStoreAdapter;
 #[cfg(test)]
 pub(in crate::scenario) use platform_build::environment::{

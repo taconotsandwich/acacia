@@ -176,7 +176,7 @@ impl InstalledAdapterRegistry {
 impl ScenarioScope {
     #[must_use]
     pub fn installed_adapter_reports(&self) -> Vec<InstalledAdapterReport> {
-        let mut reports = Vec::with_capacity(7);
+        let mut reports = Vec::with_capacity(8);
         if let Some(runtime_play) = &self.runtime_play {
             reports.push(runtime_play.installation());
         }
@@ -188,6 +188,9 @@ impl ScenarioScope {
         }
         if let Some(loopback) = &self.loopback {
             reports.push(loopback.installation());
+        }
+        if let Some(navigation_query) = &self.navigation_query {
+            reports.push(navigation_query.installation());
         }
         if let Some(persistence_store) = &self.persistence_store {
             reports.push(persistence_store.installation());

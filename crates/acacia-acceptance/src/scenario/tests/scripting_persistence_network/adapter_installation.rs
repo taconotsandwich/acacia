@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use acacia_navigation::NavMesh;
+
 use super::super::*;
 
 const INPUT_CONFIG: &str = r#"
@@ -40,6 +42,105 @@ fn semantic_ui_metadata(clock: ClockControl, randomness: RandomnessControl) -> S
         clock,
         randomness,
     )
+}
+
+fn navigation_query_metadata(
+    clock: ClockControl,
+    randomness: RandomnessControl,
+) -> ScenarioMetadata {
+    metadata_with(
+        BTreeSet::from([ScenarioAdapter::NavigationQuery]),
+        clock,
+        randomness,
+    )
+}
+
+#[test]
+fn navigation_query_owns_one_public_query_and_reports_no_controls() {
+    let metadata = navigation_query_metadata(ClockControl::None, RandomnessControl::None);
+    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let scenario_root = install_planned_workspace(&mut scope);
+    let working_root = scope.fixture().unwrap().working_root().to_owned();
+
+    assert!(scope
+        .navigation_query()
+        .unwrap()
+        .with_query(|mesh, _| mesh.polygons().len())
+        .is_err());
+    scope
+        .navigation_query()
+        .unwrap()
+        .mount_mesh(NavMesh::new(0))
+        .unwrap();
+    assert_eq!(
+        scope
+            .navigation_query()
+            .unwrap()
+            .with_query(|mesh, _| mesh.polygons().len())
+            .unwrap(),
+        0
+    );
+    assert!(scope
+        .navigation_query()
+        .unwrap()
+        .mount_mesh(NavMesh::new(0))
+        .unwrap_err()
+        .contains("more than one mesh"));
+    let reports = scope.installed_adapter_reports();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].adapter(), ScenarioAdapter::NavigationQuery);
+    assert_eq!(reports[0].filesystem_root(), working_root);
+    assert_eq!(reports[0].clock(), InstalledClockControl::None);
+    assert_eq!(reports[0].randomness(), InstalledRandomnessControl::None);
+
+    let report = scope.teardown().unwrap();
+    assert!(report.is_success(), "{report}");
+    assert!(scope
+        .navigation_query()
+        .unwrap()
+        .with_query(|mesh, _| mesh.polygons().len())
+        .is_err());
+    assert!(!scenario_root.exists());
+    let close = report
+        .phases()
+        .iter()
+        .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
+        .unwrap();
+    assert!(close.observations.iter().any(|observation| {
+        observation.resource == "navigation-query" && observation.detail == "adapter closed"
+    }));
+}
+
+#[test]
+fn navigation_query_rejects_unconsumed_clock_and_randomness_controls() {
+    for (clock, randomness, expected) in [
+        (
+            ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
+            RandomnessControl::None,
+            "no clock consumer",
+        ),
+        (
+            ClockControl::None,
+            RandomnessControl::Seed(23),
+            "no random-seed consumer",
+        ),
+    ] {
+        let metadata = navigation_query_metadata(clock, randomness);
+        let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+        let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
+        let scenario_root = workspace.scenario_root().to_owned();
+
+        let error = scope.install_fixture(workspace).unwrap_err();
+        let report = scope.teardown().unwrap();
+
+        assert!(error.contains(expected), "{error}");
+        assert!(!report.is_success());
+        assert!(report.failures().any(|failure| {
+            failure.phase == ScenarioTeardownPhase::CloseAdapters
+                && failure.message.contains(expected)
+        }));
+        assert!(!scenario_root.exists());
+    }
 }
 
 #[test]
