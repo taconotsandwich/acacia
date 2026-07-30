@@ -27,7 +27,7 @@ pub(super) struct EvidenceSeed {
 #[derive(Clone, Debug)]
 struct RunnableScenario {
     authority: ScenarioEvidenceAuthority,
-    fixture: FixtureIdentity,
+    fixture: Option<FixtureIdentity>,
     capability_decision: CapabilityExecutionDecision,
 }
 
@@ -160,12 +160,6 @@ impl EvidenceAccumulator {
                 self.insert_record(seed.authority, seed.fixture, outcome)?;
             }
             ScenarioReviewStatus::Approved => {
-                let fixture = seed.fixture.ok_or_else(|| {
-                    format!(
-                        "approved execution identity `{execution_id}` has no explicit fixture \
-                         binding"
-                    )
-                })?;
                 let decision = decisions.get(&execution_id).ok_or_else(|| {
                     format!(
                         "approved execution identity `{execution_id}` has no capability decision"
@@ -177,7 +171,7 @@ impl EvidenceAccumulator {
                             execution_id,
                             RunnableScenario {
                                 authority: seed.authority,
-                                fixture,
+                                fixture: seed.fixture,
                                 capability_decision: decision.clone(),
                             },
                         );
@@ -188,13 +182,13 @@ impl EvidenceAccumulator {
                             decision,
                         )
                         .map_err(|error| error.to_string())?;
-                        self.insert_record(seed.authority, Some(fixture), outcome)?;
+                        self.insert_record(seed.authority, seed.fixture, outcome)?;
                     }
                     CapabilityPreflightStatus::Failed => {
                         let outcome =
                             ScenarioOutcomeEvidence::capability_failed(&seed.authority, decision)
                                 .map_err(|error| error.to_string())?;
-                        self.insert_record(seed.authority, Some(fixture), outcome)?;
+                        self.insert_record(seed.authority, seed.fixture, outcome)?;
                     }
                 }
             }
@@ -206,7 +200,7 @@ impl EvidenceAccumulator {
         &self,
     ) -> Vec<(
         ScenarioEvidenceAuthority,
-        FixtureIdentity,
+        Option<FixtureIdentity>,
         CapabilityExecutionDecision,
     )> {
         self.runnable
@@ -356,23 +350,26 @@ impl EvidenceAccumulator {
             return;
         };
         running.fixture_steps_started += 1;
-        let expected = &self
+        let expected = self
             .runnable
             .get(execution_id)
             .expect("a running scenario must retain its reviewed seed")
-            .fixture;
-        if fixture_name != expected.name || source_kind != expected.source_kind {
-            match ScenarioFailure::fixture_binding(
-                expected.clone(),
-                source_kind,
-                fixture_name,
-                None,
-            ) {
-                Ok(failure) => running.failures.push(failure),
-                Err(error) => self.record_internal_error(
-                    "scenario.fixture.failure-invalid",
-                    format!("construct fixture-binding failure for `{execution_id}`: {error}"),
-                ),
+            .fixture
+            .as_ref();
+        if let Some(expected) = expected {
+            if fixture_name != expected.name || source_kind != expected.source_kind {
+                match ScenarioFailure::fixture_binding(
+                    expected.clone(),
+                    source_kind,
+                    fixture_name,
+                    None,
+                ) {
+                    Ok(failure) => running.failures.push(failure),
+                    Err(error) => self.record_internal_error(
+                        "scenario.fixture.failure-invalid",
+                        format!("construct fixture-binding failure for `{execution_id}`: {error}"),
+                    ),
+                }
             }
         }
     }
@@ -388,7 +385,15 @@ impl EvidenceAccumulator {
             );
             return;
         };
-        if let Some(failure) = lifecycle::fixture_selection_failure(running.fixture_steps_started) {
+        let fixture_expected = self
+            .runnable
+            .get(execution_id)
+            .expect("a running scenario must retain its reviewed seed")
+            .fixture
+            .is_some();
+        if let Some(failure) =
+            lifecycle::fixture_selection_failure(running.fixture_steps_started, fixture_expected)
+        {
             running.failures.push(failure);
         }
         let Some(completion) = self.completions.remove(execution_id) else {
@@ -416,7 +421,7 @@ impl EvidenceAccumulator {
         match ScenarioOutcomeEvidence::completed(&expected.authority, completed) {
             Ok(outcome) => {
                 if let Err(error) =
-                    self.insert_record(expected.authority, Some(expected.fixture), outcome)
+                    self.insert_record(expected.authority, expected.fixture, outcome)
                 {
                     self.record_internal_error("scenario.record.invalid", error);
                 }
@@ -447,7 +452,7 @@ impl EvidenceAccumulator {
         ) {
             Ok(outcome) => {
                 if let Err(error) =
-                    self.insert_record(expected.authority, Some(expected.fixture), outcome)
+                    self.insert_record(expected.authority, expected.fixture, outcome)
                 {
                     self.record_internal_error("scenario.record.invalid", error);
                 }
@@ -569,8 +574,14 @@ impl EvidenceAccumulator {
                     )
                 })
                 .unwrap_or_default();
-            if let Some(failure) =
-                fixture_steps_started.and_then(lifecycle::fixture_selection_failure)
+            let fixture_expected = self
+                .runnable
+                .get(&execution_id)
+                .expect("an unfinished scenario must retain its reviewed seed")
+                .fixture
+                .is_some();
+            if let Some(failure) = fixture_steps_started
+                .and_then(|count| lifecycle::fixture_selection_failure(count, fixture_expected))
             {
                 failures.push(failure);
             }
@@ -625,7 +636,7 @@ impl EvidenceAccumulator {
         match ScenarioOutcomeEvidence::completed(&expected.authority, completed) {
             Ok(outcome) => {
                 if let Err(error) =
-                    self.insert_record(expected.authority, Some(expected.fixture), outcome)
+                    self.insert_record(expected.authority, expected.fixture, outcome)
                 {
                     self.record_internal_error("scenario.record.invalid", error);
                 }

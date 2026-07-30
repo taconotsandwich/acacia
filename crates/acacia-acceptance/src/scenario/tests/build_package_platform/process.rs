@@ -112,7 +112,7 @@ impl PlatformBuildScenario {
             expected_execution,
             metadata,
             authority,
-            identity.clone(),
+            Some(identity.clone()),
             decision,
             ScenarioCompletionSink::from_recorder(move |observed, _, _| {
                 if observed == &sink_execution {

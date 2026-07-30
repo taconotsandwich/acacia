@@ -182,7 +182,8 @@ fn plan_with_completion_from(
         sink_records.borrow_mut().push((draft, report));
         Ok(())
     });
-    let plan = ScenarioPlan::new(plan_id, metadata, authority, fixture, decision, sink).unwrap();
+    let plan =
+        ScenarioPlan::new(plan_id, metadata, authority, Some(fixture), decision, sink).unwrap();
     (plan, recorded)
 }
 

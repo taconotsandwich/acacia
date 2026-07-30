@@ -10,7 +10,7 @@ use super::{ScenarioCompletionDraft, ScenarioTeardownReport};
 #[derive(Debug)]
 pub struct ScenarioPlan {
     authority: ScenarioEvidenceAuthority,
-    fixture: FixtureIdentity,
+    fixture: Option<FixtureIdentity>,
     capability_decision: CapabilityExecutionDecision,
     completion_sink: ScenarioCompletionSink,
 }
@@ -20,7 +20,7 @@ impl ScenarioPlan {
         execution_id: ScenarioExecutionId,
         metadata: ScenarioMetadata,
         authority: ScenarioEvidenceAuthority,
-        fixture: FixtureIdentity,
+        fixture: Option<FixtureIdentity>,
         capability_decision: CapabilityExecutionDecision,
         completion_sink: ScenarioCompletionSink,
     ) -> Result<Self, String> {
@@ -75,8 +75,15 @@ impl ScenarioPlan {
     }
 
     #[must_use]
-    pub const fn fixture(&self) -> &FixtureIdentity {
-        &self.fixture
+    pub fn fixture(&self) -> &FixtureIdentity {
+        self.fixture
+            .as_ref()
+            .expect("scenario plan has no explicit project fixture binding")
+    }
+
+    #[must_use]
+    pub const fn optional_fixture(&self) -> Option<&FixtureIdentity> {
+        self.fixture.as_ref()
     }
 
     #[must_use]

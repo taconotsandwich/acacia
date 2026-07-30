@@ -4,16 +4,26 @@ use crate::{
     evidence::AutomatedRunFailure, HarnessContractCode, ScenarioExecutionId, ScenarioFailure,
 };
 
-pub(super) fn fixture_selection_failure(count: usize) -> Option<ScenarioFailure> {
-    let (code, diagnostic) = match count {
-        1 => return None,
-        0 => (
+pub(super) fn fixture_selection_failure(
+    count: usize,
+    fixture_expected: bool,
+) -> Option<ScenarioFailure> {
+    let (code, diagnostic) = match (fixture_expected, count) {
+        (true, 1) | (false, 0) => return None,
+        (true, 0) => (
             "fixture.selection.missing",
             "scenario did not start its reviewed fixture-selection step".to_owned(),
         ),
-        count => (
+        (true, count) => (
             "fixture.selection.duplicate",
             format!("scenario started {count} fixture-selection steps; expected exactly one"),
+        ),
+        (false, count) => (
+            "fixture.selection.unexpected",
+            format!(
+                "scenario started {count} fixture-selection steps but its reviewed input is \
+                 constructed programmatically"
+            ),
         ),
     };
     Some(harness_failure(code, diagnostic).expect("fixed fixture-selection failure is valid"))

@@ -26,7 +26,7 @@ fn scenario_plan_rejects_a_foreign_capability_decision() {
         execution_id,
         metadata,
         authority,
-        fixture,
+        Some(fixture),
         decision,
         ScenarioCompletionSink::from_recorder(|_, _, _| Ok(())),
     )

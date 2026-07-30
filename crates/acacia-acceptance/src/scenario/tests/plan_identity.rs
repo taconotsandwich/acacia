@@ -22,7 +22,7 @@ fn scenario_plan(
         execution_id,
         metadata,
         authority,
-        fixture,
+        Some(fixture),
         decision,
         ScenarioCompletionSink::from_recorder(|_, _, _| Ok(())),
     )

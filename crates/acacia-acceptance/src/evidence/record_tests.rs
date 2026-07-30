@@ -270,7 +270,7 @@ fn scenario_record_rejects_foreign_execution_identity_and_authority_digest() {
 }
 
 #[test]
-fn approved_record_rejects_a_missing_explicit_fixture_binding() {
+fn approved_record_preserves_a_programmatically_constructed_input() {
     let metadata = metadata(
         "record-missing-fixture-001",
         AcceptanceEnvironment::Headless,
@@ -284,9 +284,9 @@ fn approved_record_rejects_a_missing_explicit_fixture_binding() {
         Vec::new(),
     );
 
-    let error =
-        AutomatedScenarioEvidenceRecord::from_runtime(&authority, None, outcome).unwrap_err();
-    assert!(error.contains("no explicit fixture binding"));
+    let record = AutomatedScenarioEvidenceRecord::from_runtime(&authority, None, outcome).unwrap();
+    assert!(record.fixture().is_none());
+    assert_eq!(record.outcome(), ScenarioOutcome::Passed);
 }
 
 #[test]

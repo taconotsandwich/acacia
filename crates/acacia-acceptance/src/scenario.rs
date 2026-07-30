@@ -289,7 +289,13 @@ impl ScenarioScope {
         source_kind: FixtureSourceKind,
         name: &str,
     ) -> Result<&FixtureIdentity, String> {
-        let fixture = self.plan().fixture();
+        let fixture = self.plan().optional_fixture().ok_or_else(|| {
+            format!(
+                "scenario `{}` constructs its reviewed input programmatically and has no project \
+                 fixture binding",
+                self.plan().scenario_id()
+            )
+        })?;
         if fixture.source_kind != source_kind || fixture.name != name {
             return Err(format!(
                 "scenario `{}` is bound to {} fixture `{}` rather than {} fixture `{name}`",

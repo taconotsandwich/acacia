@@ -247,6 +247,44 @@ fn completion_handoff_becomes_one_typed_passed_record() {
 }
 
 #[test]
+fn approved_programmatic_input_needs_no_project_fixture_selection() {
+    let metadata = metadata("runtime-evidence-programmatic-001");
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let mut seed = seed_for_execution(
+        &metadata,
+        execution_id.clone(),
+        ScenarioReviewStatus::Approved,
+    );
+    seed.fixture = None;
+    let decision = available_decision(&metadata);
+    let mut accumulator = EvidenceAccumulator::for_test(
+        target(AcceptanceEnvironment::Headless),
+        vec![seed],
+        vec![decision.clone()],
+    )
+    .unwrap();
+    let plans = accumulator.runnable_plans();
+    assert_eq!(plans.len(), 1);
+    assert!(plans[0].1.is_none());
+
+    accumulator.start_scenario(execution_id.clone(), &tags_for(&metadata));
+    accumulator
+        .record_completion(
+            &execution_id,
+            completion(&metadata, decision),
+            ScenarioTeardownReport::successful_for_test(),
+        )
+        .unwrap();
+    accumulator.finish_scenario(&execution_id);
+    accumulator.mark_run_finished();
+
+    let report = accumulator.finish().unwrap();
+    assert!(report.is_success());
+    assert!(report.scenarios()[0].fixture().is_none());
+    assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Passed);
+}
+
+#[test]
 fn missing_completion_is_a_red_record_instead_of_an_omission() {
     let metadata = metadata("runtime-evidence-missing-001");
     let execution_id = metadata.execution_ids().into_iter().next().unwrap();

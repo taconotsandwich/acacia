@@ -45,8 +45,15 @@ fn post_reap_containment_drift_is_a_teardown_failure() {
         sink_records.borrow_mut().push((draft, report));
         Ok(())
     });
-    let plan =
-        ScenarioPlan::new(execution_id, metadata, authority, fixture, decision, sink).unwrap();
+    let plan = ScenarioPlan::new(
+        execution_id,
+        metadata,
+        authority,
+        Some(fixture),
+        decision,
+        sink,
+    )
+    .unwrap();
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     install_planned_workspace(&mut scope);

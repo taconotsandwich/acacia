@@ -388,12 +388,6 @@ impl AutomatedScenarioEvidenceRecord {
                 authority.execution_id()
             ));
         }
-        if authority.review_status() == ScenarioReviewStatus::Approved && fixture.is_none() {
-            return Err(format!(
-                "approved execution identity `{}` has no explicit fixture binding",
-                authority.execution_id()
-            ));
-        }
         Ok(Self {
             authority: ScenarioAuthorityRecord::from_authority(authority),
             fixture,

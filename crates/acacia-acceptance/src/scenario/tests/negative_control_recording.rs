@@ -97,8 +97,15 @@ fn control_scope(
         sink_records.borrow_mut().push((draft, report));
         Ok(())
     });
-    let plan =
-        ScenarioPlan::new(execution_id, metadata, authority, fixture, decision, sink).unwrap();
+    let plan = ScenarioPlan::new(
+        execution_id,
+        metadata,
+        authority,
+        Some(fixture),
+        decision,
+        sink,
+    )
+    .unwrap();
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     (scope, recorded, control_id, mutation_id)
@@ -387,7 +394,7 @@ fn scenario_plan_rejects_a_cross_scenario_authority_transplant() {
         first_execution,
         first_metadata,
         foreign_authority,
-        fixture,
+        Some(fixture),
         decision,
         ScenarioCompletionSink::from_recorder(|_, _, _| Ok(())),
     )
