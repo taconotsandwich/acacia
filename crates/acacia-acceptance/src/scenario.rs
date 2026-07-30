@@ -20,6 +20,7 @@ mod reviewed_native_scripts;
 mod reviewed_navigation;
 mod reviewed_persistence;
 mod reviewed_platform_build;
+mod reviewed_platform_runtime;
 mod reviewed_runtime;
 mod reviewed_semantic_ui;
 mod reviewed_unroutable_script;
@@ -99,6 +100,11 @@ pub use reviewed_persistence::{
 };
 pub use reviewed_platform_build::ReviewedPlatformBuildAssertion;
 pub(crate) use reviewed_platform_build::ReviewedPlatformBuildDriver;
+pub(crate) use reviewed_platform_runtime::ReviewedPlatformRuntimeDriver;
+pub use reviewed_platform_runtime::{
+    ReviewedPlatformRuntimeAssertion, TARGET_RUNTIME_EXECUTABLE_PATH_ENV,
+    TARGET_RUNTIME_PACKAGE_PATH_ENV,
+};
 pub use reviewed_runtime::ReviewedRuntimeAssertion;
 pub(crate) use reviewed_runtime::ReviewedRuntimeDriver;
 pub(crate) use reviewed_semantic_ui::ReviewedSemanticUiDriver;
