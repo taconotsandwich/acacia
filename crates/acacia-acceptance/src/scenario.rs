@@ -9,6 +9,7 @@ mod reviewed_assets;
 mod reviewed_input;
 mod reviewed_persistence;
 mod reviewed_runtime;
+mod reviewed_semantic_ui;
 #[cfg(test)]
 mod tests;
 
@@ -65,6 +66,11 @@ pub use reviewed_persistence::{
 };
 pub use reviewed_runtime::ReviewedRuntimeAssertion;
 pub(crate) use reviewed_runtime::ReviewedRuntimeDriver;
+pub(crate) use reviewed_semantic_ui::ReviewedSemanticUiDriver;
+pub use reviewed_semantic_ui::{
+    ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput,
+    ReviewedSemanticUiSetup,
+};
 
 #[derive(Debug)]
 enum ScenarioWorkspace {

@@ -1,8 +1,11 @@
-use super::{
-    contained::{require_contained_helper_passes, require_helper_marker},
-    oracle::{activation_recipient, focus_recipient, physical_recipient, Rect, SemanticNode},
+use super::contained::{require_contained_helper_passes, require_helper_marker};
+use crate::scenario::{
+    reviewed_semantic_ui::{
+        activation_recipient, focus_recipient, node, physical_recipient, rect, CLIPPING_DOCUMENT,
+        DISABLED_DOCUMENT, FOCUS_DOCUMENT, Z_ORDER_DOCUMENT,
+    },
+    HeadlessCanvas,
 };
-use crate::scenario::HeadlessCanvas;
 
 const CLIPPING_HELPER_ENV: &str = "ACACIA_ACCEPTANCE_UI_CLIPPING_HELPER";
 const CLIPPING_HELPER_TEST: &str =
@@ -151,55 +154,3 @@ fn expose_ignored_ancestor_overflow() {
         "overflow:hidden must exclude the child outside its ancestor and reveal the background"
     );
 }
-
-fn rect(left: f32, top: f32, width: f32, height: f32) -> Rect {
-    Rect {
-        left,
-        top,
-        width,
-        height,
-    }
-}
-
-fn node(
-    id: &'static str,
-    rect: Rect,
-    z_index: i32,
-    enabled: bool,
-    focusable: bool,
-    ancestor_clip: Option<Rect>,
-) -> SemanticNode<'static> {
-    SemanticNode {
-        id,
-        rect,
-        z_index,
-        enabled,
-        focusable,
-        ancestor_clip,
-    }
-}
-
-const Z_ORDER_DOCUMENT: &str = r#"<html><head><style>
-html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }
-#high { position: absolute; left: 0; top: 0; width: 80px; height: 80px; z-index: 10; }
-#low { position: absolute; left: 0; top: 0; width: 80px; height: 80px; z-index: 0; }
-</style></head><body><button id="high"></button><button id="low"></button></body></html>"#;
-
-const DISABLED_DOCUMENT: &str = r#"<html><head><style>
-html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relative; }
-#disabled { position: absolute; left: 0; top: 0; width: 80px; height: 80px; }
-#enabled { position: absolute; left: 100px; top: 0; width: 80px; height: 80px; }
-</style></head><body><input id="disabled" disabled="true"></input><button id="enabled"></button></body></html>"#;
-
-const FOCUS_DOCUMENT: &str = r#"<html><head><style>
-html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relative; }
-#first { position: absolute; left: 0; top: 0; width: 80px; height: 30px; }
-#second { position: absolute; left: 0; top: 40px; width: 80px; height: 30px; }
-</style></head><body><input id="first"></input><input id="second"></input></body></html>"#;
-
-const CLIPPING_DOCUMENT: &str = r#"<html><head><style>
-html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relative; }
-#background { position: absolute; left: 0; top: 0; width: 200px; height: 100px; z-index: 0; }
-#clip { position: absolute; left: 0; top: 0; width: 40px; height: 40px; overflow: hidden; z-index: 1; }
-#outside { position: absolute; left: 30px; top: 0; width: 40px; height: 40px; z-index: 2; }
-</style></head><body><button id="background"></button><div id="clip"><button id="outside"></button></div></body></html>"#;

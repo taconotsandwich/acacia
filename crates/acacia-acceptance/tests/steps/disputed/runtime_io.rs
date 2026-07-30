@@ -1,24 +1,3 @@
-disputed_given_regex!(
-    semantic_ui_projection,
-    r"^(?:the hand-authored <setup> semantic UI projection|the hand-authored clipped overflowing child above a background semantic UI projection|the hand-authored high and low controls with overlapping geometry semantic UI projection|the hand-authored disabled control and one enabled peer semantic UI projection|the hand-authored two independently positioned focusable text inputs semantic UI projection)$",
-    "the hand-authored <setup> semantic UI projection"
-);
-disputed_when_regex!(
-    semantic_ui_input,
-    r"^(?:I inject the reviewed <input> input sequence|I inject the reviewed click at point 60,10 input sequence|I inject the reviewed click at point 10,10 input sequence|I inject the reviewed click disabled control then click enabled peer input sequence|I inject the reviewed type A in first then type B in second input sequence)$",
-    "I inject the reviewed <input> input sequence"
-);
-disputed_then_regex!(
-    semantic_ui_dispatch,
-    r"^(?:the exact reviewed dispatch result is <result>|the exact reviewed dispatch result is background receives exactly 1 activation|the exact reviewed dispatch result is high control receives exactly 1 activation|the exact reviewed dispatch result is enabled peer receives exactly 1 activation|the exact reviewed dispatch result is first contains A and second contains B)$",
-    "the exact reviewed dispatch result is <result>"
-);
-disputed_then_regex!(
-    semantic_ui_exclusion,
-    r"^(?:every ineligible element satisfies <exclusion>|every ineligible element satisfies overflowing child receives no activation|every ineligible element satisfies low control receives no activation|every ineligible element satisfies disabled control receives none and receives no focus|every ineligible element satisfies neither input receives the other input's text)$",
-    "every ineligible element satisfies <exclusion>"
-);
-
 disputed_given!(
     sub_unit_navigation_graph,
     "a reviewed two-route navigation graph whose passable area costs are below one"

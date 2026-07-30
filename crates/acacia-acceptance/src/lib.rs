@@ -91,12 +91,13 @@ pub use scenario::{
     PersistenceStoreAdapter, PlatformBuildAdapter, ReviewedAssetAssertion, ReviewedInputAction,
     ReviewedInputAssertion, ReviewedInputGiven, ReviewedPersistenceAction,
     ReviewedPersistenceAssertion, ReviewedPersistenceGiven, ReviewedRuntimeAssertion,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
-    RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
-    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
-    ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
-    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport, SemanticUiAdapter,
-    TargetDeviceConfiguration,
+    ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput,
+    ReviewedSemanticUiSetup, RuntimeNode3dProjection, RuntimeNodeFileProjection,
+    RuntimePlayAdapter, RuntimeRootNodeProjection, RuntimeTransform3dProjection,
+    RuntimeWorldRootsProjection, ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan,
+    ScenarioProcessId, ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure,
+    ScenarioTeardownObservation, ScenarioTeardownPhase, ScenarioTeardownPhaseReport,
+    ScenarioTeardownReport, SemanticUiAdapter, TargetDeviceConfiguration,
 };
 
 /// State threaded through the steps of one scenario.
@@ -113,6 +114,7 @@ pub struct AcceptanceWorld {
     reviewed_input: scenario::ReviewedInputDriver,
     reviewed_persistence: scenario::ReviewedPersistenceDriver,
     reviewed_runtime: scenario::ReviewedRuntimeDriver,
+    reviewed_semantic_ui: scenario::ReviewedSemanticUiDriver,
 }
 
 /// Return the checked-in feature directory without applying runner overrides.

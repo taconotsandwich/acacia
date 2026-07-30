@@ -68,3 +68,4 @@ mod reviewed_assets;
 mod reviewed_input;
 mod reviewed_persistence;
 mod reviewed_runtime;
+mod reviewed_semantic_ui;
