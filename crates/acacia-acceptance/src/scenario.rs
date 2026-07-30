@@ -1,6 +1,7 @@
 mod adapters;
 mod containment;
 mod evidence;
+mod native_ffi_fixture;
 mod oracles;
 mod panic_support;
 mod plan;
@@ -339,6 +340,7 @@ pub struct ScenarioScope {
     persistence_store: Option<PersistenceStoreAdapter>,
     platform_build: Option<PlatformBuildAdapter>,
     semantic_ui: Option<SemanticUiAdapter>,
+    native_ffi_fixture: Option<native_ffi_fixture::NativeFfiFixture>,
     installed_adapters: InstalledAdapterRegistry,
     workspace: Option<ScenarioWorkspace>,
     processes: ScenarioProcessRegistry,
@@ -492,6 +494,19 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::PlatformBuild)
         {
             self.install_platform_build()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::RuntimePlay)
+            && self
+                .plan()
+                .metadata()
+                .capabilities
+                .contains(&crate::ScenarioCapability::NativeFfi)
+        {
+            self.install_native_ffi_fixture()?;
         }
         Ok(())
     }

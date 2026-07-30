@@ -23,6 +23,8 @@ impl std::error::Error for ExecutableArtifactError {}
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ExecutableRole {
     AcaciaCli,
+    AcceptanceTest,
+    NativeScriptProbe,
     #[cfg(test)]
     ImportWorker,
     #[cfg(test)]
@@ -35,6 +37,8 @@ impl ExecutableRole {
     pub(crate) const fn environment_variable(self) -> &'static str {
         match self {
             Self::AcaciaCli => "ACACIA_ACCEPTANCE_ACACIA_PATH",
+            Self::AcceptanceTest => "ACACIA_ACCEPTANCE_TEST_PATH",
+            Self::NativeScriptProbe => "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
             #[cfg(test)]
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
             #[cfg(test)]
@@ -44,20 +48,26 @@ impl ExecutableRole {
         }
     }
 
-    const fn file_stem(self) -> &'static str {
+    pub(crate) fn file_name(self) -> String {
         match self {
-            Self::AcaciaCli => "acacia",
+            Self::AcaciaCli => format!("acacia{}", std::env::consts::EXE_SUFFIX),
+            Self::AcceptanceTest => {
+                format!("acacia-acceptance-test{}", std::env::consts::EXE_SUFFIX)
+            }
+            Self::NativeScriptProbe => {
+                acacia_dylib::dylib_filename("acacia-acceptance-native-script-probe")
+            }
             #[cfg(test)]
-            Self::ImportWorker => "acacia-import-worker",
+            Self::ImportWorker => {
+                format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)
+            }
             #[cfg(test)]
-            Self::EditorUiDriver => "acacia-editor-shell",
+            Self::EditorUiDriver => {
+                format!("acacia-editor-shell{}", std::env::consts::EXE_SUFFIX)
+            }
             #[cfg(test)]
-            Self::WasmBindgen => "wasm-bindgen",
+            Self::WasmBindgen => format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX),
         }
-    }
-
-    fn file_name(self) -> String {
-        format!("{}{}", self.file_stem(), std::env::consts::EXE_SUFFIX)
     }
 }
 
@@ -300,12 +310,18 @@ impl RequiredExecutableArtifact {
         &self.identity.canonical_path
     }
 
-    #[cfg(test)]
+    #[allow(
+        dead_code,
+        reason = "scenario-owned code fixtures expose retained identity to acceptance bindings"
+    )]
     pub(crate) const fn sha256(&self) -> &Sha256Digest {
         &self.identity.sha256
     }
 
-    #[cfg(test)]
+    #[allow(
+        dead_code,
+        reason = "scenario-owned code fixtures expose retained identity to acceptance bindings"
+    )]
     pub(crate) const fn byte_length(&self) -> u64 {
         self.identity.byte_length
     }
