@@ -7,6 +7,7 @@ mod plan;
 mod processes;
 mod reviewed_assets;
 mod reviewed_input;
+mod reviewed_navigation;
 mod reviewed_persistence;
 mod reviewed_runtime;
 mod reviewed_semantic_ui;
@@ -60,6 +61,8 @@ pub use reviewed_assets::ReviewedAssetAssertion;
 pub(crate) use reviewed_assets::ReviewedAssetDriver;
 pub(crate) use reviewed_input::ReviewedInputDriver;
 pub use reviewed_input::{ReviewedInputAction, ReviewedInputAssertion, ReviewedInputGiven};
+pub use reviewed_navigation::ReviewedNavigationAssertion;
+pub(crate) use reviewed_navigation::ReviewedNavigationDriver;
 pub(crate) use reviewed_persistence::ReviewedPersistenceDriver;
 pub use reviewed_persistence::{
     ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,

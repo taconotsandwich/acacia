@@ -1,21 +1,4 @@
 disputed_given!(
-    sub_unit_navigation_graph,
-    "a reviewed two-route navigation graph whose passable area costs are below one"
-);
-disputed_when!(
-    public_navigation_query,
-    "I request a path through the public navigation query boundary"
-);
-disputed_then!(
-    dijkstra_route,
-    "its selected route equals the independently reconstructed Dijkstra route"
-);
-disputed_then!(
-    dijkstra_cost,
-    "its independently accumulated traversal cost equals the Dijkstra minimum"
-);
-
-disputed_given!(
     mapped_network_entities,
     "one mapped server and client entity with an exact Health component"
 );
