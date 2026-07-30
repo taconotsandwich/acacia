@@ -68,10 +68,10 @@ fn quality_managed_abi_contract_step() -> Step {
             "checked_in_managed_abi_matches_descriptors_and_retained_exports",
             "signature_validator_rejects_same_width_calling_convention_drift",
         ],
-        8,
+        9,
     )
     .with_passed_inventory_digest(
-        "abec189918b8cfa12293f840d87d94581f664d3fa872982195fd926bf0cc48ec",
+        "ac767572caee59946b884aae1aba56fd0ab12d3915a2baba5275b37e6aced089",
     )],
     )
     .with_timeout(Duration::from_secs(300))

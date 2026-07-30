@@ -35,6 +35,9 @@ fn checked_in_managed_abi_matches_descriptors_and_retained_exports() {
         &contract.managed_imports,
         &contract.blittable_types,
     ));
+    errors.extend(marshalling::validate_runtime_marshalling_disabled(
+        &workspace_root(),
+    ));
 
     assert!(
         errors.is_empty(),

@@ -22,6 +22,17 @@ const UTF8_STRING_MARSHAL_AS: &str = "UnmanagedType.LPUTF8Str";
 
 const ONE_BYTE_MARSHAL_AS: &[&str] = &["UnmanagedType.U1", "UnmanagedType.I1"];
 
+const ENGINE_PROJECT: &str = "dotnet/Acacia/Engine";
+
+const ENGINE_EXCLUDED_SUBTREES: &[&str] = &["Tests", "Benchmarks", "PackageSurfaceVerifier"];
+
+const DISABLE_RUNTIME_MARSHALLING: &[&str] = &[
+    "[assembly: DisableRuntimeMarshalling]",
+    "[assembly: DisableRuntimeMarshallingAttribute]",
+    "[assembly: System.Runtime.CompilerServices.DisableRuntimeMarshalling]",
+    "[assembly: System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute]",
+];
+
 pub(crate) fn collect_blittable_types(root: &Path) -> Result<BTreeSet<String>, String> {
     let mut types = BTreeSet::new();
     for path in csharp_paths(root)? {
@@ -72,6 +83,63 @@ fn scan_blittable_types(source: &str, types: &mut BTreeSet<String>) {
 
 fn declared_name(token: &str) -> String {
     token.trim_end_matches([':', '{']).to_owned()
+}
+
+pub(crate) fn validate_runtime_marshalling_disabled(root: &Path) -> Vec<String> {
+    let project = root.join(ENGINE_PROJECT);
+    let paths = match csharp_paths(&project) {
+        Ok(paths) => paths,
+        Err(error) => return vec![format!("read {ENGINE_PROJECT} sources: {error}")],
+    };
+
+    let mut declarations = Vec::new();
+    for path in paths {
+        let relative = path.strip_prefix(&project).unwrap_or(&path);
+        let compiled = !relative
+            .iter()
+            .any(|segment| ENGINE_EXCLUDED_SUBTREES.iter().any(|name| segment == *name));
+        let source = match fs::read_to_string(&path) {
+            Ok(source) => source,
+            Err(error) => return vec![format!("read {}: {error}", path.display())],
+        };
+        let count = count_runtime_marshalling_declarations(&source);
+        if count == 0 {
+            continue;
+        }
+        let location = path
+            .strip_prefix(root)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        if !compiled {
+            return vec![format!(
+                "{location} declares DisableRuntimeMarshalling outside the compiled engine assembly"
+            )];
+        }
+        for _ in 0..count {
+            declarations.push(location.clone());
+        }
+    }
+
+    match declarations.len() {
+        1 => Vec::new(),
+        0 => vec![format!(
+            "{ENGINE_PROJECT} must declare [assembly: DisableRuntimeMarshalling]: every native import is source-generated and blittable, so runtime marshalling must stay off"
+        )],
+        _ => vec![format!(
+            "{ENGINE_PROJECT} declares DisableRuntimeMarshalling {} times: {}",
+            declarations.len(),
+            declarations.join(", ")
+        )],
+    }
+}
+
+fn count_runtime_marshalling_declarations(source: &str) -> usize {
+    source
+        .lines()
+        .map(str::trim)
+        .filter(|line| DISABLE_RUNTIME_MARSHALLING.contains(line))
+        .count()
 }
 
 pub(crate) fn validate_import_marshalling(
