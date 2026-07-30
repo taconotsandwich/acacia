@@ -61,10 +61,8 @@ wasmparser = { version = "=0.254.0", default-features = false, features = ["feat
 
 [target.'cfg(unix)'.dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
-libc = "=0.2.186"
-
-[target.'cfg(unix)'.dev-dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+libc = "=0.2.186"
 
 [dev-dependencies]
 acacia-build = { path = "../acacia-build" }

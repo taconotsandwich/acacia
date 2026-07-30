@@ -36,8 +36,6 @@ use crate::{
 use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
-#[cfg(unix)]
-pub use adapters::EditorSessionAdapter;
 use adapters::InstalledAdapterRegistry;
 pub(in crate::scenario) use adapters::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,
@@ -49,6 +47,8 @@ pub use adapters::{
     NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
     ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
 };
+#[cfg(unix)]
+pub use adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 #[cfg(test)]
 pub(in crate::scenario) use adapters::{
     PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,
@@ -68,6 +68,7 @@ pub use oracles::{
 };
 pub(crate) use panic_support::panic_payload;
 pub use plan::{ScenarioCompletionSink, ScenarioPlan};
+pub(in crate::scenario) use process_observation::read_bounded_regular_file;
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 pub use reviewed_assets::ReviewedAssetAssertion;
 pub(crate) use reviewed_assets::ReviewedAssetDriver;
@@ -350,6 +351,8 @@ pub struct ScenarioScope {
     cli_process: Option<CliProcessAdapter>,
     editor_ui: Option<EditorUiAdapter>,
     #[cfg(unix)]
+    editor_ndjson_process: Option<EditorNdjsonProcessAdapter>,
+    #[cfg(unix)]
     editor_session: Option<EditorSessionAdapter>,
     import_process: Option<ImportProcessAdapter>,
     input_frame: Option<InputFrameAdapter>,
@@ -481,6 +484,15 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::EditorSession)
         {
             self.install_editor_session()?;
+        }
+        #[cfg(unix)]
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::EditorNdjsonProcess)
+        {
+            self.install_editor_ndjson_process()?;
         }
         if self
             .plan()

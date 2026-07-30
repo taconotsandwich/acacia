@@ -190,6 +190,10 @@ impl ScenarioScope {
             reports.push(editor_ui.installation());
         }
         #[cfg(unix)]
+        if let Some(editor_ndjson_process) = &self.editor_ndjson_process {
+            reports.push(editor_ndjson_process.installation());
+        }
+        #[cfg(unix)]
         if let Some(editor_session) = &self.editor_session {
             reports.push(editor_session.installation());
         }

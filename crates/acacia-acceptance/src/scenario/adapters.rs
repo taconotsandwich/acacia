@@ -1,6 +1,8 @@
 mod asset_server;
 mod cli_process;
 #[cfg(unix)]
+mod editor_ndjson_process;
+#[cfg(unix)]
 mod editor_session;
 mod editor_ui;
 mod import_process;
@@ -24,6 +26,8 @@ use super::{
 
 pub use asset_server::AssetServerAdapter;
 pub use cli_process::CliProcessAdapter;
+#[cfg(unix)]
+pub use editor_ndjson_process::EditorNdjsonProcessAdapter;
 #[cfg(unix)]
 pub use editor_session::EditorSessionAdapter;
 pub use editor_ui::EditorUiAdapter;

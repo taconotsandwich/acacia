@@ -79,8 +79,6 @@ pub use qualification::{
     AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
     AcceptanceRunAuthoritySeed,
 };
-#[cfg(unix)]
-pub use scenario::EditorSessionAdapter;
 pub use scenario::{
     project_complete_node_file, project_named_3d_node, project_world_roots,
     qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
@@ -105,6 +103,8 @@ pub use scenario::{
     ScenarioTeardownPhaseReport, ScenarioTeardownReport, SemanticUiAdapter,
     TargetDeviceConfiguration,
 };
+#[cfg(unix)]
+pub use scenario::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
 
 /// State threaded through the steps of one scenario.
 #[derive(Debug, Default, World)]
