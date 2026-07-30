@@ -2,13 +2,11 @@ use acacia_validation::{
     EvidenceDefinitionId, GherkinScenarioId, MutationId, NegativeControlId, OracleId,
 };
 
-use super::{
-    oracle::{inspect_reviewed_save, inspect_save, ReviewedSaveError, REVIEWED_SCHEMA},
-    rollback_oracle::{
-        observe_rollback, qualify_rollback, RecordedLiveProjection, RecordedSlotProjection,
-        RollbackExpectation, RollbackLoadOutcome, RollbackObservation, RollbackViolation,
-    },
-    support::*,
+use super::support::*;
+use crate::scenario::reviewed_persistence::{
+    inspect_reviewed_save, inspect_save, observe_rollback, qualify_rollback,
+    RecordedLiveProjection, RecordedSlotProjection, ReviewedSaveError, RollbackExpectation,
+    RollbackLoadOutcome, RollbackObservation, RollbackViolation, REVIEWED_SCHEMA,
 };
 
 const CORRUPT_SCENARIO_ID: &str = "runtime-persistence-corrupt-rollback-001";
@@ -47,7 +45,8 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
     let mut live = LivePersistenceState::sentinel();
     let before = live.clone();
 
-    let observation = observe_rollback(&harness, &corrupt, &mut live);
+    let observation =
+        observe_rollback(&harness.manager, &harness.slot, &corrupt, &mut live).unwrap();
 
     qualify_rollback(RollbackExpectation::Malformed, &observation).unwrap();
     assert_eq!(live, before);
@@ -75,6 +74,7 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
     assert_ne!(live, before);
     assert_source_artifact_unchanged(&scope, &source_artifact);
 
+    drop(harness);
     assert!(scope.teardown().unwrap().is_success());
     assert!(!scenario_root.exists());
 }
@@ -100,7 +100,8 @@ fn unsupported_schema_requires_a_typed_versioned_error_without_committing_or_rew
     let mut live = LivePersistenceState::sentinel();
     let before = live.clone();
 
-    let observation = observe_rollback(&harness, &unsupported, &mut live);
+    let observation =
+        observe_rollback(&harness.manager, &harness.slot, &unsupported, &mut live).unwrap();
     let expectation = RollbackExpectation::UnsupportedSchema {
         expected: REVIEWED_SCHEMA,
         actual: unsupported_schema,
@@ -141,6 +142,7 @@ fn unsupported_schema_requires_a_typed_versioned_error_without_committing_or_rew
     assert_ne!(live, before);
     assert_source_artifact_unchanged(&scope, &source_artifact);
 
+    drop(harness);
     assert!(scope.teardown().unwrap().is_success());
     assert!(!scenario_root.exists());
 }

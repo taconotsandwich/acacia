@@ -1,4 +1,5 @@
-use super::{oracle::inspect_reviewed_save, support::*};
+use super::support::*;
+use crate::scenario::reviewed_persistence::inspect_reviewed_save;
 
 #[test]
 fn semantic_load_applies_independently_authored_save_projection() {
@@ -20,6 +21,7 @@ fn semantic_load_applies_independently_authored_save_projection() {
     assert_slot_unchanged(&harness, &reviewed_bytes, &reviewed_digest);
     assert_source_artifact_unchanged(&scope, &source_artifact);
 
+    drop(harness);
     assert!(scope.teardown().unwrap().is_success());
     assert!(!scenario_root.exists());
 }
@@ -53,6 +55,7 @@ fn semantic_load_validates_the_complete_candidate_before_committing() {
     assert_eq!(live, before);
     assert_source_artifact_unchanged(&scope, &source_artifact);
 
+    drop(harness);
     assert!(scope.teardown().unwrap().is_success());
     assert!(!scenario_root.exists());
 }

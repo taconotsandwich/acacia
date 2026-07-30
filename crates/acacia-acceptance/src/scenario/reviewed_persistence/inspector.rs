@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
 const SAVE_MAGIC: &[u8; 4] = b"ACSV";
-pub(super) const REVIEWED_FORMAT: u32 = 1;
-pub(super) const REVIEWED_SCHEMA: u32 = 1;
+pub(in crate::scenario) const REVIEWED_FORMAT: u32 = 1;
+pub(in crate::scenario) const REVIEWED_SCHEMA: u32 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct InspectedSave {
+pub(in crate::scenario) struct InspectedSave {
     pub format: u32,
     pub schema: u32,
     pub timestamp_unix_seconds: i64,
@@ -14,7 +14,7 @@ pub(super) struct InspectedSave {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum InspectedValue {
+pub(in crate::scenario) enum InspectedValue {
     Bool(bool),
     Int32(i32),
     Int64(i64),
@@ -27,7 +27,7 @@ pub(super) enum InspectedValue {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) enum InspectionError {
+pub(in crate::scenario) enum InspectionError {
     UnexpectedEnd {
         offset: usize,
         requested: usize,
@@ -53,13 +53,13 @@ pub(super) enum InspectionError {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) enum ReviewedSaveError {
+pub(in crate::scenario) enum ReviewedSaveError {
     Malformed(InspectionError),
     UnsupportedFormat { expected: u32, actual: u32 },
     UnsupportedSchema { expected: u32, actual: u32 },
 }
 
-pub(super) fn inspect_save(bytes: &[u8]) -> Result<InspectedSave, InspectionError> {
+pub(in crate::scenario) fn inspect_save(bytes: &[u8]) -> Result<InspectedSave, InspectionError> {
     let mut cursor = Cursor::new(bytes);
     let magic = cursor.array::<4>()?;
     if &magic != SAVE_MAGIC {
@@ -91,7 +91,9 @@ pub(super) fn inspect_save(bytes: &[u8]) -> Result<InspectedSave, InspectionErro
     })
 }
 
-pub(super) fn inspect_reviewed_save(bytes: &[u8]) -> Result<InspectedSave, ReviewedSaveError> {
+pub(in crate::scenario) fn inspect_reviewed_save(
+    bytes: &[u8],
+) -> Result<InspectedSave, ReviewedSaveError> {
     let inspected = inspect_save(bytes).map_err(ReviewedSaveError::Malformed)?;
     if inspected.format != REVIEWED_FORMAT {
         return Err(ReviewedSaveError::UnsupportedFormat {
@@ -279,9 +281,16 @@ impl<'a> Cursor<'a> {
 mod tests {
     use super::*;
 
+    fn approved_save_bytes() -> Vec<u8> {
+        crate::scenario::reviewed_persistence::decode_hex(include_str!(
+            "../../../tests/fixtures/persistence_state/artifacts/approved-save.hex"
+        ))
+        .unwrap()
+    }
+
     #[test]
     fn independent_inspector_rejects_trailing_bytes() {
-        let mut bytes = super::super::support::approved_save_bytes();
+        let mut bytes = approved_save_bytes();
         bytes.push(0);
 
         assert!(matches!(
@@ -297,10 +306,8 @@ mod tests {
 
     #[test]
     fn independent_inspector_distinguishes_valid_unsupported_schema() {
-        let bytes = super::super::support::with_schema(
-            super::super::support::approved_save_bytes(),
-            REVIEWED_SCHEMA + 1,
-        );
+        let mut bytes = approved_save_bytes();
+        bytes[8..12].copy_from_slice(&(REVIEWED_SCHEMA + 1).to_le_bytes());
         let inspected = inspect_save(&bytes).unwrap();
 
         assert_eq!(inspected.schema, REVIEWED_SCHEMA + 1);

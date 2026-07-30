@@ -1,108 +1,23 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use acacia_paths::AcaciaPaths;
-use acacia_storage::{
-    PersistenceError, PersistenceFields, PersistenceManager, PersistenceValue, SaveDocument,
-};
+use acacia_storage::PersistenceManager;
 use acacia_validation::EvidenceDigest;
 
 use super::super::super::*;
-use super::oracle::{InspectedSave, InspectedValue, REVIEWED_FORMAT, REVIEWED_SCHEMA};
+pub(super) use crate::scenario::reviewed_persistence::{
+    apply_slot, FixtureLoadError, LivePersistenceState, ProjectionError,
+};
+use crate::scenario::reviewed_persistence::{
+    decode_hex, InspectedSave, InspectedValue, REVIEWED_FORMAT, REVIEWED_SCHEMA,
+};
 
 const APPROVED_SAVE_HEX: &str =
     include_str!("../../../../../tests/fixtures/persistence_state/artifacts/approved-save.hex");
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct LivePersistenceState {
-    pub level: String,
-    pub score: i64,
-    pub health: i64,
-    pub inventory: Vec<String>,
-}
-
-impl LivePersistenceState {
-    pub fn reviewed() -> Self {
-        Self {
-            level: "forest-temple".to_owned(),
-            score: 4_200,
-            health: 87,
-            inventory: vec![
-                "bronze-key".to_owned(),
-                "healing-herb".to_owned(),
-                "moon-shard".to_owned(),
-            ],
-        }
-    }
-
-    pub fn sentinel() -> Self {
-        Self {
-            level: "sentinel-level".to_owned(),
-            score: -11,
-            health: 1,
-            inventory: vec!["sentinel-item".to_owned()],
-        }
-    }
-
-    pub fn fields(&self) -> PersistenceFields {
-        PersistenceFields::from([
-            ("health".to_owned(), PersistenceValue::Integer(self.health)),
-            (
-                "inventory".to_owned(),
-                PersistenceValue::Array(
-                    self.inventory
-                        .iter()
-                        .cloned()
-                        .map(PersistenceValue::String)
-                        .collect(),
-                ),
-            ),
-            (
-                "level".to_owned(),
-                PersistenceValue::String(self.level.clone()),
-            ),
-            ("score".to_owned(), PersistenceValue::Integer(self.score)),
-        ])
-    }
-
-    fn from_document(document: SaveDocument) -> Result<Self, ProjectionError> {
-        let mut fields = document.data;
-        let health = take_integer(&mut fields, "health")?;
-        let inventory = take_string_array(&mut fields, "inventory")?;
-        let level = take_string(&mut fields, "level")?;
-        let score = take_integer(&mut fields, "score")?;
-        if !fields.is_empty() {
-            return Err(ProjectionError::UnexpectedFields(
-                fields.into_keys().collect(),
-            ));
-        }
-        Ok(Self {
-            level,
-            score,
-            health,
-            inventory,
-        })
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) enum ProjectionError {
-    EmptySlot,
-    MissingField(&'static str),
-    WrongType(&'static str),
-    WrongArrayItemType { field: &'static str, index: usize },
-    UnexpectedFields(Vec<String>),
-}
-
-#[derive(Debug)]
-pub(super) enum FixtureLoadError {
-    Persistence(PersistenceError),
-    Projection(ProjectionError),
-}
 
 pub(super) struct PersistenceHarness {
     pub manager: PersistenceManager,
@@ -112,20 +27,17 @@ pub(super) struct PersistenceHarness {
 
 impl PersistenceHarness {
     pub fn install(scope: &ScenarioScope) -> Self {
-        let fixture = scope
-            .fixture()
-            .expect("persistence harness requires an installed scenario workspace");
-        let user_root = scope
-            .runtime_play()
-            .expect("persistence fixture declares runtime-play")
-            .user_data_root();
-        let root =
-            AcaciaPaths::from_root(user_root).editor_play_user_data_dir(fixture.working_root());
-        assert!(root.starts_with(fixture.scenario_root()));
-        assert!(!root.starts_with(fixture.working_root()));
+        let adapter = scope
+            .persistence_store()
+            .expect("persistence fixture declares persistence-store");
+        let root = adapter.storage_root().to_owned();
+        let manager = adapter
+            .manager()
+            .expect("scenario persistence manager is open")
+            .clone();
         let slot = root.join("saves/slot_0.bin");
         Self {
-            manager: PersistenceManager::filesystem(&root, 1),
+            manager,
             root,
             slot,
         }
@@ -147,7 +59,20 @@ impl PersistenceHarness {
 }
 
 pub(super) fn persistence_scope() -> (ScenarioScope, PathBuf, Vec<u8>) {
-    let (mut scope, _) = installed_scope("persistence_state");
+    persistence_scope_with_clock(ClockControl::None)
+}
+
+pub(super) fn wall_clock_persistence_scope() -> (ScenarioScope, PathBuf, Vec<u8>) {
+    persistence_scope_with_clock(ClockControl::Wall)
+}
+
+fn persistence_scope_with_clock(clock: ClockControl) -> (ScenarioScope, PathBuf, Vec<u8>) {
+    let metadata = metadata_with(
+        BTreeSet::from([ScenarioAdapter::PersistenceStore]),
+        clock,
+        RandomnessControl::None,
+    );
+    let (mut scope, _) = installed_scope_with_metadata("persistence_state", metadata);
     let source_artifact = scope
         .plan()
         .fixture()
@@ -168,19 +93,7 @@ pub(super) fn assert_source_artifact_unchanged(scope: &ScenarioScope, captured: 
 }
 
 pub(super) fn approved_save_bytes() -> Vec<u8> {
-    let compact = APPROVED_SAVE_HEX
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .collect::<Vec<_>>();
-    assert_eq!(compact.len() % 2, 0, "reviewed save hex has full bytes");
-    compact
-        .chunks_exact(2)
-        .map(|pair| {
-            let high = hex_nibble(pair[0]);
-            let low = hex_nibble(pair[1]);
-            (high << 4) | low
-        })
-        .collect()
+    decode_hex(APPROVED_SAVE_HEX).expect("reviewed save fixture contains canonical hex")
 }
 
 pub(super) fn corrupt_save_bytes() -> Vec<u8> {
@@ -221,20 +134,6 @@ pub(super) fn reviewed_metadata() -> BTreeMap<String, String> {
     ])
 }
 
-pub(super) fn apply_slot(
-    manager: &PersistenceManager,
-    state: &mut LivePersistenceState,
-) -> Result<(), FixtureLoadError> {
-    let document = manager
-        .read_save(0)
-        .map_err(FixtureLoadError::Persistence)?
-        .ok_or(FixtureLoadError::Projection(ProjectionError::EmptySlot))?;
-    let candidate =
-        LivePersistenceState::from_document(document).map_err(FixtureLoadError::Projection)?;
-    *state = candidate;
-    Ok(())
-}
-
 pub(super) fn with_schema(mut bytes: Vec<u8>, schema: u32) -> Vec<u8> {
     bytes[8..12].copy_from_slice(&schema.to_le_bytes());
     bytes
@@ -252,56 +151,6 @@ pub(super) fn unix_seconds() -> i64 {
             .as_secs(),
     )
     .expect("Unix timestamp fits i64")
-}
-
-fn take_integer(
-    fields: &mut PersistenceFields,
-    name: &'static str,
-) -> Result<i64, ProjectionError> {
-    match fields.remove(name) {
-        Some(PersistenceValue::Integer(value)) => Ok(value),
-        Some(_) => Err(ProjectionError::WrongType(name)),
-        None => Err(ProjectionError::MissingField(name)),
-    }
-}
-
-fn take_string(
-    fields: &mut PersistenceFields,
-    name: &'static str,
-) -> Result<String, ProjectionError> {
-    match fields.remove(name) {
-        Some(PersistenceValue::String(value)) => Ok(value),
-        Some(_) => Err(ProjectionError::WrongType(name)),
-        None => Err(ProjectionError::MissingField(name)),
-    }
-}
-
-fn take_string_array(
-    fields: &mut PersistenceFields,
-    name: &'static str,
-) -> Result<Vec<String>, ProjectionError> {
-    let Some(value) = fields.remove(name) else {
-        return Err(ProjectionError::MissingField(name));
-    };
-    let PersistenceValue::Array(items) = value else {
-        return Err(ProjectionError::WrongType(name));
-    };
-    items
-        .into_iter()
-        .enumerate()
-        .map(|(index, item)| match item {
-            PersistenceValue::String(value) => Ok(value),
-            _ => Err(ProjectionError::WrongArrayItemType { field: name, index }),
-        })
-        .collect()
-}
-
-fn hex_nibble(byte: u8) -> u8 {
-    match byte {
-        b'0'..=b'9' => byte - b'0',
-        b'a'..=b'f' => byte - b'a' + 10,
-        _ => panic!("reviewed save fixture contains non-canonical hex"),
-    }
 }
 
 pub(super) fn assert_slot_unchanged(

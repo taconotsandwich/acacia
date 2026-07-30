@@ -1,8 +1,9 @@
-use super::{oracle::inspect_reviewed_save, support::*};
+use super::support::*;
+use crate::scenario::reviewed_persistence::inspect_reviewed_save;
 
 #[test]
 fn semantic_save_artifact_matches_independent_projection_and_preserves_live_state() {
-    let (mut scope, scenario_root, source_artifact) = persistence_scope();
+    let (mut scope, scenario_root, source_artifact) = wall_clock_persistence_scope();
     let harness = PersistenceHarness::install(&scope);
     let project_root = scope.fixture().unwrap().working_root().to_owned();
     assert_scenario_owned(&harness.root, &scenario_root, &project_root);
@@ -35,6 +36,7 @@ fn semantic_save_artifact_matches_independent_projection_and_preserves_live_stat
     assert_slot_unchanged(&harness, &artifact, &artifact_digest);
     assert_source_artifact_unchanged(&scope, &source_artifact);
 
+    drop(harness);
     assert!(scope.teardown().unwrap().is_success());
     assert!(!scenario_root.exists());
 }

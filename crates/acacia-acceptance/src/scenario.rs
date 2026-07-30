@@ -6,6 +6,8 @@ mod panic_support;
 mod plan;
 mod processes;
 mod reviewed_assets;
+#[cfg(test)]
+mod reviewed_persistence;
 mod reviewed_runtime;
 #[cfg(test)]
 mod tests;
