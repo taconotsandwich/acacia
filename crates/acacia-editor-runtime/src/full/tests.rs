@@ -207,25 +207,40 @@ fn body_y(world: &NodeFile) -> f32 {
     world.nodes[0].transform_3d.as_ref().unwrap().position[1]
 }
 
-/// Build the sibling `acacia-dylib` cdylib fixture `<name>` and return its crate
-/// directory (an absolute path a project manifest can point `[native_plugins]`
-/// at). Mirrors the fixture build helpers in `acacia-dylib`/`acacia-runtime`.
+/// Build the sibling `acacia-dylib` cdylib fixture `<name>` and stage a
+/// crate-shaped directory a project manifest can point `[native_plugins]` at.
 ///
-/// The play-time loader resolves the dylib through `dylib_output_path`, which is
-/// `<crate dir>/target/debug`: the fixture build must land in that host-default
-/// layout, so neither an ambient `CARGO_TARGET_DIR` nor an inherited
-/// `CARGO_BUILD_TARGET` may redirect it.
+/// `CARGO_BUILD_TARGET` is cleared: the staging copy reads the flat
+/// `<shared target>/debug` layout and the library is dlopen'd in-process, so
+/// the build must stay host-native.
 fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
-    let fixture_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let workspace = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("editor-runtime must live under crates/");
+    let fixture_dir = manifest_dir
         .join("..")
         .join("acacia-dylib")
         .join("tests")
         .join("fixtures")
         .join(name);
+    let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(value) => {
+            let path = std::path::PathBuf::from(value);
+            if path.is_absolute() {
+                path
+            } else {
+                workspace.join(path)
+            }
+        }
+        None => workspace.join("target"),
+    };
+    let shared_target = workspace_target.join("fixture-plugins");
     let output = std::process::Command::new(env!("CARGO"))
-        .arg("build")
+        .args(["build", "--locked"])
         .current_dir(&fixture_dir)
-        .env_remove("CARGO_TARGET_DIR")
+        .env("CARGO_TARGET_DIR", &shared_target)
         .env_remove("CARGO_BUILD_TARGET")
         .output()
         .unwrap_or_else(|err| panic!("failed to build fixture `{name}`: {err}"));
@@ -235,5 +250,24 @@ fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr),
     );
-    fixture_dir
+    let staged_dir = shared_target
+        .join("staged")
+        .join(std::process::id().to_string())
+        .join(name);
+    let staged_dylib = acacia_dylib::dylib_output_path(&staged_dir, name, "debug");
+    std::fs::create_dir_all(staged_dylib.parent().expect("staged dylib has a parent"))
+        .expect("create staged fixture target");
+    std::fs::copy(
+        fixture_dir.join("Cargo.toml"),
+        staged_dir.join("Cargo.toml"),
+    )
+    .expect("stage fixture manifest");
+    std::fs::copy(
+        shared_target
+            .join("debug")
+            .join(acacia_dylib::dylib_filename(name)),
+        &staged_dylib,
+    )
+    .expect("stage fixture dylib");
+    staged_dir
 }

@@ -32,18 +32,34 @@ fn fixture_dir() -> PathBuf {
         .join("script-plugin")
 }
 
-/// Build the fixture cdylib and return the path to its compiled library. The
-/// fixture is a standalone workspace built in its own target dir, so
-/// `CARGO_TARGET_DIR` is cleared to keep it off the caller's. `CARGO_BUILD_TARGET`
-/// is cleared with it: the returned `dylib_output_path` is the host-default
-/// `<crate dir>/target/debug`, and the library is dlopen'd in this process, so it
-/// must be built host-native and land in that layout.
+/// Build the fixture cdylib and stage a crate-shaped plugin directory.
+///
+/// `CARGO_BUILD_TARGET` is cleared: the staging copy reads the flat
+/// `<shared target>/debug` layout and the library is dlopen'd in-process, so
+/// the build must stay host-native.
 fn build_fixture() -> PathBuf {
     let dir = fixture_dir();
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let workspace = manifest_dir
+        .parent()
+        .and_then(Path::parent)
+        .expect("editor-runtime must live under crates/");
+    let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(value) => {
+            let path = PathBuf::from(value);
+            if path.is_absolute() {
+                path
+            } else {
+                workspace.join(path)
+            }
+        }
+        None => workspace.join("target"),
+    };
+    let shared_target = workspace_target.join("fixture-plugins");
     let output = Command::new(env!("CARGO"))
-        .arg("build")
+        .args(["build", "--locked"])
         .current_dir(&dir)
-        .env_remove("CARGO_TARGET_DIR")
+        .env("CARGO_TARGET_DIR", &shared_target)
         .env_remove("CARGO_BUILD_TARGET")
         .output()
         .expect("failed to run cargo build for the script-plugin fixture");
@@ -53,7 +69,23 @@ fn build_fixture() -> PathBuf {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr),
     );
-    acacia_dylib::dylib_output_path(&dir, "script-plugin", "debug")
+    let staged_dir = shared_target
+        .join("staged")
+        .join(std::process::id().to_string())
+        .join("script-plugin");
+    let staged_dylib = acacia_dylib::dylib_output_path(&staged_dir, "script-plugin", "debug");
+    std::fs::create_dir_all(staged_dylib.parent().expect("staged dylib has a parent"))
+        .expect("create staged fixture target");
+    std::fs::copy(dir.join("Cargo.toml"), staged_dir.join("Cargo.toml"))
+        .expect("stage fixture manifest");
+    std::fs::copy(
+        shared_target
+            .join("debug")
+            .join(acacia_dylib::dylib_filename("script-plugin")),
+        &staged_dylib,
+    )
+    .expect("stage fixture dylib");
+    staged_dir
 }
 
 /// Read the fixture's `Ticker::update` counter through a probe plugin handle.
@@ -139,10 +171,10 @@ order = 0
 
 #[test]
 fn native_rust_script_enters_play_and_ticks() {
-    let dylib = build_fixture();
-    let plugin_dir = fixture_dir()
+    let plugin_dir = build_fixture()
         .canonicalize()
-        .expect("fixture dir canonicalizes");
+        .expect("staged fixture dir canonicalizes");
+    let dylib = acacia_dylib::dylib_output_path(&plugin_dir, "script-plugin", "debug");
 
     // A probe handle onto the (process-global) fixture statics: the play session
     // leaks its own load of the same resident image, so this probe observes the
