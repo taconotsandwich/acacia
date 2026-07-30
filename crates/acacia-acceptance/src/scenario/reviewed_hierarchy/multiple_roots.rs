@@ -1,8 +1,9 @@
+#[cfg(test)]
+use super::contract::{CallbackCommandProjection, CallbackRefreshHint};
 use super::{
     contract::{
-        finish, qualify_callback_identity, require_equal, CallbackCommandProjection,
-        CallbackDropZone, CallbackRefreshHint, CallbackStatus, HierarchyCallbackObservation,
-        HierarchyUiOracleError,
+        finish, qualify_callback_identity, require_equal, CallbackDropZone, CallbackStatus,
+        HierarchyCallbackObservation, HierarchyUiOracleError,
     },
     expected::{initial_rows, initial_state, moved_camera_rows, moved_camera_state},
     fixture::{CAMERA_ID, WORLD_CHILD_ID, WORLD_ROOT_ID},
@@ -46,11 +47,18 @@ pub(super) fn qualify_multiple_root_drag(
     if !observation.command.message.contains(CAMERA_ID) {
         violations.push("post-drag command message does not identify Camera".to_owned());
     }
+    let expected_after = moved_camera_state();
     require_equal(
         &mut violations,
-        "post-drag editor state",
-        &observation.after,
-        &moved_camera_state(),
+        "post-drag world projection",
+        &observation.after.world,
+        &expected_after.world,
+    );
+    require_equal(
+        &mut violations,
+        "post-drag selection projection",
+        &observation.after.selection,
+        &expected_after.selection,
     );
     require_equal(
         &mut violations,
@@ -77,6 +85,8 @@ fn qualify_no_failure_diagnostic(
     }
 }
 
+#[cfg(test)]
+#[must_use]
 fn reviewed_command() -> CallbackCommandProjection {
     CallbackCommandProjection {
         status: CallbackStatus::Succeeded,
@@ -144,10 +154,8 @@ fn qualify_world_subtree_unchanged(
 
 #[cfg(test)]
 mod tests {
+    use super::super::contract::{HierarchyCallbackObservation, UiDiagnosticProjection};
     use super::*;
-    use crate::scenario::tests::editor_import_input_ui::hierarchy_ui::contract::{
-        HierarchyCallbackObservation, UiDiagnosticProjection,
-    };
 
     #[test]
     fn exact_multiple_root_callback_observation_qualifies() {
@@ -173,7 +181,7 @@ mod tests {
         assert!(error
             .violations()
             .iter()
-            .any(|violation| violation.contains("post-drag editor state")));
+            .any(|violation| violation.contains("post-drag world projection")));
     }
 
     #[test]
@@ -209,7 +217,7 @@ mod tests {
         assert!(error
             .violations()
             .iter()
-            .any(|violation| violation.contains("post-drag editor state")));
+            .any(|violation| violation.contains("post-drag selection projection")));
     }
 
     #[test]

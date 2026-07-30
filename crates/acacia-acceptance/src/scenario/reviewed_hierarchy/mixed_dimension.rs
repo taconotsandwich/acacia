@@ -8,6 +8,7 @@ use super::{
     fixture::{SPRITE_ID, WORLD_ROOT_ID},
 };
 
+#[cfg(test)]
 const DIMENSION_RULE: &str = "a 2D or 3D node needs a same-dimension parent, \
                                and a general parent accepts only general children";
 
@@ -45,15 +46,39 @@ pub(super) fn qualify_mixed_dimension_drop(
     qualify_failed_command(&mut violations, &observation.command);
     require_equal(
         &mut violations,
-        "editor state after rejected drop",
-        &observation.after,
-        &observation.before,
+        "world after rejected drop",
+        &observation.after.world,
+        &observation.before.world,
     );
     require_equal(
         &mut violations,
-        "reviewed state after rejected drop",
-        &observation.after,
-        &expected_state,
+        "selection after rejected drop",
+        &observation.after.selection,
+        &observation.before.selection,
+    );
+    require_equal(
+        &mut violations,
+        "history after rejected drop",
+        &observation.after.history,
+        &observation.before.history,
+    );
+    require_equal(
+        &mut violations,
+        "reviewed world after rejected drop",
+        &observation.after.world,
+        &expected_state.world,
+    );
+    require_equal(
+        &mut violations,
+        "reviewed selection after rejected drop",
+        &observation.after.selection,
+        &expected_state.selection,
+    );
+    require_equal(
+        &mut violations,
+        "reviewed history after rejected drop",
+        &observation.after.history,
+        &expected_state.history,
     );
     require_equal(
         &mut violations,
@@ -75,6 +100,8 @@ pub(super) fn qualify_mixed_dimension_drop(
     })
 }
 
+#[cfg(test)]
+#[must_use]
 fn reviewed_command() -> CallbackCommandProjection {
     CallbackCommandProjection {
         status: CallbackStatus::Failed,
@@ -86,6 +113,8 @@ fn reviewed_command() -> CallbackCommandProjection {
     }
 }
 
+#[cfg(test)]
+#[must_use]
 fn reviewed_diagnostics() -> Vec<UiDiagnosticProjection> {
     let error = mixed_dimension_error();
     let warning = format!(
@@ -208,6 +237,7 @@ fn require_semantic_dimension_text(
     }
 }
 
+#[cfg(test)]
 fn mixed_dimension_error() -> String {
     format!(
         "Move failed: cannot reparent {SPRITE_ID} (2D) under \
@@ -245,7 +275,7 @@ mod tests {
         assert!(error
             .violations()
             .iter()
-            .any(|violation| violation.contains("editor state after rejected drop")));
+            .any(|violation| violation.contains("world after rejected drop")));
     }
 
     #[test]
@@ -257,10 +287,10 @@ mod tests {
         let error = qualify_mixed_dimension_drop(&observation)
             .expect_err("selection or history mutation must not qualify");
 
-        assert!(error
-            .violations()
-            .iter()
-            .any(|violation| violation.contains("editor state after rejected drop")));
+        assert!(error.violations().iter().any(|violation| {
+            violation.contains("selection after rejected drop")
+                || violation.contains("history after rejected drop")
+        }));
     }
 
     #[test]

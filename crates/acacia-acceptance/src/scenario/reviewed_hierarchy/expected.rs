@@ -7,6 +7,7 @@ use super::{
     fixture::{CAMERA_ID, SPRITE_ID, WORLD_CHILD_ID, WORLD_ID, WORLD_ROOT_ID},
 };
 
+#[must_use]
 pub(super) fn initial_state() -> CallbackStateProjection {
     CallbackStateProjection {
         world: initial_world(),
@@ -16,6 +17,7 @@ pub(super) fn initial_state() -> CallbackStateProjection {
     }
 }
 
+#[must_use]
 pub(super) fn selected_sprite_state() -> CallbackStateProjection {
     CallbackStateProjection {
         world: initial_world(),
@@ -30,6 +32,7 @@ pub(super) fn selected_sprite_state() -> CallbackStateProjection {
     }
 }
 
+#[must_use]
 pub(super) fn moved_camera_state() -> CallbackStateProjection {
     let mut state = initial_state();
     let camera = state
@@ -71,6 +74,7 @@ pub(super) fn moved_camera_state() -> CallbackStateProjection {
     state
 }
 
+#[must_use]
 pub(super) fn initial_rows(selected_id: Option<&str>) -> Vec<UiHierarchyRowProjection> {
     vec![
         hierarchy_row(WORLD_ROOT_ID, "World", 0, 0, selected_id, true),
@@ -80,6 +84,7 @@ pub(super) fn initial_rows(selected_id: Option<&str>) -> Vec<UiHierarchyRowProje
     ]
 }
 
+#[must_use]
 pub(super) fn moved_camera_rows() -> Vec<UiHierarchyRowProjection> {
     vec![
         hierarchy_row(CAMERA_ID, "Camera", 0, 0, Some(CAMERA_ID), false),

@@ -1,42 +1,4 @@
 disputed_given!(
-    hierarchy_world_and_camera,
-    "the real hierarchy UI shows World as a root and Camera as its child"
-);
-disputed_when!(
-    promote_camera_to_root,
-    "I drag Camera before World through the real hierarchy callback"
-);
-disputed_then!(
-    ordered_hierarchy_roots,
-    "Camera and World are two valid ordered roots in that order"
-);
-disputed_then!(
-    world_subtree_intact,
-    "the original World subtree remains intact"
-);
-disputed_then!(camera_selected, "Camera is selected");
-disputed_given!(
-    mixed_dimension_roots,
-    "independent 2D Sprite and 3D World roots in the real hierarchy UI"
-);
-disputed_when!(
-    invalid_dimension_drop,
-    "I drag Sprite inside World through the real hierarchy callback"
-);
-disputed_then!(
-    dimension_validation_error,
-    "a typed dimension-validation error is returned"
-);
-disputed_then!(
-    hierarchy_state_unchanged,
-    "hierarchy, selection, undo, redo, and world state remain exactly unchanged"
-);
-disputed_then!(
-    hierarchy_ui_diagnostic,
-    "the reviewed public UI diagnostic is presented"
-);
-
-disputed_given!(
     initial_editor_projection,
     "the reviewed Unix editor project and its initial model, selection, dirty-state, and history projection"
 );

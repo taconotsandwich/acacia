@@ -184,6 +184,8 @@ pub(super) struct HierarchyUiOracleError {
 }
 
 impl HierarchyUiOracleError {
+    #[cfg(test)]
+    #[must_use]
     pub(super) fn violations(&self) -> &[String] {
         &self.violations
     }
