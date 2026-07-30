@@ -115,7 +115,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
-            "isolation.tween-ffi-test-compile",
+            "isolation.scripting-ffi-tween-test-compile",
             "scripting FFI tween test compile",
             "cargo",
             vec![
