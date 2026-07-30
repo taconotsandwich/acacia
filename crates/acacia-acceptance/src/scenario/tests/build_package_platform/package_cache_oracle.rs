@@ -400,6 +400,8 @@ fn reviewed_cache_url_hash(url: &str) -> String {
 mod tests {
     use super::*;
 
+    type CacheMutation = fn(&mut CacheRepositoryProjection);
+
     fn cache_projection() -> CacheRepositoryProjection {
         CacheRepositoryProjection {
             name: "alpha".to_owned(),
@@ -426,7 +428,7 @@ mod tests {
     #[test]
     fn wrong_cache_identity_refs_or_reachable_objects_are_rejected() {
         let reviewed = cache_projection();
-        let mutations: [(&str, fn(&mut CacheRepositoryProjection)); 7] = [
+        let mutations: [(&str, CacheMutation); 7] = [
             ("origin", |entry| entry.origin.push_str("-wrong")),
             ("tag", |entry| entry.tag.push_str("-wrong")),
             ("tag commit", |entry| entry.tag_commit = "b".repeat(40)),
