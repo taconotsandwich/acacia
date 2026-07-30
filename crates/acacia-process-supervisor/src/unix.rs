@@ -3,6 +3,11 @@ use std::{
     process::{Child, Command},
 };
 
+use crate::ProcessContainmentGuarantee;
+
+pub(super) const GUARANTEE: ProcessContainmentGuarantee =
+    ProcessContainmentGuarantee::ProcessGroupOnly;
+
 pub(super) fn child_has_exited(child: &mut Child) -> std::io::Result<bool> {
     let mut information = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
     let result = unsafe {

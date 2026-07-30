@@ -46,6 +46,12 @@ pub enum ProcessSpawnStage {
     Containment,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProcessContainmentGuarantee {
+    CompleteDescendantTree,
+    ProcessGroupOnly,
+}
+
 impl fmt::Display for ProcessSpawnStage {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
@@ -112,6 +118,22 @@ pub struct ProcessContainment {
 }
 
 impl ProcessContainment {
+    #[must_use]
+    pub const fn host_guarantee() -> Option<ProcessContainmentGuarantee> {
+        #[cfg(unix)]
+        {
+            Some(unix::GUARANTEE)
+        }
+        #[cfg(windows)]
+        {
+            Some(windows::GUARANTEE)
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            None
+        }
+    }
+
     fn prepare(command: &mut Command) {
         #[cfg(unix)]
         {

@@ -4,6 +4,11 @@ use std::{
     process::{Child, Command},
 };
 
+use crate::ProcessContainmentGuarantee;
+
+pub(super) const GUARANTEE: ProcessContainmentGuarantee =
+    ProcessContainmentGuarantee::CompleteDescendantTree;
+
 const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS: i32 = 9;
 const JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION_CLASS: i32 = 1;
 const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;

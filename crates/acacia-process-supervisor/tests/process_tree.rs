@@ -2,6 +2,7 @@
 
 use std::{
     fs, io,
+    os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread,
@@ -9,7 +10,8 @@ use std::{
 };
 
 use acacia_process_supervisor::{
-    child_has_exited, wait_error_means_reaped, ProcessContainment, ProcessSpawnStage,
+    child_has_exited, wait_error_means_reaped, ProcessContainment, ProcessContainmentGuarantee,
+    ProcessSpawnStage,
 };
 
 const HELPER_ROLE_ENV: &str = "ACACIA_PROCESS_SUPERVISOR_HELPER_ROLE";
@@ -28,6 +30,43 @@ fn process_tree_helper() {
             thread::sleep(Duration::from_millis(100));
         }
     }
+    if role == "escaped-session-leaf" {
+        let pid_file = PathBuf::from(
+            std::env::var_os(HELPER_PID_FILE_ENV).expect("session leaf requires a PID file"),
+        );
+        let owner_directory = pid_file.parent().expect("PID file must have a parent");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while owner_directory.exists() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        return;
+    }
+    if role == "escaped-session-root" {
+        let pid_file = PathBuf::from(
+            std::env::var_os(HELPER_PID_FILE_ENV).expect("session root requires a PID file"),
+        );
+        let mut leaf = Command::new(std::env::current_exe().unwrap());
+        leaf.args(["--exact", HELPER_TEST, "--ignored", "--nocapture"])
+            .env_clear()
+            .env(HELPER_ROLE_ENV, "escaped-session-leaf")
+            .env(HELPER_PID_FILE_ENV, &pid_file)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        unsafe {
+            leaf.pre_exec(|| {
+                if libc::setsid() == -1 {
+                    Err(io::Error::last_os_error())
+                } else {
+                    Ok(())
+                }
+            });
+        }
+        #[allow(clippy::zombie_processes)]
+        let leaf = leaf.spawn().unwrap();
+        fs::write(pid_file, leaf.id().to_string()).unwrap();
+        return;
+    }
     assert_eq!(role, "root");
     let pid_file = PathBuf::from(
         std::env::var_os(HELPER_PID_FILE_ENV).expect("root helper requires a PID file"),
@@ -39,6 +78,30 @@ fn process_tree_helper() {
         .unwrap();
     fs::write(pid_file, format!("{} {}", std::process::id(), leaf.id())).unwrap();
     let _ = leaf.wait();
+}
+
+#[test]
+fn process_group_can_report_empty_while_a_setsid_descendant_lives() {
+    assert_eq!(
+        ProcessContainment::host_guarantee(),
+        Some(ProcessContainmentGuarantee::ProcessGroupOnly)
+    );
+    let temporary = tempfile::tempdir().unwrap();
+    let pid_file = temporary.path().join("escaped-session.pid");
+    let mut command = helper_command("escaped-session-root", Some(&pid_file));
+    let (mut child, containment) = ProcessContainment::spawn(&mut command).unwrap();
+    let process_id = wait_for_process_id(&pid_file);
+    let mut escaped = EscapedProcessGuard::new(process_id);
+
+    let status = child.wait().unwrap();
+
+    assert!(status.success());
+    wait_until_containment_is_empty(&containment);
+    assert!(
+        process_exists(process_id),
+        "escaped setsid descendant {process_id} exited before the negative control observed it"
+    );
+    escaped.cleanup().unwrap();
 }
 
 #[test]
@@ -121,12 +184,29 @@ fn helper_command(role: &str, pid_file: Option<&Path>) -> Command {
     command
         .args(["--exact", HELPER_TEST, "--ignored", "--nocapture"])
         .env(HELPER_ROLE_ENV, role)
+        .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     if let Some(pid_file) = pid_file {
         command.env(HELPER_PID_FILE_ENV, pid_file);
     }
     command
+}
+
+fn wait_for_process_id(path: &Path) -> u32 {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Ok(contents) = fs::read_to_string(path) {
+            if let Ok(process_id) = contents.parse::<u32>() {
+                return process_id;
+            }
+        }
+        assert!(
+            Instant::now() < deadline,
+            "helper did not publish the escaped process identifier"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
 }
 
 fn wait_for_process_ids(path: &Path) -> Vec<u32> {
@@ -174,6 +254,60 @@ fn wait_until_containment_is_empty(containment: &ProcessContainment) {
 fn process_exists(process_id: u32) -> bool {
     let result = unsafe { libc::kill(process_id as i32, 0) };
     result == 0 || io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
+}
+
+struct EscapedProcessGuard {
+    process_id: u32,
+    cleaned: bool,
+}
+
+impl EscapedProcessGuard {
+    const fn new(process_id: u32) -> Self {
+        Self {
+            process_id,
+            cleaned: false,
+        }
+    }
+
+    fn cleanup(&mut self) -> io::Result<()> {
+        if self.cleaned {
+            return Ok(());
+        }
+        let process_id = i32::try_from(self.process_id).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "escaped process identifier does not fit the platform PID type",
+            )
+        })?;
+        let result = unsafe { libc::kill(process_id, libc::SIGKILL) };
+        if result == -1 {
+            let error = io::Error::last_os_error();
+            if error.raw_os_error() != Some(libc::ESRCH) {
+                return Err(error);
+            }
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while process_exists(self.process_id) {
+            if Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
+                        "escaped process {} did not terminate before the cleanup deadline",
+                        self.process_id
+                    ),
+                ));
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        self.cleaned = true;
+        Ok(())
+    }
+}
+
+impl Drop for EscapedProcessGuard {
+    fn drop(&mut self) {
+        let _ = self.cleanup();
+    }
 }
 
 struct ChildTree {
