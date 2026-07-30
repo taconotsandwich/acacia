@@ -4,6 +4,96 @@ pub(crate) const FORMAL_CATALOG_ARTIFACT: &str = "target/acacia-dev/formal/valid
 pub(crate) const FORMAL_INVENTORY_ARTIFACT: &str =
     "target/acacia-dev/formal/completeness-inventory.json";
 
+pub(crate) fn formal_reachability_steps() -> Vec<Step> {
+    [
+        (
+            "formal.reachability.ecs-transform-scale",
+            "compile the reviewed ECS transform benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-ecs",
+                "--bench",
+                "transform_scale",
+                "--features",
+                "dimension-2d,dimension-3d",
+            ],
+        ),
+        (
+            "formal.reachability.net-replication-sparse",
+            "compile the reviewed sparse replication benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-net",
+                "--bench",
+                "replication_sparse",
+                "--features",
+                "replication",
+            ],
+        ),
+        (
+            "formal.reachability.net-smoke-example",
+            "compile the reviewed insecure network example configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-net",
+                "--example",
+                "smoke",
+                "--features",
+                "insecure-skip-verify",
+            ],
+        ),
+        (
+            "formal.reachability.scripting-command-queue",
+            "compile the reviewed managed script command benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-scripting-core",
+                "--bench",
+                "script_command_queue",
+                "--features",
+                "dimension-2d,dimension-3d,managed",
+            ],
+        ),
+        (
+            "formal.reachability.terrain-hot-paths",
+            "compile the reviewed terrain runtime benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-terrain",
+                "--bench",
+                "terrain_hot_paths",
+                "--no-default-features",
+                "--features",
+                "runtime",
+            ],
+        ),
+        (
+            "formal.reachability.tilemap-collision-regeneration",
+            "compile the reviewed tilemap collision benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-tilemap",
+                "--bench",
+                "collision_regeneration",
+                "--no-default-features",
+                "--features",
+                "physics-2d",
+            ],
+        ),
+    ]
+    .into_iter()
+    .map(|(id, name, args)| {
+        Step::command(id, name, "cargo", args).with_evidence(EvidencePolicy::CompileOnly)
+    })
+    .collect()
+}
+
 pub(crate) fn formal_materializer_step() -> Step {
     Step::command(
         "formal.materialize-structure",

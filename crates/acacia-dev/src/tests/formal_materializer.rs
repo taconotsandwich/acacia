@@ -201,6 +201,12 @@ fn real_plan_selector_accepts_the_complete_formal_structure_pair() {
     assert_eq!(
         step_ids,
         [
+            "formal.reachability.ecs-transform-scale",
+            "formal.reachability.net-replication-sparse",
+            "formal.reachability.net-smoke-example",
+            "formal.reachability.scripting-command-queue",
+            "formal.reachability.terrain-hot-paths",
+            "formal.reachability.tilemap-collision-regeneration",
             "formal.materialize-structure",
             "formal.structure-report"
         ]
@@ -211,12 +217,16 @@ fn real_plan_selector_accepts_the_complete_formal_structure_pair() {
 fn formal_maintenance_steps_are_absent_from_test_bearing_projection() {
     let projection = formal::live_projection().unwrap();
 
-    for step_id in [
-        "formal.materialize-structure",
-        "formal.structure-report",
-    ] {
+    let mut step_ids = formal::formal_reachability_steps()
+        .into_iter()
+        .map(|step| step.id.as_str().to_owned())
+        .collect::<Vec<_>>();
+    step_ids.extend(
+        ["formal.materialize-structure", "formal.structure-report"].map(str::to_owned),
+    );
+    for step_id in step_ids {
         assert!(
-            projection.verifier_step(step_id).is_none(),
+            projection.verifier_step(&step_id).is_none(),
             "{step_id} is maintenance, not test evidence"
         );
     }

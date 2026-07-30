@@ -186,7 +186,7 @@ impl ReviewedFeatureCorpus {
         &self.snapshot
     }
 
-    pub(crate) fn catalog(&self) -> &ScenarioCatalog {
+    pub fn catalog(&self) -> &ScenarioCatalog {
         &self.catalog
     }
 

@@ -8,7 +8,7 @@ use crate::verify::{all_steps, CargoInventory, InventoryKind, InventoryTarget, S
 
 use super::{
     bindings::{action_binding_records, step_binding_records},
-    catalog::live_catalog,
+    catalog::live_catalog_at_root,
     projection::build_projection,
 };
 
@@ -34,7 +34,7 @@ pub(super) fn live_completeness_inventory_at_root(
     root: &std::path::Path,
 ) -> Result<CompletenessInventory, String> {
     let inventory = CargoInventory::workspace(root)?;
-    let catalog = live_catalog()?;
+    let catalog = live_catalog_at_root(root)?;
     let catalog_digest = catalog
         .digest()
         .map_err(|error| format!("digest live formal catalog: {error}"))?;
@@ -71,7 +71,7 @@ fn build_inventory(
         coverage::coverage_mappings(projection, steps, targets)?,
         reachability::feature_configurations(steps, targets)?,
         evidence::bound_evidence_registrations(projection)?,
-        exclusions::custom_build_exclusions(targets)?,
+        exclusions::completeness_exclusions(targets)?,
     );
     inventory
         .validate()
@@ -145,7 +145,7 @@ mod tests {
     };
 
     fn live_catalog_digest() -> EvidenceDigest {
-        live_catalog().unwrap().digest().unwrap()
+        crate::formal::live_catalog().unwrap().digest().unwrap()
     }
 
     #[test]
@@ -321,7 +321,7 @@ mod tests {
 
     #[test]
     fn live_report_does_not_call_exactly_excluded_custom_build_targets_unmapped() {
-        let catalog = live_catalog().unwrap();
+        let catalog = crate::formal::live_catalog().unwrap();
         let inventory = live_completeness_inventory().unwrap();
         let custom_build_subjects = inventory
             .workspace_subjects()

@@ -11,7 +11,9 @@ mod materialize;
 #[path = "formal/projection.rs"]
 mod projection;
 
-pub(crate) use artifacts::{formal_structure_steps, validate_formal_structure_plan};
+pub(crate) use artifacts::{
+    formal_reachability_steps, formal_structure_steps, validate_formal_structure_plan,
+};
 pub(crate) use materialize::materialize;
 pub(crate) use projection::{is_test_bearing, live_projection, projection_fingerprint_for_step};
 

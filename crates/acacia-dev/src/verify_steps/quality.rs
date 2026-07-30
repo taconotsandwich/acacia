@@ -1,5 +1,6 @@
 pub(crate) fn quality_steps() -> Vec<Step> {
-    let mut steps = crate::formal::formal_structure_steps();
+    let mut steps = crate::formal::formal_reachability_steps();
+    steps.extend(crate::formal::formal_structure_steps());
     steps.extend([
         quality_dependency_contract_step(),
         quality_managed_abi_contract_step(),

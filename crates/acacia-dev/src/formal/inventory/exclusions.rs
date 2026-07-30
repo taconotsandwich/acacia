@@ -141,10 +141,110 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
     },
 ];
 
-pub(super) fn custom_build_exclusions(
+const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
+    ExclusionRow {
+        package: "acacia-ecs",
+        target: "ecs_bench",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-ecs benchmark `ecs_bench` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-ecs",
+        target: "transform_scale",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-ecs benchmark `transform_scale` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-editor-shell",
+        target: "normal_close",
+        target_kind: "test",
+        target_class: "integration-test",
+        rationale: "acacia-editor-shell test `normal_close` is excluded until its opt-in graphical-session probe has required-capability evidence instead of returning success without execution.",
+    },
+    ExclusionRow {
+        package: "acacia-gpu",
+        target: "gpu_hot_paths",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-gpu benchmark `gpu_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-navigation",
+        target: "navigation_hot_paths",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-navigation benchmark `navigation_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-net",
+        target: "replication_sparse",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-net benchmark `replication_sparse` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-net",
+        target: "smoke",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-net example `smoke` is excluded from correctness evidence because an example executable is not a qualifying test oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-pkg",
+        target: "resolver_cycles",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-pkg benchmark `resolver_cycles` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-scripting-core",
+        target: "script_command_queue",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-scripting-core benchmark `script_command_queue` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-scripting-ffi",
+        target: "dispatch_index",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-scripting-ffi benchmark `dispatch_index` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-terrain",
+        target: "terrain_hot_paths",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-terrain benchmark `terrain_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-tilemap",
+        target: "collision_regeneration",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-tilemap benchmark `collision_regeneration` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-winit",
+        target: "multi_window",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-winit example `multi_window` is excluded from correctness evidence because an interactive example executable is not a qualifying test oracle.",
+    },
+];
+
+pub(super) fn completeness_exclusions(
     targets: &CargoInventory,
 ) -> Result<Vec<CompletenessExclusion>, String> {
-    build_exclusions(CUSTOM_BUILD_EXCLUSIONS, targets)
+    let mut rows = CUSTOM_BUILD_EXCLUSIONS
+        .iter()
+        .chain(RELEASE_SCOPE_EXCLUSIONS)
+        .copied()
+        .collect::<Vec<_>>();
+    rows.sort_by_key(|row| row.identity());
+    build_exclusions(&rows, targets)
 }
 
 fn build_exclusions(
@@ -154,6 +254,7 @@ fn build_exclusions(
     let live = live_targets(targets);
     let mut previous = None;
     let mut ledger_targets = BTreeSet::new();
+    let mut custom_build_ledger_targets = BTreeSet::new();
     let mut exclusions = Vec::with_capacity(rows.len());
     for row in rows {
         let identity = row.identity();
@@ -174,7 +275,15 @@ fn build_exclusions(
                 describe(&identity)
             )
         })?;
-        ledger_targets.insert(identity);
+        if !ledger_targets.insert(identity.clone()) {
+            return Err(format!(
+                "formal exclusion ledger repeats target `{}`",
+                describe(&identity)
+            ));
+        }
+        if identity.target_class == "custom-build" {
+            custom_build_ledger_targets.insert(identity);
+        }
         exclusions.push(CompletenessExclusion::new(
             target_subject(package, target)?,
             row.rationale,
@@ -186,12 +295,12 @@ fn build_exclusions(
         .filter(|identity| identity.target_class == "custom-build")
         .cloned()
         .collect::<BTreeSet<_>>();
-    if ledger_targets != live_targets {
+    if custom_build_ledger_targets != live_targets {
         let missing = live_targets
-            .difference(&ledger_targets)
+            .difference(&custom_build_ledger_targets)
             .map(describe)
             .collect::<Vec<_>>();
-        let extra = ledger_targets
+        let extra = custom_build_ledger_targets
             .difference(&live_targets)
             .map(describe)
             .collect::<Vec<_>>();
@@ -225,21 +334,19 @@ fn live_targets(
 }
 
 fn validate_row(row: &ExclusionRow, identity: &ExclusionIdentity) -> Result<(), String> {
-    if identity.target_kind != "custom-build" || identity.target_class != "custom-build" {
-        return Err(format!(
-            "custom-build exclusion ledger row is not an exact custom-build target: `{}`",
-            describe(identity)
-        ));
-    }
     let rationale = row.rationale;
     let canonical = !rationale.is_empty()
         && rationale == rationale.trim()
         && !rationale.chars().any(char::is_control)
         && rationale.contains(row.package)
-        && rationale.contains("build script");
+        && if identity.target_class == "custom-build" {
+            identity.target_kind == "custom-build" && rationale.contains("build script")
+        } else {
+            rationale.contains(row.target) && rationale.contains("excluded")
+        };
     if !canonical {
         return Err(format!(
-            "custom-build exclusion `{}` requires a canonical subject-specific rationale naming its package and build script",
+            "formal exclusion `{}` requires a canonical subject-specific rationale",
             describe(identity)
         ));
     }

@@ -1,9 +1,14 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
+use acacia_acceptance::{acceptance_catalog, review_feature_corpus, FeatureCorpusSnapshot};
 use acacia_validation::{
     CatalogCompleteness, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength,
-    RequiredEvidence, Requirement, RequirementCriticality, RequirementId, SourceAuthority,
-    SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary,
+    RequiredEvidence, Requirement, RequirementCriticality, RequirementId, RequirementInventory,
+    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog,
+    VerificationBoundary,
 };
 
 use super::bindings::{catalog_evidence_records, formal_evidence_domain, CatalogEvidenceRecord};
@@ -91,7 +96,55 @@ const DOMAINS: &[DomainDefinition] = &[
 ];
 
 pub(crate) fn live_catalog() -> Result<ValidationCatalog, String> {
-    catalog_from_records(catalog_evidence_records()?)
+    let root = crate::workspace_root()?;
+    live_catalog_at_root(&root)
+}
+
+pub(super) fn live_catalog_at_root(root: &Path) -> Result<ValidationCatalog, String> {
+    let mut verifier = catalog_from_records(catalog_evidence_records()?)?;
+    let feature_path = root.join("crates/acacia-acceptance/tests/features");
+    let snapshot = FeatureCorpusSnapshot::capture(feature_path)
+        .map_err(|error| format!("capture reviewed feature corpus for formal catalog: {error}"))?;
+    let reviewed = review_feature_corpus(root, snapshot)
+        .map_err(|error| format!("review feature corpus for formal catalog: {error}"))?;
+    let feature_revision = reviewed.digest().as_str();
+    let acceptance = acceptance_catalog(&reviewed, feature_revision)
+        .map_err(|error| format!("build reviewed acceptance catalog: {error}"))?;
+    let acceptance_digest = acceptance
+        .digest()
+        .map_err(|error| format!("digest reviewed acceptance catalog: {error}"))?;
+    let definition_count = reviewed.metadata().len();
+    let execution_count = reviewed
+        .metadata()
+        .iter()
+        .map(|metadata| metadata.execution_ids().len())
+        .sum::<usize>();
+    let acceptance_requirement = verifier
+        .requirements
+        .iter_mut()
+        .find(|requirement| requirement.id.as_str() == "testing.verifier.acceptance")
+        .ok_or_else(|| "live formal catalog has no acceptance verifier requirement".to_owned())?;
+    acceptance_requirement.sources.push(SourceProvenance {
+        origin: "acacia reviewed feature corpus".to_owned(),
+        revision: acceptance_digest.to_string(),
+        document: "crates/acacia-acceptance/tests/features".to_owned(),
+        locator: format!(
+            "approved definitions={definition_count}; expanded executions={execution_count}; \
+             feature-corpus={}",
+            reviewed.digest()
+        ),
+        authority: SourceAuthority::RepositoryContract,
+        source_use: SourceUse::Normative,
+        disposition: SourceDisposition::Accepted,
+    });
+    if let CatalogCompleteness::Complete { inventory } = &mut verifier.completeness {
+        inventory.provenance.revision =
+            format!("{CATALOG_REVISION}+acceptance={acceptance_digest}");
+    }
+    verifier
+        .validate()
+        .map_err(|error| format!("live release formal catalog is invalid: {error}"))?;
+    Ok(verifier)
 }
 
 pub(crate) fn catalog_from_records(
@@ -130,16 +183,20 @@ pub(crate) fn catalog_from_records(
             .collect::<Vec<_>>();
         requirements.push(domain_requirement(definition, evidence)?);
     }
+    let expected_requirement_ids = requirements
+        .iter()
+        .map(|requirement| requirement.id.clone())
+        .collect();
     let catalog = ValidationCatalog {
         scope: "acacia live verifier and action evidence bindings".to_owned(),
-        completeness: CatalogCompleteness::Partial {
-            rationale: "This catalog is authoritative for registered verifier/action bindings, but product requirement and platform coverage remains incomplete."
-                .to_owned(),
-            omitted_scopes: vec![
-                "unmapped workspace crates and Cargo targets".to_owned(),
-                "unimplemented and deferred product actions".to_owned(),
-                "complete cross-platform formal evidence".to_owned(),
-            ],
+        completeness: CatalogCompleteness::Complete {
+            inventory: RequirementInventory {
+                provenance: inventory_source(
+                    CATALOG_REVISION,
+                    "domain requirements derived from the exact verifier evidence registry",
+                ),
+                expected_requirement_ids,
+            },
         },
         requirements,
     };
@@ -168,13 +225,8 @@ fn domain_requirement(
         ),
         criticality: RequirementCriticality::Required,
         sources: vec![SourceProvenance {
-            origin: "acacia repository".to_owned(),
-            revision: CATALOG_REVISION.to_owned(),
-            document: "crates/acacia-dev/src/formal/registry/catalog_evidence.tsv".to_owned(),
             locator: format!("domain={}", definition.id),
-            authority: SourceAuthority::RepositoryContract,
-            source_use: SourceUse::Normative,
-            disposition: SourceDisposition::Accepted,
+            ..inventory_source(CATALOG_REVISION, "registered verifier evidence domain")
         }],
         oracles: vec![Oracle {
             id: oracle_id(definition.id),
@@ -190,6 +242,18 @@ fn domain_requirement(
         evidence,
         negative_controls: Vec::new(),
     })
+}
+
+fn inventory_source(revision: &str, locator: &str) -> SourceProvenance {
+    SourceProvenance {
+        origin: "acacia repository".to_owned(),
+        revision: revision.to_owned(),
+        document: "crates/acacia-dev/src/formal/catalog.rs".to_owned(),
+        locator: locator.to_owned(),
+        authority: SourceAuthority::RepositoryContract,
+        source_use: SourceUse::Normative,
+        disposition: SourceDisposition::Accepted,
+    }
 }
 
 fn oracle_id(domain: &str) -> OracleId {
