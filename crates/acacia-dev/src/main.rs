@@ -22,6 +22,7 @@ mod inspect;
 mod line_cap;
 mod machete;
 mod managed_artifacts;
+mod nativeaot_link;
 mod process_helpers;
 #[cfg(test)]
 mod source_text_ratchet;
@@ -96,6 +97,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "line-cap" => line_cap::line_cap(args),
         "machete" => machete::machete(args),
         "managed-native-ffi" => managed_artifacts::stage_managed_native_ffi(args),
+        "nativeaot-link" => nativeaot_link::nativeaot_link(args),
         "plan" => verify::plan(args),
         "tiers" => verify::tiers(args),
         "toolchain-check" => toolchain::check(args),

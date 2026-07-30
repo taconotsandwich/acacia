@@ -39,6 +39,9 @@ deny *args:
 toolchain-check:
     @cargo run --quiet -p acacia-dev -- toolchain-check
 
+nativeaot-link:
+    @cargo run --quiet -p acacia-dev -- nativeaot-link
+
 _mutants-guard:
     #!/usr/bin/env bash
     set -euo pipefail

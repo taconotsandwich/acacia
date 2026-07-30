@@ -449,6 +449,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "quality.warnings-editor",
             "quality.cargo-machete",
             "quality.cargo-deny",
+            "quality.nativeaot-link",
         ]
     );
     assert!(steps
@@ -538,6 +539,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
         "quality.dependency-contract",
         "quality.cargo-machete",
         "quality.cargo-deny",
+        "quality.nativeaot-link",
     ] {
         let step = steps
             .iter()
@@ -548,6 +550,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
     for (id, subcommand) in [
         ("quality.cargo-machete", "machete"),
         ("quality.cargo-deny", "deny"),
+        ("quality.nativeaot-link", "nativeaot-link"),
     ] {
         let step = steps
             .iter()

@@ -10,6 +10,7 @@ pub(crate) fn quality_steps() -> Vec<Step> {
         quality_editor_warnings_step(),
         quality_machete_step(),
         quality_deny_step(),
+        quality_nativeaot_link_step(),
     ]);
     steps
 }
@@ -133,4 +134,16 @@ fn quality_deny_step() -> Step {
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
+}
+
+fn quality_nativeaot_link_step() -> Step {
+    Step::command(
+        "quality.nativeaot-link",
+        "NativeAOT compile-and-link of the managed boundary",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "nativeaot-link"],
+    )
+    .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(1_800))
 }
