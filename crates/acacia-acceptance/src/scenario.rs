@@ -36,6 +36,8 @@ use crate::{
 use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
+#[cfg(unix)]
+pub use adapters::EditorSessionAdapter;
 use adapters::InstalledAdapterRegistry;
 pub(in crate::scenario) use adapters::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,
@@ -347,6 +349,8 @@ pub struct ScenarioScope {
     asset_server: Option<AssetServerAdapter>,
     cli_process: Option<CliProcessAdapter>,
     editor_ui: Option<EditorUiAdapter>,
+    #[cfg(unix)]
+    editor_session: Option<EditorSessionAdapter>,
     import_process: Option<ImportProcessAdapter>,
     input_frame: Option<InputFrameAdapter>,
     loopback: Option<LoopbackAdapter>,
@@ -468,6 +472,15 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::EditorUi)
         {
             self.install_editor_ui()?;
+        }
+        #[cfg(unix)]
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::EditorSession)
+        {
+            self.install_editor_session()?;
         }
         if self
             .plan()

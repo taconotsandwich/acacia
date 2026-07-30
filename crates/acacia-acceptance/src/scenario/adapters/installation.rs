@@ -189,6 +189,10 @@ impl ScenarioScope {
         if let Some(editor_ui) = &self.editor_ui {
             reports.push(editor_ui.installation());
         }
+        #[cfg(unix)]
+        if let Some(editor_session) = &self.editor_session {
+            reports.push(editor_session.installation());
+        }
         if let Some(import_process) = &self.import_process {
             reports.push(import_process.installation());
         }

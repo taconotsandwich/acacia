@@ -60,10 +60,10 @@ toml.workspace = true
 wasmparser = { version = "=0.254.0", default-features = false, features = ["features", "std", "validate"] }
 
 [target.'cfg(unix)'.dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
 libc = "=0.2.186"
 
 [target.'cfg(unix)'.dev-dependencies]
-acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 
 [dev-dependencies]

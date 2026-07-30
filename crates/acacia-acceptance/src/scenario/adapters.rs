@@ -1,5 +1,7 @@
 mod asset_server;
 mod cli_process;
+#[cfg(unix)]
+mod editor_session;
 mod editor_ui;
 mod import_process;
 mod input_frame;
@@ -22,6 +24,8 @@ use super::{
 
 pub use asset_server::AssetServerAdapter;
 pub use cli_process::CliProcessAdapter;
+#[cfg(unix)]
+pub use editor_session::EditorSessionAdapter;
 pub use editor_ui::EditorUiAdapter;
 pub use import_process::ImportProcessAdapter;
 pub use input_frame::InputFrameAdapter;
