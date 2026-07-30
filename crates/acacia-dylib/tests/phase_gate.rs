@@ -15,6 +15,10 @@ use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_V
 #[cfg(feature = "native-importer")]
 #[path = "phase_gate/native_importer_provenance.rs"]
 mod native_importer_provenance;
+#[path = "phase_gate/support.rs"]
+mod support;
+
+use support::build_fixture;
 
 static PHASE_GATE: Mutex<()> = Mutex::new(());
 
@@ -22,32 +26,6 @@ fn lock_phase_gate() -> MutexGuard<'static, ()> {
     PHASE_GATE
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-fn build_fixture(name: &str) -> PathBuf {
-    let fixture_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join(name);
-
-    let cargo = env!("CARGO");
-    let output = std::process::Command::new(cargo)
-        .arg("build")
-        .current_dir(&fixture_dir)
-        .env_remove("CARGO_TARGET_DIR")
-        .env_remove("CARGO_BUILD_TARGET")
-        .output()
-        .expect("failed to run cargo build");
-
-    assert!(
-        output.status.success(),
-        "cargo build failed for fixture `{}`:\nstdout: {}\nstderr: {}",
-        name,
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr),
-    );
-
-    acacia_dylib::dylib_output_path(&fixture_dir, name, "debug")
 }
 
 #[test]

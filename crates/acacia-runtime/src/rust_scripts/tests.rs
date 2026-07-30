@@ -51,23 +51,41 @@ fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
 
 /// Build a cdylib fixture under `acacia-dylib/tests/fixtures/<name>` (a sibling
 /// crate) and return the path to the compiled library. Mirrors the acacia-dylib
-/// `build_fixture` helper: the fixtures are standalone workspaces built in their
-/// own target dir, so `CARGO_TARGET_DIR` is cleared to keep them off the caller's.
-/// `CARGO_BUILD_TARGET` is cleared with it: the returned `dylib_output_path` is
-/// the host-default `<crate dir>/target/debug`, and the library is dlopen'd in
-/// this process, so it must be built host-native and land in that layout.
+/// `build_fixture` helper: the fixtures are standalone workspaces built into one
+/// shared target dir under the workspace, so their artifacts are reused.
+///
+/// `CARGO_BUILD_TARGET` is cleared: the dylib path is read from the flat
+/// `<shared target>/debug` layout and the library is dlopen'd in this process,
+/// so the build must stay host-native.
 #[cfg(feature = "native-plugin-dylib")]
 fn build_fixture(name: &str) -> PathBuf {
-    let fixture_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let workspace = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("acacia-runtime must live under crates/");
+    let fixture_dir = manifest_dir
         .join("..")
         .join("acacia-dylib")
         .join("tests")
         .join("fixtures")
         .join(name);
+    let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(value) => {
+            let path = PathBuf::from(value);
+            if path.is_absolute() {
+                path
+            } else {
+                workspace.join(path)
+            }
+        }
+        None => workspace.join("target"),
+    };
+    let shared_target = workspace_target.join("fixture-plugins");
     let output = Command::new(env!("CARGO"))
-        .arg("build")
+        .args(["build", "--locked"])
         .current_dir(&fixture_dir)
-        .env_remove("CARGO_TARGET_DIR")
+        .env("CARGO_TARGET_DIR", &shared_target)
         .env_remove("CARGO_BUILD_TARGET")
         .output()
         .unwrap_or_else(|err| panic!("failed to run cargo build for fixture `{name}`: {err}"));
@@ -77,7 +95,9 @@ fn build_fixture(name: &str) -> PathBuf {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr),
     );
-    acacia_dylib::dylib_output_path(&fixture_dir, name, "debug")
+    shared_target
+        .join("debug")
+        .join(acacia_dylib::dylib_filename(name))
 }
 
 /// Read one of the fixture's `usize`-returning exported counters through the

@@ -1,22 +1,37 @@
 use super::*;
 
 // Builds the sibling acacia-dylib `test-plugin` fixture (manifest name
-// `test_plugin`, exports `add`/`get_value`) and returns its compiled dylib
-// path. Mirrors crates/acacia-dylib/tests/phase_gate.rs:5-27.
+// `test_plugin`, exports `add`/`get_value`) into the shared fixture target dir
+// and returns its compiled dylib path.
 //
-// That path is `dylib_output_path`'s host-default `<crate dir>/target/debug`,
-// and the library is dlopen'd in this process, so neither an ambient
-// `CARGO_TARGET_DIR` nor an inherited `CARGO_BUILD_TARGET` may redirect the
-// build out of it.
+// `CARGO_BUILD_TARGET` is cleared: the dylib path is read from the flat
+// `<shared target>/debug` layout and the library is dlopen'd in this process,
+// so the build must stay host-native.
 fn build_fixture() -> std::path::PathBuf {
-    let fixture_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../acacia-dylib/tests/fixtures/test-plugin");
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let workspace = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("acacia-runtime must live under crates/");
+    let fixture_dir = manifest_dir.join("../acacia-dylib/tests/fixtures/test-plugin");
+    let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(value) => {
+            let path = std::path::PathBuf::from(value);
+            if path.is_absolute() {
+                path
+            } else {
+                workspace.join(path)
+            }
+        }
+        None => workspace.join("target"),
+    };
+    let shared_target = workspace_target.join("fixture-plugins");
 
     let cargo = env!("CARGO");
     let output = std::process::Command::new(cargo)
-        .arg("build")
+        .args(["build", "--locked"])
         .current_dir(&fixture_dir)
-        .env_remove("CARGO_TARGET_DIR")
+        .env("CARGO_TARGET_DIR", &shared_target)
         .env_remove("CARGO_BUILD_TARGET")
         .output()
         .expect("failed to run cargo build");
@@ -28,7 +43,9 @@ fn build_fixture() -> std::path::PathBuf {
         String::from_utf8_lossy(&output.stderr),
     );
 
-    acacia_dylib::dylib_output_path(&fixture_dir, "test-plugin", "debug")
+    shared_target
+        .join("debug")
+        .join(acacia_dylib::dylib_filename("test-plugin"))
 }
 
 static PLUGIN_REGISTER_LOG: std::sync::Mutex<Vec<(String, String)>> =
