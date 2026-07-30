@@ -2,6 +2,8 @@
 // identities, not a total: removal is allowed, while renaming, replacement, or
 // addition fails. Keep sorted by path and then test name.
 pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
+    ("crates/acacia-acceptance/src/scenario/tests/scripting_persistence_network/persistence/oracle.rs", "scenario::tests::scripting_persistence_network::persistence::oracle::tests::independent_inspector_distinguishes_valid_unsupported_schema"),
+    ("crates/acacia-acceptance/src/scenario/tests/scripting_persistence_network/persistence/oracle.rs", "scenario::tests::scripting_persistence_network::persistence::oracle::tests::independent_inspector_rejects_trailing_bytes"),
     ("crates/acacia-build/src/build/tests/link_bundle_tests.rs", "build::tests::link_bundle_tests::ios_bundle_xcode_project_generation_is_split_from_staging"),
     ("crates/acacia-build/src/build/tests/project_web_tests.rs", "build::tests::project_web_tests::browser_managed_builds_are_owned_by_web_managed_module"),
     ("crates/acacia-build/src/build/tests/project_web_tests.rs", "build::tests::project_web_tests::content_group_asset_lookup_and_format_are_split_from_orchestrator"),
@@ -217,6 +219,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-launcher/src/main/tests.rs", "main::tests::wheel_scroll_hook_is_installed_on_the_launcher_window"),
     ("crates/acacia-launcher/src/tests/launch_and_lifecycle.rs", "tests::launch_and_lifecycle::app_window_is_resizable"),
     ("crates/acacia-node/src/plugin/tests/ownership.rs", "plugin::tests::ownership::plugin_concerns_are_split_into_focused_submodules"),
+    ("crates/acacia-node/src/registry/tests.rs", "registry::tests::animator_descriptor_keys_match_the_shared_managed_fixture"),
     ("crates/acacia-node/src/schema/tests.rs", "schema::tests::generated_reference_field_type_fixture_parses_in_rust"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::runtime_render_package_plugins_are_split_from_render_pipeline"),
