@@ -1,9 +1,37 @@
-use acacia_storage::PersistenceError;
+use acacia_validation::{
+    EvidenceDefinitionId, GherkinScenarioId, MutationId, NegativeControlId, OracleId,
+};
 
 use super::{
     oracle::{inspect_reviewed_save, inspect_save, ReviewedSaveError, REVIEWED_SCHEMA},
+    rollback_oracle::{
+        observe_rollback, qualify_rollback, RecordedLiveProjection, RecordedSlotProjection,
+        RollbackExpectation, RollbackLoadOutcome, RollbackObservation, RollbackViolation,
+    },
     support::*,
 };
+
+const CORRUPT_SCENARIO_ID: &str = "runtime-persistence-corrupt-rollback-001";
+const CORRUPT_EVIDENCE_ID: &str = "acceptance.runtime-persistence-corrupt-rollback-001";
+const UNSUPPORTED_SCENARIO_ID: &str = "runtime-persistence-unsupported-schema-rollback-001";
+const UNSUPPORTED_EVIDENCE_ID: &str =
+    "acceptance.runtime-persistence-unsupported-schema-rollback-001";
+const UNSUPPORTED_SCHEMA: u32 = 2;
+
+#[derive(Clone, Copy)]
+struct RollbackControl {
+    control_id: &'static str,
+    mutation_id: &'static str,
+    mutation: RollbackMutation,
+    detected_as: RollbackViolation,
+}
+
+#[derive(Clone, Copy)]
+enum RollbackMutation {
+    AcceptsInput,
+    CommitsLiveState,
+    RewritesSlot,
+}
 
 #[test]
 fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
@@ -19,14 +47,26 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
     let mut live = LivePersistenceState::sentinel();
     let before = live.clone();
 
-    let error = apply_slot(&harness.manager, &mut live).unwrap_err();
+    let observation = observe_rollback(&harness, &corrupt, &mut live);
 
-    assert!(matches!(
-        error,
-        FixtureLoadError::Persistence(PersistenceError::InvalidData(_))
-    ));
+    qualify_rollback(RollbackExpectation::Malformed, &observation).unwrap();
     assert_eq!(live, before);
+    assert_eq!(observation.live_before.state(), &before);
+    assert_eq!(observation.live_after.state(), &before);
+    assert_eq!(observation.slot_before.digest(), &corrupt_digest);
+    assert_eq!(observation.slot_after.digest(), &corrupt_digest);
+    assert_eq!(
+        observation.live_before.digest(),
+        observation.live_after.digest()
+    );
     assert_slot_unchanged(&harness, &corrupt, &corrupt_digest);
+    assert_control_detection(
+        CORRUPT_SCENARIO_ID,
+        CORRUPT_EVIDENCE_ID,
+        RollbackExpectation::Malformed,
+        &observation,
+        &corrupt_controls(),
+    );
 
     let valid = approved_save_bytes();
     harness.place_slot(&valid);
@@ -43,7 +83,8 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
 fn unsupported_schema_returns_invalid_data_without_committing_or_rewriting() {
     let (mut scope, scenario_root, source_artifact) = persistence_scope();
     let harness = PersistenceHarness::install(&scope);
-    let unsupported_schema = REVIEWED_SCHEMA + 1;
+    assert_eq!(REVIEWED_SCHEMA, 1, "the reviewed schema-2 control is exact");
+    let unsupported_schema = UNSUPPORTED_SCHEMA;
     let unsupported = with_schema(approved_save_bytes(), unsupported_schema);
     let structurally_valid = inspect_save(&unsupported).unwrap();
     assert_eq!(structurally_valid.schema, unsupported_schema);
@@ -59,14 +100,30 @@ fn unsupported_schema_returns_invalid_data_without_committing_or_rewriting() {
     let mut live = LivePersistenceState::sentinel();
     let before = live.clone();
 
-    let error = apply_slot(&harness.manager, &mut live).unwrap_err();
+    let observation = observe_rollback(&harness, &unsupported, &mut live);
+    let expectation = RollbackExpectation::UnsupportedSchema {
+        expected: REVIEWED_SCHEMA,
+        actual: unsupported_schema,
+    };
 
-    assert!(matches!(
-        error,
-        FixtureLoadError::Persistence(PersistenceError::InvalidData(_))
-    ));
+    qualify_rollback(expectation, &observation).unwrap();
     assert_eq!(live, before);
+    assert_eq!(observation.live_before.state(), &before);
+    assert_eq!(observation.live_after.state(), &before);
+    assert_eq!(observation.slot_before.digest(), &unsupported_digest);
+    assert_eq!(observation.slot_after.digest(), &unsupported_digest);
+    assert_eq!(
+        observation.live_before.digest(),
+        observation.live_after.digest()
+    );
     assert_slot_unchanged(&harness, &unsupported, &unsupported_digest);
+    assert_control_detection(
+        UNSUPPORTED_SCENARIO_ID,
+        UNSUPPORTED_EVIDENCE_ID,
+        expectation,
+        &observation,
+        &unsupported_controls(),
+    );
 
     let valid = with_schema(unsupported.clone(), REVIEWED_SCHEMA);
     assert!(inspect_reviewed_save(&valid).is_ok());
@@ -78,4 +135,87 @@ fn unsupported_schema_returns_invalid_data_without_committing_or_rewriting() {
 
     assert!(scope.teardown().unwrap().is_success());
     assert!(!scenario_root.exists());
+}
+
+fn corrupt_controls() -> [RollbackControl; 3] {
+    [
+        RollbackControl {
+            control_id: "control.persistence-corrupt-rollback.accepts-malformed-slot",
+            mutation_id: "mutation.persistence-corrupt-rollback.accepts-malformed-slot",
+            mutation: RollbackMutation::AcceptsInput,
+            detected_as: RollbackViolation::UnexpectedLoadOutcome,
+        },
+        RollbackControl {
+            control_id: "control.persistence-corrupt-rollback.commits-live-state",
+            mutation_id: "mutation.persistence-corrupt-rollback.commits-live-state",
+            mutation: RollbackMutation::CommitsLiveState,
+            detected_as: RollbackViolation::LiveStateChanged,
+        },
+        RollbackControl {
+            control_id: "control.persistence-corrupt-rollback.rewrites-slot",
+            mutation_id: "mutation.persistence-corrupt-rollback.rewrites-slot",
+            mutation: RollbackMutation::RewritesSlot,
+            detected_as: RollbackViolation::SlotChanged,
+        },
+    ]
+}
+
+fn unsupported_controls() -> [RollbackControl; 3] {
+    [
+        RollbackControl {
+            control_id: "control.persistence-unsupported-schema-rollback.accepts-schema-two",
+            mutation_id: "mutation.persistence-unsupported-schema-rollback.accepts-schema-two",
+            mutation: RollbackMutation::AcceptsInput,
+            detected_as: RollbackViolation::UnexpectedLoadOutcome,
+        },
+        RollbackControl {
+            control_id: "control.persistence-unsupported-schema-rollback.commits-live-state",
+            mutation_id: "mutation.persistence-unsupported-schema-rollback.commits-live-state",
+            mutation: RollbackMutation::CommitsLiveState,
+            detected_as: RollbackViolation::LiveStateChanged,
+        },
+        RollbackControl {
+            control_id: "control.persistence-unsupported-schema-rollback.rewrites-slot",
+            mutation_id: "mutation.persistence-unsupported-schema-rollback.rewrites-slot",
+            mutation: RollbackMutation::RewritesSlot,
+            detected_as: RollbackViolation::SlotChanged,
+        },
+    ]
+}
+
+fn assert_control_detection(
+    scenario_id: &str,
+    evidence_id: &str,
+    expectation: RollbackExpectation,
+    baseline: &RollbackObservation,
+    controls: &[RollbackControl],
+) {
+    GherkinScenarioId::parse(scenario_id).expect("reviewed rollback scenario ID is canonical");
+    OracleId::parse(scenario_id).expect("reviewed rollback oracle ID is canonical");
+    EvidenceDefinitionId::parse(evidence_id).expect("reviewed rollback evidence ID is canonical");
+    for control in controls {
+        NegativeControlId::parse(control.control_id)
+            .expect("reviewed rollback control ID is canonical");
+        MutationId::parse(control.mutation_id).expect("reviewed rollback mutation ID is canonical");
+        let mut mutated = baseline.clone();
+        match control.mutation {
+            RollbackMutation::AcceptsInput => {
+                mutated.load_outcome = RollbackLoadOutcome::Accepted;
+            }
+            RollbackMutation::CommitsLiveState => {
+                mutated.live_after =
+                    RecordedLiveProjection::capture(&LivePersistenceState::reviewed());
+            }
+            RollbackMutation::RewritesSlot => {
+                mutated.slot_after = RecordedSlotProjection::capture(&approved_save_bytes());
+            }
+        }
+        assert_eq!(
+            qualify_rollback(expectation, &mutated),
+            Err(control.detected_as),
+            "same rollback oracle missed control `{}` / mutation `{}`",
+            control.control_id,
+            control.mutation_id
+        );
+    }
 }
