@@ -40,7 +40,7 @@ pub fn qualify_published_acceptance_report(
     let reviewed = review_feature_corpus(repository_root, snapshot)
         .map_err(|error| invalid_input(format!("review live acceptance features: {error}")))?;
     let fixtures = resolve_scenario_fixtures(
-        reviewed.features(),
+        &reviewed,
         &repository_root.join(LOCAL_FIXTURES_DOCUMENT),
         &repository_root.join(SHARED_FIXTURES_DOCUMENT),
     )
@@ -65,7 +65,7 @@ pub fn qualify_published_acceptance_report(
         ));
     }
     let final_fixtures = resolve_scenario_fixtures(
-        reviewed.features(),
+        &reviewed,
         &repository_root.join(LOCAL_FIXTURES_DOCUMENT),
         &repository_root.join(SHARED_FIXTURES_DOCUMENT),
     )

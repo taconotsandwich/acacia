@@ -8,7 +8,8 @@ use acacia_validation::{
 
 use super::{
     policy::ScenarioEvidencePolicyError, ScenarioCatalog, ScenarioCatalogEntry,
-    ScenarioEvidencePolicy, ScenarioNegativeControlBinding, ScenarioReviewStatus,
+    ScenarioEvidencePolicy, ScenarioInputAuthority, ScenarioNegativeControlBinding,
+    ScenarioReviewStatus,
 };
 use crate::{
     contract::{
@@ -513,6 +514,7 @@ pub(super) fn catalog_entry(
         platform_target: None,
         adapters: BTreeSet::from([ScenarioAdapter::RuntimePlay]),
         capabilities: BTreeSet::new(),
+        input_authority: ScenarioInputAuthority::Constructed,
         evidence_policy: policy,
         review_status: classification.review_status,
         reviewed_source_path: Some(PathBuf::from(format!(

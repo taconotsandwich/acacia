@@ -7,8 +7,8 @@ use acacia_validation::{
 };
 
 use super::{
-    ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidencePolicy, ScenarioNegativeControlBinding,
-    ScenarioReviewStatus,
+    ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidencePolicy, ScenarioInputAuthority,
+    ScenarioNegativeControlBinding, ScenarioReviewStatus,
 };
 use crate::{
     contract::{
@@ -19,6 +19,7 @@ use crate::{
         ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
         ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
     },
+    FixtureSourceKind,
 };
 
 mod build_platform;
@@ -145,10 +146,57 @@ pub(super) fn entry(spec: ScenarioSpec<'_>) -> ScenarioCatalogEntry {
         platform_target: spec.platform_target,
         adapters: spec.adapters.iter().copied().collect::<BTreeSet<_>>(),
         capabilities: spec.capabilities.iter().copied().collect::<BTreeSet<_>>(),
+        input_authority: reviewed_input(spec.scenario),
         evidence_policy,
         review_status: ScenarioReviewStatus::Approved,
         reviewed_source_path: Some(PathBuf::from(reviewed_source.path)),
         reviewed_source_digest: Some(EvidenceDigest::from_bytes(reviewed_source.bytes)),
+    }
+}
+
+fn reviewed_input(scenario: &str) -> ScenarioInputAuthority {
+    match scenario {
+        "runtime-play-smoke-001" | "runtime-play-lifecycle-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Shared, "core")
+        }
+        "runtime-play-reset-001" | "runtime-physics-frame-partition-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Local, "falling_body")
+        }
+        "runtime-physics-zero-gravity-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Local, "zero_gravity_body")
+        }
+        "runtime-persistence-semantic-save-001"
+        | "runtime-persistence-semantic-load-001"
+        | "runtime-persistence-corrupt-rollback-001"
+        | "runtime-persistence-unsupported-schema-rollback-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Local, "persistence_state")
+        }
+        "editor-authoring-action-001"
+        | "editor-history-undo-redo-001"
+        | "editor-save-reopen-001"
+        | "editor-ndjson-parity-001"
+        | "editor-malformed-route-rollback-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Local, "editor_authoring")
+        }
+        "editor-hierarchy-multiple-roots-001" | "editor-hierarchy-invalid-dimension-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Local, "c9_hierarchy_ui")
+        }
+        "import-supported-gltf-001"
+        | "import-rejected-input-001"
+        | "import-settings-reimport-001"
+        | "import-noop-reimport-001" => {
+            ScenarioInputAuthority::directory(FixtureSourceKind::Local, "c9_import_workflows")
+        }
+        "managed-abi-marker-001" | "managed-lifecycle-001" | "managed-field-boundary-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Local, "managed_runtime")
+        }
+        "build-invalid-request-001" | "build-android-staging-001" | "build-web-export-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Local, "c11_platform_build")
+        }
+        "package-diamond-resolution-001" | "package-cycle-rejection-001" => {
+            ScenarioInputAuthority::project(FixtureSourceKind::Local, "c11_package_registry")
+        }
+        _ => ScenarioInputAuthority::constructed(),
     }
 }
 
@@ -376,6 +424,74 @@ mod tests {
                 entry.scenario_id().as_str()
             );
         }
+        assert_checked_in_fixture_authority();
+    }
+
+    fn assert_checked_in_fixture_authority() {
+        let actual = checked_in_scenario_catalog()
+            .entries()
+            .iter()
+            .filter_map(|entry| match entry.input_authority() {
+                ScenarioInputAuthority::Constructed => None,
+                ScenarioInputAuthority::Fixture {
+                    source_kind,
+                    name,
+                    layout,
+                } => Some(format!(
+                    "{}|{}|{}|{}",
+                    entry.scenario_id(),
+                    source_kind.as_str(),
+                    name,
+                    layout.as_str()
+                )),
+            })
+            .collect::<BTreeSet<_>>();
+        let expected = [
+            "build-android-staging-001|local|c11_platform_build|project",
+            "build-invalid-request-001|local|c11_platform_build|project",
+            "build-web-export-001|local|c11_platform_build|project",
+            "editor-authoring-action-001|local|editor_authoring|project",
+            "editor-hierarchy-invalid-dimension-001|local|c9_hierarchy_ui|project",
+            "editor-hierarchy-multiple-roots-001|local|c9_hierarchy_ui|project",
+            "editor-history-undo-redo-001|local|editor_authoring|project",
+            "editor-malformed-route-rollback-001|local|editor_authoring|project",
+            "editor-ndjson-parity-001|local|editor_authoring|project",
+            "editor-save-reopen-001|local|editor_authoring|project",
+            "import-noop-reimport-001|local|c9_import_workflows|directory",
+            "import-rejected-input-001|local|c9_import_workflows|directory",
+            "import-settings-reimport-001|local|c9_import_workflows|directory",
+            "import-supported-gltf-001|local|c9_import_workflows|directory",
+            "managed-abi-marker-001|local|managed_runtime|project",
+            "managed-field-boundary-001|local|managed_runtime|project",
+            "managed-lifecycle-001|local|managed_runtime|project",
+            "package-cycle-rejection-001|local|c11_package_registry|project",
+            "package-diamond-resolution-001|local|c11_package_registry|project",
+            "runtime-persistence-corrupt-rollback-001|local|persistence_state|project",
+            "runtime-persistence-semantic-load-001|local|persistence_state|project",
+            "runtime-persistence-semantic-save-001|local|persistence_state|project",
+            "runtime-persistence-unsupported-schema-rollback-001|local|persistence_state|project",
+            "runtime-physics-frame-partition-001|local|falling_body|project",
+            "runtime-physics-zero-gravity-001|local|zero_gravity_body|project",
+            "runtime-play-lifecycle-001|shared|core|project",
+            "runtime-play-reset-001|local|falling_body|project",
+            "runtime-play-smoke-001|shared|core|project",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+
+        assert_eq!(actual, expected);
+        assert_eq!(actual.len(), 28);
+        assert_eq!(
+            checked_in_scenario_catalog()
+                .entries()
+                .iter()
+                .filter(|entry| {
+                    matches!(entry.input_authority(), ScenarioInputAuthority::Constructed)
+                })
+                .count(),
+            16
+        );
     }
 
     #[test]

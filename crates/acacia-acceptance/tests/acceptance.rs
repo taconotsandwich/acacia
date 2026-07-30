@@ -107,7 +107,7 @@ fn main() {
         });
     let runnable_ids = capability_plan.available_ids().clone();
     let fixtures = resolve_scenario_fixtures(
-        reviewed.features(),
+        &reviewed,
         &default_local_fixtures_path(),
         &default_shared_samples_path(),
     )
@@ -243,7 +243,7 @@ fn record_fixture_revalidation(
     report: &mut AutomatedEvidenceReport,
 ) -> Result<(), String> {
     match resolve_scenario_fixtures(
-        reviewed.features(),
+        reviewed,
         &default_local_fixtures_path(),
         &default_shared_samples_path(),
     ) {

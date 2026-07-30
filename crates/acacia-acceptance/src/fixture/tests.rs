@@ -4,6 +4,57 @@ use cucumber::gherkin::{Feature, GherkinEnv};
 
 use super::*;
 
+fn resolve_declared_scenario_fixtures(
+    features: &[Feature],
+    local_fixtures: &Path,
+    shared_samples: &Path,
+) -> Result<BTreeMap<String, FixtureIdentity>, FixtureIsolationError> {
+    let selections = collect_scenario_fixture_selections(features)?;
+    let mut scenarios = BTreeMap::new();
+    for (scenario_id, selection) in selections {
+        let Some((source_kind, fixture_name)) = selection else {
+            continue;
+        };
+        let identity =
+            identify_fixture_source(&fixture_name, source_kind, local_fixtures, shared_samples)?;
+        scenarios.insert(scenario_id, identity);
+    }
+    Ok(scenarios)
+}
+
+fn validate_declared_scenario_fixture_inventory(
+    features: &[Feature],
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+) -> Result<(), FixtureIsolationError> {
+    let expected = collect_scenario_fixture_selections(features)?
+        .into_iter()
+        .filter_map(|(scenario_id, selection)| selection.map(|selection| (scenario_id, selection)))
+        .collect::<BTreeMap<_, _>>();
+    let expected_ids = expected.keys().map(String::as_str).collect::<Vec<_>>();
+    let actual_ids = fixtures.keys().map(String::as_str).collect::<Vec<_>>();
+    if expected_ids != actual_ids {
+        return Err(FixtureIsolationError::new(format!(
+            "fixture identity inventory differs from explicit authored bindings; \
+             expected={expected_ids:?}, actual={actual_ids:?}"
+        )));
+    }
+    for (scenario_id, fixture) in fixtures {
+        let (source_kind, fixture_name) = expected
+            .get(scenario_id)
+            .expect("exact fixture scenario inventory was checked");
+        if fixture.source_kind != *source_kind || fixture.name != *fixture_name {
+            return Err(FixtureIsolationError::new(format!(
+                "fixture identity for scenario `{scenario_id}` is {} `{}`; expected {} `{}`",
+                fixture.source_kind.as_str(),
+                fixture.name,
+                source_kind.as_str(),
+                fixture_name
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn source_fixture() -> ScenarioTempDir {
     let source = ScenarioTempDir::create().unwrap();
     populate_source_fixture(&source);
@@ -272,25 +323,26 @@ Feature: fixture authority
     .unwrap();
 
     let features = [feature];
-    let fixtures = resolve_scenario_fixtures(&features, local.path(), shared.path()).unwrap();
+    let fixtures =
+        resolve_declared_scenario_fixtures(&features, local.path(), shared.path()).unwrap();
     assert_eq!(
         fixtures.keys().map(String::as_str).collect::<Vec<_>>(),
         ["bound-001"]
     );
     assert_eq!(fixtures["bound-001"].name, "bound");
-    validate_scenario_fixture_inventory(&features, &fixtures).unwrap();
+    validate_declared_scenario_fixture_inventory(&features, &fixtures).unwrap();
 
     let mut missing = fixtures.clone();
     missing.clear();
-    assert!(validate_scenario_fixture_inventory(&features, &missing).is_err());
+    assert!(validate_declared_scenario_fixture_inventory(&features, &missing).is_err());
 
     let mut unexpected = fixtures.clone();
     unexpected.insert("fixtureless-001".to_owned(), fixtures["bound-001"].clone());
-    assert!(validate_scenario_fixture_inventory(&features, &unexpected).is_err());
+    assert!(validate_declared_scenario_fixture_inventory(&features, &unexpected).is_err());
 
     let mut wrong_authority = fixtures;
     wrong_authority.get_mut("bound-001").unwrap().source_kind = FixtureSourceKind::Shared;
-    assert!(validate_scenario_fixture_inventory(&features, &wrong_authority).is_err());
+    assert!(validate_declared_scenario_fixture_inventory(&features, &wrong_authority).is_err());
 }
 
 #[test]
@@ -310,7 +362,8 @@ Feature: fixture authority
     )
     .unwrap();
 
-    let error = resolve_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
+    let error =
+        resolve_declared_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
     assert!(error.to_string().contains("at most one explicit"));
 }
 
@@ -342,7 +395,8 @@ Feature: fixture authority
     )
     .unwrap();
 
-    let error = resolve_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
+    let error =
+        resolve_declared_scenario_fixtures(&[feature], local.path(), shared.path()).unwrap_err();
     assert!(error.to_string().contains("duplicate scenario ID"));
 }
 

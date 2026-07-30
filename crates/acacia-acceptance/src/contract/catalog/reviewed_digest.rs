@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_validation::EvidenceDigest;
 
-use super::{FeatureCorpusSnapshot, ScenarioCatalog, ScenarioMetadata};
+use super::{FeatureCorpusSnapshot, ScenarioCatalog, ScenarioInputAuthority, ScenarioMetadata};
 
 pub(super) fn reviewed_catalog_digest(
     repository_root: &Path,
@@ -58,6 +58,33 @@ pub(super) fn reviewed_catalog_digest(
         &mut encoded,
         &(authority_digests.len() as u64).to_be_bytes(),
     );
+    let mut input_authorities = catalog.entries.iter().collect::<Vec<_>>();
+    input_authorities.sort_by_key(|entry| entry.scenario_id());
+    for entry in &input_authorities {
+        push_field(&mut encoded, entry.scenario_id().as_str().as_bytes());
+        match entry.input_authority() {
+            ScenarioInputAuthority::Constructed => {
+                push_field(&mut encoded, b"constructed");
+                push_field(&mut encoded, b"");
+                push_field(&mut encoded, b"");
+                push_field(&mut encoded, b"");
+            }
+            ScenarioInputAuthority::Fixture {
+                source_kind,
+                name,
+                layout,
+            } => {
+                push_field(&mut encoded, b"fixture");
+                push_field(&mut encoded, source_kind.as_str().as_bytes());
+                push_field(&mut encoded, name.as_bytes());
+                push_field(&mut encoded, layout.as_str().as_bytes());
+            }
+        }
+    }
+    push_field(
+        &mut encoded,
+        &(input_authorities.len() as u64).to_be_bytes(),
+    );
     Ok(EvidenceDigest::from_bytes(&encoded))
 }
 
@@ -74,7 +101,9 @@ mod tests {
         sync::atomic::{AtomicU64, Ordering},
     };
 
-    use super::super::{ScenarioCatalog, ScenarioReviewStatus, TestAuthorityScenario};
+    use super::super::{
+        ScenarioCatalog, ScenarioInputAuthority, ScenarioReviewStatus, TestAuthorityScenario,
+    };
     use crate::FeatureCorpusSnapshot;
 
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -85,6 +114,13 @@ mod tests {
 
     impl Repository {
         fn review(status: ScenarioReviewStatus) -> (Self, super::super::ReviewedFeatureCorpus) {
+            Self::review_with_input(status, None)
+        }
+
+        fn review_with_input(
+            status: ScenarioReviewStatus,
+            input: Option<ScenarioInputAuthority>,
+        ) -> (Self, super::super::ReviewedFeatureCorpus) {
             let root = std::env::temp_dir().join(format!(
                 "acacia-reviewed-catalog-digest-{}-{}",
                 std::process::id(),
@@ -99,7 +135,10 @@ mod tests {
                 root.join("crates/acacia-acceptance/tests/features"),
             )
             .unwrap();
-            let catalog = ScenarioCatalog::from_test_authority(&[(scenario, status)]).unwrap();
+            let mut catalog = ScenarioCatalog::from_test_authority(&[(scenario, status)]).unwrap();
+            if let Some(input) = input {
+                catalog.entries[0].input_authority = input;
+            }
             let reviewed = catalog.review_for_tests(&root, snapshot).unwrap();
             (Self { root }, reviewed)
         }
@@ -125,5 +164,11 @@ mod tests {
         let (_disputed_repository, disputed) = Repository::review(ScenarioReviewStatus::Disputed);
 
         assert_ne!(approved.catalog_digest(), disputed.catalog_digest());
+
+        let (_constructed_repository, constructed) = Repository::review_with_input(
+            ScenarioReviewStatus::Approved,
+            Some(ScenarioInputAuthority::Constructed),
+        );
+        assert_ne!(approved.catalog_digest(), constructed.catalog_digest());
     }
 }

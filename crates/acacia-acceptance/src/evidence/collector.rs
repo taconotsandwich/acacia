@@ -405,7 +405,7 @@ fn validate_fixture_inventory(
     reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
 ) -> Result<(), String> {
-    crate::fixture::validate_scenario_fixture_inventory(reviewed.features(), fixtures)
+    crate::fixture::validate_scenario_fixture_inventory(reviewed, fixtures)
         .map_err(|error| error.to_string())
 }
 

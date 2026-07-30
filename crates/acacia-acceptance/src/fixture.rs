@@ -1,3 +1,4 @@
+mod authority;
 mod identity;
 #[cfg(test)]
 mod tests;
@@ -12,6 +13,8 @@ use std::{
 use acacia_validation::EvidenceDigest;
 use cucumber::gherkin::{Feature, Scenario, Step};
 
+pub use authority::resolve_scenario_fixtures;
+pub(crate) use authority::validate_scenario_fixture_inventory;
 use identity::collect_fixture_identity;
 pub(crate) use identity::fixture_content_digest;
 pub use identity::fixture_inventory_digest;
@@ -193,69 +196,33 @@ pub fn identify_fixture_source(
     })
 }
 
-pub fn resolve_scenario_fixtures(
-    features: &[Feature],
+pub fn identify_fixture_directory_source(
+    name: &str,
+    source_kind: FixtureSourceKind,
     local_fixtures: &Path,
     shared_samples: &Path,
-) -> Result<BTreeMap<String, FixtureIdentity>, FixtureIsolationError> {
-    let selections = collect_scenario_fixture_selections(features)?;
-    let mut identities_by_source: BTreeMap<(FixtureSourceKind, String), FixtureIdentity> =
-        BTreeMap::new();
-    let mut scenarios = BTreeMap::new();
-    for (scenario_id, selection) in selections {
-        let Some((source_kind, fixture_name)) = selection else {
-            continue;
-        };
-        let cache_key = (source_kind, fixture_name.clone());
-        let identity = if let Some(identity) = identities_by_source.get(&cache_key) {
-            identity.clone()
-        } else {
-            let identity = identify_fixture_source(
-                &fixture_name,
-                source_kind,
-                local_fixtures,
-                shared_samples,
-            )?;
-            identities_by_source.insert(cache_key, identity.clone());
-            identity
-        };
-        scenarios.insert(scenario_id, identity);
-    }
-    Ok(scenarios)
-}
-
-pub(crate) fn validate_scenario_fixture_inventory(
-    features: &[Feature],
-    fixtures: &BTreeMap<String, FixtureIdentity>,
-) -> Result<(), FixtureIsolationError> {
-    let selections = collect_scenario_fixture_selections(features)?;
-    let expected = selections
-        .into_iter()
-        .filter_map(|(scenario_id, selection)| selection.map(|selection| (scenario_id, selection)))
-        .collect::<BTreeMap<_, _>>();
-    let expected_ids = expected.keys().map(String::as_str).collect::<Vec<_>>();
-    let actual_ids = fixtures.keys().map(String::as_str).collect::<Vec<_>>();
-    if expected_ids != actual_ids {
-        return Err(FixtureIsolationError::new(format!(
-            "fixture identity inventory differs from explicit reviewed bindings; \
-             expected={expected_ids:?}, actual={actual_ids:?}"
-        )));
-    }
-    for (scenario_id, fixture) in fixtures {
-        let (source_kind, fixture_name) = expected
-            .get(scenario_id)
-            .expect("exact fixture scenario inventory was checked");
-        if fixture.source_kind != *source_kind || fixture.name != *fixture_name {
-            return Err(FixtureIsolationError::new(format!(
-                "fixture identity for scenario `{scenario_id}` is {} `{}`; expected {} `{}`",
-                fixture.source_kind.as_str(),
-                fixture.name,
-                source_kind.as_str(),
-                fixture_name
-            )));
-        }
-    }
-    Ok(())
+) -> Result<FixtureIdentity, FixtureIsolationError> {
+    validate_fixture_name(name)?;
+    let source = match source_kind {
+        FixtureSourceKind::Local => local_fixtures.join(name),
+        FixtureSourceKind::Shared => shared_samples.join(name),
+    };
+    require_directory(&source, "fixture directory source")?;
+    let source_path = fs::canonicalize(&source).map_err(|error| {
+        FixtureIsolationError::new(format!(
+            "canonicalize fixture directory source {}: {error}",
+            source.display()
+        ))
+    })?;
+    let mut files = Vec::new();
+    collect_fixture_identity(&source_path, &source_path, &mut files)?;
+    Ok(FixtureIdentity {
+        name: name.to_owned(),
+        source_kind,
+        source_path,
+        content_digest: fixture_content_digest(&files),
+        files,
+    })
 }
 
 type ScenarioFixtureSelection = Option<(FixtureSourceKind, String)>;

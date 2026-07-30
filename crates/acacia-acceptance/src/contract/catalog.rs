@@ -14,7 +14,7 @@ use super::{
     validate_feature_schema, AcceptanceEnvironment, AutomationMode, ClockControl, PlatformTarget,
     RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
 };
-use crate::feature_identity::FeatureCorpusSnapshot;
+use crate::{feature_identity::FeatureCorpusSnapshot, FixtureSourceKind};
 
 mod authority_validation;
 #[cfg(test)]
@@ -54,6 +54,57 @@ impl ScenarioReviewStatus {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum FixtureLayout {
+    Project,
+    Directory,
+}
+
+impl FixtureLayout {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Project => "project",
+            Self::Directory => "directory",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ScenarioInputAuthority {
+    Constructed,
+    Fixture {
+        source_kind: FixtureSourceKind,
+        name: String,
+        layout: FixtureLayout,
+    },
+}
+
+impl ScenarioInputAuthority {
+    #[must_use]
+    pub const fn constructed() -> Self {
+        Self::Constructed
+    }
+
+    #[must_use]
+    pub fn project(source_kind: FixtureSourceKind, name: impl Into<String>) -> Self {
+        Self::Fixture {
+            source_kind,
+            name: name.into(),
+            layout: FixtureLayout::Project,
+        }
+    }
+
+    #[must_use]
+    pub fn directory(source_kind: FixtureSourceKind, name: impl Into<String>) -> Self {
+        Self::Fixture {
+            source_kind,
+            name: name.into(),
+            layout: FixtureLayout::Directory,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScenarioCatalogEntry {
     binding: GherkinScenarioBinding,
@@ -67,6 +118,7 @@ pub struct ScenarioCatalogEntry {
     platform_target: Option<PlatformTarget>,
     adapters: BTreeSet<ScenarioAdapter>,
     capabilities: BTreeSet<ScenarioCapability>,
+    input_authority: ScenarioInputAuthority,
     evidence_policy: ScenarioEvidencePolicy,
     review_status: ScenarioReviewStatus,
     reviewed_source_path: Option<PathBuf>,
@@ -87,6 +139,11 @@ impl ScenarioCatalogEntry {
     #[must_use]
     pub fn evidence_id(&self) -> &EvidenceDefinitionId {
         self.binding.evidence_id()
+    }
+
+    #[must_use]
+    pub const fn input_authority(&self) -> &ScenarioInputAuthority {
+        &self.input_authority
     }
 
     #[must_use]

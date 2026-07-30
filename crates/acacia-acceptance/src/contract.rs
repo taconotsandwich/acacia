@@ -20,8 +20,8 @@ pub(crate) use catalog::ScenarioNegativeControlBinding;
 #[cfg(test)]
 pub(crate) use catalog::TestAuthorityScenario;
 pub use catalog::{
-    checked_in_scenario_catalog, ReviewedFeatureCorpus, ReviewedFeatureExecution, ScenarioCatalog,
-    ScenarioCatalogEntry, ScenarioReviewStatus,
+    checked_in_scenario_catalog, FixtureLayout, ReviewedFeatureCorpus, ReviewedFeatureExecution,
+    ScenarioCatalog, ScenarioCatalogEntry, ScenarioInputAuthority, ScenarioReviewStatus,
 };
 pub(crate) use catalog::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy};
 pub(crate) use execution::runner_capability;

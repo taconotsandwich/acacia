@@ -33,14 +33,14 @@ pub use contract::{
     CapabilityPreflightReason, CapabilityPreflightStatus, CapabilityPreflightSummary,
     CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry, ClockControl,
     CompleteDescendantContainmentFacts, ExecutionPartition, ExecutionTarget, FeatureContractError,
-    FixedTimestep, HostCapabilityProbeCollectionError, PlatformTarget, ProcessContainmentBackend,
-    RandomnessControl, ReviewedFeatureCorpus, ReviewedFeatureExecution, RunnerCapability,
-    ScenarioAdapter, ScenarioCapability, ScenarioCaseId, ScenarioCaseMetadata, ScenarioCatalog,
-    ScenarioCatalogEntry, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
-    ANDROID_TOOLCHAIN_CAPABILITY_ENV, COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
-    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
-    NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV, TARGET_DEVICE_CAPABILITY_ENV,
-    UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
+    FixedTimestep, FixtureLayout, HostCapabilityProbeCollectionError, PlatformTarget,
+    ProcessContainmentBackend, RandomnessControl, ReviewedFeatureCorpus, ReviewedFeatureExecution,
+    RunnerCapability, ScenarioAdapter, ScenarioCapability, ScenarioCaseId, ScenarioCaseMetadata,
+    ScenarioCatalog, ScenarioCatalogEntry, ScenarioExecutionId, ScenarioInputAuthority,
+    ScenarioMetadata, ScenarioReviewStatus, ANDROID_TOOLCHAIN_CAPABILITY_ENV,
+    COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+    DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
+    TARGET_DEVICE_CAPABILITY_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
 pub use evidence::{
     ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError,
@@ -68,9 +68,9 @@ pub use evidence::{
 };
 pub use feature_identity::FeatureCorpusSnapshot;
 pub use fixture::{
-    fixture_inventory_digest, identify_fixture_source, resolve_fixture_source,
-    resolve_scenario_fixtures, FixtureFileIdentity, FixtureIdentity, FixtureIsolationError,
-    FixtureSourceKind, FixtureWorkspace,
+    fixture_inventory_digest, identify_fixture_directory_source, identify_fixture_source,
+    resolve_fixture_source, resolve_scenario_fixtures, FixtureFileIdentity, FixtureIdentity,
+    FixtureIsolationError, FixtureSourceKind, FixtureWorkspace,
 };
 pub use qualification::{
     acceptance_catalog, acceptance_catalog_digest, qualify_acceptance_report,

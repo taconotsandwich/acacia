@@ -8,7 +8,8 @@ use std::{
 };
 
 use acacia_acceptance::{
-    checked_in_scenario_catalog, default_features_path, load_features, review_feature_corpus,
+    checked_in_scenario_catalog, default_features_path, default_local_fixtures_path,
+    default_shared_samples_path, load_features, resolve_scenario_fixtures, review_feature_corpus,
     validate_feature_metadata, validate_feature_suite, AcceptanceEnvironment, AcceptanceWorld,
     AutomationMode, ClockControl, ExecutionPartition, ExecutionTarget, FeatureCorpusSnapshot,
     GherkinScenarioId, OracleClass, OracleIndependence, PlatformTarget, RandomnessControl,
@@ -73,6 +74,23 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
             |entry| entry.review_status() == ScenarioReviewStatus::Approved
                 && entry.reviewed_source_digest().is_some()
         ));
+    let fixtures = resolve_scenario_fixtures(
+        &reviewed,
+        &default_local_fixtures_path(),
+        &default_shared_samples_path(),
+    )
+    .unwrap();
+    assert_eq!(fixtures.len(), 28);
+    assert_eq!(fixtures["runtime-play-reset-001"].name, "falling_body");
+    assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "core");
+    assert_eq!(
+        fixtures["import-supported-gltf-001"].name,
+        "c9_import_workflows"
+    );
+    assert!(fixtures["import-supported-gltf-001"]
+        .files
+        .iter()
+        .any(|file| file.relative_path == "reviewed-textured.gltf"));
     for target in targets {
         let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
         assert_eq!(partition.target(), target);

@@ -438,7 +438,7 @@ fn require_fixture_inventory(
     reviewed: &ReviewedFeatureCorpus,
     fixtures: &BTreeMap<String, FixtureIdentity>,
 ) -> Result<(), AcceptanceQualificationError> {
-    crate::fixture::validate_scenario_fixture_inventory(reviewed.features(), fixtures)
+    crate::fixture::validate_scenario_fixture_inventory(reviewed, fixtures)
         .map_err(|error| invalid_input(error.to_string()))
 }
 

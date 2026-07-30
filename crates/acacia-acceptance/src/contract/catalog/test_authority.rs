@@ -10,7 +10,7 @@ use acacia_validation::{
 
 use super::{
     ReviewedFeatureCorpus, ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidencePolicy,
-    ScenarioReviewStatus,
+    ScenarioInputAuthority, ScenarioReviewStatus,
 };
 use crate::{
     contract::{
@@ -22,7 +22,7 @@ use crate::{
         ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
         ScenarioArtifactId,
     },
-    FeatureCorpusSnapshot,
+    FeatureCorpusSnapshot, FixtureSourceKind,
 };
 
 impl ScenarioCatalog {
@@ -217,6 +217,10 @@ impl ScenarioCatalog {
                     platform_target: metadata.platform_target,
                     adapters: metadata.adapters,
                     capabilities: metadata.capabilities,
+                    input_authority: ScenarioInputAuthority::project(
+                        FixtureSourceKind::Local,
+                        format!("fixture-{}", scenario.id()),
+                    ),
                     evidence_policy,
                     review_status: *review_status,
                     reviewed_source_path: Some(scenario.relative_path()),
