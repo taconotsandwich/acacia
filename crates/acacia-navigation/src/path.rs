@@ -55,7 +55,6 @@ impl NavPath {
     /// Construct a path from raw components. Used by tests and the pathfind
     /// pipeline. The caller is responsible for ensuring `total_length`
     /// matches the sum of segment lengths.
-    #[allow(dead_code)]
     pub(crate) fn new(waypoints: Vec<Vec3>, is_complete: bool, total_length: f32) -> Self {
         Self {
             waypoints,

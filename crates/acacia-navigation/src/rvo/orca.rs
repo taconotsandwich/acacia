@@ -13,8 +13,6 @@
 //!   mirrors (cone vs. cap selection, sign of `u`, parametrization of
 //!   obstacle segments).
 
-#![allow(dead_code)] // exported for the simulation driver in `mod.rs` and tests
-
 use glam::Vec2;
 
 /// A 2D half-plane constraint of the form `n . (v - point) >= 0` where

@@ -511,9 +511,6 @@ struct ObstacleFootprint {
     half_extents_xz: glam::Vec2,
     /// Whether the footprint is round (cylinder) or rectangular (box).
     round: bool,
-    /// Vertical half-extent (used to bound which spans are inside the volume).
-    #[allow(dead_code)]
-    half_height: f32,
 }
 
 fn obstacle_footprint(shape: &ObstacleShape, _agent_radius: f32) -> ObstacleFootprint {
@@ -521,12 +518,10 @@ fn obstacle_footprint(shape: &ObstacleShape, _agent_radius: f32) -> ObstacleFoot
         ObstacleShape::Box { half_extents } => ObstacleFootprint {
             half_extents_xz: glam::Vec2::new(half_extents.x, half_extents.z),
             round: false,
-            half_height: half_extents.y,
         },
-        ObstacleShape::Cylinder { radius, height } => ObstacleFootprint {
+        ObstacleShape::Cylinder { radius, .. } => ObstacleFootprint {
             half_extents_xz: glam::Vec2::new(*radius, *radius),
             round: true,
-            half_height: *height * 0.5,
         },
     }
 }
