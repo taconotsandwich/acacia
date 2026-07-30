@@ -2,18 +2,18 @@ use serde::{Deserialize, Serialize};
 
 use acacia_validation::EvidenceDigest;
 
-pub(super) const RESULT_SCHEMA: &str = "acacia-platform-build-result";
-pub(super) const RESULT_VERSION: u32 = 1;
+pub(in crate::scenario) const RESULT_SCHEMA: &str = "acacia-platform-build-result";
+pub(in crate::scenario) const RESULT_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub(super) enum PlatformBuildCase {
+pub(in crate::scenario) enum PlatformBuildCase {
     AndroidRelease,
     WebRelease,
 }
 
 impl PlatformBuildCase {
-    pub(super) const fn helper_name(self) -> &'static str {
+    pub(in crate::scenario) const fn helper_name(self) -> &'static str {
         match self {
             Self::AndroidRelease => {
                 "scenario::tests::build_package_platform::android::android_release_build_worker"
@@ -24,7 +24,7 @@ impl PlatformBuildCase {
         }
     }
 
-    pub(super) const fn as_str(self) -> &'static str {
+    pub(in crate::scenario) const fn as_str(self) -> &'static str {
         match self {
             Self::AndroidRelease => "android-release",
             Self::WebRelease => "web-release",
@@ -34,7 +34,7 @@ impl PlatformBuildCase {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct PlatformBuildArtifact {
+pub(in crate::scenario) struct PlatformBuildArtifact {
     pub schema: String,
     pub version: u32,
     pub case: PlatformBuildCase,
@@ -52,14 +52,17 @@ pub(super) struct PlatformBuildArtifact {
 
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct PlatformFileArtifact {
+pub(in crate::scenario) struct PlatformFileArtifact {
     pub path: String,
     pub byte_length: u64,
     pub digest: EvidenceDigest,
 }
 
 impl PlatformBuildArtifact {
-    pub(super) fn validate_header(&self, expected_case: PlatformBuildCase) -> Result<(), String> {
+    pub(in crate::scenario) fn validate_header(
+        &self,
+        expected_case: PlatformBuildCase,
+    ) -> Result<(), String> {
         if self.schema != RESULT_SCHEMA {
             return Err(format!(
                 "platform build schema `{}` is not `{RESULT_SCHEMA}`",

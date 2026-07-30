@@ -3,12 +3,12 @@ use std::{fs, path::Path};
 use super::{inventory::read_bounded_artifact_file, local_registry::read_registry_file_at_commit};
 
 #[derive(Debug)]
-pub(super) struct ExactCheckoutFiles {
-    pub(super) release_marker: String,
-    pub(super) commit_marker: String,
+pub(in crate::scenario) struct ExactCheckoutFiles {
+    pub(in crate::scenario) release_marker: String,
+    pub(in crate::scenario) commit_marker: String,
 }
 
-pub(super) fn inspect_exact_checkout_files(
+pub(in crate::scenario) fn inspect_exact_checkout_files(
     checkout: &Path,
     source_repository: &Path,
     expected_commit: &str,

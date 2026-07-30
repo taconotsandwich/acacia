@@ -24,19 +24,11 @@ use super::{
     package_oracle::{render_reviewed_lock, ReviewedLockEntry},
     package_workspace::{capture_publication_state, with_registry_workspace, PublicationState},
 };
+pub(super) use crate::scenario::reviewed_cli::ResolvedProjection;
 
 const CACHE_DIRECTORY: &str = ".c11-package-cache";
 const PACKAGE_COMPOSITION_SEAM: &str =
     "acacia-pkg Resolver -> Lockfile -> GitCache::with_dir -> Checkout";
-
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub(super) struct ResolvedProjection {
-    pub(super) name: String,
-    pub(super) version: String,
-    pub(super) commit: String,
-    pub(super) source: String,
-    pub(super) dependencies: Vec<String>,
-}
 
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(super) struct CheckoutProjection {

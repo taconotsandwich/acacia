@@ -47,6 +47,7 @@ mod managed_runtime;
 mod navigation;
 mod negative_control_recording;
 mod plan_identity;
+mod reviewed_cli;
 mod runtime_partition;
 mod runtime_play_lifecycle;
 mod runtime_reset;

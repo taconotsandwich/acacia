@@ -12,7 +12,7 @@ use super::inventory::{
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct ReviewedLockEntry {
+pub(in crate::scenario) struct ReviewedLockEntry {
     pub name: String,
     pub version: String,
     pub source: String,
@@ -30,11 +30,13 @@ enum ProjectTreeEntry {
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(super) struct ProjectTreeSnapshot {
+pub(in crate::scenario) struct ProjectTreeSnapshot {
     entries: BTreeMap<String, ProjectTreeEntry>,
 }
 
-pub(super) fn render_reviewed_lock(entries: &[ReviewedLockEntry]) -> Result<String, String> {
+pub(in crate::scenario) fn render_reviewed_lock(
+    entries: &[ReviewedLockEntry],
+) -> Result<String, String> {
     let mut previous_name: Option<&str> = None;
     let mut rendered = "version = 1\n".to_owned();
     for entry in entries {
@@ -77,7 +79,9 @@ pub(super) fn render_reviewed_lock(entries: &[ReviewedLockEntry]) -> Result<Stri
     Ok(rendered)
 }
 
-pub(super) fn capture_project_tree(root: &Path) -> Result<ProjectTreeSnapshot, String> {
+pub(in crate::scenario) fn capture_project_tree(
+    root: &Path,
+) -> Result<ProjectTreeSnapshot, String> {
     capture_project_tree_with_limits(root, REVIEWED_INVENTORY_LIMITS)
 }
 
@@ -116,7 +120,7 @@ fn capture_project_tree_with_limits(
     Ok(snapshot)
 }
 
-pub(super) fn validate_publication_delta(
+pub(in crate::scenario) fn validate_publication_delta(
     before: &ProjectTreeSnapshot,
     after: &ProjectTreeSnapshot,
     expected_roots: &[&str],
@@ -168,7 +172,7 @@ pub(super) fn validate_publication_delta(
     Ok(observed)
 }
 
-pub(super) fn validate_no_publication(
+pub(in crate::scenario) fn validate_no_publication(
     before: &ProjectTreeSnapshot,
     after: &ProjectTreeSnapshot,
     reviewed_output_roots: &[&str],

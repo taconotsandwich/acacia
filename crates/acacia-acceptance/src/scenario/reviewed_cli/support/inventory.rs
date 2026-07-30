@@ -18,26 +18,26 @@ use crate::bounded_file::read_bounded_nofollow_regular_file;
 /// and asset headroom, while 65,536 entries and 64 levels keep traversal,
 /// sorting, path storage, and recursion concretely bounded.
 const MAX_PLATFORM_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
-pub(super) const REVIEWED_INVENTORY_LIMITS: InventoryLimits = InventoryLimits {
+pub(in crate::scenario) const REVIEWED_INVENTORY_LIMITS: InventoryLimits = InventoryLimits {
     max_depth_below_root: 64,
     max_encountered_entries: 65_536,
     max_regular_file_bytes: 8 * 1024 * 1024 * 1024,
 };
 
 #[derive(Clone, Copy)]
-pub(super) struct InventoryLimits {
-    pub(super) max_depth_below_root: usize,
-    pub(super) max_encountered_entries: u64,
-    pub(super) max_regular_file_bytes: u64,
+pub(in crate::scenario) struct InventoryLimits {
+    pub(in crate::scenario) max_depth_below_root: usize,
+    pub(in crate::scenario) max_encountered_entries: u64,
+    pub(in crate::scenario) max_regular_file_bytes: u64,
 }
 
 #[derive(Default)]
-pub(super) struct InventoryBudget {
+pub(in crate::scenario) struct InventoryBudget {
     encountered_entries: u64,
     regular_file_bytes: u64,
 }
 
-pub(super) fn read_bounded_artifact_file(
+pub(in crate::scenario) fn read_bounded_artifact_file(
     path: &Path,
     expected_length: Option<u64>,
 ) -> Result<Vec<u8>, String> {
@@ -50,7 +50,7 @@ pub(super) fn read_bounded_artifact_file(
     .map_err(|error| error.to_string())
 }
 
-pub(super) fn capture_tree(
+pub(in crate::scenario) fn capture_tree(
     workspace_root: &Path,
     tree_root: &Path,
 ) -> Result<Vec<PlatformFileArtifact>, String> {
@@ -107,7 +107,7 @@ fn capture_tree_with_limits(
     Ok(files)
 }
 
-pub(super) fn validate_tree(
+pub(in crate::scenario) fn validate_tree(
     workspace_root: &Path,
     relative_root: &str,
     expected: &[PlatformFileArtifact],
@@ -122,7 +122,10 @@ pub(super) fn validate_tree(
     Ok(root)
 }
 
-pub(super) fn relative_to_workspace(workspace_root: &Path, path: &Path) -> Result<String, String> {
+pub(in crate::scenario) fn relative_to_workspace(
+    workspace_root: &Path,
+    path: &Path,
+) -> Result<String, String> {
     let relative = path.strip_prefix(workspace_root).map_err(|_| {
         format!(
             "platform artifact {} is not beneath workspace {}",
@@ -133,7 +136,7 @@ pub(super) fn relative_to_workspace(workspace_root: &Path, path: &Path) -> Resul
     normalized_relative(relative)
 }
 
-pub(super) fn strict_relative_path(value: &str) -> Result<PathBuf, String> {
+pub(in crate::scenario) fn strict_relative_path(value: &str) -> Result<PathBuf, String> {
     if value.is_empty() {
         return Err("platform artifact path must not be empty".to_owned());
     }
@@ -150,7 +153,7 @@ pub(super) fn strict_relative_path(value: &str) -> Result<PathBuf, String> {
     Ok(path.to_owned())
 }
 
-pub(super) fn file<'a>(
+pub(in crate::scenario) fn file<'a>(
     files: &'a [PlatformFileArtifact],
     path: &str,
 ) -> Result<&'a PlatformFileArtifact, String> {
@@ -160,7 +163,7 @@ pub(super) fn file<'a>(
         .ok_or_else(|| format!("platform artifact inventory is missing `{path}`"))
 }
 
-pub(super) fn read_file(
+pub(in crate::scenario) fn read_file(
     workspace_root: &Path,
     artifact: &PlatformFileArtifact,
 ) -> Result<Vec<u8>, String> {
@@ -177,7 +180,7 @@ pub(super) fn read_file(
     Ok(bytes)
 }
 
-pub(super) fn paths(files: &[PlatformFileArtifact]) -> BTreeSet<&str> {
+pub(in crate::scenario) fn paths(files: &[PlatformFileArtifact]) -> BTreeSet<&str> {
     files.iter().map(|file| file.path.as_str()).collect()
 }
 
@@ -240,14 +243,17 @@ fn collect_files(
     Ok(())
 }
 
-pub(super) fn next_inventory_depth(depth_below_root: usize) -> Result<usize, String> {
+pub(in crate::scenario) fn next_inventory_depth(depth_below_root: usize) -> Result<usize, String> {
     depth_below_root
         .checked_add(1)
         .ok_or_else(|| "platform artifact inventory depth arithmetic overflowed".to_owned())
 }
 
 impl InventoryBudget {
-    pub(super) fn encounter_entry(&mut self, limits: InventoryLimits) -> Result<(), String> {
+    pub(in crate::scenario) fn encounter_entry(
+        &mut self,
+        limits: InventoryLimits,
+    ) -> Result<(), String> {
         let next = self.encountered_entries.checked_add(1).ok_or_else(|| {
             "platform artifact inventory entry count arithmetic overflowed".to_owned()
         })?;
@@ -261,7 +267,7 @@ impl InventoryBudget {
         Ok(())
     }
 
-    pub(super) fn include_regular_file(
+    pub(in crate::scenario) fn include_regular_file(
         &mut self,
         byte_length: u64,
         limits: InventoryLimits,
@@ -283,7 +289,7 @@ impl InventoryBudget {
     }
 }
 
-pub(super) fn require_inventory_depth(
+pub(in crate::scenario) fn require_inventory_depth(
     depth_below_root: usize,
     limits: InventoryLimits,
 ) -> Result<(), String> {
@@ -323,4 +329,5 @@ fn normalized_relative(path: &Path) -> Result<String, String> {
 }
 
 #[cfg(test)]
+#[path = "inventory/tests.rs"]
 mod tests;

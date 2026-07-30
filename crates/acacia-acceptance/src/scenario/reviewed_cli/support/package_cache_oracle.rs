@@ -9,19 +9,19 @@ use super::{
 };
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub(super) struct CacheRepositoryProjection {
-    pub(super) name: String,
-    pub(super) directory: String,
-    pub(super) origin: String,
-    pub(super) tag: String,
-    pub(super) tag_commit: String,
-    pub(super) head_commit: String,
-    pub(super) bare: bool,
-    pub(super) refs: Vec<String>,
-    pub(super) reachable_objects: Vec<String>,
+pub(in crate::scenario) struct CacheRepositoryProjection {
+    pub(in crate::scenario) name: String,
+    pub(in crate::scenario) directory: String,
+    pub(in crate::scenario) origin: String,
+    pub(in crate::scenario) tag: String,
+    pub(in crate::scenario) tag_commit: String,
+    pub(in crate::scenario) head_commit: String,
+    pub(in crate::scenario) bare: bool,
+    pub(in crate::scenario) refs: Vec<String>,
+    pub(in crate::scenario) reachable_objects: Vec<String>,
 }
 
-pub(super) fn inspect_cache_repositories(
+pub(in crate::scenario) fn inspect_cache_repositories(
     workspace_root: &Path,
     root: &Path,
     reviewed_graph: &[ResolvedProjection],
@@ -29,7 +29,7 @@ pub(super) fn inspect_cache_repositories(
     inspect_cache_repositories_at_boundary(workspace_root, workspace_root, root, reviewed_graph)
 }
 
-pub(super) fn inspect_cache_repositories_at_boundary(
+pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
     ownership_root: &Path,
     repository_root: &Path,
     root: &Path,
@@ -204,7 +204,7 @@ pub(super) fn inspect_cache_repositories_at_boundary(
     Ok(observed)
 }
 
-pub(super) fn require_cache_boundary_absent(
+pub(in crate::scenario) fn require_cache_boundary_absent(
     ownership_root: &Path,
     root: &Path,
 ) -> Result<(), String> {
@@ -271,7 +271,7 @@ fn read_bounded_cache_entries(
     Ok(entries)
 }
 
-pub(super) fn reviewed_cache_repositories(
+pub(in crate::scenario) fn reviewed_cache_repositories(
     workspace_root: &Path,
     graph: &[ResolvedProjection],
 ) -> Result<Vec<CacheRepositoryProjection>, String> {
@@ -374,7 +374,7 @@ fn require_clean_git_integrity_output(
     }
 }
 
-pub(super) fn require_cache_repositories(
+pub(in crate::scenario) fn require_cache_repositories(
     observed: &[CacheRepositoryProjection],
     reviewed: &[CacheRepositoryProjection],
 ) -> Result<(), String> {

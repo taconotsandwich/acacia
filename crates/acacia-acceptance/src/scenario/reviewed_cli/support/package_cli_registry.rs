@@ -5,11 +5,12 @@ use semver::Version;
 
 use super::local_registry::LocalRegistry;
 
+#[path = "package_cli_registry/preflight.rs"]
 mod preflight;
 
 use preflight::preflight_production_registry;
 
-pub(super) fn seed_production_registry(
+pub(in crate::scenario) fn seed_production_registry(
     registry: &LocalRegistry,
     root: &Path,
 ) -> Result<(), String> {
@@ -54,7 +55,7 @@ pub(super) fn seed_production_registry(
     Ok(())
 }
 
-pub(super) fn validate_production_registry(root: &Path) -> Result<(), String> {
+pub(in crate::scenario) fn validate_production_registry(root: &Path) -> Result<(), String> {
     let package_names = reviewed_registry_versions().map(|(name, _)| name);
     preflight_production_registry(root, &package_names)?;
 

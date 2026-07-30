@@ -127,7 +127,6 @@ impl ScenarioProcessRegistry {
             .map_err(|error| format!("inspect scenario process identifier {}: {error}", id.0))
     }
 
-    #[cfg(test)]
     pub(crate) fn containment_is_empty(&self, id: ScenarioProcessId) -> Result<bool, String> {
         let root = self.root(id)?;
         root.containment.is_empty().map_err(|error| {

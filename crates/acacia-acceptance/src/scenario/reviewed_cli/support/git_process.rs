@@ -1,5 +1,7 @@
+#[cfg(test)]
+use std::ffi::OsString;
 use std::{
-    ffi::{OsStr, OsString},
+    ffi::OsStr,
     fs::{self, OpenOptions},
     path::{Path, PathBuf},
     process::Command,
@@ -18,7 +20,7 @@ use crate::{
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 const GIT_PATH_ENV: &str = "ACACIA_ACCEPTANCE_GIT_PATH";
 
-pub(super) fn create_isolated_git_config(path: &Path) -> Result<PathBuf, String> {
+pub(in crate::scenario) fn create_isolated_git_config(path: &Path) -> Result<PathBuf, String> {
     if !path.is_absolute() {
         return Err(format!(
             "isolated Git config path is not absolute: {}",
@@ -52,7 +54,10 @@ pub(super) fn create_isolated_git_config(path: &Path) -> Result<PathBuf, String>
     })
 }
 
-pub(super) fn apply_isolated_git_environment(command: &mut Command, global_config: &Path) {
+pub(in crate::scenario) fn apply_isolated_git_environment(
+    command: &mut Command,
+    global_config: &Path,
+) {
     let inherited = std::env::vars_os()
         .map(|(name, _)| name)
         .chain(command.get_envs().map(|(name, _)| name.to_os_string()))
@@ -81,7 +86,7 @@ fn isolated_git_command(
     Ok((command, executable))
 }
 
-pub(super) fn run_git_bytes(
+pub(in crate::scenario) fn run_git_bytes(
     repository: &Path,
     global_config: &Path,
     arguments: &[&str],
@@ -90,7 +95,7 @@ pub(super) fn run_git_bytes(
     run_git_bytes_with_environment(repository, global_config, arguments, description, &[])
 }
 
-pub(super) fn run_git_output(
+pub(in crate::scenario) fn run_git_output(
     repository: &Path,
     global_config: &Path,
     arguments: &[&str],
@@ -99,7 +104,7 @@ pub(super) fn run_git_output(
     run_git_output_with_environment(repository, global_config, arguments, description, &[])
 }
 
-pub(super) fn run_git_bytes_with_environment(
+pub(in crate::scenario) fn run_git_bytes_with_environment(
     repository: &Path,
     global_config: &Path,
     arguments: &[&str],
@@ -162,7 +167,7 @@ fn run_git_output_with_environment(
     Ok((output.stdout, output.stderr))
 }
 
-pub(super) fn validate_isolated_git_config(path: &Path) -> Result<(), String> {
+pub(in crate::scenario) fn validate_isolated_git_config(path: &Path) -> Result<(), String> {
     let bytes = read_bounded_artifact_file(path, Some(0))?;
     if bytes.is_empty() {
         Ok(())
@@ -193,7 +198,7 @@ fn controlled_git_executable() -> Result<ExecutableFileIdentity, String> {
     ))
 }
 
-pub(super) fn run_git_text(
+pub(in crate::scenario) fn run_git_text(
     repository: &Path,
     global_config: &Path,
     arguments: &[&str],
@@ -207,7 +212,7 @@ pub(super) fn run_git_text(
     Ok(line.to_owned())
 }
 
-pub(super) fn run_git_line(
+pub(in crate::scenario) fn run_git_line(
     repository: &Path,
     global_config: &Path,
     arguments: &[&str],
@@ -222,7 +227,7 @@ pub(super) fn run_git_line(
     Ok(line)
 }
 
-pub(super) fn read_file_at_commit(
+pub(in crate::scenario) fn read_file_at_commit(
     repository: &Path,
     global_config: &Path,
     commit: &str,

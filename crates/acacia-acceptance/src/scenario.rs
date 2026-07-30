@@ -4,8 +4,10 @@ mod evidence;
 mod oracles;
 mod panic_support;
 mod plan;
+mod process_observation;
 mod processes;
 mod reviewed_assets;
+mod reviewed_cli;
 mod reviewed_input;
 mod reviewed_navigation;
 mod reviewed_persistence;
@@ -30,11 +32,8 @@ use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
 use adapters::InstalledAdapterRegistry;
-#[cfg(test)]
 pub(in crate::scenario) use adapters::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,
-    PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,
-    PLATFORM_WEB_RUST_LLD_ENV,
 };
 pub use adapters::{
     AssetServerAdapter, CliProcessAdapter, HeadlessCanvas, InputFrameAdapter,
@@ -42,6 +41,11 @@ pub use adapters::{
     LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, NavigationQueryAdapter,
     PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
     SemanticUiAdapter, TargetDeviceConfiguration,
+};
+#[cfg(test)]
+pub(in crate::scenario) use adapters::{
+    PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,
+    PLATFORM_WEB_RUST_LLD_ENV,
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
@@ -60,6 +64,8 @@ pub use plan::{ScenarioCompletionSink, ScenarioPlan};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 pub use reviewed_assets::ReviewedAssetAssertion;
 pub(crate) use reviewed_assets::ReviewedAssetDriver;
+pub use reviewed_cli::ReviewedCliAssertion;
+pub(crate) use reviewed_cli::ReviewedCliDriver;
 pub(crate) use reviewed_input::ReviewedInputDriver;
 pub use reviewed_input::{ReviewedInputAction, ReviewedInputAssertion, ReviewedInputGiven};
 pub use reviewed_navigation::ReviewedNavigationAssertion;

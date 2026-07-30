@@ -31,7 +31,7 @@ const PRODUCTION_LIMITS: RegistryPreflightLimits = RegistryPreflightLimits {
     max_total_dependencies: 4,
 };
 
-pub(super) fn preflight_production_registry(
+pub(in crate::scenario) fn preflight_production_registry(
     root: &Path,
     package_names: &[&str],
 ) -> Result<(), String> {

@@ -9,7 +9,7 @@ use acacia_pkg::{dependency::PackageDependency, lockfile::Lockfile, manifest::Pa
 use super::package_checkout_oracle::inspect_exact_checkout_files;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct CheckoutIdentity {
+pub(in crate::scenario) struct CheckoutIdentity {
     version: String,
     commit: String,
     release_marker: String,
@@ -17,7 +17,7 @@ pub(super) struct CheckoutIdentity {
     files_read_only: bool,
 }
 
-pub(super) fn inspect_checkouts(
+pub(in crate::scenario) fn inspect_checkouts(
     root: &Path,
     reviewed_lockfile: &Lockfile,
 ) -> Result<BTreeMap<String, CheckoutIdentity>, String> {
@@ -144,7 +144,7 @@ fn reviewed_entries(
     Ok(reviewed)
 }
 
-pub(super) fn reviewed_checkout_identities(
+pub(in crate::scenario) fn reviewed_checkout_identities(
     lockfile: &Lockfile,
 ) -> BTreeMap<String, CheckoutIdentity> {
     lockfile

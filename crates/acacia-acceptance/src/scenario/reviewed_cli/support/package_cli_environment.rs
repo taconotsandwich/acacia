@@ -8,7 +8,8 @@ use super::git_process::{
     apply_isolated_git_environment, create_isolated_git_config, validate_isolated_git_config,
 };
 
-pub(super) struct ChildEnvironment {
+#[derive(Debug)]
+pub(in crate::scenario) struct ChildEnvironment {
     home: PathBuf,
     xdg_cache: PathBuf,
     xdg_config: PathBuf,
@@ -19,7 +20,7 @@ pub(super) struct ChildEnvironment {
 }
 
 impl ChildEnvironment {
-    pub(super) fn create(scenario_root: &Path) -> Result<Self, String> {
+    pub(in crate::scenario) fn create(scenario_root: &Path) -> Result<Self, String> {
         let root = scenario_root.join("package-cli-user");
         let mut environment = Self {
             home: root.join("home"),
@@ -52,11 +53,11 @@ impl ChildEnvironment {
         Ok(environment)
     }
 
-    pub(super) fn registry_root(&self) -> PathBuf {
+    pub(in crate::scenario) fn registry_root(&self) -> PathBuf {
         self.application_cache_root().join("packages/registry")
     }
 
-    pub(super) fn git_cache_root(&self) -> PathBuf {
+    pub(in crate::scenario) fn git_cache_root(&self) -> PathBuf {
         self.application_cache_root().join("packages/git")
     }
 
@@ -70,7 +71,7 @@ impl ChildEnvironment {
         cache.join("acacia")
     }
 
-    pub(super) fn apply(&self, command: &mut Command) {
+    pub(in crate::scenario) fn apply(&self, command: &mut Command) {
         apply_isolated_git_environment(command, &self.git_config);
         command
             .env("HOME", &self.home)
@@ -82,7 +83,7 @@ impl ChildEnvironment {
             .env("APPDATA", &self.local_app_data);
     }
 
-    pub(super) fn validate(&self) -> Result<(), String> {
+    pub(in crate::scenario) fn validate(&self) -> Result<(), String> {
         validate_isolated_git_config(&self.git_config)
             .map_err(|error| format!("package CLI isolated Git config: {error}"))
     }

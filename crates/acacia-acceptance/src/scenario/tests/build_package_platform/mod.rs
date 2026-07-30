@@ -1,19 +1,9 @@
 mod android;
-mod artifact;
-mod git_process;
 mod gpu;
 mod invalid_build;
-mod inventory;
 mod javascript;
-mod local_registry;
-mod package_cache_oracle;
-mod package_checkout_oracle;
 mod package_cli;
-mod package_cli_checkout;
-mod package_cli_environment;
-mod package_cli_registry;
 mod package_component_worker;
-mod package_oracle;
 mod package_workspace;
 mod packages;
 mod process;
@@ -21,3 +11,9 @@ mod wasm;
 mod web;
 mod web_asset_manifest;
 mod web_expected;
+
+pub(super) use crate::scenario::reviewed_cli::{
+    artifact, git_process, inventory, local_registry, package_cache_oracle,
+    package_checkout_oracle, package_cli_checkout, package_cli_environment, package_cli_registry,
+    package_oracle,
+};

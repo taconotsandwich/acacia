@@ -24,7 +24,7 @@ const GIT_CONFIG: &str = ".c11-gitconfig";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LocalRegistry {
+pub(in crate::scenario) struct LocalRegistry {
     schema: String,
     version: u32,
     projects: Vec<LocalProject>,
@@ -43,9 +43,9 @@ struct LocalProject {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LocalDependency {
-    pub(super) name: String,
-    pub(super) requirement: String,
+pub(in crate::scenario) struct LocalDependency {
+    pub(in crate::scenario) name: String,
+    pub(in crate::scenario) requirement: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -60,18 +60,18 @@ struct LocalPackageVersion {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct PackageRealization {
-    pub(super) name: String,
-    pub(super) version: Version,
-    pub(super) commit: String,
-    pub(super) source: String,
-    pub(super) repository: PathBuf,
-    pub(super) dependencies: Vec<LocalDependency>,
+pub(in crate::scenario) struct PackageRealization {
+    pub(in crate::scenario) name: String,
+    pub(in crate::scenario) version: Version,
+    pub(in crate::scenario) commit: String,
+    pub(in crate::scenario) source: String,
+    pub(in crate::scenario) repository: PathBuf,
+    pub(in crate::scenario) dependencies: Vec<LocalDependency>,
 }
 
-pub(super) struct LocalProjectRequest {
-    pub(super) engine_version: Version,
-    pub(super) dependencies: HashMap<String, PackageDependency>,
+pub(in crate::scenario) struct LocalProjectRequest {
+    pub(in crate::scenario) engine_version: Version,
+    pub(in crate::scenario) dependencies: HashMap<String, PackageDependency>,
 }
 
 struct RepositorySetup {
@@ -120,7 +120,7 @@ impl Drop for RepositorySetup {
 }
 
 impl LocalRegistry {
-    pub(super) fn load(path: &Path) -> Result<Self, String> {
+    pub(in crate::scenario) fn load(path: &Path) -> Result<Self, String> {
         let bytes = read_bounded_artifact_file(path, None)
             .map_err(|error| format!("read immutable local registry: {error}"))?;
         let registry = serde_json::from_slice::<Self>(&bytes)
@@ -129,7 +129,7 @@ impl LocalRegistry {
         Ok(registry)
     }
 
-    pub(super) fn materialize_repositories(
+    pub(in crate::scenario) fn materialize_repositories(
         &mut self,
         workspace_root: &Path,
     ) -> Result<PathBuf, String> {
@@ -213,7 +213,7 @@ impl LocalRegistry {
         }
     }
 
-    pub(super) fn project(&self, id: &str) -> Result<LocalProjectRequest, String> {
+    pub(in crate::scenario) fn project(&self, id: &str) -> Result<LocalProjectRequest, String> {
         self.require_materialized()?;
         let project = self
             .projects
@@ -240,7 +240,7 @@ impl LocalRegistry {
         })
     }
 
-    pub(super) fn realization(
+    pub(in crate::scenario) fn realization(
         &self,
         name: &str,
         version: &Version,
@@ -250,7 +250,7 @@ impl LocalRegistry {
             .ok_or_else(|| format!("local registry has no realized package `{name}` v{version}"))
     }
 
-    pub(super) fn verify_repositories_unchanged(&self) -> Result<(), String> {
+    pub(in crate::scenario) fn verify_repositories_unchanged(&self) -> Result<(), String> {
         self.require_materialized()?;
         let mut repositories = BTreeSet::new();
         for realization in self.realizations.values() {
@@ -548,7 +548,7 @@ fn run_git(repository: &Path, arguments: &[&str]) -> Result<String, String> {
     )
 }
 
-pub(super) fn read_registry_file_at_commit(
+pub(in crate::scenario) fn read_registry_file_at_commit(
     repository: &Path,
     commit: &str,
     file: &str,
@@ -556,7 +556,7 @@ pub(super) fn read_registry_file_at_commit(
     read_file_at_commit(repository, &registry_git_config(repository)?, commit, file)
 }
 
-pub(super) fn registry_git_config(repository: &Path) -> Result<PathBuf, String> {
+pub(in crate::scenario) fn registry_git_config(repository: &Path) -> Result<PathBuf, String> {
     let root = repository.parent().ok_or_else(|| {
         format!(
             "local registry repository {} has no registry root",
