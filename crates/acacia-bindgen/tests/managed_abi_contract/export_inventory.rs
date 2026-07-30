@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use super::ManagedImport;
+use super::managed_imports::ManagedImport;
 
 struct ExcludedManagedImport {
     path: &'static str,
@@ -254,7 +254,7 @@ fn validate_managed_duplicates(
     for import in imports {
         if !import.cdecl {
             errors.push(format!(
-                "runtime import {}:{} for {} does not declare CallConvCdecl",
+                "runtime import {}:{} for {} does not declare the C calling convention",
                 relative_source(root, &import.source),
                 import.line,
                 import.symbol
@@ -322,7 +322,7 @@ fn validate_dynamic_exports(root: &Path, managed: &BTreeSet<String>, errors: &mu
     for symbol in DYNAMICALLY_RESOLVED_EXPORTS {
         if managed.contains(*symbol) {
             errors.push(format!(
-                "dynamic-only export exception {symbol} now has a LibraryImport declaration"
+                "dynamic-only export exception {symbol} now has a managed native import declaration"
             ));
         }
         let quoted = format!("\"{symbol}\"");
