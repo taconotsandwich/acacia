@@ -88,7 +88,10 @@ pub(super) fn load_coreclr_scripts(
         drop(_world_guard);
         return Err(rollback_coreclr_load(
             &mut app.world,
-            format!("failed to initialize CoreCLR scripts: {error}"),
+            format!(
+                "failed to initialize CoreCLR scripts: {}",
+                managed_bootstrap_detail(error)
+            ),
         ));
     }
     let dispatchers = host.resolve_project_dispatchers(&assembly, &assembly_stem);
@@ -108,6 +111,22 @@ pub(super) fn load_coreclr_scripts(
     acacia_script_cs::reconcile_managed_lifecycle_graph(app);
     tracing::info!("loaded CoreCLR scripts from {}", assembly.display());
     Ok(())
+}
+
+fn managed_bootstrap_detail(
+    fallback: acacia_script_cs::hosting::runtime::ScriptingError,
+) -> String {
+    let detail = std::env::var("ACACIA_MANAGED_BOOTSTRAP_ERROR")
+        .ok()
+        .map(|detail| detail.trim().to_owned())
+        .filter(|detail| !detail.is_empty());
+    match detail {
+        Some(detail) => {
+            std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+            detail
+        }
+        None => fallback.to_string(),
+    }
 }
 
 fn rollback_coreclr_load(world: &mut acacia_ecs::World, error: String) -> String {
@@ -140,4 +159,31 @@ pub(super) fn coreclr_runtime_config_stem(path: &std::path::Path) -> Option<Stri
         .and_then(|value| value.to_str())
         .and_then(|value| value.strip_suffix(".runtimeconfig.json"))
         .map(str::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::managed_bootstrap_detail;
+
+    #[test]
+    fn bootstrap_detail_reports_managed_exception_text_once() {
+        std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+        let fallback = acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1);
+        assert_eq!(
+            managed_bootstrap_detail(fallback),
+            acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1).to_string()
+        );
+
+        std::env::set_var(
+            "ACACIA_MANAGED_BOOTSTRAP_ERROR",
+            "  System.TypeInitializationException: registration failed\n   at Register()  ",
+        );
+        assert_eq!(
+            managed_bootstrap_detail(
+                acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1)
+            ),
+            "System.TypeInitializationException: registration failed\n   at Register()"
+        );
+        assert!(std::env::var_os("ACACIA_MANAGED_BOOTSTRAP_ERROR").is_none());
+    }
 }
