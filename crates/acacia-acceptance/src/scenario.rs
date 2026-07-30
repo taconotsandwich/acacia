@@ -40,11 +40,11 @@ pub(in crate::scenario) use adapters::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,
 };
 pub use adapters::{
-    AssetServerAdapter, CliProcessAdapter, HeadlessCanvas, ImportProcessAdapter, InputFrameAdapter,
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter,
-    LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, NavigationQueryAdapter,
-    PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
-    SemanticUiAdapter, TargetDeviceConfiguration,
+    AssetServerAdapter, CliProcessAdapter, EditorUiAdapter, HeadlessCanvas, ImportProcessAdapter,
+    InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
+    NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
+    ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
 };
 #[cfg(test)]
 pub(in crate::scenario) use adapters::{
@@ -343,6 +343,7 @@ pub struct ScenarioScope {
     runtime_play: Option<RuntimePlayAdapter>,
     asset_server: Option<AssetServerAdapter>,
     cli_process: Option<CliProcessAdapter>,
+    editor_ui: Option<EditorUiAdapter>,
     import_process: Option<ImportProcessAdapter>,
     input_frame: Option<InputFrameAdapter>,
     loopback: Option<LoopbackAdapter>,
@@ -456,6 +457,14 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::CliProcess)
         {
             self.install_cli_process()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::EditorUi)
+        {
+            self.install_editor_ui()?;
         }
         if self
             .plan()

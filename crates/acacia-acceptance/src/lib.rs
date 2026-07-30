@@ -83,7 +83,7 @@ pub use scenario::{
     project_complete_node_file, project_named_3d_node, project_world_roots,
     qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
     AppliedComponentRemovalProjection, AppliedReplicationEntryProjection,
-    AppliedReplicationMessageProjection, AssetServerAdapter, CliProcessAdapter,
+    AppliedReplicationMessageProjection, AssetServerAdapter, CliProcessAdapter, EditorUiAdapter,
     ExpectedOnePumpReplication, HeadlessCanvas, ImportProcessAdapter, InputFrameAdapter,
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter,
     LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,

@@ -176,7 +176,7 @@ impl InstalledAdapterRegistry {
 impl ScenarioScope {
     #[must_use]
     pub fn installed_adapter_reports(&self) -> Vec<InstalledAdapterReport> {
-        let mut reports = Vec::with_capacity(10);
+        let mut reports = Vec::with_capacity(11);
         if let Some(runtime_play) = &self.runtime_play {
             reports.push(runtime_play.installation());
         }
@@ -185,6 +185,9 @@ impl ScenarioScope {
         }
         if let Some(cli_process) = &self.cli_process {
             reports.push(cli_process.installation());
+        }
+        if let Some(editor_ui) = &self.editor_ui {
+            reports.push(editor_ui.installation());
         }
         if let Some(import_process) = &self.import_process {
             reports.push(import_process.installation());

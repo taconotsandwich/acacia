@@ -26,7 +26,6 @@ pub(crate) enum ExecutableRole {
     AcceptanceTest,
     ImportWorker,
     NativeScriptProbe,
-    #[cfg(test)]
     EditorUiDriver,
     #[cfg(test)]
     WasmBindgen,
@@ -39,7 +38,6 @@ impl ExecutableRole {
             Self::AcceptanceTest => "ACACIA_ACCEPTANCE_TEST_PATH",
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
             Self::NativeScriptProbe => "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
-            #[cfg(test)]
             Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
             #[cfg(test)]
             Self::WasmBindgen => "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH",
@@ -58,7 +56,6 @@ impl ExecutableRole {
             Self::NativeScriptProbe => {
                 acacia_dylib::dylib_filename("acacia-acceptance-native-script-probe")
             }
-            #[cfg(test)]
             Self::EditorUiDriver => {
                 format!("acacia-editor-shell{}", std::env::consts::EXE_SUFFIX)
             }
