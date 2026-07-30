@@ -1,4 +1,5 @@
 mod asset_server;
+mod input_frame;
 mod installation;
 mod loopback;
 mod persistence_store;
@@ -15,6 +16,7 @@ use super::{
 };
 
 pub use asset_server::AssetServerAdapter;
+pub use input_frame::InputFrameAdapter;
 pub(crate) use installation::fixed_timestep_seconds;
 pub(super) use installation::InstalledAdapterRegistry;
 pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl};

@@ -33,10 +33,10 @@ pub(in crate::scenario) use adapters::{
     PLATFORM_WEB_RUST_LLD_ENV,
 };
 pub use adapters::{
-    AssetServerAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
-    PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
-    TargetDeviceConfiguration,
+    AssetServerAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl,
+    InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession,
+    LoopbackSetupTransition, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
+    ScenarioAdapterResources, TargetDeviceConfiguration,
 };
 pub(crate) use evidence::ScenarioCompletionDraft;
 use evidence::ScenarioEvidenceDraft;
@@ -310,6 +310,7 @@ pub struct ScenarioScope {
     evidence: Option<ScenarioEvidenceDraft>,
     runtime_play: Option<RuntimePlayAdapter>,
     asset_server: Option<AssetServerAdapter>,
+    input_frame: Option<InputFrameAdapter>,
     loopback: Option<LoopbackAdapter>,
     persistence_store: Option<PersistenceStoreAdapter>,
     platform_build: Option<PlatformBuildAdapter>,
@@ -410,6 +411,14 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::AssetServer)
         {
             self.install_asset_server()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::InputFrame)
+        {
+            self.install_input_frame()?;
         }
         if self
             .plan()

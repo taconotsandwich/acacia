@@ -2,12 +2,118 @@ use std::collections::BTreeSet;
 
 use super::super::*;
 
+const INPUT_CONFIG: &str = r#"
+[input]
+log_capacity = 8
+
+[input.maps.Gameplay.actions.Jump]
+type = "Button"
+
+[[input.maps.Gameplay.actions.Jump.bindings]]
+path = "Keyboard/Space"
+"#;
+
 fn loopback_metadata() -> ScenarioMetadata {
     metadata_with(
         BTreeSet::from([ScenarioAdapter::Loopback]),
         ClockControl::None,
         RandomnessControl::None,
     )
+}
+
+fn input_frame_metadata(clock: ClockControl, randomness: RandomnessControl) -> ScenarioMetadata {
+    metadata_with(
+        BTreeSet::from([ScenarioAdapter::InputFrame]),
+        clock,
+        randomness,
+    )
+}
+
+#[test]
+fn input_frame_owns_configured_resource_and_fixed_clock_readback() {
+    let metadata = input_frame_metadata(
+        ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
+        RandomnessControl::None,
+    );
+    let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+    let scenario_root = install_planned_workspace(&mut scope);
+    let working_root = scope.fixture().unwrap().working_root().to_owned();
+
+    assert!(scope.input_frame().unwrap().resource().is_err());
+    scope
+        .input_frame()
+        .unwrap()
+        .configure_from_toml(INPUT_CONFIG)
+        .unwrap();
+    let resource = scope.input_frame().unwrap().resource().unwrap();
+    assert!(resource.interner.lookup("Gameplay/Jump").is_some());
+    assert_eq!(
+        resource.tick_rate.to_bits(),
+        f64::from(1.0_f32 / 60.0).to_bits()
+    );
+    drop(resource);
+    assert!(scope
+        .input_frame()
+        .unwrap()
+        .configure_from_toml(INPUT_CONFIG)
+        .unwrap_err()
+        .contains("configured more than once"));
+    let reports = scope.installed_adapter_reports();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].adapter(), ScenarioAdapter::InputFrame);
+    assert_eq!(reports[0].filesystem_root(), working_root);
+    assert_eq!(
+        reports[0].clock(),
+        InstalledClockControl::FixedSeconds {
+            seconds_bits: (1.0_f32 / 60.0).to_bits(),
+        }
+    );
+    assert_eq!(reports[0].randomness(), InstalledRandomnessControl::None);
+
+    let report = scope.teardown().unwrap();
+    assert!(report.is_success(), "{report}");
+    assert!(scope.input_frame().unwrap().resource().is_err());
+    assert!(!scenario_root.exists());
+    let close = report
+        .phases()
+        .iter()
+        .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
+        .unwrap();
+    assert!(close.observations.iter().any(|observation| {
+        observation.resource == "input-frame" && observation.detail == "adapter closed"
+    }));
+}
+
+#[test]
+fn input_frame_rejects_unconsumed_clock_and_randomness_controls() {
+    for (clock, randomness, expected) in [
+        (
+            ClockControl::None,
+            RandomnessControl::None,
+            "requires a reviewed fixed timestep",
+        ),
+        (
+            ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap()),
+            RandomnessControl::Seed(41),
+            "no random-seed consumer",
+        ),
+    ] {
+        let metadata = input_frame_metadata(clock, randomness);
+        let (mut scope, _) = installed_scope_with_metadata("falling_body", metadata);
+        let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
+        let scenario_root = workspace.scenario_root().to_owned();
+
+        let error = scope.install_fixture(workspace).unwrap_err();
+        let report = scope.teardown().unwrap();
+
+        assert!(error.contains(expected), "{error}");
+        assert!(!report.is_success());
+        assert!(report.failures().any(|failure| {
+            failure.phase == ScenarioTeardownPhase::CloseAdapters
+                && failure.message.contains(expected)
+        }));
+        assert!(!scenario_root.exists());
+    }
 }
 
 #[test]
