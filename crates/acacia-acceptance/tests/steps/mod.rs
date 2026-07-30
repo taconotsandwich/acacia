@@ -49,6 +49,7 @@ mod reviewed_managed;
 mod reviewed_native_scripts;
 mod reviewed_navigation;
 mod reviewed_persistence;
+mod reviewed_platform_build;
 mod reviewed_runtime;
 mod reviewed_semantic_ui;
 mod reviewed_unroutable_script;

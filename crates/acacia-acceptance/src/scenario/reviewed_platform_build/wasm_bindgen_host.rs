@@ -7,10 +7,11 @@ use std::{
 
 use serde::Deserialize;
 
-use super::super::super::executable_artifacts::{
-    HostedExecutableArtifact, RequiredExecutableArtifact,
+use crate::{
+    bounded_file::read_bounded_nofollow_regular_file,
+    bounded_process::run_bounded,
+    executable_artifact::{HostedExecutableArtifact, RequiredExecutableArtifact},
 };
-use crate::{bounded_file::read_bounded_nofollow_regular_file, bounded_process::run_bounded};
 
 pub(super) const LOCKED_WASM_BINDGEN_VERSION: &str = "0.2.126";
 const CARGO_LOCK_LIMIT: u64 = 8 * 1024 * 1024;

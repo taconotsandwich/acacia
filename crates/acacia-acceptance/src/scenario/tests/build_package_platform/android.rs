@@ -1,20 +1,15 @@
 use std::{collections::BTreeSet, path::Path};
 
 mod elf_preflight;
+mod elf_validation;
 
 use acacia_build::TargetPlatform;
-use goblin::elf::{
-    dynamic::DF_1_PIE,
-    header::{ELFCLASS64, ELFDATA2LSB, EM_AARCH64, ET_DYN},
-    program_header::{PF_X, PT_DYNAMIC, PT_INTERP, PT_LOAD},
-    section_header::SHN_UNDEF,
-    sym::{STB_GLOBAL, STB_WEAK, STT_FUNC, STV_DEFAULT, STV_PROTECTED},
-    Elf,
-};
 
-use self::elf_preflight::preflight_aarch64_elf;
+use self::elf_validation::require_aarch64_runtime_shared_object;
 use super::{
-    artifact::{PlatformBuildArtifact, PlatformBuildCase, PlatformFileArtifact},
+    artifact::{
+        PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations, PlatformFileArtifact,
+    },
     inventory::{file, paths, read_file},
     process::{build_and_publish, run_platform_build_scenario},
 };
@@ -46,7 +41,11 @@ fn real_android_release_build_stages_exact_producer_artifacts() {
 #[test]
 #[ignore = "invoked only as the isolated Android platform-build worker"]
 fn android_release_build_worker() {
-    build_and_publish(PlatformBuildCase::AndroidRelease, TargetPlatform::Android);
+    build_and_publish(
+        PlatformBuildCase::AndroidRelease,
+        TargetPlatform::Android,
+        project_android_release,
+    );
 }
 
 fn inspect_android_release(
@@ -54,16 +53,132 @@ fn inspect_android_release(
     artifact: &PlatformBuildArtifact,
 ) -> Result<(), String> {
     artifact.validate_header(PlatformBuildCase::AndroidRelease)?;
-    if artifact.rust_target != "aarch64-linux-android"
-        || artifact.build_root != BUILD_ROOT
-        || artifact.linked_root != LINKED_ROOT
-        || artifact.bundle_root != BUNDLE_ROOT
-    {
+    let projected = project_android_release(workspace_root, artifact);
+    if artifact.observations()? != &projected {
         return Err(format!(
-            "Android build identity differs from the reviewed arm64 release layout: {artifact:#?}"
+            "Android worker observations differ from independent parent projection: \
+             worker={:#?}, parent={projected:#?}",
+            artifact.observations()?
         ));
     }
+    let PlatformBuildObservations::Android {
+        gradle_project,
+        runtime_library_machine,
+        runtime_library_provenance,
+        staging_provenance,
+    } = projected
+    else {
+        unreachable!("Android projector always returns Android observations")
+    };
+    let expected = [
+        (
+            "gradle-project.projection",
+            gradle_project,
+            "the exact reviewed settings, manifest, sources, and assets",
+        ),
+        (
+            "runtime-library.machine",
+            runtime_library_machine,
+            "AArch64 in arm64-v8a/libacacia_runtime.so",
+        ),
+        (
+            "runtime-library.provenance",
+            runtime_library_provenance,
+            "the independently inspected retained producer artifact",
+        ),
+        (
+            "staging.provenance",
+            staging_provenance,
+            "every producer-derived staged runtime, data, and script file length and digest equals its retained producer artifact",
+        ),
+    ];
+    let mismatches = expected
+        .into_iter()
+        .filter_map(|(id, actual, expected)| {
+            (actual != expected).then(|| format!("{id}: {actual}"))
+        })
+        .collect::<Vec<_>>();
+    if mismatches.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Android release observation mismatch(es): {}",
+            mismatches.join("; ")
+        ))
+    }
+}
 
+fn project_android_release(
+    workspace_root: &Path,
+    artifact: &PlatformBuildArtifact,
+) -> PlatformBuildObservations {
+    PlatformBuildObservations::Android {
+        gradle_project: project(
+            "the exact reviewed settings, manifest, sources, and assets",
+            validate_android_project(workspace_root, artifact),
+        ),
+        runtime_library_machine: project(
+            "AArch64 in arm64-v8a/libacacia_runtime.so",
+            validate_runtime_machine(workspace_root, artifact),
+        ),
+        runtime_library_provenance: project(
+            "the independently inspected retained producer artifact",
+            validate_runtime_provenance(workspace_root, artifact),
+        ),
+        staging_provenance: project(
+            "every producer-derived staged runtime, data, and script file length and digest equals its retained producer artifact",
+            validate_staging_provenance(workspace_root, artifact),
+        ),
+    }
+}
+
+fn validate_android_identity(artifact: &PlatformBuildArtifact) -> Result<(), String> {
+    if let Some(error) = &artifact.build_error {
+        return Err(error.clone());
+    }
+    if artifact.rust_target == "aarch64-linux-android"
+        && artifact.build_root == BUILD_ROOT
+        && artifact.linked_root == LINKED_ROOT
+        && artifact.bundle_root == BUNDLE_ROOT
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "build identity differs from the reviewed arm64 release layout: {artifact:#?}"
+        ))
+    }
+}
+
+fn validate_android_project(
+    workspace_root: &Path,
+    artifact: &PlatformBuildArtifact,
+) -> Result<(), String> {
+    validate_android_identity(artifact)?;
+    validate_generated_project(workspace_root, artifact)?;
+    let expected_bundle = expected_android_bundle(workspace_root, artifact)?;
+    validate_android_asset_manifest(workspace_root, artifact, &expected_bundle)?;
+    validate_bundle_inventory(artifact, &expected_bundle)
+}
+
+fn validate_runtime_machine(
+    workspace_root: &Path,
+    artifact: &PlatformBuildArtifact,
+) -> Result<(), String> {
+    let staged = file(
+        &artifact.bundle_files,
+        &format!("{MAIN_ROOT}/jniLibs/arm64-v8a/libacacia_runtime.so"),
+    )?;
+    require_aarch64_runtime_shared_object(
+        &read_file(workspace_root, staged)?,
+        "staged Android runtime",
+        NATIVE_ACTIVITY_ENTRY_EXPORT,
+    )
+}
+
+fn validate_runtime_provenance(
+    workspace_root: &Path,
+    artifact: &PlatformBuildArtifact,
+) -> Result<(), String> {
     let runtime_source = file(
         &artifact.linked_files,
         &format!("{LINKED_ROOT}/libacacia_runtime.so"),
@@ -77,12 +192,23 @@ fn inspect_android_release(
         &read_file(workspace_root, runtime_source)?,
         "linked Android runtime",
         NATIVE_ACTIVITY_ENTRY_EXPORT,
+    )
+}
+
+fn validate_staging_provenance(
+    workspace_root: &Path,
+    artifact: &PlatformBuildArtifact,
+) -> Result<(), String> {
+    validate_android_identity(artifact)?;
+    let runtime_source = file(
+        &artifact.linked_files,
+        &format!("{LINKED_ROOT}/libacacia_runtime.so"),
     )?;
-    require_aarch64_runtime_shared_object(
-        &read_file(workspace_root, runtime_staged)?,
-        "staged Android runtime",
-        NATIVE_ACTIVITY_ENTRY_EXPORT,
+    let runtime_staged = file(
+        &artifact.bundle_files,
+        &format!("{MAIN_ROOT}/jniLibs/arm64-v8a/libacacia_runtime.so"),
     )?;
+    assert_same_artifact(runtime_source, runtime_staged, "Android runtime staging")?;
     validate_linked_inventory(artifact)?;
     for required in ["data/runtime.bin", "data/catalog.bin"] {
         file(&artifact.linked_files, &format!("{LINKED_ROOT}/{required}"))?;
@@ -92,22 +218,42 @@ fn inspect_android_release(
         )?;
     }
 
+    let expected_bundle = expected_android_bundle(workspace_root, artifact)?;
+    validate_android_asset_manifest(workspace_root, artifact, &expected_bundle)?;
+    validate_bundle_inventory(artifact, &expected_bundle)
+}
+
+fn expected_android_bundle(
+    workspace_root: &Path,
+    artifact: &PlatformBuildArtifact,
+) -> Result<BTreeSet<String>, String> {
     let mut expected_bundle = static_bundle_paths();
     map_data_artifacts(artifact, &mut expected_bundle)?;
     map_script_artifacts(workspace_root, artifact, &mut expected_bundle)?;
-    validate_android_asset_manifest(workspace_root, artifact, &expected_bundle)?;
-    validate_generated_project(workspace_root, artifact)?;
+    Ok(expected_bundle)
+}
 
+fn validate_bundle_inventory(
+    artifact: &PlatformBuildArtifact,
+    expected_bundle: &BTreeSet<String>,
+) -> Result<(), String> {
     let observed = paths(&artifact.bundle_files)
         .into_iter()
         .map(str::to_owned)
         .collect::<BTreeSet<_>>();
-    if observed != expected_bundle {
+    if observed != *expected_bundle {
         return Err(format!(
             "Android bundle inventory differs from the exact producer projection:\nexpected {expected_bundle:#?}\nobserved {observed:#?}"
         ));
     }
     Ok(())
+}
+
+fn project(expected: &str, result: Result<(), String>) -> String {
+    match result {
+        Ok(()) => expected.to_owned(),
+        Err(error) => error,
+    }
 }
 
 fn validate_linked_inventory(artifact: &PlatformBuildArtifact) -> Result<(), String> {
@@ -351,136 +497,6 @@ fn assert_same_artifact(
         ));
     }
     Ok(())
-}
-
-fn require_aarch64_runtime_shared_object(
-    bytes: &[u8],
-    label: &str,
-    required_export: &str,
-) -> Result<(), String> {
-    preflight_aarch64_elf(bytes, label)?;
-    let elf = Elf::parse(bytes)
-        .map_err(|error| format!("{label} is not a parseable ELF object: {error}"))?;
-    if elf.header.e_ident[4] != ELFCLASS64
-        || elf.header.e_ident[5] != ELFDATA2LSB
-        || elf.header.e_type != ET_DYN
-        || elf.header.e_machine != EM_AARCH64
-    {
-        return Err(format!(
-            "{label} is not a little-endian ELF64 AArch64 dynamic object"
-        ));
-    }
-    if elf
-        .program_headers
-        .iter()
-        .any(|header| header.p_type == PT_INTERP)
-        || elf
-            .dynamic
-            .as_ref()
-            .is_some_and(|dynamic| dynamic.info.flags_1 & DF_1_PIE != 0)
-    {
-        return Err(format!(
-            "{label} is a PIE/interpreter-bearing object, not an Android shared library"
-        ));
-    }
-    let byte_length = u64::try_from(bytes.len())
-        .map_err(|_| format!("{label} byte length cannot be represented as an ELF64 file size"))?;
-    for header in elf
-        .program_headers
-        .iter()
-        .filter(|header| header.p_type == PT_LOAD)
-    {
-        if header.p_filesz > header.p_memsz {
-            return Err(format!(
-                "{label} has a load segment whose file size exceeds its memory size"
-            ));
-        }
-        if header
-            .p_offset
-            .checked_add(header.p_filesz)
-            .is_none_or(|end| end > byte_length)
-        {
-            return Err(format!(
-                "{label} has a load segment whose file range extends past the object bytes"
-            ));
-        }
-    }
-    let load_segments = elf
-        .program_headers
-        .iter()
-        .filter(|header| header.p_type == PT_LOAD && header.p_filesz > 0)
-        .collect::<Vec<_>>();
-    if !load_segments
-        .iter()
-        .any(|header| header.p_flags & PF_X != 0)
-    {
-        return Err(format!("{label} has no executable load segment"));
-    }
-    let dynamic_segments = elf
-        .program_headers
-        .iter()
-        .filter(|header| header.p_type == PT_DYNAMIC && header.p_filesz > 0)
-        .collect::<Vec<_>>();
-    if dynamic_segments.len() != 1
-        || !load_segments.iter().any(|load| {
-            segment_contains_file(load, dynamic_segments[0])
-                && segment_contains_memory(load, dynamic_segments[0])
-        })
-    {
-        return Err(format!(
-            "{label} does not have one dynamic table mapped by a load segment"
-        ));
-    }
-    let exported_entry = elf.dynsyms.iter().any(|symbol| {
-        symbol.st_type() == STT_FUNC
-            && matches!(symbol.st_bind(), STB_GLOBAL | STB_WEAK)
-            && matches!(symbol.st_visibility(), STV_DEFAULT | STV_PROTECTED)
-            && symbol.st_shndx != SHN_UNDEF as usize
-            && elf.dynstrtab.get_at(symbol.st_name) == Some(required_export)
-            && load_segments.iter().any(|load| {
-                load.p_flags & PF_X != 0
-                    && range_contains(
-                        load.p_vaddr,
-                        load.p_memsz,
-                        symbol.st_value,
-                        symbol.st_size.max(1),
-                    )
-            })
-    });
-    if !exported_entry {
-        return Err(format!(
-            "{label} has no mapped exported function `{required_export}`"
-        ));
-    }
-    Ok(())
-}
-
-fn segment_contains_file(
-    owner: &goblin::elf::ProgramHeader,
-    nested: &goblin::elf::ProgramHeader,
-) -> bool {
-    range_contains(
-        owner.p_offset,
-        owner.p_filesz,
-        nested.p_offset,
-        nested.p_filesz,
-    )
-}
-
-fn segment_contains_memory(
-    owner: &goblin::elf::ProgramHeader,
-    nested: &goblin::elf::ProgramHeader,
-) -> bool {
-    range_contains(owner.p_vaddr, owner.p_memsz, nested.p_vaddr, nested.p_memsz)
-}
-
-fn range_contains(owner_start: u64, owner_len: u64, nested_start: u64, nested_len: u64) -> bool {
-    owner_start
-        .checked_add(owner_len)
-        .zip(nested_start.checked_add(nested_len))
-        .is_some_and(|(owner_end, nested_end)| {
-            nested_start >= owner_start && nested_end <= owner_end
-        })
 }
 
 fn reviewed_settings_gradle() -> &'static str {

@@ -43,11 +43,30 @@ pub(in crate::scenario) struct PlatformBuildArtifact {
     pub android_sdk_root: Option<String>,
     pub rust_target: String,
     pub profile: String,
+    pub build_error: Option<String>,
     pub build_root: String,
     pub linked_root: String,
     pub bundle_root: String,
     pub linked_files: Vec<PlatformFileArtifact>,
     pub bundle_files: Vec<PlatformFileArtifact>,
+    pub observations: Option<PlatformBuildObservations>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(tag = "target", rename_all = "kebab-case", deny_unknown_fields)]
+pub(in crate::scenario) enum PlatformBuildObservations {
+    Android {
+        gradle_project: String,
+        runtime_library_machine: String,
+        runtime_library_provenance: String,
+        staging_provenance: String,
+    },
+    Web {
+        wasm_export: String,
+        javascript_runtime_call: String,
+        bundle_projection: String,
+        managed_boot_script_count: u64,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -87,6 +106,29 @@ impl PlatformBuildArtifact {
                 self.profile
             ));
         }
+        let observations = self.observations.as_ref().ok_or_else(|| {
+            "platform build result does not contain structural observations".to_owned()
+        })?;
+        if !matches!(
+            (expected_case, observations),
+            (
+                PlatformBuildCase::AndroidRelease,
+                PlatformBuildObservations::Android { .. }
+            ) | (
+                PlatformBuildCase::WebRelease,
+                PlatformBuildObservations::Web { .. }
+            )
+        ) {
+            return Err(format!(
+                "platform build observation target differs from {expected_case:?}"
+            ));
+        }
         Ok(())
+    }
+
+    pub(in crate::scenario) fn observations(&self) -> Result<&PlatformBuildObservations, String> {
+        self.observations
+            .as_ref()
+            .ok_or_else(|| "platform build result has no structural observations".to_owned())
     }
 }

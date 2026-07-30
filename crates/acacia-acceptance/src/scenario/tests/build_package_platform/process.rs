@@ -1,14 +1,12 @@
 mod child;
 mod output;
-mod wasm_bindgen_host;
-mod worker_host;
 
 use std::{
     collections::BTreeSet,
+    ffi::OsString,
+    fs,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
     sync::Mutex,
-    time::Duration,
 };
 
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality, RequirementId};
@@ -17,42 +15,50 @@ pub(super) use self::child::build_and_publish;
 pub(super) use self::output::{
     drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
 };
-use self::wasm_bindgen_host::prepare_wasm_bindgen;
-use self::worker_host::{observed_toolchain_executable_identity, prepare_worker_host};
-use super::super::super::{PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV};
-use super::super::executable_artifacts::{ExecutableRole, RequiredExecutableArtifact};
+use super::super::executable_artifacts::ExecutableRole;
 use super::super::{metadata_with, test_evidence_authority};
-use super::{
-    artifact::{PlatformBuildArtifact, PlatformBuildCase, RESULT_SCHEMA, RESULT_VERSION},
-    inventory::validate_tree,
-};
+use super::artifact::{PlatformBuildArtifact, PlatformBuildCase};
 use crate::{
-    bounded_process::{display_output, BoundedPipeCapture},
-    collect_host_capability_probes,
-    contract::runner_capability,
-    identify_fixture_source, preflight_runner_capability_environment,
-    validate_runner_capability_declaration_environment, AcceptanceEnvironment, AutomationMode,
-    CapabilityExecutionDecision, CapabilityPreflightOutcome, CapabilityPreflightReason,
-    ClockControl, ExecutionTarget, FixtureIdentity, FixtureSourceKind, FixtureWorkspace,
-    GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter, ScenarioCapability,
-    ScenarioCompletionSink, ScenarioExecutionId, ScenarioMetadata, ScenarioPlan, ScenarioScope,
+    collect_host_capability_probes, contract::runner_capability, identify_fixture_source,
+    preflight_runner_capability_environment, validate_runner_capability_declaration_environment,
+    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, CapabilityPreflightOutcome,
+    CapabilityPreflightReason, ClockControl, ExecutionTarget, FixtureIdentity, FixtureSourceKind,
+    FixtureWorkspace, GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter,
+    ScenarioCapability, ScenarioCompletionSink, ScenarioExecutionId, ScenarioMetadata,
+    ScenarioPlan, ScenarioScope,
 };
 
 const FIXTURE_NAME: &str = "c11_platform_build";
-const RESULT_FILE: &str = "platform-build-result.json";
-const RESULT_LIMIT: u64 = 512 * 1024;
-const WORKER_ROOT_ENV: &str = "ACACIA_ACCEPTANCE_PLATFORM_BUILD_ROOT";
-const WORKER_RESULT_ENV: &str = "ACACIA_ACCEPTANCE_PLATFORM_BUILD_RESULT";
-const WORKER_TIMEOUT: Duration = Duration::from_secs(3_600);
 
 static PLATFORM_BUILD_SERIAL: Mutex<()> = Mutex::new(());
+
+struct EnvironmentGuard {
+    name: &'static str,
+    previous: Option<OsString>,
+}
+
+impl EnvironmentGuard {
+    fn install(name: &'static str, value: &Path) -> Self {
+        let previous = std::env::var_os(name);
+        std::env::set_var(name, value);
+        Self { name, previous }
+    }
+}
+
+impl Drop for EnvironmentGuard {
+    fn drop(&mut self) {
+        if let Some(previous) = &self.previous {
+            std::env::set_var(self.name, previous);
+        } else {
+            std::env::remove_var(self.name);
+        }
+    }
+}
 
 pub(super) struct PlatformBuildScenario {
     source_identity: FixtureIdentity,
     working_root: PathBuf,
     scenario_root: PathBuf,
-    import_worker: RequiredExecutableArtifact,
-    wasm_bindgen: Option<RequiredExecutableArtifact>,
     scope: ScenarioScope,
 }
 
@@ -82,17 +88,6 @@ impl PlatformBuildScenario {
             ));
         }
 
-        let import_worker =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
-                .map_err(|error| format!("capture platform-build import worker: {error}"))?;
-        let wasm_bindgen = if case == PlatformBuildCase::WebRelease {
-            Some(
-                RequiredExecutableArtifact::from_environment(ExecutableRole::WasmBindgen)
-                    .map_err(|error| format!("capture exact wasm-bindgen executable: {error}"))?,
-            )
-        } else {
-            None
-        };
         let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let identity = identify_fixture_source(
             FIXTURE_NAME,
@@ -131,8 +126,6 @@ impl PlatformBuildScenario {
             source_identity: identity,
             working_root,
             scenario_root,
-            import_worker,
-            wasm_bindgen,
             scope,
         })
     }
@@ -142,139 +135,12 @@ impl PlatformBuildScenario {
     }
 
     pub(super) fn run(&mut self, case: PlatformBuildCase) -> Result<PlatformBuildArtifact, String> {
-        self.import_worker
-            .validate_unchanged()
-            .map_err(|error| format!("validate platform-build import worker: {error}"))?;
-        let result_path = self.working_root.join(RESULT_FILE);
-        if path_entry_exists(&result_path)? {
-            return Err(format!(
-                "platform-build result already exists at {}",
-                result_path.display()
-            ));
-        }
-
-        let prepared_wasm_bindgen = self
-            .wasm_bindgen
-            .as_ref()
-            .map(|retained| prepare_wasm_bindgen(&self.working_root, retained))
-            .transpose()?;
-        let worker_host = prepare_worker_host(&self.scenario_root, &self.import_worker)?;
-        let mut command = Command::new(worker_host.test_executable());
-        command
-            .args([
-                "--exact",
-                case.helper_name(),
-                "--ignored",
-                "--nocapture",
-                "--test-threads=1",
-            ])
-            .stdin(Stdio::null());
-        BoundedPipeCapture::configure(&mut command);
-        let expected_probe_id = self.scope.platform_build()?.probe_id()?;
-        let expected_android_sdk_root = self.scope.platform_build()?.android_sdk_root()?;
-        self.scope.platform_build()?.configure_child(&mut command)?;
-        let expected_toolchain_executable_identity = match &prepared_wasm_bindgen {
-            Some(prepared) => self
-                .scope
-                .platform_build()?
-                .web_executable_identity_token(prepared.identity())?,
-            None => self
-                .scope
-                .platform_build()?
-                .toolchain_executable_identity_token()?,
-        };
-        command
-            .env(WORKER_ROOT_ENV, &self.working_root)
-            .env(WORKER_RESULT_ENV, &result_path)
-            .env(
-                ExecutableRole::ImportWorker.environment_variable(),
-                worker_host.import_worker.canonical_path(),
-            );
-        if let Some(prepared) = &prepared_wasm_bindgen {
-            command.env(
-                ExecutableRole::WasmBindgen.environment_variable(),
-                prepared.canonical_path(),
-            );
-        }
-        command.env(
-            PLATFORM_EXECUTABLE_IDENTITY_ENV,
-            &expected_toolchain_executable_identity,
-        );
-        if command.get_current_dir() != Some(self.working_root.as_path()) {
-            return Err(format!(
-                "platform-build adapter did not bind child cwd to {}",
-                self.working_root.display()
-            ));
-        }
-        let process = self
-            .scope
-            .processes_mut()
-            .spawn(format!("platform-{}-worker", case.as_str()), &mut command)?;
-        let stdout = self
-            .scope
-            .processes_mut()
-            .take_stdout(process)?
-            .ok_or_else(|| "platform-build worker stdout pipe was not available".to_owned())?;
-        let stderr = self
-            .scope
-            .processes_mut()
-            .take_stderr(process)?
-            .ok_or_else(|| "platform-build worker stderr pipe was not available".to_owned())?;
-        let description = format!("platform {} worker", case.as_str());
-        let mut capture = BoundedPipeCapture::from_pipes(stdout, stderr, &description)?;
-        let wait = wait_for_worker_exit(
-            self.scope.processes_mut(),
-            process,
-            &mut capture,
-            &description,
-            WORKER_TIMEOUT,
-        );
-        let drain = drain_worker_processes(self.scope.processes_mut());
-        let output = capture.finish(&description);
-        let mut execution_failures = output.issues;
-        if let Err(error) = &wait {
-            execution_failures.push(error.clone());
-        }
-        if let Err(error) = drain {
-            execution_failures.push(error);
-        }
-        if !execution_failures.is_empty() {
-            return Err(format!(
-                "{}; stdout: {}; stderr: {}",
-                execution_failures.join("; "),
-                display_output(&output.stdout),
-                display_output(&output.stderr)
-            ));
-        }
-        let status = wait.expect("successful wait must retain platform worker status");
-        if !status.success() {
-            return Err(format!(
-                "platform {} worker failed with {status}\nstdout:\n{}\nstderr:\n{}",
-                case.as_str(),
-                display_output(&output.stdout),
-                display_output(&output.stderr),
-            ));
-        }
-        self.scope.platform_build()?.validate_retained_inputs()?;
-        worker_host.validate_unchanged(&self.import_worker)?;
-        if let (Some(prepared), Some(retained)) = (&prepared_wasm_bindgen, &self.wasm_bindgen) {
-            prepared.validate_unchanged(retained)?;
-            retained
-                .validate_unchanged()
-                .map_err(|error| format!("validate retained wasm-bindgen executable: {error}"))?;
-        }
+        let artifact =
+            crate::scenario::reviewed_platform_build::process::execute(&mut self.scope, case)?;
         self.source_identity
             .validate_current_source()
             .map_err(|error| format!("validate platform-build fixture source: {error}"))?;
-
-        read_result(
-            &result_path,
-            &self.working_root,
-            case,
-            &expected_probe_id,
-            &expected_toolchain_executable_identity,
-            expected_android_sdk_root.as_deref(),
-        )
+        Ok(artifact)
     }
 
     pub(super) fn finish(mut self) -> Result<(), String> {
@@ -293,14 +159,6 @@ impl PlatformBuildScenario {
         if let Err(error) = self.source_identity.validate_current_source() {
             violations.push(format!("platform-build fixture source changed: {error}"));
         }
-        if let Err(error) = self.import_worker.validate_unchanged() {
-            violations.push(format!("platform-build import worker changed: {error}"));
-        }
-        if let Some(wasm_bindgen) = &self.wasm_bindgen {
-            if let Err(error) = wasm_bindgen.validate_unchanged() {
-                violations.push(format!("retained wasm-bindgen executable changed: {error}"));
-            }
-        }
         if violations.is_empty() {
             Ok(())
         } else {
@@ -313,9 +171,30 @@ pub(super) fn run_platform_build_scenario(
     case: PlatformBuildCase,
     inspect: impl FnOnce(&Path, &PlatformBuildArtifact) -> Result<(), String>,
 ) -> Result<(), String> {
+    let _environment = crate::executable_artifact::TEST_EXECUTABLE_ENVIRONMENT_LOCK
+        .lock()
+        .map_err(|_| "platform-build executable environment lock is poisoned".to_owned())?;
     let _serial = PLATFORM_BUILD_SERIAL
         .lock()
         .map_err(|_| "platform-build serial execution lock is poisoned".to_owned())?;
+    let worker_root = tempfile::tempdir()
+        .map_err(|error| format!("create platform-build acceptance worker root: {error}"))?;
+    let worker = worker_root
+        .path()
+        .join(ExecutableRole::AcceptanceTest.file_name());
+    fs::copy(
+        std::env::current_exe()
+            .map_err(|error| format!("resolve platform-build test executable: {error}"))?,
+        &worker,
+    )
+    .map_err(|error| format!("copy platform-build acceptance worker: {error}"))?;
+    let worker = worker
+        .canonicalize()
+        .map_err(|error| format!("canonicalize platform-build acceptance worker: {error}"))?;
+    let _worker_environment = EnvironmentGuard::install(
+        ExecutableRole::AcceptanceTest.environment_variable(),
+        &worker,
+    );
     let mut scenario = PlatformBuildScenario::new(case)?;
     let outcome = scenario
         .run(case)
@@ -329,65 +208,6 @@ pub(super) fn run_platform_build_scenario(
             "{error}; platform-build teardown also failed: {finish_error}"
         )),
     }
-}
-
-fn read_result(
-    result_path: &Path,
-    workspace_root: &Path,
-    expected_case: PlatformBuildCase,
-    expected_probe_id: &str,
-    expected_toolchain_executable_identity: &str,
-    expected_android_sdk_root: Option<&Path>,
-) -> Result<PlatformBuildArtifact, String> {
-    let bytes = read_bounded_regular_file(result_path, RESULT_LIMIT, "platform-build result")?;
-    if bytes.is_empty() {
-        return Err("platform-build result is empty".to_owned());
-    }
-    let artifact = serde_json::from_slice::<PlatformBuildArtifact>(&bytes)
-        .map_err(|error| format!("parse platform-build result: {error}"))?;
-    let canonical = serde_json::to_vec(&artifact)
-        .map_err(|error| format!("canonicalize platform-build result: {error}"))?;
-    if bytes != canonical {
-        return Err("platform-build result is not exact canonical JSON".to_owned());
-    }
-    artifact.validate_header(expected_case)?;
-    if artifact.toolchain_probe_id != expected_probe_id {
-        return Err(format!(
-            "platform-build child used probe `{}` instead of retained `{expected_probe_id}`",
-            artifact.toolchain_probe_id
-        ));
-    }
-    if artifact.toolchain_executable_identity != expected_toolchain_executable_identity {
-        return Err(format!(
-            "platform-build child used toolchain executable identity `{}` instead of retained \
-             `{expected_toolchain_executable_identity}`",
-            artifact.toolchain_executable_identity
-        ));
-    }
-    let expected_android_sdk_root = expected_android_sdk_root
-        .map(|path| {
-            path.to_str().map(str::to_owned).ok_or_else(|| {
-                format!("retained Android SDK path is not UTF-8: {}", path.display())
-            })
-        })
-        .transpose()?;
-    if artifact.android_sdk_root != expected_android_sdk_root {
-        return Err(format!(
-            "platform-build child used Android SDK {:?} instead of retained {:?}",
-            artifact.android_sdk_root, expected_android_sdk_root
-        ));
-    }
-    validate_tree(
-        workspace_root,
-        &artifact.linked_root,
-        &artifact.linked_files,
-    )?;
-    validate_tree(
-        workspace_root,
-        &artifact.bundle_root,
-        &artifact.bundle_files,
-    )?;
-    Ok(artifact)
 }
 
 fn required_platform_decision(

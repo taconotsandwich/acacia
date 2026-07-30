@@ -1,46 +1,4 @@
 disputed_given!(
-    retained_android_producers,
-    "all retained producer artifacts come from the same Android arm64 release build"
-);
-disputed_when!(
-    build_android_bundle,
-    "the platform-build adapter builds and bundles the isolated Android project"
-);
-disputed_then!(
-    exact_gradle_project,
-    "the Gradle project has the exact reviewed settings, manifest, sources, and assets"
-);
-disputed_then!(
-    android_native_artifact,
-    "arm64-v8a/libacacia_runtime.so is the independently inspected AArch64 producer artifact"
-);
-disputed_then!(
-    android_staged_producers,
-    "every producer-derived staged runtime, data, and script file exactly matches its retained producer artifact"
-);
-disputed_given!(
-    isolated_web_project,
-    "an isolated Web project with the reviewed public sentinel and no managed scripts"
-);
-disputed_when!(
-    build_web_bundle,
-    "the platform-build adapter builds and bundles its Web release"
-);
-disputed_then!(
-    webassembly_export,
-    "the real WebAssembly artifact exports the function acacia_runtime_run_web"
-);
-disputed_then!(
-    javascript_export,
-    "the generated JavaScript directly exports a function whose body contains a call to that exact WebAssembly member"
-);
-disputed_then!(
-    web_bundle_projection,
-    "index.html, main.js, asset-manifest.json, data files, file references, and digests match the reviewed producer projection"
-);
-disputed_then!(no_managed_boot_script, "no managed boot script is present");
-
-disputed_given!(
     windows_runtime_probe,
     "the packaged Windows runtime fixture contains the reviewed semantic probe"
 );

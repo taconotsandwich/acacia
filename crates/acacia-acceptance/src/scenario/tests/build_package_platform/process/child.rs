@@ -1,23 +1,29 @@
 use std::{
-    fs::OpenOptions,
+    fs::{self, OpenOptions},
     io::Write as _,
     path::{Path, PathBuf},
 };
 
 use acacia_build::{BuildContext, BuildProfile, ImportRole, TargetPlatform};
 
-use super::{
-    observed_toolchain_executable_identity, path_entry_exists, PlatformBuildArtifact,
-    PlatformBuildCase, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV, RESULT_FILE,
-    RESULT_LIMIT, RESULT_SCHEMA, RESULT_VERSION, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
-};
-use crate::scenario::tests::build_package_platform::inventory::{
-    capture_tree, relative_to_workspace,
+use super::path_entry_exists;
+use crate::scenario::{
+    adapters::{PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV},
+    reviewed_platform_build::{
+        artifact::{
+            PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations, RESULT_SCHEMA,
+            RESULT_VERSION,
+        },
+        inventory::{capture_tree, relative_to_workspace},
+        worker_host::observed_toolchain_executable_identity,
+        RESULT_FILE, RESULT_LIMIT, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
+    },
 };
 
 pub(in crate::scenario::tests::build_package_platform) fn build_and_publish(
     case: PlatformBuildCase,
     target: TargetPlatform,
+    project: fn(&Path, &PlatformBuildArtifact) -> PlatformBuildObservations,
 ) {
     let (root, result_path) = worker_paths();
     let toolchain_probe_id = std::env::var(PLATFORM_TOOLCHAIN_PROBE_ENV)
@@ -36,8 +42,16 @@ pub(in crate::scenario::tests::build_package_platform) fn build_and_publish(
     let build_root = context.build_dir.clone();
     let linked_root = build_root.join("linked");
     let bundle_root = build_root.join("bundle");
-    acacia_build::cmd_build(&root, BuildProfile::Release, target, ImportRole::Client)
-        .expect("complete real platform release build and bundle");
+    let build_error =
+        acacia_build::cmd_build(&root, BuildProfile::Release, target, ImportRole::Client)
+            .err()
+            .map(|error| format!("platform release build failed: {error}"));
+    if build_error.is_some() {
+        fs::create_dir_all(&linked_root)
+            .expect("create linked evidence root after failed platform build");
+        fs::create_dir_all(&bundle_root)
+            .expect("create bundle evidence root after failed platform build");
+    }
     assert_eq!(
         observed_toolchain_executable_identity(case)
             .expect("recapture platform-build child executable identities"),
@@ -45,7 +59,7 @@ pub(in crate::scenario::tests::build_package_platform) fn build_and_publish(
         "platform-build executable identity changed during the build"
     );
 
-    let artifact = PlatformBuildArtifact {
+    let mut artifact = PlatformBuildArtifact {
         schema: RESULT_SCHEMA.to_owned(),
         version: RESULT_VERSION,
         case,
@@ -55,13 +69,16 @@ pub(in crate::scenario::tests::build_package_platform) fn build_and_publish(
             .expect("capture platform-build Android SDK identity"),
         rust_target: target.rust_target().to_owned(),
         profile: BuildProfile::Release.cargo_profile().to_owned(),
+        build_error,
         build_root: relative_to_workspace(&root, &build_root).expect("record platform build root"),
         linked_root: relative_to_workspace(&root, &linked_root)
             .expect("record linked producer root"),
         bundle_root: relative_to_workspace(&root, &bundle_root).expect("record bundle root"),
         linked_files: capture_tree(&root, &linked_root).expect("capture linked producer inventory"),
         bundle_files: capture_tree(&root, &bundle_root).expect("capture bundle inventory"),
+        observations: None,
     };
+    artifact.observations = Some(project(&root, &artifact));
     publish_result(&result_path, &artifact);
 }
 

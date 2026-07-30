@@ -3,7 +3,9 @@ use std::{collections::BTreeSet, path::Path};
 use acacia_build::TargetPlatform;
 
 use super::{
-    artifact::{PlatformBuildArtifact, PlatformBuildCase, PlatformFileArtifact},
+    artifact::{
+        PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations, PlatformFileArtifact,
+    },
     inventory::{file, paths, read_file},
     javascript::require_exported_function_calls_wasm_member,
     process::{build_and_publish, run_platform_build_scenario},
@@ -48,7 +50,11 @@ fn real_web_release_build_has_exact_export_and_bundle() {
 #[test]
 #[ignore = "invoked only as the isolated Web platform-build worker"]
 fn web_release_build_worker() {
-    build_and_publish(PlatformBuildCase::WebRelease, TargetPlatform::Web);
+    build_and_publish(
+        PlatformBuildCase::WebRelease,
+        TargetPlatform::Web,
+        project_web_release,
+    );
 }
 
 fn inspect_web_release(
@@ -56,16 +62,104 @@ fn inspect_web_release(
     artifact: &PlatformBuildArtifact,
 ) -> Result<(), String> {
     artifact.validate_header(PlatformBuildCase::WebRelease)?;
-    if artifact.rust_target != "wasm32-unknown-unknown"
-        || artifact.build_root != BUILD_ROOT
-        || artifact.linked_root != LINKED_ROOT
-        || artifact.bundle_root != BUNDLE_ROOT
-    {
+    let projected = project_web_release(workspace_root, artifact);
+    if artifact.observations()? != &projected {
         return Err(format!(
-            "Web build identity differs from the reviewed wasm release layout: {artifact:#?}"
+            "Web worker observations differ from independent parent projection: \
+             worker={:#?}, parent={projected:#?}",
+            artifact.observations()?
         ));
     }
+    let PlatformBuildObservations::Web {
+        wasm_export,
+        javascript_runtime_call,
+        bundle_projection,
+        managed_boot_script_count,
+    } = projected
+    else {
+        unreachable!("Web projector always returns Web observations")
+    };
+    let mut violations = [
+        (
+            "wasm.export",
+            wasm_export,
+            "the real artifact exports acacia_runtime_run_web as a function",
+        ),
+        (
+            "javascript.runtime-call",
+            javascript_runtime_call,
+            "a directly exported function body calls the exact WebAssembly member",
+        ),
+        (
+            "bundle.projection",
+            bundle_projection,
+            "index.html, main.js, asset-manifest.json, data files, references, and digests equal the reviewed producer projection",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(id, actual, expected)| {
+        (actual != expected).then(|| format!("{id}: {actual}"))
+    })
+    .collect::<Vec<_>>();
+    if managed_boot_script_count != 0 {
+        violations.push(format!(
+            "managed-boot-script.count: {managed_boot_script_count}"
+        ));
+    }
+    if violations.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Web release violated {} independent contract(s):\n- {}",
+            violations.len(),
+            violations.join("\n- ")
+        ))
+    }
+}
 
+fn project_web_release(
+    workspace_root: &Path,
+    artifact: &PlatformBuildArtifact,
+) -> PlatformBuildObservations {
+    PlatformBuildObservations::Web {
+        wasm_export: project(
+            "the real artifact exports acacia_runtime_run_web as a function",
+            validate_wasm_export(workspace_root, artifact),
+        ),
+        javascript_runtime_call: project(
+            "a directly exported function body calls the exact WebAssembly member",
+            validate_javascript_export(workspace_root, artifact),
+        ),
+        bundle_projection: project(
+            "index.html, main.js, asset-manifest.json, data files, references, and digests equal the reviewed producer projection",
+            validate_web_bundle(workspace_root, artifact),
+        ),
+        managed_boot_script_count: managed_boot_script_count(artifact),
+    }
+}
+
+fn validate_web_identity(artifact: &PlatformBuildArtifact) -> Result<(), String> {
+    if let Some(error) = &artifact.build_error {
+        return Err(error.clone());
+    }
+    if artifact.rust_target == "wasm32-unknown-unknown"
+        && artifact.build_root == BUILD_ROOT
+        && artifact.linked_root == LINKED_ROOT
+        && artifact.bundle_root == BUNDLE_ROOT
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "build identity differs from the reviewed Web release layout: {artifact:#?}"
+        ))
+    }
+}
+
+fn validate_web_bundle(
+    workspace_root: &Path,
+    artifact: &PlatformBuildArtifact,
+) -> Result<(), String> {
+    validate_web_identity(artifact)?;
     let mut violations = Vec::new();
     let expected_bundle = match expected_bundle(artifact) {
         Ok(expected) => Some(expected),
@@ -91,21 +185,6 @@ fn inspect_web_release(
     );
     record_check(
         &mut violations,
-        "JavaScript export",
-        validate_javascript_export(workspace_root, artifact),
-    );
-    record_check(
-        &mut violations,
-        "WASM export",
-        validate_wasm_export(workspace_root, artifact),
-    );
-    record_check(
-        &mut violations,
-        "managed script absence",
-        validate_no_managed_scripts(artifact),
-    );
-    record_check(
-        &mut violations,
         "boot files",
         validate_boot_files(workspace_root, artifact),
     );
@@ -121,10 +200,25 @@ fn inspect_web_release(
         Ok(())
     } else {
         Err(format!(
-            "Web release violated {} independent contract(s):\n- {}",
+            "Web bundle violated {} independent contract(s):\n- {}",
             violations.len(),
             violations.join("\n- ")
         ))
+    }
+}
+
+fn managed_boot_script_count(artifact: &PlatformBuildArtifact) -> u64 {
+    artifact
+        .linked_files
+        .iter()
+        .filter(|entry| entry.path.starts_with(&format!("{LINKED_ROOT}/scripts/")))
+        .count() as u64
+}
+
+fn project(expected: &str, result: Result<(), String>) -> String {
+    match result {
+        Ok(()) => expected.to_owned(),
+        Err(error) => error,
     }
 }
 
@@ -157,21 +251,6 @@ fn validate_wasm_export(
         &format!("{BUNDLE_ROOT}/pkg/acacia_runtime_bg.wasm"),
     )?;
     require_function_export(&read_file(workspace_root, runtime_wasm)?, WEB_ENTRY_EXPORT).map(|_| ())
-}
-
-fn validate_no_managed_scripts(artifact: &PlatformBuildArtifact) -> Result<(), String> {
-    let script_files = artifact
-        .linked_files
-        .iter()
-        .filter(|entry| entry.path.starts_with(&format!("{LINKED_ROOT}/scripts/")))
-        .map(|entry| entry.path.as_str())
-        .collect::<Vec<_>>();
-    if !script_files.is_empty() {
-        return Err(format!(
-            "no-C# Web fixture unexpectedly produced managed scripts: {script_files:#?}"
-        ));
-    }
-    Ok(())
 }
 
 fn validate_boot_files(
@@ -344,6 +423,8 @@ fn assert_same_artifact(
 
 #[cfg(test)]
 mod tests {
+    use acacia_validation::EvidenceDigest;
+
     use super::*;
 
     #[test]
@@ -355,5 +436,52 @@ mod tests {
         let mut reversed = 0xcbf2_9ce4_8422_2325_u64;
         fnv1a_update(&mut reversed, b"olleh");
         assert_ne!(hash, reversed);
+    }
+
+    #[test]
+    fn web_projector_publishes_build_failures_and_observed_script_count() {
+        let root = tempfile::tempdir().unwrap();
+        let artifact = PlatformBuildArtifact {
+            schema: super::super::artifact::RESULT_SCHEMA.to_owned(),
+            version: super::super::artifact::RESULT_VERSION,
+            case: PlatformBuildCase::WebRelease,
+            toolchain_probe_id: "web-test".to_owned(),
+            toolchain_executable_identity: "sha256:test".to_owned(),
+            android_sdk_root: None,
+            rust_target: "wasm32-unknown-unknown".to_owned(),
+            profile: "release".to_owned(),
+            build_error: Some("platform release build failed: wasm link error".to_owned()),
+            build_root: BUILD_ROOT.to_owned(),
+            linked_root: LINKED_ROOT.to_owned(),
+            bundle_root: BUNDLE_ROOT.to_owned(),
+            linked_files: vec![PlatformFileArtifact {
+                path: format!("{LINKED_ROOT}/scripts/unexpected.js"),
+                byte_length: 1,
+                digest: EvidenceDigest::from_bytes(b"x"),
+            }],
+            bundle_files: Vec::new(),
+            observations: None,
+        };
+
+        let PlatformBuildObservations::Web {
+            wasm_export,
+            javascript_runtime_call,
+            bundle_projection,
+            managed_boot_script_count,
+        } = project_web_release(root.path(), &artifact)
+        else {
+            unreachable!()
+        };
+
+        assert!(wasm_export.contains("missing"), "{wasm_export}");
+        assert!(
+            javascript_runtime_call.contains("missing"),
+            "{javascript_runtime_call}"
+        );
+        assert_eq!(
+            bundle_projection,
+            "platform release build failed: wasm link error"
+        );
+        assert_eq!(managed_boot_script_count, 1);
     }
 }

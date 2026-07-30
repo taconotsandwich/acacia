@@ -10,8 +10,8 @@ use super::{
     fixed_timestep_seconds, InstalledAdapterReport, InstalledClockControl,
     InstalledRandomnessControl, ScenarioAdapterResources,
 };
-#[cfg(test)]
 use crate::executable_artifact::ExecutableFileIdentity;
+use crate::scenario::reviewed_platform_build::PlatformBuildWorkerOwnership;
 use crate::{
     contract::runner_capability, scenario::ScenarioScope, CapabilityExecutionDecision,
     CapabilityProbeLease, ClockControl, PlatformTarget, ScenarioAdapter, ScenarioCapability,
@@ -41,6 +41,7 @@ pub(crate) const PLATFORM_WEB_RUST_LLD_ENV: &str = "ACACIA_ACCEPTANCE_WEB_RUST_L
 struct PlatformBuildState {
     functional_lease: Option<CapabilityProbeLease>,
     containment_lease: Option<CapabilityProbeLease>,
+    worker_ownership: Option<PlatformBuildWorkerOwnership>,
 }
 
 impl PlatformBuildState {
@@ -59,8 +60,14 @@ impl PlatformBuildState {
     fn close(&mut self) -> Result<(), String> {
         match (self.functional_lease.take(), self.containment_lease.take()) {
             (Some(functional), Some(containment)) => {
+                let validation = self
+                    .worker_ownership
+                    .take()
+                    .map(|ownership| ownership.validate_unchanged())
+                    .transpose()
+                    .map(|_| ());
                 drop((functional, containment));
-                Ok(())
+                validation
             }
             (None, None) => Err("scenario platform-build leases were already closed".to_owned()),
             (functional, containment) => {
@@ -122,6 +129,7 @@ impl PlatformBuildAdapter {
         let state = Rc::new(RefCell::new(PlatformBuildState {
             functional_lease: Some((*functional).clone()),
             containment_lease: Some((*containment).clone()),
+            worker_ownership: None,
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
@@ -267,7 +275,6 @@ impl PlatformBuildAdapter {
         configuration_from_lease(self.target, functional, self.target_device_timestep_bits()?)
     }
 
-    #[cfg(test)]
     pub(crate) fn validate_retained_inputs(&self) -> Result<(), String> {
         let state = self
             .state
@@ -293,6 +300,34 @@ impl PlatformBuildAdapter {
         }
     }
 
+    pub(in crate::scenario) fn install_worker_ownership(
+        &self,
+        ownership: PlatformBuildWorkerOwnership,
+    ) -> Result<(), String> {
+        let mut state = self
+            .state
+            .try_borrow_mut()
+            .map_err(|_| "scenario platform-build leases are already borrowed".to_owned())?;
+        state.leases()?;
+        if state.worker_ownership.is_some() {
+            return Err("scenario platform-build worker was installed more than once".to_owned());
+        }
+        state.worker_ownership = Some(ownership);
+        Ok(())
+    }
+
+    pub(in crate::scenario) fn validate_worker_ownership(&self) -> Result<(), String> {
+        let state = self
+            .state
+            .try_borrow()
+            .map_err(|_| "scenario platform-build leases are mutably borrowed".to_owned())?;
+        state
+            .worker_ownership
+            .as_ref()
+            .ok_or_else(|| "scenario platform-build has no retained worker ownership".to_owned())?
+            .validate_unchanged()
+    }
+
     pub fn toolchain_executable_identity_token(&self) -> Result<String, String> {
         let state = self
             .state
@@ -303,7 +338,6 @@ impl PlatformBuildAdapter {
         toolchain_executable_identity_token(self.target, functional)
     }
 
-    #[cfg(test)]
     pub(crate) fn web_executable_identity_token(
         &self,
         wasm_bindgen: &ExecutableFileIdentity,
@@ -322,7 +356,6 @@ impl PlatformBuildAdapter {
             .executable_identity_token_with_wasm_bindgen(wasm_bindgen)
     }
 
-    #[cfg(test)]
     pub(crate) fn android_sdk_root(&self) -> Result<Option<PathBuf>, String> {
         let state = self
             .state

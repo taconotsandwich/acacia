@@ -1,19 +1,21 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::Path};
 
-use super::super::super::super::{PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_WEB_RUST_LLD_ENV};
-use super::super::super::executable_artifacts::{
-    ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact,
+#[cfg(test)]
+use std::path::PathBuf;
+
+#[cfg(test)]
+use super::{wasm_bindgen_host::LOCKED_WASM_BINDGEN_VERSION, PlatformBuildCase, WORKER_ROOT_ENV};
+#[cfg(test)]
+use crate::executable_artifact::{
+    executable_identity_token, ExecutableFileIdentity, ExecutableRole,
 };
-use super::super::artifact::PlatformBuildCase;
-use super::wasm_bindgen_host::LOCKED_WASM_BINDGEN_VERSION;
-use crate::executable_artifact::{executable_identity_token, ExecutableFileIdentity};
+use crate::executable_artifact::{HostedExecutableArtifact, RequiredExecutableArtifact};
+#[cfg(test)]
+use crate::scenario::adapters::{PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_WEB_RUST_LLD_ENV};
 
 pub(super) struct PreparedWorkerHost {
-    source_test_executable: ExecutableFileIdentity,
-    hosted_test_executable: ExecutableFileIdentity,
+    source_test_executable: RequiredExecutableArtifact,
+    hosted_test_executable: HostedExecutableArtifact,
     pub(super) import_worker: HostedExecutableArtifact,
 }
 
@@ -24,16 +26,15 @@ impl PreparedWorkerHost {
 
     pub(super) fn validate_unchanged(
         &self,
+        retained_test_executable: &RequiredExecutableArtifact,
         retained_import_worker: &RequiredExecutableArtifact,
     ) -> Result<(), String> {
         self.source_test_executable
             .validate_unchanged()
             .map_err(|error| format!("validate retained platform-build test binary: {error}"))?;
         self.hosted_test_executable
-            .validate_unchanged()
+            .validate_unchanged(retained_test_executable)
             .map_err(|error| format!("validate hosted platform-build test binary: {error}"))?;
-        self.hosted_test_executable
-            .validate_same_bytes(&self.source_test_executable)?;
         self.import_worker
             .validate_unchanged(retained_import_worker)
             .map_err(|error| format!("validate hosted platform-build import worker: {error}"))
@@ -42,23 +43,15 @@ impl PreparedWorkerHost {
 
 pub(super) fn prepare_worker_host(
     scenario_root: &Path,
+    test_executable: &RequiredExecutableArtifact,
     import_worker: &RequiredExecutableArtifact,
 ) -> Result<PreparedWorkerHost, String> {
     let host_root = scenario_root.join("platform-build-worker-host");
     fs::create_dir(&host_root)
         .map_err(|error| format!("create isolated platform-build worker host: {error}"))?;
-    let source_host = std::env::current_exe()
-        .map_err(|error| format!("resolve platform-build test binary: {error}"))?
-        .canonicalize()
-        .map_err(|error| format!("canonicalize platform-build test binary: {error}"))?;
-    let source_test_executable = ExecutableFileIdentity::capture(source_host)
-        .map_err(|error| format!("capture platform-build test binary identity: {error}"))?;
-    let hosted_test = host_root.join(format!(
-        "acacia-platform-build-worker{}",
-        std::env::consts::EXE_SUFFIX
-    ));
-    let hosted_test_executable = source_test_executable
-        .copy_into(&hosted_test)
+    let source_test_executable = test_executable.clone();
+    let hosted_test_executable = test_executable
+        .copy_into(&host_root)
         .map_err(|error| format!("host isolated platform-build test binary: {error}"))?;
     let hosted_import = import_worker
         .copy_into(&host_root)
@@ -70,7 +63,8 @@ pub(super) fn prepare_worker_host(
     })
 }
 
-pub(super) fn observed_toolchain_executable_identity(
+#[cfg(test)]
+pub(in crate::scenario) fn observed_toolchain_executable_identity(
     case: PlatformBuildCase,
 ) -> Result<String, String> {
     let rustc = executable_from_environment("RUSTC", "Rust compiler")?;
@@ -92,7 +86,7 @@ pub(super) fn observed_toolchain_executable_identity(
                 "wasm-bindgen",
             )?;
             let root = PathBuf::from(
-                std::env::var_os(super::WORKER_ROOT_ENV)
+                std::env::var_os(WORKER_ROOT_ENV)
                     .ok_or_else(|| "platform-build child has no workspace root".to_owned())?,
             );
             let expected_wasm_bindgen = root
@@ -140,6 +134,7 @@ pub(super) fn observed_toolchain_executable_identity(
     }
 }
 
+#[cfg(test)]
 fn executable_from_environment(
     variable: &str,
     label: &str,
@@ -152,6 +147,7 @@ fn executable_from_environment(
         .map_err(|error| format!("capture {label} identity: {error}"))
 }
 
+#[cfg(test)]
 fn capture_named_executable(
     directory: &Path,
     name: &str,
@@ -175,6 +171,7 @@ fn capture_named_executable(
     ))
 }
 
+#[cfg(test)]
 fn resolve_path_executable(name: &str) -> Result<ExecutableFileIdentity, String> {
     let path = std::env::var_os("PATH")
         .ok_or_else(|| "platform-build child has no controlled PATH".to_owned())?;

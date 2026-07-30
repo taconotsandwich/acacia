@@ -32,7 +32,6 @@ pub(crate) enum ExecutableRole {
     ImportWorker,
     NativeScriptProbe,
     EditorUiDriver,
-    #[cfg(test)]
     WasmBindgen,
 }
 
@@ -45,7 +44,6 @@ impl ExecutableRole {
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
             Self::NativeScriptProbe => "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
             Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
-            #[cfg(test)]
             Self::WasmBindgen => "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH",
         }
     }
@@ -66,7 +64,6 @@ impl ExecutableRole {
             Self::EditorUiDriver => {
                 format!("acacia-editor-shell{}", std::env::consts::EXE_SUFFIX)
             }
-            #[cfg(test)]
             Self::WasmBindgen => format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX),
         }
     }
@@ -543,7 +540,6 @@ impl HostedExecutableArtifact {
         self.artifact.canonical_path()
     }
 
-    #[cfg(test)]
     pub(crate) fn identity(&self) -> &ExecutableFileIdentity {
         &self.artifact.identity
     }

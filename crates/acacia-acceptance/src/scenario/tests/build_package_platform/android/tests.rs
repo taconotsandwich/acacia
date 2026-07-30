@@ -1,4 +1,10 @@
 use super::*;
+use goblin::elf::{
+    dynamic::DF_1_PIE,
+    header::{ELFCLASS64, ELFDATA2LSB, EM_AARCH64, ET_DYN},
+    program_header::{PT_DYNAMIC, PT_INTERP, PT_LOAD},
+    sym::{STB_GLOBAL, STT_FUNC, STV_DEFAULT},
+};
 
 const LOAD_HEADER_OFFSET: usize = 64;
 const LOAD_FILE_SIZE_OFFSET: usize = LOAD_HEADER_OFFSET + 32;
@@ -198,4 +204,53 @@ fn android_oracle_rejects_invalid_load_file_ranges() {
     assert!(inspect_control(&file_larger_than_memory)
         .unwrap_err()
         .contains("file size exceeds its memory size"));
+}
+
+#[test]
+fn android_projector_publishes_build_and_artifact_failures_as_mismatches() {
+    let root = tempfile::tempdir().unwrap();
+    let artifact = PlatformBuildArtifact {
+        schema: super::super::artifact::RESULT_SCHEMA.to_owned(),
+        version: super::super::artifact::RESULT_VERSION,
+        case: PlatformBuildCase::AndroidRelease,
+        toolchain_probe_id: "android-test".to_owned(),
+        toolchain_executable_identity: "sha256:test".to_owned(),
+        android_sdk_root: Some("/reviewed/android-sdk".to_owned()),
+        rust_target: "aarch64-linux-android".to_owned(),
+        profile: "release".to_owned(),
+        build_error: Some("platform release build failed: linker error".to_owned()),
+        build_root: BUILD_ROOT.to_owned(),
+        linked_root: LINKED_ROOT.to_owned(),
+        bundle_root: BUNDLE_ROOT.to_owned(),
+        linked_files: Vec::new(),
+        bundle_files: Vec::new(),
+        observations: None,
+    };
+
+    let PlatformBuildObservations::Android {
+        gradle_project,
+        runtime_library_machine,
+        runtime_library_provenance,
+        staging_provenance,
+    } = project_android_release(root.path(), &artifact)
+    else {
+        unreachable!()
+    };
+
+    assert_eq!(
+        gradle_project,
+        "platform release build failed: linker error"
+    );
+    assert!(
+        runtime_library_machine.contains("missing"),
+        "{runtime_library_machine}"
+    );
+    assert!(
+        runtime_library_provenance.contains("missing"),
+        "{runtime_library_provenance}"
+    );
+    assert_eq!(
+        staging_provenance,
+        "platform release build failed: linker error"
+    );
 }

@@ -324,7 +324,6 @@ impl WebToolchainOwner {
         ])
     }
 
-    #[cfg(test)]
     pub(crate) fn executable_identity_token_with_wasm_bindgen(
         &self,
         wasm_bindgen: &ExecutableFileIdentity,
