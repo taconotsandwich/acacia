@@ -126,6 +126,31 @@ fn asset_server_reports_the_exact_scenario_filesystem_root() {
     assert_eq!(reports[0], scope.asset_server().unwrap().installation());
     assert!(scope.asset_server().unwrap().server().is_ok());
     assert!(scope.teardown().unwrap().is_success());
+
+    let (mut constructed, _) = installed_constructed_scope_with_metadata(asset_server_metadata());
+    constructed.install_constructed_workspace().unwrap();
+    let (constructed_root, constructed_scenario_root) = constructed.workspace_paths().unwrap();
+    let constructed_root = constructed_root.to_owned();
+    let constructed_scenario_root = constructed_scenario_root.to_owned();
+    assert_eq!(
+        constructed
+            .asset_server()
+            .unwrap()
+            .installation()
+            .filesystem_root(),
+        constructed_root
+    );
+    assert!(constructed.fixture().is_none());
+    let report = constructed.teardown().unwrap();
+    assert!(report.is_success(), "{report}");
+    assert!(!constructed_scenario_root.exists());
+    assert!(report.phases().iter().any(|phase| {
+        phase.phase == ScenarioTeardownPhase::RemoveWorkspace
+            && phase.observations.iter().any(|observation| {
+                observation.resource == "constructed-workspace"
+                    && observation.detail.starts_with("removed ")
+            })
+    }));
 }
 
 #[test]

@@ -104,6 +104,41 @@ pub struct FixtureWorkspace {
     temp_dir: ScenarioTempDir,
 }
 
+#[derive(Debug)]
+pub(crate) struct ConstructedWorkspace {
+    working_root: PathBuf,
+    temp_dir: ScenarioTempDir,
+}
+
+impl ConstructedWorkspace {
+    pub(crate) fn create() -> Result<Self, FixtureIsolationError> {
+        let temp_dir = ScenarioTempDir::create()?;
+        let working_root = temp_dir.path().join("project");
+        fs::create_dir(&working_root).map_err(|error| {
+            FixtureIsolationError::new(format!(
+                "create constructed scenario workspace {}: {error}",
+                working_root.display()
+            ))
+        })?;
+        Ok(Self {
+            working_root,
+            temp_dir,
+        })
+    }
+
+    pub(crate) fn working_root(&self) -> &Path {
+        &self.working_root
+    }
+
+    pub(crate) fn scenario_root(&self) -> &Path {
+        self.temp_dir.path()
+    }
+
+    pub(crate) fn remove(mut self) -> Result<(), FixtureIsolationError> {
+        self.temp_dir.remove()
+    }
+}
+
 impl FixtureWorkspace {
     pub fn copy_from(source_root: &Path) -> Result<Self, FixtureIsolationError> {
         require_directory(source_root, "fixture source root")?;

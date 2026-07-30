@@ -158,12 +158,12 @@ impl ScenarioScope {
                 .installed_adapters
                 .reject("adapter `asset-server` was installed more than once"));
         }
-        let Some(fixture) = self.fixture.as_ref() else {
+        let Some((filesystem_root, _)) = self.workspace_paths() else {
             return Err(self
                 .installed_adapters
-                .reject("asset-server installation requires an installed fixture workspace"));
+                .reject("asset-server installation requires an installed scenario workspace"));
         };
-        let filesystem_root = fixture.working_root().to_owned();
+        let filesystem_root = filesystem_root.to_owned();
         let adapter =
             match AssetServerAdapter::install(&filesystem_root, &mut self.cleanup_resources) {
                 Ok(adapter) => adapter,

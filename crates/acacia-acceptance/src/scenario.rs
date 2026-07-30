@@ -9,10 +9,11 @@ mod reviewed_runtime;
 #[cfg(test)]
 mod tests;
 
-use std::fmt;
+use std::{fmt, path::Path};
 
 use acacia_validation::{MutationOutcome, NegativeControlId};
 
+use crate::fixture::ConstructedWorkspace;
 use crate::{
     FixtureIdentity, FixtureSourceKind, FixtureWorkspace, NegativeControlEvidence,
     ObservedObservation, ScenarioAdapter, ScenarioArtifact, ScenarioArtifactSet, ScenarioFailure,
@@ -51,6 +52,49 @@ pub use plan::{ScenarioCompletionSink, ScenarioPlan};
 pub use processes::{ScenarioProcessId, ScenarioProcessRegistry};
 pub use reviewed_runtime::ReviewedRuntimeAssertion;
 pub(crate) use reviewed_runtime::ReviewedRuntimeDriver;
+
+#[derive(Debug)]
+enum ScenarioWorkspace {
+    Fixture(FixtureWorkspace),
+    Constructed(ConstructedWorkspace),
+}
+
+impl ScenarioWorkspace {
+    fn working_root(&self) -> &Path {
+        match self {
+            Self::Fixture(workspace) => workspace.working_root(),
+            Self::Constructed(workspace) => workspace.working_root(),
+        }
+    }
+
+    fn scenario_root(&self) -> &Path {
+        match self {
+            Self::Fixture(workspace) => workspace.scenario_root(),
+            Self::Constructed(workspace) => workspace.scenario_root(),
+        }
+    }
+
+    fn fixture(&self) -> Option<&FixtureWorkspace> {
+        match self {
+            Self::Fixture(workspace) => Some(workspace),
+            Self::Constructed(_) => None,
+        }
+    }
+
+    fn resource_name(&self) -> &'static str {
+        match self {
+            Self::Fixture(_) => "fixture-workspace",
+            Self::Constructed(_) => "constructed-workspace",
+        }
+    }
+
+    fn remove(self) -> Result<(), crate::FixtureIsolationError> {
+        match self {
+            Self::Fixture(workspace) => workspace.remove(),
+            Self::Constructed(workspace) => workspace.remove(),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScenarioTeardownPhase {
@@ -260,7 +304,7 @@ pub struct ScenarioScope {
     loopback: Option<LoopbackAdapter>,
     platform_build: Option<PlatformBuildAdapter>,
     installed_adapters: InstalledAdapterRegistry,
-    fixture: Option<FixtureWorkspace>,
+    workspace: Option<ScenarioWorkspace>,
     processes: ScenarioProcessRegistry,
     cleanup_resources: ScenarioAdapterResources,
     teardown_report: Option<ScenarioTeardownReport>,
@@ -312,13 +356,35 @@ impl ScenarioScope {
     }
 
     pub fn install_fixture(&mut self, fixture: FixtureWorkspace) -> Result<(), String> {
-        if self.fixture.is_some() {
-            return Err("a scenario may isolate exactly one fixture workspace".to_owned());
+        if self.plan().optional_fixture().is_none() {
+            return Err(format!(
+                "scenario `{}` has constructed input authority and cannot install a fixture copy",
+                self.plan().scenario_id()
+            ));
+        }
+        self.install_workspace(ScenarioWorkspace::Fixture(fixture))
+    }
+
+    pub fn install_constructed_workspace(&mut self) -> Result<(), String> {
+        if self.plan().optional_fixture().is_some() {
+            return Err(format!(
+                "scenario `{}` has fixture input authority and cannot install a constructed \
+                 workspace",
+                self.plan().scenario_id()
+            ));
+        }
+        let workspace = ConstructedWorkspace::create().map_err(|error| error.to_string())?;
+        self.install_workspace(ScenarioWorkspace::Constructed(workspace))
+    }
+
+    fn install_workspace(&mut self, workspace: ScenarioWorkspace) -> Result<(), String> {
+        if self.workspace.is_some() {
+            return Err("a scenario may own exactly one workspace".to_owned());
         }
         if self.teardown_report.is_some() {
-            return Err("a fixture workspace cannot be installed after teardown".to_owned());
+            return Err("a scenario workspace cannot be installed after teardown".to_owned());
         }
-        self.fixture = Some(fixture);
+        self.workspace = Some(workspace);
         if self
             .plan()
             .metadata()
@@ -355,8 +421,14 @@ impl ScenarioScope {
     }
 
     #[must_use]
-    pub const fn fixture(&self) -> Option<&FixtureWorkspace> {
-        self.fixture.as_ref()
+    pub fn fixture(&self) -> Option<&FixtureWorkspace> {
+        self.workspace.as_ref().and_then(ScenarioWorkspace::fixture)
+    }
+
+    pub(in crate::scenario) fn workspace_paths(&self) -> Option<(&Path, &Path)> {
+        self.workspace
+            .as_ref()
+            .map(|workspace| (workspace.working_root(), workspace.scenario_root()))
     }
 
     pub fn install_runtime_play(&mut self) -> Result<(), String> {
@@ -378,13 +450,13 @@ impl ScenarioScope {
                 .installed_adapters
                 .reject("adapter `runtime-play` was installed more than once"));
         }
-        let Some(fixture) = self.fixture.as_ref() else {
+        let Some((filesystem_root, scenario_root)) = self.workspace_paths() else {
             return Err(self
                 .installed_adapters
-                .reject("runtime-play installation requires an installed fixture workspace"));
+                .reject("runtime-play installation requires an installed scenario workspace"));
         };
-        let filesystem_root = fixture.working_root().to_owned();
-        let scenario_root = fixture.scenario_root().to_owned();
+        let filesystem_root = filesystem_root.to_owned();
+        let scenario_root = scenario_root.to_owned();
         let adapter = match RuntimePlayAdapter::install(
             clock,
             randomness,
@@ -491,9 +563,9 @@ impl ScenarioScope {
         }
         self.completion_attempted = true;
         let workspace_root = self
-            .fixture
+            .workspace
             .as_ref()
-            .map(|fixture| fixture.working_root().to_owned());
+            .map(|workspace| workspace.working_root().to_owned());
         let installed_adapters = self.installed_adapter_reports();
         let evidence = self
             .evidence
@@ -580,38 +652,38 @@ impl ScenarioScope {
         let processes_reaped = self.processes.all_reaped();
         let adapters_closed = self.cleanup_resources.all_closed();
         let workspace = if processes_reaped && adapters_closed {
-            match self.fixture.take() {
-                Some(fixture) => {
-                    let root = fixture.scenario_root().display().to_string();
+            match self.workspace.take() {
+                Some(workspace) => {
+                    let resource = workspace.resource_name();
+                    let root = workspace.scenario_root().display().to_string();
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        fixture.remove()
+                        workspace.remove()
                     })) {
-                        Ok(Ok(())) => ResourceCleanupReport::success(
-                            "fixture-workspace",
-                            format!("removed {root}"),
-                        ),
+                        Ok(Ok(())) => {
+                            ResourceCleanupReport::success(resource, format!("removed {root}"))
+                        }
                         Ok(Err(error)) => {
-                            ResourceCleanupReport::failure("fixture-workspace", error.to_string())
+                            ResourceCleanupReport::failure(resource, error.to_string())
                         }
                         Err(payload) => ResourceCleanupReport::failure(
-                            "fixture-workspace",
+                            resource,
                             format!("removal panicked: {}", panic_payload(payload)),
                         ),
                     }
                 }
                 None => ResourceCleanupReport::success(
-                    "fixture-workspace",
+                    "scenario-workspace",
                     "no workspace was installed",
                 ),
             }
         } else if !processes_reaped {
             ResourceCleanupReport::failure(
-                "fixture-workspace",
+                "scenario-workspace",
                 "workspace removal is blocked until every process tree is reaped",
             )
         } else {
             ResourceCleanupReport::failure(
-                "fixture-workspace",
+                "scenario-workspace",
                 "workspace removal is blocked until every adapter resource is closed",
             )
         };
@@ -631,11 +703,11 @@ impl ScenarioScope {
         }
         let processes_reaped = self.processes.emergency_cleanup();
         self.cleanup_resources.emergency_close();
-        if let Some(fixture) = self.fixture.take() {
+        if let Some(workspace) = self.workspace.take() {
             if processes_reaped && self.cleanup_resources.all_closed() {
-                let _ = fixture.remove();
+                let _ = workspace.remove();
             } else {
-                std::mem::forget(fixture);
+                std::mem::forget(workspace);
             }
         }
     }

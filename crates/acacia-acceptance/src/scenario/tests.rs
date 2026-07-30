@@ -144,6 +144,15 @@ fn installed_scope_with_metadata(
     (scope, recorded)
 }
 
+fn installed_constructed_scope_with_metadata(
+    metadata: ScenarioMetadata,
+) -> (ScenarioScope, CompletionRecords) {
+    let (plan, recorded) = plan_with_reviewed_input(metadata, None);
+    let mut scope = ScenarioScope::default();
+    scope.install(plan).unwrap();
+    (scope, recorded)
+}
+
 fn plan_with_completion(
     fixture_name: &str,
     metadata: ScenarioMetadata,
@@ -163,6 +172,13 @@ fn plan_with_completion_from(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples"),
     )
     .unwrap();
+    plan_with_reviewed_input(metadata, Some(fixture))
+}
+
+fn plan_with_reviewed_input(
+    metadata: ScenarioMetadata,
+    fixture: Option<FixtureIdentity>,
+) -> (ScenarioPlan, CompletionRecords) {
     let recorded = Rc::new(RefCell::new(Vec::new()));
     let sink_records = Rc::clone(&recorded);
     let expected_id = metadata
@@ -182,8 +198,7 @@ fn plan_with_completion_from(
         sink_records.borrow_mut().push((draft, report));
         Ok(())
     });
-    let plan =
-        ScenarioPlan::new(plan_id, metadata, authority, Some(fixture), decision, sink).unwrap();
+    let plan = ScenarioPlan::new(plan_id, metadata, authority, fixture, decision, sink).unwrap();
     (plan, recorded)
 }
 

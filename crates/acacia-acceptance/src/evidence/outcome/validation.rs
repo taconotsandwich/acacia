@@ -242,7 +242,7 @@ pub(super) fn adapter_contract_failures(
                 failures.push(ScenarioFailure::adapter(
                     *adapter,
                     crate::ScenarioAdapterFailurePhase::Installation,
-                    "scenario adapter has no installed fixture workspace",
+                    "scenario adapter has no installed scenario workspace",
                 )?);
             }
         }

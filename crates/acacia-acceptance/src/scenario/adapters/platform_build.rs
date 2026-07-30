@@ -503,12 +503,12 @@ impl ScenarioScope {
                 .installed_adapters
                 .reject("adapter `platform-build` was installed more than once"));
         }
-        let Some(fixture) = self.fixture.as_ref() else {
+        let Some((filesystem_root, _)) = self.workspace_paths() else {
             return Err(self
                 .installed_adapters
-                .reject("platform-build installation requires an installed fixture workspace"));
+                .reject("platform-build installation requires an installed scenario workspace"));
         };
-        let filesystem_root = fixture.working_root().to_path_buf();
+        let filesystem_root = filesystem_root.to_path_buf();
         let adapter = match PlatformBuildAdapter::install(
             target,
             clock,
