@@ -269,8 +269,10 @@ mod tests {
 
     #[test]
     fn pin_formats_deserialize_expected_fields() {
-        let rust: RustToolchainFile =
-            toml::from_str("[toolchain]\nchannel = \"1.94.1\"\n").unwrap();
+        let rust: RustToolchainFile = toml::from_str(
+            "[toolchain]\nchannel = \"1.94.1\"\nprofile = \"minimal\"\ncomponents = [\"clippy\"]\ntargets = [\"wasm32-unknown-unknown\"]\n",
+        )
+        .unwrap();
         assert_eq!(rust.toolchain.channel, "1.94.1");
 
         let dotnet: GlobalJson =

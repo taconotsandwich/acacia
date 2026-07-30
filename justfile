@@ -36,6 +36,9 @@ machete *args:
 deny *args:
     @cargo run --quiet -p acacia-dev -- deny {{args}}
 
+toolchain-check:
+    @cargo run --quiet -p acacia-dev -- toolchain-check
+
 _mutants-guard:
     #!/usr/bin/env bash
     set -euo pipefail
