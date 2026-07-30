@@ -1,6 +1,13 @@
+#[cfg(test)]
+mod gpu;
 mod network;
 mod runtime;
 
+#[cfg(test)]
+pub use gpu::{
+    qualify_quadrant_readback, qualify_resize_readback, QuadrantReadbackObservation,
+    ResizeReadbackObservation, Rgba8ReadbackProjection,
+};
 pub use network::{
     qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
     AppliedComponentRemovalProjection, AppliedReplicationEntryProjection,
