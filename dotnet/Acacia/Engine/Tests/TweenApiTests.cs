@@ -1,7 +1,7 @@
 // Native-bridge tests (PhaseGate_CallbackIsolation, PhaseGate_GcFreeHotPath)
 // require a loaded acacia_ffi shared library; the test runner here does not
-// load native, so those phase-gate items are covered by the Rust ffi_tests
-// suite under crates/acacia-tween/tests. The tests below exercise the pure
+// load native, so those phase-gate items are covered by the Rust tween_ffi
+// suite under crates/acacia-scripting-ffi/tests. The tests below exercise the pure
 // C# layer: handle equality, enum discriminants, TweenMath, and the callback
 // side table.
 

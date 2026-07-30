@@ -1,7 +1,7 @@
 // Tests for the TweenBinding runtime API and the TweenBindingGenerator
 // build-time diagnostic. The native bridge is not loaded in this fixture,
 // so we do not invoke Tween.Float / Tween.Color end-to-end here -- that
-// path is covered by the Rust ffi_tests suite.
+// path is covered by the Rust tween_ffi suite.
 
 using System.Collections.Immutable;
 using System.Linq;
