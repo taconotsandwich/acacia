@@ -1,24 +1,18 @@
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, path::Path, path::PathBuf, rc::Rc};
 
 use super::*;
 
 fn target_device_lease(
     target: PlatformTarget,
     probe_id: &str,
-    runner: &str,
+    runner: &Path,
     device_id: &str,
 ) -> CapabilityProbeLease {
-    CapabilityProbeLease::from_probe(
-        ScenarioCapability::TargetDevice,
-        probe_id,
-        crate::CapabilityProbeFacts::TargetDevice {
-            target,
-            runner: runner.to_owned(),
-            device_id: device_id.to_owned(),
-        },
-        (),
-    )
-    .expect("synthetic target-device lease must be internally valid")
+    let owner = TargetDeviceOwner::capture(target, runner.to_path_buf(), device_id.to_owned())
+        .expect("target-device owner must capture the exact test runner");
+    let facts = owner.facts();
+    CapabilityProbeLease::from_target_device_probe(probe_id, facts, owner)
+        .expect("target-device lease must be internally valid")
 }
 
 fn containment_lease() -> CapabilityProbeLease {
@@ -43,7 +37,7 @@ fn decision_with_leases(leases: Vec<CapabilityProbeLease>) -> CapabilityExecutio
 
 fn target_device_decision(
     target: PlatformTarget,
-    runner: &str,
+    runner: &Path,
     device_id: &str,
 ) -> CapabilityExecutionDecision {
     decision_with_leases(vec![
@@ -52,27 +46,28 @@ fn target_device_decision(
     ])
 }
 
+fn target_runner(fixture: &TestRoot) -> PathBuf {
+    let path = fixture
+        .root
+        .join(crate::executable_artifact::ExecutableRole::TargetDeviceRunner.file_name());
+    executable(&path);
+    path.canonicalize().unwrap()
+}
+
 fn fixed_clock() -> ClockControl {
     ClockControl::Fixed(crate::FixedTimestep::parse("1/60").unwrap())
 }
 
 #[test]
 fn windows_ios_and_android_install_with_exact_target_device_configuration() {
-    for (target, runner, device_id) in [
-        (
-            PlatformTarget::Windows,
-            "windows-device-runner",
-            "windows-device-01",
-        ),
-        (PlatformTarget::Ios, "ios-device-runner", "ios-device-01"),
-        (
-            PlatformTarget::Android,
-            "android-device-runner",
-            "android-device-01",
-        ),
+    for (target, device_id) in [
+        (PlatformTarget::Windows, "windows-device-01"),
+        (PlatformTarget::Ios, "ios-device-01"),
+        (PlatformTarget::Android, "android-device-01"),
     ] {
         let fixture = TestRoot::new(target.as_str());
-        let decision = target_device_decision(target, runner, device_id);
+        let runner = target_runner(&fixture);
+        let decision = target_device_decision(target, &runner, device_id);
         let mut resources = ScenarioAdapterResources::default();
         let adapter = PlatformBuildAdapter::install(
             target,
@@ -89,6 +84,10 @@ fn windows_ios_and_android_install_with_exact_target_device_configuration() {
         assert_eq!(configuration.target(), target);
         assert_eq!(configuration.probe_id(), "target-device-probe");
         assert_eq!(configuration.runner(), runner);
+        assert_eq!(
+            configuration.runner_byte_length(),
+            b"reviewed platform tool executable".len() as u64
+        );
         assert_eq!(configuration.device_id(), device_id);
         let expected_seconds =
             fixed_timestep_seconds(crate::FixedTimestep::parse("1/60").unwrap()).unwrap();
@@ -104,7 +103,7 @@ fn windows_ios_and_android_install_with_exact_target_device_configuration() {
             }
         );
 
-        let mut command = Command::new(runner);
+        let mut command = Command::new(&runner);
         adapter.configure_child(&mut command).unwrap();
         let environment = command_environment(&command);
         assert_eq!(command.get_current_dir(), Some(fixture.path()));
@@ -145,11 +144,12 @@ fn windows_ios_and_android_install_with_exact_target_device_configuration() {
 #[test]
 fn target_device_install_rejects_facts_for_a_different_target() {
     let fixture = TestRoot::new("wrong-target");
+    let runner = target_runner(&fixture);
     let decision = decision_with_leases(vec![
         target_device_lease(
             PlatformTarget::Android,
             "android-device-probe",
-            "android-device-runner",
+            &runner,
             "android-device-01",
         ),
         containment_lease(),
@@ -171,11 +171,9 @@ fn target_device_install_rejects_facts_for_a_different_target() {
 #[test]
 fn target_device_and_artifact_targets_reject_the_wrong_clock_class() {
     let target_fixture = TestRoot::new("target-clock");
-    let target_decision = target_device_decision(
-        PlatformTarget::Windows,
-        "windows-device-runner",
-        "windows-device-01",
-    );
+    let runner = target_runner(&target_fixture);
+    let target_decision =
+        target_device_decision(PlatformTarget::Windows, &runner, "windows-device-01");
     for clock in [ClockControl::None, ClockControl::Wall] {
         let error = PlatformBuildAdapter::install(
             PlatformTarget::Windows,
@@ -204,10 +202,11 @@ fn target_device_and_artifact_targets_reject_the_wrong_clock_class() {
 #[test]
 fn target_device_install_rejects_duplicate_and_unexpected_leases() {
     let fixture = TestRoot::new("lease-inventory");
+    let runner = target_runner(&fixture);
     let target = target_device_lease(
         PlatformTarget::Windows,
         "windows-device-probe",
-        "windows-device-runner",
+        &runner,
         "windows-device-01",
     );
     let containment = containment_lease();
@@ -258,11 +257,8 @@ fn target_device_install_rejects_duplicate_and_unexpected_leases() {
 #[test]
 fn target_device_child_requires_the_exact_retained_runner() {
     let fixture = TestRoot::new("exact-runner");
-    let decision = target_device_decision(
-        PlatformTarget::Windows,
-        "retained-device-runner",
-        "windows-device-01",
-    );
+    let runner = target_runner(&fixture);
+    let decision = target_device_decision(PlatformTarget::Windows, &runner, "windows-device-01");
     let mut resources = ScenarioAdapterResources::default();
     let adapter = PlatformBuildAdapter::install(
         PlatformTarget::Windows,
@@ -272,7 +268,7 @@ fn target_device_child_requires_the_exact_retained_runner() {
         &mut resources,
     )
     .unwrap();
-    let mut command = Command::new("different-runner");
+    let mut command = Command::new(fixture.root.join("different-runner"));
     let error = adapter.configure_child(&mut command).unwrap_err();
     assert!(error.contains("does not match retained runner"), "{error}");
     assert_eq!(command.get_current_dir(), None);
@@ -281,6 +277,7 @@ fn target_device_child_requires_the_exact_retained_runner() {
 #[test]
 fn target_device_configuration_revalidates_the_retained_containment_lease() {
     let fixture = TestRoot::new("containment-drift");
+    let runner = target_runner(&fixture);
     let complete = Rc::new(Cell::new(true));
     let observed = Rc::clone(&complete);
     let containment =
@@ -293,7 +290,7 @@ fn target_device_configuration_revalidates_the_retained_containment_lease() {
         target_device_lease(
             PlatformTarget::Windows,
             "windows-device-probe",
-            "windows-device-runner",
+            &runner,
             "windows-device-01",
         ),
         containment,
@@ -311,4 +308,33 @@ fn target_device_configuration_revalidates_the_retained_containment_lease() {
 
     let error = adapter.target_device_configuration().unwrap_err();
     assert!(error.contains("guarantee drifted"), "{error}");
+}
+
+#[test]
+fn target_device_close_revalidates_the_exact_runner() {
+    let fixture = TestRoot::new("runner-drift");
+    let runner = target_runner(&fixture);
+    let decision = target_device_decision(PlatformTarget::Windows, &runner, "windows-device-01");
+    let mut resources = ScenarioAdapterResources::default();
+    let _adapter = PlatformBuildAdapter::install(
+        PlatformTarget::Windows,
+        fixed_clock(),
+        &decision,
+        fixture.path(),
+        &mut resources,
+    )
+    .unwrap();
+
+    fs::write(&runner, b"changed target runner").unwrap();
+    let report = resources.close_all();
+
+    assert_eq!(report.failures.len(), 1);
+    assert!(
+        report.failures[0].message.contains("target-device runner"),
+        "{report:#?}"
+    );
+    assert!(
+        report.failures[0].message.contains("changed"),
+        "{report:#?}"
+    );
 }

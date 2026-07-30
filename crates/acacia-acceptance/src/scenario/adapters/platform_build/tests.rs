@@ -8,7 +8,7 @@ use std::{
 use super::*;
 use crate::{
     contract::{runner_capability, RunnerCapability},
-    contract::{AndroidToolchainOwner, WebToolchainOwner},
+    contract::{AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner},
     CapabilityPreflightOutcome,
 };
 

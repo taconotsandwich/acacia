@@ -1,8 +1,9 @@
-use std::{ffi::OsStr, process::Command};
+use std::{ffi::OsStr, path::Path, path::PathBuf, process::Command};
 
-use crate::{CapabilityProbeFacts, CapabilityProbeLease, PlatformTarget, ScenarioCapability};
+use acacia_asset::Sha256Digest;
 
-pub(super) const TARGET_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_ID";
+use crate::{CapabilityProbeLease, PlatformTarget, ScenarioCapability, TARGET_DEVICE_ID_ENV};
+
 pub(super) const TARGET_DEVICE_PROBE_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_PROBE_ID";
 pub(super) const TARGET_DEVICE_TARGET_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_TARGET";
 pub(super) const TARGET_DEVICE_TIMESTEP_BITS_ENV: &str =
@@ -19,7 +20,9 @@ pub(super) const TARGET_DEVICE_TIMESTEP_BITS_ENV: &str =
 pub struct TargetDeviceConfiguration {
     target: PlatformTarget,
     probe_id: String,
-    runner: String,
+    runner: PathBuf,
+    runner_byte_length: u64,
+    runner_digest: Sha256Digest,
     device_id: String,
     timestep_seconds_bits: u32,
 }
@@ -36,8 +39,18 @@ impl TargetDeviceConfiguration {
     }
 
     #[must_use]
-    pub fn runner(&self) -> &str {
+    pub fn runner(&self) -> &Path {
         &self.runner
+    }
+
+    #[must_use]
+    pub const fn runner_byte_length(&self) -> u64 {
+        self.runner_byte_length
+    }
+
+    #[must_use]
+    pub const fn runner_digest(&self) -> &Sha256Digest {
+        &self.runner_digest
     }
 
     #[must_use]
@@ -62,7 +75,7 @@ impl TargetDeviceConfiguration {
             Err(format!(
                 "target-device child program `{}` does not match retained runner `{}`",
                 command.get_program().to_string_lossy(),
-                self.runner
+                self.runner.display()
             ))
         }
     }
@@ -90,28 +103,21 @@ pub(super) fn configuration_from_lease(
             lease.capability().as_str()
         ));
     }
-    let CapabilityProbeFacts::TargetDevice {
-        target,
-        runner,
-        device_id,
-    } = lease.facts()
-    else {
-        return Err(format!(
-            "platform-build target `{expected_target}` retained target-device lease with \
-             non-target-device facts"
-        ));
-    };
-    if *target != expected_target {
+    let owner = lease.target_device()?;
+    if owner.target() != expected_target {
         return Err(format!(
             "platform-build target `{expected_target}` retained target-device facts for \
-             `{target}`"
+             `{}`",
+            owner.target()
         ));
     }
     Ok(TargetDeviceConfiguration {
-        target: *target,
+        target: owner.target(),
         probe_id: lease.probe_id().to_owned(),
-        runner: runner.clone(),
-        device_id: device_id.clone(),
+        runner: owner.runner_path().to_path_buf(),
+        runner_byte_length: owner.runner_byte_length(),
+        runner_digest: owner.runner_digest().clone(),
+        device_id: owner.device_id().to_owned(),
         timestep_seconds_bits,
     })
 }

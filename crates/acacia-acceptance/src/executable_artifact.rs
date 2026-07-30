@@ -33,6 +33,7 @@ pub(crate) enum ExecutableRole {
     NativeScriptProbe,
     EditorUiDriver,
     WasmBindgen,
+    TargetDeviceRunner,
 }
 
 impl ExecutableRole {
@@ -45,6 +46,7 @@ impl ExecutableRole {
             Self::NativeScriptProbe => "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
             Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
             Self::WasmBindgen => "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH",
+            Self::TargetDeviceRunner => "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH",
         }
     }
 
@@ -65,6 +67,12 @@ impl ExecutableRole {
                 format!("acacia-editor-shell{}", std::env::consts::EXE_SUFFIX)
             }
             Self::WasmBindgen => format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX),
+            Self::TargetDeviceRunner => {
+                format!(
+                    "acacia-target-device-runner{}",
+                    std::env::consts::EXE_SUFFIX
+                )
+            }
         }
     }
 }

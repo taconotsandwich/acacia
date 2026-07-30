@@ -1,6 +1,7 @@
 mod android;
 mod collection;
 mod containment;
+mod target_device;
 mod toolchain;
 mod web;
 
@@ -14,13 +15,14 @@ use acacia_script_cs::hosting::hostfxr::{discover_hostfxr, Hostfxr, HostfxrError
 
 use super::{
     AndroidToolchainOwner, CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry,
-    ExecutionTarget, RunnerCapability, WebToolchainOwner,
+    ExecutionTarget, RunnerCapability, TargetDeviceOwner, WebToolchainOwner,
 };
-use crate::contract::{PlatformTarget, ScenarioCapability};
+use crate::contract::ScenarioCapability;
 use android::android_toolchain_probe;
 use collection::collect_host_capability_probes_with;
 #[cfg(test)]
 use collection::is_supported_host_capability;
+use target_device::target_device_probe;
 use web::web_toolchain_probe;
 
 const GPU_PROBE_ID: &str = "gpu-device";
@@ -117,47 +119,14 @@ fn probe_supported_host_capability(
             register_web_toolchain_probe(registry, web_toolchain_probe())
         }
         ScenarioCapability::TargetDevice => {
-            register_target_device_unavailable(registry, execution_target)
+            let (probe_id, result) = target_device_probe(execution_target)?;
+            register_target_device_probe(registry, probe_id, result)
         }
         ScenarioCapability::Nativeaot => Err(format!(
             "unsupported capability `{}` reached the host probe dispatcher",
             capability.as_str()
         )),
     }
-}
-
-fn register_target_device_unavailable(
-    registry: &mut CapabilityProbeRegistry,
-    execution_target: ExecutionTarget,
-) -> Result<(), String> {
-    let (probe_id, target_name) = match execution_target.platform_target() {
-        Some(PlatformTarget::Windows) => (WINDOWS_TARGET_DEVICE_PROBE_ID, "Windows"),
-        Some(PlatformTarget::Ios) => (IOS_TARGET_DEVICE_PROBE_ID, "iOS"),
-        Some(PlatformTarget::Android) => (ANDROID_TARGET_DEVICE_PROBE_ID, "Android"),
-        Some(PlatformTarget::AndroidArm64) => {
-            return Err(
-                "android-arm64 selects Android build staging, not Android runtime execution"
-                    .to_owned(),
-            );
-        }
-        Some(PlatformTarget::WebWasm32) => {
-            return Err("web export is not target-device runtime execution".to_owned());
-        }
-        None => {
-            return Err(
-                "target-device launch requires an exact Windows, iOS, or Android execution target"
-                    .to_owned(),
-            );
-        }
-    };
-    registry.register_unavailable(
-        ScenarioCapability::TargetDevice,
-        probe_id,
-        format!(
-            "{target_name} actual-target runner is unavailable; cross-compiling or inspecting a \
-             package cannot mark runtime execution passed"
-        ),
-    )
 }
 
 fn register_gpu_probe(
@@ -242,6 +211,20 @@ fn register_web_toolchain_probe(
         WEB_TOOLCHAIN_PROBE_ID,
         result,
         CapabilityProbeLease::from_web_toolchain_probe,
+    )
+}
+
+fn register_target_device_probe(
+    registry: &mut CapabilityProbeRegistry,
+    probe_id: &'static str,
+    result: ConcreteProbeResult<TargetDeviceOwner>,
+) -> Result<(), String> {
+    register_probe_result(
+        registry,
+        ScenarioCapability::TargetDevice,
+        probe_id,
+        result,
+        CapabilityProbeLease::from_target_device_probe,
     )
 }
 

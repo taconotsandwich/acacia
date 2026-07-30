@@ -50,6 +50,7 @@ fn capture_binds_exact_canonical_executable_bytes() {
         ExecutableRole::ImportWorker,
         ExecutableRole::EditorUiDriver,
         ExecutableRole::WasmBindgen,
+        ExecutableRole::TargetDeviceRunner,
     ] {
         let fixture = TempExecutable::new(role, b"reviewed executable bytes");
         let artifact = RequiredExecutableArtifact::capture(role, fixture.path.clone()).unwrap();

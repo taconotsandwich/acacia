@@ -22,13 +22,14 @@ pub(in crate::scenario) mod environment;
 #[path = "platform_build/target_device.rs"]
 mod target_device;
 
+#[cfg(test)]
+use crate::TARGET_DEVICE_ID_ENV;
 use environment::{prepare_command_environment, set_controlled_command_path};
 use target_device::configuration_from_lease;
 pub use target_device::TargetDeviceConfiguration;
 #[cfg(test)]
 use target_device::{
-    TARGET_DEVICE_ID_ENV, TARGET_DEVICE_PROBE_ENV, TARGET_DEVICE_TARGET_ENV,
-    TARGET_DEVICE_TIMESTEP_BITS_ENV,
+    TARGET_DEVICE_PROBE_ENV, TARGET_DEVICE_TARGET_ENV, TARGET_DEVICE_TIMESTEP_BITS_ENV,
 };
 
 const RESOURCE_NAME: &str = "platform-build";
@@ -39,6 +40,8 @@ pub(crate) const PLATFORM_ANDROID_NDK_BIN_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID
 pub(crate) const PLATFORM_WEB_RUST_LLD_ENV: &str = "ACACIA_ACCEPTANCE_WEB_RUST_LLD";
 
 struct PlatformBuildState {
+    target: PlatformTarget,
+    clock: InstalledClockControl,
     functional_lease: Option<CapabilityProbeLease>,
     containment_lease: Option<CapabilityProbeLease>,
     worker_ownership: Option<PlatformBuildWorkerOwnership>,
@@ -57,24 +60,62 @@ impl PlatformBuildState {
         Ok((functional, containment))
     }
 
+    fn validate_retained_inputs(&self) -> Result<(), String> {
+        let (functional, containment) = self.leases()?;
+        containment.validate_complete_descendant_containment()?;
+        match self.target {
+            PlatformTarget::AndroidArm64 => functional
+                .android_toolchain()?
+                .validate_executables_unchanged(),
+            PlatformTarget::WebWasm32 => {
+                functional.web_toolchain()?.validate_executables_unchanged()
+            }
+            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
+                let InstalledClockControl::FixedSeconds { seconds_bits } = self.clock else {
+                    return Err(format!(
+                        "platform-build target `{}` has no retained fixed timestep",
+                        self.target
+                    ));
+                };
+                configuration_from_lease(self.target, functional, seconds_bits).map(|_| ())
+            }
+        }
+    }
+
     fn close(&mut self) -> Result<(), String> {
-        match (self.functional_lease.take(), self.containment_lease.take()) {
-            (Some(functional), Some(containment)) => {
-                let validation = self
-                    .worker_ownership
-                    .take()
-                    .map(|ownership| ownership.validate_unchanged())
-                    .transpose()
-                    .map(|_| ());
-                drop((functional, containment));
-                validation
+        match (
+            self.functional_lease.is_some(),
+            self.containment_lease.is_some(),
+        ) {
+            (false, false) => {
+                return Err("scenario platform-build leases were already closed".to_owned());
             }
-            (None, None) => Err("scenario platform-build leases were already closed".to_owned()),
-            (functional, containment) => {
-                self.functional_lease = functional;
-                self.containment_lease = containment;
-                Err("scenario platform-build lease state is inconsistent".to_owned())
+            (true, false) | (false, true) => {
+                return Err("scenario platform-build lease state is inconsistent".to_owned());
             }
+            (true, true) => {}
+        }
+        let mut failures = Vec::new();
+        if let Err(error) = self.validate_retained_inputs() {
+            failures.push(error);
+        }
+        if let Some(ownership) = self.worker_ownership.take() {
+            if let Err(error) = ownership.validate_unchanged() {
+                failures.push(error);
+            }
+        }
+        drop((
+            self.functional_lease
+                .take()
+                .expect("open platform-build state has a functional lease"),
+            self.containment_lease
+                .take()
+                .expect("open platform-build state has a containment lease"),
+        ));
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("; "))
         }
     }
 }
@@ -127,6 +168,8 @@ impl PlatformBuildAdapter {
         containment.validate_complete_descendant_containment()?;
 
         let state = Rc::new(RefCell::new(PlatformBuildState {
+            target,
+            clock: installed_clock,
             functional_lease: Some((*functional).clone()),
             containment_lease: Some((*containment).clone()),
             worker_ownership: None,
@@ -280,24 +323,7 @@ impl PlatformBuildAdapter {
             .state
             .try_borrow()
             .map_err(|_| "scenario platform-build leases are mutably borrowed".to_owned())?;
-        let (functional, containment) = state.leases()?;
-        containment.validate_complete_descendant_containment()?;
-        match self.target {
-            PlatformTarget::AndroidArm64 => functional
-                .android_toolchain()?
-                .validate_executables_unchanged(),
-            PlatformTarget::WebWasm32 => {
-                functional.web_toolchain()?.validate_executables_unchanged()
-            }
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
-                configuration_from_lease(
-                    self.target,
-                    functional,
-                    self.target_device_timestep_bits()?,
-                )
-                .map(|_| ())
-            }
-        }
+        state.validate_retained_inputs()
     }
 
     pub(in crate::scenario) fn install_worker_ownership(

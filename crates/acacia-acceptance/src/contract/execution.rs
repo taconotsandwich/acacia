@@ -32,7 +32,7 @@ pub use preflight::{
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
 };
 pub(crate) use preflight::{
-    AndroidNdkExecutableIdentities, AndroidToolchainOwner, WebToolchainOwner,
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner,
 };
 pub use probes::{collect_host_capability_probes, HostCapabilityProbeCollectionError};
 
@@ -52,6 +52,8 @@ pub const NATIVEAOT_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVEAOT";
 pub const ANDROID_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_ANDROID_TOOLCHAIN";
 pub const WEB_TOOLCHAIN_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_WEB_TOOLCHAIN";
 pub const TARGET_DEVICE_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
+pub const TARGET_DEVICE_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH";
+pub const TARGET_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_ID";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RunnerCapability {

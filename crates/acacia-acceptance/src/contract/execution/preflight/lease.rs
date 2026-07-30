@@ -1,4 +1,5 @@
 mod containment;
+mod target_device;
 mod toolchain;
 
 use std::{
@@ -16,6 +17,7 @@ pub use containment::{
     CompleteDescendantContainmentFacts, ProcessContainmentBackend,
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
 };
+pub(crate) use target_device::TargetDeviceOwner;
 pub(crate) use toolchain::{
     AndroidNdkExecutableIdentities, AndroidToolchainOwner, WebToolchainOwner,
 };
@@ -225,6 +227,7 @@ enum CapabilityLeaseOwner {
     Dotnet(Rc<Hostfxr>),
     AndroidToolchain(Rc<AndroidToolchainOwner>),
     WebToolchain(Rc<WebToolchainOwner>),
+    TargetDevice(Rc<TargetDeviceOwner>),
     #[cfg(test)]
     Synthetic {
         capability: ScenarioCapability,
@@ -244,6 +247,7 @@ impl CapabilityLeaseOwner {
             Self::Dotnet(_) => ScenarioCapability::Dotnet,
             Self::AndroidToolchain(_) => ScenarioCapability::AndroidToolchain,
             Self::WebToolchain(_) => ScenarioCapability::WebToolchain,
+            Self::TargetDevice(_) => ScenarioCapability::TargetDevice,
             #[cfg(test)]
             Self::Synthetic { capability, .. } => *capability,
         }
@@ -258,6 +262,7 @@ impl CapabilityLeaseOwner {
             Self::Dotnet(owner) => Rc::strong_count(owner),
             Self::AndroidToolchain(owner) => Rc::strong_count(owner),
             Self::WebToolchain(owner) => Rc::strong_count(owner),
+            Self::TargetDevice(owner) => Rc::strong_count(owner),
             #[cfg(test)]
             Self::Synthetic { owner, .. } => Rc::strong_count(owner),
         }
@@ -277,6 +282,7 @@ impl CapabilityLeaseOwner {
                 Rc::ptr_eq(left, right)
             }
             (Self::WebToolchain(left), Self::WebToolchain(right)) => Rc::ptr_eq(left, right),
+            (Self::TargetDevice(left), Self::TargetDevice(right)) => Rc::ptr_eq(left, right),
             #[cfg(test)]
             (
                 Self::Synthetic {

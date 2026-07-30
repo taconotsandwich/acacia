@@ -37,10 +37,11 @@ pub use execution::{
     RunnerCapability, ANDROID_TOOLCHAIN_CAPABILITY_ENV,
     COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
     DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
-    TARGET_DEVICE_CAPABILITY_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
+    TARGET_DEVICE_CAPABILITY_ENV, TARGET_DEVICE_ID_ENV, TARGET_DEVICE_RUNNER_PATH_ENV,
+    UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
 };
 #[cfg(test)]
-pub(crate) use execution::{AndroidToolchainOwner, WebToolchainOwner};
+pub(crate) use execution::{AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner};
 pub use execution_identity::{
     runtime_scenario_execution_id, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId,
 };

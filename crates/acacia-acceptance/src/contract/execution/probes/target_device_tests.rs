@@ -6,7 +6,7 @@ use crate::contract::{
         preflight_runner_capability_values, runner_capability, CapabilityPreflightOutcome,
         CapabilityPreflightReason, CapabilityPreflightStatus, RunnerCapability,
     },
-    AcceptanceEnvironment, AutomationMode,
+    AcceptanceEnvironment, AutomationMode, PlatformTarget,
 };
 
 #[test]
@@ -78,7 +78,11 @@ fn tier_two_runtime_targets_have_distinct_unavailable_launch_outcomes() {
 
     for (target, expected_probe_id, expected_target_name) in cases {
         let execution_target = ExecutionTarget::for_platform(AutomationMode::Automated, target);
-        let registry = collect_host_capability_probes(&[requirement], execution_target).unwrap();
+        let (probe_id, result) =
+            super::target_device::target_device_probe_with(execution_target, |_| None).unwrap();
+        assert_eq!(probe_id, expected_probe_id);
+        let mut registry = CapabilityProbeRegistry::default();
+        register_target_device_probe(&mut registry, probe_id, result).unwrap();
         let summary = preflight_runner_capability_values(&[requirement], &registry, |_| {
             Some(OsString::from("1"))
         });
