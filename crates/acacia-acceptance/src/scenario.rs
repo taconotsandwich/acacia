@@ -14,6 +14,7 @@ mod reviewed_hierarchy;
 mod reviewed_imports;
 mod reviewed_input;
 mod reviewed_loopback;
+mod reviewed_managed;
 mod reviewed_native_scripts;
 mod reviewed_navigation;
 mod reviewed_persistence;
@@ -45,8 +46,8 @@ pub use adapters::{
     AssetServerAdapter, CliProcessAdapter, EditorUiAdapter, HeadlessCanvas, ImportProcessAdapter,
     InputFrameAdapter, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
-    NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
-    ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
+    ManagedCoreclrAdapter, NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter,
+    RuntimePlayAdapter, ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
 };
 #[cfg(unix)]
 pub use adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
@@ -360,6 +361,7 @@ pub struct ScenarioScope {
     import_process: Option<ImportProcessAdapter>,
     input_frame: Option<InputFrameAdapter>,
     loopback: Option<LoopbackAdapter>,
+    managed_coreclr: Option<ManagedCoreclrAdapter>,
     navigation_query: Option<NavigationQueryAdapter>,
     persistence_store: Option<PersistenceStoreAdapter>,
     platform_build: Option<PlatformBuildAdapter>,
@@ -520,6 +522,14 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::Loopback)
         {
             self.install_loopback()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::ManagedCoreclr)
+        {
+            self.install_managed_coreclr()?;
         }
         if self
             .plan()

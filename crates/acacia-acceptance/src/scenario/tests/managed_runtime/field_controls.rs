@@ -9,10 +9,10 @@ use acacia_validation::EvidenceDigest;
 use serde::Serialize;
 
 use super::{
-    artifact::ManagedNegativeControlArtifact,
     fields::{SWAPPED_FIELD_FINGERPRINT, WRONG_FIELD_FINGERPRINT},
     runtime::{ManagedRuntimeHarness, FIELD_SCRIPT_NAME},
 };
+use crate::scenario::reviewed_managed::ManagedNegativeControlArtifact;
 
 const CALLBACK_BITS: [u8; 8] = [1, 2, 4, 8, 16, 32, 64, 128];
 

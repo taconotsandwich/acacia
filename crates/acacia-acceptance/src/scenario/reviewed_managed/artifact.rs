@@ -2,19 +2,23 @@ use serde::{Deserialize, Serialize};
 
 use acacia_validation::EvidenceDigest;
 
-pub(super) const RESULT_SCHEMA: &str = "acacia-managed-scenario-result";
-pub(super) const RESULT_VERSION: u32 = 1;
+pub(in crate::scenario) const RESULT_SCHEMA: &str = "acacia-managed-scenario-result";
+pub(in crate::scenario) const RESULT_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub(super) enum ManagedWorkerCase {
+pub(in crate::scenario) enum ManagedWorkerCase {
     AbiReadiness,
     Lifecycle,
     FieldBoundary,
 }
 
 impl ManagedWorkerCase {
-    pub(super) const fn helper_name(self) -> &'static str {
+    #[allow(
+        dead_code,
+        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
+    )]
+    pub(in crate::scenario) const fn helper_name(self) -> &'static str {
         match self {
             Self::AbiReadiness => {
                 "scenario::tests::managed_runtime::abi::managed_abi_readiness_worker"
@@ -28,7 +32,11 @@ impl ManagedWorkerCase {
         }
     }
 
-    pub(super) const fn as_str(self) -> &'static str {
+    #[allow(
+        dead_code,
+        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
+    )]
+    pub(in crate::scenario) const fn as_str(self) -> &'static str {
         match self {
             Self::AbiReadiness => "abi-readiness",
             Self::Lifecycle => "lifecycle",
@@ -37,12 +45,77 @@ impl ManagedWorkerCase {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case", tag = "kind")]
+pub(in crate::scenario) enum ManagedClockArtifact {
+    None,
+    FixedSeconds { seconds_bits: u32 },
+}
+
+impl ManagedClockArtifact {
+    #[allow(
+        dead_code,
+        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
+    )]
+    pub(in crate::scenario) const fn reviewed_for(case: ManagedWorkerCase) -> Self {
+        match case {
+            ManagedWorkerCase::AbiReadiness | ManagedWorkerCase::FieldBoundary => Self::None,
+            ManagedWorkerCase::Lifecycle => Self::FixedSeconds {
+                seconds_bits: (1.0_f32 / 60.0_f32).to_bits(),
+            },
+        }
+    }
+
+    #[allow(
+        dead_code,
+        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
+    )]
+    pub(in crate::scenario) fn environment_value(self) -> String {
+        match self {
+            Self::None => "none".to_owned(),
+            Self::FixedSeconds { seconds_bits } => {
+                format!("fixed-seconds-bits:{seconds_bits:08x}")
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(in crate::scenario) fn parse_environment_value(value: &str) -> Result<Self, String> {
+        if value == "none" {
+            return Ok(Self::None);
+        }
+        let bits = value
+            .strip_prefix("fixed-seconds-bits:")
+            .ok_or_else(|| format!("managed worker clock `{value}` is not canonical"))?;
+        if bits.len() != 8
+            || !bits
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        {
+            return Err(format!(
+                "managed worker fixed-clock bits `{bits}` are not eight lowercase hexadecimal digits"
+            ));
+        }
+        let seconds_bits = u32::from_str_radix(bits, 16)
+            .map_err(|error| format!("decode managed worker fixed-clock bits: {error}"))?;
+        let seconds = f32::from_bits(seconds_bits);
+        if !seconds.is_finite() || seconds <= 0.0 {
+            return Err(format!(
+                "managed worker fixed-clock value {seconds:?} is not finite and positive"
+            ));
+        }
+        Ok(Self::FixedSeconds { seconds_bits })
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ManagedWorkerArtifact {
+pub(in crate::scenario) struct ManagedWorkerArtifact {
     pub schema: String,
     pub version: u32,
     pub case: ManagedWorkerCase,
+    pub clock: ManagedClockArtifact,
+    pub random_seed: Option<u64>,
     pub producer: ManagedProducerArtifact,
     pub result: ManagedWorkerResult,
     pub teardown: ManagedTeardownArtifact,
@@ -50,7 +123,7 @@ pub(super) struct ManagedWorkerArtifact {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ManagedProducerArtifact {
+pub(in crate::scenario) struct ManagedProducerArtifact {
     pub dotnet: ManagedExternalFileArtifact,
     pub sdk_version: String,
     pub sdk_path: String,
@@ -63,7 +136,7 @@ pub(super) struct ManagedProducerArtifact {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ManagedExternalFileArtifact {
+pub(in crate::scenario) struct ManagedExternalFileArtifact {
     pub path: String,
     pub byte_length: u64,
     pub digest: EvidenceDigest,
@@ -71,7 +144,7 @@ pub(super) struct ManagedExternalFileArtifact {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ManagedProducerFileArtifact {
+pub(in crate::scenario) struct ManagedProducerFileArtifact {
     pub role: String,
     pub path: String,
     pub byte_length: u64,
@@ -80,7 +153,7 @@ pub(super) struct ManagedProducerFileArtifact {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ManagedTeardownArtifact {
+pub(in crate::scenario) struct ManagedTeardownArtifact {
     pub detached_scripts: usize,
     pub managed_play_loaded: bool,
     pub script_dispatch_ready: bool,
@@ -93,7 +166,7 @@ pub(super) struct ManagedTeardownArtifact {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
-pub(super) enum ManagedWorkerResult {
+pub(in crate::scenario) enum ManagedWorkerResult {
     AbiReadiness {
         abi_version: i32,
         managed_play_loaded: bool,
@@ -104,6 +177,7 @@ pub(super) enum ManagedWorkerResult {
     },
     Lifecycle {
         trace: Vec<String>,
+        attachment_count_after_first_update: usize,
         entity_alive_after_second_update: bool,
         attachment_alive_after_second_update: bool,
     },
@@ -127,7 +201,7 @@ pub(super) enum ManagedWorkerResult {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct FieldIdentityArtifact {
+pub(in crate::scenario) struct FieldIdentityArtifact {
     pub name: String,
     pub type_tag: u8,
     pub offset: Option<u32>,
@@ -138,7 +212,7 @@ pub(super) struct FieldIdentityArtifact {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ManagedNegativeControlArtifact {
+pub(in crate::scenario) struct ManagedNegativeControlArtifact {
     pub control_id: String,
     pub error_class: String,
     pub error_message: String,
@@ -147,8 +221,10 @@ pub(super) struct ManagedNegativeControlArtifact {
 }
 
 impl ManagedWorkerArtifact {
-    pub(super) fn new(
+    #[cfg(test)]
+    pub(in crate::scenario) fn new(
         case: ManagedWorkerCase,
+        clock: ManagedClockArtifact,
         producer: ManagedProducerArtifact,
         result: ManagedWorkerResult,
         teardown: ManagedTeardownArtifact,
@@ -157,13 +233,19 @@ impl ManagedWorkerArtifact {
             schema: RESULT_SCHEMA.to_owned(),
             version: RESULT_VERSION,
             case,
+            clock,
+            random_seed: None,
             producer,
             result,
             teardown,
         }
     }
 
-    pub(super) fn validate_header(&self, expected_case: ManagedWorkerCase) -> Result<(), String> {
+    pub(in crate::scenario) fn validate_header(
+        &self,
+        expected_case: ManagedWorkerCase,
+        expected_clock: ManagedClockArtifact,
+    ) -> Result<(), String> {
         if self.schema != RESULT_SCHEMA {
             return Err(format!(
                 "managed worker schema `{}` is not `{RESULT_SCHEMA}`",
@@ -181,6 +263,15 @@ impl ManagedWorkerArtifact {
                 "managed worker returned {:?} for {:?}",
                 self.case, expected_case
             ));
+        }
+        if self.clock != expected_clock {
+            return Err(format!(
+                "managed worker clock {:?} is not installed {:?}",
+                self.clock, expected_clock
+            ));
+        }
+        if self.random_seed.is_some() {
+            return Err("managed worker reported an unexpected random seed".to_owned());
         }
         self.teardown.validate()
     }

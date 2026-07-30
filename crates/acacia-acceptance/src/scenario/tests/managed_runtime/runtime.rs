@@ -10,9 +10,9 @@ use acacia_scripting_core::{
     ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptTypeMap,
 };
 
-use super::{
-    artifact::{ManagedProducerArtifact, ManagedTeardownArtifact},
-    fixture::{BuiltManagedFixture, ScopedEnvironment},
+use super::fixture::{BuiltManagedFixture, ScopedEnvironment};
+use crate::scenario::reviewed_managed::{
+    ManagedClockArtifact, ManagedProducerArtifact, ManagedTeardownArtifact,
 };
 
 pub(super) const FIELD_SCRIPT_NAME: &str = "AcaciaAcceptance.ManagedRuntime.FieldBoundaryProbe";
@@ -25,6 +25,7 @@ const EVIDENCE_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_EVIDENCE_PATH";
 pub(super) struct ManagedRuntimeHarness {
     pub(super) fixture: BuiltManagedFixture,
     pub(super) app: App,
+    clock: ManagedClockArtifact,
     evidence_path: PathBuf,
     finished: bool,
     _field_map_environment: ScopedEnvironment,
@@ -32,7 +33,7 @@ pub(super) struct ManagedRuntimeHarness {
 }
 
 impl ManagedRuntimeHarness {
-    pub(super) fn open(root: &Path) -> Self {
+    pub(super) fn open(root: &Path, clock: ManagedClockArtifact) -> Self {
         acacia_runtime::retain_managed_pinvoke_exports();
         let fixture = BuiltManagedFixture::build(root);
         let evidence_path = root.join("managed-runtime-observation.bin");
@@ -50,15 +51,47 @@ impl ManagedRuntimeHarness {
         app.add_plugin(acacia_node::NodePlugin);
         app.add_plugin(acacia_script_cs::ScriptingPlugin);
         acacia_runtime::install_pending_script_attach_pass(&mut app);
+        if let ManagedClockArtifact::FixedSeconds { seconds_bits } = clock {
+            app.add_resource(acacia_ecs::FixedTimestep::with_fixed_delta(f32::from_bits(
+                seconds_bits,
+            )));
+        }
 
         Self {
             fixture,
             app,
+            clock,
             evidence_path,
             finished: false,
             _field_map_environment: field_map_environment,
             _evidence_environment: evidence_environment,
         }
+    }
+
+    pub(super) fn update_controlled_frame(&mut self) {
+        let ManagedClockArtifact::FixedSeconds { seconds_bits } = self.clock else {
+            panic!("managed fixed-frame update requires an installed fixed clock");
+        };
+        let seconds = f32::from_bits(seconds_bits);
+        self.app
+            .world
+            .resource_mut::<acacia_app::Time>()
+            .advance_seconds_before_schedule(seconds);
+        let fixed = self.app.world.resource_mut::<acacia_ecs::FixedTimestep>();
+        assert_eq!(fixed.fixed_delta_secs.to_bits(), seconds_bits);
+        fixed.delta_secs = seconds;
+        self.app.update();
+        assert_eq!(
+            self.app
+                .world
+                .resource::<acacia_app::Time>()
+                .delta_secs()
+                .to_bits(),
+            seconds_bits
+        );
+        let fixed = self.app.world.resource::<acacia_ecs::FixedTimestep>();
+        assert_eq!(fixed.fixed_delta_secs.to_bits(), seconds_bits);
+        assert_eq!(fixed.delta_secs.to_bits(), seconds_bits);
     }
 
     pub(super) fn stage_script(

@@ -1,6 +1,5 @@
 mod abi;
 mod abi_oracle;
-mod artifact;
 mod field_controls;
 mod fields;
 mod fixture;

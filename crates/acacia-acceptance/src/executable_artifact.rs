@@ -24,6 +24,7 @@ impl std::error::Error for ExecutableArtifactError {}
 pub(crate) enum ExecutableRole {
     AcaciaCli,
     AcceptanceTest,
+    Dotnet,
     ImportWorker,
     NativeScriptProbe,
     EditorUiDriver,
@@ -36,6 +37,7 @@ impl ExecutableRole {
         match self {
             Self::AcaciaCli => "ACACIA_ACCEPTANCE_ACACIA_PATH",
             Self::AcceptanceTest => "ACACIA_ACCEPTANCE_TEST_PATH",
+            Self::Dotnet => "DOTNET_HOST_PATH",
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
             Self::NativeScriptProbe => "ACACIA_ACCEPTANCE_NATIVE_SCRIPT_PROBE_PATH",
             Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
@@ -50,6 +52,7 @@ impl ExecutableRole {
             Self::AcceptanceTest => {
                 format!("acacia-acceptance-test{}", std::env::consts::EXE_SUFFIX)
             }
+            Self::Dotnet => format!("dotnet{}", std::env::consts::EXE_SUFFIX),
             Self::ImportWorker => {
                 format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX)
             }

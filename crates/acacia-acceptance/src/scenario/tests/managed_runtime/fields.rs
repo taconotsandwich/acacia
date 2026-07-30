@@ -1,13 +1,13 @@
 use acacia_scripting_core::{field_tlv::AuthoredValue, script_host::ScriptTypeId};
 
 use super::{
-    artifact::{
-        FieldIdentityArtifact, ManagedNegativeControlArtifact, ManagedWorkerArtifact,
-        ManagedWorkerCase, ManagedWorkerResult,
-    },
     field_controls::run_negative_controls,
     runtime::{ManagedRuntimeHarness, FIELD_SCRIPT_NAME, FIELD_SCRIPT_TYPE_ID},
-    worker::{publish_worker_result, worker_paths, ManagedWorkerScenario},
+    worker::ManagedWorkerScenario,
+};
+use crate::scenario::reviewed_managed::{
+    publish_worker_result, worker_paths, FieldIdentityArtifact, ManagedNegativeControlArtifact,
+    ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult,
 };
 
 pub(super) const AUTHORED_HEALTH: i32 = 137;
@@ -126,8 +126,8 @@ fn assert_negative_controls(controls: Vec<ManagedNegativeControlArtifact>) {
 #[test]
 #[ignore = "isolated managed field worker; invoke only through its parent scenario"]
 fn managed_field_boundary_worker() {
-    let (root, result_path) = worker_paths();
-    let mut harness = ManagedRuntimeHarness::open(&root);
+    let (root, result_path, clock) = worker_paths();
+    let mut harness = ManagedRuntimeHarness::open(&root, clock);
     let authored = [
         (
             "Health".to_owned(),
@@ -180,8 +180,13 @@ fn managed_field_boundary_worker() {
         negative_controls,
     };
     let teardown = harness.finish(1);
-    let artifact =
-        ManagedWorkerArtifact::new(ManagedWorkerCase::FieldBoundary, producer, result, teardown);
+    let artifact = ManagedWorkerArtifact::new(
+        ManagedWorkerCase::FieldBoundary,
+        clock,
+        producer,
+        result,
+        teardown,
+    );
     publish_worker_result(&result_path, &artifact);
 }
 

@@ -9,6 +9,7 @@ mod import_process;
 mod input_frame;
 mod installation;
 mod loopback;
+mod managed_coreclr;
 mod navigation_query;
 mod persistence_store;
 mod platform_build;
@@ -39,6 +40,7 @@ pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledR
 pub use loopback::{
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
 };
+pub use managed_coreclr::ManagedCoreclrAdapter;
 pub use navigation_query::NavigationQueryAdapter;
 pub use persistence_store::PersistenceStoreAdapter;
 pub(in crate::scenario) use platform_build::environment::{

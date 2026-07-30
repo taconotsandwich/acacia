@@ -1,4 +1,6 @@
-use super::artifact::{ManagedProducerFileArtifact, ManagedWorkerArtifact, ManagedWorkerResult};
+use crate::scenario::reviewed_managed::{
+    ManagedProducerFileArtifact, ManagedWorkerArtifact, ManagedWorkerResult,
+};
 
 const REVIEWED_MANAGED_ABI: i32 = 1;
 const ENGINE_ASSEMBLY_ROLE: &str = "engine-assembly";

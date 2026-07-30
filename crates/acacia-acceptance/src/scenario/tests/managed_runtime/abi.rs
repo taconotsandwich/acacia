@@ -13,14 +13,14 @@ use super::{
     abi_oracle::{
         observe_managed_abi, qualify_managed_abi, ManagedAbiObservation, ManagedAbiViolation,
     },
-    artifact::{
-        ManagedProducerArtifact, ManagedProducerFileArtifact, ManagedWorkerArtifact,
-        ManagedWorkerCase, ManagedWorkerResult,
-    },
     runtime::ManagedRuntimeHarness,
-    worker::{publish_worker_result, worker_paths, ManagedWorkerScenario},
+    worker::ManagedWorkerScenario,
 };
 use crate::bounded_file::read_bounded_nofollow_regular_file;
+use crate::scenario::reviewed_managed::{
+    publish_worker_result, worker_paths, ManagedProducerArtifact, ManagedProducerFileArtifact,
+    ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult,
+};
 
 const SCENARIO_ID: &str = "managed-abi-marker-001";
 const EVIDENCE_ID: &str = "acceptance.managed-abi-marker-001";
@@ -82,8 +82,8 @@ fn real_managed_abi_marker_initializes_one_ready_project_session() {
 #[test]
 #[ignore = "isolated managed ABI worker; invoke only through its parent scenario"]
 fn managed_abi_readiness_worker() {
-    let (root, result_path) = worker_paths();
-    let mut harness = ManagedRuntimeHarness::open(&root);
+    let (root, result_path, clock) = worker_paths();
+    let mut harness = ManagedRuntimeHarness::open(&root, clock);
     let producer = harness.producer();
     harness.setup();
     let host = acacia_runtime::shared_coreclr_host(&harness.fixture.runtime_config())
@@ -112,8 +112,13 @@ fn managed_abi_readiness_worker() {
         engine_assembly,
     };
     let teardown = harness.finish(0);
-    let artifact =
-        ManagedWorkerArtifact::new(ManagedWorkerCase::AbiReadiness, producer, result, teardown);
+    let artifact = ManagedWorkerArtifact::new(
+        ManagedWorkerCase::AbiReadiness,
+        clock,
+        producer,
+        result,
+        teardown,
+    );
     publish_worker_result(&result_path, &artifact);
 }
 

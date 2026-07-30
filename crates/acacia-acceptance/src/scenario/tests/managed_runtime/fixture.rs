@@ -8,8 +8,9 @@ use std::{
 
 use acacia_validation::EvidenceDigest;
 
-use super::artifact::{
+use crate::scenario::reviewed_managed::{
     ManagedExternalFileArtifact, ManagedProducerArtifact, ManagedProducerFileArtifact,
+    PRODUCER_FILES,
 };
 
 const ARTIFACT_ROOT: &str = "managed-artifacts";
@@ -24,57 +25,6 @@ const RUNTIME_CONFIG_RELATIVE: &str =
 const SCRIPTS_RELATIVE: &str = "managed-artifacts/bin/ManagedRuntimeFixture/release";
 const MISSING_EXPORT_RELATIVE: &str =
     "managed-artifacts/bin/ManagedMissingExport/release/ManagedMissingExport.dll";
-
-pub(super) const PRODUCER_FILES: &[(&str, &str)] = &[
-    ("gameplay-assembly", ASSEMBLY_RELATIVE),
-    ("engine-assembly", ENGINE_RELATIVE),
-    (
-        "gameplay-runtimeconfig",
-        RUNTIME_CONFIG_RELATIVE,
-    ),
-    (
-        "gameplay-deps",
-        "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.deps.json",
-    ),
-    ("field-map", FIELD_MAP_RELATIVE),
-    (
-        "behavior-manifest",
-        "managed-artifacts/bin/ManagedRuntimeFixture/release/behavior_manifest.json",
-    ),
-    (
-        "data-manifest",
-        "managed-artifacts/bin/ManagedRuntimeFixture/release/data_manifest.json",
-    ),
-    (
-        "descriptor-manifest",
-        "managed-artifacts/bin/ManagedRuntimeFixture/release/descriptor_manifest.json",
-    ),
-    (
-        "weaver-assembly",
-        "managed-artifacts/bin/Acacia.Weaver/release/Acacia.Weaver.dll",
-    ),
-    (
-        "weaver-deps",
-        "managed-artifacts/bin/Acacia.Weaver/release/Acacia.Weaver.deps.json",
-    ),
-    (
-        "weaver-runtimeconfig",
-        "managed-artifacts/bin/Acacia.Weaver/release/Acacia.Weaver.runtimeconfig.json",
-    ),
-    (
-        "source-generator-assembly",
-        "managed-artifacts/bin/Acacia.SourceGenerator/release/Acacia.SourceGenerator.dll",
-    ),
-    ("missing-export-assembly", MISSING_EXPORT_RELATIVE),
-    (
-        "missing-export-runtimeconfig",
-        "managed-artifacts/bin/ManagedMissingExport/release/ManagedMissingExport.runtimeconfig.json",
-    ),
-    (
-        "missing-export-deps",
-        "managed-artifacts/bin/ManagedMissingExport/release/ManagedMissingExport.deps.json",
-    ),
-];
 
 pub(super) struct BuiltManagedFixture {
     root: PathBuf,

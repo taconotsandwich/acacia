@@ -1,7 +1,10 @@
 use super::{
-    artifact::{ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult},
     runtime::{ManagedRuntimeHarness, LIFECYCLE_SCRIPT_NAME, LIFECYCLE_SCRIPT_TYPE_ID},
-    worker::{publish_worker_result, worker_paths, ManagedWorkerScenario},
+    worker::ManagedWorkerScenario,
+};
+use crate::scenario::reviewed_managed::{
+    publish_worker_result, worker_paths, ManagedWorkerArtifact, ManagedWorkerCase,
+    ManagedWorkerResult,
 };
 
 const EXPECTED_TRACE: &[&str] = &[
@@ -25,6 +28,7 @@ fn real_managed_script_self_destroy_has_one_exact_lifecycle_trace() {
     match artifact.result {
         ManagedWorkerResult::Lifecycle {
             trace,
+            attachment_count_after_first_update,
             entity_alive_after_second_update,
             attachment_alive_after_second_update,
         } => {
@@ -35,6 +39,7 @@ fn real_managed_script_self_destroy_has_one_exact_lifecycle_trace() {
                     .map(|event| (*event).to_owned())
                     .collect::<Vec<_>>()
             );
+            assert_eq!(attachment_count_after_first_update, 1);
             assert!(!entity_alive_after_second_update);
             assert!(!attachment_alive_after_second_update);
         }
@@ -45,14 +50,19 @@ fn real_managed_script_self_destroy_has_one_exact_lifecycle_trace() {
 #[test]
 #[ignore = "isolated managed lifecycle worker; invoke only through its parent scenario"]
 fn managed_lifecycle_worker() {
-    let (root, result_path) = worker_paths();
-    let mut harness = ManagedRuntimeHarness::open(&root);
+    let (root, result_path, clock) = worker_paths();
+    let mut harness = ManagedRuntimeHarness::open(&root, clock);
     let entity = harness.stage_script(LIFECYCLE_SCRIPT_NAME, &[]);
     harness.setup();
     let type_id = harness.type_id(LIFECYCLE_SCRIPT_NAME, LIFECYCLE_SCRIPT_TYPE_ID);
 
-    harness.app.update();
-    harness.app.update();
+    harness.update_controlled_frame();
+    let attachment_count_after_first_update = harness
+        .app
+        .world
+        .get_resource::<acacia_scripting_core::ManagedScriptStore>()
+        .map_or(0, |store| usize::from(store.contains(entity, type_id)));
+    harness.update_controlled_frame();
 
     let entity_alive_after_second_update = harness.app.world.is_alive(entity);
     let attachment_alive_after_second_update = harness
@@ -69,12 +79,18 @@ fn managed_lifecycle_worker() {
     let producer = harness.producer();
     let result = ManagedWorkerResult::Lifecycle {
         trace,
+        attachment_count_after_first_update,
         entity_alive_after_second_update,
         attachment_alive_after_second_update,
     };
     let teardown = harness.finish(0);
-    let artifact =
-        ManagedWorkerArtifact::new(ManagedWorkerCase::Lifecycle, producer, result, teardown);
+    let artifact = ManagedWorkerArtifact::new(
+        ManagedWorkerCase::Lifecycle,
+        clock,
+        producer,
+        result,
+        teardown,
+    );
     publish_worker_result(&result_path, &artifact);
 }
 
