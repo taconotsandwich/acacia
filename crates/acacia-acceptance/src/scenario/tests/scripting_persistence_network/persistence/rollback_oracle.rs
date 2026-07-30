@@ -16,6 +16,7 @@ pub(super) enum ReviewedRollbackInput {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum RollbackLoadOutcome {
     InvalidData,
+    UnsupportedSchema { expected: u32, actual: u32 },
     Accepted,
     OtherError,
 }
@@ -144,7 +145,13 @@ pub(super) fn qualify_rollback(
     if !input_matches {
         return Err(RollbackViolation::WrongInputClass);
     }
-    if observation.load_outcome != RollbackLoadOutcome::InvalidData {
+    let expected_outcome = match expectation {
+        RollbackExpectation::Malformed => RollbackLoadOutcome::InvalidData,
+        RollbackExpectation::UnsupportedSchema { expected, actual } => {
+            RollbackLoadOutcome::UnsupportedSchema { expected, actual }
+        }
+    };
+    if observation.load_outcome != expected_outcome {
         return Err(RollbackViolation::UnexpectedLoadOutcome);
     }
     if !observation.live_before.is_self_consistent() || !observation.live_after.is_self_consistent()

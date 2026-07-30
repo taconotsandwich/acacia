@@ -80,7 +80,7 @@ fn corrupt_save_returns_invalid_data_without_committing_or_rewriting() {
 }
 
 #[test]
-fn unsupported_schema_returns_invalid_data_without_committing_or_rewriting() {
+fn unsupported_schema_requires_a_typed_versioned_error_without_committing_or_rewriting() {
     let (mut scope, scenario_root, source_artifact) = persistence_scope();
     let harness = PersistenceHarness::install(&scope);
     assert_eq!(REVIEWED_SCHEMA, 1, "the reviewed schema-2 control is exact");
@@ -106,6 +106,14 @@ fn unsupported_schema_returns_invalid_data_without_committing_or_rewriting() {
         actual: unsupported_schema,
     };
 
+    assert_eq!(
+        observation.load_outcome,
+        RollbackLoadOutcome::UnsupportedSchema {
+            expected: REVIEWED_SCHEMA,
+            actual: unsupported_schema,
+        },
+        "the public load boundary must preserve the typed unsupported-schema identity"
+    );
     qualify_rollback(expectation, &observation).unwrap();
     assert_eq!(live, before);
     assert_eq!(observation.live_before.state(), &before);
