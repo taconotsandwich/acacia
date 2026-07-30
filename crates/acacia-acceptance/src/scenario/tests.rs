@@ -1,5 +1,5 @@
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
@@ -36,12 +36,17 @@ use crate::{
 
 mod adapter_installation;
 mod asset;
+#[cfg(not(target_arch = "wasm32"))]
+mod build_package_platform;
+mod containment;
 mod editor_import_input_ui;
 mod evidence_lifecycle;
 use crate::executable_artifact as executable_artifacts;
 #[cfg(not(target_arch = "wasm32"))]
 mod managed_runtime;
+mod navigation;
 mod negative_control_recording;
+mod plan_identity;
 mod runtime_partition;
 mod runtime_play_lifecycle;
 mod runtime_reset;
@@ -186,82 +191,6 @@ fn install_planned_workspace(scope: &mut ScenarioScope) -> PathBuf {
     let root = workspace.scenario_root().to_owned();
     scope.install_fixture(workspace).unwrap();
     root
-}
-
-fn scenario_plan(
-    execution_id: ScenarioExecutionId,
-    metadata: ScenarioMetadata,
-) -> Result<ScenarioPlan, String> {
-    let fixture = identify_fixture_source(
-        "falling_body",
-        FixtureSourceKind::Local,
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures"),
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples"),
-    )
-    .unwrap();
-    let authority_id = metadata
-        .execution_ids()
-        .into_iter()
-        .next()
-        .ok_or_else(|| "test scenario metadata has no execution identity".to_owned())?;
-    let authority = test_evidence_authority(authority_id, metadata.clone());
-    let decision = CapabilityExecutionDecision::for_test(execution_id.clone(), Vec::new());
-    ScenarioPlan::new(
-        execution_id,
-        metadata,
-        authority,
-        fixture,
-        decision,
-        ScenarioCompletionSink::from_recorder(|_, _, _| Ok(())),
-    )
-}
-
-#[test]
-fn scenario_plan_rejects_a_different_base_scenario_identity() {
-    let metadata = metadata();
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("runtime-different-scenario-001").unwrap(),
-    );
-
-    let error = scenario_plan(execution_id, metadata).unwrap_err();
-
-    assert!(error.contains("runtime-different-scenario-001"), "{error}");
-    assert!(error.contains("runtime-scenario-scope-001"), "{error}");
-}
-
-#[test]
-fn scenario_plan_rejects_a_case_identity_for_ordinary_metadata() {
-    let metadata = metadata();
-    let execution_id = ScenarioExecutionId::outline(
-        metadata.scenario_id.clone(),
-        crate::ScenarioCaseId::parse("unreviewed-case").unwrap(),
-    );
-
-    let error = scenario_plan(execution_id, metadata).unwrap_err();
-
-    assert!(error.contains("unreviewed-case"), "{error}");
-    assert!(error.contains("not declared by metadata"), "{error}");
-}
-
-#[test]
-fn scenario_plan_accepts_only_reviewed_outline_cases() {
-    let mut metadata = metadata();
-    metadata.cases = vec![crate::ScenarioCaseMetadata::reviewed(
-        crate::ScenarioCaseId::parse("reviewed-case").unwrap(),
-        1,
-    )
-    .unwrap()];
-    let reviewed = ScenarioExecutionId::outline(
-        metadata.scenario_id.clone(),
-        crate::ScenarioCaseId::parse("reviewed-case").unwrap(),
-    );
-    assert!(scenario_plan(reviewed, metadata.clone()).is_ok());
-
-    let unreviewed = ScenarioExecutionId::outline(
-        metadata.scenario_id.clone(),
-        crate::ScenarioCaseId::parse("unreviewed-case").unwrap(),
-    );
-    assert!(scenario_plan(unreviewed, metadata).is_err());
 }
 
 #[test]
@@ -453,13 +382,15 @@ fn all_adapter_handles_close_after_one_fails() {
     let (mut scope, _) = installed_scope("falling_body");
     let workspace_root = install_planned_workspace(&mut scope);
     let calls = Rc::new(RefCell::new(Vec::new()));
+    let close_failure_enabled = Rc::new(Cell::new(true));
     for (name, fails) in [("first", false), ("second", true), ("third", false)] {
         let calls = Rc::clone(&calls);
+        let close_failure_enabled = Rc::clone(&close_failure_enabled);
         scope
             .cleanup_resources_mut()
             .register(name, move || {
                 calls.borrow_mut().push(name);
-                if fails {
+                if fails && close_failure_enabled.get() {
                     Err("controlled close failure".to_owned())
                 } else {
                     Ok(())
@@ -472,11 +403,23 @@ fn all_adapter_handles_close_after_one_fails() {
 
     assert!(!report.is_success());
     assert_eq!(calls.borrow().as_slice(), ["third", "second", "first"]);
-    assert!(!workspace_root.exists());
+    assert!(workspace_root.exists());
     assert!(report.failures().any(
         |failure| failure.phase == ScenarioTeardownPhase::CloseAdapters
             && failure.resource == "second"
     ));
+    assert!(report.failures().any(|failure| {
+        failure.phase == ScenarioTeardownPhase::RemoveWorkspace
+            && failure.message.contains("every adapter resource is closed")
+    }));
+
+    close_failure_enabled.set(false);
+    drop(scope);
+    assert_eq!(
+        calls.borrow().as_slice(),
+        ["third", "second", "first", "second"]
+    );
+    assert!(!workspace_root.exists());
 }
 
 #[test]
@@ -484,13 +427,18 @@ fn all_adapter_handles_close_after_one_panics() {
     let (mut scope, _) = installed_scope("falling_body");
     let workspace_root = install_planned_workspace(&mut scope);
     let calls = Rc::new(RefCell::new(Vec::new()));
+    let close_panic_enabled = Rc::new(Cell::new(true));
     for name in ["first", "panicking", "third"] {
         let calls = Rc::clone(&calls);
+        let close_panic_enabled = Rc::clone(&close_panic_enabled);
         scope
             .cleanup_resources_mut()
             .register(name, move || {
                 calls.borrow_mut().push(name);
-                assert_ne!(name, "panicking", "controlled adapter close panic");
+                assert!(
+                    name != "panicking" || !close_panic_enabled.get(),
+                    "controlled adapter close panic"
+                );
                 Ok(())
             })
             .unwrap();
@@ -500,12 +448,24 @@ fn all_adapter_handles_close_after_one_panics() {
 
     assert!(!report.is_success());
     assert_eq!(calls.borrow().as_slice(), ["third", "panicking", "first"]);
-    assert!(!workspace_root.exists());
+    assert!(workspace_root.exists());
     assert!(report.failures().any(|failure| {
         failure.phase == ScenarioTeardownPhase::CloseAdapters
             && failure.resource == "panicking"
             && failure.message.contains("controlled adapter close panic")
     }));
+    assert!(report.failures().any(|failure| {
+        failure.phase == ScenarioTeardownPhase::RemoveWorkspace
+            && failure.message.contains("every adapter resource is closed")
+    }));
+
+    close_panic_enabled.set(false);
+    drop(scope);
+    assert_eq!(
+        calls.borrow().as_slice(),
+        ["third", "panicking", "first", "panicking"]
+    );
+    assert!(!workspace_root.exists());
 }
 
 #[test]
