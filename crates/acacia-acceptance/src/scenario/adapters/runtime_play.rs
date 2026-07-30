@@ -1,5 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::{
+    panic::{catch_unwind, AssertUnwindSafe},
+    path::{Path, PathBuf},
+};
 
+use acacia_app::App;
+use acacia_ecs::FixedTimestep;
 use acacia_editor_play::{PlayError, PlayModeBackend, PlayStepResult};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
@@ -147,6 +152,58 @@ impl RuntimePlayAdapter {
 
     pub fn exit(&mut self) -> Result<(), PlayError> {
         self.backend.exit()
+    }
+
+    pub fn run_constructed<S, T>(
+        &mut self,
+        frames: u32,
+        configure: impl FnOnce(&mut App) -> Result<S, String>,
+        project: impl FnOnce(&App, S) -> Result<T, String>,
+    ) -> Result<T, String> {
+        if frames == 0 {
+            return Err(
+                "constructed runtime-play execution requires at least one frame".to_owned(),
+            );
+        }
+        let timestep = self.backend.controlled_timestep().ok_or_else(|| {
+            "constructed runtime-play execution requires an installed fixed timestep".to_owned()
+        })?;
+        let mut app = App::new();
+        app.world
+            .insert_resource(FixedTimestep::with_fixed_delta(timestep));
+        let execution = (|| {
+            let configured = configure(&mut app)?;
+            catch_unwind(AssertUnwindSafe(|| {
+                app.schedule.initialize(&mut app.world);
+            }))
+            .map_err(|payload| {
+                format!(
+                    "constructed runtime-play schedule initialization panicked: {}",
+                    crate::scenario::panic_payload(payload)
+                )
+            })?;
+            for frame in 1..=frames {
+                app.world
+                    .get_resource_mut::<FixedTimestep>()
+                    .ok_or_else(|| {
+                        "constructed runtime removed its installed fixed timestep".to_owned()
+                    })?
+                    .delta_secs = timestep;
+                app.update_guarded().map_err(|error| {
+                    format!("constructed runtime-play frame {frame} failed: {error}")
+                })?;
+            }
+            project(&app, configured)
+        })();
+        let shutdown = app
+            .shutdown()
+            .map_err(|error| format!("constructed runtime-play shutdown failed: {error}"));
+        match (execution, shutdown) {
+            (Ok(value), Ok(())) => Ok(value),
+            (Err(error), Ok(())) => Err(error),
+            (Ok(_), Err(shutdown)) => Err(shutdown),
+            (Err(error), Err(shutdown)) => Err(format!("{error}; {shutdown}")),
+        }
     }
 
     #[cfg(test)]

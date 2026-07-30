@@ -11,6 +11,7 @@ mod reviewed_navigation;
 mod reviewed_persistence;
 mod reviewed_runtime;
 mod reviewed_semantic_ui;
+mod reviewed_unroutable_script;
 #[cfg(test)]
 mod tests;
 
@@ -74,6 +75,8 @@ pub use reviewed_semantic_ui::{
     ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput,
     ReviewedSemanticUiSetup,
 };
+pub use reviewed_unroutable_script::ReviewedUnroutableAssertion;
+pub(crate) use reviewed_unroutable_script::ReviewedUnroutableDriver;
 
 #[derive(Debug)]
 enum ScenarioWorkspace {

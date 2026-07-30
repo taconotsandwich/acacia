@@ -93,12 +93,12 @@ pub use scenario::{
     ReviewedNavigationAssertion, ReviewedPersistenceAction, ReviewedPersistenceAssertion,
     ReviewedPersistenceGiven, ReviewedRuntimeAssertion, ReviewedSemanticUiDispatch,
     ReviewedSemanticUiExclusion, ReviewedSemanticUiInput, ReviewedSemanticUiSetup,
-    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
-    RuntimeRootNodeProjection, RuntimeTransform3dProjection, RuntimeWorldRootsProjection,
-    ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan, ScenarioProcessId,
-    ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation,
-    ScenarioTeardownPhase, ScenarioTeardownPhaseReport, ScenarioTeardownReport, SemanticUiAdapter,
-    TargetDeviceConfiguration,
+    ReviewedUnroutableAssertion, RuntimeNode3dProjection, RuntimeNodeFileProjection,
+    RuntimePlayAdapter, RuntimeRootNodeProjection, RuntimeTransform3dProjection,
+    RuntimeWorldRootsProjection, ScenarioAdapterResources, ScenarioCompletionSink, ScenarioPlan,
+    ScenarioProcessId, ScenarioProcessRegistry, ScenarioScope, ScenarioTeardownFailure,
+    ScenarioTeardownObservation, ScenarioTeardownPhase, ScenarioTeardownPhaseReport,
+    ScenarioTeardownReport, SemanticUiAdapter, TargetDeviceConfiguration,
 };
 
 /// State threaded through the steps of one scenario.
@@ -117,6 +117,7 @@ pub struct AcceptanceWorld {
     reviewed_persistence: scenario::ReviewedPersistenceDriver,
     reviewed_runtime: scenario::ReviewedRuntimeDriver,
     reviewed_semantic_ui: scenario::ReviewedSemanticUiDriver,
+    reviewed_unroutable: scenario::ReviewedUnroutableDriver,
 }
 
 /// Return the checked-in feature directory without applying runner overrides.

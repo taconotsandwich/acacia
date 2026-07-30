@@ -67,24 +67,6 @@ disputed_then!(
 disputed_then!(native_entity_absent, "the scripted entity is absent");
 disputed_then!(no_native_failure, "no native script failure is observed");
 disputed_given!(
-    unroutable_native_script,
-    "authored script Game.Renamed has no registered script type"
-);
-disputed_given!(sentinel_system, "a later sentinel system begins at 0");
-disputed_when!(
-    run_unroutable_script,
-    "the fixture runs exactly 3 fixed frames"
-);
-disputed_then!(
-    unroutable_script_diagnostic,
-    "exactly 1 structured unroutable-script diagnostic names Game.Renamed"
-);
-disputed_then!(sentinel_system_value, "the sentinel value is exactly 3");
-disputed_then!(
-    authored_script_preserved,
-    "the authored script field remains present"
-);
-disputed_given!(
     first_attachment_failure,
     "native attachment returns ColumnNotRegistered on its first attempt"
 );
