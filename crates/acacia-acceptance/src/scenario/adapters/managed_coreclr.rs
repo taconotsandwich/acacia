@@ -26,10 +26,6 @@ use crate::{
 };
 
 const RESOURCE_NAME: &str = "managed-coreclr";
-#[allow(
-    dead_code,
-    reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-)]
 const OUTPUT_LIMIT: u64 = 1024 * 1024;
 
 struct ManagedCoreclrState {
@@ -111,10 +107,6 @@ impl std::fmt::Debug for ManagedCoreclrAdapter {
     }
 }
 
-#[allow(
-    dead_code,
-    reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-)]
 pub(in crate::scenario) struct ManagedWorkerInvocation {
     pub(in crate::scenario) case: ManagedWorkerCase,
     pub(in crate::scenario) command: Command,
@@ -205,10 +197,6 @@ impl ManagedCoreclrAdapter {
         )
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-    )]
     pub(in crate::scenario) fn worker_invocation(
         &self,
         case: ManagedWorkerCase,
@@ -286,10 +274,6 @@ impl ManagedCoreclrAdapter {
         })
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-    )]
     pub(in crate::scenario) fn complete_worker(
         &self,
         invocation: &ManagedWorkerInvocation,
@@ -338,10 +322,6 @@ impl ManagedCoreclrAdapter {
 }
 
 impl ManagedWorkerCase {
-    #[allow(
-        dead_code,
-        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-    )]
     const fn reviewed_clock(self) -> ManagedClockArtifact {
         ManagedClockArtifact::reviewed_for(self)
     }
@@ -360,10 +340,6 @@ fn installed_clock(clock: ClockControl) -> Result<ManagedClockArtifact, String> 
     }
 }
 
-#[allow(
-    dead_code,
-    reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-)]
 fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -378,10 +354,6 @@ fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
         .map_err(|error| format!("create managed worker {stream} capture: {error}"))
 }
 
-#[allow(
-    dead_code,
-    reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-)]
 fn read_output(path: &Path, label: &str) -> Result<Vec<u8>, String> {
     read_bounded_nofollow_regular_file(path, label, OUTPUT_LIMIT, None)
         .map_err(|error| error.to_string())

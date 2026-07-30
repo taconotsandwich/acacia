@@ -9,17 +9,12 @@ use acacia_validation::{
     OracleId,
 };
 
-use super::{
-    abi_oracle::{
-        observe_managed_abi, qualify_managed_abi, ManagedAbiObservation, ManagedAbiViolation,
-    },
-    runtime::ManagedRuntimeHarness,
-    worker::ManagedWorkerScenario,
-};
+use super::{runtime::ManagedRuntimeHarness, worker::ManagedWorkerScenario};
 use crate::bounded_file::read_bounded_nofollow_regular_file;
 use crate::scenario::reviewed_managed::{
-    publish_worker_result, worker_paths, ManagedProducerArtifact, ManagedProducerFileArtifact,
-    ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult,
+    observe_managed_abi, publish_worker_result, qualify_managed_abi, worker_paths,
+    ManagedAbiObservation, ManagedAbiViolation, ManagedProducerArtifact,
+    ManagedProducerFileArtifact, ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult,
 };
 
 const SCENARIO_ID: &str = "managed-abi-marker-001";

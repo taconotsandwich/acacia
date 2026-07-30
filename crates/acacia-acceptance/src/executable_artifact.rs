@@ -18,6 +18,10 @@ use capture::{
 pub(crate) use error::ExecutableArtifactError;
 use error::{prepare_host_destination, validate_hosted_path};
 
+#[cfg(test)]
+pub(crate) static TEST_EXECUTABLE_ENVIRONMENT_LOCK: std::sync::LazyLock<std::sync::Mutex<()>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(()));
+
 impl std::error::Error for ExecutableArtifactError {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

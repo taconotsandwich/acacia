@@ -14,10 +14,6 @@ pub(in crate::scenario) enum ManagedWorkerCase {
 }
 
 impl ManagedWorkerCase {
-    #[allow(
-        dead_code,
-        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-    )]
     pub(in crate::scenario) const fn helper_name(self) -> &'static str {
         match self {
             Self::AbiReadiness => {
@@ -32,10 +28,6 @@ impl ManagedWorkerCase {
         }
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-    )]
     pub(in crate::scenario) const fn as_str(self) -> &'static str {
         match self {
             Self::AbiReadiness => "abi-readiness",
@@ -53,10 +45,6 @@ pub(in crate::scenario) enum ManagedClockArtifact {
 }
 
 impl ManagedClockArtifact {
-    #[allow(
-        dead_code,
-        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-    )]
     pub(in crate::scenario) const fn reviewed_for(case: ManagedWorkerCase) -> Self {
         match case {
             ManagedWorkerCase::AbiReadiness | ManagedWorkerCase::FieldBoundary => Self::None,
@@ -66,10 +54,6 @@ impl ManagedClockArtifact {
         }
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-    )]
     pub(in crate::scenario) fn environment_value(self) -> String {
         match self {
             Self::None => "none".to_owned(),
@@ -273,24 +257,18 @@ impl ManagedWorkerArtifact {
         if self.random_seed.is_some() {
             return Err("managed worker reported an unexpected random seed".to_owned());
         }
-        self.teardown.validate()
+        Ok(())
     }
 }
 
 impl ManagedTeardownArtifact {
-    fn validate(&self) -> Result<(), String> {
-        if self.managed_play_loaded
-            || self.script_dispatch_ready
-            || self.data_dispatch_present
-            || self.play_dispatch_present
-            || self.managed_store_entries != 0
-            || self.script_registration_staged
-            || self.lifecycle_registration_staged
-        {
-            return Err(format!(
-                "managed worker published incomplete teardown: {self:?}"
-            ));
-        }
-        Ok(())
+    pub(in crate::scenario) fn clean(&self) -> bool {
+        !self.managed_play_loaded
+            && !self.script_dispatch_ready
+            && !self.data_dispatch_present
+            && !self.play_dispatch_present
+            && self.managed_store_entries == 0
+            && !self.script_registration_staged
+            && !self.lifecycle_registration_staged
     }
 }

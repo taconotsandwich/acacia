@@ -14,20 +14,8 @@ use super::artifact::{
 
 pub(in crate::scenario) const RESULT_FILE: &str = "managed-worker-result.json";
 const RESULT_LIMIT: u64 = 64 * 1024;
-#[allow(
-    dead_code,
-    reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-)]
 pub(in crate::scenario) const WORKER_ROOT_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_WORKER_ROOT";
-#[allow(
-    dead_code,
-    reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-)]
 pub(in crate::scenario) const WORKER_RESULT_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_WORKER_RESULT";
-#[allow(
-    dead_code,
-    reason = "consumed by the managed Gherkin binding landed after adapter ownership"
-)]
 pub(in crate::scenario) const MANAGED_CLOCK_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_WORKER_CLOCK";
 
 pub(in crate::scenario) const PRODUCER_FILES: &[(&str, &str)] = &[

@@ -2,7 +2,6 @@ use std::{
     ffi::{OsStr, OsString},
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
     time::Duration,
 };
 
@@ -15,7 +14,6 @@ use crate::{
     ScenarioExecutionId, ScenarioProcessRegistry,
 };
 
-static ENVIRONMENT_LOCK: Mutex<()> = Mutex::new(());
 const WORKER_TIMEOUT: Duration = Duration::from_secs(600);
 
 extern "C" fn native_ffi_marker() -> u32 {
@@ -122,7 +120,9 @@ fn capability_decision() -> CapabilityExecutionDecision {
 
 #[test]
 fn adapter_hosts_and_runs_one_exact_managed_abi_session() {
-    let _environment_lock = ENVIRONMENT_LOCK.lock().unwrap();
+    let _environment_lock = crate::executable_artifact::TEST_EXECUTABLE_ENVIRONMENT_LOCK
+        .lock()
+        .unwrap();
     let workspace = fixture_workspace();
     let scenario_root = workspace.scenario_root().to_owned();
     let filesystem_root = workspace.working_root().to_owned();

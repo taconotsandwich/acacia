@@ -86,6 +86,8 @@ pub(crate) use reviewed_input::ReviewedInputDriver;
 pub use reviewed_input::{ReviewedInputAction, ReviewedInputAssertion, ReviewedInputGiven};
 pub use reviewed_loopback::ReviewedLoopbackAssertion;
 pub(crate) use reviewed_loopback::ReviewedLoopbackDriver;
+pub use reviewed_managed::ReviewedManagedAssertion;
+pub(crate) use reviewed_managed::ReviewedManagedDriver;
 pub use reviewed_native_scripts::ReviewedNativeScriptAssertion;
 pub(crate) use reviewed_native_scripts::ReviewedNativeScriptDriver;
 pub use reviewed_navigation::ReviewedNavigationAssertion;

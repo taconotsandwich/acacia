@@ -52,6 +52,8 @@ mod reviewed_cli;
 mod reviewed_editor;
 mod reviewed_hierarchy;
 mod reviewed_imports;
+#[cfg(not(target_arch = "wasm32"))]
+mod reviewed_managed;
 mod runtime_partition;
 mod runtime_play_lifecycle;
 mod runtime_reset;
