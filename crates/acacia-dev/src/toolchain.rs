@@ -54,7 +54,26 @@ struct RustToolchainFile {
 #[derive(Debug, Deserialize)]
 struct RustToolchain {
     channel: String,
+    #[serde(default)]
+    targets: Vec<String>,
+    #[serde(default)]
+    components: Vec<String>,
 }
+
+/// Every triple `acacia_build::TargetPlatform::rust_target` can name. acacia-dev
+/// does not depend on acacia-build, so the list is mirrored here and held to that
+/// authority by `pin_formats_deserialize_expected_fields`.
+const REQUIRED_RUST_TARGETS: &[&str] = &[
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
+    "aarch64-linux-android",
+    "wasm32-unknown-unknown",
+    "x86_64-pc-windows-gnu",
+    "x86_64-unknown-linux-gnu",
+];
+
+const REQUIRED_RUST_COMPONENTS: &[&str] = &["clippy", "rustfmt", "llvm-tools-preview"];
 
 #[derive(Debug, Deserialize)]
 struct GlobalJson {
@@ -99,6 +118,18 @@ impl ToolchainPins {
         let rust = Version::parse(
             &rust_config.toolchain.channel,
             "rust-toolchain.toml channel",
+        )?;
+        require_pinned_entries(
+            &rust_path,
+            "targets",
+            REQUIRED_RUST_TARGETS,
+            &rust_config.toolchain.targets,
+        )?;
+        require_pinned_entries(
+            &rust_path,
+            "components",
+            REQUIRED_RUST_COMPONENTS,
+            &rust_config.toolchain.components,
         )?;
 
         let manifest_path = root.join("Cargo.toml");
@@ -159,7 +190,34 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     }
 
     println!("active toolchains satisfy pins: rustc {active_rust}, dotnet SDK {active_dotnet}");
+    println!(
+        "rust-toolchain.toml pins all {} required targets and {} required components",
+        REQUIRED_RUST_TARGETS.len(),
+        REQUIRED_RUST_COMPONENTS.len()
+    );
     Ok(())
+}
+
+fn require_pinned_entries(
+    path: &Path,
+    field: &str,
+    required: &[&str],
+    pinned: &[String],
+) -> Result<(), String> {
+    let missing = required
+        .iter()
+        .copied()
+        .filter(|entry| !pinned.iter().any(|value| value == entry))
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{} must pin {field} {}; without them the pinned toolchain silently loses the \
+         prerequisites the cross builds and coverage gates depend on",
+        path.display(),
+        missing.join(", ")
+    ))
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
@@ -274,12 +332,105 @@ mod tests {
         )
         .unwrap();
         assert_eq!(rust.toolchain.channel, "1.94.1");
+        assert_eq!(rust.toolchain.components, ["clippy"]);
+        assert_eq!(rust.toolchain.targets, ["wasm32-unknown-unknown"]);
 
         let dotnet: GlobalJson =
             serde_json::from_str(r#"{"sdk":{"version":"10.0.302","rollForward":"latestPatch"}}"#)
                 .unwrap();
         assert_eq!(dotnet.sdk.version, "10.0.302");
         assert_eq!(dotnet.sdk.roll_forward, "latestPatch");
+
+        let path = Path::new("rust-toolchain.toml");
+        let missing_target = require_pinned_entries(
+            path,
+            "targets",
+            REQUIRED_RUST_TARGETS,
+            &rust.toolchain.targets,
+        )
+        .unwrap_err();
+        assert!(
+            missing_target.contains("x86_64-pc-windows-gnu")
+                && missing_target.contains("aarch64-linux-android")
+                && !missing_target.contains("wasm32-unknown-unknown"),
+            "missing-target failure must name exactly the absent triples: {missing_target}"
+        );
+        let missing_component = require_pinned_entries(
+            path,
+            "components",
+            REQUIRED_RUST_COMPONENTS,
+            &rust.toolchain.components,
+        )
+        .unwrap_err();
+        assert!(
+            missing_component.contains("llvm-tools-preview")
+                && missing_component.contains("rustfmt")
+                && !missing_component.contains("clippy"),
+            "missing-component failure must name exactly the absent components: {missing_component}"
+        );
+
+        let authority = platform_rust_targets();
+        for target in &authority {
+            assert!(
+                REQUIRED_RUST_TARGETS.contains(&target.as_str()),
+                "acacia-build builds `{target}` but the pin requirement omits it"
+            );
+        }
+        assert!(
+            authority.contains(&"wasm32-unknown-unknown".to_string()),
+            "the web platform must still carry the wasm32 triple the isolation steps build"
+        );
+
+        ToolchainPins::load(&repo_root()).expect("checked-in pins satisfy their own requirements");
+    }
+
+    fn repo_root() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("workspace root")
+            .to_path_buf()
+    }
+
+    fn platform_rust_targets() -> Vec<String> {
+        let path = repo_root().join("crates/acacia-build/src/platform.rs");
+        let source = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+        let syntax = syn::parse_file(&source)
+            .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+        let mut visitor = RustTargetLiterals {
+            in_rust_target: false,
+            targets: Vec::new(),
+        };
+        syn::visit::Visit::visit_file(&mut visitor, &syntax);
+        assert!(
+            !visitor.targets.is_empty(),
+            "{} no longer declares rust_target triples",
+            path.display()
+        );
+        visitor.targets
+    }
+
+    struct RustTargetLiterals {
+        in_rust_target: bool,
+        targets: Vec<String>,
+    }
+
+    impl<'ast> syn::visit::Visit<'ast> for RustTargetLiterals {
+        fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
+            if function.sig.ident != "rust_target" {
+                return;
+            }
+            self.in_rust_target = true;
+            syn::visit::visit_impl_item_fn(self, function);
+            self.in_rust_target = false;
+        }
+
+        fn visit_lit_str(&mut self, literal: &'ast syn::LitStr) {
+            if self.in_rust_target {
+                self.targets.push(literal.value());
+            }
+        }
     }
 
     #[test]
