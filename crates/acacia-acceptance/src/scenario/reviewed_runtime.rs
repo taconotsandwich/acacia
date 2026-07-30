@@ -9,6 +9,9 @@ use crate::{
 };
 
 mod observations;
+mod partition;
+
+use partition::PartitionResult;
 
 const WORLD_PATH: &str = "assets/worlds/main.acacia";
 const FALLING_BODY: &str = "FallingBody";
@@ -35,6 +38,7 @@ enum RuntimeScenario {
     Smoke,
     Reset,
     Lifecycle,
+    FramePartition,
     ZeroGravity,
 }
 
@@ -44,6 +48,7 @@ impl RuntimeScenario {
             "runtime-play-smoke-001" => Ok(Self::Smoke),
             "runtime-play-reset-001" => Ok(Self::Reset),
             "runtime-play-lifecycle-001" => Ok(Self::Lifecycle),
+            "runtime-physics-frame-partition-001" => Ok(Self::FramePartition),
             "runtime-physics-zero-gravity-001" => Ok(Self::ZeroGravity),
             other => Err(format!(
                 "reviewed runtime-play binding does not own scenario `{other}`"
@@ -53,7 +58,7 @@ impl RuntimeScenario {
 
     const fn expected_given_count(self) -> u8 {
         match self {
-            Self::Lifecycle => 1,
+            Self::Lifecycle | Self::FramePartition => 1,
             Self::Smoke | Self::Reset | Self::ZeroGravity => 2,
         }
     }
@@ -78,6 +83,7 @@ enum RuntimeResult {
         sequence: Vec<LifecycleState>,
         frame_three: RuntimeNodeFileProjection,
     },
+    FramePartition(PartitionResult),
     ZeroGravity {
         authored: RuntimeNode3dProjection,
         runtime: RuntimeNode3dProjection,
@@ -93,6 +99,8 @@ pub enum ReviewedRuntimeAssertion {
     ResetPriorAbsent,
     LifecycleSequence,
     LifecycleFrameThree,
+    FramePartitionProjection,
+    FramePartitionNonVacuous,
     ZeroGravityTransform,
 }
 
@@ -136,6 +144,9 @@ impl AcceptanceWorld {
             (RuntimeScenario::Lifecycle, 1) => {
                 validate_core_projection(self.authored_world()?)?;
                 reviewed_runtime_projection()?;
+            }
+            (RuntimeScenario::FramePartition, 1) => {
+                project_named_3d_node(self.authored_world()?, FALLING_BODY)?;
             }
             (RuntimeScenario::ZeroGravity, 1) => {
                 validate_zero_gravity_fixture(self.authored_world()?)?;
@@ -263,6 +274,9 @@ impl AcceptanceWorld {
                     sequence,
                     frame_three,
                 }
+            }
+            RuntimeScenario::FramePartition => {
+                RuntimeResult::FramePartition(partition::observe(self, &authored)?)
             }
             RuntimeScenario::ZeroGravity => {
                 let authored_projection = project_named_3d_node(&authored, ZERO_GRAVITY_BODY)?;

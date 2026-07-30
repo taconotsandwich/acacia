@@ -1,3 +1,29 @@
+#[cucumber::given("the falling_body fixture and its reviewed frame-zero authored projection")]
+fn frame_partition_fixture(world: &mut acacia_acceptance::AcceptanceWorld) {
+    crate::steps::require_reviewed_step(world.prepare_reviewed_runtime_given());
+}
+
+#[cucumber::when(
+    "one fresh session runs 60 fixed frames and another fresh session runs 30 then 30 fixed frames"
+)]
+fn run_frame_partitions(world: &mut acacia_acceptance::AcceptanceWorld) {
+    crate::steps::require_reviewed_step(world.execute_reviewed_runtime_when());
+}
+
+#[cucumber::then("the two frame-60 canonical public node projections are bit-identical")]
+fn frame_partition_projection(world: &mut acacia_acceptance::AcceptanceWorld) {
+    crate::steps::require_reviewed_step(world.record_reviewed_runtime_then(
+        acacia_acceptance::ReviewedRuntimeAssertion::FramePartitionProjection,
+    ));
+}
+
+#[cucumber::then("both frame-60 projections differ from the frame-zero authored transform")]
+fn frame_partition_non_vacuous(world: &mut acacia_acceptance::AcceptanceWorld) {
+    crate::steps::require_reviewed_step(world.record_reviewed_runtime_then(
+        acacia_acceptance::ReviewedRuntimeAssertion::FramePartitionNonVacuous,
+    ));
+}
+
 #[cucumber::given("a reviewed free dynamic body with zero gravity and no authored motion source")]
 fn zero_gravity_body(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.prepare_reviewed_runtime_given());

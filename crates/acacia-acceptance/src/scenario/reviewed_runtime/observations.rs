@@ -147,6 +147,35 @@ impl AcceptanceWorld {
                 )])
             }
             (
+                ReviewedRuntimeAssertion::FramePartitionProjection,
+                RuntimeResult::FramePartition(partition),
+            ) => {
+                partition.validate_equal_frame_sixty_projection()?;
+                Ok(vec![(
+                    "frame-sixty.projection-bits",
+                    ObservationUnit::Unitless,
+                    ObservationValue::Text(
+                        "single-60-frame and partitioned-30-plus-30 canonical projections are bit-identical".to_owned(),
+                    ),
+                )])
+            }
+            (
+                ReviewedRuntimeAssertion::FramePartitionNonVacuous,
+                RuntimeResult::FramePartition(partition),
+            ) => {
+                let changed = partition.non_authored_transform_count();
+                if changed != 2 {
+                    return Err(format!(
+                        "only {changed} frame-sixty projections differ from the authored transform"
+                    ));
+                }
+                Ok(vec![(
+                    "frame-sixty.non-authored-transform-count",
+                    ObservationUnit::Count,
+                    ObservationValue::U64(changed),
+                )])
+            }
+            (
                 ReviewedRuntimeAssertion::ZeroGravityTransform,
                 RuntimeResult::ZeroGravity { authored, runtime },
             ) => {

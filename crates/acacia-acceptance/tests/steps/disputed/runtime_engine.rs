@@ -112,20 +112,3 @@ disputed_then!(
     attachment_state_consumption,
     "pending attachment state is consumed only after the successful attachment"
 );
-
-disputed_given!(
-    frame_partition_fixture,
-    "the falling_body fixture and its reviewed frame-zero authored projection"
-);
-disputed_when!(
-    run_frame_partitions,
-    "one fresh session runs 60 fixed frames and another fresh session runs 30 then 30 fixed frames"
-);
-disputed_then!(
-    frame_partition_projection,
-    "the two frame-60 canonical public node projections are bit-identical"
-);
-disputed_then!(
-    frame_partition_non_vacuous,
-    "both frame-60 projections differ from the frame-zero authored transform"
-);
