@@ -36,15 +36,6 @@ macro_rules! disputed_then {
     };
 }
 
-macro_rules! disputed_given_regex {
-    ($name:ident, $pattern:literal, $step:literal) => {
-        #[cucumber::given(regex = $pattern)]
-        fn $name(_: &mut acacia_acceptance::AcceptanceWorld) {
-            crate::steps::fail_disputed_step($step);
-        }
-    };
-}
-
 macro_rules! disputed_when_regex {
     ($name:ident, $pattern:literal, $step:literal) => {
         #[cucumber::when(regex = $pattern)]
@@ -66,6 +57,7 @@ macro_rules! disputed_then_regex {
 mod disputed;
 mod reviewed_assets;
 mod reviewed_cli;
+mod reviewed_imports;
 mod reviewed_input;
 mod reviewed_loopback;
 mod reviewed_native_scripts;

@@ -143,10 +143,6 @@ impl ImportProcessAdapter {
         )
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the reviewed import-workflow binding landed after process ownership"
-    )]
     pub(in crate::scenario) fn open_service(
         &self,
         role: HostPluginRole,
@@ -174,10 +170,6 @@ impl ImportProcessAdapter {
         Ok(())
     }
 
-    #[allow(
-        dead_code,
-        reason = "consumed by the reviewed import-workflow binding landed after process ownership"
-    )]
     pub(in crate::scenario) fn service(&self) -> Result<Ref<'_, ProjectImportService>, String> {
         let state = self
             .state

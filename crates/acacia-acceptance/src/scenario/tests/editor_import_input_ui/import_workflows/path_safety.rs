@@ -18,7 +18,7 @@ fn traversal_rejection_publishes_nothing_but_has_no_typed_unsafe_path_error() {
     fs::create_dir(&model_dir).expect("create traversal model directory");
     fs::write(external.path().join("outside.bin"), [0]).expect("write outside dependency");
     let source = write_buffer_gltf(&model_dir, &["../outside.bin"]);
-    let before = PublicationProjection::capture(project.path());
+    let before = PublicationProjection::capture(project.path()).unwrap();
 
     let error = stage_external_model(project.path(), &source)
         .expect_err("parent traversal must be rejected before staging");
@@ -40,7 +40,7 @@ fn absolute_dependency_rejection_is_a_generic_outer_error_without_publication() 
     fs::write(&dependency, [0]).expect("write absolute dependency");
     let reference = dependency.to_string_lossy().into_owned();
     let source = write_buffer_gltf(external.path(), &[&reference]);
-    let before = PublicationProjection::capture(project.path());
+    let before = PublicationProjection::capture(project.path()).unwrap();
 
     let error = stage_external_model(project.path(), &source)
         .expect_err("absolute dependency must be rejected before staging");
@@ -56,7 +56,7 @@ fn normalized_collision_rejection_is_generic_and_publishes_nothing() {
     fs::create_dir(external.path().join("nested")).expect("create collision dependency directory");
     fs::write(external.path().join("nested/data.bin"), [0]).expect("write collision dependency");
     let source = write_buffer_gltf(external.path(), &["nested/data.bin", "nested//data.bin"]);
-    let before = PublicationProjection::capture(project.path());
+    let before = PublicationProjection::capture(project.path()).unwrap();
 
     let error = stage_external_model(project.path(), &source)
         .expect_err("normalized dependency collision must fail before staging");
@@ -88,7 +88,7 @@ fn source_symlink_escape_is_generic_and_publishes_nothing() {
     )
     .expect("create source dependency symlink");
     let source = write_buffer_gltf(external.path(), &["linked.bin"]);
-    let before = PublicationProjection::capture(project.path());
+    let before = PublicationProjection::capture(project.path()).unwrap();
 
     let error = stage_external_model(project.path(), &source)
         .expect_err("source dependency symlink escape must fail before staging");
@@ -113,7 +113,7 @@ fn staging_symlink_escape_is_generic_and_publishes_nothing() {
     let external = TestDirectory::empty("staging-symlink-source");
     let source = external.path().join("self-contained.gltf");
     fs::write(&source, r#"{"asset":{"version":"2.0"}}"#).expect("write self-contained glTF");
-    let before = PublicationProjection::capture(project.path());
+    let before = PublicationProjection::capture(project.path()).unwrap();
 
     let error = stage_external_model(project.path(), &source)
         .expect_err("staging path symlink must be rejected");
@@ -173,7 +173,7 @@ fn assert_generic_error(
 
 fn assert_no_publication(project: &Path, before: PublicationProjection) {
     assert_eq!(
-        PublicationProjection::capture(project),
+        PublicationProjection::capture(project).unwrap(),
         before,
         "unsafe path rejection must publish no registry, manifest, object, source, dependency, or staging file"
     );
