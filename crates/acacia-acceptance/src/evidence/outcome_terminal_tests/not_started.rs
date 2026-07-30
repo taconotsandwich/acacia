@@ -97,7 +97,7 @@ fn terminal_authority_and_harness_failure_inputs_are_sealed() {
         Err(ScenarioOutcomeEvidenceError::CapabilityExecutionIdentityMismatch { .. })
     ));
 
-    let no_capability_metadata = super::outcome_tests::metadata();
+    let no_capability_metadata = super::super::outcome_tests::metadata();
     let no_capability_authority = authority(
         &no_capability_metadata,
         &policy,
