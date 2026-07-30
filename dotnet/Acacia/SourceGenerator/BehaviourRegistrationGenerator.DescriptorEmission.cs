@@ -418,7 +418,7 @@ namespace Acacia.SourceGenerator
                 case "SpriteRenderer2D":
                     return "acacia.render2d.SpriteRenderer2D";
                 case "Animator2D":
-                    return "acacia.render2d.Animator2D";
+                    return "acacia.animation.Animator2D";
                 case "Cloth3D":
                     return "acacia.cloth.Cloth3D";
                 case "BoxCollider3D":

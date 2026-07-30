@@ -246,6 +246,63 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
+    public void RequireComponent_AnimatorDescriptorKeys_MatchTheSharedRustFixture()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [RequireComponent(typeof(Animator2D))]
+                [RequireComponent(typeof(Animator3D))]
+                public sealed partial class RequiresAnimators : AcaciaScript
+                {
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorAnimatorDescriptorKeyTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string source = string.Join(
+            "\n",
+            result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
+
+        string fixturePath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Fixtures",
+            "animator_descriptor_keys.json");
+        using var fixtureDocument = JsonDocument.Parse(File.ReadAllText(fixturePath));
+
+        int expectedCount = 0;
+        foreach (JsonProperty expected in fixtureDocument.RootElement.EnumerateObject())
+        {
+            string expectedKey = expected.Value.GetString()!;
+            Assert.True(
+                source.Contains(expectedKey, StringComparison.Ordinal),
+                $"Generated manifest is missing the Rust fixture key '{expectedKey}' " +
+                $"for component '{expected.Name}'.");
+            Assert.DoesNotContain($"acacia.component.{expected.Name}", source);
+            expectedCount++;
+        }
+
+        Assert.Equal(2, expectedCount);
+    }
+
+    [Fact]
     public void PersistenceGenerator_EmitsDirectCodecsWithoutRuntimeReflection()
     {
         const string userCode = """

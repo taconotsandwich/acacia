@@ -17,7 +17,7 @@ use crate::serde_helpers::{float_field, parse_asset_id_field};
 use crate::sprite_asset::AnimationClip2D;
 
 const SCHEMA_NAME: &str = "Animator2D";
-const DESCRIPTOR_KEY: &str = "acacia.render2d.Animator2D";
+const DESCRIPTOR_KEY: &str = "acacia.animation.Animator2D";
 
 pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {

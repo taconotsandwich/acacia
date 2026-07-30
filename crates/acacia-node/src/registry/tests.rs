@@ -1,6 +1,7 @@
 use super::*;
 use acacia_ecs::World;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -206,4 +207,17 @@ fn default_descriptor_keys_use_package_owned_namespaces() {
         default_descriptor_key_for_component("ParticleSystem3D").as_str(),
         "acacia.particles3d.ParticleSystem3D"
     );
+}
+
+#[test]
+fn animator_descriptor_keys_match_the_shared_managed_fixture() {
+    let fixture: BTreeMap<String, String> = serde_json::from_str(include_str!(
+        "../../../../dotnet/Acacia/Engine/Tests/Fixtures/animator_descriptor_keys.json"
+    ))
+    .unwrap();
+
+    assert_eq!(fixture.len(), 2);
+    for (name, key) in &fixture {
+        assert_eq!(default_descriptor_key_for_component(name).as_str(), key);
+    }
 }

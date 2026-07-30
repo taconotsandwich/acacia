@@ -56,7 +56,7 @@ pub(super) fn emit_primary(
     )?;
     root_components.insert(sprite_key, sprite_payload);
     let (animator_key, animator_payload) = component_payload(
-        "acacia.render2d.Animator2D",
+        "acacia.animation.Animator2D",
         &[
             ("Clip", Value::String(assets.default_animation.to_string())),
             ("Speed", Value::Float(1.0)),

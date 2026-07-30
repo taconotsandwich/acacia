@@ -113,7 +113,7 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
     },
     PresentationComponent {
         name: "Animator2D",
-        descriptor_key: "acacia.render2d.Animator2D",
+        descriptor_key: "acacia.animation.Animator2D",
     },
     PresentationComponent {
         name: "YSort",
