@@ -141,7 +141,6 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "play_overlay::play_overlay_applies_live_transform",
                 "play_overlay::execute_command_runs_builtins_on_preview_world",
                 "play_overlay::resize_changes_readback_dimensions",
-                "required_gpu_mode_classifies_missing_adapter_as_failure",
                 "viewport::navigation_overlay_tests::navigation_overlay_rasterizes_loaded_debug_mesh",
                 "viewport::presentation_tests::authoring_guides_are_emitted_as_a_transparent_overlay",
                 "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",

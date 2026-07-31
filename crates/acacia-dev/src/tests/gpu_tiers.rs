@@ -390,3 +390,20 @@ fn tilemap_gpu_gate_uses_the_owning_module_filter() {
     assert!(!step.args.contains(&"frame_prep"));
     assert!(!step.args.contains(&"visible_range"));
 }
+
+#[test]
+fn shell_model_thumbnail_gate_selects_its_complete_package_closure() {
+    let step = gpu_inventory_steps()
+        .into_iter()
+        .find(|step| step.id.as_str() == "gpu.shell-model-thumbnails")
+        .expect("GPU tier must execute the editor shell model-thumbnail contracts");
+    let feature_index = step
+        .args
+        .iter()
+        .position(|argument| *argument == "--features")
+        .expect("model-thumbnail gate must select its editor package features");
+    assert_eq!(
+        step.args[feature_index + 1],
+        "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui"
+    );
+}

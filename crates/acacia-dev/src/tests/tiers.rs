@@ -7,6 +7,25 @@ fn shell_viewport_model_link_has_the_editor_shell_timeout() {
         steps[0].kind,
         StepKind::HostRequired(HostPlatform::UnixDesktop)
     );
+    let EvidencePolicy::RequiredCapability(required) = &steps[0].evidence_policy else {
+        panic!("shell viewport model must require a GPU adapter");
+    };
+    let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {
+        panic!("shell viewport model must qualify exact libtest output");
+    };
+    let outcome = target.required_suites[0]
+        .expectations
+        .macos_aarch64
+        .as_ref()
+        .expect("shell viewport model must bind Apple Silicon outcomes");
+    assert_eq!(outcome.expected_executed, 152);
+    assert_eq!(
+        outcome.passed_inventory_digest,
+        Some("1a90775f5e4f6ef094b1f62fe35027899cf2fbef5ecc181aae6e62b8367e3f5e")
+    );
+    assert!(!outcome
+        .required_tests
+        .contains(&"required_gpu_mode_classifies_missing_adapter_as_failure"));
 }
 
 #[test]

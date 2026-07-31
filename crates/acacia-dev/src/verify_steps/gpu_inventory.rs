@@ -505,7 +505,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 "acacia-editor-shell",
                 "--no-default-features",
                 "--features",
-                "editor-package-acacia-editor,editor-package-acacia-render3d",
+                "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui",
                 "app::background_work::model_thumbnails::tests::gpu_tests::",
                 "--",
                 "--test-threads=1",
