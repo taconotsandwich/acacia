@@ -76,6 +76,9 @@ fn editor_workflow_test_step() -> Step {
             CargoTestTarget::IntegrationTest("workflows"),
             vec!["headless_world::headless_host_world_asset_and_console_routes_workflow"],
             6,
+        )
+        .with_passed_inventory_digest(
+            "426df199d4de5d3b8ed36dccdb73758859720e22de03d4a3bda4a06788f172fa",
         ),
         Duration::from_secs(180),
     )
@@ -123,6 +126,9 @@ fn editor_cli_test_step() -> Step {
             CargoTestTarget::Lib,
             vec!["editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample"],
             7,
+        )
+        .with_passed_inventory_digest(
+            "defddcb963ddfd6912308381b247bd03f88cb8f688e1cb6c9a1bedc3c8f56936",
         ),
         Duration::from_secs(300),
     )
@@ -145,10 +151,21 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             "editor protocol replay unit tests",
             vec!["test", "-p", "acacia-editor", "protocol::tests::"],
             LibtestSelection::new(Some("protocol::tests::"), false, false).with_package_wide(true),
-            editor_filtered_suites(
-                vec!["protocol::tests::session_dispatch_rejects_old_and_bad_shapes"],
-                3,
-            ),
+            vec![
+                LibtestSuite::new(
+                    "acacia-editor",
+                    CargoTestTarget::Lib,
+                    vec!["protocol::tests::session_dispatch_rejects_old_and_bad_shapes"],
+                    3,
+                )
+                .with_passed_inventory_digest(
+                    "ad72819b78768984b1d7feb9027e26040ec116ce55b05e0596112dbb0d85b3c8",
+                ),
+                empty_libtest_suite(
+                    "acacia-editor",
+                    CargoTestTarget::IntegrationTest("hud_corpus_round_trip"),
+                ),
+            ],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
@@ -168,6 +185,9 @@ pub(crate) fn replay_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("registry_contract"),
                 vec!["live_render_dimensions_are_an_all_or_none_pair"],
                 4,
+            )
+            .with_passed_inventory_digest(
+                "e18ca5c4ff0609ceff29212b9064e77d10c3745716a65b41ac1d03ba057fb88e",
             )],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -187,6 +207,9 @@ pub(crate) fn replay_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("registry_architecture"),
                 vec!["production_rust_route_literals_live_only_in_the_protocol_registry"],
                 3,
+            )
+            .with_passed_inventory_digest(
+                "10b1f57a43721c66f11fcf01566fa182a7da3359b4169e679d6a86d8b6abb2a0",
             )],
         )
         .with_timeout(Duration::from_secs(180)),

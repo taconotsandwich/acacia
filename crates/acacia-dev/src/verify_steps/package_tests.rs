@@ -267,12 +267,18 @@ fn physics_3d_rapier_test_step() -> Step {
                 CargoTestTarget::Lib,
                 vec!["system_tests::step::gravity_moves_dynamic_body_down"],
                 146,
+            )
+            .with_passed_inventory_digest(
+                "ab1bfc9655163a4dad3102eb4483fe97ae66621dc028196503148e9bfe8824ed",
             ),
             LibtestSuite::new(
                 "acacia-physics3d-rapier",
                 CargoTestTarget::IntegrationTest("physics_phase_gate"),
                 vec!["app_queries::compound_collider_via_app"],
                 19,
+            )
+            .with_passed_inventory_digest(
+                "77fb956a53d42f500e9b53de5e6a1fe4e554948793d35af01b3d84bc1db19351",
             ),
             doc_tests_suite("acacia-physics3d-rapier", "acacia_physics3d_rapier"),
         ],
@@ -292,12 +298,18 @@ fn physics_2d_rapier_test_step() -> Step {
                 CargoTestTarget::Lib,
                 vec!["plugin::tests::gravity_pulls_dynamic_body_down"],
                 91,
+            )
+            .with_passed_inventory_digest(
+                "10d862116781bf4fa6effa673c1d203ce4f297e118d7b0c54837a5ca72ab86cb",
             ),
             LibtestSuite::new(
                 "acacia-physics2d-rapier",
                 CargoTestTarget::IntegrationTest("physics2d_phase_gate"),
                 vec!["forces_worlds::force_buffer_impulse_produces_analytical_delta_v"],
                 25,
+            )
+            .with_passed_inventory_digest(
+                "74fec9ebe68a09c15abfb8db7545fee450a60a5b6f0796d589cad9601dcee7da",
             ),
             doc_tests_suite("acacia-physics2d-rapier", "acacia_physics2d_rapier"),
         ],
@@ -317,6 +329,9 @@ fn node_featureless_test_step() -> Step {
                 CargoTestTarget::Lib,
                 vec!["canonicalize::tests::canonicalize_rewrites_names_to_descriptor_ids"],
                 124,
+            )
+            .with_passed_inventory_digest(
+                "174bfd944fbb2d85b3e1dc2180025d1635cc3f1c29715dd64a3eb2c9770ed176",
             ),
             LibtestSuite::new(
                 "acacia-node",
@@ -346,6 +361,7 @@ fn library_and_docs_suites(
     crate_name: &'static str,
     required_tests: Vec<&'static str>,
     expected_executed: usize,
+    passed_inventory_digest: &'static str,
 ) -> Vec<LibtestSuite> {
     vec![
         LibtestSuite::new(
@@ -353,7 +369,8 @@ fn library_and_docs_suites(
             CargoTestTarget::Lib,
             required_tests,
             expected_executed,
-        ),
+        )
+        .with_passed_inventory_digest(passed_inventory_digest),
         doc_tests_suite(package, crate_name),
     ]
 }

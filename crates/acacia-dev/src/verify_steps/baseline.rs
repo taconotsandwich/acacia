@@ -229,13 +229,15 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                     "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
                     "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
                 ],
-                741,
+                734,
             )
             .with_expected_ignored(vec![
                 "app::screenshot_harness::build::render_build_panel_screenshot",
                 "app::screenshot_harness::editor::render_editor_screenshot",
             ])
-            .with_passed_inventory_digest(PENDING_PASSED_INVENTORY_DIGEST)
+            .with_passed_inventory_digest(
+                "15e7fd08e9bf20e07323307bd6bbff4ed670dd78d818c155ddff3363cfe7d551",
+            )
             .unix_only(),
             ],
         ))
@@ -446,6 +448,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("end_to_end"),
                 vec!["tilemap_plugins_drive_a_visible_tilemap_through_one_frame"],
                 4,
+            )
+            .with_passed_inventory_digest(
+                "9a0293e58874d03c8c1a1e2da44e438694021900763229364924b869592a6eb5",
             )],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -467,6 +472,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("collision_integration"),
                 vec!["mixed_pattern_covers_every_solid_tile_and_misses_every_empty"],
                 3,
+            )
+            .with_passed_inventory_digest(
+                "cc1ed13cf3f3f622ab52da1c74fa6ede1ae3018831bf8c6a545781874713ca39",
             )],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -514,6 +522,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("shader_parse"),
                 vec!["registry_covers_the_tilemap_shader"],
                 2,
+            )
+            .with_passed_inventory_digest(
+                "133499191a92959f186d877902fb5d17d8814b08be8e7c82491a0869025f274b",
             )],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -532,6 +543,7 @@ pub(crate) fn physics_steps() -> Vec<Step> {
                 "acacia_physics3d",
                 vec!["components::character::tests::character_shape_variants"],
                 85,
+                "32a03dfebf5a2c3608c0e1c9c34204296eea7b33a513ac6d02a39cba3d6e57ab",
             ),
         )
         .with_timeout(Duration::from_secs(240)),
@@ -545,6 +557,7 @@ pub(crate) fn physics_steps() -> Vec<Step> {
                 "acacia_physics2d",
                 vec!["components::character::tests::character_shape_variants"],
                 73,
+                "1c106283e6a2eb580712c05b6e04b9f3770938075304f840a711df750e553f7e",
             ),
         )
         .with_timeout(Duration::from_secs(240)),

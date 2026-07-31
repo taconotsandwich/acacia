@@ -22,12 +22,15 @@ fn quality_dependency_contract_step() -> Step {
         vec![LibtestSuite::new(
             "acacia-dev",
             CargoTestTarget::IntegrationTest("dependency_contract"),
-            vec![
-                "editor_mcp_tests_request_only_the_fixture_editor_feature",
-                "runtime_facing_crates_exclude_the_editor",
-            ],
-            6,
-        )],
+        vec![
+            "editor_mcp_tests_request_only_the_fixture_editor_feature",
+            "runtime_facing_crates_exclude_the_editor",
+        ],
+        6,
+    )
+    .with_passed_inventory_digest(
+        "aca0ffe5359df8663fabacf6e7982bb621e49957f1d2ad3dfd032c97de870602",
+    )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(300))
@@ -48,12 +51,15 @@ fn quality_managed_abi_contract_step() -> Step {
         vec![LibtestSuite::new(
             "acacia-bindgen",
             CargoTestTarget::IntegrationTest("managed_abi_contract"),
-            vec![
-                "checked_in_managed_abi_matches_descriptors_and_retained_exports",
-                "signature_validator_rejects_same_width_calling_convention_drift",
-            ],
-            6,
-        )],
+        vec![
+            "checked_in_managed_abi_matches_descriptors_and_retained_exports",
+            "signature_validator_rejects_same_width_calling_convention_drift",
+        ],
+        6,
+    )
+    .with_passed_inventory_digest(
+        "2fe1b4244528a67e11d9bcf8882037f41d63d0bf35a11371937259097698e95d",
+    )],
     )
     .with_timeout(Duration::from_secs(300))
 }
