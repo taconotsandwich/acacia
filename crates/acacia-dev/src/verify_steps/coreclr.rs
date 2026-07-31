@@ -117,6 +117,8 @@ pub(crate) fn isolated_coreclr_step(
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
+    .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+    .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
     .with_env("RUST_TEST_THREADS", "1")
     .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")
     .with_timeout(Duration::from_secs(300))

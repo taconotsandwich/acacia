@@ -120,6 +120,7 @@ end buttonName
 fn build_macos_editor_app(root: &Path) {
     let status = Command::new("just")
         .current_dir(root)
+        .env_remove("CARGO_BUILD_TARGET")
         .arg("bundle")
         .arg("build")
         .arg("full")

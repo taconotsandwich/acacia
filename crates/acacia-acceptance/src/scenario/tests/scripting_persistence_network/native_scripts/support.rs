@@ -140,7 +140,15 @@ fn build_probe(
     );
 
     let file_name = acacia_dylib::dylib_filename(PROBE_CRATE_NAME);
-    let built_dylib = target_root.join("debug").join(&file_name);
+    let inherited_target = std::env::var_os("CARGO_BUILD_TARGET");
+    let profile_root = inherited_target
+        .as_deref()
+        .filter(|target| !target.is_empty())
+        .map_or_else(
+            || target_root.join("debug"),
+            |target| target_root.join(target).join("debug"),
+        );
+    let built_dylib = profile_root.join(&file_name);
     assert!(
         built_dylib.is_file(),
         "native-script probe build did not produce {}",

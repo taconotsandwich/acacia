@@ -453,6 +453,16 @@ fn coreclr_steps_are_process_isolated() {
         assert!(step.args.contains(&"--test-threads=1"), "{}", step.name);
         assert!(step.env.contains(&("RUST_TEST_THREADS", "1")));
         assert!(step.env.contains(&("ACACIA_VERIFY_STRICT_CORECLR", "1")));
+        assert_eq!(
+            step.workspace_env,
+            vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)]
+        );
+        assert_eq!(step.required_artifacts.len(), 1);
+        assert_eq!(step.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+        assert_eq!(
+            step.required_artifacts[0].kind,
+            ArtifactKind::Executable
+        );
         assert!(step.timeout >= Duration::from_secs(300));
     }
 }
