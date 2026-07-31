@@ -1,4 +1,7 @@
-use crate::acceptance_artifacts::{ACCEPTANCE_TEST_WORKER, ACCEPTANCE_WASM_BINDGEN};
+use crate::{
+    acceptance_artifacts::{ACCEPTANCE_TEST_WORKER, ACCEPTANCE_WASM_BINDGEN},
+    acceptance_catalog::ACCEPTANCE_CATALOG_PATHS,
+};
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_ACACIA_CLI: &str =
@@ -389,6 +392,27 @@ fn acceptance_partition_steps() -> Vec<Step> {
     ]
 }
 
+fn complete_acceptance_catalog_step() -> Step {
+    let mut args = vec!["run", "-p", "acacia-dev", "--", "acceptance-catalog"];
+    args.extend(ACCEPTANCE_CATALOG_PATHS);
+    let mut step = Step::command(
+        "acceptance.complete-catalog",
+        "complete acceptance catalog qualification",
+        "cargo",
+        args,
+    )
+    .with_evidence(EvidencePolicy::acceptance_catalog(
+        ACCEPTANCE_CATALOG_PATHS.to_vec(),
+    ))
+    .requiring_host(HostPlatform::UnixDesktop)
+    .no_cache()
+    .with_timeout(Duration::from_secs(600));
+    for path in ACCEPTANCE_CATALOG_PATHS {
+        step = step.requiring_workspace_artifact(path);
+    }
+    step
+}
+
 pub(crate) fn acceptance_steps() -> Vec<Step> {
     let mut steps = vec![
         import_fixture_worker_step(),
@@ -402,5 +426,6 @@ pub(crate) fn acceptance_steps() -> Vec<Step> {
     let partitions = acceptance_partition_steps();
     debug_assert_eq!(partitions.len(), AcceptancePartition::ALL.len());
     steps.extend(partitions);
+    steps.push(complete_acceptance_catalog_step());
     steps
 }

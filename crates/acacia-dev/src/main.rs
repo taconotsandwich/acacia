@@ -10,6 +10,7 @@ use std::{
 };
 
 mod acceptance_artifacts;
+mod acceptance_catalog;
 mod actions;
 mod bench;
 mod coverage;
@@ -72,6 +73,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "actions" => actions(args),
         "acceptance-test-worker" => acceptance_artifacts::stage_test_worker(args),
         "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
+        "acceptance-catalog" => acceptance_catalog::qualify(args),
         "bundle" => acacia_dev_bundle::cmd_bundle(args),
         "bench" => bench::bench(args),
         "bench-check" => bench::check(args),

@@ -215,6 +215,13 @@ pub(super) fn automated_report_with_catalog_digest(
 fn completed_outcome(
     authority: &crate::contract::ScenarioEvidenceAuthority,
 ) -> ScenarioOutcomeEvidence {
+    completed_outcome_with_result(authority, true)
+}
+
+pub(super) fn completed_outcome_with_result(
+    authority: &crate::contract::ScenarioEvidenceAuthority,
+    result: bool,
+) -> ScenarioOutcomeEvidence {
     let metadata = authority.metadata();
     let execution_id = authority.execution_id().clone();
     let installed_clock = match metadata.clock {
@@ -250,7 +257,7 @@ fn completed_outcome(
         observations: vec![ObservedObservation::new(
             ObservationId::parse("scenario.result").unwrap(),
             ObservationUnit::Unitless,
-            ObservationValue::Bool(true),
+            ObservationValue::Bool(result),
         )],
         artifacts: ScenarioArtifactSet::default(),
         negative_controls: Vec::new(),

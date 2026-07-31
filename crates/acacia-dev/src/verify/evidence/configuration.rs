@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use super::inventory::valid_sha256;
 use super::{
-    ArtifactInspectionCommand, CargoTestTarget, LibtestOutcome, LibtestSuite, LibtestTarget,
+    AcceptanceCatalog, ArtifactInspectionCommand, CargoTestTarget, LibtestOutcome, LibtestSuite,
+    LibtestTarget,
 };
 
 mod selection;
@@ -197,6 +198,30 @@ pub(super) fn artifact_inspection_configuration_error(
         _ => Some(format!(
             "program `{program}` is not a supported artifact inspection oracle"
         )),
+    }
+}
+
+pub(super) fn acceptance_catalog_configuration_error(
+    program: &str,
+    args: &[&str],
+    catalog: &AcceptanceCatalog,
+    produced_artifacts: usize,
+    required_artifacts: usize,
+) -> Option<String> {
+    if produced_artifacts != 0 || required_artifacts != catalog.paths.len() {
+        return Some(format!(
+            "complete acceptance catalog requires no produced artifacts and {} required artifacts; found {produced_artifacts} produced and {required_artifacts} required",
+            catalog.paths.len()
+        ));
+    }
+    let mut expected = vec!["run", "-p", "acacia-dev", "--", "acceptance-catalog"];
+    expected.extend(catalog.paths.iter().copied());
+    if program == "cargo" && args == expected {
+        None
+    } else {
+        Some(format!(
+            "complete acceptance catalog command must be cargo {expected:?}; found {program} {args:?}"
+        ))
     }
 }
 

@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::acceptance_artifacts::{ACCEPTANCE_TEST_WORKER, ACCEPTANCE_WASM_BINDGEN};
+use crate::{
+    acceptance_artifacts::{ACCEPTANCE_TEST_WORKER, ACCEPTANCE_WASM_BINDGEN},
+    acceptance_catalog::ACCEPTANCE_CATALOG_PATHS,
+};
 
 const RUNNER_PREFIX: &str = "acceptance.automated-";
 
@@ -28,7 +31,7 @@ fn capability_environment(step: &Step) -> BTreeSet<&str> {
 #[test]
 fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
     let steps = acceptance_steps();
-    assert_eq!(steps.len(), 17);
+    assert_eq!(steps.len(), 18);
 
     let expected_fixtures = BTreeMap::from([
         ("import.fixture-worker", IMPORT_FIXTURE_WORKER),
@@ -190,6 +193,29 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         );
     }
 
+    let catalog = steps
+        .last()
+        .expect("acceptance tier must end with complete catalog qualification");
+    assert_eq!(catalog.id.as_str(), "acceptance.complete-catalog");
+    assert_eq!(
+        catalog.kind,
+        StepKind::HostRequired(HostPlatform::UnixDesktop)
+    );
+    assert!(catalog.no_cache);
+    let EvidencePolicy::AcceptanceCatalog(policy) = &catalog.evidence_policy else {
+        panic!("complete catalog must use exact aggregate acceptance evidence");
+    };
+    assert_eq!(policy.paths, ACCEPTANCE_CATALOG_PATHS);
+    assert_eq!(required_paths(catalog), ACCEPTANCE_CATALOG_PATHS);
+    let mut expected_args = vec!["run", "-p", "acacia-dev", "--", "acceptance-catalog"];
+    expected_args.extend(ACCEPTANCE_CATALOG_PATHS);
+    assert_eq!(catalog.args, expected_args);
+    assert!(
+        catalog.configuration_error().is_none(),
+        "{:?}",
+        catalog.configuration_error()
+    );
+
     assert_eq!(VerifyTier::Acceptance.steps(), steps);
     let expected_ids = runners
         .iter()
@@ -204,13 +230,19 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         expected_ids
     );
     for tier in [VerifyTier::Mac, VerifyTier::Linux, VerifyTier::AllAvailable] {
-        let inherited = tier
-            .steps()
-            .into_iter()
+        let inherited_steps = tier.steps();
+        let inherited = inherited_steps
+            .iter()
             .filter(|step| step.id.as_str().starts_with(RUNNER_PREFIX))
             .map(|step| step.id.as_str())
             .collect::<BTreeSet<_>>();
         assert_eq!(inherited, expected_ids, "{tier:?} acceptance partitions");
+        assert!(
+            inherited_steps
+                .iter()
+                .any(|step| step.id.as_str() == "acceptance.complete-catalog"),
+            "{tier:?} complete acceptance catalog"
+        );
     }
 }
 

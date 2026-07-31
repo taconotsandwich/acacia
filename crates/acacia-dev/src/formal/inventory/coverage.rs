@@ -59,6 +59,7 @@ fn collect_policy_subjects(
         EvidencePolicy::MaintenanceCommand
         | EvidencePolicy::CompileOnly
         | EvidencePolicy::DotnetTestTarget(_)
+        | EvidencePolicy::AcceptanceCatalog(_)
         | EvidencePolicy::ArtifactInspection(_) => {}
     }
     Ok(())

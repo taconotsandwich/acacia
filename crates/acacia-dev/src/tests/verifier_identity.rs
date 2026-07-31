@@ -219,6 +219,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "Cargo.toml",
         "crates/acacia-acceptance/Cargo.toml",
         "crates/acacia-acceptance/build.rs",
+        "crates/acacia-dev/src/acceptance_catalog.rs",
         "crates/acacia-dev/Cargo.toml",
         "crates/acacia-validation/Cargo.toml",
         "crates/acacia-dev/src/actions.rs",

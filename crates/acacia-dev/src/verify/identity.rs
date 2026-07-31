@@ -132,6 +132,10 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("../../../acacia-validation/src/specification/triage.rs"),
     ),
     (
+        "crates/acacia-dev/src/acceptance_catalog.rs",
+        include_str!("../acceptance_catalog.rs"),
+    ),
+    (
         "crates/acacia-dev/src/actions.rs",
         include_str!("../actions.rs"),
     ),
@@ -239,6 +243,10 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-dev/src/verify/evidence/acceptance.rs",
         include_str!("evidence/acceptance.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/verify/evidence/acceptance_catalog.rs",
+        include_str!("evidence/acceptance_catalog.rs"),
     ),
     (
         "crates/acacia-dev/src/verify/evidence/configuration.rs",

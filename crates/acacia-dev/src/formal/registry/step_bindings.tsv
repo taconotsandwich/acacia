@@ -46,6 +46,7 @@ acceptance.automated-platform-web-wasm32-scenarios	formal.acceptance.automated-p
 acceptance.automated-platform-windows-scenarios	formal.acceptance.automated-platform-windows-scenarios
 acceptance.automated-platform-ios-scenarios	formal.acceptance.automated-platform-ios-scenarios
 acceptance.automated-platform-android-scenarios	formal.acceptance.automated-platform-android-scenarios
+acceptance.complete-catalog	formal.acceptance.complete-catalog
 coreclr.scripted-play	formal.coreclr.scripted-play
 coreclr.input-injection	formal.coreclr.input-injection
 coreclr.managed-abi-handshake	formal.coreclr.managed-abi-handshake

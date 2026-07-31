@@ -109,6 +109,7 @@ fn policy_uses_custom_harness(policy: &EvidencePolicy) -> bool {
         | EvidencePolicy::CompileOnly
         | EvidencePolicy::LibtestTarget(_)
         | EvidencePolicy::DotnetTestTarget(_)
+        | EvidencePolicy::AcceptanceCatalog(_)
         | EvidencePolicy::ArtifactInspection(_) => false,
     }
 }

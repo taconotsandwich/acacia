@@ -3,6 +3,7 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 mod acceptance;
+mod acceptance_catalog;
 mod configuration;
 mod dotnet;
 mod dotnet_contract;
@@ -11,13 +12,15 @@ mod libtest;
 mod libtest_contract;
 
 use self::acceptance::qualify_acceptance_artifact;
+use self::acceptance_catalog::qualify_acceptance_catalog;
 #[cfg(test)]
 pub(crate) use self::configuration::cargo_command;
 pub(crate) use self::configuration::is_test_command;
 pub(crate) use self::configuration::no_op_mode_error;
 use self::configuration::{
-    acceptance_artifact_configuration_error, artifact_inspection_configuration_error,
-    is_compile_only_command, libtest_configuration_error, maintenance_command_error,
+    acceptance_artifact_configuration_error, acceptance_catalog_configuration_error,
+    artifact_inspection_configuration_error, is_compile_only_command, libtest_configuration_error,
+    maintenance_command_error,
 };
 pub(crate) use self::configuration::{
     cargo_command_selection, command_selection, custom_harness_command_selection, enabled_features,
@@ -84,6 +87,11 @@ pub(crate) struct CompletedProcessEvidence<'a> {
 pub(crate) struct AcceptanceArtifact {
     pub(crate) path: &'static str,
     pub(crate) partition: AcceptancePartition,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AcceptanceCatalog {
+    pub(crate) paths: Vec<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -173,6 +181,7 @@ pub(crate) enum EvidencePolicy {
     LibtestTarget(LibtestTarget),
     DotnetTestTarget(DotnetTestTarget),
     AcceptanceArtifact(AcceptanceArtifact),
+    AcceptanceCatalog(AcceptanceCatalog),
     ArtifactInspection(ArtifactInspectionCommand),
     RequiredCapability(RequiredCapability),
 }
@@ -213,6 +222,10 @@ impl EvidencePolicy {
         Self::AcceptanceArtifact(AcceptanceArtifact { path, partition })
     }
 
+    pub(crate) fn acceptance_catalog(paths: Vec<&'static str>) -> Self {
+        Self::AcceptanceCatalog(AcceptanceCatalog { paths })
+    }
+
     pub(crate) fn artifact_inspection(program: &'static str, args: Vec<&'static str>) -> Self {
         Self::ArtifactInspection(ArtifactInspectionCommand { program, args })
     }
@@ -242,6 +255,7 @@ impl EvidencePolicy {
             | Self::CompileOnly
             | Self::DotnetTestTarget(_)
             | Self::AcceptanceArtifact(_)
+            | Self::AcceptanceCatalog(_)
             | Self::ArtifactInspection(_) => {}
         }
     }
@@ -253,6 +267,7 @@ impl EvidencePolicy {
             Self::LibtestTarget(_) => "libtest-target",
             Self::DotnetTestTarget(_) => "dotnet-test-target",
             Self::AcceptanceArtifact(_) => "acceptance-artifact",
+            Self::AcceptanceCatalog(_) => "acceptance-catalog",
             Self::ArtifactInspection(_) => "artifact-inspection",
             Self::RequiredCapability(_) => "required-capability",
         }
@@ -328,6 +343,14 @@ impl EvidencePolicy {
                 }
                 None
             }
+            Self::AcceptanceCatalog(catalog) => {
+                (required_artifacts != catalog.paths).then(|| {
+                    format!(
+                        "complete acceptance catalog requires exact artifacts {:?}; found {required_artifacts:?}",
+                        catalog.paths
+                    )
+                })
+            }
             Self::RequiredCapability(required) => required
                 .oracle
                 .artifact_required_path_error(required_artifacts),
@@ -362,9 +385,10 @@ impl EvidencePolicy {
 
     pub(crate) fn requires_fresh_execution(&self) -> bool {
         match self {
-            Self::LibtestTarget(_) | Self::DotnetTestTarget(_) | Self::AcceptanceArtifact(_) => {
-                true
-            }
+            Self::LibtestTarget(_)
+            | Self::DotnetTestTarget(_)
+            | Self::AcceptanceArtifact(_)
+            | Self::AcceptanceCatalog(_) => true,
             Self::RequiredCapability(required) => required.oracle.requires_fresh_execution(),
             Self::MaintenanceCommand | Self::CompileOnly | Self::ArtifactInspection(_) => false,
         }
@@ -392,6 +416,9 @@ impl EvidencePolicy {
                 artifact.path,
                 artifact.partition.selector()
             ),
+            Self::AcceptanceCatalog(catalog) => {
+                format!("acceptance-catalog:paths={:?}", catalog.paths)
+            }
             Self::RequiredCapability(required) => format!(
                 "required-capability:{}:{}",
                 required.capability.as_str(),
@@ -416,6 +443,11 @@ impl EvidencePolicy {
                 "kind": self.kind(),
                 "path": artifact.path,
                 "target": artifact.partition.selector(),
+                "mediaType": "application/vnd.acacia.acceptance.automated-evidence+ndjson",
+            }),
+            Self::AcceptanceCatalog(catalog) => json!({
+                "kind": self.kind(),
+                "paths": &catalog.paths,
                 "mediaType": "application/vnd.acacia.acceptance.automated-evidence+ndjson",
             }),
             Self::RequiredCapability(required) => json!({
@@ -447,6 +479,13 @@ impl EvidencePolicy {
                 dotnet_test_configuration_error(program, args, target)
             }
             Self::AcceptanceArtifact(_) => acceptance_artifact_configuration_error(program, args),
+            Self::AcceptanceCatalog(catalog) => acceptance_catalog_configuration_error(
+                program,
+                args,
+                catalog,
+                produced_artifacts,
+                required_artifacts,
+            ),
             Self::ArtifactInspection(command) => artifact_inspection_configuration_error(
                 program,
                 args,
@@ -522,6 +561,9 @@ impl EvidencePolicy {
                 stderr,
                 artifacts,
             ),
+            Self::AcceptanceCatalog(catalog) => {
+                qualify_acceptance_catalog(catalog, repository_root, stdout, stderr)
+            }
             Self::ArtifactInspection(_) => {
                 qualify_artifacts(produced_artifacts, required_artifacts)
             }
@@ -559,6 +601,7 @@ impl EvidencePolicy {
             Self::MaintenanceCommand
             | Self::CompileOnly
             | Self::AcceptanceArtifact(_)
+            | Self::AcceptanceCatalog(_)
             | Self::ArtifactInspection(_) => Ok(None),
         }
     }

@@ -46,6 +46,7 @@ formal.acceptance.automated-platform-web-wasm32-scenarios	acceptance	unix-deskto
 formal.acceptance.automated-platform-windows-scenarios	acceptance	unix-desktop
 formal.acceptance.automated-platform-ios-scenarios	acceptance	unix-desktop
 formal.acceptance.automated-platform-android-scenarios	acceptance	unix-desktop
+formal.acceptance.complete-catalog	acceptance	unix-desktop
 formal.coreclr.scripted-play	coreclr	unix-desktop
 formal.coreclr.input-injection	coreclr	unix-desktop
 formal.coreclr.managed-abi-handshake	coreclr	unix-desktop

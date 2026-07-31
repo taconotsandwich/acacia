@@ -75,10 +75,12 @@ pub use fixture::{
 };
 pub use qualification::{
     acceptance_catalog, acceptance_catalog_digest, qualify_acceptance_report,
-    qualify_acceptance_reports, qualify_manual_evidence, qualify_published_acceptance_report,
-    AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
+    qualify_acceptance_reports, qualify_complete_acceptance_catalog, qualify_manual_evidence,
+    qualify_published_acceptance_catalog, qualify_published_acceptance_report,
+    AcceptanceAggregateQualification, AcceptanceCatalogCounts, AcceptanceEvidenceSubmission,
     AcceptanceExecutionQualification, AcceptanceQualification, AcceptanceQualificationError,
-    AcceptanceRunAuthoritySeed,
+    AcceptanceRunAuthoritySeed, CompleteAcceptanceCatalogQualification,
+    PublishedAcceptanceCatalogArtifact, COMPLETE_ACCEPTANCE_CATALOG_MARKER,
 };
 pub use scenario::{
     project_complete_node_file, project_named_3d_node, project_world_roots,

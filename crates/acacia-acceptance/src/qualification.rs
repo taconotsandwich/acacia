@@ -29,11 +29,16 @@ use repository::TrustedRepository;
 pub use repository::{acceptance_catalog, acceptance_catalog_digest};
 
 pub use aggregate::{
-    qualify_acceptance_reports, AcceptanceAggregateQualification, AcceptanceEvidenceSubmission,
-    AcceptanceExecutionQualification,
+    qualify_acceptance_reports, qualify_complete_acceptance_catalog,
+    AcceptanceAggregateQualification, AcceptanceCatalogCounts, AcceptanceEvidenceSubmission,
+    AcceptanceExecutionQualification, CompleteAcceptanceCatalogQualification,
+    COMPLETE_ACCEPTANCE_CATALOG_MARKER,
 };
 pub use manual::qualify_manual_evidence;
-pub use published::qualify_published_acceptance_report;
+pub use published::{
+    qualify_published_acceptance_catalog, qualify_published_acceptance_report,
+    PublishedAcceptanceCatalogArtifact,
+};
 pub use run_authority::AcceptanceRunAuthoritySeed;
 
 const AUTOMATED_EVIDENCE_MEDIA_TYPE: &str =

@@ -262,6 +262,7 @@ fn required_artifact_inputs(
             candidate
                 .produced_artifacts
                 .iter()
+                .chain(&candidate.evidence_artifacts)
                 .any(|produced| produced.path == required.path && produced.kind == required.kind)
         });
         let producer = producer.ok_or_else(|| {
@@ -329,7 +330,8 @@ pub(crate) fn is_test_bearing(policy: &EvidencePolicy) -> bool {
     match policy {
         EvidencePolicy::LibtestTarget(_)
         | EvidencePolicy::DotnetTestTarget(_)
-        | EvidencePolicy::AcceptanceArtifact(_) => true,
+        | EvidencePolicy::AcceptanceArtifact(_)
+        | EvidencePolicy::AcceptanceCatalog(_) => true,
         EvidencePolicy::RequiredCapability(required) => is_test_bearing(&required.oracle),
         EvidencePolicy::MaintenanceCommand
         | EvidencePolicy::CompileOnly

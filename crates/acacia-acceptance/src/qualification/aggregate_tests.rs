@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{EvidenceDigest, ValidationOutcome};
 
@@ -6,13 +6,15 @@ use super::{
     AcceptanceAggregateQualification, AcceptanceEvidenceSubmission, AcceptanceQualificationError,
 };
 use crate::{
-    contract::TestAuthorityScenario, AcceptanceEnvironment, FixtureIdentity,
-    ManualEvidenceSubmission, ManualJudgment, ManualScenarioJudgment, ScenarioMetadata,
+    contract::TestAuthorityScenario, evidence::AutomatedScenarioEvidenceRecord,
+    AcceptanceEnvironment, AutomatedEvidenceReport, FixtureIdentity, ManualEvidenceSubmission,
+    ManualJudgment, ManualScenarioJudgment, ScenarioMetadata,
 };
 
 use super::test_support::{
-    automated, envelope, exact_run_provenance, fixtures, manual, reviewed_corpus, scenario,
-    TempRepository, TEST_REVISION,
+    automated, completed_outcome_with_result, envelope, envelope_for_reviewed,
+    exact_run_provenance, fixtures, manual, reviewed_corpus, scenario, TempRepository,
+    TEST_REVISION,
 };
 
 fn qualify_acceptance_reports(
@@ -42,6 +44,55 @@ fn submission(
         crate::ExecutionTarget::from_metadata(metadata),
         invocation,
     );
+    AcceptanceEvidenceSubmission {
+        envelope: evidence.envelope,
+        authority: evidence.authority,
+        evidence_locator: format!(
+            "evidence-{}-{}.ndjson",
+            metadata.automation, metadata.environment
+        ),
+    }
+}
+
+fn submission_with_result(
+    repository: &TempRepository,
+    resolved: &BTreeMap<String, FixtureIdentity>,
+    metadata: &ScenarioMetadata,
+    invocation: &str,
+    result: bool,
+) -> AcceptanceEvidenceSubmission {
+    submission_with_report(repository, resolved, metadata, invocation, result, |_| {})
+}
+
+fn submission_with_report(
+    repository: &TempRepository,
+    resolved: &BTreeMap<String, FixtureIdentity>,
+    metadata: &ScenarioMetadata,
+    invocation: &str,
+    result: bool,
+    mutate: impl FnOnce(&mut AutomatedEvidenceReport),
+) -> AcceptanceEvidenceSubmission {
+    let reviewed = reviewed_corpus(repository);
+    let execution_id = metadata.execution_ids().into_iter().next().unwrap();
+    let authority = reviewed.evidence_authority(&execution_id).unwrap();
+    let outcome = completed_outcome_with_result(&authority, result);
+    let record = AutomatedScenarioEvidenceRecord::from_runtime(
+        &authority,
+        Some(resolved[metadata.scenario_id.as_str()].clone()),
+        outcome,
+    )
+    .unwrap();
+    let target = crate::ExecutionTarget::from_metadata(metadata);
+    let mut report = AutomatedEvidenceReport::new(
+        target,
+        reviewed.catalog_digest().clone(),
+        BTreeSet::from([execution_id]),
+        vec![record],
+        Vec::new(),
+    )
+    .unwrap();
+    mutate(&mut report);
+    let evidence = envelope_for_reviewed(&reviewed, resolved, report, invocation);
     AcceptanceEvidenceSubmission {
         envelope: evidence.envelope,
         authority: evidence.authority,
@@ -252,6 +303,118 @@ fn aggregate_preserves_single_complete_automated_target_gate() {
     .unwrap();
     assert_eq!(aggregate.outcome(), ValidationOutcome::Passed);
     assert!(aggregate.qualifies_scope());
+}
+
+#[test]
+fn complete_catalog_requires_every_target_and_accepts_qualified_product_red() {
+    let repository = TempRepository::new();
+    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let gpu = scenario(&repository, TestAuthorityScenario::Gpu);
+    let resolved = fixtures(&[headless.clone(), gpu.clone()]);
+
+    let missing = super::qualify_complete_acceptance_catalog(
+        &reviewed_corpus(&repository),
+        &resolved,
+        vec![submission(
+            &repository,
+            &resolved,
+            &headless,
+            "headless-only",
+        )],
+        TEST_REVISION,
+    )
+    .unwrap_err();
+    assert!(matches!(
+        missing,
+        AcceptanceQualificationError::InvalidInput(message)
+            if message.contains("requires 2 execution targets; found 1")
+    ));
+
+    let qualification = super::qualify_complete_acceptance_catalog(
+        &reviewed_corpus(&repository),
+        &resolved,
+        vec![
+            submission_with_result(
+                &repository,
+                &resolved,
+                &headless,
+                "headless-product-red",
+                false,
+            ),
+            submission(&repository, &resolved, &gpu, "gpu-pass"),
+        ],
+        TEST_REVISION,
+    )
+    .unwrap();
+    let counts = qualification.counts();
+    assert_eq!(counts.selected(), 2);
+    assert_eq!(counts.passed(), 1);
+    assert_eq!(counts.failed(), 1);
+    assert_eq!(counts.unavailable(), 0);
+    assert_eq!(counts.skipped(), 0);
+    assert_eq!(counts.disputed(), 0);
+    assert_eq!(counts.run_failures(), 0);
+    assert_eq!(qualification.outcome(), ValidationOutcome::Failed);
+    assert!(!qualification.qualifies_scope());
+    assert_eq!(
+        qualification.marker(),
+        "ACACIA_ACCEPTANCE_CATALOG_COMPLETE selected=2 passed=1 failed=1 unavailable=0 skipped=0 disputed=0 run_failures=0 targets=2"
+    );
+}
+
+#[test]
+fn complete_catalog_rejects_mixed_subjects_and_runner_failures() {
+    let repository = TempRepository::new();
+    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let gpu = scenario(&repository, TestAuthorityScenario::Gpu);
+    let resolved = fixtures(&[headless.clone(), gpu.clone()]);
+    let gpu_only_fixtures = fixtures(std::slice::from_ref(&gpu));
+
+    let mixed_subject = super::qualify_complete_acceptance_catalog(
+        &reviewed_corpus(&repository),
+        &resolved,
+        vec![
+            submission(&repository, &resolved, &headless, "headless-shared"),
+            submission(&repository, &gpu_only_fixtures, &gpu, "gpu-mixed"),
+        ],
+        TEST_REVISION,
+    )
+    .unwrap_err();
+    assert!(matches!(
+        mixed_subject,
+        AcceptanceQualificationError::InvalidInput(message)
+            if message.contains("differs from the shared catalog run subject")
+    ));
+
+    let run_failure = super::qualify_complete_acceptance_catalog(
+        &reviewed_corpus(&repository),
+        &resolved,
+        vec![
+            submission(&repository, &resolved, &headless, "headless-valid"),
+            submission_with_report(
+                &repository,
+                &resolved,
+                &gpu,
+                "gpu-run-failure",
+                true,
+                |report| {
+                    report
+                        .record_run_failure(
+                            "catalog.test-run-failure",
+                            "synthetic aggregate negative control",
+                        )
+                        .unwrap();
+                },
+            ),
+        ],
+        TEST_REVISION,
+    )
+    .unwrap_err();
+    assert!(matches!(
+        run_failure,
+        AcceptanceQualificationError::InvalidInput(message)
+            if message.contains("run_failures=1")
+    ));
 }
 
 #[test]
