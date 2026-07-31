@@ -53,6 +53,9 @@ fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
 /// crate) and return the path to the compiled library. Mirrors the acacia-dylib
 /// `build_fixture` helper: the fixtures are standalone workspaces built in their
 /// own target dir, so `CARGO_TARGET_DIR` is cleared to keep them off the caller's.
+/// `CARGO_BUILD_TARGET` is cleared with it: the returned `dylib_output_path` is
+/// the host-default `<crate dir>/target/debug`, and the library is dlopen'd in
+/// this process, so it must be built host-native and land in that layout.
 #[cfg(feature = "native-plugin-dylib")]
 fn build_fixture(name: &str) -> PathBuf {
     let fixture_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -65,6 +68,7 @@ fn build_fixture(name: &str) -> PathBuf {
         .arg("build")
         .current_dir(&fixture_dir)
         .env_remove("CARGO_TARGET_DIR")
+        .env_remove("CARGO_BUILD_TARGET")
         .output()
         .unwrap_or_else(|err| panic!("failed to run cargo build for fixture `{name}`: {err}"));
     assert!(

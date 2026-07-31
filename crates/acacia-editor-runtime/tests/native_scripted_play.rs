@@ -34,13 +34,17 @@ fn fixture_dir() -> PathBuf {
 
 /// Build the fixture cdylib and return the path to its compiled library. The
 /// fixture is a standalone workspace built in its own target dir, so
-/// `CARGO_TARGET_DIR` is cleared to keep it off the caller's.
+/// `CARGO_TARGET_DIR` is cleared to keep it off the caller's. `CARGO_BUILD_TARGET`
+/// is cleared with it: the returned `dylib_output_path` is the host-default
+/// `<crate dir>/target/debug`, and the library is dlopen'd in this process, so it
+/// must be built host-native and land in that layout.
 fn build_fixture() -> PathBuf {
     let dir = fixture_dir();
     let output = Command::new(env!("CARGO"))
         .arg("build")
         .current_dir(&dir)
         .env_remove("CARGO_TARGET_DIR")
+        .env_remove("CARGO_BUILD_TARGET")
         .output()
         .expect("failed to run cargo build for the script-plugin fixture");
     assert!(

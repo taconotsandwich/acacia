@@ -35,6 +35,7 @@ fn build_fixture(name: &str) -> PathBuf {
         .arg("build")
         .current_dir(&fixture_dir)
         .env_remove("CARGO_TARGET_DIR")
+        .env_remove("CARGO_BUILD_TARGET")
         .output()
         .expect("failed to run cargo build");
 
