@@ -1,0 +1,176 @@
+//! The shared post chain in a 3D/Standard composition: an authored
+//! `acacia::anti_aliasing` must land after every UI pass that paints `ldr`, so
+//! the `anti_aliased_ldr` snapshot composite binds to still carries the HUD.
+//!
+//! `acacia-post` cannot depend on `acacia-material`, so the geometry passes that
+//! would produce `hdr` and `depth` are stood in for by a local stub feature. The
+//! post, UI and composite features are the real ones, and the merge that places
+//! them is the real authority.
+
+use acacia_binary::Table;
+use acacia_ecs::World;
+use acacia_gpu::TextureHandle;
+use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_render::config::{apply_authored_pipeline, RenderFeatureConstructorRegistry};
+use acacia_render::debug::compiled_pass_names;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
+use acacia_render::{
+    FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetConfig, RenderTargetSettings,
+    FRAME_TARGET_GRAPH_OUTPUT,
+};
+use acacia_ui_paint::UiOverlayTargetFeature;
+
+/// Stands in for the 3D geometry chain `acacia-material` owns: the single
+/// producer of the `hdr` colour the post chain resolves and the `depth` the UI
+/// passes test against.
+struct SceneGeometryStub;
+
+impl RenderFeature for SceneGeometryStub {
+    fn id(&self) -> &'static str {
+        "acacia::opaque_unlit"
+    }
+
+    fn name(&self) -> &str {
+        "Scene Geometry (stub)"
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let settings = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default();
+
+        graph.add_pass("opaque_unlit", |b| {
+            b.write_color("hdr", settings.hdr_format);
+            b.write_depth("depth", settings.depth_format);
+        });
+    }
+}
+
+/// The pipeline a 3D player boots with before any authored renderer merges:
+/// geometry, the shared `hdr -> ldr` tonemap, the HUD overlay `acacia-ui`
+/// inserts at composite's index, and composite last.
+fn baseline_3d_world() -> World {
+    let mut world = World::new();
+
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(SceneGeometryStub));
+    pipeline.add_feature(Box::new(TonemapFeature::new()));
+    pipeline.add_feature(Box::new(UiOverlayTargetFeature::new("ldr")));
+    pipeline.add_feature(Box::new(CompositeFeature));
+    world.insert_resource(pipeline);
+
+    let registry = RenderFeatureConstructorRegistry::ensure_in(&mut world);
+    acacia_post::register_authored_feature_constructors(registry);
+    acacia_ui_paint::register_authored_feature_constructors(registry);
+
+    world
+}
+
+/// A 3D renderer asset enabling the two camera-bound UI passes and
+/// anti-aliasing, none of which the baseline pre-registers.
+fn authored_3d_ui_chain() -> PipelineConfig {
+    PipelineConfig {
+        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+        rendering_path: None,
+        render_target: RenderTargetConfig::default(),
+        features: [
+            "acacia::ui_world_space",
+            "acacia::ui_screen_camera",
+            "acacia::anti_aliasing",
+        ]
+        .into_iter()
+        .map(|id| FeatureConfig {
+            id: id.to_string(),
+            enabled: true,
+            settings: Table::new(),
+        })
+        .collect(),
+    }
+}
+
+fn merged_pipeline_ids(world: &World) -> Vec<&'static str> {
+    world
+        .get_resource::<RenderPipeline>()
+        .expect("3D baseline keeps its render pipeline")
+        .feature_info()
+        .iter()
+        .map(|feature| feature.id)
+        .collect()
+}
+
+#[test]
+fn standard_chain_merges_anti_aliasing_after_every_ui_pass() {
+    let mut world = baseline_3d_world();
+
+    apply_authored_pipeline(&mut world, &authored_3d_ui_chain())
+        .expect("the authored 3D UI chain merges into the plugin-assembled baseline");
+
+    assert_eq!(
+        merged_pipeline_ids(&world),
+        vec![
+            "acacia::opaque_unlit",
+            "acacia::tonemap",
+            "acacia::ui_world_space",
+            "acacia::ui_screen_camera",
+            "acacia::ui_overlay",
+            "acacia::anti_aliasing",
+            "acacia::composite"
+        ],
+        "anti_aliasing must be the last ldr consumer before composite"
+    );
+}
+
+#[test]
+fn standard_chain_schedules_the_ui_passes_before_anti_aliasing() {
+    let mut world = baseline_3d_world();
+
+    apply_authored_pipeline(&mut world, &authored_3d_ui_chain())
+        .expect("the authored 3D UI chain merges into the plugin-assembled baseline");
+
+    let pipeline = world
+        .get_resource::<RenderPipeline>()
+        .expect("3D baseline keeps its render pipeline");
+    let mut graph = RenderGraph::new(64, 64);
+    graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, TextureHandle::PLACEHOLDER);
+    pipeline.build_graph(&mut graph, &world);
+    graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+
+    let compiled = graph
+        .compile()
+        .expect("the anti-aliased 3D UI graph must compile");
+    let names = compiled_pass_names(&graph, &compiled);
+    let position = |name: &str| {
+        names
+            .iter()
+            .position(|&candidate| candidate == name)
+            .unwrap_or_else(|| panic!("{name} must survive compilation: {names:?}"))
+    };
+
+    let anti_aliasing = position("anti_aliasing");
+    // Every UI pass writes "ldr" and anti_aliasing reads it, binding to the
+    // latest prior writer. A UI pass scheduled after anti_aliasing would have
+    // its contribution dropped: composite consumes "anti_aliased_ldr".
+    for ui_pass in ["ui_world_space", "ui_screen_camera", "ui_overlay"] {
+        assert!(
+            position(ui_pass) < anti_aliasing,
+            "{ui_pass} must paint ldr before anti_aliasing snapshots it: {names:?}"
+        );
+    }
+    assert!(
+        anti_aliasing < position("composite"),
+        "composite reads anti_aliased_ldr, so it must run last: {names:?}"
+    );
+    assert!(
+        position("tonemap") < position("ui_world_space"),
+        "the UI passes paint over the tonemapped ldr: {names:?}"
+    );
+}

@@ -63,6 +63,13 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), S
         ("acacia::ui_screen_camera", "acacia::composite"),
         ("acacia::tonemap", "acacia::composite"),
         ("acacia::tonemap", "acacia::anti_aliasing"),
+        // Anti-aliasing resolves "ldr" into "anti_aliased_ldr" and composite
+        // prefers that resource, so it must follow every UI pass that writes
+        // "ldr". `acacia::ui_overlay` is deliberately absent: in a 2D renderer
+        // the overlay paints the swapchain after composite, so requiring it
+        // before anti_aliasing would be false there.
+        ("acacia::ui_world_space", "acacia::anti_aliasing"),
+        ("acacia::ui_screen_camera", "acacia::anti_aliasing"),
         ("acacia::anti_aliasing", "acacia::composite"),
     ] {
         require_feature_before(config, before, after)?;

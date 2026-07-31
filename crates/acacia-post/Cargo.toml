@@ -33,7 +33,10 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }
+# The chain tests assemble a realistic composition out of the sibling packages
+# that host the other half of it: the 2D renderer and the UI paint features.
 acacia-render2d = { path = "../acacia-render2d" }
+acacia-ui-paint = { path = "../acacia-ui-paint" }
 half.workspace = true
 
 [[test]]
@@ -44,6 +47,11 @@ required-features = ["post3d"]
 [[test]]
 name = "post_2d_chain"
 path = "tests/post_2d_chain.rs"
+
+[[test]]
+name = "post_3d_chain"
+path = "tests/post_3d_chain.rs"
+required-features = ["post3d"]
 
 [[test]]
 name = "shader_registry"

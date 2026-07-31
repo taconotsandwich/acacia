@@ -15,10 +15,18 @@ const RENDERING_PATH_DEFERRED: i64 = 2;
 /// Canonical pipeline ordering rank for a builtin feature id. Lower ranks sort
 /// earlier. Derived from the same ordering knowledge `validate_authored_pipeline_order`
 /// encodes (shadow/lighting before opaque; opaque before skybox/transparent;
-/// bloom and the other post-process passes before tonemap; tonemap before the
-/// UI passes; UI before composite). Plugin-defined ids that are not authorable
-/// (`acacia::*_gpu_cull`, `acacia::terrain_*`) are intentionally absent: the
-/// merge never inserts them, it only preserves the ones the plugins placed.
+/// the hdr post-process passes before tonemap; tonemap before the UI passes;
+/// the UI passes before anti_aliasing; anti_aliasing before composite).
+/// Plugin-defined ids that are not authorable (`acacia::*_gpu_cull`,
+/// `acacia::terrain_*`) are intentionally absent: the merge never inserts them,
+/// it only preserves the ones the plugins placed.
+///
+/// `acacia::anti_aliasing` sorts *after* every UI pass for the same reason it
+/// does in [`canonical_2d_feature_rank`]: the UI passes read and write `ldr`,
+/// anti-aliasing resolves `ldr` into `anti_aliased_ldr`, and `acacia::composite`
+/// binds to `anti_aliased_ldr` whenever that resource exists. Anti-aliasing must
+/// therefore be the last `ldr` consumer before composite, or every `ldr` write
+/// registered after it -- the whole HUD -- silently never reaches the frame.
 ///
 /// Returns `None` for ids with no canonical home, which makes an *insert* of
 /// such an id a loud error rather than a silent append.
@@ -38,11 +46,11 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,
-        "acacia::anti_aliasing" => 160,
         "acacia::render2d" => 165,
         "acacia::ui_world_space" => 170,
         "acacia::ui_screen_camera" => 180,
         "acacia::ui_overlay" => 190,
+        "acacia::anti_aliasing" => 195,
         "acacia::composite" => 200,
         _ => return None,
     };
@@ -58,11 +66,13 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
 /// two tables are disjoint numbering spaces: a 3D rank compared against 2D ranks
 /// places the feature arbitrarily, and can tie with an unrelated one.
 ///
-/// The post effects keep the 3D relative order (bloom before color grading before
-/// tonemap), but `acacia::anti_aliasing` sorts after the UI passes that read and
-/// write `ldr`. It consumes `ldr` into `anti_aliased_ldr` and `acacia::composite`
-/// prefers that resource, so an `ldr` write registered after it never reaches the
-/// frame.
+/// The post effects keep the 3D relative order: bloom before color grading before
+/// tonemap, and `acacia::anti_aliasing` after the UI passes that read and write
+/// `ldr`, because it consumes `ldr` into `anti_aliased_ldr` and
+/// `acacia::composite` prefers that resource, so an `ldr` write registered after
+/// it never reaches the frame. What is 2D-specific is `acacia::ui_overlay`: here
+/// it paints the swapchain *after* composite, so it is the one UI pass
+/// anti-aliasing does not wait for.
 fn canonical_2d_feature_rank(id: &str) -> Option<u32> {
     let rank = match id {
         "acacia::render2d" => 100,

@@ -177,6 +177,116 @@ fn canonical_2d_context_prefers_2d_ranks() {
     );
 }
 
+/// Every id the 3D/Standard table ranks, in the order it ranks them.
+const CANONICAL_3D_IDS: [&str; 20] = [
+    "acacia::shadow_csm",
+    "acacia::forward_plus_lighting",
+    "acacia::gbuffer",
+    "acacia::depth_copy",
+    "acacia::decals",
+    "acacia::ssao",
+    "acacia::deferred_lighting",
+    "acacia::opaque_unlit",
+    "acacia::skybox",
+    "acacia::transparent",
+    "acacia::ssr",
+    "acacia::bloom",
+    "acacia::color_grading",
+    "acacia::tonemap",
+    "acacia::render2d",
+    "acacia::ui_world_space",
+    "acacia::ui_screen_camera",
+    "acacia::ui_overlay",
+    "acacia::anti_aliasing",
+    "acacia::composite",
+];
+
+fn rank_3d(id: &str) -> u32 {
+    canonical_feature_rank(id).unwrap_or_else(|| panic!("{id} must have a 3D rank"))
+}
+
+#[test]
+fn canonical_3d_ranks_are_distinct_and_ordered() {
+    let ranks: Vec<u32> = CANONICAL_3D_IDS.iter().copied().map(rank_3d).collect();
+    let mut distinct = ranks.clone();
+    distinct.sort_unstable();
+    distinct.dedup();
+    assert_eq!(
+        distinct.len(),
+        ranks.len(),
+        "3D ranks must not tie: {ranks:?}"
+    );
+
+    let mut sorted = ranks.clone();
+    sorted.sort_unstable();
+    assert_eq!(
+        sorted, ranks,
+        "3D ranks must ascend with the 3D chain order"
+    );
+    // The UI passes write "ldr" and anti_aliasing snapshots it into
+    // "anti_aliased_ldr", which composite then prefers.
+    for ui in [
+        "acacia::ui_world_space",
+        "acacia::ui_screen_camera",
+        "acacia::ui_overlay",
+    ] {
+        assert!(
+            rank_3d(ui) < rank_3d("acacia::anti_aliasing"),
+            "{ui} must precede anti_aliasing so its ldr write survives"
+        );
+    }
+    assert!(rank_3d("acacia::anti_aliasing") < rank_3d("acacia::composite"));
+}
+
+#[test]
+fn standard_insert_places_anti_aliasing_after_the_ui_passes() {
+    // The regression: anti_aliasing ranked before the UI passes, so an absent
+    // authored anti_aliasing was inserted between tonemap and the HUD. It then
+    // snapshotted the pre-UI "ldr" into "anti_aliased_ldr", composite bound to
+    // that snapshot, and every UI pass's "ldr" write was silently dropped.
+    let mut pipeline = RenderPipeline::new();
+    for id in [
+        "acacia::opaque_unlit",
+        "acacia::tonemap",
+        "acacia::ui_world_space",
+        "acacia::ui_screen_camera",
+        "acacia::ui_overlay",
+        "acacia::composite",
+    ] {
+        pipeline.add_feature(Box::new(TaggedFeature {
+            id,
+            tag: "baseline",
+        }));
+    }
+
+    let config = config(
+        "AcaciaRenderer3DAsset",
+        vec![("acacia::anti_aliasing", true, Table::new())],
+    );
+
+    merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
+        Ok(Box::new(TaggedFeature {
+            id: "acacia::anti_aliasing",
+            tag: "rebuilt",
+        }))
+    })
+    .expect("absent anti_aliasing merges into a 3D baseline");
+
+    let ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
+    assert_eq!(
+        ids,
+        vec![
+            "acacia::opaque_unlit",
+            "acacia::tonemap",
+            "acacia::ui_world_space",
+            "acacia::ui_screen_camera",
+            "acacia::ui_overlay",
+            "acacia::anti_aliasing",
+            "acacia::composite"
+        ]
+    );
+}
+
 /// Every id a 2D chain can host, in the order the 2D table ranks them.
 const CANONICAL_2D_IDS: [&str; 9] = [
     "acacia::render2d",
