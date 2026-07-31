@@ -252,6 +252,7 @@ tracing.workspace = true
 uuid = { workspace = true }
 
 [build-dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 # Bakes the wgpu shader library embedded by the render-capable play backend's
 # offscreen render app (`build_render_app`). Mirrors the editor shell's bake so
 # the headless `render_frame` path has the `ShaderVariantCache` the material and

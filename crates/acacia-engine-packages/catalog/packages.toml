@@ -225,7 +225,7 @@ scripting_feature_entries = ["acacia-scripting-ffi/acacia-post"]
 scripting_ffi_feature_entries = ["dep:acacia-post"]
 editor_feature_entries = ["acacia-import/acacia-post"]
 editor_manifest_feature_entries = []
-editor_runtime_feature_entries = ["acacia-runtime/acacia-post"]
+editor_runtime_feature_entries = ["dep:acacia-post", "acacia-runtime/acacia-post"]
 editor_shell_feature_entries = ["dep:acacia-post", "acacia-editor?/editor-package-acacia-post", "acacia-editor-manifest/editor-package-acacia-post", "acacia-editor-runtime/editor-package-acacia-post"]
 
 [[packages]]

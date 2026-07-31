@@ -19,8 +19,8 @@ pub use features::{
     cargo_features_for_packages, editor_cargo_features_for_package,
     editor_cargo_features_for_packages, generated_cargo_feature_entries_for_package,
     generated_cargo_features_for_context, generated_default_cargo_features_for_context,
-    runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
-    CargoFeatureContext, GeneratedCargoFeature,
+    packages_enabled_by_cargo_features, runtime_cargo_features_for_package,
+    server_runtime_cargo_features_for_package, CargoFeatureContext, GeneratedCargoFeature,
 };
 pub use managed::{
     is_editor_managed_engine_assembly, managed_engine_package_define,

@@ -23,45 +23,12 @@ fn main() {
 // Bake the wgpu shader library the render-capable play backend embeds in its
 // offscreen render app (`build_render_app`). The material and UI GPU pipelines
 // require a `ShaderVariantCache`, so the headless `render_frame` route needs a
-// baked library exactly like the editor shell's viewport does. The enabled
-// package set mirrors `acacia-editor-shell/build.rs`.
+// baked library exactly like the editor shell's viewport does.
 #[cfg(feature = "editor-package-acacia-render")]
 fn bake_shader_library() {
-    let enabled_packages = [
-        ("acacia-render", true),
-        (
-            "acacia-render2d",
-            cfg!(feature = "editor-package-acacia-render2d"),
-        ),
-        (
-            "acacia-tilemap",
-            cfg!(feature = "editor-package-acacia-tilemap"),
-        ),
-        (
-            "acacia-light2d",
-            cfg!(feature = "editor-package-acacia-light2d"),
-        ),
-        (
-            "acacia-render3d",
-            cfg!(feature = "editor-package-acacia-render3d"),
-        ),
-        (
-            "acacia-terrain",
-            cfg!(feature = "editor-package-acacia-terrain"),
-        ),
-        ("acacia-ui", cfg!(feature = "editor-package-acacia-ui")),
-        (
-            "acacia-particles2d",
-            cfg!(feature = "editor-package-acacia-particles2d"),
-        ),
-        (
-            "acacia-particles3d",
-            cfg!(feature = "editor-package-acacia-particles3d"),
-        ),
-    ]
-    .into_iter()
-    .filter_map(|(package, enabled)| enabled.then_some(package))
-    .collect::<Vec<_>>();
+    let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
+        acacia_engine_packages::CargoFeatureContext::EditorRuntime,
+    );
     let registries = acacia_shader_aot::player_shader_registries(&enabled_packages);
     let library = acacia_shader_aot::build_shader_library(
         &registries,

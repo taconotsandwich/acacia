@@ -166,3 +166,64 @@ pub fn cargo_features_for_packages(
     }
     features.into_iter().collect()
 }
+
+/// The engine packages a build script is compiled for, read from the
+/// `CARGO_FEATURE_*` variables Cargo exports for every activated feature.
+pub fn packages_enabled_by_cargo_features(context: CargoFeatureContext) -> Vec<&'static str> {
+    packages_enabled_by_cargo_features_with(context, |feature| {
+        std::env::var_os(cargo_feature_env_var(feature)).is_some()
+    })
+}
+
+fn packages_enabled_by_cargo_features_with(
+    context: CargoFeatureContext,
+    activated: impl Fn(&str) -> bool,
+) -> Vec<&'static str> {
+    catalog()
+        .iter()
+        .map(|spec| spec.id)
+        .filter(|id| {
+            let features = cargo_features_for_package(context, id);
+            !features.is_empty() && features.iter().all(|feature| activated(feature))
+        })
+        .collect()
+}
+
+fn cargo_feature_env_var(feature: &str) -> String {
+    let mut name = String::from("CARGO_FEATURE_");
+    name.extend(feature.chars().map(|character| match character {
+        '-' => '_',
+        other => other.to_ascii_uppercase(),
+    }));
+    name
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cargo_feature_env_var_matches_the_name_cargo_exports() {
+        assert_eq!(
+            cargo_feature_env_var("editor-package-acacia-post"),
+            "CARGO_FEATURE_EDITOR_PACKAGE_ACACIA_POST"
+        );
+    }
+
+    #[test]
+    fn package_selection_follows_the_activated_cargo_features() {
+        assert_eq!(
+            packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorShell, |feature| {
+                matches!(
+                    feature,
+                    "editor-package-acacia-render" | "editor-package-acacia-post"
+                )
+            }),
+            vec!["acacia-render", "acacia-post"]
+        );
+        assert!(
+            packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorShell, |_| false)
+                .is_empty()
+        );
+    }
+}

@@ -64,6 +64,7 @@ fn compiled_import_feature(feature: &str) -> Option<bool> {
         "acacia-tilemap",
         "acacia-import-aseprite",
         "acacia-light2d",
+        "acacia-post",
         "acacia-render3d",
         "acacia-import-gltf",
         "acacia-import-fbx",
