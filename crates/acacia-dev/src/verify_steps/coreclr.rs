@@ -53,6 +53,9 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
 fn coreclr_fixture_steps() -> Vec<Step> {
     vec![
         import_fixture_worker_step(),
+        // The staged destination is whatever directory Cargo puts the libtest
+        // hosts in, so no artifact declaration can cover it and no cache entry
+        // can prove it still exists.
         Step::command(
             "coreclr.fixture-import-worker",
             "CoreCLR sibling import worker fixture",
@@ -64,14 +67,13 @@ fn coreclr_fixture_steps() -> Vec<Step> {
                 "--",
                 "coreclr-import-fixture",
                 IMPORT_FIXTURE_WORKER,
-                CORECLR_IMPORT_FIXTURE_WORKER,
             ],
         )
         .with_artifact_evidence()
         .requiring_host(HostPlatform::UnixDesktop)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
-        .producing_workspace_executable(CORECLR_IMPORT_FIXTURE_WORKER)
-        .with_timeout(Duration::from_secs(600)),
+        .no_cache()
+        .with_timeout(Duration::from_secs(1_200)),
     ]
 }
 
@@ -143,7 +145,6 @@ pub(crate) fn isolated_coreclr_step(
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
-    .requiring_workspace_executable(CORECLR_IMPORT_FIXTURE_WORKER)
     .with_env("RUST_TEST_THREADS", "1")
     .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")
     .with_timeout(Duration::from_secs(300))

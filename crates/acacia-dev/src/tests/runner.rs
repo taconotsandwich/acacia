@@ -440,13 +440,14 @@ fn coreclr_steps_are_process_isolated() {
         .iter()
         .find(|step| step.id.as_str() == "coreclr.fixture-import-worker")
         .expect("CoreCLR tier must provision the product's exact worker sibling");
-    assert_eq!(
-        fixture.required_artifacts[0].path,
-        IMPORT_FIXTURE_WORKER
+    assert_eq!(fixture.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+    assert!(
+        fixture.produced_artifacts.is_empty(),
+        "the staged sibling is the directory Cargo chose, not a modeled workspace path"
     );
-    assert_eq!(
-        fixture.produced_artifacts[0].path,
-        CORECLR_IMPORT_FIXTURE_WORKER
+    assert!(
+        fixture.no_cache,
+        "an undeclared destination cannot be proven present by a cached pass"
     );
     let no_run = coreclr_no_run_steps();
     assert_eq!(no_run.len(), 2);
@@ -466,14 +467,9 @@ fn coreclr_steps_are_process_isolated() {
         assert!(step.env.contains(&("RUST_TEST_THREADS", "1")));
         assert!(step.env.contains(&("ACACIA_VERIFY_STRICT_CORECLR", "1")));
         assert!(step.workspace_env.is_empty());
-        assert_eq!(step.required_artifacts.len(), 1);
-        assert_eq!(
-            step.required_artifacts[0].path,
-            CORECLR_IMPORT_FIXTURE_WORKER
-        );
-        assert_eq!(
-            step.required_artifacts[0].kind,
-            ArtifactKind::Executable
+        assert!(
+            step.required_artifacts.is_empty(),
+            "the sibling worker is asserted by its staging command, not modeled here"
         );
         assert!(step.timeout >= Duration::from_secs(300));
     }
