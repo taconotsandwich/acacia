@@ -1,3 +1,19 @@
+const MANAGED_NATIVE_FFI_DIR: &str = "target/acacia-dev/managed-native-ffi";
+
+fn managed_native_ffi_step() -> Step {
+    Step::command(
+        "fast.managed-native-ffi",
+        "managed native FFI libraries",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "managed-native-ffi"],
+    )
+    .with_artifact_evidence()
+    .producing_workspace_artifact(MANAGED_HTTP_LIBRARY)
+    .producing_workspace_artifact(MANAGED_NET_LIBRARY)
+    .producing_workspace_artifact(MANAGED_RUNTIME_LIBRARY)
+    .with_timeout(Duration::from_secs(1_800))
+}
+
 fn dotnet_engine_test_step() -> Step {
     dotnet_test_step(
         "fast.dotnet-engine-tests",
@@ -31,6 +47,10 @@ fn dotnet_engine_test_step() -> Step {
     )
     .with_env("ACACIA_REQUIRE_NATIVE_FFI", "1")
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
+    .with_workspace_env("AcaciaWorkspaceTargetDir", MANAGED_NATIVE_FFI_DIR)
+    .requiring_workspace_artifact(MANAGED_HTTP_LIBRARY)
+    .requiring_workspace_artifact(MANAGED_NET_LIBRARY)
+    .requiring_workspace_artifact(MANAGED_RUNTIME_LIBRARY)
     .with_timeout(Duration::from_secs(300))
 }
 
@@ -87,6 +107,10 @@ fn dotnet_browser_network_test_step() -> Step {
         None,
     )
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
+    .with_workspace_env("AcaciaWorkspaceTargetDir", MANAGED_NATIVE_FFI_DIR)
+    .requiring_workspace_artifact(MANAGED_HTTP_LIBRARY)
+    .requiring_workspace_artifact(MANAGED_NET_LIBRARY)
+    .requiring_workspace_artifact(MANAGED_RUNTIME_LIBRARY)
     .with_timeout(Duration::from_secs(300))
 }
 

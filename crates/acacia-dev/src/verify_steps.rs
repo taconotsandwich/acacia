@@ -6,6 +6,9 @@ use super::{
     RequiredCapabilityKind, Step, UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
 };
 pub(crate) use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
+use crate::managed_artifacts::{
+    MANAGED_HTTP_LIBRARY, MANAGED_NET_LIBRARY, MANAGED_RUNTIME_LIBRARY,
+};
 
 fn libtest_step(
     id: &'static str,

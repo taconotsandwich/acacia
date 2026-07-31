@@ -44,47 +44,20 @@ internal sealed class NativeFfiLibraryLocation
 
 internal static class NativeFfiLibraryLocator
 {
+    // The test project stages the runtime library beside this assembly out of the
+    // directory the harness dictates, so that staged copy is the only candidate:
+    // searching for another one would load a library no step declared.
     internal static NativeFfiLibraryLocation Locate(
         string assemblyDirectory,
         string libraryFileName,
         Func<string, bool> fileExists)
     {
-        string start = Path.GetFullPath(assemblyDirectory);
-        string? workspaceRoot = FindWorkspaceRoot(start, fileExists);
-        var attempted = new List<string>();
-
-        if (workspaceRoot is not null)
-        {
-            string candidate = Path.Combine(
-                workspaceRoot,
-                "target",
-                "debug",
-                libraryFileName);
-            attempted.Add(candidate);
-            return new NativeFfiLibraryLocation(
-                fileExists(candidate) ? candidate : null,
-                attempted);
-        }
-
-        string staged = Path.Combine(start, libraryFileName);
-        attempted.Add(staged);
+        string staged = Path.Combine(
+            Path.GetFullPath(assemblyDirectory),
+            libraryFileName);
         return new NativeFfiLibraryLocation(
             fileExists(staged) ? staged : null,
-            attempted);
-    }
-
-    private static string? FindWorkspaceRoot(
-        string start,
-        Func<string, bool> fileExists)
-    {
-        DirectoryInfo? cursor = new(start);
-        while (cursor is not null)
-        {
-            if (fileExists(Path.Combine(cursor.FullName, "Cargo.toml")))
-                return cursor.FullName;
-            cursor = cursor.Parent;
-        }
-        return null;
+            [staged]);
     }
 }
 
@@ -195,6 +168,11 @@ internal static class NativeFfiRuntimeProbe
 {
     internal const string BootstrapExport = "acacia_node_find_by_id";
 
+    private const string MissingStagedLibrary =
+        "the runtime library is not staged beside the test assembly, which the " +
+        "verifier step fast.managed-native-ffi publishes into " +
+        "target/acacia-dev/managed-native-ffi";
+
     internal static NativeFfiRuntimeState Probe(
         string assemblyDirectory,
         string libraryFileName,
@@ -288,7 +266,7 @@ internal static class NativeFfiRuntimeProbe
                 null,
                 location.AttemptedPaths,
                 BootstrapExport,
-                "no runtime library candidate exists and the main-program handle is zero");
+                $"{MissingStagedLibrary}, and the main-program handle is zero");
         }
 
         try
@@ -300,8 +278,8 @@ internal static class NativeFfiRuntimeProbe
                     null,
                     location.AttemptedPaths,
                     BootstrapExport,
-                    $"no runtime library candidate exists and the main program " +
-                    $"does not export '{BootstrapExport}'");
+                    $"{MissingStagedLibrary}, and the main program does not " +
+                    $"export '{BootstrapExport}'");
             }
         }
         catch (Exception error)

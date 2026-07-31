@@ -46,10 +46,10 @@ public sealed class NativeFfiRequirementTests
                 error.Message,
                 StringComparison.Ordinal);
             Assert.Contains(
-                "selected='/repo/target/debug/libacacia_runtime.test'",
+                $"selected='{StagedLibrary}'",
                 error.Message);
             Assert.Contains(
-                "attempted_paths=['/repo/target/debug/libacacia_runtime.test'",
+                $"attempted_paths=['{StagedLibrary}']",
                 error.Message);
             Assert.Contains("export='acacia_test_export'", error.Message);
             Assert.Contains("injected probe failure", error.Message);
@@ -134,16 +134,7 @@ public sealed class NativeFfiRequirementTests
             "bin",
             "Debug",
             "net10.0");
-        string debugPath = Path.Combine(
-            root,
-            "target",
-            "debug",
-            "libacacia_runtime.test");
-        string releasePath = Path.Combine(
-            root,
-            "target",
-            "release",
-            "libacacia_runtime.test");
+        string workspaceCopy = Path.Combine(root, "libacacia_runtime.test");
         string stagedPath = Path.Combine(
             assemblyDirectory,
             "libacacia_runtime.test");
@@ -151,23 +142,27 @@ public sealed class NativeFfiRequirementTests
         try
         {
             Directory.CreateDirectory(assemblyDirectory);
-            Directory.CreateDirectory(Path.GetDirectoryName(debugPath)!);
-            Directory.CreateDirectory(Path.GetDirectoryName(releasePath)!);
             File.WriteAllText(Path.Combine(root, "Cargo.toml"), "[workspace]");
-            File.WriteAllText(debugPath, "debug");
-            File.WriteAllText(releasePath, "release");
+            File.WriteAllText(workspaceCopy, "workspace");
+            File.SetLastWriteTimeUtc(workspaceCopy, DateTime.UtcNow.AddDays(3));
+
+            NativeFfiLibraryLocation absent = NativeFfiLibraryLocator.Locate(
+                assemblyDirectory,
+                "libacacia_runtime.test",
+                File.Exists);
+
+            Assert.Null(absent.SelectedPath);
+            Assert.Equal([stagedPath], absent.AttemptedPaths);
+
             File.WriteAllText(stagedPath, "staged");
-            File.SetLastWriteTimeUtc(debugPath, DateTime.UtcNow.AddDays(-2));
-            File.SetLastWriteTimeUtc(releasePath, DateTime.UtcNow.AddDays(2));
-            File.SetLastWriteTimeUtc(stagedPath, DateTime.UtcNow.AddDays(3));
 
             NativeFfiLibraryLocation location = NativeFfiLibraryLocator.Locate(
                 assemblyDirectory,
                 "libacacia_runtime.test",
                 File.Exists);
 
-            Assert.Equal(debugPath, location.SelectedPath);
-            Assert.Equal([debugPath], location.AttemptedPaths);
+            Assert.Equal(stagedPath, location.SelectedPath);
+            Assert.Equal([stagedPath], location.AttemptedPaths);
         }
         finally
         {
@@ -182,14 +177,14 @@ public sealed class NativeFfiRequirementTests
         ProbeFixture fixture = new();
         fixture.NativeLibrary.MainProgramHandle = IntPtr.Zero;
 
-        NativeFfiRuntimeState state = fixture.Probe(hasDebugLibrary: false);
+        NativeFfiRuntimeState state = fixture.Probe(hasStagedLibrary: false);
 
         Assert.False(state.Bootstrap.IsAvailable);
         Assert.Equal(
             NativeFfiProbeFailure.LibraryNotFound,
             state.Bootstrap.Failure);
         Assert.Equal(
-            [fixture.DebugPath],
+            [fixture.StagedPath],
             state.Bootstrap.AttemptedPaths);
         Assert.Null(state.Bootstrap.SelectedPath);
     }
@@ -206,7 +201,7 @@ public sealed class NativeFfiRequirementTests
         Assert.Equal(
             NativeFfiProbeFailure.LibraryLoadFailed,
             state.Bootstrap.Failure);
-        Assert.Equal(fixture.DebugPath, state.Bootstrap.SelectedPath);
+        Assert.Equal(fixture.StagedPath, state.Bootstrap.SelectedPath);
         Assert.Contains(
             "System.BadImageFormatException: wrong architecture",
             state.Bootstrap.Detail,
@@ -262,7 +257,7 @@ public sealed class NativeFfiRequirementTests
         Assert.False(capability.IsAvailable);
         Assert.Equal(NativeFfiProbeFailure.ExportMissing, capability.Failure);
         Assert.Equal("acacia_collections_spatial_map_new", capability.ExportName);
-        Assert.Equal(fixture.DebugPath, capability.SelectedPath);
+        Assert.Equal(fixture.StagedPath, capability.SelectedPath);
         Assert.Contains(
             "'acacia_collections_spatial_map_new', " +
             "'acacia_collections_spatial_map_insert'",
@@ -314,7 +309,7 @@ public sealed class NativeFfiRequirementTests
 
         Assert.True(state.Bootstrap.IsAvailable);
         Assert.True(capability.IsAvailable);
-        Assert.Equal(fixture.DebugPath, state.SelectedPath);
+        Assert.Equal(fixture.StagedPath, state.SelectedPath);
         Assert.Equal(fixture.NativeLibrary.LoadedHandle, state.Handle);
     }
 
@@ -369,22 +364,21 @@ public sealed class NativeFfiRequirementTests
             StringComparison.Ordinal);
     }
 
+    private const string StagedLibrary = "/tests/bin/net10.0/libacacia_runtime.test";
+
     private static NativeFfiProbeResult Success() =>
         NativeFfiProbeResult.Available(
             "test-capability",
-            "/repo/target/debug/libacacia_runtime.test",
-            ["/repo/target/debug/libacacia_runtime.test"],
+            StagedLibrary,
+            [StagedLibrary],
             "acacia_test_export");
 
     private static NativeFfiProbeResult Failure(NativeFfiProbeFailure failure) =>
         NativeFfiProbeResult.Unavailable(
             failure,
             "test-capability",
-            "/repo/target/debug/libacacia_runtime.test",
-            [
-                "/repo/target/debug/libacacia_runtime.test",
-                "/repo/target/release/libacacia_runtime.test",
-            ],
+            StagedLibrary,
+            [StagedLibrary],
             "acacia_test_export",
             "injected probe failure");
 
@@ -428,36 +422,25 @@ public sealed class NativeFfiRequirementTests
         internal ProbeFixture()
         {
             AssemblyDirectory = Path.Combine(_root, "tests", "bin", "net10.0");
-            DebugPath = Path.Combine(
-                _root,
-                "target",
-                "debug",
-                "libacacia_runtime.test");
-            ReleasePath = Path.Combine(
-                _root,
-                "target",
-                "release",
+            StagedPath = Path.Combine(
+                AssemblyDirectory,
                 "libacacia_runtime.test");
         }
 
         internal string AssemblyDirectory { get; }
 
-        internal string DebugPath { get; }
-
-        internal string ReleasePath { get; }
+        internal string StagedPath { get; }
 
         internal FakeNativeLibraryProbe NativeLibrary { get; } = new();
 
-        internal NativeFfiRuntimeState Probe(bool hasDebugLibrary = true)
+        internal NativeFfiRuntimeState Probe(bool hasStagedLibrary = true)
         {
-            string cargoToml = Path.Combine(_root, "Cargo.toml");
             return NativeFfiRuntimeProbe.Probe(
                 AssemblyDirectory,
                 "libacacia_runtime.test",
                 path =>
-                    string.Equals(path, cargoToml, StringComparison.Ordinal)
-                    || hasDebugLibrary
-                        && string.Equals(path, DebugPath, StringComparison.Ordinal),
+                    hasStagedLibrary
+                    && string.Equals(path, StagedPath, StringComparison.Ordinal),
                 NativeLibrary);
         }
     }

@@ -217,6 +217,10 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
     ),
     ("crates/acacia-dev/src/main.rs", include_str!("../main.rs")),
     (
+        "crates/acacia-dev/src/managed_artifacts.rs",
+        include_str!("../managed_artifacts.rs"),
+    ),
+    (
         "crates/acacia-dev/src/process_helpers.rs",
         include_str!("../process_helpers.rs"),
     ),

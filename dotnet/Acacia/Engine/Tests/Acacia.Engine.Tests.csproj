@@ -47,81 +47,62 @@
   </ItemGroup>
 
   <!--
-    Build and stage the acacia-net FFI cdylib into the test output dir so
-    native imports for `acacia_net` resolve the same native ABI the C# surface
-    declares. This prevents stale dylibs elsewhere on the loader path from
-    masking missing exports.
+    Stage the native FFI cdylibs into the test output dir so native imports
+    resolve the same native ABI the C# surface declares, and so the runtime
+    probe finds the runtime library beside the test assembly. This prevents
+    stale dylibs elsewhere on the loader path from masking missing exports.
+
+    AcaciaWorkspaceTargetDir names the directory the libraries are read from.
+    The verifier step fast.managed-native-ffi dictates it; without it this
+    project builds the libraries into the workspace target/debug itself.
   -->
   <PropertyGroup>
+    <AcaciaNativeStagingIsDictated Condition="'$(AcaciaWorkspaceTargetDir)' != ''">true</AcaciaNativeStagingIsDictated>
     <AcaciaWorkspaceTargetDir Condition="'$(AcaciaWorkspaceTargetDir)' == ''">$(MSBuildThisFileDirectory)../../../../target/debug</AcaciaWorkspaceTargetDir>
+    <AcaciaNetCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_net.dll</AcaciaNetCdylibName>
+    <AcaciaNetCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_net.dylib</AcaciaNetCdylibName>
+    <AcaciaNetCdylibName Condition="'$(AcaciaNetCdylibName)' == ''">libacacia_net.so</AcaciaNetCdylibName>
+    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_http.dll</AcaciaHttpCdylibName>
+    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_http.dylib</AcaciaHttpCdylibName>
+    <AcaciaHttpCdylibName Condition="'$(AcaciaHttpCdylibName)' == ''">libacacia_http.so</AcaciaHttpCdylibName>
+    <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_runtime.dll</AcaciaRuntimeCdylibName>
+    <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_runtime.dylib</AcaciaRuntimeCdylibName>
+    <AcaciaRuntimeCdylibName Condition="'$(AcaciaRuntimeCdylibName)' == ''">libacacia_runtime.so</AcaciaRuntimeCdylibName>
+    <AcaciaNativeStagingHint>Run `cargo run -p acacia-dev -- managed-native-ffi`, the verifier step fast.managed-native-ffi, which publishes it into target/acacia-dev/managed-native-ffi.</AcaciaNativeStagingHint>
+    <AcaciaNetCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaNetCdylibName)</AcaciaNetCdylib>
+    <AcaciaHttpCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaHttpCdylibName)</AcaciaHttpCdylib>
+    <AcaciaRuntimeCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaRuntimeCdylibName)</AcaciaRuntimeCdylib>
   </PropertyGroup>
-  <Target Name="BuildAcaciaNetCdylib" BeforeTargets="StageAcaciaNetCdylib" Condition="'$(AcaciaSkipNativeBuild)' != 'true'">
+  <Target Name="BuildAcaciaNetCdylib" BeforeTargets="StageAcaciaNetCdylib"
+          Condition="'$(AcaciaSkipNativeBuild)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
     <Exec Command="cargo build -p acacia-net --features ffi"
           WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
   </Target>
   <Target Name="StageAcaciaNetCdylib" AfterTargets="CopyFilesToOutputDirectory">
-    <ItemGroup>
-      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_net.so')"
-                            Include="$(AcaciaWorkspaceTargetDir)/libacacia_net.so" />
-      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_net.so')"
-                            Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_net.so" />
-      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_net.dylib')"
-                            Include="$(AcaciaWorkspaceTargetDir)/libacacia_net.dylib" />
-      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_net.dylib')"
-                            Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_net.dylib" />
-      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/acacia_net.dll')"
-                            Include="$(AcaciaWorkspaceTargetDir)/acacia_net.dll" />
-      <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/acacia_net.dll')"
-                            Include="$(AcaciaWorkspaceTargetDir)/deps/acacia_net.dll" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_AcaciaNetCdylibFiles)"
+    <Error Condition="!Exists('$(AcaciaNetCdylib)')"
+           Text="Required acacia-net cdylib was not found at $(AcaciaNetCdylib). $(AcaciaNativeStagingHint)" />
+    <Copy SourceFiles="$(AcaciaNetCdylib)"
           DestinationFolder="$(OutputPath)"
-          SkipUnchangedFiles="true"
-          Condition="'@(_AcaciaNetCdylibFiles)' != ''" />
+          SkipUnchangedFiles="true" />
   </Target>
-  <Target Name="BuildAcaciaHttpCdylib" BeforeTargets="StageAcaciaHttpCdylib" Condition="'$(AcaciaSkipNativeBuild)' != 'true'">
+  <Target Name="BuildAcaciaHttpCdylib" BeforeTargets="StageAcaciaHttpCdylib"
+          Condition="'$(AcaciaSkipNativeBuild)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
     <Exec Command="cargo build -p acacia-http --features ffi"
           WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
   </Target>
   <Target Name="StageAcaciaHttpCdylib" AfterTargets="CopyFilesToOutputDirectory">
-    <ItemGroup>
-      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_http.so')"
-                             Include="$(AcaciaWorkspaceTargetDir)/libacacia_http.so" />
-      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.so')"
-                             Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.so" />
-      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_http.dylib')"
-                             Include="$(AcaciaWorkspaceTargetDir)/libacacia_http.dylib" />
-      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.dylib')"
-                             Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.dylib" />
-      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/acacia_http.dll')"
-                             Include="$(AcaciaWorkspaceTargetDir)/acacia_http.dll" />
-      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/acacia_http.dll')"
-                             Include="$(AcaciaWorkspaceTargetDir)/deps/acacia_http.dll" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_AcaciaHttpCdylibFiles)"
+    <Error Condition="!Exists('$(AcaciaHttpCdylib)')"
+           Text="Required acacia-http cdylib was not found at $(AcaciaHttpCdylib). $(AcaciaNativeStagingHint)" />
+    <Copy SourceFiles="$(AcaciaHttpCdylib)"
           DestinationFolder="$(OutputPath)"
-          SkipUnchangedFiles="true"
-          Condition="'@(_AcaciaHttpCdylibFiles)' != ''" />
+          SkipUnchangedFiles="true" />
   </Target>
   <Target Name="StageAcaciaRuntimeCdylib" AfterTargets="CopyFilesToOutputDirectory">
-    <ItemGroup>
-      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_runtime.so')"
-                                Include="$(AcaciaWorkspaceTargetDir)/libacacia_runtime.so" />
-      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.so')"
-                                Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.so" />
-      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_runtime.dylib')"
-                                Include="$(AcaciaWorkspaceTargetDir)/libacacia_runtime.dylib" />
-      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.dylib')"
-                                Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_runtime.dylib" />
-      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/acacia_runtime.dll')"
-                                Include="$(AcaciaWorkspaceTargetDir)/acacia_runtime.dll" />
-      <_AcaciaRuntimeCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/acacia_runtime.dll')"
-                                Include="$(AcaciaWorkspaceTargetDir)/deps/acacia_runtime.dll" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_AcaciaRuntimeCdylibFiles)"
+    <Error Condition="!Exists('$(AcaciaRuntimeCdylib)')"
+           Text="Required acacia-runtime cdylib was not found at $(AcaciaRuntimeCdylib). $(AcaciaNativeStagingHint)" />
+    <Copy SourceFiles="$(AcaciaRuntimeCdylib)"
           DestinationFolder="$(OutputPath)"
-          SkipUnchangedFiles="true"
-          Condition="'@(_AcaciaRuntimeCdylibFiles)' != ''" />
+          SkipUnchangedFiles="true" />
   </Target>
 
   <!--
@@ -133,11 +114,10 @@
   -->
   <PropertyGroup>
     <CargoWorkspaceRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../'))</CargoWorkspaceRoot>
-    <CargoTargetDylib>$(CargoWorkspaceRoot)target/debug/libacacia_runtime.dylib</CargoTargetDylib>
   </PropertyGroup>
   <Target Name="BuildAcaciaRuntimeCdylib"
           BeforeTargets="BeforeBuild"
-          Condition="'$(SkipCargoBuildForTests)' != 'true'">
+          Condition="'$(SkipCargoBuildForTests)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
     <Message Importance="normal"
              Text="Building acacia-runtime cdylib for FFI test host (skip with -p:SkipCargoBuildForTests=true)" />
     <Exec Command="cargo build -p acacia-runtime --lib --features acacia-ui,acacia-render2d,acacia-render3d,acacia-physics3d,acacia-terrain,acacia-collections,internal-navigation"

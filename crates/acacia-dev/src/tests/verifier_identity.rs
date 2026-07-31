@@ -243,6 +243,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/formal/registry/step_bindings.tsv",
         "crates/acacia-dev/src/import_artifacts.rs",
         "crates/acacia-dev/src/main.rs",
+        "crates/acacia-dev/src/managed_artifacts.rs",
         "crates/acacia-dev/src/process_helpers.rs",
         "crates/acacia-dev/src/test_artifacts.rs",
         "crates/acacia-dev/src/ui_session.rs",

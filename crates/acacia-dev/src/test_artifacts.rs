@@ -8,6 +8,8 @@ use std::{
 
 use serde_json::Value;
 
+pub(crate) const DYNAMIC_LIBRARY_KIND: &str = "cdylib";
+
 pub(crate) struct CargoArtifactSelector<'a> {
     pub(crate) label: &'a str,
     /// Cargo target names, which use underscores even when the package name uses dashes.
@@ -17,6 +19,12 @@ pub(crate) struct CargoArtifactSelector<'a> {
 }
 
 impl CargoArtifactSelector<'_> {
+    // Cargo leaves `executable` null for library artifacts, so a dynamic library
+    // is only reachable through the emitted filenames.
+    fn names_dynamic_libraries(&self) -> bool {
+        self.target_kind == DYNAMIC_LIBRARY_KIND
+    }
+
     fn matches(&self, message: &Value) -> bool {
         let target = message.get("target");
         target
@@ -86,6 +94,11 @@ fn observe_cargo_message(
     build_finished: &mut Option<bool>,
 ) -> Result<(), String> {
     match message.get("reason").and_then(Value::as_str) {
+        Some("compiler-artifact")
+            if selector.names_dynamic_libraries() && selector.matches(message) =>
+        {
+            insert_dynamic_libraries(message, selector, artifacts)?;
+        }
         Some("compiler-artifact") if selector.matches(message) => {
             let executable = message
                 .get("executable")
@@ -119,6 +132,34 @@ fn observe_cargo_message(
         _ => {}
     }
     Ok(())
+}
+
+fn insert_dynamic_libraries(
+    message: &Value,
+    selector: &CargoArtifactSelector<'_>,
+    artifacts: &mut BTreeSet<PathBuf>,
+) -> Result<(), String> {
+    let filenames = message
+        .get("filenames")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{} compiler artifact has no filenames list", selector.label))?;
+    let extension = std::env::consts::DLL_EXTENSION;
+    let mut named = false;
+    for filename in filenames.iter().filter_map(Value::as_str) {
+        let path = Path::new(filename);
+        if path.extension().and_then(|found| found.to_str()) == Some(extension) {
+            artifacts.insert(path.to_path_buf());
+            named = true;
+        }
+    }
+    if named {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} compiler artifact names no .{extension} dynamic library",
+            selector.label
+        ))
+    }
 }
 
 pub(crate) fn publish_executable(
@@ -202,6 +243,17 @@ mod tests {
         test_profile: true,
     };
 
+    const FIXTURE_CDYLIB: CargoArtifactSelector<'static> = CargoArtifactSelector {
+        label: "fixture cdylib",
+        target_names: &["fixture_worker"],
+        target_kind: DYNAMIC_LIBRARY_KIND,
+        test_profile: false,
+    };
+
+    fn dynamic_library(stem: &str) -> String {
+        format!("/tmp/{stem}.{}", std::env::consts::DLL_EXTENSION)
+    }
+
     #[test]
     fn cargo_messages_select_only_the_requested_libtest_executable() {
         let mut artifacts = BTreeSet::new();
@@ -241,6 +293,56 @@ mod tests {
             BTreeSet::from([PathBuf::from("/tmp/fixture-worker-test")])
         );
         assert_eq!(finished, Some(true));
+
+        let mut libraries = BTreeSet::new();
+        let mut library_finished = None;
+        let selected = dynamic_library("libfixture_worker");
+        let message = serde_json::json!({
+            "reason": "compiler-artifact",
+            "target": { "name": "fixture_worker", "kind": ["rlib", DYNAMIC_LIBRARY_KIND] },
+            "profile": { "test": false },
+            "executable": Value::Null,
+            "filenames": [
+                "/tmp/libfixture_worker.rlib",
+                &selected,
+                "/tmp/libfixture_worker.a",
+            ]
+        });
+        observe_cargo_message(
+            &message,
+            &FIXTURE_CDYLIB,
+            &mut libraries,
+            &mut library_finished,
+        )
+        .unwrap();
+        assert_eq!(libraries, BTreeSet::from([PathBuf::from(selected)]));
+
+        let unnamed = serde_json::json!({
+            "reason": "compiler-artifact",
+            "target": { "name": "fixture_worker", "kind": [DYNAMIC_LIBRARY_KIND] },
+            "profile": { "test": false },
+            "filenames": ["/tmp/libfixture_worker.rlib"]
+        });
+        assert!(observe_cargo_message(
+            &unnamed,
+            &FIXTURE_CDYLIB,
+            &mut libraries,
+            &mut library_finished
+        )
+        .is_err());
+
+        let listless = serde_json::json!({
+            "reason": "compiler-artifact",
+            "target": { "name": "fixture_worker", "kind": [DYNAMIC_LIBRARY_KIND] },
+            "profile": { "test": false }
+        });
+        assert!(observe_cargo_message(
+            &listless,
+            &FIXTURE_CDYLIB,
+            &mut libraries,
+            &mut library_finished
+        )
+        .is_err());
     }
 
     #[test]

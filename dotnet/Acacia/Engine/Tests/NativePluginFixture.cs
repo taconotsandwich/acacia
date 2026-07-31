@@ -46,6 +46,7 @@ internal static class NativePluginFixture
                 "workspace native-plugin fixture was not found");
         }
 
+        string targetRoot = Path.Combine(location.SelectedDirectory, "target");
         var startInfo = new ProcessStartInfo("cargo")
         {
             WorkingDirectory = location.SelectedDirectory,
@@ -54,6 +55,13 @@ internal static class NativePluginFixture
             UseShellExecute = false,
         };
         startInfo.ArgumentList.Add("build");
+        startInfo.ArgumentList.Add("--target-dir");
+        startInfo.ArgumentList.Add(targetRoot);
+        // The library is read back below at the host-default <fixture>/target/debug
+        // and dlopen'd in this process, so the build may not inherit a redirected
+        // target directory or an injected cross-compilation target.
+        startInfo.Environment.Remove("CARGO_TARGET_DIR");
+        startInfo.Environment.Remove("CARGO_BUILD_TARGET");
 
         Process process;
         try
@@ -89,8 +97,7 @@ internal static class NativePluginFixture
         }
 
         string libraryPath = Path.Combine(
-            location.SelectedDirectory,
-            "target",
+            targetRoot,
             "debug",
             PlatformLibraryFileName(libraryName));
         if (!File.Exists(libraryPath))

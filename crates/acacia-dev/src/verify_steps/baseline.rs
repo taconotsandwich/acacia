@@ -268,6 +268,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_timeout(Duration::from_secs(180)),
+        managed_native_ffi_step(),
         dotnet_engine_test_step(),
         dotnet_browser_network_test_step(),
         Step::command(
