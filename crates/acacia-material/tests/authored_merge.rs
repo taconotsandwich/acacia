@@ -528,9 +528,8 @@ fn additive_2d_config_merges_onto_combined_viewport_pipeline() {
     // host, keep render2d on the ldr intermediate, construct ui_overlay as the
     // mid-chain (ldr) variant rather than the swapchain variant, preserve the 3D
     // features, and leave the pipeline valid.
-    let registry = full_registry();
     let mut world = World::new();
-    world.insert_resource(baseline_combined_pipeline(&registry));
+    world.insert_resource(baseline_combined_pipeline(&full_registry()));
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
