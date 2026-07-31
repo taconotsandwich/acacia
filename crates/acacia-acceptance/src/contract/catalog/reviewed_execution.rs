@@ -1,8 +1,18 @@
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
-use super::ReviewedFeatureExecution;
+#[derive(Debug)]
+pub struct ReviewedFeatureExecution {
+    root: PathBuf,
+}
 
 impl ReviewedFeatureExecution {
+    pub(super) const fn new(root: PathBuf) -> Self {
+        Self { root }
+    }
+
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.root
