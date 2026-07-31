@@ -85,7 +85,7 @@ fn artifact_reset_steps_never_reuse_passes() {
             step.args,
             [
                 "-f",
-                "target/wasm32-unknown-unknown/debug/acacia_runtime.wasm",
+                "target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm",
             ],
             "{}",
             step.id.as_str()

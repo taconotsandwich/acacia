@@ -237,6 +237,8 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--no-default-features",
                 "--target",
                 "wasm32-unknown-unknown",
+                "--target-dir",
+                RUNTIME_WASM32_TARGET_DIR,
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)
@@ -252,6 +254,8 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--no-default-features",
                 "--target",
                 "wasm32-unknown-unknown",
+                "--target-dir",
+                RUNTIME_WASM32_TARGET_DIR,
                 "--features",
                 "acacia-window",
             ],
@@ -269,6 +273,8 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--no-default-features",
                 "--target",
                 "wasm32-unknown-unknown",
+                "--target-dir",
+                RUNTIME_WASM32_TARGET_DIR,
                 "--features",
                 "acacia-render2d,acacia-render3d,acacia-window",
             ],
@@ -299,6 +305,8 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--no-default-features",
                 "--target",
                 "wasm32-unknown-unknown",
+                "--target-dir",
+                RUNTIME_WASM32_TARGET_DIR,
                 "--features",
                 "acacia-render2d,acacia-window",
             ],
@@ -325,6 +333,8 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--no-default-features",
                 "--target",
                 "wasm32-unknown-unknown",
+                "--target-dir",
+                RUNTIME_WASM32_TARGET_DIR,
                 "--features",
                 "acacia-render3d,acacia-window",
             ],
@@ -380,7 +390,15 @@ fn import_cli_default_negative_test_step() -> Step {
     .with_timeout(Duration::from_secs(180))
 }
 
-const RUNTIME_WASM32_CDYLIB: &str = "target/wasm32-unknown-unknown/debug/acacia_runtime.wasm";
+// Every wasm32 step passes this directory so an ambient `CARGO_TARGET_DIR`
+// cannot route the cdylib somewhere the workspace-relative reset and tripwire
+// steps never look -- there the `rm -f` would pass vacuously and the tripwire
+// would grep bytes no build in this run produced. The checks share the builds'
+// directory on purpose, so they reuse its dependency artifacts.
+const RUNTIME_WASM32_TARGET_DIR: &str = "target/acacia-dev/runtime-wasm32";
+
+const RUNTIME_WASM32_CDYLIB: &str =
+    "target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm";
 
 // Both wasm32 web builds write the same artifact path with different feature
 // sets, and a build that fails before relinking would otherwise leave the
