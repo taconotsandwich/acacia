@@ -113,7 +113,7 @@ public sealed class TiledNavMesh : IDisposable
 
             // Grow the buffer until it fits the path. Doubling keeps the
             // amortised cost O(N) and handles the common case (small paths)
-            // in a single native call. Mirrors the NavMesh.FindPath loop.
+            // in a single native call. Mirrors the NavMesh3D.FindPath loop.
             uint capacity = InitialPathCapacity;
             while (capacity > 0)
             {

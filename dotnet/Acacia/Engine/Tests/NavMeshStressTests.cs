@@ -14,10 +14,10 @@ namespace Acacia.Engine.Tests;
 /// 1. Bounds + validation checks the managed wrapper performs BEFORE the
 ///    native call (negative area indices, capacity guards).
 /// 2. Marshal layout / round-trip checks on the FFI structs.
-/// 3. C# task / cancellation behavior around <see cref="NavMesh.FindPathAsync"/>.
+/// 3. C# task / cancellation behavior around <see cref="NavMesh3D.FindPathAsync"/>.
 ///
 /// Calls that would reach the native layer (e.g. exercising
-/// <see cref="NavMesh.FindPath"/> with a NaN vector) would crash the test
+/// <see cref="NavMesh3D.FindPath"/> with a NaN vector) would crash the test
 /// runner because no native runtime is loaded; those scenarios live in the
 /// Rust ffi tests under `crates/acacia-scripting-ffi/src/ffi/navigation.rs`.
 /// </summary>
@@ -245,7 +245,7 @@ public class NavMeshStressTests
     //
     // The xUnit tests run without the native FFI library loaded
     // (`acacia_ffi` is built only when the full engine launches). Calling
-    // through `NavMesh.FindPathAsync` would throw EntryPointNotFoundException.
+    // through `NavMesh3D.FindPathAsync` would throw EntryPointNotFoundException.
     // The async / lifecycle scenarios live in the Rust integration tests
     // (`crates/acacia-navigation/tests/stress_lifecycle.rs::
     //  multiple_async_path_queries_in_parallel_all_resolve` etc.); the
@@ -261,7 +261,7 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent_NavPath_Sentinel_Capacity_Constants_Are_Sane()
     {
-        // The path-reading loop in NavMesh.FindPath / .Path expects an
+        // The path-reading loop in NavMesh3D.FindPath / .Path expects an
         // initial 64-waypoint buffer and grows by doubling on the
         // truncated-code sentinel. Verify the sentinel is a stable
         // non-positive integer the native side cannot accidentally

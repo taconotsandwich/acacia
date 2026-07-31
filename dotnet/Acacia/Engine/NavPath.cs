@@ -4,7 +4,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>
-/// Computed navigation path returned by <see cref="NavMesh.FindPath"/> and
+/// Computed navigation path returned by <c>NavMesh3D.FindPath</c> and
 /// related queries. Immutable; iterate <see cref="Waypoints"/> in order from
 /// start to goal.
 /// </summary>

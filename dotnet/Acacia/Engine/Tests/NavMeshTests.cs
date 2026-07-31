@@ -124,14 +124,36 @@ public class NavMeshTests
     {
         // Reflect over the API surface to lock the public shape without invoking
         // any native calls.
-        var t = typeof(NavMesh);
-        Assert.NotNull(t.GetMethod("FindPath", new[] { typeof(Vector3), typeof(Vector3), typeof(int) }));
-        Assert.NotNull(t.GetMethod("FindPathAsync"));
-        Assert.NotNull(t.GetMethod("SamplePosition"));
-        Assert.NotNull(t.GetMethod("IsReachable"));
-        Assert.NotNull(t.GetMethod("Raycast"));
-        Assert.NotNull(t.GetMethod("SetAreaCost", new[] { typeof(int), typeof(float) }));
-        Assert.NotNull(t.GetMethod("GetAreaCost", new[] { typeof(int) }));
+        var neutral = typeof(NavMesh);
+        Assert.NotNull(neutral.GetMethod("SetAreaCost", new[] { typeof(int), typeof(float) }));
+        Assert.NotNull(neutral.GetMethod("SetAreaCost", new[] { typeof(int), typeof(int), typeof(float) }));
+        Assert.NotNull(neutral.GetMethod("GetAreaCost", new[] { typeof(int) }));
+        Assert.NotNull(neutral.GetMethod("GetAreaCost", new[] { typeof(int), typeof(int) }));
+        Assert.NotNull(neutral.GetMethod("BakeTiled"));
+        Assert.NotNull(neutral.GetProperty("DefaultBakeSettings"));
+        Assert.Null(neutral.GetMethod("FindPath"));
+        Assert.Null(neutral.GetMethod("FindPathAsync"));
+        Assert.Null(neutral.GetMethod("SamplePosition"));
+        Assert.Null(neutral.GetMethod("IsReachable"));
+        Assert.Null(neutral.GetMethod("Raycast"));
+
+        var three = typeof(NavMesh3D);
+        Assert.NotNull(three.GetMethod("FindPath", new[] { typeof(Vector3), typeof(Vector3), typeof(int) }));
+        Assert.NotNull(three.GetMethod("FindPathAsync"));
+        Assert.NotNull(three.GetMethod("SamplePosition"));
+        Assert.NotNull(three.GetMethod("IsReachable"));
+        Assert.NotNull(three.GetMethod("Raycast"));
+        Assert.Null(three.GetMethod("SetAreaCost", new[] { typeof(int), typeof(float) }));
+        Assert.Null(three.GetMethod("GetAreaCost", new[] { typeof(int) }));
+
+        var two = typeof(NavMesh2D);
+        Assert.NotNull(two.GetMethod("FindPath", new[] { typeof(Vector2), typeof(Vector2), typeof(int) }));
+        Assert.NotNull(two.GetMethod("FindPathAsync"));
+        Assert.NotNull(two.GetMethod("SamplePosition"));
+        Assert.NotNull(two.GetMethod("IsReachable"));
+        Assert.NotNull(two.GetMethod("Raycast"));
+        Assert.Null(two.GetMethod("SetAreaCost", new[] { typeof(int), typeof(float) }));
+        Assert.Null(two.GetMethod("GetAreaCost", new[] { typeof(int) }));
     }
 
     [Fact]
@@ -176,15 +198,19 @@ public class NavMeshTests
     [Fact]
     public void NavMesh_StaticQueries_RejectInvalidInputsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.FindPath(new Vector3(float.NaN, 0f, 0f), Vector3.Zero));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.FindPath(Vector3.Zero, Vector3.One, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh3D.FindPath(new Vector3(float.NaN, 0f, 0f), Vector3.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh3D.FindPath(Vector3.Zero, Vector3.One, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
         {
-            _ = NavMesh.FindPathAsync(Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f));
+            _ = NavMesh3D.FindPathAsync(Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f));
         });
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SamplePosition(Vector3.Zero, -1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.IsReachable(Vector3.Zero, Vector3.One, -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.Raycast(Vector3.Zero, new Vector3(0f, float.NaN, 0f), out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh3D.SamplePosition(Vector3.Zero, -1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh3D.IsReachable(Vector3.Zero, Vector3.One, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh3D.Raycast(Vector3.Zero, new Vector3(0f, float.NaN, 0f), out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh2D.FindPath(new Vector2(float.NaN, 0f), Vector2.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh2D.SamplePosition(Vector2.Zero, -1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh2D.IsReachable(Vector2.Zero, Vector2.One, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh2D.Raycast(Vector2.Zero, new Vector2(float.NaN, 0f), out _));
     }
 
     [Fact]
