@@ -24,10 +24,11 @@ mod reviewed_platform_runtime;
 mod reviewed_runtime;
 mod reviewed_semantic_ui;
 mod reviewed_unroutable_script;
+mod state;
 #[cfg(test)]
 mod tests;
 
-use std::{fmt, path::Path};
+use std::path::Path;
 
 use acacia_validation::{MutationOutcome, NegativeControlId};
 
@@ -41,7 +42,6 @@ use crate::{
 use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 
 pub(crate) use adapters::fixed_timestep_seconds;
-use adapters::InstalledAdapterRegistry;
 pub(in crate::scenario) use adapters::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,
 };
@@ -114,278 +114,13 @@ pub use reviewed_semantic_ui::{
 };
 pub use reviewed_unroutable_script::ReviewedUnroutableAssertion;
 pub(crate) use reviewed_unroutable_script::ReviewedUnroutableDriver;
-
-#[derive(Debug)]
-enum ScenarioWorkspace {
-    Fixture(FixtureWorkspace),
-    Constructed(ConstructedWorkspace),
-}
-
-impl ScenarioWorkspace {
-    fn working_root(&self) -> &Path {
-        match self {
-            Self::Fixture(workspace) => workspace.working_root(),
-            Self::Constructed(workspace) => workspace.working_root(),
-        }
-    }
-
-    fn scenario_root(&self) -> &Path {
-        match self {
-            Self::Fixture(workspace) => workspace.scenario_root(),
-            Self::Constructed(workspace) => workspace.scenario_root(),
-        }
-    }
-
-    fn fixture(&self) -> Option<&FixtureWorkspace> {
-        match self {
-            Self::Fixture(workspace) => Some(workspace),
-            Self::Constructed(_) => None,
-        }
-    }
-
-    fn resource_name(&self) -> &'static str {
-        match self {
-            Self::Fixture(_) => "fixture-workspace",
-            Self::Constructed(_) => "constructed-workspace",
-        }
-    }
-
-    fn remove(self) -> Result<(), crate::FixtureIsolationError> {
-        match self {
-            Self::Fixture(workspace) => workspace.remove(),
-            Self::Constructed(workspace) => workspace.remove(),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScenarioTeardownPhase {
-    ExitPlay,
-    TerminateProcessTrees,
-    ReapProcesses,
-    CloseAdapters,
-    RemoveWorkspace,
-}
-
-impl ScenarioTeardownPhase {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ExitPlay => "exit-play",
-            Self::TerminateProcessTrees => "terminate-process-trees",
-            Self::ReapProcesses => "reap-processes",
-            Self::CloseAdapters => "close-adapters",
-            Self::RemoveWorkspace => "remove-workspace",
-        }
-    }
-}
-
-impl fmt::Display for ScenarioTeardownPhase {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.as_str())
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ScenarioTeardownFailure {
-    pub phase: ScenarioTeardownPhase,
-    pub resource: String,
-    pub message: String,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ScenarioTeardownObservation {
-    pub phase: ScenarioTeardownPhase,
-    pub resource: String,
-    pub detail: String,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ScenarioTeardownPhaseReport {
-    pub phase: ScenarioTeardownPhase,
-    pub observations: Vec<ScenarioTeardownObservation>,
-    pub failures: Vec<ScenarioTeardownFailure>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ScenarioTeardownReport {
-    phases: Vec<ScenarioTeardownPhaseReport>,
-}
-
-impl ScenarioTeardownReport {
-    fn new() -> Self {
-        Self {
-            phases: Vec::with_capacity(5),
-        }
-    }
-
-    fn push(&mut self, phase: ScenarioTeardownPhase, cleanup: ResourceCleanupReport) {
-        self.phases.push(ScenarioTeardownPhaseReport {
-            phase,
-            observations: cleanup
-                .observations
-                .into_iter()
-                .map(|observation| ScenarioTeardownObservation {
-                    phase,
-                    resource: observation.resource,
-                    detail: observation.detail,
-                })
-                .collect(),
-            failures: cleanup
-                .failures
-                .into_iter()
-                .map(|failure| ScenarioTeardownFailure {
-                    phase,
-                    resource: failure.resource,
-                    message: failure.message,
-                })
-                .collect(),
-        });
-    }
-
-    #[cfg(test)]
-    pub(crate) fn successful_for_test() -> Self {
-        let mut report = Self::new();
-        for phase in [
-            ScenarioTeardownPhase::ExitPlay,
-            ScenarioTeardownPhase::TerminateProcessTrees,
-            ScenarioTeardownPhase::ReapProcesses,
-            ScenarioTeardownPhase::CloseAdapters,
-            ScenarioTeardownPhase::RemoveWorkspace,
-        ] {
-            report.push(phase, ResourceCleanupReport::default());
-        }
-        report
-    }
-
-    #[cfg(test)]
-    pub(crate) fn failed_for_test(
-        failed_phase: ScenarioTeardownPhase,
-        resource: &str,
-        message: &str,
-    ) -> Self {
-        let mut report = Self::new();
-        for phase in [
-            ScenarioTeardownPhase::ExitPlay,
-            ScenarioTeardownPhase::TerminateProcessTrees,
-            ScenarioTeardownPhase::ReapProcesses,
-            ScenarioTeardownPhase::CloseAdapters,
-            ScenarioTeardownPhase::RemoveWorkspace,
-        ] {
-            let cleanup = if phase == failed_phase {
-                ResourceCleanupReport::failure(resource, message)
-            } else {
-                ResourceCleanupReport::default()
-            };
-            report.push(phase, cleanup);
-        }
-        report
-    }
-
-    #[must_use]
-    pub fn phases(&self) -> &[ScenarioTeardownPhaseReport] {
-        &self.phases
-    }
-
-    pub fn failures(&self) -> impl Iterator<Item = &ScenarioTeardownFailure> {
-        self.phases.iter().flat_map(|phase| phase.failures.iter())
-    }
-
-    #[must_use]
-    pub fn is_success(&self) -> bool {
-        self.failures().next().is_none()
-    }
-}
-
-impl fmt::Display for ScenarioTeardownReport {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.is_success() {
-            return formatter.write_str("all teardown phases completed");
-        }
-        let failures = self
-            .failures()
-            .map(|failure| {
-                format!(
-                    "{} `{}`: {}",
-                    failure.phase, failure.resource, failure.message
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("; ");
-        formatter.write_str(&failures)
-    }
-}
-
-#[derive(Debug)]
-struct ResourceCleanupFailure {
-    resource: String,
-    message: String,
-}
-
-#[derive(Debug)]
-struct ResourceCleanupObservation {
-    resource: String,
-    detail: String,
-}
-
-#[derive(Debug, Default)]
-struct ResourceCleanupReport {
-    observations: Vec<ResourceCleanupObservation>,
-    failures: Vec<ResourceCleanupFailure>,
-}
-
-impl ResourceCleanupReport {
-    fn success(resource: impl Into<String>, detail: impl Into<String>) -> Self {
-        Self {
-            observations: vec![ResourceCleanupObservation {
-                resource: resource.into(),
-                detail: detail.into(),
-            }],
-            failures: Vec::new(),
-        }
-    }
-
-    fn failure(resource: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            observations: Vec::new(),
-            failures: vec![ResourceCleanupFailure {
-                resource: resource.into(),
-                message: message.into(),
-            }],
-        }
-    }
-}
-
-/// All resources and cleanup evidence owned by one Cucumber scenario.
-#[derive(Debug, Default)]
-pub struct ScenarioScope {
-    plan: Option<ScenarioPlan>,
-    evidence: Option<ScenarioEvidenceDraft>,
-    runtime_play: Option<RuntimePlayAdapter>,
-    asset_server: Option<AssetServerAdapter>,
-    cli_process: Option<CliProcessAdapter>,
-    editor_ui: Option<EditorUiAdapter>,
-    #[cfg(unix)]
-    editor_ndjson_process: Option<EditorNdjsonProcessAdapter>,
-    #[cfg(unix)]
-    editor_session: Option<EditorSessionAdapter>,
-    gpu_readback: Option<GpuReadbackAdapter>,
-    import_process: Option<ImportProcessAdapter>,
-    input_frame: Option<InputFrameAdapter>,
-    loopback: Option<LoopbackAdapter>,
-    managed_coreclr: Option<ManagedCoreclrAdapter>,
-    navigation_query: Option<NavigationQueryAdapter>,
-    persistence_store: Option<PersistenceStoreAdapter>,
-    platform_build: Option<PlatformBuildAdapter>,
-    semantic_ui: Option<SemanticUiAdapter>,
-    native_ffi_fixture: Option<native_ffi_fixture::NativeFfiFixture>,
-    installed_adapters: InstalledAdapterRegistry,
-    workspace: Option<ScenarioWorkspace>,
-    processes: ScenarioProcessRegistry,
-    cleanup_resources: ScenarioAdapterResources,
-    teardown_report: Option<ScenarioTeardownReport>,
-    completion_attempted: bool,
-}
+use state::{
+    ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, ScenarioWorkspace,
+};
+pub use state::{
+    ScenarioScope, ScenarioTeardownFailure, ScenarioTeardownObservation, ScenarioTeardownPhase,
+    ScenarioTeardownPhaseReport, ScenarioTeardownReport,
+};
 
 impl ScenarioScope {
     pub fn install(&mut self, plan: ScenarioPlan) -> Result<(), String> {
@@ -874,26 +609,5 @@ impl ScenarioScope {
     #[must_use]
     pub const fn teardown_report(&self) -> Option<&ScenarioTeardownReport> {
         self.teardown_report.as_ref()
-    }
-
-    fn emergency_cleanup(&mut self) {
-        if let Some(runtime_play) = self.runtime_play.as_mut() {
-            let _ = runtime_play.exit();
-        }
-        let processes_reaped = self.processes.emergency_cleanup();
-        self.cleanup_resources.emergency_close();
-        if let Some(workspace) = self.workspace.take() {
-            if processes_reaped && self.cleanup_resources.all_closed() {
-                let _ = workspace.remove();
-            } else {
-                std::mem::forget(workspace);
-            }
-        }
-    }
-}
-
-impl Drop for ScenarioScope {
-    fn drop(&mut self) {
-        self.emergency_cleanup();
     }
 }
