@@ -435,7 +435,19 @@ fn linux_x86_64_host_requirement_reports_unavailable_elsewhere() {
 #[test]
 fn coreclr_steps_are_process_isolated() {
     let steps = coreclr_steps();
-    assert_eq!(steps.len(), 5);
+    assert_eq!(steps.len(), 7);
+    let fixture = steps
+        .iter()
+        .find(|step| step.id.as_str() == "coreclr.fixture-import-worker")
+        .expect("CoreCLR tier must provision the product's exact worker sibling");
+    assert_eq!(
+        fixture.required_artifacts[0].path,
+        IMPORT_FIXTURE_WORKER
+    );
+    assert_eq!(
+        fixture.produced_artifacts[0].path,
+        CORECLR_IMPORT_FIXTURE_WORKER
+    );
     let no_run = coreclr_no_run_steps();
     assert_eq!(no_run.len(), 2);
     for step in no_run {
@@ -453,12 +465,12 @@ fn coreclr_steps_are_process_isolated() {
         assert!(step.args.contains(&"--test-threads=1"), "{}", step.name);
         assert!(step.env.contains(&("RUST_TEST_THREADS", "1")));
         assert!(step.env.contains(&("ACACIA_VERIFY_STRICT_CORECLR", "1")));
-        assert_eq!(
-            step.workspace_env,
-            vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)]
-        );
+        assert!(step.workspace_env.is_empty());
         assert_eq!(step.required_artifacts.len(), 1);
-        assert_eq!(step.required_artifacts[0].path, IMPORT_FIXTURE_WORKER);
+        assert_eq!(
+            step.required_artifacts[0].path,
+            CORECLR_IMPORT_FIXTURE_WORKER
+        );
         assert_eq!(
             step.required_artifacts[0].kind,
             ArtifactKind::Executable

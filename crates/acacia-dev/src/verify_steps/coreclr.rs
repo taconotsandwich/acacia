@@ -1,5 +1,6 @@
 pub(crate) fn coreclr_steps() -> Vec<Step> {
-    let mut steps = coreclr_no_run_steps();
+    let mut steps = coreclr_fixture_steps();
+    steps.extend(coreclr_no_run_steps());
     steps.extend([
         isolated_coreclr_step(
             "coreclr.scripted-play",
@@ -47,6 +48,31 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
         .with_timeout(Duration::from_secs(600)),
     ]);
     steps
+}
+
+fn coreclr_fixture_steps() -> Vec<Step> {
+    vec![
+        import_fixture_worker_step(),
+        Step::command(
+            "coreclr.fixture-import-worker",
+            "CoreCLR sibling import worker fixture",
+            "cargo",
+            vec![
+                "run",
+                "-p",
+                "acacia-dev",
+                "--",
+                "coreclr-import-fixture",
+                IMPORT_FIXTURE_WORKER,
+                CORECLR_IMPORT_FIXTURE_WORKER,
+            ],
+        )
+        .with_artifact_evidence()
+        .requiring_host(HostPlatform::UnixDesktop)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+        .producing_workspace_executable(CORECLR_IMPORT_FIXTURE_WORKER)
+        .with_timeout(Duration::from_secs(600)),
+    ]
 }
 
 pub(crate) fn coreclr_no_run_steps() -> Vec<Step> {
@@ -117,8 +143,7 @@ pub(crate) fn isolated_coreclr_step(
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
-    .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
-    .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+    .requiring_workspace_executable(CORECLR_IMPORT_FIXTURE_WORKER)
     .with_env("RUST_TEST_THREADS", "1")
     .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")
     .with_timeout(Duration::from_secs(300))

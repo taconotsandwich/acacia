@@ -1,10 +1,3 @@
-#[cfg(windows)]
-pub(crate) const IMPORT_FIXTURE_WORKER: &str =
-    "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker.exe";
-#[cfg(not(windows))]
-pub(crate) const IMPORT_FIXTURE_WORKER: &str =
-    "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker";
-
 fn import_fixture_worker_step() -> Step {
     Step::command(
         "import.fixture-worker",

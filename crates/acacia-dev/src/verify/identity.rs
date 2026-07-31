@@ -207,10 +207,22 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
         "crates/acacia-dev/src/formal/registry/step_bindings.tsv",
         include_str!("../formal/registry/step_bindings.tsv"),
     ),
+    (
+        "crates/acacia-dev/src/acceptance_artifacts.rs",
+        include_str!("../acceptance_artifacts.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/import_artifacts.rs",
+        include_str!("../import_artifacts.rs"),
+    ),
     ("crates/acacia-dev/src/main.rs", include_str!("../main.rs")),
     (
         "crates/acacia-dev/src/process_helpers.rs",
         include_str!("../process_helpers.rs"),
+    ),
+    (
+        "crates/acacia-dev/src/test_artifacts.rs",
+        include_str!("../test_artifacts.rs"),
     ),
     (
         "crates/acacia-dev/src/ui_session.rs",

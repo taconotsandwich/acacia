@@ -5,6 +5,7 @@ use super::{
     EvidencePolicy, HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite,
     RequiredCapabilityKind, Step, UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
 };
+pub(crate) use crate::import_artifacts::{CORECLR_IMPORT_FIXTURE_WORKER, IMPORT_FIXTURE_WORKER};
 
 fn libtest_step(
     id: &'static str,

@@ -17,12 +17,14 @@ mod coverage;
 mod deny;
 mod engine_packages;
 mod formal;
+mod import_artifacts;
 mod inspect;
 mod line_cap;
 mod machete;
 mod process_helpers;
 #[cfg(test)]
 mod source_text_ratchet;
+mod test_artifacts;
 mod ui_session;
 mod verify;
 mod warnings;
@@ -80,6 +82,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "bench-list" => bench::list(args),
         "check" => verify::check(args),
         "check-bindgen" => check_bindgen(),
+        "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "coverage" => coverage::coverage(args),
         "deny" => deny::deny(args),
         "editor-build-plan" => editor_build_plan(args),

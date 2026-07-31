@@ -8,6 +8,8 @@ use std::{
 
 use serde_json::Value;
 
+use crate::test_artifacts::publish_executable;
+
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_TEST_WORKER: &str =
     "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
@@ -29,7 +31,11 @@ pub(crate) fn stage_test_worker(args: Vec<String>) -> Result<(), String> {
     require_no_args("acceptance-test-worker", &args)?;
     let root = super::workspace_root()?;
     let source = build_test_worker(&root)?;
-    copy_executable(&source, &root.join(ACCEPTANCE_TEST_WORKER))
+    publish_executable(
+        "acceptance-test worker",
+        &source,
+        &root.join(ACCEPTANCE_TEST_WORKER),
+    )
 }
 
 pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
@@ -210,88 +216,6 @@ fn is_acceptance_libtest_artifact(message: &Value) -> bool {
             .and_then(|profile| profile.get("test"))
             .and_then(Value::as_bool)
             == Some(true)
-}
-
-fn copy_executable(source: &Path, destination: &Path) -> Result<(), String> {
-    let metadata = fs::metadata(source).map_err(|error| {
-        format!(
-            "inspect acceptance-test worker {}: {error}",
-            source.display()
-        )
-    })?;
-    if !metadata.is_file() || metadata.len() == 0 {
-        return Err(format!(
-            "acceptance-test worker {} is not a nonempty regular file",
-            source.display()
-        ));
-    }
-    let parent = destination.parent().ok_or_else(|| {
-        format!(
-            "acceptance-test destination {} has no parent",
-            destination.display()
-        )
-    })?;
-    fs::create_dir_all(parent).map_err(|error| {
-        format!(
-            "create acceptance-test destination {}: {error}",
-            parent.display()
-        )
-    })?;
-    let temporary = parent.join(format!(
-        ".acacia-acceptance-test-{}.tmp",
-        std::process::id()
-    ));
-    remove_generated_file(&temporary)?;
-    fs::copy(source, &temporary).map_err(|error| {
-        format!(
-            "copy acceptance-test worker {} to {}: {error}",
-            source.display(),
-            temporary.display()
-        )
-    })?;
-    fs::set_permissions(&temporary, metadata.permissions()).map_err(|error| {
-        format!(
-            "preserve acceptance-test worker permissions at {}: {error}",
-            temporary.display()
-        )
-    })?;
-    fs::File::open(&temporary)
-        .and_then(|file| file.sync_all())
-        .map_err(|error| {
-            format!(
-                "synchronize acceptance-test worker {}: {error}",
-                temporary.display()
-            )
-        })?;
-    remove_generated_file(destination)?;
-    fs::rename(&temporary, destination).map_err(|error| {
-        format!(
-            "publish acceptance-test worker {}: {error}",
-            destination.display()
-        )
-    })?;
-    let published = fs::metadata(destination).map_err(|error| {
-        format!(
-            "inspect published acceptance-test worker {}: {error}",
-            destination.display()
-        )
-    })?;
-    if published.is_file() && published.len() == metadata.len() {
-        Ok(())
-    } else {
-        Err(format!(
-            "published acceptance-test worker {} does not retain its source size",
-            destination.display()
-        ))
-    }
-}
-
-fn remove_generated_file(path: &Path) -> Result<(), String> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("remove generated file {}: {error}", path.display())),
-    }
 }
 
 fn locked_wasm_bindgen_version(lock: &str) -> Result<String, String> {

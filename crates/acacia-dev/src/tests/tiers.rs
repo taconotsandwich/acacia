@@ -316,13 +316,15 @@ fn dogfood_tier_runs_backend_conformance_in_isolation() {
 #[test]
 fn dogfood_runtime_tier_is_process_isolated() {
     let steps = dogfood_runtime_steps();
-    assert_eq!(steps.len(), 2);
-    assert!(steps[0].args.contains(&"--no-run"));
-    assert!(steps[1].args.contains(&"--ignored"));
-    assert!(steps[1].args.contains(&"--exact"));
-    assert!(steps[1].args.contains(&"--test-threads=1"));
-    assert!(steps[1].env.contains(&("RUST_TEST_THREADS", "1")));
-    assert!(steps[1]
+    assert_eq!(steps.len(), 4);
+    assert_eq!(steps[0].id.as_str(), "import.fixture-worker");
+    assert_eq!(steps[1].id.as_str(), "coreclr.fixture-import-worker");
+    assert!(steps[2].args.contains(&"--no-run"));
+    assert!(steps[3].args.contains(&"--ignored"));
+    assert!(steps[3].args.contains(&"--exact"));
+    assert!(steps[3].args.contains(&"--test-threads=1"));
+    assert!(steps[3].env.contains(&("RUST_TEST_THREADS", "1")));
+    assert!(steps[3]
         .env
         .contains(&("ACACIA_VERIFY_STRICT_CORECLR", "1")));
     assert!(steps

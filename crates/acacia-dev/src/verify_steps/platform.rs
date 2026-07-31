@@ -389,7 +389,8 @@ pub(crate) fn dogfood_steps() -> Vec<Step> {
 }
 
 pub(crate) fn dogfood_runtime_steps() -> Vec<Step> {
-    vec![
+    let mut steps = coreclr_fixture_steps();
+    steps.extend([
         coreclr_no_run_step(
             "coreclr.runtime-api-probe-compile",
             "CoreCLR runtime API probe compile",
@@ -401,5 +402,6 @@ pub(crate) fn dogfood_runtime_steps() -> Vec<Step> {
             "runtime_api_probe",
             "runtime_window_input_and_asset_server_apis",
         ),
-    ]
+    ]);
+    steps
 }
