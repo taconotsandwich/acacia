@@ -2,6 +2,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, World};
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
 use acacia_loader::AssetServer;
+use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::shadow::{ShadowConfig, ShadowState};
 use acacia_render::{
@@ -14,7 +15,7 @@ use acacia_shader::ShaderVariantCache;
 use crate::draw::{
     DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
 };
-use crate::features::{CompositeFeature, OpaqueUnlitFeature, TonemapFeature, TransparentFeature};
+use crate::features::{OpaqueUnlitFeature, TransparentFeature};
 use crate::gpu_driven_unlit::{
     build_gpu_driven_unlit_batches, GpuDrivenUnlitConfig, UnlitGpuCullFeature,
 };

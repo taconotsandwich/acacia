@@ -5,12 +5,13 @@
 //! statically enumerable for AOT composition and validation via
 //! [`acacia_shader::validate_variant_set`].
 //!
-//! Three composition mechanisms exist in this crate and each is captured:
+//! Four composition mechanisms exist in this crate and each is captured:
 //!
 //! * **Plain static modules** — fed verbatim (`anti_aliasing.rs`,
-//!   `color_grading.rs`, `depth_copy.rs`, `hiz.rs`, the temporal/blur/copy
-//!   kernels of `ssao.rs`/`ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/
-//!   `ssr/build.rs`, and the volumetric cluster-params prepass).
+//!   `color_grading.rs`, `depth_copy.rs`, `hiz.rs`, the composite blit of
+//!   `fullscreen.rs`, the temporal/blur/copy kernels of `ssao.rs`/
+//!   `ssao/resources.rs`, `ssr.rs`/`ssr/resources.rs`/`ssr/build.rs`, and the
+//!   volumetric cluster-params prepass).
 //! * **`#import`/`#ifdef` roots** — `volumetric/resources.rs` inlines
 //!   `constants.wgsl`/`froxel.wgsl` into the scatter and integrate kernels and
 //!   resolves the `CLUSTERED_LIGHTS` guard; declared with includes plus both
@@ -24,10 +25,13 @@
 //!   text is repeated here as a literal (`concat!` cannot reference consts)
 //!   and `tests/shader_registry.rs` pins each entry byte-for-byte to
 //!   `with_precision_prelude`'s output.
+//! * **Rust-generated source** — the tonemap fullscreen shader has no on-disk
+//!   `.wgsl` asset; `fullscreen.rs` builds it as a string literal and the
+//!   registry entry carries a synthetic `generated/` root path.
 //!
-//! Sources are the minified `OUT_DIR` copies — byte-identical to what the
-//! feed sites hand to `wgpu` — and canonical paths follow the workspace
-//! `shaders/` layout used by the shader preprocessor.
+//! Sources are otherwise the minified `OUT_DIR` copies — byte-identical to
+//! what the feed sites hand to `wgpu` — and canonical paths follow the
+//! workspace `shaders/` layout used by the shader preprocessor.
 
 use acacia_shader::ShaderVariantSet;
 
@@ -64,6 +68,7 @@ const VOLUMETRIC_INTEGRATE: &str = include_str!(concat!(
     env!("OUT_DIR"),
     "/shaders/post/volumetric_integrate.wgsl"
 ));
+const COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/composite.wgsl"));
 const COMMON_CONSTANTS: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
 const COMMON_FROXEL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
@@ -109,6 +114,20 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "color_grading",
         root_path: "shaders/post/color_grading.wgsl",
         root_source: COLOR_GRADING,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "fullscreen_tonemap",
+        root_path: "generated/tonemap_fullscreen.wgsl",
+        root_source: crate::fullscreen::TONEMAP_SHADER_SRC,
+        includes: &[],
+        define_sets: &[&[]],
+    },
+    ShaderVariantSet {
+        name: "post_composite",
+        root_path: "shaders/post/composite.wgsl",
+        root_source: COMPOSITE,
         includes: &[],
         define_sets: &[&[]],
     },

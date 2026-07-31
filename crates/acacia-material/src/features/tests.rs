@@ -1,5 +1,6 @@
 use super::*;
 use acacia_gpu::TextureHandle;
+use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::debug::compiled_pass_names;
 
 #[test]
@@ -15,33 +16,6 @@ fn unlit_feature_produces_hdr_and_depth() {
     let produces = feature.produces();
     assert!(produces.contains(&PipelineSlot::Color("hdr".into())));
     assert!(produces.contains(&PipelineSlot::Depth("depth".into())));
-}
-
-#[test]
-fn tonemap_feature_requires_hdr_produces_ldr() {
-    let feature = TonemapFeature::new();
-    assert!(feature
-        .requires()
-        .contains(&PipelineSlot::Color("hdr".into())));
-    assert!(feature
-        .produces()
-        .contains(&PipelineSlot::Color("ldr".into())));
-}
-
-#[test]
-fn tonemap_params_gpu_layout() {
-    assert_eq!(std::mem::size_of::<TonemapParamsGpu>(), 16);
-}
-
-#[test]
-fn composite_feature_requires_ldr_and_produces_frame_target() {
-    let feature = CompositeFeature;
-    assert!(feature
-        .requires()
-        .contains(&PipelineSlot::Color("ldr".into())));
-    assert!(feature.produces().contains(&PipelineSlot::Color(
-        acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into()
-    )));
 }
 
 #[test]

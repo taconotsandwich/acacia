@@ -214,33 +214,11 @@ pub const DECAL: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
-/// HDR -> LDR tonemap fullscreen shader. The source is a Rust string literal
-/// in `unlit/fullscreen.rs` (no on-disk WGSL file); the root path is a
-/// synthetic diagnostic identifier.
-pub const FULLSCREEN_TONEMAP: ShaderVariantSet = ShaderVariantSet {
-    name: "fullscreen_tonemap",
-    root_path: "generated/tonemap_fullscreen.wgsl",
-    root_source: crate::unlit::TONEMAP_SHADER_SRC,
-    includes: &[],
-    define_sets: &[&[]],
-};
-
-/// LDR composite blit shader (`unlit/fullscreen.rs`).
-pub const POST_COMPOSITE: ShaderVariantSet = ShaderVariantSet {
-    name: "post_composite",
-    root_path: "shaders/post/composite.wgsl",
-    root_source: embedded!("shaders/post/composite.wgsl"),
-    includes: &[],
-    define_sets: &[&[]],
-};
-
 /// Fullscreen shaders initialized by both the 2D-only and 3D render paths.
 pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[];
 
 /// Material shaders initialized only when the 3D render package is present.
 pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
-    FULLSCREEN_TONEMAP,
-    POST_COMPOSITE,
     LIT_FORWARD,
     UNLIT_FORWARD,
     PBR_GBUFFER,
@@ -271,8 +249,6 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     SHADOW_DEPTH_CUBE_MULTIVIEW,
     SHADOW_DEPTH_SPOT_MULTIVIEW,
     DECAL,
-    FULLSCREEN_TONEMAP,
-    POST_COMPOSITE,
 ];
 
 /// Compose one variant of `set`: resolve its registered `#import` closure and

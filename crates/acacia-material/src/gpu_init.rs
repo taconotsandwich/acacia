@@ -2,6 +2,7 @@ use acacia_gpu::{
     BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferStore, GpuDevice, SamplerCache,
     SamplerHandle, TextureHandle, TextureStore,
 };
+use acacia_post::FullscreenPipelineRes;
 use acacia_render::shadow::ShadowConfig;
 use acacia_render::RenderTargetSettings;
 use acacia_shader::{ShaderError, ShaderLibrary};
@@ -15,9 +16,7 @@ use crate::material::ForwardPipelineLayouts;
 use crate::pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrPipelineRes};
 use crate::shadow_feature::ShadowDepthPipelineRes;
 use crate::stylized::{StylizedMaterial, StylizedPipelineRes};
-use crate::unlit::{
-    create_white_fallback_texture, FullscreenPipelineRes, UnlitMaterial, UnlitPipelineRes,
-};
+use crate::unlit::{create_white_fallback_texture, UnlitMaterial, UnlitPipelineRes};
 
 /// Result of GPU pipeline resource initialization.
 /// Contains resources to be inserted into the ECS World and layout/bind-group

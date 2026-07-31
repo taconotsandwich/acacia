@@ -167,7 +167,8 @@ impl Plugin for AdvancedRenderingPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{CompositeFeature, DeferredLightingFeature, GBufferFeature, TonemapFeature};
+    use crate::{DeferredLightingFeature, GBufferFeature};
+    use acacia_post::{CompositeFeature, TonemapFeature};
 
     fn base_pipeline() -> RenderPipeline {
         let mut pipeline = RenderPipeline::new();

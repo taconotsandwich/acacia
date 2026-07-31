@@ -1,4 +1,7 @@
-use super::*;
+//! Fullscreen pass pipelines shared by the tonemap and composite features.
+
+use acacia_ecs::Resource;
+use acacia_gpu::GpuDevice;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding fullscreen pass pipelines (tonemap + composite).
@@ -65,7 +68,7 @@ impl FullscreenPipelineRes {
                 ],
             })?;
 
-        let tonemap_package = crate::shader_package::fixed(shaders, "fullscreen_tonemap")?;
+        let tonemap_package = crate::shader_package::library_fixed(shaders, "fullscreen_tonemap")?;
         let tonemap_shader =
             gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
                 label: Some("tonemap_shader"),
@@ -131,7 +134,7 @@ impl FullscreenPipelineRes {
                 ],
             })?;
 
-        let composite_package = crate::shader_package::fixed(shaders, "post_composite")?;
+        let composite_package = crate::shader_package::library_fixed(shaders, "post_composite")?;
         let composite_shader =
             gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
                 label: Some("composite_shader"),

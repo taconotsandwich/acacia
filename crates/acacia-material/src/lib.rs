@@ -42,9 +42,7 @@ pub use draw::{
     DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
     MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw,
 };
-pub use features::{
-    CompositeFeature, OpaqueUnlitFeature, TonemapConfig, TonemapFeature, TransparentFeature,
-};
+pub use features::{OpaqueUnlitFeature, TransparentFeature};
 pub use forward_plus::{
     ForwardPlusClusterGpu, ForwardPlusConfig, ForwardPlusLightingFeature, ForwardPlusParamsGpu,
 };
@@ -93,6 +91,5 @@ pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
 pub use systems::{collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system};
 pub use unlit::{
-    create_white_fallback_texture, FullscreenPipelineRes, UnlitMaterial, UnlitMaterialUniforms,
-    UnlitPipelineRes,
+    create_white_fallback_texture, UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes,
 };

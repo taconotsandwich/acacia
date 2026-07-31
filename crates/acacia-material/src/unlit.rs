@@ -18,12 +18,8 @@ use crate::material::{
     PBR_TEXTURE_SLOT_COUNT,
 };
 
-mod fullscreen;
 mod pipeline;
 
-pub use fullscreen::FullscreenPipelineRes;
-#[cfg(feature = "shader-authoring")]
-pub(crate) use fullscreen::TONEMAP_SHADER_SRC;
 pub use pipeline::UnlitPipelineRes;
 
 /// Flat-color or textured material with no lighting response.

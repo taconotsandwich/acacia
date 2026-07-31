@@ -43,7 +43,7 @@ impl ViewportRenderer {
                 .iter_all_instances::<acacia_ecs::GlobalTransform2D>()
                 .len(),
             fullscreen_pipeline: world
-                .get_resource::<acacia_material::FullscreenPipelineRes>()
+                .get_resource::<acacia_post::FullscreenPipelineRes>()
                 .is_some(),
             asset_preload_sprites: asset_status.sprites,
             asset_preload_anim_clips: asset_status.anim_clips,

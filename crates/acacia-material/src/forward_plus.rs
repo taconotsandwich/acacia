@@ -376,9 +376,9 @@ mod tests {
         let world = World::new();
         feature.build(&mut graph, &world);
         crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
-        crate::features::TonemapFeature::new().build(&mut graph, &world);
+        acacia_post::TonemapFeature::new().build(&mut graph, &world);
         graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
-        crate::features::CompositeFeature.build(&mut graph, &world);
+        acacia_post::CompositeFeature.build(&mut graph, &world);
         graph.set_output("swapchain");
 
         let compiled = graph.compile().expect("forward plus graph should compile");

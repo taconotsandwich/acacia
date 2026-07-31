@@ -338,8 +338,8 @@ mod tests {
         pipeline.add_feature(Box::new(crate::pbr_features::DeferredLightingFeature));
         pipeline.add_feature(Box::new(crate::features::OpaqueUnlitFeature));
         pipeline.add_feature(Box::new(SkyboxFeature));
-        pipeline.add_feature(Box::new(crate::features::TonemapFeature::new()));
-        pipeline.add_feature(Box::new(crate::features::CompositeFeature));
+        pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
+        pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
         assert!(pipeline.validate().is_ok());
     }
 
@@ -350,10 +350,10 @@ mod tests {
 
         crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
         SkyboxFeature.build(&mut graph, &world);
-        crate::features::TonemapFeature::new().build(&mut graph, &world);
+        acacia_post::TonemapFeature::new().build(&mut graph, &world);
 
         graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
-        crate::features::CompositeFeature.build(&mut graph, &world);
+        acacia_post::CompositeFeature.build(&mut graph, &world);
         graph.set_output("swapchain");
 
         let compiled = graph.compile().expect("graph should compile with skybox");

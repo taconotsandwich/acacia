@@ -5,10 +5,9 @@
 use acacia_app::App;
 use acacia_gpu::TextureHandle;
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, CompositeFeature, DeferredLightingFeature,
-    GBufferFeature, TonemapFeature,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature,
 };
-use acacia_post::{SsaoConfig, SsrConfig};
+use acacia_post::{CompositeFeature, SsaoConfig, SsrConfig, TonemapFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderPipeline;
 

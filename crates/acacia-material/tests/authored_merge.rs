@@ -96,7 +96,7 @@ fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
     pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
         "ldr",
     )));
-    pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
     pipeline
 }
 
@@ -431,7 +431,7 @@ fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
-    pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());
 
@@ -619,7 +619,7 @@ fn additive_2d_config_without_render2d_baseline_is_loud_error() {
     for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
         pipeline.add_feature(construct(&registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
     let before: Vec<&'static str> = pipeline.feature_info().iter().map(|f| f.id).collect();
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());

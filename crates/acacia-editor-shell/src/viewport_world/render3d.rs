@@ -1,6 +1,7 @@
 use acacia_app::App;
 use acacia_gpu::GpuPlugin;
-use acacia_material::{CompositeFeature, TonemapFeature, UnlitPlugin};
+use acacia_material::UnlitPlugin;
+use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::{ImmediateOverlayFeature, Render3DPlugin};
 
 use super::pipeline::EditorViewportPipeline;

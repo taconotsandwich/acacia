@@ -2,10 +2,10 @@
 
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
-use acacia_material::{
-    CompositeFeature, DecalFeature, DeferredLightingFeature, GBufferFeature, TonemapFeature,
+use acacia_material::{DecalFeature, DeferredLightingFeature, GBufferFeature};
+use acacia_post::{
+    CompositeFeature, DepthCopyFeature, SsaoFeature, SsrFeature, TonemapFeature, VolumetricFeature,
 };
-use acacia_post::{DepthCopyFeature, SsaoFeature, SsrFeature, VolumetricFeature};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;

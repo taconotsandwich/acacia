@@ -2,7 +2,7 @@ use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
 
-use crate::features::{CompositeFeature, TonemapFeature};
+use acacia_post::{CompositeFeature, TonemapFeature};
 
 #[test]
 fn gbuffer_feature_produces_slots() {

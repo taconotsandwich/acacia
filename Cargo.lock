@@ -699,6 +699,7 @@ dependencies = [
  "acacia-physics2d",
  "acacia-physics2d-rapier",
  "acacia-physics3d",
+ "acacia-post",
  "acacia-profiler",
  "acacia-project",
  "acacia-render",

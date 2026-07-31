@@ -12,17 +12,13 @@ use crate::lit::LitPipelineRes;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind};
 use crate::pbr::PbrPipelineRes;
 use crate::stylized::StylizedPipelineRes;
-use crate::unlit::{FullscreenPipelineRes, UnlitPipelineRes};
+use crate::unlit::UnlitPipelineRes;
 
-mod fullscreen;
 mod opaque;
 mod transparent;
 
-pub use fullscreen::{CompositeFeature, TonemapConfig, TonemapFeature};
 pub use opaque::OpaqueUnlitFeature;
 pub use transparent::TransparentFeature;
 
-#[cfg(test)]
-use fullscreen::TonemapParamsGpu;
 #[cfg(test)]
 mod tests;

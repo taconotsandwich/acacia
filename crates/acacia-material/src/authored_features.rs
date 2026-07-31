@@ -11,8 +11,8 @@
 use acacia_binary::Table;
 use acacia_post::{
     AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode, BloomConfig, BloomFeature,
-    ColorGradingConfig, ColorGradingFeature, ColorGradingMode, DepthCopyFeature, SsaoConfig,
-    SsaoFeature,
+    ColorGradingConfig, ColorGradingFeature, ColorGradingMode, CompositeFeature, DepthCopyFeature,
+    SsaoConfig, SsaoFeature, TonemapConfig, TonemapFeature,
 };
 use acacia_render::config::settings::{
     indirect_draw_config_from_settings, setting_f32, setting_f32_in_range,
@@ -22,9 +22,8 @@ use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::IndirectDrawFeature;
 
 use crate::{
-    CompositeFeature, DecalFeature, DeferredLightingFeature, ForwardPlusConfig,
-    ForwardPlusLightingFeature, GBufferFeature, OpaqueUnlitFeature, ShadowFeature, SkyboxFeature,
-    TonemapConfig, TonemapFeature, TransparentFeature,
+    DecalFeature, DeferredLightingFeature, ForwardPlusConfig, ForwardPlusLightingFeature,
+    GBufferFeature, OpaqueUnlitFeature, ShadowFeature, SkyboxFeature, TransparentFeature,
 };
 
 /// Register every `acacia-render3d` catalog feature's constructor into `registry`.
