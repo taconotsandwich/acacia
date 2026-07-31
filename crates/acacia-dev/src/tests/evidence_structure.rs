@@ -114,8 +114,7 @@ fn every_cargo_test_step_declares_nontrivial_evidence() {
             EvidencePolicy::RequiredCapability(required)
                 if matches!(required.oracle.as_ref(), EvidencePolicy::LibtestTarget(_)) => {}
             EvidencePolicy::CompileOnly if step.args.contains(&"--no-run") => {}
-            EvidencePolicy::AcceptanceArtifact(_)
-                if step.id.as_str() == "acceptance.automated-headless-scenarios" => {}
+            EvidencePolicy::AcceptanceArtifact(_) => {}
             policy => panic!(
                 "{} ({}) can pass with non-libtest evidence {policy:?}",
                 step.name,
@@ -143,7 +142,8 @@ fn every_cargo_test_step_declares_nontrivial_evidence() {
             .is_some(),
         "dotnet vstest escaped exact evidence"
     );
-    let acceptance = EvidencePolicy::acceptance_artifact("acceptance.ndjson");
+    let acceptance =
+        EvidencePolicy::acceptance_artifact("acceptance.ndjson", AcceptancePartition::Headless);
     assert!(acceptance
         .configuration_error(
             "cargo",

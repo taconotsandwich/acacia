@@ -23,11 +23,12 @@ pub(super) use self::{
     capability::RequiredCapabilityKind,
     evidence::{
         cargo_command_selection, command_selection, current_host_triple,
-        custom_harness_command_selection, enabled_features, target_selected_by, CargoInventory,
-        CargoSelectionCommand, CargoTargetSelector, CargoTestTarget, CommandSelection,
-        DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact, EvidencePolicy, HostExpectations,
-        InventoryKind, InventoryPackage, InventoryTarget, LibtestOutcome, LibtestSelection,
-        LibtestSuite, LibtestTarget, StepId, PENDING_PASSED_INVENTORY_DIGEST,
+        custom_harness_command_selection, enabled_features, target_selected_by,
+        AcceptancePartition, CargoInventory, CargoSelectionCommand, CargoTargetSelector,
+        CargoTestTarget, CommandSelection, DotnetTestCommand, DotnetTestIdentity,
+        DotnetTrxArtifact, EvidencePolicy, HostExpectations, InventoryKind, InventoryPackage,
+        InventoryTarget, LibtestOutcome, LibtestSelection, LibtestSuite, LibtestTarget, StepId,
+        PENDING_PASSED_INVENTORY_DIGEST,
     },
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
     report::{StepOutcome, StepReport, VerifySummary},
@@ -55,6 +56,6 @@ pub(super) use self::{
     runner::{
         format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,
         reusable_step_ids, run_or_reuse_step, run_or_reuse_step_with_source_identity,
-        run_with_root_output, step_cache_salt, step_fingerprint,
+        run_with_root_output, should_stop_after_step, step_cache_salt, step_fingerprint,
     },
 };

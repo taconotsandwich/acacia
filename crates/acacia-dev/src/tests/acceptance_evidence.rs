@@ -4,7 +4,7 @@ mod acceptance_process_evidence_tests {
 
     use acacia_acceptance::AutomatedEvidenceEnvelope;
 
-    use super::{EvidencePolicy, Step, StepOutcome, StepRunConfig};
+    use super::{AcceptancePartition, EvidencePolicy, Step, StepOutcome, StepRunConfig};
 
     const OUTPUT: &str = "target/acacia-dev/evidence/acceptance.ndjson";
     const SOURCE: &str = "acceptance-fixture.ndjson";
@@ -36,7 +36,11 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
         exit: &'static str,
     }
 
-    fn run_case(case: &ProcessCase, stale: Option<&[u8]>) -> (StepOutcome, Option<String>, Vec<u8>) {
+    fn run_case(
+        case: &ProcessCase,
+        stale: Option<&[u8]>,
+        partition: AcceptancePartition,
+    ) -> (StepOutcome, Option<String>, Vec<u8>) {
         let root = tempfile::tempdir().unwrap();
         fs::write(root.path().join(SOURCE), case.fixture).unwrap();
         fs::write(root.path().join("cargo"), FAKE_CARGO).unwrap();
@@ -57,7 +61,10 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
             "cargo",
             vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
         )
-        .with_evidence(EvidencePolicy::acceptance_artifact(OUTPUT))
+        .with_evidence(EvidencePolicy::acceptance_artifact(
+            OUTPUT,
+            partition,
+        ))
         .with_env("PATH", ".")
         .with_env("ACACIA_ACCEPTANCE_MARKER", case.marker)
         .with_env("ACACIA_ACCEPTANCE_EXIT", case.exit)
@@ -92,7 +99,8 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
                 exit: "7",
             },
         ] {
-            let (outcome, evidence, output) = run_case(&case, None);
+            let (outcome, evidence, output) =
+                run_case(&case, None, AcceptancePartition::Headless);
             let StepOutcome::Failed(reason) = outcome else {
                 panic!("copied canonical evidence must fail live qualification");
             };
@@ -109,7 +117,8 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
             marker: FAILED_MARKER,
             exit: "7",
         };
-        let (outcome, evidence, output) = run_case(&failed, Some(PASSED));
+        let (outcome, evidence, output) =
+            run_case(&failed, Some(PASSED), AcceptancePartition::Headless);
 
         let StepOutcome::Failed(reason) = outcome else {
             panic!("copied canonical evidence must fail live qualification");
@@ -126,12 +135,31 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
             marker: GPU_MARKER,
             exit: "0",
         };
-        let (outcome, evidence, output) = run_case(&wrong_target, None);
+        let (outcome, evidence, output) =
+            run_case(&wrong_target, None, AcceptancePartition::Headless);
 
         let StepOutcome::Failed(reason) = outcome else {
             panic!("a canonical GPU document cannot qualify the headless step");
         };
         assert!(reason.contains("expected automated/headless"), "{reason}");
+        assert!(evidence.is_none());
+        assert_eq!(output, GPU);
+    }
+
+    #[test]
+    fn canonical_acceptance_process_uses_its_declared_partition() {
+        let gpu = ProcessCase {
+            fixture: GPU,
+            marker: GPU_MARKER,
+            exit: "0",
+        };
+        let (outcome, evidence, output) = run_case(&gpu, None, AcceptancePartition::Gpu);
+
+        let StepOutcome::Failed(reason) = outcome else {
+            panic!("copied canonical GPU evidence must still fail live qualification");
+        };
+        assert!(reason.contains("failed live qualification"), "{reason}");
+        assert!(!reason.contains("expected automated/"), "{reason}");
         assert!(evidence.is_none());
         assert_eq!(output, GPU);
     }

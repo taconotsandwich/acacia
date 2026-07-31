@@ -337,6 +337,10 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("identity/sources.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/identity/sources/reviewed_acceptance.rs",
+        include_str!("identity/sources/reviewed_acceptance.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify/initialization.rs",
         include_str!("initialization.rs"),
     ),
@@ -532,6 +536,7 @@ fn verifier_sources() -> impl Iterator<Item = (&'static str, &'static str)> {
     CORE_VERIFIER_SOURCES
         .iter()
         .chain(sources::ACCEPTANCE_SOURCES)
+        .chain(sources::REVIEWED_ACCEPTANCE_SOURCES)
         .copied()
 }
 

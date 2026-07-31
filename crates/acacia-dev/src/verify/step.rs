@@ -52,6 +52,7 @@ pub(crate) struct Step {
     pub(crate) program: &'static str,
     pub(crate) args: Vec<&'static str>,
     pub(crate) env: Vec<(&'static str, &'static str)>,
+    pub(crate) removed_env: Vec<&'static str>,
     pub(crate) workspace_env: Vec<(&'static str, &'static str)>,
     pub(crate) produced_artifacts: Vec<WorkspaceArtifact>,
     pub(crate) evidence_artifacts: Vec<WorkspaceArtifact>,
@@ -76,6 +77,7 @@ impl Step {
             program,
             args,
             env: Vec::new(),
+            removed_env: Vec::new(),
             workspace_env: Vec::new(),
             produced_artifacts: Vec::new(),
             evidence_artifacts: Vec::new(),
@@ -100,6 +102,7 @@ impl Step {
             program,
             args,
             env: Vec::new(),
+            removed_env: Vec::new(),
             workspace_env: Vec::new(),
             produced_artifacts: Vec::new(),
             evidence_artifacts: Vec::new(),
@@ -123,7 +126,9 @@ impl Step {
     }
 
     pub(crate) fn with_evidence(mut self, evidence_policy: EvidencePolicy) -> Self {
-        if self.program == "cargo" && evidence_policy.is_libtest() {
+        if self.program == "cargo"
+            && (evidence_policy.is_libtest() || evidence_policy.is_acceptance_artifact())
+        {
             self.env.retain(|(key, _)| *key != "CARGO_BUILD_TARGET");
             if let Some(target) = current_host_triple() {
                 self.env.push(("CARGO_BUILD_TARGET", target));
@@ -153,6 +158,11 @@ impl Step {
 
     pub(crate) fn with_env(mut self, key: &'static str, value: &'static str) -> Self {
         self.env.push((key, value));
+        self
+    }
+
+    pub(crate) fn without_env(mut self, key: &'static str) -> Self {
+        self.removed_env.push(key);
         self
     }
 
@@ -226,6 +236,9 @@ impl Step {
         let mut words = Vec::new();
         for (key, value) in &self.env {
             words.push(format!("{key}={value}"));
+        }
+        for key in &self.removed_env {
+            words.push(format!("{key}=<unset>"));
         }
         for (key, relative_path) in &self.workspace_env {
             words.push(format!("{key}=<workspace>/{relative_path}"));
@@ -316,6 +329,26 @@ impl Step {
             &self.required_artifacts,
         ) {
             return Some(format!("invalid workspace artifact declarations: {reason}"));
+        }
+        for (index, key) in self.removed_env.iter().copied().enumerate() {
+            if key.trim().is_empty() {
+                return Some("removed environment variable name must not be empty".to_owned());
+            }
+            if self.removed_env[..index].contains(&key) {
+                return Some(format!(
+                    "environment variable `{key}` is removed more than once"
+                ));
+            }
+            if self.env.iter().any(|(candidate, _)| *candidate == key)
+                || self
+                    .workspace_env
+                    .iter()
+                    .any(|(candidate, _)| *candidate == key)
+            {
+                return Some(format!(
+                    "environment variable `{key}` is both removed and assigned"
+                ));
+            }
         }
         if self.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter)
             && !self.env.contains(&("ACACIA_REQUIRE_GPU", "1"))
@@ -437,6 +470,9 @@ impl Step {
         let mut command = Command::new(self.program);
         command.current_dir(root);
         command.args(self.args.iter().map(OsStr::new));
+        for key in &self.removed_env {
+            command.env_remove(key);
+        }
         for (key, value) in &self.env {
             command.env(key, value);
         }

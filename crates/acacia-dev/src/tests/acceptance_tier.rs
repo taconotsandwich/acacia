@@ -1,22 +1,67 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::acceptance_artifacts::{ACCEPTANCE_TEST_WORKER, ACCEPTANCE_WASM_BINDGEN};
+
+const RUNNER_PREFIX: &str = "acceptance.automated-";
+
+fn acceptance_runners(steps: &[Step]) -> Vec<&Step> {
+    steps
+        .iter()
+        .filter(|step| step.id.as_str().starts_with(RUNNER_PREFIX))
+        .collect()
+}
+
+fn required_paths(step: &Step) -> Vec<&str> {
+    step.required_artifacts
+        .iter()
+        .map(|artifact| artifact.path)
+        .collect()
+}
+
+fn capability_environment(step: &Step) -> BTreeSet<&str> {
+    step.env
+        .iter()
+        .filter_map(|(key, value)| (key.starts_with("ACACIA_REQUIRE_") && *value == "1").then_some(*key))
+        .collect()
+}
+
 #[test]
-fn acceptance_tier_runs_automated_headless_scenarios_from_environment_selection() {
+fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
     let steps = acceptance_steps();
-    assert_eq!(steps.len(), 5);
-    for fixture_id in [
-        "import.fixture-worker",
-        "acceptance.fixture-acacia-cli",
-        "acceptance.fixture-editor-ui-driver",
-    ] {
+    assert_eq!(steps.len(), 17);
+
+    let expected_fixtures = BTreeMap::from([
+        ("import.fixture-worker", IMPORT_FIXTURE_WORKER),
+        ("acceptance.fixture-acacia-cli", ACCEPTANCE_ACACIA_CLI),
+        (
+            "acceptance.fixture-editor-ui-driver",
+            ACCEPTANCE_EDITOR_UI_DRIVER,
+        ),
+        ("acceptance.fixture-test-worker", ACCEPTANCE_TEST_WORKER),
+        (
+            "acceptance.fixture-native-script-probe",
+            ACCEPTANCE_NATIVE_SCRIPT_PROBE,
+        ),
+        ("acceptance.fixture-wasm-bindgen", ACCEPTANCE_WASM_BINDGEN),
+    ]);
+    for (fixture_id, path) in expected_fixtures {
         let fixture = steps
             .iter()
             .find(|step| step.id.as_str() == fixture_id)
             .unwrap_or_else(|| panic!("acceptance tier must provision `{fixture_id}`"));
         assert_eq!(fixture.produced_artifacts.len(), 1);
+        assert_eq!(fixture.produced_artifacts[0].path, path);
         assert_eq!(
             fixture.produced_artifacts[0].kind,
             crate::verify::ArtifactKind::Executable
         );
+        assert!(
+            fixture.configuration_error().is_none(),
+            "{fixture_id}: {:?}",
+            fixture.configuration_error()
+        );
     }
+
     let cli_fixture = steps
         .iter()
         .find(|step| step.id.as_str() == "acceptance.fixture-acacia-cli")
@@ -35,6 +80,23 @@ fn acceptance_tier_runs_automated_headless_scenarios_from_environment_selection(
             "full,acacia-editor-cli/import-worker-fixtures",
         ]
     );
+    let test_worker = steps
+        .iter()
+        .find(|step| step.id.as_str() == "acceptance.fixture-test-worker")
+        .unwrap();
+    assert_eq!(
+        test_worker.args,
+        vec!["run", "-p", "acacia-dev", "--", "acceptance-test-worker"]
+    );
+    let wasm_bindgen = steps
+        .iter()
+        .find(|step| step.id.as_str() == "acceptance.fixture-wasm-bindgen")
+        .unwrap();
+    assert_eq!(
+        wasm_bindgen.args,
+        vec!["run", "-p", "acacia-dev", "--", "acceptance-wasm-bindgen"]
+    );
+
     let contract = steps
         .iter()
         .find(|step| step.id.as_str() == "acceptance.feature-contract")
@@ -76,85 +138,238 @@ fn acceptance_tier_runs_automated_headless_scenarios_from_environment_selection(
         contract_outcome.passed_inventory_digest,
         Some("ea01d1d7b3a10b5e0e2b40718483711a93076175646d9dda305f6dc7be52787a")
     );
-    assert_eq!(contract.timeout, Duration::from_secs(600));
-    let step = steps
+
+    let runners = acceptance_runners(&steps);
+    assert_eq!(runners.len(), AcceptancePartition::ALL.len());
+    let observed_partitions = runners
         .iter()
-        .find(|step| step.id.as_str() == "acceptance.automated-headless-scenarios")
-        .expect("acceptance tier must execute the automated headless partition");
-    assert_eq!(step.program, "cargo");
-    assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
+        .map(|step| {
+            let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
+                panic!("{} must inspect acceptance evidence", step.id.as_str());
+            };
+            artifact.partition
+        })
+        .collect::<BTreeSet<_>>();
     assert_eq!(
-        step.args,
-        vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"]
+        observed_partitions,
+        AcceptancePartition::ALL.into_iter().collect()
     );
-    let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
-        panic!("acceptance scenarios must inspect canonical acceptance evidence");
-    };
-    assert_eq!(
-        artifact.path,
-        "target/acacia-dev/evidence/acceptance.ndjson"
-    );
-    assert!(step
-        .env
-        .contains(&("ACACIA_ACCEPTANCE_AUTOMATION", "automated")));
-    assert!(step
-        .env
-        .contains(&("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless")));
-    assert!(step.workspace_env.contains(&(
-        "ACACIA_ACCEPTANCE_EVIDENCE",
-        "target/acacia-dev/evidence/acceptance.ndjson"
-    )));
-    assert!(step
-        .workspace_env
-        .contains(&("ACACIA_ACCEPTANCE_ACACIA_PATH", ACCEPTANCE_ACACIA_CLI)));
-    assert!(step
-        .workspace_env
-        .contains(&("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)));
-    assert!(step.workspace_env.contains(&(
-        "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
-        ACCEPTANCE_EDITOR_UI_DRIVER
-    )));
-    assert!(step.produced_artifacts.is_empty());
-    assert_eq!(step.evidence_artifacts.len(), 1);
-    assert_eq!(step.required_artifacts.len(), 3);
-    assert_eq!(
-        step.evidence_artifacts[0].path,
-        "target/acacia-dev/evidence/acceptance.ndjson"
-    );
-    assert_eq!(step.timeout, Duration::from_secs(600));
-    assert_eq!(VerifyTier::Acceptance.steps(), acceptance_steps());
-    assert!(headless_validation_steps()
-        .iter()
-        .any(|candidate| candidate.args == step.args));
-    for tier in [VerifyTier::Mac, VerifyTier::Linux, VerifyTier::AllAvailable] {
+
+    let mut paths = BTreeSet::new();
+    for step in &runners {
+        assert_eq!(step.program, "cargo");
+        assert_eq!(
+            step.args,
+            vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"]
+        );
+        assert_eq!(
+            step.kind,
+            StepKind::HostRequired(HostPlatform::UnixDesktop)
+        );
+        let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
+            unreachable!();
+        };
+        assert!(paths.insert(artifact.path), "duplicate path {}", artifact.path);
+        assert_eq!(step.evidence_artifacts.len(), 1);
+        assert_eq!(step.evidence_artifacts[0].path, artifact.path);
+        assert!(step.workspace_env.contains(&(
+            "ACACIA_ACCEPTANCE_EVIDENCE",
+            artifact.path
+        )));
+        assert!(step
+            .env
+            .contains(&("ACACIA_ACCEPTANCE_AUTOMATION", "automated")));
+        assert!(step
+            .env
+            .contains(&("ACACIA_ACCEPTANCE_ENVIRONMENT", artifact.partition.environment())));
         assert!(
-            tier.steps()
-                .iter()
-                .any(|candidate| candidate.args == step.args),
-            "{tier:?} aggregate should inherit the acceptance step"
+            step.configuration_error().is_none(),
+            "{}: {:?}",
+            step.id.as_str(),
+            step.configuration_error()
+        );
+    }
+
+    assert_eq!(VerifyTier::Acceptance.steps(), steps);
+    let expected_ids = runners
+        .iter()
+        .map(|step| step.id.as_str())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        headless_validation_steps()
+            .iter()
+            .filter(|step| step.id.as_str().starts_with(RUNNER_PREFIX))
+            .map(|step| step.id.as_str())
+            .collect::<BTreeSet<_>>(),
+        expected_ids
+    );
+    for tier in [VerifyTier::Mac, VerifyTier::Linux, VerifyTier::AllAvailable] {
+        let inherited = tier
+            .steps()
+            .into_iter()
+            .filter(|step| step.id.as_str().starts_with(RUNNER_PREFIX))
+            .map(|step| step.id.as_str())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(inherited, expected_ids, "{tier:?} acceptance partitions");
+    }
+}
+
+#[test]
+fn acceptance_partitions_bind_only_the_artifacts_and_capabilities_they_consume() {
+    let steps = acceptance_steps();
+    let runners = acceptance_runners(&steps);
+    let by_partition = runners
+        .into_iter()
+        .map(|step| {
+            let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
+                unreachable!();
+            };
+            (artifact.partition, step)
+        })
+        .collect::<BTreeMap<_, _>>();
+
+    let expectations = [
+        (
+            AcceptancePartition::Headless,
+            vec![
+                ACCEPTANCE_ACACIA_CLI,
+                ACCEPTANCE_TEST_WORKER,
+                ACCEPTANCE_NATIVE_SCRIPT_PROBE,
+            ],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+                "ACACIA_REQUIRE_NATIVE_FFI",
+            ]),
+        ),
+        (AcceptancePartition::Network, vec![], BTreeSet::new()),
+        (
+            AcceptancePartition::Editor,
+            vec![
+                ACCEPTANCE_ACACIA_CLI,
+                IMPORT_FIXTURE_WORKER,
+                ACCEPTANCE_EDITOR_UI_DRIVER,
+            ],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+                "ACACIA_REQUIRE_UNIX_EDITOR_HOST",
+            ]),
+        ),
+        (
+            AcceptancePartition::Gpu,
+            vec![ACCEPTANCE_TEST_WORKER],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+                "ACACIA_REQUIRE_GPU",
+            ]),
+        ),
+        (
+            AcceptancePartition::Managed,
+            vec![ACCEPTANCE_TEST_WORKER],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+                "ACACIA_REQUIRE_DOTNET",
+                "ACACIA_REQUIRE_NATIVE_FFI",
+            ]),
+        ),
+        (
+            AcceptancePartition::AndroidArm64,
+            vec![ACCEPTANCE_TEST_WORKER, IMPORT_FIXTURE_WORKER],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_ANDROID_TOOLCHAIN",
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+            ]),
+        ),
+        (
+            AcceptancePartition::WebWasm32,
+            vec![
+                ACCEPTANCE_TEST_WORKER,
+                IMPORT_FIXTURE_WORKER,
+                ACCEPTANCE_WASM_BINDGEN,
+            ],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+                "ACACIA_REQUIRE_WEB_TOOLCHAIN",
+            ]),
+        ),
+        (
+            AcceptancePartition::Windows,
+            vec![],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+                "ACACIA_REQUIRE_TARGET_DEVICE",
+            ]),
+        ),
+        (
+            AcceptancePartition::Ios,
+            vec![],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+                "ACACIA_REQUIRE_TARGET_DEVICE",
+            ]),
+        ),
+        (
+            AcceptancePartition::Android,
+            vec![],
+            BTreeSet::from([
+                "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
+                "ACACIA_REQUIRE_TARGET_DEVICE",
+            ]),
+        ),
+    ];
+    for (partition, artifacts, capabilities) in expectations {
+        let step = by_partition[&partition];
+        assert_eq!(required_paths(step), artifacts, "{}", partition.selector());
+        assert_eq!(
+            capability_environment(step),
+            capabilities,
+            "{}",
+            partition.selector()
         );
     }
 }
 
 #[test]
 fn acceptance_gate_cannot_inherit_external_execution_selection() {
-    let step = acceptance_steps()
-        .into_iter()
-        .find(|step| step.id.as_str() == "acceptance.automated-headless-scenarios")
-        .unwrap();
-
-    assert_eq!(
-        step.env
-            .iter()
-            .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_AUTOMATION"),
-        Some(&("ACACIA_ACCEPTANCE_AUTOMATION", "automated")),
-        "the command environment must replace any inherited automation override"
-    );
-    assert_eq!(
-        step.env
-            .iter()
-            .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_ENVIRONMENT"),
-        Some(&("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless")),
-        "the command environment must replace any inherited environment override"
-    );
+    for step in acceptance_runners(&acceptance_steps()) {
+        let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
+            unreachable!();
+        };
+        assert_eq!(
+            step.env
+                .iter()
+                .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_AUTOMATION"),
+            Some(&("ACACIA_ACCEPTANCE_AUTOMATION", "automated")),
+            "{} automation",
+            artifact.partition.selector()
+        );
+        assert_eq!(
+            step.env
+                .iter()
+                .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_ENVIRONMENT"),
+            Some(&(
+                "ACACIA_ACCEPTANCE_ENVIRONMENT",
+                artifact.partition.environment()
+            )),
+            "{} environment",
+            artifact.partition.selector()
+        );
+        match artifact.partition.platform_target() {
+            Some(target) => {
+                assert_eq!(
+                    step.env
+                        .iter()
+                        .find(|(key, _)| *key == "ACACIA_ACCEPTANCE_TARGET"),
+                    Some(&("ACACIA_ACCEPTANCE_TARGET", target))
+                );
+                assert!(!step.removed_env.contains(&"ACACIA_ACCEPTANCE_TARGET"));
+            }
+            None => {
+                assert!(step
+                    .env
+                    .iter()
+                    .all(|(key, _)| *key != "ACACIA_ACCEPTANCE_TARGET"));
+                assert_eq!(step.removed_env, vec!["ACACIA_ACCEPTANCE_TARGET"]);
+            }
+        }
+    }
 }

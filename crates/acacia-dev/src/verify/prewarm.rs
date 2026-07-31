@@ -32,6 +32,7 @@ const VALUE_FLAGS: &[&str] = &[
 pub(crate) struct PrewarmCommand {
     pub(crate) args: Vec<String>,
     pub(crate) env: Vec<(&'static str, &'static str)>,
+    pub(crate) removed_env: Vec<&'static str>,
     pub(crate) workspace_env: Vec<(&'static str, &'static str)>,
 }
 
@@ -65,6 +66,7 @@ pub(crate) fn prewarm_commands(
         let command = PrewarmCommand {
             args,
             env: step.env.clone(),
+            removed_env: step.removed_env.clone(),
             workspace_env: step.workspace_env.clone(),
         };
         if !commands.contains(&command) {
@@ -184,6 +186,9 @@ fn run_one(
     let mut process = Command::new("cargo");
     process.current_dir(root);
     process.args(command.args.iter().map(OsStr::new));
+    for key in &command.removed_env {
+        process.env_remove(key);
+    }
     for (key, value) in &command.env {
         process.env(key, value);
     }

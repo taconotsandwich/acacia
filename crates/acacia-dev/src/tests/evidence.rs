@@ -321,7 +321,8 @@ fn libtest_evidence_accounts_for_every_suite_status_line() {
 
 #[test]
 fn acceptance_policy_requires_its_one_canonical_evidence_artifact() {
-    let policy = EvidencePolicy::acceptance_artifact("acceptance.ndjson");
+    let policy =
+        EvidencePolicy::acceptance_artifact("acceptance.ndjson", AcceptancePartition::Headless);
     let missing = policy.evidence_artifact_path_error(&[]).unwrap();
     assert!(missing.contains("acceptance.ndjson"), "{missing}");
     let wrong = policy
@@ -335,7 +336,8 @@ fn acceptance_policy_requires_its_one_canonical_evidence_artifact() {
 
 #[test]
 fn acceptance_artifact_policy_requires_the_exact_runner_command() {
-    let policy = EvidencePolicy::acceptance_artifact("acceptance.ndjson");
+    let policy =
+        EvidencePolicy::acceptance_artifact("acceptance.ndjson", AcceptancePartition::Headless);
     assert!(policy
         .configuration_error(
             "cargo",

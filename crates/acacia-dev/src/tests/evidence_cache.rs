@@ -248,7 +248,10 @@ fn test_bearing_commands_never_reuse_cached_passes() {
             "cargo",
             vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
         )
-        .with_evidence(EvidencePolicy::acceptance_artifact("acceptance.ndjson"))
+        .with_evidence(EvidencePolicy::acceptance_artifact(
+            "acceptance.ndjson",
+            AcceptancePartition::Headless,
+        ))
         .cache_eligible(),
         "canonical acceptance evidence must never reuse a prior output qualification"
     );

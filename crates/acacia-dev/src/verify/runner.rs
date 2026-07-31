@@ -332,7 +332,7 @@ fn run_with_output(
             )
             .map_err(|error| format!("write verifier step report: {error}"))?;
         }
-        let stop = report.outcome.blocks_success(options.tier) && !options.keep_going;
+        let stop = should_stop_after_step(step, &report, options.tier, options.keep_going);
         reports.push(report);
         if stop {
             break;
@@ -378,6 +378,17 @@ fn run_with_output(
     } else {
         Err(summary.failure_message())
     }
+}
+
+pub(crate) fn should_stop_after_step(
+    step: &Step,
+    report: &StepReport,
+    tier: VerifyTier,
+    keep_going: bool,
+) -> bool {
+    let qualified_acceptance_red =
+        step.evidence_policy.is_acceptance_artifact() && report.evidence.is_some();
+    report.outcome.blocks_success(tier) && !keep_going && !qualified_acceptance_red
 }
 
 #[cfg(test)]

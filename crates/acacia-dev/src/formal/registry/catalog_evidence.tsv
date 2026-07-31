@@ -37,6 +37,15 @@ formal.physics.3d-rapier	physics	headless
 formal.physics.2d-rapier	physics	headless
 formal.acceptance.feature-contract	acceptance	unix-desktop
 formal.acceptance.automated-headless-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-network-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-editor-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-gpu-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-managed-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-platform-android-arm64-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-platform-web-wasm32-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-platform-windows-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-platform-ios-scenarios	acceptance	unix-desktop
+formal.acceptance.automated-platform-android-scenarios	acceptance	unix-desktop
 formal.coreclr.scripted-play	coreclr	unix-desktop
 formal.coreclr.input-injection	coreclr	unix-desktop
 formal.coreclr.managed-abi-handshake	coreclr	unix-desktop

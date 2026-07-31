@@ -104,6 +104,61 @@ fn compact_normal_run_omits_the_expanded_plan() {
 }
 
 #[test]
+fn qualified_acceptance_red_does_not_hide_later_partitions() {
+    let step = Step::command(
+        "acceptance.fixture-red",
+        "qualified acceptance red",
+        "cargo",
+        vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
+    )
+    .with_evidence(EvidencePolicy::acceptance_artifact(
+        "acceptance.ndjson",
+        AcceptancePartition::Headless,
+    ))
+    .producing_workspace_evidence("acceptance.ndjson");
+    let report = StepReport {
+        id: step.id.as_str().to_owned(),
+        name: step.name.to_owned(),
+        command: step.command_words(),
+        evidence_policy: step.evidence_policy.descriptor(),
+        evidence: Some("canonical red document qualified".to_owned()),
+        duration: Duration::ZERO,
+        outcome: StepOutcome::Failed("product observations differ".to_owned()),
+        stdout_log: None,
+        stderr_log: None,
+    };
+    assert!(!should_stop_after_step(
+        &step,
+        &report,
+        VerifyTier::Acceptance,
+        false
+    ));
+
+    let mut infrastructure_failure = report.clone();
+    infrastructure_failure.evidence = None;
+    assert!(should_stop_after_step(
+        &step,
+        &infrastructure_failure,
+        VerifyTier::Acceptance,
+        false
+    ));
+
+    let ordinary = test_step("ordinary red", "false", vec![]);
+    assert!(should_stop_after_step(
+        &ordinary,
+        &report,
+        VerifyTier::Acceptance,
+        false
+    ));
+    assert!(!should_stop_after_step(
+        &ordinary,
+        &report,
+        VerifyTier::Acceptance,
+        true
+    ));
+}
+
+#[test]
 fn compact_passed_step_status_is_one_line_and_omits_log_paths() {
     let report = StepReport {
         id: "test.fixture".to_string(),

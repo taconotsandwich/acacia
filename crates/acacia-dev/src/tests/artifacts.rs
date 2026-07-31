@@ -60,6 +60,25 @@ fn workspace_environment_paths_are_resolved_absolutely() {
 }
 
 #[test]
+fn removed_environment_is_explicit_and_cannot_also_be_assigned() {
+    let step = test_step("controlled environment", "true", vec![])
+        .without_env("INHERITED_SELECTION");
+    assert!(step.configuration_error().is_none());
+    assert!(
+        step.command_words()
+            .contains(&"INHERITED_SELECTION=<unset>".to_owned())
+    );
+
+    let conflicting = step
+        .clone()
+        .with_env("INHERITED_SELECTION", "replacement");
+    assert!(conflicting.configuration_error().is_some());
+
+    let duplicate = step.without_env("INHERITED_SELECTION");
+    assert!(duplicate.configuration_error().is_some());
+}
+
+#[test]
 fn successful_process_without_declared_artifact_fails() {
     let temp = tempfile::tempdir().unwrap();
     let step = test_step("missing artifact", "true", vec![])
@@ -196,7 +215,10 @@ fn stale_acceptance_evidence_is_removed_before_the_runner_starts() {
         "cargo",
         vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"],
     )
-    .with_evidence(EvidencePolicy::acceptance_artifact(EVIDENCE_PATH))
+    .with_evidence(EvidencePolicy::acceptance_artifact(
+        EVIDENCE_PATH,
+        AcceptancePartition::Headless,
+    ))
     .producing_workspace_evidence(EVIDENCE_PATH)
     .with_env("PATH", path);
 

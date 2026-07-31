@@ -94,6 +94,7 @@ pub(super) fn step_fingerprints(
                 .env
                 .iter()
                 .map(|(key, _)| *key)
+                .chain(step.removed_env.iter().copied())
                 .chain(step.workspace_env.iter().map(|(key, _)| *key))
                 .collect::<Vec<_>>();
             let Some(environment_files) =

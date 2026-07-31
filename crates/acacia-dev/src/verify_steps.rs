@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use super::{
-    CargoTestTarget, DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact, EvidencePolicy,
-    HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite,
+    AcceptancePartition, CargoTestTarget, DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact,
+    EvidencePolicy, HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite,
     RequiredCapabilityKind, Step, UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
 };
 

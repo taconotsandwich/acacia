@@ -37,6 +37,15 @@ physics.3d-rapier	formal.physics.3d-rapier
 physics.2d-rapier	formal.physics.2d-rapier
 acceptance.feature-contract	formal.acceptance.feature-contract
 acceptance.automated-headless-scenarios	formal.acceptance.automated-headless-scenarios
+acceptance.automated-network-scenarios	formal.acceptance.automated-network-scenarios
+acceptance.automated-editor-scenarios	formal.acceptance.automated-editor-scenarios
+acceptance.automated-gpu-scenarios	formal.acceptance.automated-gpu-scenarios
+acceptance.automated-managed-scenarios	formal.acceptance.automated-managed-scenarios
+acceptance.automated-platform-android-arm64-scenarios	formal.acceptance.automated-platform-android-arm64-scenarios
+acceptance.automated-platform-web-wasm32-scenarios	formal.acceptance.automated-platform-web-wasm32-scenarios
+acceptance.automated-platform-windows-scenarios	formal.acceptance.automated-platform-windows-scenarios
+acceptance.automated-platform-ios-scenarios	formal.acceptance.automated-platform-ios-scenarios
+acceptance.automated-platform-android-scenarios	formal.acceptance.automated-platform-android-scenarios
 coreclr.scripted-play	formal.coreclr.scripted-play
 coreclr.input-injection	formal.coreclr.input-injection
 coreclr.managed-abi-handshake	formal.coreclr.managed-abi-handshake

@@ -282,10 +282,10 @@ mod tests {
     use super::*;
 
     fn approved_save_bytes() -> Vec<u8> {
-        crate::scenario::reviewed_persistence::decode_hex(include_str!(
-            "../../../tests/fixtures/persistence_state/artifacts/approved-save.hex"
-        ))
-        .unwrap()
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/persistence_state/artifacts/approved-save.hex");
+        let encoded = std::fs::read_to_string(path).unwrap();
+        crate::scenario::reviewed_persistence::decode_hex(&encoded).unwrap()
     }
 
     #[test]

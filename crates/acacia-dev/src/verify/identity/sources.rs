@@ -1,3 +1,8 @@
+mod reviewed_acceptance;
+
+pub(super) const REVIEWED_ACCEPTANCE_SOURCES: &[(&str, &str)] =
+    reviewed_acceptance::REVIEWED_ACCEPTANCE_SOURCES;
+
 pub(super) const ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
     (
         "crates/acacia-acceptance/Cargo.toml",

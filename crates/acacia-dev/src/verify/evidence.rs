@@ -83,6 +83,75 @@ pub(crate) struct CompletedProcessEvidence<'a> {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AcceptanceArtifact {
     pub(crate) path: &'static str,
+    pub(crate) partition: AcceptancePartition,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum AcceptancePartition {
+    Headless,
+    Editor,
+    Gpu,
+    Managed,
+    Network,
+    AndroidArm64,
+    WebWasm32,
+    Windows,
+    Ios,
+    Android,
+}
+
+impl AcceptancePartition {
+    pub(crate) const ALL: [Self; 10] = [
+        Self::Headless,
+        Self::Editor,
+        Self::Gpu,
+        Self::Managed,
+        Self::Network,
+        Self::AndroidArm64,
+        Self::WebWasm32,
+        Self::Windows,
+        Self::Ios,
+        Self::Android,
+    ];
+
+    pub(crate) const fn selector(self) -> &'static str {
+        match self {
+            Self::Headless => "automated/headless",
+            Self::Editor => "automated/editor",
+            Self::Gpu => "automated/gpu",
+            Self::Managed => "automated/managed",
+            Self::Network => "automated/network",
+            Self::AndroidArm64 => "automated/platform/android-arm64",
+            Self::WebWasm32 => "automated/platform/web-wasm32",
+            Self::Windows => "automated/platform/windows",
+            Self::Ios => "automated/platform/ios",
+            Self::Android => "automated/platform/android",
+        }
+    }
+
+    pub(crate) const fn environment(self) -> &'static str {
+        match self {
+            Self::Headless => "headless",
+            Self::Editor => "editor",
+            Self::Gpu => "gpu",
+            Self::Managed => "managed",
+            Self::Network => "network",
+            Self::AndroidArm64 | Self::WebWasm32 | Self::Windows | Self::Ios | Self::Android => {
+                "platform"
+            }
+        }
+    }
+
+    pub(crate) const fn platform_target(self) -> Option<&'static str> {
+        match self {
+            Self::Headless | Self::Editor | Self::Gpu | Self::Managed | Self::Network => None,
+            Self::AndroidArm64 => Some("android-arm64"),
+            Self::WebWasm32 => Some("web-wasm32"),
+            Self::Windows => Some("windows"),
+            Self::Ios => Some("ios"),
+            Self::Android => Some("android"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -137,8 +206,11 @@ impl EvidencePolicy {
         })
     }
 
-    pub(crate) const fn acceptance_artifact(path: &'static str) -> Self {
-        Self::AcceptanceArtifact(AcceptanceArtifact { path })
+    pub(crate) const fn acceptance_artifact(
+        path: &'static str,
+        partition: AcceptancePartition,
+    ) -> Self {
+        Self::AcceptanceArtifact(AcceptanceArtifact { path, partition })
     }
 
     pub(crate) fn artifact_inspection(program: &'static str, args: Vec<&'static str>) -> Self {
@@ -207,6 +279,10 @@ impl EvidencePolicy {
             Self::RequiredCapability(required) => required.oracle.is_dotnet_test(),
             _ => false,
         }
+    }
+
+    pub(crate) fn is_acceptance_artifact(&self) -> bool {
+        matches!(self, Self::AcceptanceArtifact(_))
     }
 
     pub(crate) fn artifact_required_path_error(
@@ -312,8 +388,9 @@ impl EvidencePolicy {
                 format!("dotnet-test-target:{}", target.descriptor())
             }
             Self::AcceptanceArtifact(artifact) => format!(
-                "acceptance-artifact:path={:?}:target=automated/headless",
-                artifact.path
+                "acceptance-artifact:path={:?}:target={}",
+                artifact.path,
+                artifact.partition.selector()
             ),
             Self::RequiredCapability(required) => format!(
                 "required-capability:{}:{}",
@@ -338,7 +415,7 @@ impl EvidencePolicy {
             Self::AcceptanceArtifact(artifact) => json!({
                 "kind": self.kind(),
                 "path": artifact.path,
-                "target": "automated/headless",
+                "target": artifact.partition.selector(),
                 "mediaType": "application/vnd.acacia.acceptance.automated-evidence+ndjson",
             }),
             Self::RequiredCapability(required) => json!({

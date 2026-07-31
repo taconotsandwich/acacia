@@ -5,7 +5,7 @@ use super::{captured_output, AcceptanceArtifact, EvidenceArtifact};
 #[cfg(unix)]
 use acacia_acceptance::{
     qualify_published_acceptance_report, AcceptanceEnvironment, AutomatedEvidenceEnvelope,
-    AutomationMode, ExecutionTarget, FINAL_MARKER,
+    AutomationMode, ExecutionTarget, PlatformTarget, FINAL_MARKER,
 };
 
 pub(super) fn qualify_acceptance_artifact(
@@ -30,7 +30,7 @@ pub(super) fn qualify_acceptance_artifact(
         ));
     }
     qualify_document(
-        artifact.path,
+        artifact,
         repository_root,
         evidence.bytes,
         process_success,
@@ -41,16 +41,17 @@ pub(super) fn qualify_acceptance_artifact(
 
 #[cfg(unix)]
 fn qualify_document(
-    path: &str,
+    artifact: &AcceptanceArtifact,
     repository_root: &Path,
     bytes: &[u8],
     process_success: bool,
     stdout: Option<&str>,
     stderr: Option<&str>,
 ) -> Result<String, String> {
+    let path = artifact.path;
     let envelope = AutomatedEvidenceEnvelope::parse(bytes)
         .map_err(|error| format!("canonical acceptance artifact `{path}` is invalid: {error}"))?;
-    let expected = ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Headless);
+    let expected = expected_target(artifact.partition);
     if envelope.target() != expected {
         return Err(format!(
             "canonical acceptance artifact `{path}` targets {}; expected {expected}",
@@ -82,7 +83,7 @@ fn qualify_document(
 
 #[cfg(not(unix))]
 fn qualify_document(
-    _path: &str,
+    _artifact: &AcceptanceArtifact,
     _repository_root: &Path,
     _bytes: &[u8],
     _process_success: bool,
@@ -90,6 +91,41 @@ fn qualify_document(
     _stderr: Option<&str>,
 ) -> Result<String, String> {
     Err("canonical acceptance artifact inspection is supported only on Unix hosts".to_owned())
+}
+
+#[cfg(unix)]
+fn expected_target(partition: super::AcceptancePartition) -> ExecutionTarget {
+    use super::AcceptancePartition;
+
+    let automation = AutomationMode::Automated;
+    match partition {
+        AcceptancePartition::Headless => {
+            ExecutionTarget::new(automation, AcceptanceEnvironment::Headless)
+        }
+        AcceptancePartition::Editor => {
+            ExecutionTarget::new(automation, AcceptanceEnvironment::Editor)
+        }
+        AcceptancePartition::Gpu => ExecutionTarget::new(automation, AcceptanceEnvironment::Gpu),
+        AcceptancePartition::Managed => {
+            ExecutionTarget::new(automation, AcceptanceEnvironment::Managed)
+        }
+        AcceptancePartition::Network => {
+            ExecutionTarget::new(automation, AcceptanceEnvironment::Network)
+        }
+        AcceptancePartition::AndroidArm64 => {
+            ExecutionTarget::for_platform(automation, PlatformTarget::AndroidArm64)
+        }
+        AcceptancePartition::WebWasm32 => {
+            ExecutionTarget::for_platform(automation, PlatformTarget::WebWasm32)
+        }
+        AcceptancePartition::Windows => {
+            ExecutionTarget::for_platform(automation, PlatformTarget::Windows)
+        }
+        AcceptancePartition::Ios => ExecutionTarget::for_platform(automation, PlatformTarget::Ios),
+        AcceptancePartition::Android => {
+            ExecutionTarget::for_platform(automation, PlatformTarget::Android)
+        }
+    }
 }
 
 fn require_exact_marker(output: &str, prefix: &str, marker: &str) -> Result<(), String> {
@@ -183,6 +219,7 @@ mod tests {
     fn malformed_or_noncanonical_artifact_cannot_reach_marker_qualification() {
         let policy = AcceptanceArtifact {
             path: "acceptance.ndjson",
+            partition: super::super::AcceptancePartition::Headless,
         };
         for bytes in [
             b"not NDJSON".as_slice(),

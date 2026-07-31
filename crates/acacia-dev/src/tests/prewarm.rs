@@ -191,16 +191,18 @@ fn prewarm_honors_the_skip_closure() {
 }
 
 #[test]
-fn prewarm_preserves_workspace_environment_declarations() {
+fn prewarm_preserves_assigned_and_removed_environment_declarations() {
     let commands = derive_all(vec![test_step(
         "fixture-backed tests",
         "cargo",
         vec!["test", "-p", "acacia-editor", "--test", "workflows"],
     )
-    .with_workspace_env("WORKER", "target/fixture-worker")]);
+    .with_workspace_env("WORKER", "target/fixture-worker")
+    .without_env("INHERITED_SELECTION")]);
 
     assert_eq!(
         commands[0].workspace_env,
         vec![("WORKER", "target/fixture-worker")]
     );
+    assert_eq!(commands[0].removed_env, vec!["INHERITED_SELECTION"]);
 }
