@@ -68,6 +68,7 @@ default = [
     "acacia-tilemap",
     "acacia-import-aseprite",
     "acacia-light2d",
+    "acacia-post",
     "acacia-render3d",
     "acacia-import-gltf",
     "acacia-import-fbx",
@@ -123,7 +124,10 @@ acacia-render2d = [
     "dep:glob",
     "acacia-import-support/sprite",
 ]
-acacia-render3d = ["acacia-render"]
+acacia-render3d = [
+    "acacia-render",
+    "acacia-post",
+]
 acacia-terrain = [
     "acacia-render3d",
     "dep:acacia-terrain-import",
@@ -209,6 +213,7 @@ acacia-tilemap = [
     "dep:zstd",
 ]
 acacia-compute = ["acacia-render"]
+acacia-post = ["acacia-render"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

@@ -45,10 +45,11 @@ acacia-render2d = [
 ]
 acacia-render3d = [
     "acacia-render",
+    "acacia-post",
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
-    "dep:acacia-post",
+    "acacia-post/post3d",
     "acacia-render/render3d",
     "internal-core3d",
 ]
@@ -168,6 +169,10 @@ acacia-compute = [
     "acacia-render",
     "acacia-gpu/compute",
     "acacia-shader/compute",
+]
+acacia-post = [
+    "acacia-render",
+    "dep:acacia-post",
 ]
 
 [dependencies]

@@ -18,6 +18,7 @@ server = []
 shader-authoring = ["post3d", "acacia-shader/authoring"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }

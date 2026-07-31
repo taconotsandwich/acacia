@@ -40,6 +40,7 @@ impl RenderFeature for PluginFeature {
 fn full_registry() -> RenderFeatureConstructorRegistry {
     let mut registry = RenderFeatureConstructorRegistry::new();
     acacia_material::register_authored_feature_constructors(&mut registry);
+    acacia_post::register_authored_feature_constructors(&mut registry);
     acacia_ui_paint::register_authored_feature_constructors(&mut registry);
     acacia_render2d::render_plugin::register_authored_feature_constructors(&mut registry);
     registry

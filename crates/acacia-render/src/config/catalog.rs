@@ -27,8 +27,8 @@ pub struct AuthoredFeatureDescriptor {
     /// it. This is distinct from `domain`: `domain` records which renderer kind
     /// may *author* the feature, while this records which package *implements*
     /// it. `acacia::composite`, for example, is `Shared` (any renderer may
-    /// author it) yet implemented by `acacia-material`, so it requires the
-    /// `acacia-render3d` package.
+    /// author it) and implemented by the dimension-neutral `acacia-post`, so a
+    /// 2D-only build reaches it without the `acacia-render3d` package.
     pub required_package: &'static str,
     pub replacement_supported: bool,
 }
@@ -55,6 +55,7 @@ const RENDERER_3D: AuthoredFeatureDomain = AuthoredFeatureDomain::Renderer3D;
 
 /// Engine package ids that implement authored render features. Each catalog
 /// entry names the one whose crate constructs its `RenderFeature`.
+const PKG_POST: &str = "acacia-post";
 const PKG_RENDER2D: &str = "acacia-render2d";
 const PKG_RENDER3D: &str = "acacia-render3d";
 const PKG_UI: &str = "acacia-ui";
@@ -134,28 +135,28 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         "AcaciaBloomFeature",
         "acacia::bloom",
         SHARED,
-        PKG_RENDER3D,
+        PKG_POST,
         true,
     ),
     descriptor(
         "AcaciaColorGradingFeature",
         "acacia::color_grading",
         SHARED,
-        PKG_RENDER3D,
+        PKG_POST,
         true,
     ),
     descriptor(
         "AcaciaTonemapFeature",
         "acacia::tonemap",
         SHARED,
-        PKG_RENDER3D,
+        PKG_POST,
         true,
     ),
     descriptor(
         "AcaciaAntiAliasingFeature",
         "acacia::anti_aliasing",
         SHARED,
-        PKG_RENDER3D,
+        PKG_POST,
         true,
     ),
     descriptor(
@@ -190,7 +191,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         "AcaciaCompositeFeature",
         "acacia::composite",
         SHARED,
-        PKG_RENDER3D,
+        PKG_POST,
         true,
     ),
     descriptor(

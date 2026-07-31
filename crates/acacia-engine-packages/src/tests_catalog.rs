@@ -294,7 +294,11 @@ fn editor_package_build_manifest_reports_missing_packages() {
     assert!(!manifest.supports(&full));
     assert_eq!(
         manifest.missing_packages(&full),
-        vec!["acacia-render".to_string(), "acacia-render3d".to_string()]
+        vec![
+            "acacia-post".to_string(),
+            "acacia-render".to_string(),
+            "acacia-render3d".to_string()
+        ]
     );
 }
 

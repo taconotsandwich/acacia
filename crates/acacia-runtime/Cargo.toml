@@ -189,9 +189,11 @@ acacia-render2d = [
 ]
 acacia-render3d = [
     "acacia-render",
+    "acacia-post",
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
+    "acacia-post/post3d",
     "acacia-render/render3d",
     "internal-core3d",
     "acacia-animation?/runtime-render",
@@ -355,6 +357,11 @@ acacia-compute = [
     "acacia-shader/compute",
     "acacia-script-cs?/acacia-compute",
 ]
+acacia-post = [
+    "acacia-render",
+    "dep:acacia-post",
+    "acacia-script-cs?/acacia-post",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -393,6 +400,7 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
+acacia-post = { path = "../acacia-post", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }

@@ -5,6 +5,12 @@ use crate::RuntimeConfig;
 pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
+    #[cfg(all(feature = "acacia-post", not(feature = "server")))]
+    if config.has_package("acacia-post") {
+        acacia_post::register_authored_feature_constructors(
+            acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
+        );
+    }
     #[cfg(all(feature = "acacia-render3d", not(feature = "server")))]
     if config.has_package("acacia-render3d") {
         app.add_plugin(acacia_material::UnlitPlugin);

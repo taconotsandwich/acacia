@@ -7,11 +7,15 @@ const RENDERER_ASSET_ID: &str = "1b90585d-16a8-4d97-b2a2-816aa7b422bc";
 const RENDER2D_FEATURE_ID: &str = "a0a4fa2d-fd81-4db4-9feb-d4f8c8fce7c6";
 const UI_OVERLAY_FEATURE_ID: &str = "d78501c8-6036-4ff5-9aba-40461c15663b";
 const COMPOSITE_FEATURE_ID: &str = "83e9e13d-6e88-48ab-b164-c6d928ff0dc9";
+const TONEMAP_FEATURE_ID: &str = "5c0a4a58-1f0e-4f6c-9d3a-2b7c1e4f8a91";
+const BLOOM_FEATURE_ID: &str = "0f2d6b34-77c5-4c0e-8a1b-9d5e3f6a2c40";
+const ANTI_ALIASING_FEATURE_ID: &str = "e41b8f92-3a6d-4c57-b0e8-71c2d9a45f6b";
 
 /// Author a Camera2D renderer project: an `acacia.toml` enabling `packages`, an
-/// asset registry mapping every feature id, the three feature `.acaciadata`
-/// files (render2d, ui_overlay, composite), and a renderer that references the
-/// given `feature_ids`, selected as the project's default 2D renderer.
+/// asset registry mapping every feature id, the feature `.acaciadata` files
+/// (render2d, ui_overlay, composite, tonemap, bloom, anti_aliasing), and a
+/// renderer that references the given `feature_ids`, selected as the project's
+/// default 2D renderer.
 fn write_2d_renderer_project(
     project_dir: &std::path::Path,
     packages: &str,
@@ -40,7 +44,7 @@ enabled = [{packages}]
         )
     };
     let registry = format!(
-        "schema = 2\n{}{}{}{}",
+        "schema = 2\n{}{}{}{}{}{}{}",
         asset_entry(
             RENDERER_ASSET_ID,
             "rendering/default_renderer.acaciadata",
@@ -60,6 +64,21 @@ enabled = [{packages}]
             COMPOSITE_FEATURE_ID,
             "rendering/feature_composite.acaciadata",
             "AcaciaCompositeFeature"
+        ),
+        asset_entry(
+            TONEMAP_FEATURE_ID,
+            "rendering/feature_tonemap.acaciadata",
+            "AcaciaTonemapFeature"
+        ),
+        asset_entry(
+            BLOOM_FEATURE_ID,
+            "rendering/feature_bloom.acaciadata",
+            "AcaciaBloomFeature"
+        ),
+        asset_entry(
+            ANTI_ALIASING_FEATURE_ID,
+            "rendering/feature_anti_aliasing.acaciadata",
+            "AcaciaAntiAliasingFeature"
         ),
     );
     let registry = acacia_asset::AssetRegistry::from_toml(&registry).unwrap();
@@ -82,6 +101,21 @@ enabled = [{packages}]
         project_dir,
         "assets/rendering/feature_ui_overlay.acaciadata",
         "type = \"AcaciaUiOverlayFeature\"\norder = 30\n",
+    );
+    write_settings_file(
+        project_dir,
+        "assets/rendering/feature_tonemap.acaciadata",
+        "type = \"AcaciaTonemapFeature\"\norder = 5\n",
+    );
+    write_settings_file(
+        project_dir,
+        "assets/rendering/feature_bloom.acaciadata",
+        "type = \"AcaciaBloomFeature\"\norder = 6\n",
+    );
+    write_settings_file(
+        project_dir,
+        "assets/rendering/feature_anti_aliasing.acaciadata",
+        "type = \"AcaciaAntiAliasingFeature\"\norder = 7\n",
     );
 
     let refs = feature_ids
@@ -126,7 +160,7 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
 }
 
 #[test]
-fn renderer_pipeline_rejects_3d_feature_in_2d_build() {
+fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_2d_renderer_project(
@@ -147,8 +181,44 @@ fn renderer_pipeline_rejects_3d_feature_in_2d_build() {
         "error should name the offending feature: {err}"
     );
     assert!(
-        err.contains("acacia-render3d"),
+        err.contains("acacia-post"),
         "error should name the missing implementing package: {err}"
+    );
+}
+
+#[test]
+fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
+    // The liberation guard: the shared post effects are implemented by the
+    // dimension-neutral acacia-post package, so a 2D-only build enabling it may
+    // bake bloom, tone mapping, anti-aliasing and the composite without ever
+    // enabling acacia-render3d.
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_2d_renderer_project(
+        project_dir,
+        "\"acacia-render2d\", \"acacia-post\"",
+        &[
+            TONEMAP_FEATURE_ID,
+            BLOOM_FEATURE_ID,
+            ANTI_ALIASING_FEATURE_ID,
+            RENDER2D_FEATURE_ID,
+            COMPOSITE_FEATURE_ID,
+        ],
+        &test_target(),
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    assert!(
+        !ctx.engine_packages.contains("acacia-render3d"),
+        "the fixture must stay 2D-only: {:?}",
+        ctx.engine_packages.enabled()
+    );
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert!(
+        manifest.renderer_pipeline.is_some(),
+        "a 2D build with acacia-post should bake the shared post effects"
     );
 }
 

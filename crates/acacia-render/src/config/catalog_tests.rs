@@ -91,13 +91,13 @@ fn lookup_resolves_fully_qualified_managed_type() {
 #[test]
 fn every_feature_maps_to_a_known_implementing_package() {
     // Build-time validation relies on every catalog feature naming exactly
-    // one of the three engine packages that implement render features. A new
+    // one of the four engine packages that implement render features. A new
     // feature backed by some other package must extend this set deliberately.
     for feature in FEATURES {
         assert!(
             matches!(
                 feature.required_package,
-                PKG_RENDER2D | PKG_RENDER3D | PKG_UI
+                PKG_POST | PKG_RENDER2D | PKG_RENDER3D | PKG_UI
             ),
             "{} names unknown implementing package {}",
             feature.authored_type,
@@ -115,9 +115,9 @@ fn every_feature_maps_to_a_known_implementing_package() {
 #[test]
 fn required_package_pins_representative_features() {
     // Spot-check the mapping's load-bearing cases: the 2D renderer feature is
-    // implemented by the 2D package, UI features by the UI package, and
-    // `composite` -- authored by any renderer yet implemented downstream in
-    // `acacia-material` -- requires the 3D package despite its Shared domain.
+    // implemented by the 2D package, UI features by the UI package, the shared
+    // post effects by the dimension-neutral post package, and the 3D-only
+    // effects by the 3D package.
     assert_eq!(
         authored_feature_required_package("acacia::render2d"),
         Some(PKG_RENDER2D)
@@ -128,6 +128,14 @@ fn required_package_pins_representative_features() {
     );
     assert_eq!(
         authored_feature_required_package("acacia::composite"),
+        Some(PKG_POST)
+    );
+    assert_eq!(
+        authored_feature_required_package("acacia::bloom"),
+        Some(PKG_POST)
+    );
+    assert_eq!(
+        authored_feature_required_package("acacia::ssao"),
         Some(PKG_RENDER3D)
     );
     assert_eq!(authored_feature_required_package("acacia::unknown"), None);

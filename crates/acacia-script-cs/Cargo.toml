@@ -25,6 +25,7 @@ acacia-render2d = [
 ]
 acacia-render3d = [
     "acacia-render",
+    "acacia-post",
     "acacia-scripting-ffi/acacia-render3d",
 ]
 acacia-ui = [
@@ -133,6 +134,10 @@ acacia-tilemap = [
 acacia-compute = [
     "acacia-render",
     "acacia-scripting-ffi/acacia-compute",
+]
+acacia-post = [
+    "acacia-render",
+    "acacia-scripting-ffi/acacia-post",
 ]
 
 [dependencies]

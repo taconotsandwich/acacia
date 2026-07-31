@@ -19,6 +19,7 @@ default = [
     "editor-package-acacia-tilemap",
     "editor-package-acacia-import-aseprite",
     "editor-package-acacia-light2d",
+    "editor-package-acacia-post",
     "editor-package-acacia-render3d",
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
@@ -55,7 +56,10 @@ editor-package-acacia-import-aseprite = [
     "editor-package-acacia-render2d",
     "editor-package-acacia-tilemap",
 ]
-editor-package-acacia-render3d = ["editor-package-acacia-render"]
+editor-package-acacia-render3d = [
+    "editor-package-acacia-render",
+    "editor-package-acacia-post",
+]
 editor-package-acacia-terrain = [
     "editor-package-acacia-render3d",
     "dep:acacia-terrain",
@@ -152,6 +156,7 @@ editor-package-acacia-tilemap = [
     "acacia-tilemap/authoring",
 ]
 editor-package-acacia-compute = ["editor-package-acacia-render"]
+editor-package-acacia-post = ["editor-package-acacia-render"]
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }

@@ -29,6 +29,7 @@ impl RenderFeature for TestFeature {
 fn populated_registry() -> RenderFeatureConstructorRegistry {
     let mut registry = RenderFeatureConstructorRegistry::new();
     acacia_material::register_authored_feature_constructors(&mut registry);
+    acacia_post::register_authored_feature_constructors(&mut registry);
     #[cfg(feature = "acacia-ui")]
     acacia_ui_paint::register_authored_feature_constructors(&mut registry);
     #[cfg(feature = "acacia-render2d")]

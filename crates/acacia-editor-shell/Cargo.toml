@@ -140,6 +140,7 @@ default = [
     "editor-package-acacia-tilemap",
     "editor-package-acacia-import-aseprite",
     "editor-package-acacia-light2d",
+    "editor-package-acacia-post",
     "editor-package-acacia-render3d",
     "editor-package-acacia-import-gltf",
     "editor-package-acacia-import-fbx",
@@ -204,10 +205,11 @@ editor-package-acacia-import-aseprite = [
 ]
 editor-package-acacia-render3d = [
     "editor-package-acacia-render",
+    "editor-package-acacia-post",
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
-    "dep:acacia-post",
+    "acacia-post/post3d",
     "acacia-animation?/runtime-render",
     "acacia-editor?/editor-package-acacia-render3d",
     "acacia-editor-manifest/editor-package-acacia-render3d",
@@ -386,4 +388,11 @@ editor-package-acacia-compute = [
     "acacia-editor?/editor-package-acacia-compute",
     "acacia-editor-manifest/editor-package-acacia-compute",
     "acacia-editor-runtime/editor-package-acacia-compute",
+]
+editor-package-acacia-post = [
+    "editor-package-acacia-render",
+    "dep:acacia-post",
+    "acacia-editor?/editor-package-acacia-post",
+    "acacia-editor-manifest/editor-package-acacia-post",
+    "acacia-editor-runtime/editor-package-acacia-post",
 ]

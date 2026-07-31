@@ -1428,6 +1428,7 @@ dependencies = [
 name = "acacia-post"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -1622,6 +1623,7 @@ dependencies = [
  "acacia-physics2d-rapier",
  "acacia-physics3d",
  "acacia-physics3d-rapier",
+ "acacia-post",
  "acacia-render",
  "acacia-render2d",
  "acacia-script-cs",

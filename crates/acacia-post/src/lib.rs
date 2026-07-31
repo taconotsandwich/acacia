@@ -3,6 +3,7 @@
 //! SSAO, SSR and volumetrics sit behind the `post3d` feature.
 
 pub mod anti_aliasing;
+mod authored_features;
 pub mod bloom;
 pub mod color_grading;
 pub mod composite;
@@ -34,6 +35,7 @@ pub mod volumetric;
 pub mod volumetric_config;
 
 pub use anti_aliasing::{AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode};
+pub use authored_features::register_authored_feature_constructors;
 pub use bloom::{BloomConfig, BloomFeature};
 pub use color_grading::{ColorGradingConfig, ColorGradingFeature, ColorGradingMode};
 pub use composite::CompositeFeature;

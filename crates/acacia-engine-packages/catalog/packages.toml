@@ -209,23 +209,43 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-light2d"]
 editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-light2d", "acacia-editor-manifest/editor-package-acacia-light2d", "acacia-editor-runtime/editor-package-acacia-light2d"]
 
 [[packages]]
+id = "acacia-post"
+display_name = "Post Processing"
+description = "Dimension-neutral fullscreen post effects: bloom, color grading, tone mapping, anti-aliasing, and the swapchain composite."
+kind = "optional"
+domain = "feature"
+server_runtime_features = []
+requires = ["acacia-render"]
+crates = ["acacia-post"]
+runtime_features = ["acacia-post"]
+editor_features = ["editor-package-acacia-post"]
+runtime_feature_entries = ["dep:acacia-post", "acacia-script-cs?/acacia-post"]
+import_feature_entries = []
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-post"]
+scripting_ffi_feature_entries = ["dep:acacia-post"]
+editor_feature_entries = ["acacia-import/acacia-post"]
+editor_manifest_feature_entries = []
+editor_runtime_feature_entries = ["acacia-runtime/acacia-post"]
+editor_shell_feature_entries = ["dep:acacia-post", "acacia-editor?/editor-package-acacia-post", "acacia-editor-manifest/editor-package-acacia-post", "acacia-editor-runtime/editor-package-acacia-post"]
+
+[[packages]]
 id = "acacia-render3d"
 display_name = "3D Rendering"
 description = "3D renderer, meshes, materials, lights, Camera3D, sky, and post effects."
 kind = "optional"
 domain = "feature"
 server_runtime_features = []
-requires = ["acacia-render"]
-crates = ["acacia-light", "acacia-line", "acacia-material", "acacia-mesh", "acacia-post", "acacia-skybox"]
+requires = ["acacia-render", "acacia-post"]
+crates = ["acacia-light", "acacia-line", "acacia-material", "acacia-mesh", "acacia-skybox"]
 runtime_features = ["acacia-render3d"]
 editor_features = ["editor-package-acacia-render3d"]
-runtime_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-render/render3d", "internal-core3d", "acacia-animation?/runtime-render", "acacia-script-cs?/acacia-render3d"]
+runtime_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-post/post3d", "acacia-render/render3d", "internal-core3d", "acacia-animation?/runtime-render", "acacia-script-cs?/acacia-render3d"]
 import_feature_entries = []
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-render3d"]
-scripting_ffi_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-post", "acacia-render/render3d", "internal-core3d"]
+scripting_ffi_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-post/post3d", "acacia-render/render3d", "internal-core3d"]
 editor_feature_entries = ["dep:acacia-light", "dep:acacia-mesh", "acacia-import/acacia-render3d"]
 editor_runtime_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-animation?/runtime-render", "acacia-runtime/acacia-render3d"]
-editor_shell_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-post", "acacia-animation?/runtime-render", "acacia-editor?/editor-package-acacia-render3d", "acacia-editor-manifest/editor-package-acacia-render3d", "acacia-editor-runtime/editor-package-acacia-render3d"]
+editor_shell_feature_entries = ["dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-post/post3d", "acacia-animation?/runtime-render", "acacia-editor?/editor-package-acacia-render3d", "acacia-editor-manifest/editor-package-acacia-render3d", "acacia-editor-runtime/editor-package-acacia-render3d"]
 
 [[packages]]
 id = "acacia-import-gltf"
