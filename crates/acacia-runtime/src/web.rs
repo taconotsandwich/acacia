@@ -132,7 +132,10 @@ async fn build_web_app(
         }
         if web_2d_only {
             #[cfg(feature = "acacia-render2d")]
-            plugins::render::add_2d_render_pipeline(app);
+            {
+                plugins::render::add_2d_render_pipeline(app);
+                plugins::render::add_post_plugins(app, &config);
+            }
         } else {
             plugins::render::add_platform_plugins_after_gpu(app, &config);
         }

@@ -32,8 +32,18 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         ),
     },
     PlayerShaderGroup {
+        enabled_by_any: &["acacia-post"],
+        registry: (
+            "acacia-post/shared",
+            acacia_post::shader_registry::SHARED_VARIANT_SETS,
+        ),
+    },
+    PlayerShaderGroup {
         enabled_by_any: &["acacia-render3d"],
-        registry: ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
+        registry: (
+            "acacia-post/post3d",
+            acacia_post::shader_registry::POST3D_VARIANT_SETS,
+        ),
     },
     PlayerShaderGroup {
         enabled_by_any: &["acacia-render2d"],
@@ -141,12 +151,31 @@ mod tests {
     }
 
     #[test]
+    fn post_package_selects_the_shared_effects_without_the_3d_passes() {
+        let registries =
+            player_shader_registries(&["acacia-render", "acacia-render2d", "acacia-post"]);
+        let names = set_names(&registries);
+        assert!(names.is_superset(&BTreeSet::from([
+            "anti_aliasing",
+            "bloom_f16",
+            "bloom_f32",
+            "color_grading",
+            "fullscreen_tonemap",
+            "post_composite",
+        ])));
+        assert!(names
+            .iter()
+            .all(|name| !name.starts_with("ssao") && !name.starts_with("ssr")));
+    }
+
+    #[test]
     fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         let registries = player_shader_registries(&[
             "acacia-render",
             "acacia-render2d",
             "acacia-tilemap",
             "acacia-render3d",
+            "acacia-post",
             "acacia-light2d",
             "acacia-terrain",
             "acacia-ui",

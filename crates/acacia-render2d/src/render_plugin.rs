@@ -90,6 +90,15 @@ fn insert_render2d_feature(pipeline: &mut RenderPipeline, light2d_active: bool) 
         );
         return;
     }
+    // A pure-2D pipeline hosting the shared post chain has no other producer of
+    // the `hdr` slot tonemap consumes, so the painter pass fills it. With a 3D
+    // pass producing `hdr` the sprites belong after tonemap, on `ldr`.
+    if lit_target.is_none() {
+        if let Some(tonemap_index) = pure_2d_post_chain_index(pipeline) {
+            pipeline.insert_feature(tonemap_index, Box::new(Render2DFeature::with_target("hdr")));
+            return;
+        }
+    }
     if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
         pipeline.insert_feature(
             composite_index,
@@ -101,6 +110,13 @@ fn insert_render2d_feature(pipeline: &mut RenderPipeline, light2d_active: bool) 
             .unwrap_or_default();
         pipeline.add_feature(Box::new(feature));
     }
+}
+
+fn pure_2d_post_chain_index(pipeline: &RenderPipeline) -> Option<usize> {
+    if pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer") {
+        return None;
+    }
+    pipeline.feature_index("acacia::tonemap")
 }
 
 #[cfg(test)]
@@ -157,8 +173,11 @@ mod tests {
     }
 
     #[test]
-    fn plugin_targets_ldr_before_composite_when_composite_pipeline_present() {
+    fn plugin_targets_ldr_before_composite_when_a_3d_pass_produces_hdr() {
         let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::opaque_unlit",
+        }));
         pipeline.add_feature(Box::new(TestFeature {
             id: "acacia::tonemap",
         }));
@@ -176,6 +195,7 @@ mod tests {
         assert_eq!(
             ids,
             vec![
+                "acacia::opaque_unlit",
                 "acacia::tonemap",
                 "acacia::render2d",
                 "acacia::composite",

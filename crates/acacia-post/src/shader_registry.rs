@@ -101,156 +101,210 @@ const SSR_F32: &str = concat!(
     include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr.wgsl"))
 );
 
+const ANTI_ALIASING_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "anti_aliasing",
+    root_path: "shaders/post/anti_aliasing.wgsl",
+    root_source: ANTI_ALIASING,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const COLOR_GRADING_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "color_grading",
+    root_path: "shaders/post/color_grading.wgsl",
+    root_source: COLOR_GRADING,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const FULLSCREEN_TONEMAP_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "fullscreen_tonemap",
+    root_path: "generated/tonemap_fullscreen.wgsl",
+    root_source: crate::fullscreen::TONEMAP_SHADER_SRC,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const POST_COMPOSITE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "post_composite",
+    root_path: "shaders/post/composite.wgsl",
+    root_source: COMPOSITE,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const BLOOM_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "bloom_f16",
+    root_path: "shaders/post/bloom.wgsl",
+    root_source: BLOOM_F16,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const BLOOM_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "bloom_f32",
+    root_path: "shaders/post/bloom.wgsl",
+    root_source: BLOOM_F32,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const DEPTH_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "depth_copy",
+    root_path: "shaders/post/depth_copy.wgsl",
+    root_source: DEPTH_COPY,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const HIZ_BUILD_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "hiz_build",
+    root_path: "shaders/post/hiz_build.wgsl",
+    root_source: HIZ_BUILD,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSAO_BLUR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssao_blur",
+    root_path: "shaders/post/ssao_blur.wgsl",
+    root_source: SSAO_BLUR,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSAO_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssao_temporal",
+    root_path: "shaders/post/ssao_temporal.wgsl",
+    root_source: SSAO_TEMPORAL,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSAO_HISTORY_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssao_history_copy",
+    root_path: "shaders/post/ssao_history_copy.wgsl",
+    root_source: SSAO_HISTORY_COPY,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSR_COMPOSITE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssr_composite",
+    root_path: "shaders/post/ssr_composite.wgsl",
+    root_source: SSR_COMPOSITE,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSR_HISTORY_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssr_history_copy",
+    root_path: "shaders/post/ssr_history_copy.wgsl",
+    root_source: SSR_HISTORY_COPY,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSR_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssr_temporal",
+    root_path: "shaders/post/ssr_temporal.wgsl",
+    root_source: SSR_TEMPORAL,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const VOLUMETRIC_CLUSTER_PARAMS_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "volumetric_cluster_params",
+    root_path: "shaders/post/volumetric_cluster_params.wgsl",
+    root_source: VOLUMETRIC_CLUSTER_PARAMS,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const VOLUMETRIC_SCATTER_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "volumetric_scatter",
+    root_path: "shaders/post/volumetric_scatter.wgsl",
+    root_source: VOLUMETRIC_SCATTER,
+    includes: &[
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        ("shaders/common/froxel.wgsl", COMMON_FROXEL),
+    ],
+    define_sets: &[&[], &["CLUSTERED_LIGHTS"]],
+};
+const VOLUMETRIC_INTEGRATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "volumetric_integrate",
+    root_path: "shaders/post/volumetric_integrate.wgsl",
+    root_source: VOLUMETRIC_INTEGRATE,
+    includes: &[("shaders/common/froxel.wgsl", COMMON_FROXEL)],
+    define_sets: &[&[]],
+};
+const SSAO_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssao_f16",
+    root_path: "shaders/post/ssao.wgsl",
+    root_source: SSAO_F16,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSAO_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssao_f32",
+    root_path: "shaders/post/ssao.wgsl",
+    root_source: SSAO_F32,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSR_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssr_f16",
+    root_path: "shaders/post/ssr.wgsl",
+    root_source: SSR_F16,
+    includes: &[],
+    define_sets: &[&[]],
+};
+const SSR_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "ssr_f32",
+    root_path: "shaders/post/ssr.wgsl",
+    root_source: SSR_F32,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+/// The shared post effects' shader surface: bloom, color grading,
+/// anti-aliasing, tone mapping and composite. Dimension-neutral, so a 2D-only
+/// player that carries the `acacia-post` package bakes exactly these.
+pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
+    ANTI_ALIASING_VARIANTS,
+    COLOR_GRADING_VARIANTS,
+    FULLSCREEN_TONEMAP_VARIANTS,
+    POST_COMPOSITE_VARIANTS,
+    BLOOM_F16_VARIANTS,
+    BLOOM_F32_VARIANTS,
+];
+
+/// The depth-consuming passes' shader surface, reachable only from a 3D render
+/// path: depth copy, HiZ, SSAO, SSR and volumetrics.
+pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
+    DEPTH_COPY_VARIANTS,
+    HIZ_BUILD_VARIANTS,
+    SSAO_BLUR_VARIANTS,
+    SSAO_TEMPORAL_VARIANTS,
+    SSAO_HISTORY_COPY_VARIANTS,
+    SSR_COMPOSITE_VARIANTS,
+    SSR_HISTORY_COPY_VARIANTS,
+    SSR_TEMPORAL_VARIANTS,
+    VOLUMETRIC_CLUSTER_PARAMS_VARIANTS,
+    VOLUMETRIC_SCATTER_VARIANTS,
+    VOLUMETRIC_INTEGRATE_VARIANTS,
+    SSAO_F16_VARIANTS,
+    SSAO_F32_VARIANTS,
+    SSR_F16_VARIANTS,
+    SSR_F32_VARIANTS,
+];
+
 /// Every shader variant set acacia-post can feed to the GPU.
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
-    ShaderVariantSet {
-        name: "anti_aliasing",
-        root_path: "shaders/post/anti_aliasing.wgsl",
-        root_source: ANTI_ALIASING,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "color_grading",
-        root_path: "shaders/post/color_grading.wgsl",
-        root_source: COLOR_GRADING,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "fullscreen_tonemap",
-        root_path: "generated/tonemap_fullscreen.wgsl",
-        root_source: crate::fullscreen::TONEMAP_SHADER_SRC,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "post_composite",
-        root_path: "shaders/post/composite.wgsl",
-        root_source: COMPOSITE,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "depth_copy",
-        root_path: "shaders/post/depth_copy.wgsl",
-        root_source: DEPTH_COPY,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "hiz_build",
-        root_path: "shaders/post/hiz_build.wgsl",
-        root_source: HIZ_BUILD,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssao_blur",
-        root_path: "shaders/post/ssao_blur.wgsl",
-        root_source: SSAO_BLUR,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssao_temporal",
-        root_path: "shaders/post/ssao_temporal.wgsl",
-        root_source: SSAO_TEMPORAL,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssao_history_copy",
-        root_path: "shaders/post/ssao_history_copy.wgsl",
-        root_source: SSAO_HISTORY_COPY,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssr_composite",
-        root_path: "shaders/post/ssr_composite.wgsl",
-        root_source: SSR_COMPOSITE,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssr_history_copy",
-        root_path: "shaders/post/ssr_history_copy.wgsl",
-        root_source: SSR_HISTORY_COPY,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssr_temporal",
-        root_path: "shaders/post/ssr_temporal.wgsl",
-        root_source: SSR_TEMPORAL,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "volumetric_cluster_params",
-        root_path: "shaders/post/volumetric_cluster_params.wgsl",
-        root_source: VOLUMETRIC_CLUSTER_PARAMS,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "volumetric_scatter",
-        root_path: "shaders/post/volumetric_scatter.wgsl",
-        root_source: VOLUMETRIC_SCATTER,
-        includes: &[
-            ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
-            ("shaders/common/froxel.wgsl", COMMON_FROXEL),
-        ],
-        define_sets: &[&[], &["CLUSTERED_LIGHTS"]],
-    },
-    ShaderVariantSet {
-        name: "volumetric_integrate",
-        root_path: "shaders/post/volumetric_integrate.wgsl",
-        root_source: VOLUMETRIC_INTEGRATE,
-        includes: &[("shaders/common/froxel.wgsl", COMMON_FROXEL)],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "bloom_f16",
-        root_path: "shaders/post/bloom.wgsl",
-        root_source: BLOOM_F16,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "bloom_f32",
-        root_path: "shaders/post/bloom.wgsl",
-        root_source: BLOOM_F32,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssao_f16",
-        root_path: "shaders/post/ssao.wgsl",
-        root_source: SSAO_F16,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssao_f32",
-        root_path: "shaders/post/ssao.wgsl",
-        root_source: SSAO_F32,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssr_f16",
-        root_path: "shaders/post/ssr.wgsl",
-        root_source: SSR_F16,
-        includes: &[],
-        define_sets: &[&[]],
-    },
-    ShaderVariantSet {
-        name: "ssr_f32",
-        root_path: "shaders/post/ssr.wgsl",
-        root_source: SSR_F32,
-        includes: &[],
-        define_sets: &[&[]],
-    },
+    ANTI_ALIASING_VARIANTS,
+    COLOR_GRADING_VARIANTS,
+    FULLSCREEN_TONEMAP_VARIANTS,
+    POST_COMPOSITE_VARIANTS,
+    DEPTH_COPY_VARIANTS,
+    HIZ_BUILD_VARIANTS,
+    SSAO_BLUR_VARIANTS,
+    SSAO_TEMPORAL_VARIANTS,
+    SSAO_HISTORY_COPY_VARIANTS,
+    SSR_COMPOSITE_VARIANTS,
+    SSR_HISTORY_COPY_VARIANTS,
+    SSR_TEMPORAL_VARIANTS,
+    VOLUMETRIC_CLUSTER_PARAMS_VARIANTS,
+    VOLUMETRIC_SCATTER_VARIANTS,
+    VOLUMETRIC_INTEGRATE_VARIANTS,
+    BLOOM_F16_VARIANTS,
+    BLOOM_F32_VARIANTS,
+    SSAO_F16_VARIANTS,
+    SSAO_F32_VARIANTS,
+    SSR_F16_VARIANTS,
+    SSR_F32_VARIANTS,
 ];

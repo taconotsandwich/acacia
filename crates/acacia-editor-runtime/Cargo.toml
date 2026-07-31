@@ -182,6 +182,7 @@ editor-package-acacia-compute = [
 ]
 editor-package-acacia-post = [
     "editor-package-acacia-render",
+    "dep:acacia-post",
     "acacia-runtime/acacia-post",
 ]
 
@@ -212,6 +213,7 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
+acacia-post = { path = "../acacia-post", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }

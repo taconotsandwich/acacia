@@ -98,6 +98,11 @@ pub(super) fn build_render_app() -> App {
         )))
         .expect("editor runtime shader library must be a valid baked artifact"),
     )));
+    // The shared post effects build their fullscreen pipelines from their own
+    // package, so the offscreen route composites through them with or without
+    // the 3D material plugins.
+    #[cfg(feature = "editor-package-acacia-post")]
+    acacia_post::install_fullscreen_pipelines(&mut app.world);
     #[cfg(feature = "editor-package-acacia-render3d")]
     app.add_plugin(UnlitPlugin);
     #[cfg(feature = "editor-package-acacia-render3d")]

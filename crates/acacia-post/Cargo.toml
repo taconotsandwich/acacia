@@ -32,12 +32,18 @@ bytemuck.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-render2d = { path = "../acacia-render2d" }
 half.workspace = true
 
 [[test]]
 name = "froxel_coverage_property"
 path = "tests/froxel_coverage_property.rs"
 required-features = ["post3d"]
+
+[[test]]
+name = "post_2d_chain"
+path = "tests/post_2d_chain.rs"
 
 [[test]]
 name = "shader_registry"

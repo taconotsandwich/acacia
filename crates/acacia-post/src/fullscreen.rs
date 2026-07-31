@@ -1,8 +1,8 @@
 //! Fullscreen pass pipelines shared by the tonemap and composite features.
 
-use acacia_ecs::Resource;
+use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
-use acacia_shader::{ShaderError, ShaderLibrary};
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 /// ECS resource holding fullscreen pass pipelines (tonemap + composite).
 pub struct FullscreenPipelineRes {
@@ -21,6 +21,32 @@ pub struct FullscreenPipelineRes {
 }
 
 impl Resource for FullscreenPipelineRes {}
+
+/// Build [`FullscreenPipelineRes`] from the world's GPU device and baked shader
+/// library. Every composition that carries the `acacia-post` package calls this
+/// once after the GPU and shader plugins are installed, so the shared post
+/// effects reach their pipelines without a 3D render path in the graph.
+///
+/// A world without a complete GPU context (headless tests) or with the resource
+/// already present is left untouched.
+pub fn install_fullscreen_pipelines(world: &mut World) {
+    if world.get_resource::<FullscreenPipelineRes>().is_some() {
+        return;
+    }
+    let Some(shaders) = world
+        .get_resource::<ShaderVariantCache>()
+        .map(|cache| cache.library().clone())
+    else {
+        return;
+    };
+    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+        return;
+    };
+    let pipelines = FullscreenPipelineRes::new(gpu, &shaders).unwrap_or_else(|error| {
+        panic!("post GPU initialization rejected baked shader packages: {error}")
+    });
+    world.insert_resource(pipelines);
+}
 
 impl FullscreenPipelineRes {
     pub fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {

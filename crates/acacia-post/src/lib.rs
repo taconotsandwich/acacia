@@ -41,7 +41,7 @@ pub use color_grading::{ColorGradingConfig, ColorGradingFeature, ColorGradingMod
 pub use composite::CompositeFeature;
 #[cfg(feature = "post3d")]
 pub use depth_copy::DepthCopyFeature;
-pub use fullscreen::FullscreenPipelineRes;
+pub use fullscreen::{install_fullscreen_pipelines, FullscreenPipelineRes};
 #[cfg(feature = "post3d")]
 pub use hiz::{HiZBuildFeature, HiZConfig};
 #[cfg(feature = "post3d")]

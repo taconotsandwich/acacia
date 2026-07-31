@@ -2,7 +2,6 @@ use acacia_gpu::{
     BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferStore, GpuDevice, SamplerCache,
     SamplerHandle, TextureHandle, TextureStore,
 };
-use acacia_post::FullscreenPipelineRes;
 use acacia_render::shadow::ShadowConfig;
 use acacia_render::RenderTargetSettings;
 use acacia_shader::{ShaderError, ShaderLibrary};
@@ -26,7 +25,6 @@ pub struct GpuPipelineInit {
     pub camera_ub: CameraUniformBuffer,
     pub unlit_pipeline: UnlitPipelineRes,
     pub lit_pipeline: LitPipelineRes,
-    pub fullscreen_pipeline: FullscreenPipelineRes,
     pub draw_lists: DrawLists,
     pub light_buffer: LightBuffer,
     pub instance_gpu_buffer: InstanceGpuBuffer,
@@ -85,7 +83,6 @@ pub fn init_gpu_pipeline_resources(
         instance_bg_layout,
         config.target,
     )?;
-    let fullscreen_pipeline = FullscreenPipelineRes::new(gpu, shaders)?;
 
     let material_bg_layout = unlit_pipeline.material_bg_layout;
 
@@ -210,7 +207,6 @@ pub fn init_gpu_pipeline_resources(
         camera_ub,
         unlit_pipeline,
         lit_pipeline,
-        fullscreen_pipeline,
         draw_lists: DrawLists::new(),
         light_buffer,
         instance_gpu_buffer,

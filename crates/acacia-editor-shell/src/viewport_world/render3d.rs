@@ -12,10 +12,12 @@ pub fn add_plugins(app: &mut App) {
     app.add_plugin(GpuPlugin);
     app.add_plugin(UnlitPlugin);
     // The shared post effects are owned by the neutral acacia-post package and
-    // arrive with no plugin, so register them here alongside the 3D ones.
+    // arrive with no plugin, so register them here alongside the 3D ones and
+    // build their fullscreen pipelines from the same package.
     acacia_post::register_authored_feature_constructors(
         RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
     );
+    acacia_post::install_fullscreen_pipelines(&mut app.world);
     #[cfg(feature = "editor-package-acacia-render3d")]
     app.add_plugin(acacia_line::LinePlugin);
 }

@@ -12,6 +12,13 @@ pub(crate) fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConf
     add_platform_tail_plugins(app, config);
 }
 
+/// Wire the `acacia-post` package into a 2D-only composition: the standard path
+/// reaches the same wiring through [`add_platform_plugins_after_gpu`].
+#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
+    packages::add_post_plugins(app, config);
+}
+
 /// Install the 2D render pipeline used when a project skips the 3D material
 /// plugins. Creates the `RenderPipeline` resource (if absent) and drives it
 /// each frame from `Phase::Render`. Shared by the native and web 2D-only boot

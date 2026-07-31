@@ -5,12 +5,7 @@ use crate::RuntimeConfig;
 pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(all(feature = "acacia-post", not(feature = "server")))]
-    if config.has_package("acacia-post") {
-        acacia_post::register_authored_feature_constructors(
-            acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
-        );
-    }
+    add_post_plugins(app, config);
     #[cfg(all(feature = "acacia-render3d", not(feature = "server")))]
     if config.has_package("acacia-render3d") {
         app.add_plugin(acacia_material::UnlitPlugin);
@@ -38,4 +33,45 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
     if config.has_particles() {
         app.add_plugin(acacia_vfx::VfxRenderPlugin);
     }
+}
+
+/// Wire the shared post effects from their own package: the authored feature
+/// constructors, the fullscreen pipelines they draw with, and — for a 2D-only
+/// composition — the `hdr -> ldr -> frame` chain a 3D build inherits from
+/// `UnlitPlugin`. Runs before any package render plugin so the 2D features pick
+/// their target knowing the chain is there.
+pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
+    let _ = (&mut *app, config);
+
+    #[cfg(all(feature = "acacia-post", not(feature = "server")))]
+    if config.has_package("acacia-post") {
+        acacia_post::register_authored_feature_constructors(
+            acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
+        );
+        acacia_post::install_fullscreen_pipelines(&mut app.world);
+        #[cfg(feature = "acacia-render2d")]
+        add_2d_post_chain(app, config);
+    }
+}
+
+/// `acacia-light2d` writes its lit result in the ldr format only, so a lit 2D
+/// composition keeps its direct-to-frame shape until that feature can paint the
+/// hdr target.
+#[cfg(all(
+    feature = "acacia-post",
+    feature = "acacia-render2d",
+    not(feature = "server")
+))]
+fn add_2d_post_chain(app: &mut App, config: &RuntimeConfig) {
+    if !config.is_2d_only() || config.has_package("acacia-light2d") {
+        return;
+    }
+    let Some(pipeline) = app
+        .world
+        .get_resource_mut::<acacia_render::RenderPipeline>()
+    else {
+        return;
+    };
+    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
 }
