@@ -210,6 +210,11 @@ fn body_y(world: &NodeFile) -> f32 {
 /// Build the sibling `acacia-dylib` cdylib fixture `<name>` and return its crate
 /// directory (an absolute path a project manifest can point `[native_plugins]`
 /// at). Mirrors the fixture build helpers in `acacia-dylib`/`acacia-runtime`.
+///
+/// The play-time loader resolves the dylib through `dylib_output_path`, which is
+/// `<crate dir>/target/debug`: the fixture build must land in that host-default
+/// layout, so neither an ambient `CARGO_TARGET_DIR` nor an inherited
+/// `CARGO_BUILD_TARGET` may redirect it.
 fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
     let fixture_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -221,6 +226,7 @@ fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
         .arg("build")
         .current_dir(&fixture_dir)
         .env_remove("CARGO_TARGET_DIR")
+        .env_remove("CARGO_BUILD_TARGET")
         .output()
         .unwrap_or_else(|err| panic!("failed to build fixture `{name}`: {err}"));
     assert!(

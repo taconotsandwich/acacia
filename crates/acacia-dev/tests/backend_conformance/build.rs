@@ -1,10 +1,11 @@
 use std::{
-    env, fs,
+    fs,
     path::{Path, PathBuf},
     process::Command,
 };
 
 const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
+const CLI_TARGET_DIR: &str = "target/acacia-dev/backend-conformance-cli";
 
 pub(super) struct CargoLockSnapshot {
     path: PathBuf,
@@ -36,9 +37,14 @@ struct RuntimeBuildInput {
     cargo_features: Option<String>,
 }
 
+// The CLI is executed by this test, so it must be a host-native binary in a
+// directory this file dictates: an inherited CARGO_BUILD_TARGET would both pin
+// the compile to a triple the test never chose and add a triple component to
+// the artifact path.
 pub(super) fn build_cli(workspace: &Path, cargo_lock: &CargoLockSnapshot) {
     let status = Command::new("cargo")
         .current_dir(workspace)
+        .env_remove("CARGO_BUILD_TARGET")
         .args([
             "build",
             "--locked",
@@ -47,6 +53,8 @@ pub(super) fn build_cli(workspace: &Path, cargo_lock: &CargoLockSnapshot) {
             "--features",
             "build",
         ])
+        .arg("--target-dir")
+        .arg(workspace.join(CLI_TARGET_DIR))
         .status()
         .expect("build Acacia CLI");
     cargo_lock.assert_unchanged();
@@ -59,10 +67,14 @@ pub(super) fn build_product(
     server: bool,
     cargo_lock: &CargoLockSnapshot,
 ) {
-    let cli = cargo_target_dir(workspace).join("debug/acacia");
+    let cli = workspace.join(CLI_TARGET_DIR).join("debug/acacia");
     let mut command = Command::new(&cli);
+    // The CLI compiles the host runtime into the workspace target directory and
+    // resolves the artifact in the host-default layout, so it cannot inherit a
+    // CARGO_BUILD_TARGET that moves the output under a triple.
     command
         .current_dir(workspace)
+        .env_remove("CARGO_BUILD_TARGET")
         .arg("build")
         .arg("--project")
         .arg(project)
@@ -224,18 +236,4 @@ fn tree_has_package(tree: &str, package: &str) -> bool {
         line.strip_prefix(package)
             .is_some_and(|suffix| suffix.starts_with(' ') || suffix.starts_with(" v"))
     })
-}
-
-fn cargo_target_dir(workspace: &Path) -> PathBuf {
-    match env::var_os("CARGO_TARGET_DIR") {
-        Some(value) => {
-            let path = PathBuf::from(value);
-            if path.is_absolute() {
-                path
-            } else {
-                workspace.join(path)
-            }
-        }
-        None => workspace.join("target"),
-    }
 }
