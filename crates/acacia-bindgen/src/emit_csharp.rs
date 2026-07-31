@@ -145,6 +145,12 @@ fn write_package_endif(out: &mut String, package: Option<&str>) {
 }
 
 fn csharp_function_package(function: &FunctionDesc) -> Option<&str> {
+    // The render-pipeline natives are compiled under either renderer package
+    // (see `emit_rust::ffi_retention_cfg`), so their managed declarations must
+    // not be gated on the 3D package alone.
+    if function.name.starts_with("acacia_render_pipeline") {
+        return Some("internal-render-pipeline");
+    }
     let package = function.package.trim();
     if !package.is_empty() {
         return Some(package);
@@ -237,6 +243,9 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         ),
         "internal-particles" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
+        ),
+        "internal-render-pipeline" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D",
         ),
         "acacia-core" => None,
         "engine" | "editor-core" | "internal-window" | "internal-core2d" | "internal-core3d" => {

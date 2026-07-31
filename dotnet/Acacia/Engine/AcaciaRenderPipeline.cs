@@ -4,14 +4,6 @@ using System.Text;
 
 namespace Acacia.Engine;
 
-/// <summary>Rendering path used by an <see cref="AcaciaRenderer3DAsset"/>.</summary>
-public enum AcaciaRenderer3DPath
-{
-    Forward = 0,
-    ForwardPlus = 1,
-    Deferred = 2,
-}
-
 public enum AcaciaRenderSourceKind
 {
     Camera3D = 0,
@@ -198,6 +190,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     [Tooltip("Renderer asset used by Camera2D sources when the 2D compositor is active.")]
     internal string default_camera2d_renderer = "";
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     public AssetRef<AcaciaRenderer3DAsset> DefaultCamera3DRenderer
     {
         get => string.IsNullOrWhiteSpace(default_camera3d_renderer)
@@ -205,7 +198,9 @@ public class AcaciaRenderPipelineAsset : AcaciaData
             : AssetRef<AcaciaRenderer3DAsset>.Parse(default_camera3d_renderer);
         set => default_camera3d_renderer = value.IsEmpty ? "" : value.Id.ToString();
     }
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     public AssetRef<AcaciaRenderer2DAsset> DefaultCamera2DRenderer
     {
         get => string.IsNullOrWhiteSpace(default_camera2d_renderer)
@@ -213,6 +208,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
             : AssetRef<AcaciaRenderer2DAsset>.Parse(default_camera2d_renderer);
         set => default_camera2d_renderer = value.IsEmpty ? "" : value.Id.ToString();
     }
+#endif
 
     public AssetRef<AcaciaRendererAsset> DefaultRendererFor(AcaciaRenderSourceKind sourceKind)
     {
@@ -231,19 +227,8 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     public IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
-        var rendererRefs = new[]
-        {
-            (
-                Label: "Camera3D",
-                Value: default_camera3d_renderer,
-                IsEmpty: DefaultCamera3DRenderer.IsEmpty),
-            (
-                Label: "Camera2D",
-                Value: default_camera2d_renderer,
-                IsEmpty: DefaultCamera2DRenderer.IsEmpty),
-        };
-
-        if (rendererRefs.All(renderer => renderer.IsEmpty))
+        if (string.IsNullOrWhiteSpace(default_camera3d_renderer)
+            && string.IsNullOrWhiteSpace(default_camera2d_renderer))
         {
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
@@ -252,8 +237,12 @@ public class AcaciaRenderPipelineAsset : AcaciaData
             return diagnostics;
         }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
         ValidateDefaultRenderer(DefaultCamera3DRenderer, "Camera3D", default_camera3d_renderer, diagnostics);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
         ValidateDefaultRenderer(DefaultCamera2DRenderer, "Camera2D", default_camera2d_renderer, diagnostics);
+#endif
 
         return diagnostics;
     }

@@ -15046,7 +15046,7 @@ internal static partial class NativeMethods
         }
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get the number of features in the render pipeline.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15070,7 +15070,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the feature ID at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15094,7 +15094,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the feature display name at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15118,7 +15118,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get whether the feature at the given index is enabled (1) or disabled (0).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15142,7 +15142,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set a feature's enabled state by its stable ID string.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_set_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15166,7 +15166,7 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Replace the native render pipeline from a baked binary PipelineConfig.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

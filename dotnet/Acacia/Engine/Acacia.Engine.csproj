@@ -116,6 +116,7 @@
     <Compile Remove="ComputeShader.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D'))">
+    <Compile Remove="AcaciaRenderPipeline.RendererTypes2D.cs" />
     <Compile Remove="AnimationClip2D.cs" />
     <Compile Remove="Animator2D.cs" />
     <Compile Remove="Camera2D.cs" />
@@ -134,8 +135,12 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D'))">
     <Compile Remove="Lighting2D/**/*.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_POST'))">
+    <Compile Remove="AcaciaRenderPipeline.BuiltInFeatures.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D'))">
-    <Compile Remove="AcaciaRenderPipeline*.cs" />
+    <Compile Remove="AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
+    <Compile Remove="AcaciaRenderPipeline.RendererTypes3D.cs" />
     <Compile Remove="AssetServerRender3DAssets.cs" />
     <Compile Remove="BillboardRenderer3D.cs" />
     <Compile Remove="Camera3D.cs" />
@@ -159,6 +164,14 @@
     <Compile Remove="StylizedMaterial.cs" />
     <Compile Remove="TrailRenderer3D.cs" />
     <Compile Remove="UnlitMaterial.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D')) And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D'))">
+    <Compile Remove="AcaciaRenderPipeline.BuiltInFeatures.cs" />
+    <Compile Remove="AcaciaRenderPipeline.NativeConfig.cs" />
+    <Compile Remove="AcaciaRenderPipeline.PipelineFeatures.cs" />
+    <Compile Remove="AcaciaRenderPipeline.RendererTypes.cs" />
+    <Compile Remove="AcaciaRenderPipeline.Validation.cs" />
+    <Compile Remove="AcaciaRenderPipeline.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN'))">
     <Compile Remove="Terrain/**/*.cs" />

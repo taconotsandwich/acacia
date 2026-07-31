@@ -1,285 +1,5 @@
 #nullable enable
-using System.Globalization;
-using System.Text;
-
 namespace Acacia.Engine;
-
-public sealed class AcaciaShadowFeature : AcaciaRenderer3DFeatureAsset
-{
-    [SerializeField]
-    [Group("Shadow Cascades")]
-    [InspectorName("Atlas Size")]
-    [InspectorOrder(10)]
-    internal int atlas_size = 2048;
-    [SerializeField]
-    [InspectorName("Cascade Count")]
-    [InspectorOrder(11)]
-    [Range(1.0f, 4.0f)]
-    internal int cascade_count = 4;
-    [SerializeField]
-    [InspectorName("Max Distance")]
-    [InspectorOrder(12)]
-    internal float max_distance = 100.0f;
-    [SerializeField]
-    [Group("Bias")]
-    [InspectorName("Depth Bias")]
-    [InspectorOrder(20)]
-    internal float depth_bias = 0.005f;
-    [SerializeField]
-    [InspectorName("Slope Bias")]
-    [InspectorOrder(21)]
-    internal float slope_bias = 1.5f;
-    [SerializeField]
-    [InspectorName("Normal Bias")]
-    [InspectorOrder(22)]
-    internal float normal_bias = 0.02f;
-    [SerializeField]
-    [InspectorName("Filter Radius")]
-    [InspectorOrder(23)]
-    [Range(0.0f, 2.0f)]
-    internal int filter_radius = 1;
-    [SerializeField]
-    [InspectorName("Cascade Split Lambda")]
-    [InspectorOrder(24)]
-    [Range(0.0f, 1.0f)]
-    internal float cascade_split_lambda = 0.5f;
-    [SerializeField]
-    [Group("Quality")]
-    [InspectorName("Quality")]
-    [InspectorOrder(30)]
-    [EndGroup]
-    internal AcaciaShadowQuality quality = AcaciaShadowQuality.Medium;
-
-    public int AtlasSize { get => atlas_size; set => atlas_size = value; }
-    public int CascadeCount { get => cascade_count; set => cascade_count = value; }
-    public float MaxDistance { get => max_distance; set => max_distance = value; }
-    public float DepthBias { get => depth_bias; set => depth_bias = value; }
-    public float SlopeBias { get => slope_bias; set => slope_bias = value; }
-    public float NormalBias { get => normal_bias; set => normal_bias = value; }
-    public int FilterRadius { get => filter_radius; set => filter_radius = value; }
-    public float CascadeSplitLambda { get => cascade_split_lambda; set => cascade_split_lambda = value; }
-    public AcaciaShadowQuality Quality
-    {
-        get => quality;
-        set
-        {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
-            quality = value;
-        }
-    }
-
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ShadowCsm;
-    public override string DisplayName => "Shadow CSM";
-
-    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[]
-        {
-            Setting(nameof(atlas_size), AtlasSize),
-            Setting(nameof(cascade_count), CascadeCount),
-            Setting(nameof(max_distance), MaxDistance),
-            Setting(nameof(depth_bias), DepthBias),
-            Setting(nameof(slope_bias), SlopeBias),
-            Setting(nameof(normal_bias), NormalBias),
-            Setting(nameof(filter_radius), FilterRadius),
-            Setting(nameof(cascade_split_lambda), CascadeSplitLambda),
-            Setting(nameof(quality), (int)Quality),
-        };
-
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-        if (AtlasSize < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(atlas_size), "must be at least 1.");
-        if (CascadeCount < 1 || CascadeCount > 4)
-            AddInvalidSetting(assetId, diagnostics, nameof(cascade_count), "must be between 1 and 4.");
-        if (!IsFinite(MaxDistance) || MaxDistance <= 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_distance), "must be finite and greater than zero.");
-        if (!IsFinite(DepthBias) || DepthBias < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(depth_bias), "must be finite and non-negative.");
-        if (!IsFinite(SlopeBias) || SlopeBias < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(slope_bias), "must be finite and non-negative.");
-        if (!IsFinite(NormalBias) || NormalBias < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(normal_bias), "must be finite and non-negative.");
-        if (FilterRadius < 0 || FilterRadius > 2)
-            AddInvalidSetting(assetId, diagnostics, nameof(filter_radius), "must be between 0 and 2.");
-        if (!IsFinite(CascadeSplitLambda) || CascadeSplitLambda < 0.0f || CascadeSplitLambda > 1.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(cascade_split_lambda), "must be finite and between 0 and 1.");
-        if (!Enum.IsDefined(typeof(AcaciaShadowQuality), Quality))
-            AddInvalidSetting(assetId, diagnostics, nameof(quality), "must be Low, Medium, High, or Ultra.");
-    }
-}
-
-public sealed class AcaciaOpaqueFeature : AcaciaRenderer3DFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.OpaqueUnlit;
-    public override string DisplayName => "Opaque";
-}
-
-public sealed class AcaciaTransparentFeature : AcaciaRenderer3DFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Transparent;
-    public override string DisplayName => "Transparent";
-}
-
-public sealed class AcaciaForwardPlusLightingFeature : AcaciaRenderer3DFeatureAsset
-{
-    [SerializeField]
-    [Group("Clustering")]
-    [InspectorName("Tile Size")]
-    [InspectorOrder(10)]
-    internal int tile_size = 16;
-    [SerializeField]
-    [InspectorName("Z Clusters")]
-    [InspectorOrder(11)]
-    internal int cluster_count_z = 24;
-    [SerializeField]
-    [InspectorName("Max Lights Per Cluster")]
-    [InspectorOrder(12)]
-    [EndGroup]
-    internal int max_lights_per_cluster = 64;
-
-    public int TileSize { get => tile_size; set => tile_size = value; }
-    public int ClusterCountZ { get => cluster_count_z; set => cluster_count_z = value; }
-    public int MaxLightsPerCluster { get => max_lights_per_cluster; set => max_lights_per_cluster = value; }
-
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ForwardPlusLighting;
-    public override string DisplayName => "Forward Plus Lighting";
-
-    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[]
-        {
-            Setting(nameof(tile_size), TileSize),
-            Setting(nameof(cluster_count_z), ClusterCountZ),
-            Setting(nameof(max_lights_per_cluster), MaxLightsPerCluster),
-        };
-
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-        if (TileSize < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(tile_size), "must be at least 1.");
-        if (ClusterCountZ < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(cluster_count_z), "must be at least 1.");
-        if (MaxLightsPerCluster < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_lights_per_cluster), "must be at least 1.");
-    }
-}
-
-public sealed class AcaciaGBufferFeature : AcaciaRenderer3DFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.GBuffer;
-    public override string DisplayName => "GBuffer";
-}
-
-public sealed class AcaciaDepthCopyFeature : AcaciaRenderer3DFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthCopy;
-    public override string DisplayName => "Depth Copy";
-}
-
-public sealed class AcaciaDeferredLightingFeature : AcaciaRenderer3DFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DeferredLighting;
-    public override string DisplayName => "Deferred Lighting";
-}
-
-public sealed class AcaciaDecalFeature : AcaciaRenderer3DFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Decals;
-    public override string DisplayName => "Decals";
-}
-
-public sealed class AcaciaSsaoFeature : AcaciaRenderer3DFeatureAsset
-{
-    [SerializeField]
-    [Group("SSAO")]
-    [InspectorName("Radius")]
-    [InspectorOrder(10)]
-    internal float radius = 0.5f;
-    [SerializeField]
-    [InspectorName("Bias")]
-    [InspectorOrder(11)]
-    internal float bias = 0.025f;
-    [SerializeField]
-    [InspectorName("Sample Count")]
-    [InspectorOrder(12)]
-    [EndGroup]
-    internal int sample_count = 32;
-
-    public float Radius { get => radius; set => radius = value; }
-    public float Bias { get => bias; set => bias = value; }
-    public int SampleCount { get => sample_count; set => sample_count = value; }
-
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssao;
-    public override string DisplayName => "SSAO";
-
-    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[]
-        {
-            Setting(nameof(radius), Radius),
-            Setting(nameof(bias), Bias),
-            Setting(nameof(sample_count), SampleCount),
-        };
-
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-        if (!IsFinite(Radius) || Radius < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(radius), "must be finite and non-negative.");
-        if (!IsFinite(Bias) || Bias < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(bias), "must be finite and non-negative.");
-        if (SampleCount < 0)
-            AddInvalidSetting(assetId, diagnostics, nameof(sample_count), "must be non-negative.");
-    }
-}
-
-internal sealed class AcaciaSsrFeature : AcaciaRenderer3DFeatureAsset
-{
-    [SerializeField]
-    [Group("SSR")]
-    [InspectorName("Max Steps")]
-    [InspectorOrder(10)]
-    internal int max_steps = 64;
-    [SerializeField]
-    [InspectorName("Thickness")]
-    [InspectorOrder(11)]
-    internal float thickness = 0.1f;
-    [SerializeField]
-    [InspectorName("Max Distance")]
-    [InspectorOrder(12)]
-    [EndGroup]
-    internal float max_distance = 100.0f;
-
-    public int MaxSteps { get => max_steps; set => max_steps = value; }
-    public float Thickness { get => thickness; set => thickness = value; }
-    public float MaxDistance { get => max_distance; set => max_distance = value; }
-
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssr;
-    public override string DisplayName => "Screen-Space Reflections";
-
-    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[]
-        {
-            Setting(nameof(max_steps), MaxSteps),
-            Setting(nameof(thickness), Thickness),
-            Setting(nameof(max_distance), MaxDistance),
-        };
-
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-        if (MaxSteps < 0)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_steps), "must be non-negative.");
-        if (!IsFinite(Thickness) || Thickness < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(thickness), "must be finite and non-negative.");
-        if (!IsFinite(MaxDistance) || MaxDistance <= 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_distance), "must be finite and greater than zero.");
-    }
-}
 
 public sealed class AcaciaBloomFeature : AcaciaRendererFeatureAsset
 {
@@ -425,6 +145,43 @@ public sealed class AcaciaColorGradingFeature : AcaciaRendererFeatureAsset
     }
 }
 
+public sealed class AcaciaTonemapFeature : AcaciaRendererFeatureAsset
+{
+    [SerializeField]
+    [Group("Tonemap")]
+    [InspectorName("Exposure")]
+    [InspectorOrder(10)]
+    internal float exposure = 1.0f;
+    [SerializeField]
+    [InspectorName("Contrast")]
+    [InspectorOrder(11)]
+    [EndGroup]
+    internal float contrast = 1.0f;
+
+    public float Exposure { get => exposure; set => exposure = value; }
+    public float Contrast { get => contrast; set => contrast = value; }
+
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Tonemap;
+    public override string DisplayName => "Tonemap";
+
+    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
+        new[]
+        {
+            Setting(nameof(exposure), Exposure),
+            Setting(nameof(contrast), Contrast),
+        };
+
+    public override void ValidateSettings(
+        string assetId,
+        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    {
+        if (!IsFinite(Exposure) || Exposure < 0.0f)
+            AddInvalidSetting(assetId, diagnostics, nameof(exposure), "must be finite and non-negative.");
+        if (!IsFinite(Contrast) || Contrast < 0.0f)
+            AddInvalidSetting(assetId, diagnostics, nameof(contrast), "must be finite and non-negative.");
+    }
+}
+
 public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
 {
     [SerializeField]
@@ -483,4 +240,10 @@ public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
         if (!IsFinite(Sharpness) || Sharpness < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(sharpness), "must be finite and non-negative.");
     }
+}
+
+public sealed class AcaciaCompositeFeature : AcaciaRendererFeatureAsset
+{
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Composite;
+    public override string DisplayName => "Composite";
 }
