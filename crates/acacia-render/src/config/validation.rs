@@ -62,6 +62,8 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), S
         ("acacia::tonemap", "acacia::ui_screen_camera"),
         ("acacia::ui_screen_camera", "acacia::composite"),
         ("acacia::tonemap", "acacia::composite"),
+        ("acacia::tonemap", "acacia::anti_aliasing"),
+        ("acacia::anti_aliasing", "acacia::composite"),
     ] {
         require_feature_before(config, before, after)?;
     }

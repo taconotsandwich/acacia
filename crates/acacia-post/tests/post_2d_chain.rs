@@ -3,12 +3,16 @@
 //! and composite writes the frame, with `acacia-material` absent from the graph.
 
 use acacia_app::App;
+use acacia_binary::Table;
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
 use acacia_post::{install_fullscreen_pipelines, CompositeFeature, FullscreenPipelineRes};
+use acacia_render::config::{apply_authored_pipeline, RenderFeatureConstructorRegistry};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{
+    FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetConfig, FRAME_TARGET_GRAPH_OUTPUT,
+};
 use acacia_render2d::Render2DPlugin;
 
 /// The 2D-only runtime path installs the shared chain before the 2D package
@@ -21,6 +25,30 @@ fn two_d_app_with_post_chain() -> App {
     app.add_resource(pipeline);
     app.add_plugin(Render2DPlugin);
     app
+}
+
+/// A 2D renderer asset authoring the whole liberated chain with no per-feature
+/// settings, the shape the editor bakes from ordered feature assets.
+fn authored_2d_post_chain() -> PipelineConfig {
+    PipelineConfig {
+        asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+        rendering_path: None,
+        render_target: RenderTargetConfig::default(),
+        features: [
+            "acacia::render2d",
+            "acacia::bloom",
+            "acacia::tonemap",
+            "acacia::anti_aliasing",
+            "acacia::composite",
+        ]
+        .into_iter()
+        .map(|id| FeatureConfig {
+            id: id.to_string(),
+            enabled: true,
+            settings: Table::new(),
+        })
+        .collect(),
+    }
 }
 
 #[test]
@@ -51,6 +79,60 @@ fn two_d_composition_schedules_the_shared_post_passes() {
         compiled_pass_names(&graph, &compiled),
         vec!["render2d_forward", "tonemap", "composite"],
         "both post passes must survive compilation of a 2D frame"
+    );
+}
+
+#[test]
+fn authored_2d_chain_schedules_anti_aliasing_between_tonemap_and_composite() {
+    let mut app = two_d_app_with_post_chain();
+    acacia_post::register_authored_feature_constructors(
+        RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
+    );
+
+    apply_authored_pipeline(&mut app.world, &authored_2d_post_chain())
+        .expect("the authored 2D chain merges into the plugin-assembled baseline");
+
+    let pipeline = app
+        .world
+        .get_resource::<RenderPipeline>()
+        .expect("2D composition keeps its render pipeline");
+    let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|f| f.id).collect();
+    assert_eq!(
+        ids,
+        vec![
+            "acacia::render2d",
+            "acacia::bloom",
+            "acacia::tonemap",
+            "acacia::anti_aliasing",
+            "acacia::composite"
+        ],
+        "the merged 2D chain must keep every post effect ahead of composite"
+    );
+
+    let mut graph = RenderGraph::new(64, 64);
+    graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, TextureHandle::PLACEHOLDER);
+    pipeline.build_graph(&mut graph, &app.world);
+    graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+
+    let compiled = graph
+        .compile()
+        .expect("anti-aliased 2D post graph must compile");
+    let names = compiled_pass_names(&graph, &compiled);
+    let anti_aliasing = names
+        .iter()
+        .position(|&name| name == "anti_aliasing")
+        .expect("the anti-aliasing pass must survive compilation");
+    let composite = names
+        .iter()
+        .position(|&name| name == "composite")
+        .expect("the composite pass must survive compilation");
+    assert!(
+        anti_aliasing < composite,
+        "composite reads anti_aliased_ldr, so it must run last: {names:?}"
+    );
+    assert!(
+        names.contains(&"bloom_combine"),
+        "bloom must reach tonemap in a 2D chain: {names:?}"
     );
 }
 
