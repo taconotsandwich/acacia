@@ -8,14 +8,20 @@ publish = false
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
+# Depth-consuming passes: depth copy, HiZ, SSAO, SSR, volumetrics. They read
+# Camera3D, the shadow uniform buffer and the IBL prefiltered environment, so
+# they are the only reason this crate ever needs `acacia-render/render3d`. The
+# shared fullscreen effects (bloom, color grading, anti-aliasing, tone mapping,
+# composite) compile without it, so a 2D-only game never drags 3D rendering in.
+post3d = ["acacia-render/render3d"]
 server = []
-shader-authoring = ["acacia-shader/authoring"]
+shader-authoring = ["post3d", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
-acacia-render = { path = "../acacia-render", features = ["render3d"] }
+acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
 tracing.workspace = true
 glam.workspace = true
@@ -28,6 +34,31 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 half.workspace = true
 
 [[test]]
+name = "froxel_coverage_property"
+path = "tests/froxel_coverage_property.rs"
+required-features = ["post3d"]
+
+[[test]]
 name = "shader_registry"
 path = "tests/shader_registry.rs"
 required-features = ["shader-authoring"]
+
+[[test]]
+name = "ssao_kernel_property"
+path = "tests/ssao_kernel_property.rs"
+required-features = ["post3d"]
+
+[[test]]
+name = "ssao_temporal_reproject"
+path = "tests/ssao_temporal_reproject.rs"
+required-features = ["post3d"]
+
+[[test]]
+name = "ssr_ray_property"
+path = "tests/ssr_ray_property.rs"
+required-features = ["post3d"]
+
+[[test]]
+name = "ssr_temporal_reproject"
+path = "tests/ssr_temporal_reproject.rs"
+required-features = ["post3d"]

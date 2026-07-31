@@ -1,42 +1,63 @@
-//! Post-processing effects: depth copy, HiZ pyramid, SSAO, SSR, volumetrics,
-//! bloom, color grading, anti-aliasing, tone mapping, and swapchain composite.
+//! Post-processing effects: bloom, color grading, anti-aliasing, tone mapping
+//! and swapchain composite are dimension-neutral; depth copy, the HiZ pyramid,
+//! SSAO, SSR and volumetrics sit behind the `post3d` feature.
 
 pub mod anti_aliasing;
 pub mod bloom;
 pub mod color_grading;
 pub mod composite;
+#[cfg(feature = "post3d")]
 pub mod depth_copy;
 pub mod fullscreen;
+#[cfg(feature = "post3d")]
 pub mod hiz;
 pub mod pipeline_cache;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
+#[cfg(feature = "post3d")]
 pub mod ssao;
+#[cfg(feature = "post3d")]
 pub mod ssao_config;
+#[cfg(feature = "post3d")]
 pub mod ssao_temporal;
+#[cfg(feature = "post3d")]
 pub mod ssr;
+#[cfg(feature = "post3d")]
 pub mod ssr_config;
+#[cfg(feature = "post3d")]
 pub mod ssr_temporal;
 pub mod tonemap;
+#[cfg(feature = "post3d")]
 pub mod volumetric;
+#[cfg(feature = "post3d")]
 pub mod volumetric_config;
 
 pub use anti_aliasing::{AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode};
 pub use bloom::{BloomConfig, BloomFeature};
 pub use color_grading::{ColorGradingConfig, ColorGradingFeature, ColorGradingMode};
 pub use composite::CompositeFeature;
+#[cfg(feature = "post3d")]
 pub use depth_copy::DepthCopyFeature;
 pub use fullscreen::FullscreenPipelineRes;
+#[cfg(feature = "post3d")]
 pub use hiz::{HiZBuildFeature, HiZConfig};
+#[cfg(feature = "post3d")]
 pub use ssao::SsaoFeature;
+#[cfg(feature = "post3d")]
 pub use ssao_config::SsaoConfig;
+#[cfg(feature = "post3d")]
 pub use ssao_temporal::{
     reproject_to_prev_uv, unproject_to_world, Reprojection, SsaoTemporalState,
 };
+#[cfg(feature = "post3d")]
 pub use ssr::SsrFeature;
+#[cfg(feature = "post3d")]
 pub use ssr_config::SsrConfig;
+#[cfg(feature = "post3d")]
 pub use ssr_temporal::SsrTemporalState;
 pub use tonemap::{TonemapConfig, TonemapFeature};
+#[cfg(feature = "post3d")]
 pub use volumetric::VolumetricFeature;
+#[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;

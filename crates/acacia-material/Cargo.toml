@@ -26,7 +26,7 @@ acacia-loader = { path = "../acacia-loader" }
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs);
 # this crate only consumes decoded `Image` data.
 acacia-image = { path = "../acacia-image", default-features = false }
-acacia-post = { path = "../acacia-post" }
+acacia-post = { path = "../acacia-post", features = ["post3d"] }
 tracing.workspace = true
 glam.workspace = true
 bytemuck.workspace = true

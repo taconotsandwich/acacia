@@ -45,6 +45,14 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "isolation.post-featureless-build",
+            "post no-default-features build",
+            "cargo",
+            vec!["build", "-p", "acacia-post", "--no-default-features"],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly)
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "isolation.terrain-featureless-build",
             "terrain no-default-features build",
             "cargo",
