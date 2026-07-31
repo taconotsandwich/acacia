@@ -19,7 +19,7 @@ fn replay_tier_is_route_schema_and_session_focused() {
         .iter()
         .find(|step| {
             step.args
-                .contains(&"editor::session_log_records_replayable_requests_and_responses")
+                .contains(&"editor::tests::session_log_records_replayable_requests_and_responses")
         })
         .expect("replay tier should exercise the editor CLI session log");
     assert!(cli.args.contains(&"acacia-editor-cli"));
@@ -219,5 +219,5 @@ fn viewport_tier_stays_headless_and_model_focused() {
     assert_eq!(reload.timeout, Duration::from_secs(600));
     assert!(steps.iter().any(|step| step
         .args
-        .contains(&"execute_command_runs_builtins_on_preview_world")));
+        .contains(&"play_overlay::execute_command_runs_builtins_on_preview_world")));
 }

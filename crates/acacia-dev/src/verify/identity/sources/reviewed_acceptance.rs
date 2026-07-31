@@ -8,8 +8,11 @@ macro_rules! acceptance_source {
 }
 
 pub(super) const REVIEWED_ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
+    acceptance_source!("contract/catalog/reviewed_corpus.rs"),
     acceptance_source!("contract/execution/preflight/lease/target_device.rs"),
     acceptance_source!("contract/execution/probes/target_device.rs"),
+    acceptance_source!("evidence/accumulator/finish.rs"),
+    acceptance_source!("evidence/accumulator/state.rs"),
     acceptance_source!("evidence/outcome_terminal_tests/not_started.rs"),
     acceptance_source!("fixture/authority.rs"),
     acceptance_source!("scenario/adapters/cli_process.rs"),
@@ -110,4 +113,5 @@ pub(super) const REVIEWED_ACCEPTANCE_SOURCES: &[(&str, &str)] = &[
     acceptance_source!("scenario/reviewed_semantic_ui.rs"),
     acceptance_source!("scenario/reviewed_semantic_ui/oracle.rs"),
     acceptance_source!("scenario/reviewed_unroutable_script.rs"),
+    acceptance_source!("scenario/state.rs"),
 ];

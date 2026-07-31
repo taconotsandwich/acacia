@@ -244,10 +244,10 @@ pub(crate) fn replay_steps() -> Vec<Step> {
                 "acacia-editor-cli",
                 "--features",
                 "import-worker-fixtures",
-                "editor::session_log_records_replayable_requests_and_responses",
+                "editor::tests::session_log_records_replayable_requests_and_responses",
             ],
             LibtestSelection::new(
-                Some("editor::session_log_records_replayable_requests_and_responses"),
+                Some("editor::tests::session_log_records_replayable_requests_and_responses"),
                 false,
                 false,
             )
@@ -255,7 +255,7 @@ pub(crate) fn replay_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-editor-cli",
                 CargoTestTarget::Lib,
-                vec!["editor::session_log_records_replayable_requests_and_responses"],
+                vec!["editor::tests::session_log_records_replayable_requests_and_responses"],
                 1,
             )],
             Duration::from_secs(180),
@@ -391,17 +391,17 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "viewport_render",
                 "--features",
                 "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-ui",
-                "execute_command_runs_builtins_on_preview_world",
+                "play_overlay::execute_command_runs_builtins_on_preview_world",
             ],
             LibtestSelection::new(
-                Some("execute_command_runs_builtins_on_preview_world"),
+                Some("play_overlay::execute_command_runs_builtins_on_preview_world"),
                 false,
                 false,
             ),
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
                 CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["execute_command_runs_builtins_on_preview_world"],
+                vec!["play_overlay::execute_command_runs_builtins_on_preview_world"],
                 1,
             )],
         )

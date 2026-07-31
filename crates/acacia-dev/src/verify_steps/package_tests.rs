@@ -393,22 +393,21 @@ fn editor_filtered_suites(
     ]
 }
 
-fn tilemap_filtered_suites(
+fn tilemap_filtered_lib_suite(
     required_tests: Vec<&'static str>,
     expected_executed: usize,
+    passed_inventory_digest: Option<&'static str>,
 ) -> Vec<LibtestSuite> {
-    vec![
-        LibtestSuite::new(
-            "acacia-tilemap",
-            CargoTestTarget::Lib,
-            required_tests,
-            expected_executed,
-        ),
-        empty_libtest_suite(
-            "acacia-tilemap",
-            CargoTestTarget::IntegrationTest("end_to_end"),
-        ),
-    ]
+    let mut library = LibtestSuite::new(
+        "acacia-tilemap",
+        CargoTestTarget::Lib,
+        required_tests,
+        expected_executed,
+    );
+    if let Some(digest) = passed_inventory_digest {
+        library = library.with_passed_inventory_digest(digest);
+    }
+    vec![library]
 }
 
 fn dev_filtered_bin_suites(required_test: &'static str) -> Vec<LibtestSuite> {

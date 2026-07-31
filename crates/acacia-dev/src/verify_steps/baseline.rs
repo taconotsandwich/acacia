@@ -184,13 +184,15 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "acacia-runtime",
                 CargoTestTarget::Lib,
                 vec![
-                    "pending_script_diagnostics::tests::stable_unroutable_pending_script_reports_exactly_one_error_over_three_frames",
-                    "pending_script_diagnostics::tests::unrelated_error_does_not_match_the_pending_script_diagnostic_contract",
-                    "pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry",
-                    "pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems",
+                    "pending_script_diagnostics::tests::boot_and_frame_passes_report_one_unroutable_script_once",
+                    "pending_script_diagnostics::tests::boot_warns_once_and_skips_an_unroutable_authored_script",
                     "pending_script_diagnostics::tests::changed_or_cleared_diagnostic_reports_again",
+                    "pending_script_diagnostics::tests::stable_unroutable_pending_script_reports_exactly_one_warning_over_three_frames",
+                    "pending_script_diagnostics::tests::unrelated_warning_does_not_match_the_pending_script_diagnostic_contract",
+                    "pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems",
+                    "pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry",
                 ],
-                5,
+                7,
             )],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -388,24 +390,26 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
         libtest_step(
             "tilemap.visible-range",
             "tilemap visible range tests",
-            vec!["test", "-p", "acacia-tilemap", "visible_range"],
-            LibtestSelection::new(Some("visible_range"), false, false).with_package_wide(true),
-            tilemap_filtered_suites(
+            vec!["test", "-p", "acacia-tilemap", "--lib", "visible_range"],
+            LibtestSelection::new(Some("visible_range"), false, false),
+            tilemap_filtered_lib_suite(
                 vec![
                     "visible_range::tests::iso_visible_range_brute_force_covers_intersecting_cells",
                 ],
                 16,
+                Some("ef4e60575a282215d649d0f492d976e9bd62763d0c0c2246ef96c2019be5c4b0"),
             ),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
             "tilemap.frame-prep",
             "tilemap frame prep tests",
-            vec!["test", "-p", "acacia-tilemap", "frame_prep"],
-            LibtestSelection::new(Some("frame_prep"), false, false).with_package_wide(true),
-            tilemap_filtered_suites(
+            vec!["test", "-p", "acacia-tilemap", "--lib", "frame_prep"],
+            LibtestSelection::new(Some("frame_prep"), false, false),
+            tilemap_filtered_lib_suite(
                 vec!["frame_prep::tests::empty_tilemap_yields_no_collected_draw"],
                 24,
+                Some("9d7a48712086bbe7f16d24ea21cc6ddddf7e4c61088b8ee2ec9432c4fb021a45"),
             ),
         )
         .with_timeout(Duration::from_secs(180)),
@@ -416,17 +420,18 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 "test",
                 "-p",
                 "acacia-tilemap",
+                "--lib",
                 "isometric_cell_from_local_picks_the_containing_diamond",
             ],
             LibtestSelection::new(
                 Some("isometric_cell_from_local_picks_the_containing_diamond"),
                 false,
                 false,
-            )
-            .with_package_wide(true),
-            tilemap_filtered_suites(
+            ),
+            tilemap_filtered_lib_suite(
                 vec!["tilemap::tests::isometric_cell_from_local_picks_the_containing_diamond"],
                 1,
+                None,
             ),
         )
         .with_timeout(Duration::from_secs(180)),

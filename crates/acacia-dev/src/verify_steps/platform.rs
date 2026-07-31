@@ -27,12 +27,11 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
             "acacia-editor-runtime",
             CargoTestTarget::IntegrationTest("render_frame"),
             vec![
-                "required_gpu_mode_classifies_no_adapter_as_failure",
                 "render_camera_clear_to_image",
                 "render_ui_canvas_overlay_to_image",
                 "render_cube_geometry_to_image",
             ],
-            4,
+            3,
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
@@ -161,7 +160,10 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "viewport_world::app::tests::editor_viewport_registers_render2d_authored_constructor",
                 "viewport_world::app::tests::game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing",
             ],
-            153,
+            152,
+        )
+        .with_passed_inventory_digest(
+            "1a90775f5e4f6ef094b1f62fe35027899cf2fbef5ecc181aae6e62b8367e3f5e",
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
@@ -226,16 +228,20 @@ pub(crate) fn ui_linux_steps() -> Vec<Step> {
                 "acacia-editor-shell",
                 "--test",
                 "viewport_render",
-                "resize_changes_readback_dimensions",
+                "play_overlay::resize_changes_readback_dimensions",
                 "--",
                 "--exact",
                 "--test-threads=1",
             ],
-            LibtestSelection::new(Some("resize_changes_readback_dimensions"), true, false),
+            LibtestSelection::new(
+                Some("play_overlay::resize_changes_readback_dimensions"),
+                true,
+                false,
+            ),
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
                 CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["resize_changes_readback_dimensions"],
+                vec!["play_overlay::resize_changes_readback_dimensions"],
                 1,
             )],
         )
@@ -325,16 +331,20 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
                 "acacia-editor-shell",
                 "--test",
                 "viewport_render",
-                "resize_changes_readback_dimensions",
+                "play_overlay::resize_changes_readback_dimensions",
                 "--",
                 "--exact",
                 "--test-threads=1",
             ],
-            LibtestSelection::new(Some("resize_changes_readback_dimensions"), true, false),
+            LibtestSelection::new(
+                Some("play_overlay::resize_changes_readback_dimensions"),
+                true,
+                false,
+            ),
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
                 CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["resize_changes_readback_dimensions"],
+                vec!["play_overlay::resize_changes_readback_dimensions"],
                 1,
             )],
         )

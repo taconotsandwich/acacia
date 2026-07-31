@@ -444,24 +444,15 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
         ),
         (
             "tilemap.visible-range",
-            vec![
-                CargoTestTarget::Lib,
-                CargoTestTarget::IntegrationTest("end_to_end"),
-            ],
+            vec![CargoTestTarget::Lib],
         ),
         (
             "tilemap.frame-prep",
-            vec![
-                CargoTestTarget::Lib,
-                CargoTestTarget::IntegrationTest("end_to_end"),
-            ],
+            vec![CargoTestTarget::Lib],
         ),
         (
             "tilemap.isometric-picking",
-            vec![
-                CargoTestTarget::Lib,
-                CargoTestTarget::IntegrationTest("end_to_end"),
-            ],
+            vec![CargoTestTarget::Lib],
         ),
         (
             "replay.protocol-unit",
