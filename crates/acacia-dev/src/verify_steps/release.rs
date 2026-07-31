@@ -126,7 +126,10 @@ pub(crate) fn release_steps() -> Vec<Step> {
         )
         .with_evidence(EvidencePolicy::CompileOnly)
         .requiring_host(HostPlatform::UnixDesktop)
-        .with_timeout(Duration::from_secs(600)),
+        // The three release CLI builds above re-unify features on shared crates and
+        // invalidate each other's artifacts, so this is structurally a cold release
+        // compile of the largest crate graph in the workspace.
+        .with_timeout(Duration::from_secs(1_800)),
     ]
 }
 
