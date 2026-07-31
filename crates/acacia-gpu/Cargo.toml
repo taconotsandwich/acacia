@@ -8,6 +8,8 @@ publish = false
 default = []
 compute = []
 editor-backend = []
+metal = []
+wgpu = ["dep:acacia-rhi-wgpu"]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 server = []
@@ -22,6 +24,7 @@ pollster.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 acacia-rhi-metal = { path = "../acacia-rhi-metal" }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }

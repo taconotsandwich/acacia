@@ -82,16 +82,21 @@ impl BackendProvider {
         })
     }
 
-    /// Construct the one backend fixed for this compilation target.
+    /// Construct the backend named by the `metal` and `wgpu` features, falling
+    /// back to the target default when neither or both are enabled. Metal is an
+    /// Apple-only API, so `metal` is inert away from macOS.
     pub(crate) fn linked() -> Result<Self, GpuError> {
-        #[cfg(target_os = "macos")]
+        #[cfg(all(target_os = "macos", any(not(feature = "wgpu"), feature = "metal")))]
         {
             Self::new(
                 "metal",
                 Arc::new(acacia_rhi_metal::MetalBackendFactory::new()),
             )
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(any(
+            not(target_os = "macos"),
+            all(feature = "wgpu", not(feature = "metal"))
+        ))]
         {
             Self::new("wgpu", Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()))
         }
@@ -174,7 +179,7 @@ impl BackendProvider {
     }
 }
 
-/// Return the backend fixed for the current compilation target.
+/// Return the backend the `metal` and `wgpu` features select for this target.
 pub fn linked_backend() -> Result<LinkedBackend, GpuError> {
     BackendProvider::linked().map(|provider| provider.descriptor)
 }
