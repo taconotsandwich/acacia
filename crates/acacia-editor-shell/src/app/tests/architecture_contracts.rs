@@ -464,7 +464,11 @@ fn editor_package_manifest_reports_direct_launch_missing_packages() {
 
     assert_eq!(
         missing,
-        vec!["acacia-render".to_string(), "acacia-render3d".to_string()]
+        vec![
+            "acacia-post".to_string(),
+            "acacia-render".to_string(),
+            "acacia-render3d".to_string()
+        ]
     );
 }
 
