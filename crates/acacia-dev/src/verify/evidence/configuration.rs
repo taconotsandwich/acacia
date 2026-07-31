@@ -139,13 +139,14 @@ pub(super) fn artifact_inspection_configuration_error(
     match program {
         "cargo" => match args.first().copied() {
             Some("build") if produced_artifacts > 0 => None,
-            Some("run") if required_artifacts > 0 => None,
+            Some("run") if artifact_count > 0 => None,
             Some("build") => Some(
                 "Cargo artifact build evidence requires a declared produced artifact".to_string(),
             ),
-            Some("run") => {
-                Some("Cargo artifact inspection run requires a declared input artifact".to_string())
-            }
+            Some("run") => Some(
+                "Cargo artifact inspection run requires a declared produced or input artifact"
+                    .to_string(),
+            ),
             Some(command) => Some(format!(
                 "Cargo subcommand `{command}` cannot qualify artifact inspection"
             )),

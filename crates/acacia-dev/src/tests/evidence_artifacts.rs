@@ -86,6 +86,31 @@ fn artifact_inspection_is_bound_to_a_supported_exact_oracle() {
         duplicate_input.configuration_error().is_some(),
         "duplicating one declared input must not inflate artifact evidence"
     );
+
+    let generated = Step::command(
+        "test.generated-artifact",
+        "generated artifact",
+        "cargo",
+        vec!["run", "-p", "fixture-generator", "--", "generate"],
+    )
+    .with_artifact_evidence()
+    .producing_workspace_executable("target/generated-worker");
+    assert!(
+        generated.configuration_error().is_none(),
+        "an exact Cargo runner may qualify its declared generated artifact"
+    );
+
+    let no_artifact = Step::command(
+        "test.unbound-generator",
+        "unbound generator",
+        "cargo",
+        vec!["run", "-p", "fixture-generator", "--", "generate"],
+    )
+    .with_artifact_evidence();
+    assert!(
+        no_artifact.configuration_error().is_some(),
+        "a Cargo runner without a declared produced or input artifact must not qualify"
+    );
 }
 
 #[test]
