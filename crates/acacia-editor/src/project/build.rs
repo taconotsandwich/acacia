@@ -76,15 +76,16 @@ pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec
         args.push(target.clone());
     }
     if options.headless {
-        args.push("--headless".to_string());
+        args.push("--server".to_string());
     }
     args
 }
 
 /// Build a runnable player (game) for the open project by invoking the existing
 /// `acacia build` pipeline as a subprocess — the same way [`build_project_scripts`]
-/// shells out to `dotnet`. The editor binary *is* the `acacia` CLI, so it
-/// self-invokes via `current_exe`. Returns the last line of the build's log
+/// shells out to `dotnet`. The host process is not itself the CLI — the shipped
+/// editor is `acacia-editor-shell` — so the CLI is located with the same
+/// bundle-aware lookup File > Build uses. Returns the last line of the build's log
 /// (which carries `build output: <dir>`), or the captured failure output.
 pub fn build_project_player(
     state: &EditorState,
@@ -93,10 +94,10 @@ pub fn build_project_player(
     if state.project_path().is_empty() {
         return Err(EditorProjectError::NoOpenProject);
     }
-    let exe = std::env::current_exe()
+    let cli = platform::resolve_acacia_binary()
         .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
     let args = player_build_args(state.project_path(), options);
-    let output = Command::new(&exe)
+    let output = Command::new(&cli)
         .args(&args)
         .output()
         .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;

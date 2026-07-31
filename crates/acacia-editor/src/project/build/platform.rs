@@ -162,7 +162,7 @@ fn resolve_sibling_cli(exe_dir: &Path) -> Option<PathBuf> {
 /// Locate the `acacia` CLI: prefer the bundled CLI sitting next to the running
 /// editor (bundle-layout-aware — see [`sibling_cli_name`]), then fall
 /// back to an `acacia` on `PATH` for developer runs.
-fn resolve_acacia_binary() -> Result<PathBuf, PlatformBuildError> {
+pub(super) fn resolve_acacia_binary() -> Result<PathBuf, PlatformBuildError> {
     // Do NOT canonicalize current_exe(): on macOS it reports the unresolved
     // in-.app symlink path, so walking siblings from there stays inside the
     // bundle's Contents/MacOS. Canonicalizing would escape to the real binary's

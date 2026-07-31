@@ -40,8 +40,22 @@ fn player_build_args_maps_options_to_cli_flags() {
             "release",
             "--target",
             "linux",
-            "--headless",
+            "--server",
         ],
+    );
+}
+
+#[test]
+fn player_build_spawns_the_resolved_cli_not_the_running_exe() {
+    let build_src = include_str!("../build.rs");
+
+    assert!(
+        build_src.contains("platform::resolve_acacia_binary()"),
+        "the player build must resolve the bundled acacia CLI, not spawn the host process"
+    );
+    assert!(
+        !build_src.contains("std::env::current_exe()"),
+        "spawning current_exe re-launches acacia-editor-shell in every shipped layout"
     );
 }
 
