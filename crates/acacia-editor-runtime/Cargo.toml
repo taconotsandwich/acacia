@@ -80,6 +80,7 @@ editor-package-acacia-render3d = [
 ]
 editor-package-acacia-terrain = [
     "editor-package-acacia-render3d",
+    "acacia-runtime/acacia-terrain",
     "acacia-runtime/internal-terrain-authoring",
 ]
 editor-package-acacia-ui = [

@@ -309,7 +309,7 @@ scripting_feature_entries = ["acacia-scripting-ffi/acacia-terrain"]
 scripting_ffi_feature_entries = ["dep:acacia-terrain", "acacia-terrain/runtime-render"]
 editor_feature_entries = ["acacia-import/acacia-terrain"]
 editor_manifest_feature_entries = ["dep:acacia-terrain", "acacia-terrain/authoring", "acacia-terrain/runtime-render"]
-editor_runtime_feature_entries = ["acacia-runtime/internal-terrain-authoring"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-terrain", "acacia-runtime/internal-terrain-authoring"]
 editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-terrain", "acacia-editor-manifest/editor-package-acacia-terrain", "acacia-editor-runtime/editor-package-acacia-terrain"]
 
 [[packages]]
