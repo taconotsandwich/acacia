@@ -1,15 +1,5 @@
-#[cfg(any(
-    feature = "internal-navigation",
-    feature = "internal-server-http",
-    all(not(target_arch = "wasm32"), feature = "acacia-net")
-))]
 use super::retain_ffi_symbol;
 
-#[cfg(any(
-    feature = "internal-navigation",
-    feature = "internal-server-http",
-    all(not(target_arch = "wasm32"), feature = "acacia-net")
-))]
 macro_rules! retain {
     ($symbol:path) => {
         retain_ffi_symbol($symbol as *const () as usize);
@@ -19,12 +9,18 @@ macro_rules! retain {
 // Supplement: current FFI exports not yet represented by the API model. Retain
 // them here until the descriptors generate them with the managed surface.
 pub(super) fn retain_supplemental_ffi_exports() {
+    retain_script_quarantine_exports();
     #[cfg(feature = "internal-navigation")]
     retain_navigation_test_exports();
     #[cfg(feature = "internal-server-http")]
     retain_http_exports();
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-net"))]
     retain_net_exports();
+}
+
+fn retain_script_quarantine_exports() {
+    retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_count);
+    retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_get_name);
 }
 
 #[cfg(feature = "internal-navigation")]

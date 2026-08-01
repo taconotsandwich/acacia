@@ -5,6 +5,7 @@ mod handles;
 mod lookup;
 mod overlay;
 mod packet;
+mod quarantine;
 mod reference;
 mod registry;
 
@@ -21,6 +22,7 @@ use fields::{align_up, pending_script_blob, register_field_blob_layout};
 pub use lookup::acacia_script_collect_handles;
 pub use overlay::{acacia_script_overlay_begin, acacia_script_overlay_end};
 pub use packet::acacia_script_exchange;
+pub use quarantine::{acacia_script_quarantine_count, acacia_script_quarantine_get_name};
 pub use reference::collect_deferred_script_references_from_world;
 pub use registry::{
     acacia_script_register_type, acacia_script_registration_begin,

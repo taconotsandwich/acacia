@@ -206,6 +206,10 @@ public static partial class PlayModeRuntime
 
             ScriptRuntime.TryLoadFieldMap();
 
+            // Read after the commit above, so the inventory reflects the
+            // registration set this play session actually runs on.
+            var quarantined = ScriptQuarantine.QuarantinedScriptNames();
+
             var entries = new List<(ulong entityBits, ulong typeId, ulong gcHandle, byte callbackMask)>();
 
             unsafe
@@ -250,6 +254,17 @@ public static partial class PlayModeRuntime
                     }
 
                     offset += fieldLen;
+
+                    // A quarantined type has no engine registration, so creating
+                    // its instance would answer with a script type id the engine
+                    // cannot resolve. Omit it and let the record take the
+                    // recoverable missing-factory route instead.
+                    if (quarantined.Contains(scriptName))
+                    {
+                        Console.Error.WriteLine(
+                            $"[Acacia] PlayModeRuntime.Enter: script '{scriptName}' is quarantined by the engine, skipping");
+                        continue;
+                    }
 
                     if (!ScriptRuntime.TryCreateScriptByName(
                         scriptName,

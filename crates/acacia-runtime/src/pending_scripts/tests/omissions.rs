@@ -18,6 +18,7 @@ const ENTER_RETURN_REGISTERED: u8 = 2;
 const TYPE_A: &str = "Game.RegisteredA";
 const TYPE_B: &str = "Game.RegisteredB";
 const TYPE_MISSING: &str = "Game.Missing";
+const TYPE_QUARANTINED: &str = "Game.Quarantined";
 const RESPONSE_CAPACITY: usize = MANAGED_PLAY_RESPONSE_RECORD_SIZE * 3;
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -259,6 +260,48 @@ fn mixed_batch_attaches_registered_script_and_preserves_missing_factory() {
         .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
     assert_eq!(pending_names(&world, entity), vec![TYPE_MISSING]);
     assert!(FREED_HANDLES.lock().unwrap().is_empty());
+}
+
+/// A quarantined type is dropped from the engine registry, so once the managed
+/// host stops creating instances for it the response that omits it must reach
+/// the same individually recoverable lane a deleted script takes: the authored
+/// fields survive for the reload that repairs the type, and routing never turns
+/// the omission into a fatal registry-identity failure.
+#[test]
+fn quarantined_script_omission_is_recoverable_beside_a_registered_attach() {
+    let _serial = TEST_LOCK.lock().unwrap();
+    ENTER_MODE.store(ENTER_RETURN_A, Ordering::Release);
+    let mut world = test_world(&[TYPE_A]);
+    let mut quarantine = acacia_scripting_core::ScriptQuarantine::default();
+    quarantine.replace([acacia_scripting_core::QuarantinedScript::new(
+        TYPE_QUARANTINED,
+        "script type changed its woven layout fingerprint during live reload",
+    )]);
+    world.insert_resource(quarantine);
+    let entity = world.spawn();
+    add_pending(&mut world, entity, &[TYPE_A, TYPE_QUARANTINED]);
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!(
+        (report.attempted, report.attached, report.failed),
+        (2, 1, 1)
+    );
+    assert_eq!(report.missing_scripts, 1);
+    assert!(report.failed_details[0].contains("no registered managed script factory"));
+    assert!(world
+        .resource::<ManagedScriptStore>()
+        .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert_eq!(pending_names(&world, entity), vec![TYPE_QUARANTINED]);
+
+    assert!(
+        !matches!(
+            crate::route_pending_scripts(&mut world),
+            Err(crate::PendingScriptRoutingError::Fatal(_))
+        ),
+        "a quarantined script's omission must not be a fatal routing outcome"
+    );
+    assert_eq!(pending_names(&world, entity), vec![TYPE_QUARANTINED]);
 }
 
 #[test]
