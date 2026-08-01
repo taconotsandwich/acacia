@@ -88,7 +88,7 @@ fn action_failure(
         target,
         ImportFailureContext::Action {
             source_path: source_path.into(),
-            action,
+            action: Box::new(action),
         },
         message,
     )
