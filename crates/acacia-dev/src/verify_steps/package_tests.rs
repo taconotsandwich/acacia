@@ -339,10 +339,10 @@ fn node_featureless_test_step() -> Step {
                 "acacia-node",
                 CargoTestTarget::Lib,
                 vec!["canonicalize::tests::canonicalize_rewrites_names_to_descriptor_ids"],
-                124,
+                125,
             )
             .with_passed_inventory_digest(
-                "174bfd944fbb2d85b3e1dc2180025d1635cc3f1c29715dd64a3eb2c9770ed176",
+                "0904f65b95fc3c563656749243c0b7ee474e24d3621158f813e100d6d4063a8e",
             ),
             LibtestSuite::new(
                 "acacia-node",
