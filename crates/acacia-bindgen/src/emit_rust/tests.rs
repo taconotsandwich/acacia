@@ -422,12 +422,7 @@ fn compute_exports_infer_compute_package() {
 
 #[test]
 fn actual_physics_layout_assertions_use_aligned_ffi_layout() {
-    let model = ApiModel::load_dir(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("api")
-            .as_path(),
-    )
-    .unwrap();
+    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
     let output = emit_rust_assertions(&model);
 
     assert!(output.contains("size_of::<FfiPhysicsQueryFfi>() == 16"));

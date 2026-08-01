@@ -3,9 +3,11 @@ use std::path::PathBuf;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
 
-    let api_dir = get_arg(&args, "--api-dir")
+    // Descriptors come from every source in `api_sources::API_SOURCE_DIRS`,
+    // resolved against this root: no caller picks the set of locations.
+    let api_root = get_arg(&args, "--api-root")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("api"));
+        .unwrap_or_else(|| PathBuf::from("."));
 
     let rust_out = get_arg(&args, "--rust-out").map(PathBuf::from);
     let csharp_out = get_arg(&args, "--csharp-out").map(PathBuf::from);
@@ -23,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let requires_api_model = rust_out.is_some() || csharp_out.is_some() || header_out.is_some();
     let model = if requires_api_model {
-        match acacia_bindgen::loader::ApiModel::load_dir(&api_dir) {
+        match acacia_bindgen::loader::ApiModel::load_workspace(&api_root) {
             Ok(m) => Some(m),
             Err(e) => {
                 eprintln!("Failed to load API descriptors: {}", e);

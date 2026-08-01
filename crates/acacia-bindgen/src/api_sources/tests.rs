@@ -1,0 +1,216 @@
+use std::fs;
+
+use super::*;
+use crate::loader::ApiModel;
+
+const TYPES_TOML: &str = r#"
+[[types]]
+name = "f32"
+kind = "primitive"
+"#;
+
+const ALPHA_TOML: &str = r#"
+[[functions]]
+name = "acacia_alpha_read"
+returns = "f32"
+"#;
+
+const OMEGA_TOML: &str = r#"
+[[functions]]
+name = "acacia_omega_read"
+returns = "f32"
+"#;
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "acacia-bindgen-api-sources-{}-{name}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn write(dir: &Path, name: &str, content: &str) {
+    fs::write(dir.join(name), content).unwrap();
+}
+
+fn stems(descriptors: &[ApiDescriptor]) -> Vec<String> {
+    descriptors.iter().map(|d| d.stem.clone()).collect()
+}
+
+/// Every generated artifact, concatenated: what `check-bindgen` compares.
+fn emitted(model: &ApiModel) -> String {
+    let mut parts = vec![
+        crate::emit_rust::emit_rust_assertions(model),
+        crate::emit_rust::emit_rust_ffi_types(model),
+        crate::emit_rust::emit_rust_ffi_retain(model),
+        crate::emit_rust::emit_rust_managed_component_kinds(model),
+        crate::emit_layout_hashes::emit_layout_hashes(model),
+        crate::emit_c_header::emit_c_header(model),
+    ];
+    for files in [
+        crate::emit_csharp::emit_csharp_ffi_types(model),
+        crate::emit_csharp::emit_csharp_native_methods(model),
+        crate::emit_csharp::emit_csharp_managed_component_kinds(model),
+    ] {
+        for (path, content) in files {
+            parts.push(path);
+            parts.push(content);
+        }
+    }
+    parts.join("\n")
+}
+
+#[test]
+fn registry_lists_the_core_catalog() {
+    assert_eq!(
+        API_SOURCE_DIRS,
+        &[("core", "crates/acacia-bindgen/api")],
+        "the descriptor source registry is the only enumeration of API locations; \
+         a domain crate that carries its own bindings is added here"
+    );
+}
+
+#[test]
+fn every_registered_source_dir_holds_descriptors() {
+    for dir in registered_source_dirs(&workspace_root()) {
+        let descriptors = descriptor_files(&dir).unwrap_or_else(|error| {
+            panic!(
+                "registered API source {} is unreadable: {error}",
+                dir.display()
+            )
+        });
+        assert!(
+            !descriptors.is_empty(),
+            "registered API source {} declares no descriptors",
+            dir.display()
+        );
+    }
+}
+
+#[test]
+fn registered_composition_matches_the_core_catalog() {
+    let root = workspace_root();
+    let composed = ApiModel::load_workspace(&root).unwrap();
+    let core = ApiModel::load_dir(&root.join("crates/acacia-bindgen/api")).unwrap();
+
+    assert_eq!(emitted(&composed), emitted(&core));
+}
+
+#[test]
+fn composition_orders_descriptors_by_stem_not_by_source() {
+    let first = scratch("order-first");
+    let second = scratch("order-second");
+    write(&first, "omega.toml", OMEGA_TOML);
+    write(&first, "beta.toml", "");
+    write(&second, "alpha.toml", ALPHA_TOML);
+    write(&second, "types.toml", TYPES_TOML);
+
+    let forward = compose(&[first.clone(), second.clone()]).unwrap();
+    let reversed = compose(&[second.clone(), first.clone()]).unwrap();
+
+    assert_eq!(stems(&forward), ["alpha", "beta", "omega", "types"]);
+    assert_eq!(forward, reversed);
+
+    fs::remove_dir_all(&first).unwrap();
+    fs::remove_dir_all(&second).unwrap();
+}
+
+#[test]
+fn relocating_a_descriptor_between_sources_keeps_generated_bytes_identical() {
+    let central = scratch("relocate-central");
+    write(&central, "types.toml", TYPES_TOML);
+    write(&central, "alpha.toml", ALPHA_TOML);
+    write(&central, "omega.toml", OMEGA_TOML);
+
+    let split_core = scratch("relocate-core");
+    let split_domain = scratch("relocate-domain");
+    write(&split_core, "types.toml", TYPES_TOML);
+    write(&split_core, "omega.toml", OMEGA_TOML);
+    write(&split_domain, "alpha.toml", ALPHA_TOML);
+
+    let central_model = ApiModel::load_sources(&[central.clone()]).unwrap();
+    // The domain source is listed last, and holds the descriptor that sorts
+    // first: only the stem may decide the merge position.
+    let split_model = ApiModel::load_sources(&[split_core.clone(), split_domain.clone()]).unwrap();
+
+    assert_eq!(
+        central_model
+            .functions
+            .iter()
+            .map(|f| f.name.as_str())
+            .collect::<Vec<_>>(),
+        ["acacia_alpha_read", "acacia_omega_read"]
+    );
+    assert_eq!(emitted(&central_model), emitted(&split_model));
+
+    fs::remove_dir_all(&central).unwrap();
+    fs::remove_dir_all(&split_core).unwrap();
+    fs::remove_dir_all(&split_domain).unwrap();
+}
+
+#[test]
+fn duplicate_descriptor_stem_across_sources_is_rejected() {
+    let first = scratch("stem-first");
+    let second = scratch("stem-second");
+    write(&first, "alpha.toml", ALPHA_TOML);
+    write(&second, "alpha.toml", ALPHA_TOML);
+
+    let error = compose(&[first.clone(), second.clone()]).unwrap_err();
+
+    let message = error.to_string();
+    assert!(
+        matches!(&error, LoadError::DuplicateDescriptor { stem, .. } if stem == "alpha"),
+        "unexpected error: {message}"
+    );
+    assert!(
+        message.contains(&first.join("alpha.toml").display().to_string())
+            && message.contains(&second.join("alpha.toml").display().to_string()),
+        "duplicate descriptor error must name both sources: {message}"
+    );
+
+    fs::remove_dir_all(&first).unwrap();
+    fs::remove_dir_all(&second).unwrap();
+}
+
+#[test]
+fn duplicate_function_across_sources_names_both_sources() {
+    let core = scratch("symbol-core");
+    let domain = scratch("symbol-domain");
+    write(&core, "types.toml", TYPES_TOML);
+    write(&core, "alpha.toml", ALPHA_TOML);
+    write(&domain, "domain_alpha.toml", ALPHA_TOML);
+
+    let error = ApiModel::load_sources(&[core.clone(), domain.clone()]).unwrap_err();
+
+    let message = error.to_string();
+    assert!(
+        matches!(&error, LoadError::DuplicateFunction { name, .. } if name == "acacia_alpha_read"),
+        "unexpected error: {message}"
+    );
+    assert!(
+        message.contains(&core.join("alpha.toml").display().to_string())
+            && message.contains(&domain.join("domain_alpha.toml").display().to_string()),
+        "duplicate symbol error must name both sources: {message}"
+    );
+
+    fs::remove_dir_all(&core).unwrap();
+    fs::remove_dir_all(&domain).unwrap();
+}
+
+#[test]
+fn missing_source_dir_names_the_path() {
+    let missing = std::env::temp_dir().join(format!(
+        "acacia-bindgen-api-sources-{}-absent",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&missing);
+
+    let error = compose(&[missing.clone()]).unwrap_err();
+
+    assert!(
+        error.to_string().contains(&missing.display().to_string()),
+        "unreadable source must name its directory: {error}"
+    );
+}

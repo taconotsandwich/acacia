@@ -5,8 +5,7 @@ use super::{workspace_root, BuildContext, CliError};
 pub(super) fn write_web_bridge_artifacts(
     ctx: &BuildContext,
 ) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CliError> {
-    let api_dir = workspace_root().join("crates/acacia-bindgen/api");
-    let model = acacia_bindgen::ApiModel::load_dir(&api_dir)
+    let model = acacia_bindgen::ApiModel::load_workspace(&workspace_root())
         .map_err(|err| CliError::Other(format!("failed to load Acacia API model: {err}")))?;
 
     let bridge_dir = ctx.cache_dir.join("web-bridge");

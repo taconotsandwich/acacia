@@ -3,8 +3,7 @@
 
     #[test]
     fn full_api_c_bridge_exports_script_control_entry_points() {
-        let api_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("api");
-        let model = ApiModel::load_dir(&api_dir).unwrap();
+        let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
         let content = emit_web_bridge_c(&model);
 
         for symbol in [
@@ -34,8 +33,7 @@
 
     #[test]
     fn full_api_bridge_exports_browser_ecs_ir_network_entry_points() {
-        let api_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("api");
-        let model = ApiModel::load_dir(&api_dir).unwrap();
+        let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
         let c = emit_web_bridge_c(&model);
         let js = emit_web_bridge_js(&model);
 
@@ -94,8 +92,7 @@
 
     #[test]
     fn js_bridge_executes_browser_ecs_ir_payload_contract() {
-        let api_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("api");
-        let model = ApiModel::load_dir(&api_dir).unwrap();
+        let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
         let mut script = emit_web_bridge_js(&model);
         script.push_str(
             r#"

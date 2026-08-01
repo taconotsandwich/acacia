@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use acacia_bindgen::{ApiModel, FunctionDesc};
 
@@ -91,8 +91,7 @@ struct ContractFixture {
 impl ContractFixture {
     fn load() -> Self {
         let root = workspace_root();
-        let api_dir = root.join("crates/acacia-bindgen/api");
-        let model = ApiModel::load_dir(&api_dir).expect("load checked-in API descriptors");
+        let model = ApiModel::load_workspace(&root).expect("load checked-in API descriptors");
         assert!(
             !model.functions.is_empty(),
             "ABI descriptor manifest must not be empty"
@@ -121,11 +120,7 @@ impl ContractFixture {
 }
 
 fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("acacia-bindgen must live under crates/")
-        .to_path_buf()
+    acacia_bindgen::api_sources::workspace_root()
 }
 
 fn validate_contract(

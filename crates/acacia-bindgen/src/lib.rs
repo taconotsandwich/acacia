@@ -1,3 +1,4 @@
+pub mod api_sources;
 pub mod audio_bus_gen;
 pub mod emit_c_header;
 pub mod emit_csharp;
@@ -12,6 +13,7 @@ pub mod timeline_validate;
 pub mod type_size;
 pub mod validate;
 
+pub use api_sources::{ApiDescriptor, API_SOURCE_DIRS};
 pub use loader::{ApiModel, LoadError};
 pub use schema::*;
 

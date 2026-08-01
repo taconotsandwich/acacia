@@ -606,12 +606,7 @@ fn missing_namespace_uses_engine_namespace() {
 
 #[test]
 fn actual_physics_native_methods_use_query_structs() {
-    let model = ApiModel::load_dir(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("api")
-            .as_path(),
-    )
-    .unwrap();
+    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
     let files = emit_csharp_native_methods(&model);
     let (_, content) = files
         .iter()
@@ -624,12 +619,7 @@ fn actual_physics_native_methods_use_query_structs() {
 
 #[test]
 fn actual_physics_ffi_types_use_managed_names_and_aligned_entity_fields() {
-    let model = ApiModel::load_dir(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("api")
-            .as_path(),
-    )
-    .unwrap();
+    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
     let files = emit_csharp_ffi_types(&model);
     let (_, content) = &files[0];
 

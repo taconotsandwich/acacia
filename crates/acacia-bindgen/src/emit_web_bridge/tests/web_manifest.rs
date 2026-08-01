@@ -1,10 +1,11 @@
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
+
+    use crate::api_sources;
 
     #[test]
     fn every_web_descriptor_has_one_exact_c_and_javascript_bridge() {
-        let api_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("api");
-        let model = ApiModel::load_dir(&api_dir).unwrap();
-        let descriptors = load_web_descriptors(&api_dir);
+        let model = ApiModel::load_workspace(&api_sources::workspace_root()).unwrap();
+        let descriptors = load_web_descriptors();
         let c = emit_web_bridge_c(&model);
         let javascript = emit_web_bridge_js(&model);
 
@@ -19,9 +20,8 @@
 
     #[test]
     fn web_descriptor_validator_rejects_missing_bridge_outputs() {
-        let api_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("api");
-        let model = ApiModel::load_dir(&api_dir).unwrap();
-        let descriptors = load_web_descriptors(&api_dir);
+        let model = ApiModel::load_workspace(&api_sources::workspace_root()).unwrap();
+        let descriptors = load_web_descriptors();
         let function = descriptors
             .iter()
             .flat_map(|descriptor| &descriptor.file.functions)
@@ -55,17 +55,16 @@
         file: crate::schema::ApiFile,
     }
 
-    fn load_web_descriptors(api_dir: &Path) -> Vec<WebDescriptor> {
-        let mut paths = std::fs::read_dir(api_dir)
+    /// The browser-only descriptors of every registered source, in composed
+    /// order -- a domain crate may own one just as the core catalog does.
+    fn load_web_descriptors() -> Vec<WebDescriptor> {
+        let root = api_sources::workspace_root();
+        let paths = api_sources::compose(&api_sources::registered_source_dirs(&root))
             .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .filter(|path| {
-                path.file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.ends_with("_web.toml"))
-            })
+            .into_iter()
+            .filter(|descriptor| descriptor.stem.ends_with("_web"))
+            .map(|descriptor| descriptor.path)
             .collect::<Vec<_>>();
-        paths.sort();
         assert!(
             !paths.is_empty(),
             "at least one browser-only descriptor is required"
