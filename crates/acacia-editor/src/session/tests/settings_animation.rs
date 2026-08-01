@@ -101,13 +101,13 @@ fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
         .contains("duration = 0.08333333333333333"));
 }
 
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[test]
 fn session_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfaces() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    enable_test_engine_package(&project_dir, "acacia-animation");
+    enable_test_engine_package(&project_dir, "acacia-animation3d");
     let relative_path = "assets/animations/move.acaciadata";
     let source = project_dir.join(relative_path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();

@@ -1,4 +1,4 @@
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 pub mod animation;
 #[cfg(feature = "acacia-render2d")]
 pub mod animator2d;
@@ -10,7 +10,7 @@ pub mod audio;
 pub mod audio_mixer;
 #[cfg(all(
     feature = "acacia-audio",
-    any(feature = "internal-core2d", feature = "internal-core3d")
+    any(feature = "dimension-2d", feature = "dimension-3d")
 ))]
 pub mod audio_source;
 #[cfg(feature = "acacia-audio")]

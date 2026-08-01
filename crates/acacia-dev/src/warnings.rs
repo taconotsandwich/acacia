@@ -6,7 +6,8 @@ use crate::{run_status, workspace_root};
 /// pulling an editor product into their dependency graph.
 pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia",
-    "acacia-animation",
+    "acacia-animation2d",
+    "acacia-animation3d",
     "acacia-api-desc",
     "acacia-api-manifest",
     "acacia-app",
@@ -50,8 +51,8 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-import-test-support",
     "acacia-input",
     "acacia-launcher",
-    "acacia-light",
     "acacia-light2d",
+    "acacia-light3d",
     "acacia-line",
     "acacia-loader",
     "acacia-material",
@@ -75,6 +76,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-reflect",
     "acacia-render",
     "acacia-render2d",
+    "acacia-render3d",
     "acacia-rhi",
     "acacia-rhi-metal",
     "acacia-rhi-wgpu",
@@ -123,11 +125,13 @@ pub(crate) const EDITOR_PACKAGES: &[&str] = &[
 
 /// Crates whose warnings are still ratcheting: they carry known,
 /// user-deferred lints under their default (authoring-off) feature set.
-const DIRTY_CRATES: &[&str] = &["acacia-render", "acacia-vfx"];
+const DIRTY_CRATES: &[&str] = &["acacia-render3d", "acacia-vfx"];
 
 /// Feature flags that silence the deferred warnings in the dirty crates.
 /// With these on, the two `display_name` unused-variable lints in
 /// `node_descriptors.rs` do not fire, so run B can still deny everything else.
+/// `node_descriptors.rs` moved with the 3D render domain, so the deferred lints
+/// moved from `acacia-render` to `acacia-render3d` with it.
 const DIRTY_CRATE_FEATURES: &[&str] = &["authoring"];
 
 pub(crate) fn warnings(args: Vec<String>) -> Result<(), String> {

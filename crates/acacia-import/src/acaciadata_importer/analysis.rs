@@ -17,13 +17,13 @@ pub(super) fn analyze(
     };
     #[cfg(any(
         feature = "acacia-render2d",
-        feature = "acacia-animation",
+        feature = "acacia-animation3d",
         feature = "acacia-graph"
     ))]
     let mut analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
     #[cfg(not(any(
         feature = "acacia-render2d",
-        feature = "acacia-animation",
+        feature = "acacia-animation3d",
         feature = "acacia-graph"
     )))]
     let analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
@@ -42,7 +42,7 @@ pub(super) fn analyze(
                 document.frames.into_iter().map(|frame| frame.sprite),
             )?;
         }
-        #[cfg(feature = "acacia-animation")]
+        #[cfg(feature = "acacia-animation3d")]
         "AnimationClip3D" if importer.animation_enabled => {
             let text = fs::read_to_string(source)?;
             let document: AnimationClip3DDocument = toml::from_str(&text).map_err(|error| {

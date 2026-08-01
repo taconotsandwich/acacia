@@ -1,6 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_render::MeshVertexOverrideStore;
+use acacia_render3d::MeshVertexOverrideStore;
 
 use crate::mesh_output::{
     cloth_mesh_output_sync_system, cloth_mesh_output_upload_system, ClothMeshGpuStore,

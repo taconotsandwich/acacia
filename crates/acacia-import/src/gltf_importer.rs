@@ -21,7 +21,7 @@ impl GltfImporter {
 
     const fn capabilities(&self) -> acacia_model_import::ModelImportCapabilities {
         acacia_gltf::model_import_capabilities(
-            self.animation_enabled && cfg!(feature = "acacia-animation"),
+            self.animation_enabled && cfg!(feature = "acacia-animation3d"),
         )
     }
 }
@@ -36,7 +36,7 @@ impl Importer for GltfImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "gltf",
-            if self.animation_enabled && cfg!(feature = "acacia-animation") {
+            if self.animation_enabled && cfg!(feature = "acacia-animation3d") {
                 acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
             } else {
                 acacia_gltf::GLTF_IMPORTER_STATIC_V1
@@ -75,7 +75,7 @@ impl Importer for GltfImporter {
         Ok(acacia_gltf::GltfImporter
             .analyze_with_animation(
                 request,
-                self.animation_enabled && cfg!(feature = "acacia-animation"),
+                self.animation_enabled && cfg!(feature = "acacia-animation3d"),
             )?
             .with_action_variant(self.metadata().algorithm_version)?)
     }
@@ -228,7 +228,7 @@ mod tests {
             GltfImporter::new(false).metadata().algorithm_version,
             acacia_gltf::GLTF_IMPORTER_STATIC_V1
         );
-        #[cfg(feature = "acacia-animation")]
+        #[cfg(feature = "acacia-animation3d")]
         assert_eq!(
             GltfImporter::new(true).metadata().algorithm_version,
             acacia_gltf::GLTF_IMPORTER_ANIMATED_V1

@@ -11,7 +11,7 @@ fn validate_base_camera(
         return Err(StatusCode::EntityDead);
     }
 
-    let Some(camera) = world.get_component::<acacia_render::Camera3D>(entity) else {
+    let Some(camera) = world.get_component::<acacia_render3d::Camera3D>(entity) else {
         set_last_error("component has no Camera3D");
         return Err(StatusCode::ComponentNotFound);
     };
@@ -33,7 +33,7 @@ fn validate_overlay_camera(
         return Err(StatusCode::EntityDead);
     }
 
-    let Some(camera) = world.get_component::<acacia_render::Camera3D>(entity) else {
+    let Some(camera) = world.get_component::<acacia_render3d::Camera3D>(entity) else {
         set_last_error("overlay component has no Camera3D");
         return Err(StatusCode::ComponentNotFound);
     };
@@ -46,14 +46,14 @@ fn validate_overlay_camera(
     Ok(())
 }
 
-fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render::CameraOverlayStack {
+fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render3d::CameraOverlayStack {
     if world
-        .get_resource::<acacia_render::CameraOverlayStack>()
+        .get_resource::<acacia_render3d::CameraOverlayStack>()
         .is_none()
     {
-        world.insert_resource(acacia_render::CameraOverlayStack::default());
+        world.insert_resource(acacia_render3d::CameraOverlayStack::default());
     }
-    world.resource_mut::<acacia_render::CameraOverlayStack>()
+    world.resource_mut::<acacia_render3d::CameraOverlayStack>()
 }
 
 /// Get the number of overlay cameras assigned to a base camera.
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
             return 0;
         }
         world
-            .get_resource::<acacia_render::CameraOverlayStack>()
+            .get_resource::<acacia_render3d::CameraOverlayStack>()
             .map(|stack| stack.overlays(e).len() as i32)
             .unwrap_or(0)
     })
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_overlay(
             return status;
         }
 
-        let Some(stack) = world.get_resource::<acacia_render::CameraOverlayStack>() else {
+        let Some(stack) = world.get_resource::<acacia_render3d::CameraOverlayStack>() else {
             set_last_error("overlay index out of range");
             return StatusCode::InvalidArgument;
         };

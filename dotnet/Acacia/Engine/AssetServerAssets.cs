@@ -278,7 +278,7 @@ public sealed class VideoClipAsset : Asset
 }
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
 /// <summary>3D skeletal animation clip metadata loaded through the AssetServer.</summary>
 [AssetCatalogType("AnimationClip3D")]
 public sealed class AnimationClip3D : Asset

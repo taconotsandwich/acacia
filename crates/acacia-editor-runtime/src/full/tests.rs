@@ -10,7 +10,7 @@ use acacia_material::MaterialStore;
 use acacia_node::create_node;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
 #[cfg(feature = "editor-package-acacia-render")]
-use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
 use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
     Arc,
@@ -69,13 +69,13 @@ fn render3d_authoring_world() -> NodeFile {
 
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(acacia_render::Render3DPlugin);
+    app.add_plugin(acacia_render3d::Render3DPlugin);
     let entity = create_node(&mut app.world, NodeDimension::D3);
     app.world
-        .add_component(entity, acacia_render::Camera3D::default());
+        .add_component(entity, acacia_render3d::Camera3D::default());
     app.world.add_component(
         entity,
-        acacia_render::DirectionalLight {
+        acacia_light3d::DirectionalLight {
             color: glam::Vec3::new(1.0, 0.9, 0.8),
             intensity: 2.5,
             enabled: true,

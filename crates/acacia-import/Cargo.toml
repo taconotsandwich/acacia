@@ -28,7 +28,7 @@ required-features = ["import-worker-fixtures"]
 name = "model_parity"
 path = "tests/model_parity.rs"
 required-features = [
-    "acacia-animation",
+    "acacia-animation3d",
     "acacia-import-fbx",
     "acacia-import-gltf",
     "import-worker-fixtures",
@@ -81,7 +81,7 @@ default = [
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-cloth",
-    "acacia-animation",
+    "acacia-animation3d",
     "acacia-timeline",
     "acacia-camera",
     "acacia-navigation2d",
@@ -98,10 +98,10 @@ import-worker = ["dep:acacia-dylib", "dep:acacia-engine-packages"]
 import-worker-fixtures = ["import-worker"]
 acacia-core = []
 acacia-input = ["acacia-core"]
-acacia-animation = [
+acacia-animation3d = [
     "acacia-core",
-    "dep:acacia-animation",
-    "acacia-animation/runtime",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
     "acacia-gltf?/animation",
     "acacia-fbx?/animation",
 ]
@@ -120,6 +120,7 @@ acacia-render = [
 acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
+    "dep:acacia-animation2d",
     "dep:crunch",
     "dep:glob",
     "acacia-import-support/sprite",
@@ -155,7 +156,7 @@ acacia-cloth = [
     "acacia-physics3d",
 ]
 acacia-timeline = [
-    "acacia-animation",
+    "acacia-animation3d",
     "acacia-audio",
 ]
 acacia-camera = ["acacia-core"]
@@ -225,7 +226,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
-acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -246,6 +247,7 @@ acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # Importers emit CPU asset data only. Rendering is selected by runtime
 # packages, not by the offline import pipeline.
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 # default = [] on acacia-terrain; the `acacia-terrain` feature above
 # (generated from packages.toml) explicitly enables `runtime` only —

@@ -9,8 +9,8 @@ use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::PlayUiDocumentSnapshot;
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
-use acacia_render::components::MeshFilter;
-use acacia_render::Camera3D;
+use acacia_render3d::components::MeshFilter;
+use acacia_render3d::Camera3D;
 use glam::Vec3;
 
 use crate::viewport_world::{canonicalize_node_file, canonicalize_project_node_file};

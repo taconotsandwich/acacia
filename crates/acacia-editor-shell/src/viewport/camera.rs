@@ -3,7 +3,7 @@ use acacia_core::Entity;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
-use acacia_render::Projection;
+use acacia_render3d::Projection;
 use glam::{Quat, Vec3};
 
 /// Editor world-view camera: an orbit rig with WASD freelook, driven by the

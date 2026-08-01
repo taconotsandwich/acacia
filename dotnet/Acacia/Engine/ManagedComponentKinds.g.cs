@@ -112,7 +112,7 @@ internal static partial class ComponentRegistry
 
     static ComponentRegistry()
     {
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
         RegisterNativeKind<Animator3D>(ManagedComponentKind.Animator3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
@@ -359,7 +359,7 @@ internal static partial class ComponentRegistry
         var entityRef = new EntityRef(entity);
         return kind switch
         {
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
             ManagedComponentKind.Animator3D => new Animator3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO

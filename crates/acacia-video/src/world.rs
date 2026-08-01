@@ -31,7 +31,7 @@ use acacia_gpu::{
 };
 use acacia_loader::{AssetServer, Handle};
 use acacia_material::MaterialStore;
-use acacia_render::MeshRenderer;
+use acacia_render3d::MeshRenderer;
 
 use crate::clip::VideoClip;
 use crate::components::{VideoPlayer, VideoRenderMode};
@@ -214,7 +214,7 @@ fn apply_desired_state(
 /// Returns `None` when the id is nil / unknown (so the caller tears the player
 /// down). A known-but-still-loading clip resolves to a handle here; the caller's
 /// `handle.get()` guard skips the frame until it decodes. Mirrors the resolve
-/// helpers in `acacia-vfx` / `acacia-animation`: prefer an existing handle,
+/// helpers in `acacia-vfx` / `acacia-animation3d`: prefer an existing handle,
 /// otherwise kick off a load (so a freshly-referenced clip starts loading and
 /// resolves on a later frame).
 fn resolve_clip(server: &AssetServer, id: AssetId) -> Option<Handle<VideoClip>> {

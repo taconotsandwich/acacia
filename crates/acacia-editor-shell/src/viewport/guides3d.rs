@@ -1,6 +1,6 @@
 use acacia_ecs::GlobalTransform3D;
-use acacia_render::light::{DirectionalLight, PointLight, SpotLight};
-use acacia_render::{Camera3D, Projection};
+use acacia_light3d::{DirectionalLight, PointLight, SpotLight};
+use acacia_render3d::{Camera3D, Projection};
 use glam::{Mat4, Vec3};
 
 #[cfg(feature = "editor-package-acacia-ui")]

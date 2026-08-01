@@ -3,7 +3,8 @@ use acacia_gpu::GpuPlugin;
 use acacia_material::UnlitPlugin;
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{ImmediateOverlayFeature, Render3DPlugin};
+use acacia_render::ImmediateOverlayFeature;
+use acacia_render3d::Render3DPlugin;
 
 use super::pipeline::EditorViewportPipeline;
 

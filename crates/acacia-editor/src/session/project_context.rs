@@ -456,7 +456,7 @@ impl EditorSession {
         {
             snapshot.timeline_panel = project::selected_timeline_view(&self.workspace.state);
         }
-        #[cfg(feature = "editor-package-acacia-animation")]
+        #[cfg(feature = "editor-package-acacia-animation3d")]
         {
             snapshot.animation_panel = project::selected_animation_view(&self.workspace.state);
         }

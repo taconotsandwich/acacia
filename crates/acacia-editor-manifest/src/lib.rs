@@ -15,8 +15,10 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
-#[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::AnimationRuntimePlugin;
+#[cfg(feature = "editor-package-acacia-render2d")]
+use acacia_animation2d::Animation2DPlugin;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+use acacia_animation3d::AnimationRuntimePlugin;
 use acacia_api_desc::{
     ComponentDescriptor, DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType,
 };
@@ -39,10 +41,10 @@ use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_physics2d_rapier::Physics2DPlugin;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::Physics3DPlugin;
-#[cfg(feature = "editor-package-acacia-render3d")]
-use acacia_render::Render3DPlugin;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_render2d::SpritePlugin;
+#[cfg(feature = "editor-package-acacia-render3d")]
+use acacia_render3d::Render3DPlugin;
 #[cfg(feature = "editor-package-acacia-terrain")]
 use acacia_terrain::TerrainPlugin;
 #[cfg(feature = "editor-package-acacia-tilemap")]
@@ -74,7 +76,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(Physics3DPlugin);
     #[cfg(feature = "editor-package-acacia-cloth")]
     app.add_plugin(ClothPlugin);
-    #[cfg(feature = "editor-package-acacia-animation")]
+    #[cfg(feature = "editor-package-acacia-animation3d")]
     app.add_plugin(AnimationRuntimePlugin);
     // `without_output` keeps audio fully headless: it opens no output device and
     // wires the command channel to a no-op sink.
@@ -118,10 +120,12 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // `TilemapPlugin` (the tilemap defensively re-registers Rigidbody2D /
     // Collider2D — idempotent either way, but keeping physics ahead matches the
     // normal install order). `Light2DPlugin` is independent.
-    // Sprite (SpriteRenderer2D / Camera2D / Animator2D / YSort / IsometricSort /
-    // ParallaxLayer).
+    // Sprite (SpriteRenderer2D / Camera2D / YSort / IsometricSort /
+    // ParallaxLayer) plus the 2D animation domain (Animator2D).
     #[cfg(feature = "editor-package-acacia-render2d")]
     app.add_plugin(SpritePlugin);
+    #[cfg(feature = "editor-package-acacia-render2d")]
+    app.add_plugin(Animation2DPlugin);
     // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
     // CharacterController2D).
     #[cfg(feature = "editor-package-acacia-physics2d")]
@@ -210,7 +214,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "AudioSource2D" | "AudioListener2D" => "acacia-audio",
         "AudioSource3D" | "AudioListener3D" => "acacia-audio",
 
-        "RootMotionDelta" => "acacia-animation",
+        "RootMotionDelta" => "acacia-animation3d",
         "SkeletonRef"
         | "PoseOutput"
         | "SocketAttachment"
@@ -219,7 +223,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "SkinRef"
         | "MorphTargetRef"
         | "MorphWeights"
-        | "TransformAnimationTarget3D" => "acacia-animation",
+        | "TransformAnimationTarget3D" => "acacia-animation3d",
 
         "Tilemap"
         | "TilemapAnimator"

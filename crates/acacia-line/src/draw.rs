@@ -74,7 +74,7 @@ impl LineDrawLists {
 pub fn line_renderer_collect_draws(
     lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>)>,
     trails: Query<'_, (Entity, &TrailRendererData)>,
-    cameras: Query<'_, (&acacia_render::Camera3D, &GlobalTransform3D)>,
+    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D)>,
     mut draw_lists: ResMut<'_, LineDrawLists>,
 ) {
     let camera_position = active_camera_position(cameras);
@@ -229,11 +229,11 @@ mod tests {
         let mut world = World::new();
         world.register_component::<LineRendererData>("LineRenderer3D");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.register_component::<acacia_render::Camera3D>("Camera3D");
+        world.register_component::<acacia_render3d::Camera3D>("Camera3D");
         world.insert_resource(LineDrawLists::new());
 
         let camera = world.spawn();
-        world.add_component(camera, acacia_render::Camera3D::default());
+        world.add_component(camera, acacia_render3d::Camera3D::default());
         world.add_component(camera, GlobalTransform3D::default());
 
         let near = world.spawn();

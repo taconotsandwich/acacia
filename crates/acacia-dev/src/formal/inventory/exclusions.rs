@@ -70,6 +70,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-light2d build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
+        package: "acacia-light3d",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-light3d build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
         package: "acacia-material",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -96,6 +103,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-render2d build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-render3d",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-render3d build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
         package: "acacia-runtime",

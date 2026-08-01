@@ -36,7 +36,8 @@ const E9_PACKAGE_WIDE_STEPS: &[&str] = &[
 ];
 
 const E10_PACKAGE_WIDE_STEPS: &[&str] = &[
-    "breadth.e10.acacia-animation",
+    "breadth.e10.acacia-animation2d",
+    "breadth.e10.acacia-animation3d",
     "breadth.e10.acacia-aseprite",
     "breadth.e10.acacia-asset",
     "breadth.e10.acacia-audio",
@@ -55,8 +56,8 @@ const E10_PACKAGE_WIDE_STEPS: &[&str] = &[
     "breadth.e10.acacia-import-support.base",
     "breadth.e10.acacia-import-support.sprite-texture",
     "breadth.e10.acacia-import-test-support",
-    "breadth.e10.acacia-light",
     "breadth.e10.acacia-light2d",
+    "breadth.e10.acacia-light3d",
     "breadth.e10.acacia-line",
     "breadth.e10.acacia-material",
     "breadth.e10.acacia-mesh",
@@ -66,6 +67,7 @@ const E10_PACKAGE_WIDE_STEPS: &[&str] = &[
     "breadth.e10.acacia-post",
     "breadth.e10.acacia-render",
     "breadth.e10.acacia-render2d",
+    "breadth.e10.acacia-render3d",
     "breadth.e10.acacia-rhi",
     "breadth.e10.acacia-rhi-metal",
     "breadth.e10.acacia-rhi-wgpu",
@@ -162,7 +164,8 @@ const E9_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
 ];
 
 const E10_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
-    ("breadth.e10.acacia-animation", "acacia_animation"),
+    ("breadth.e10.acacia-animation2d", "acacia_animation2d"),
+    ("breadth.e10.acacia-animation3d", "acacia_animation3d"),
     ("breadth.e10.acacia-aseprite", "acacia_aseprite"),
     ("breadth.e10.acacia-asset", "acacia_asset"),
     ("breadth.e10.acacia-audio", "acacia_audio"),
@@ -196,8 +199,8 @@ const E10_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
         "breadth.e10.acacia-import-test-support",
         "acacia_import_test_support",
     ),
-    ("breadth.e10.acacia-light", "acacia_light"),
     ("breadth.e10.acacia-light2d", "acacia_light2d"),
+    ("breadth.e10.acacia-light3d", "acacia_light3d"),
     ("breadth.e10.acacia-line", "acacia_line"),
     ("breadth.e10.acacia-material", "acacia_material"),
     ("breadth.e10.acacia-mesh", "acacia_mesh"),
@@ -210,6 +213,7 @@ const E10_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     ("breadth.e10.acacia-post", "acacia_post"),
     ("breadth.e10.acacia-render", "acacia_render"),
     ("breadth.e10.acacia-render2d", "acacia_render2d"),
+    ("breadth.e10.acacia-render3d", "acacia_render3d"),
     ("breadth.e10.acacia-rhi", "acacia_rhi"),
     ("breadth.e10.acacia-rhi-metal", "acacia_rhi_metal"),
     ("breadth.e10.acacia-rhi-wgpu", "acacia_rhi_wgpu"),

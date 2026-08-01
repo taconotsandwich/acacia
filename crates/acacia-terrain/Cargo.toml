@@ -9,7 +9,7 @@ default = []
 # CPU core: data model, tile streaming logic, and node-file descriptor
 # registration. No authoring or source-format parser is included. No GPU or
 # render crate in the dependency tree, so a headless/server build can
-# select this alone. Mirrors the `acacia-cloth` / `acacia-animation`
+# select this alone. Mirrors the `acacia-cloth` / `acacia-animation3d`
 # `runtime` / `runtime-render` split.
 runtime = [
     "dep:acacia-api-desc",
@@ -34,8 +34,9 @@ source = ["runtime", "dep:toml"]
 runtime-render = [
     "runtime",
     "dep:acacia-gpu",
+    "dep:acacia-light3d",
     "dep:acacia-render",
-    "acacia-render/render3d",
+    "dep:acacia-render3d",
     "dep:acacia-shader",
     "dep:bytemuck",
 ]
@@ -58,10 +59,12 @@ acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true

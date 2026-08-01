@@ -97,7 +97,7 @@ pub use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
     ImportFailurePhase,
 };
-#[cfg(all(any(feature = "acacia-animation", feature = "acacia-render2d"), test))]
+#[cfg(all(any(feature = "acacia-animation3d", feature = "acacia-render2d"), test))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
 #[cfg(test)]
 pub(crate) use copy_importer::CopyImporter;

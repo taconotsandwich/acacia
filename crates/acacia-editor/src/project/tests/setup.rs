@@ -86,7 +86,7 @@ fn animation_and_timeline_project_modules_are_package_split() {
 
     assert!(
         project_src.contains(
-            "#[cfg(feature = \"editor-package-acacia-animation\")]\n#[path = \"project/animation.rs\"]\nmod animation;"
+            "#[cfg(feature = \"editor-package-acacia-animation3d\")]\n#[path = \"project/animation.rs\"]\nmod animation;"
         ) && project_src.contains(
             "#[cfg(feature = \"editor-package-acacia-timeline\")]\n#[path = \"project/timeline.rs\"]\nmod timeline;"
         ),
@@ -209,7 +209,7 @@ git = "https://example.invalid/remote-scripts.git"
     assert!(error.contains("package build/install"));
 }
 
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[test]
 fn animation_view_is_split_from_animation_authoring() {
     let animation_src = include_str!("../animation.rs");

@@ -242,7 +242,7 @@ duration = 0.25
     assert_eq!(stored.repeat_count, 0);
     assert_eq!(
         stored.direction,
-        acacia_render2d::PlaybackDirection::Forward
+        acacia_animation2d::PlaybackDirection::Forward
     );
 
     fs::remove_dir_all(&project).ok();
@@ -321,7 +321,7 @@ value = 1.0
 
     let registry = crate::test_support::fixture_importer_registry(
         ImportTarget::default(),
-        &["acacia-animation"],
+        &["acacia-animation3d"],
     );
     let mut pipeline = ImportPipeline::with_importer_registry(
         asset_dir

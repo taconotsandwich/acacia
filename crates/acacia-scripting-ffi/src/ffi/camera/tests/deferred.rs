@@ -49,7 +49,7 @@
 
         // Live component is untouched (write was only deferred + overlaid).
         let live = world
-            .get_component::<acacia_render::Camera3D>(e)
+            .get_component::<acacia_render3d::Camera3D>(e)
             .unwrap()
             .clone();
         let live_ffi = FfiCamera3D::from(live);
@@ -153,7 +153,7 @@
             "overlay must be cleared after the script scope"
         );
         let before = world
-            .get_component::<acacia_render::Camera3D>(e)
+            .get_component::<acacia_render3d::Camera3D>(e)
             .unwrap()
             .clone();
         assert_eq!(
@@ -166,7 +166,7 @@
         crate::domain_commands::flush_domain_commands(&mut world);
 
         let after = world
-            .get_component::<acacia_render::Camera3D>(e)
+            .get_component::<acacia_render3d::Camera3D>(e)
             .unwrap()
             .clone();
         assert_eq!(
@@ -195,7 +195,7 @@
         assert_eq!(get_cam(entity).fov, 1.1);
 
         let live = world
-            .get_component::<acacia_render::Camera3D>(acacia_core::Entity::from(entity))
+            .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
             .unwrap()
             .clone();
         assert_eq!(

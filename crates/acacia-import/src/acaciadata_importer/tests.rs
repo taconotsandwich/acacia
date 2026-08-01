@@ -28,7 +28,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
     let importer = AcaciaDataImporter::for_packages(false, false);
     for (type_name, package) in [
         ("AnimationClip2D", "acacia-render2d"),
-        ("AnimationClip3D", "acacia-animation"),
+        ("AnimationClip3D", "acacia-animation3d"),
     ] {
         let source = dir.path().join(format!("{type_name}.acaciadata"));
         fs::write(&source, format!("type = \"{type_name}\"\n")).unwrap();

@@ -13,8 +13,8 @@ acacia-input = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-input",
 ]
-internal-core2d = ["acacia-scripting-ffi/internal-core2d"]
-internal-core3d = ["acacia-scripting-ffi/internal-core3d"]
+dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
+dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
 acacia-render = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-render",
@@ -45,16 +45,16 @@ acacia-audio = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-audio",
 ]
-acacia-animation = [
+acacia-animation3d = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-animation",
+    "acacia-scripting-ffi/acacia-animation3d",
 ]
 acacia-camera = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-camera",
 ]
 acacia-timeline = [
-    "acacia-animation",
+    "acacia-animation3d",
     "acacia-audio",
     "acacia-scripting-ffi/acacia-timeline",
 ]

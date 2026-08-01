@@ -1192,7 +1192,7 @@ expression: value
       ],
       "requirements": [
         "open-project",
-        "acacia-animation"
+        "acacia-animation3d"
       ],
       "result": "string path",
       "surfaces": [

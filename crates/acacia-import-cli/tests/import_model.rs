@@ -26,7 +26,7 @@ version = "0.1.0"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-import-gltf", "acacia-import-fbx", "acacia-import-obj", "acacia-animation"]
+enabled = ["acacia-import-gltf", "acacia-import-fbx", "acacia-import-obj", "acacia-animation3d"]
 "#,
     )
     .expect("write manifest");

@@ -19,7 +19,7 @@
 
 use acacia_core::AssetId;
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_render::{Decal, DecalChannels};
+use acacia_render3d::{Decal, DecalChannels};
 use glam::{Quat, Vec3};
 
 fn spawn_decal_at(

@@ -1,7 +1,8 @@
 //! `SpritePlugin` registers the 2D foundation + the renderer components:
-//! transforms, Camera2D, sort markers, SpriteRenderer2D, Animator2D,
-//! ParallaxOffset, the animator/parallax systems, the importer-emitted asset
-//! loaders, and all `.node` descriptors.
+//! transforms, Camera2D, sort markers, SpriteRenderer2D, ParallaxOffset, the
+//! parallax system, the importer-emitted asset loaders, and all `.node`
+//! descriptors. The animation domain (`Animator2D`, its clip loader and tick)
+//! is `acacia-animation2d`'s `Animation2DPlugin`.
 //!
 //! Data-only. GPU rendering is the responsibility of `Render2DPlugin`
 //! (in `crate::render_plugin`); headless / server builds skip that plugin.
@@ -9,18 +10,14 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::Phase;
-#[cfg(feature = "lighting-2d")]
-use acacia_light2d::Light2DViewport;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
-use crate::animation::{animator2d_tick_system, Animator2D};
-use crate::animator2d_serde::register_animator2d_descriptor;
 use crate::camera2d::{camera2d_sources_into, Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera2d_serde::register_camera2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
-use crate::loader::{AnimationClip2DLoader, SpriteLoader};
+use crate::loader::SpriteLoader;
 use crate::parallax::{parallax_offset_system, ParallaxOffset, ParallaxOffsetScratch};
 use crate::renderer::SpriteRenderer2D;
 use crate::sort::{
@@ -52,7 +49,6 @@ impl Plugin for SpritePlugin {
             .register_component::<ParallaxOffset>("ParallaxOffset");
         app.world
             .register_component::<SpriteRenderer2D>("SpriteRenderer2D");
-        app.world.register_component::<Animator2D>("Animator2D");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests
@@ -63,7 +59,6 @@ impl Plugin for SpritePlugin {
             register_isometric_sort_descriptor(registry);
             register_parallax_layer_descriptor(registry);
             register_sprite_renderer_descriptor(registry);
-            register_animator2d_descriptor(registry);
         }
 
         // Resource defaults.
@@ -98,16 +93,6 @@ impl Plugin for SpritePlugin {
         if app.world.get_resource::<VisibilityBitset2D>().is_none() {
             app.add_resource(VisibilityBitset2D::new());
         }
-        #[cfg(feature = "lighting-2d")]
-        {
-            // Default viewport resource so the light2d viewport system can update it
-            // via ResMut without needing insert-if-absent logic. When Light2DActive is
-            // absent the system is a no-op and this resource is never meaningfully read.
-            if app.world.get_resource::<Light2DViewport>().is_none() {
-                app.add_resource(Light2DViewport::default());
-            }
-        }
-
         // Ensure AssetServer exists and register the sprite loaders so cache
         // files emitted by the importer can be loaded into runtime handles.
         if app.world.get_resource::<AssetServer>().is_none() {
@@ -117,24 +102,23 @@ impl Plugin for SpritePlugin {
             let server = app.world.resource_mut::<AssetServer>();
             server.register_loader(SpriteLoader);
             crate::register_texture_atlas_data_loaders(server);
-            server.register_loader(AnimationClip2DLoader);
         }
 
         #[cfg(feature = "ui-integration")]
         crate::ui_integration::register_ui_integration(app);
 
-        // Animator2D tick + parallax offset run in `Update` (they only write
-        // their own components — no cross-system hazards).
-        app.schedule
-            .add_system_to_set(Phase::Update, "Animator2DTick", animator2d_tick_system);
+        // Parallax offset runs in `Update` (it only writes its own component
+        // — no cross-system hazards).
         app.add_exclusive_system(Phase::Update, parallax_offset_system);
 
         #[cfg(feature = "lighting-2d")]
         {
             // Light2D viewport prep: computes the active camera's world-space AABB
-            // each frame and writes it to `Light2DViewport`. Ordered before
-            // `"PrepareLights2D"` in `PreRender` so the light-culling step sees
-            // this frame's viewport. No-ops when `Light2DActive` is absent.
+            // each frame and writes it to `acacia-light2d`'s `Light2DViewport`.
+            // The system lives here because `Camera2D` does; `Light2DPlugin`
+            // owns the resource itself. Ordered before `"PrepareLights2D"` in
+            // `PreRender` so the light-culling step sees this frame's viewport.
+            // No-ops when `Light2DActive` is absent.
             register_light2d_viewport_system(app);
         }
     }

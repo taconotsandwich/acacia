@@ -5,13 +5,13 @@ use acacia_core::Entity;
     feature = "editor-package-acacia-ui"
 ))]
 use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "editor-package-acacia-ui")]
-use acacia_render::Camera3D;
 #[cfg(all(
     feature = "editor-package-acacia-render2d",
     feature = "editor-package-acacia-ui"
 ))]
 use acacia_render::ScreenSize;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_render3d::Camera3D;
 #[cfg(all(
     feature = "editor-package-acacia-render2d",
     feature = "editor-package-acacia-ui"

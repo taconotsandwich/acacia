@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::Active;
 use acacia_loader::AssetServer;
-use acacia_render::components::MeshRenderer;
+use acacia_render3d::components::MeshRenderer;
 
 use crate::material::MaterialStore;
 use crate::pbr::PbrMaterial;

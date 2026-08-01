@@ -98,7 +98,8 @@ breadth.e9.acacia-project	formal.breadth.e9.acacia-project
 breadth.e9.acacia-reflect	formal.breadth.e9.acacia-reflect
 breadth.e9.acacia-storage	formal.breadth.e9.acacia-storage
 breadth.e9.acacia-validation	formal.breadth.e9.acacia-validation
-breadth.e10.acacia-animation	formal.breadth.e10.acacia-animation
+breadth.e10.acacia-animation2d	formal.breadth.e10.acacia-animation2d
+breadth.e10.acacia-animation3d	formal.breadth.e10.acacia-animation3d
 breadth.e10.acacia-aseprite	formal.breadth.e10.acacia-aseprite
 breadth.e10.acacia-asset	formal.breadth.e10.acacia-asset
 breadth.e10.acacia-audio	formal.breadth.e10.acacia-audio
@@ -118,9 +119,10 @@ breadth.e10.acacia-import-protocol	formal.breadth.e10.acacia-import-protocol
 breadth.e10.acacia-import-support.base	formal.breadth.e10.acacia-import-support.base
 breadth.e10.acacia-import-support.sprite-texture	formal.breadth.e10.acacia-import-support.sprite-texture
 breadth.e10.acacia-import-test-support	formal.breadth.e10.acacia-import-test-support
-breadth.e10.acacia-light	formal.breadth.e10.acacia-light
 breadth.e10.acacia-light2d	formal.breadth.e10.acacia-light2d
 breadth.e10.acacia-light2d.shader	formal.breadth.e10.acacia-light2d.shader
+breadth.e10.acacia-light3d	formal.breadth.e10.acacia-light3d
+breadth.e10.acacia-light3d.shader	formal.breadth.e10.acacia-light3d.shader
 breadth.e10.acacia-line	formal.breadth.e10.acacia-line
 breadth.e10.acacia-line.shader	formal.breadth.e10.acacia-line.shader
 breadth.e10.acacia-material	formal.breadth.e10.acacia-material
@@ -135,11 +137,12 @@ breadth.e10.acacia-obj	formal.breadth.e10.acacia-obj
 breadth.e10.acacia-post	formal.breadth.e10.acacia-post
 breadth.e10.acacia-post.shader	formal.breadth.e10.acacia-post.shader
 breadth.e10.acacia-render	formal.breadth.e10.acacia-render
-breadth.e10.acacia-render.render3d	formal.breadth.e10.acacia-render.render3d
 breadth.e10.acacia-render.shader	formal.breadth.e10.acacia-render.shader
 breadth.e10.acacia-render2d	formal.breadth.e10.acacia-render2d
 breadth.e10.acacia-render2d.lighting	formal.breadth.e10.acacia-render2d.lighting
 breadth.e10.acacia-render2d.shader	formal.breadth.e10.acacia-render2d.shader
+breadth.e10.acacia-render3d	formal.breadth.e10.acacia-render3d
+breadth.e10.acacia-render3d.shader	formal.breadth.e10.acacia-render3d.shader
 breadth.e10.acacia-rhi	formal.breadth.e10.acacia-rhi
 breadth.e10.acacia-rhi-metal	formal.breadth.e10.acacia-rhi-metal
 breadth.e10.acacia-rhi-wgpu	formal.breadth.e10.acacia-rhi-wgpu

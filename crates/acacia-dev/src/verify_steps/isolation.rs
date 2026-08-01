@@ -132,7 +132,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-scripting-ffi",
                 "--no-default-features",
                 "--features",
-                "acacia-camera,internal-core3d",
+                "acacia-camera,dimension-3d",
                 "--test",
                 "tween_ffi",
                 "--no-run",

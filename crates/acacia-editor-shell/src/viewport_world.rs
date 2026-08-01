@@ -36,7 +36,7 @@ pub use assets::{
     clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
     rehydrate_mesh_assets, remove_mesh_assets,
 };
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 pub use assets::{hydrate_animation_assets, refresh_animation_assets};
 #[cfg_attr(test, allow(unused_imports))]
 pub(crate) use authored_renderer::compile_project_renderer;

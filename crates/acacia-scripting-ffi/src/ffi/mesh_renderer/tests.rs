@@ -2,14 +2,14 @@ use super::*;
 
 #[cfg(test)]
 mod cases {
-    #[cfg(feature = "acacia-animation")]
-    use acacia_animation::{MorphTargetData, MorphTargetRef, MorphWeights};
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(feature = "acacia-animation3d")]
+    use acacia_animation3d::{MorphTargetData, MorphTargetRef, MorphWeights};
+    #[cfg(feature = "acacia-animation3d")]
     use acacia_core::AssetId;
     use acacia_ecs::world::World;
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(feature = "acacia-animation3d")]
     use acacia_loader::Handle;
-    use acacia_render::{
+    use acacia_render3d::{
         BillboardRenderer, Decal, DecalChannels, MeshFilter, MeshRenderer, SkinnedMeshRenderer,
     };
 
@@ -24,9 +24,9 @@ mod cases {
         world.register_component::<Decal>("Decal3D");
         world.register_component::<MeshFilter>("MeshFilter3D");
         world.register_component::<MeshRenderer>("MeshRenderer3D");
-        #[cfg(feature = "acacia-animation")]
+        #[cfg(feature = "acacia-animation3d")]
         world.register_component::<MorphTargetRef>("MorphTargetRef");
-        #[cfg(feature = "acacia-animation")]
+        #[cfg(feature = "acacia-animation3d")]
         world.register_component::<MorphWeights>("MorphWeights");
         world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
         world

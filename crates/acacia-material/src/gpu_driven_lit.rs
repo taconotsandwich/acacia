@@ -50,14 +50,15 @@
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{BindGroupHandle, BufferStore, GpuDevice, TextureStore};
 use acacia_mesh::VertexFormat;
-use acacia_render::components::{MeshFilter, MeshRenderer};
 use acacia_render::feature::RenderFeature;
-use acacia_render::gpu_cull::{GpuCullFeature, MultiBatchCull};
-use acacia_render::gpu_mesh::GpuMesh;
 use acacia_render::graph::RenderGraph;
-use acacia_render::lod::LodIndex;
-use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
-use acacia_render::{InstanceBuffer, MultiBatchArgs, RenderPipeline};
+use acacia_render::RenderPipeline;
+use acacia_render3d::components::{MeshFilter, MeshRenderer};
+use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
+use acacia_render3d::gpu_mesh::GpuMesh;
+use acacia_render3d::lod::LodIndex;
+use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
+use acacia_render3d::{InstanceBuffer, MultiBatchArgs};
 use glam::Mat4;
 
 use crate::bindless::{BindlessTextures, MaterialParams};
@@ -294,7 +295,7 @@ fn forward_plus_active(world: &World) -> bool {
 fn cached_lod_gpu_mesh(
     mesh_filter: &MeshFilter,
     level: u8,
-    mesh_gpu_store: &acacia_render::MeshGpuStore,
+    mesh_gpu_store: &acacia_render3d::MeshGpuStore,
 ) -> Option<GpuMesh> {
     let selected = mesh_filter.lod_mesh(level);
     if let Some(mesh) = mesh_gpu_store.get(selected.id()) {
@@ -383,7 +384,7 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
         && world.get_resource::<BufferStore>().is_some()
         && world.get_resource::<TextureStore>().is_some()
         && world
-            .get_resource::<acacia_render::MeshGpuStore>()
+            .get_resource::<acacia_render3d::MeshGpuStore>()
             .is_some()
         && world.get_resource::<MaterialStore>().is_some()
         && world.get_resource::<MaterialBindGroupStore>().is_some()
@@ -503,7 +504,7 @@ fn clear_gpu_driven_lit_resources(world: &mut World) {
 fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
     let visibility = world.resource::<VisibilityBitset>();
     let material_store = world.resource::<MaterialStore>();
-    let mesh_gpu_store = world.resource::<acacia_render::MeshGpuStore>();
+    let mesh_gpu_store = world.resource::<acacia_render3d::MeshGpuStore>();
     let material_bind_groups = world.resource::<MaterialBindGroupStore>();
 
     let mut inputs: Vec<UnlitBatchInput> = Vec::new();
@@ -544,7 +545,7 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
             // Skinned entities draw with a per-entity vertex override; never
             // batch them.
             if world
-                .get_component::<acacia_render::SkinnedMeshRenderer>(entity)
+                .get_component::<acacia_render3d::SkinnedMeshRenderer>(entity)
                 .is_some()
             {
                 return None;

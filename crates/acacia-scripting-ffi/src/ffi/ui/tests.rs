@@ -98,12 +98,12 @@ fn canvas_get_null_ptr() {
 #[test]
 fn canvas_add_get_set_round_trips_target_camera() {
     let mut world = setup();
-    world.register_component::<acacia_render::Camera3D>("Camera3D");
+    world.register_component::<acacia_render3d::Camera3D>("Camera3D");
     set_world_ptr(&mut world as *mut World);
 
     let canvas_entity = world.spawn();
     let camera_entity = world.spawn();
-    world.add_component(camera_entity, acacia_render::Camera3D::default());
+    world.add_component(camera_entity, acacia_render3d::Camera3D::default());
 
     let mut data = default_ffi_canvas();
     data.document_id = [3; 16];

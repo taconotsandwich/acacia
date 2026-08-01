@@ -1,4 +1,4 @@
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 mod animation;
 #[cfg(feature = "acacia-render2d")]
 mod animation2d;
@@ -13,7 +13,7 @@ mod render2d;
 #[cfg(feature = "acacia-render3d")]
 mod render3d;
 
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 pub use animation::AnimationCommand;
 #[cfg(feature = "acacia-render2d")]
 pub use animation2d::Animation2dCommand;
@@ -41,7 +41,7 @@ pub enum DomainCommand {
     Physics3d(Physics3dCommand),
     #[cfg(feature = "acacia-physics2d")]
     Physics2d(Physics2dCommand),
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(feature = "acacia-animation3d")]
     Animation(AnimationCommand),
     #[cfg(feature = "acacia-render2d")]
     Animation2d(Animation2dCommand),
@@ -82,7 +82,7 @@ impl From<Physics2dCommand> for DomainCommand {
     }
 }
 
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 impl From<AnimationCommand> for DomainCommand {
     fn from(command: AnimationCommand) -> Self {
         Self::Animation(command)

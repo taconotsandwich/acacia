@@ -1,14 +1,14 @@
 #[cfg(feature = "acacia-render3d")]
+use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
+#[cfg(feature = "acacia-render3d")]
 use acacia_material::SkyboxCubemapConfig;
 use acacia_render::config::{
     is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
     validate_renderer_asset_type, RendererContext,
 };
-#[cfg(feature = "acacia-render3d")]
-use acacia_render::shadow::{ShadowConfig, ShadowQuality};
-#[cfg(feature = "acacia-render3d")]
-use acacia_render::IndirectDrawConfig;
 use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline, RenderTargetSettings};
+#[cfg(feature = "acacia-render3d")]
+use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawConfig};
 
 // The full-replace builder configures shadows, indirect draw, and the skybox
 // cubemap through these helpers; every one of those subjects is a 3D-only
@@ -17,8 +17,8 @@ use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline, RenderTargetS
 // same way every player does.
 #[cfg(feature = "acacia-render3d")]
 use acacia_render::config::settings::{
-    indirect_draw_config_from_settings, setting_f32_in_range, setting_non_negative_f32,
-    setting_positive_f32, setting_string, setting_u32, setting_u32_at_least, setting_u32_in_range,
+    setting_f32_in_range, setting_non_negative_f32, setting_positive_f32, setting_string,
+    setting_u32, setting_u32_at_least, setting_u32_in_range,
 };
 
 pub(super) fn is_native_feature(id: &str) -> bool {
@@ -106,7 +106,7 @@ fn shadow_config_from_settings(settings: &acacia_binary::Table) -> Result<Shadow
             "cascade_count",
             defaults.cascade_count,
             1,
-            acacia_render::shadow::MAX_CASCADES as u32,
+            acacia_light3d::shadow::MAX_CASCADES as u32,
         )?,
         atlas_size: setting_u32_at_least(settings, "atlas_size", defaults.atlas_size, 1)?,
         max_distance: setting_positive_f32(settings, "max_distance", defaults.max_distance)?,

@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 /// How to interpolate between keyframes in an <see cref="AnimationCurve{T}"/>.
 /// </summary>
 /// <remarks>
-/// Mirrors <c>crates/acacia-animation/src/curve.rs</c>'s <c>InterpolationMode</c>.
+/// Mirrors <c>crates/acacia-animation3d/src/curve.rs</c>'s <c>InterpolationMode</c>.
 /// Spec: the design notes section 3.5.
 /// </remarks>
 public enum InterpolationMode : byte
@@ -47,7 +47,7 @@ public readonly record struct Keyframe<T>(float Time, T Value);
 /// infrastructure (storage + segment lookup) that is identical across <c>T</c>.
 /// </para>
 /// <para>
-/// Faithful port of <c>crates/acacia-animation/src/curve.rs</c>.
+/// Faithful port of <c>crates/acacia-animation3d/src/curve.rs</c>.
 /// </para>
 /// </remarks>
 public sealed class AnimationCurve<T>

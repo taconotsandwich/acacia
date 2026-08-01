@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_render::Projection;
+    use acacia_render3d::Projection;
     use glam::Quat;
 
     fn test_camera() -> Camera3D {

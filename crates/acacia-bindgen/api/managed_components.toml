@@ -2,7 +2,7 @@
 id = 0
 name = "Animator3D"
 csharp_type = "Animator3D"
-rust_probe = "world.get_component::<acacia_animation::components::Animator3D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_animation3d::components::Animator3D>(entity).is_some()"
 
 [[managed_components]]
 id = 1
@@ -81,25 +81,25 @@ rust_probe = "world.get_component::<acacia_cloth::ClothData>(entity).is_some()"
 id = 12
 name = "Camera3D"
 csharp_type = "Camera3D"
-rust_probe = "world.get_component::<acacia_render::Camera3D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::Camera3D>(entity).is_some()"
 
 [[managed_components]]
 id = 13
 name = "DirectionalLight3D"
 csharp_type = "DirectionalLight3D"
-rust_probe = "world.get_component::<acacia_render::DirectionalLight>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_light3d::DirectionalLight>(entity).is_some()"
 
 [[managed_components]]
 id = 14
 name = "PointLight3D"
 csharp_type = "PointLight3D"
-rust_probe = "world.get_component::<acacia_render::PointLight>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_light3d::PointLight>(entity).is_some()"
 
 [[managed_components]]
 id = 15
 name = "SpotLight3D"
 csharp_type = "SpotLight3D"
-rust_probe = "world.get_component::<acacia_render::SpotLight>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_light3d::SpotLight>(entity).is_some()"
 
 [[managed_components]]
 id = 16
@@ -120,7 +120,7 @@ id = 18
 name = "MeshRenderer3D"
 csharp_type = "MeshRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_render::MeshRenderer>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()"
 
 [[managed_components]]
 id = 32
@@ -170,7 +170,7 @@ rust_probe = "world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_so
 id = 36
 name = "Animator2D"
 csharp_type = "Animator2D"
-rust_probe = "world.get_component::<acacia_render2d::Animator2D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_animation2d::Animator2D>(entity).is_some()"
 
 [[managed_components]]
 id = 37
@@ -282,27 +282,27 @@ rust_probe = "matches!(world.get_component::<acacia_physics2d::Joint2D>(entity),
 id = 27
 name = "MeshFilter3D"
 csharp_type = "MeshFilter3D"
-rust_probe = "world.get_component::<acacia_render::MeshFilter>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::MeshFilter>(entity).is_some()"
 
 [[managed_components]]
 id = 28
 name = "Decal3D"
 csharp_type = "Decal3D"
-rust_probe = "world.get_component::<acacia_render::Decal>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::Decal>(entity).is_some()"
 
 [[managed_components]]
 id = 29
 name = "SkinnedMeshRenderer3D"
 csharp_type = "SkinnedMeshRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::SkinnedMeshRenderer>(entity).is_some()"
 
 [[managed_components]]
 id = 30
 name = "BillboardRenderer3D"
 csharp_type = "BillboardRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()"
 
 [[managed_components]]
 id = 19

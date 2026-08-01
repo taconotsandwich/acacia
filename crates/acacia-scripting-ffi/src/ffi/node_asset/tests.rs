@@ -150,7 +150,7 @@ fn node_asset_load_ref_uses_asset_server_handle() {
     assert!(clear_world_ptr());
 }
 
-#[cfg(feature = "internal-core3d")]
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn node_asset_instantiate_uses_loaded_node_asset() {
     clear_world_ptr();
@@ -234,7 +234,7 @@ fn node_asset_instantiate_general_root_without_transform_succeeds() {
 /// Requesting root placement (`has_transform == 1`) on a general-rooted asset is
 /// rejected: a general node has no transform to place. The failure surfaces as a
 /// null entity plus a descriptive last-error, never a silent identity placement.
-#[cfg(feature = "internal-core3d")]
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn node_asset_instantiate_general_root_with_transform_rejected() {
     clear_world_ptr();
@@ -274,8 +274,8 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
 /// 1`) is rejected up front: the 3D-root branch is compiled out, so the call
 /// short-circuits to a null entity plus a last-error naming the missing package,
 /// never touching the world. This locks the featureless gate contract added when
-/// `internal-core3d` became a real toggle.
-#[cfg(not(feature = "internal-core3d"))]
+/// `dimension-3d` became a real toggle.
+#[cfg(not(feature = "dimension-3d"))]
 #[test]
 fn node_asset_instantiate_with_transform_requires_core3d() {
     clear_world_ptr();

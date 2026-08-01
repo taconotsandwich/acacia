@@ -9,25 +9,25 @@ pub(super) fn exists(
         12 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::Camera3D>(entity)
+                .get_component::<acacia_render3d::Camera3D>(entity)
                 .is_some()
         ),
         13 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::DirectionalLight>(entity)
+                .get_component::<acacia_light3d::DirectionalLight>(entity)
                 .is_some()
         ),
         14 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::PointLight>(entity)
+                .get_component::<acacia_light3d::PointLight>(entity)
                 .is_some()
         ),
         15 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::SpotLight>(entity)
+                .get_component::<acacia_light3d::SpotLight>(entity)
                 .is_some()
         ),
         16 => gated_component_exists!(
@@ -45,31 +45,31 @@ pub(super) fn exists(
         18 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::MeshRenderer>(entity)
+                .get_component::<acacia_render3d::MeshRenderer>(entity)
                 .is_some()
         ),
         27 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::MeshFilter>(entity)
+                .get_component::<acacia_render3d::MeshFilter>(entity)
                 .is_some()
         ),
         28 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::Decal>(entity)
+                .get_component::<acacia_render3d::Decal>(entity)
                 .is_some()
         ),
         29 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::SkinnedMeshRenderer>(entity)
+                .get_component::<acacia_render3d::SkinnedMeshRenderer>(entity)
                 .is_some()
         ),
         30 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render::BillboardRenderer>(entity)
+                .get_component::<acacia_render3d::BillboardRenderer>(entity)
                 .is_some()
         ),
         _ => None,

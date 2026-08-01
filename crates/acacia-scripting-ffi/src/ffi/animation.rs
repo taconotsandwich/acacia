@@ -31,7 +31,7 @@ macro_rules! with_animator {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            match world.get_component::<acacia_animation::components::Animator3D>(e) {
+            match world.get_component::<acacia_animation3d::components::Animator3D>(e) {
                 Some($animator) => $body,
                 None => {
                     set_last_error("entity has no Animator3D");
@@ -56,7 +56,7 @@ macro_rules! with_animator_mut {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            match world.get_component_mut::<acacia_animation::components::Animator3D>(e) {
+            match world.get_component_mut::<acacia_animation3d::components::Animator3D>(e) {
                 Some($animator) => $body,
                 None => {
                     set_last_error("entity has no Animator3D");
@@ -242,7 +242,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_root_motion_delta(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<acacia_animation::root_motion::RootMotionDelta>(e) {
+        match world.get_component::<acacia_animation3d::root_motion::RootMotionDelta>(e) {
             Some(delta) => {
                 unsafe {
                     *out = crate::conversions::root_motion_delta_to_ffi(*delta);

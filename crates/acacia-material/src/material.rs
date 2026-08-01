@@ -9,7 +9,7 @@ use acacia_gpu::{
 };
 use acacia_image::Image;
 use acacia_loader::Handle;
-use acacia_render::MaterialId;
+use acacia_render3d::MaterialId;
 use serde::{Deserialize, Serialize};
 
 mod store;

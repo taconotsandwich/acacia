@@ -1,0 +1,47 @@
+[package]
+name = "acacia-animation2d"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["render"]
+# Clip data + its on-disk representation only: what the importer and the asset
+# pipeline need without a renderer. Mirrors `acacia-render2d/asset-data`.
+asset-data = ["acacia-render2d/asset-data"]
+authoring = [
+    "render",
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+    "acacia-render2d/authoring",
+]
+render = [
+    "asset-data",
+    "acacia-render2d/render",
+    "acacia-node/dimension-2d",
+    "dep:acacia-ecs",
+    "dep:acacia-app",
+    "dep:acacia-api-desc",
+]
+
+[dependencies]
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-loader = { path = "../acacia-loader" }
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false }
+acacia-render2d = { path = "../acacia-render2d", default-features = false }
+serde.workspace = true
+
+[dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+glam.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[[test]]
+name = "effective_sprite"
+path = "tests/effective_sprite.rs"
+required-features = ["render"]

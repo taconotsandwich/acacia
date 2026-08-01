@@ -52,7 +52,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     // without a GPU device, so the physics and scripting backends can install it.
     #[cfg(feature = "editor-package-acacia-render3d")]
     if packages.contains("acacia-render3d") {
-        _app.add_plugin(acacia_render::Render3DPlugin);
+        _app.add_plugin(acacia_render3d::Render3DPlugin);
     }
     #[cfg(feature = "editor-package-acacia-compute")]
     if packages.contains("acacia-compute") {
@@ -68,21 +68,21 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         _app.add_plugin(Physics3DPlugin);
     }
     #[cfg(all(
-        feature = "editor-package-acacia-animation",
+        feature = "editor-package-acacia-animation3d",
         not(feature = "editor-package-acacia-render3d")
     ))]
-    if packages.contains("acacia-animation") {
-        _app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+    if packages.contains("acacia-animation3d") {
+        _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
     #[cfg(all(
-        feature = "editor-package-acacia-animation",
+        feature = "editor-package-acacia-animation3d",
         feature = "editor-package-acacia-render3d"
     ))]
-    if packages.contains("acacia-animation") {
+    if packages.contains("acacia-animation3d") {
         if packages.contains("acacia-render3d") {
-            _app.add_plugin(acacia_animation::AnimationPlugin);
+            _app.add_plugin(acacia_animation3d::AnimationPlugin);
         } else {
-            _app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+            _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
         }
     }
     #[cfg(feature = "editor-package-acacia-audio")]
@@ -117,6 +117,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
             ));
         }
         _app.add_plugin(acacia_render2d::SpritePlugin);
+        _app.add_plugin(acacia_animation2d::Animation2DPlugin);
     }
     #[cfg(feature = "editor-package-acacia-physics2d")]
     if packages.contains("acacia-physics2d") {

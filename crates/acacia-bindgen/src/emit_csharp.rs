@@ -163,8 +163,8 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-behavior" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR",
         ),
-        "acacia-animation" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION",
+        "acacia-animation3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D",
         ),
         "acacia-audio" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO")
@@ -248,7 +248,7 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D",
         ),
         "acacia-core" => None,
-        "engine" | "editor-core" | "internal-window" | "internal-core2d" | "internal-core3d" => {
+        "engine" | "editor-core" | "internal-window" | "dimension-2d" | "dimension-3d" => {
             None
         }
         _ => None,
@@ -257,7 +257,7 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
 
 fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'static str> {
     match component.name.as_str() {
-        "Animator3D" => Some("acacia-animation"),
+        "Animator3D" => Some("acacia-animation3d"),
         "AudioSource3D" | "AudioListener3D" | "AudioSource2D" | "AudioListener2D" => {
             Some("acacia-audio")
         }

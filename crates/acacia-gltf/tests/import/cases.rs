@@ -34,7 +34,7 @@ fn invalid_glb_is_rejected() {
 #[test]
 #[cfg(feature = "animation")]
 fn unskinned_node_animation_emits_controller_clip_and_target() {
-    use acacia_animation::{AnimationClip3D, Skeleton};
+    use acacia_animation3d::{AnimationClip3D, Skeleton};
 
     let imported = import_bytes("unskinned.glb", &unskinned_translation_glb());
     let skeleton_output = imported
@@ -106,7 +106,7 @@ fn animated_scene_root_retains_nondefault_import_scale() {
 #[test]
 #[cfg(feature = "animation")]
 fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
-    use acacia_animation::Skeleton;
+    use acacia_animation3d::Skeleton;
 
     let imported = import_bytes("ancestor.glb", &animated_non_joint_ancestor_glb());
     let skeleton_output = imported
@@ -125,7 +125,7 @@ fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
 #[test]
 #[cfg(feature = "animation")]
 fn out_of_scene_child_first_skin_keeps_parent_ordering() {
-    use acacia_animation::Skeleton;
+    use acacia_animation3d::Skeleton;
 
     let imported = import_bytes("child-first.glb", &out_of_scene_child_first_skin_glb());
     let skeleton_output = imported
@@ -277,7 +277,7 @@ fn real_file_smoke_test() {
 mod mesh_feature {
     use super::*;
     #[cfg(feature = "animation")]
-    use acacia_animation::Skeleton;
+    use acacia_animation3d::Skeleton;
     use acacia_loader::{AssetLoader as _, LoadContext};
     use acacia_mesh::{Mesh, MeshLoader};
 
@@ -365,7 +365,7 @@ mod mesh_feature {
     #[test]
     #[cfg(feature = "animation")]
     fn unskinned_morph_animation_emits_controller_and_morph_track() {
-        use acacia_animation::{parse_scoped_morph_target_name, AnimationClip3D};
+        use acacia_animation3d::{parse_scoped_morph_target_name, AnimationClip3D};
 
         let imported = import_bytes("morph.glb", &unskinned_morph_animation_glb());
         let skeleton: Skeleton = bincode::deserialize(
@@ -398,7 +398,7 @@ mod mesh_feature {
     #[test]
     #[cfg(feature = "animation")]
     fn same_named_morphs_on_two_nodes_emit_distinct_scopes() {
-        use acacia_animation::{parse_scoped_morph_target_name, AnimationClip3D};
+        use acacia_animation3d::{parse_scoped_morph_target_name, AnimationClip3D};
 
         let imported = import_bytes("two-faces.glb", &same_named_morphs_on_two_nodes_glb());
         let clip: AnimationClip3D = bincode::deserialize(

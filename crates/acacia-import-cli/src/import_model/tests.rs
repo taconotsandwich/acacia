@@ -291,7 +291,7 @@ mod tests {
         let project = tempfile::tempdir().expect("project tempdir");
         std::fs::write(
             project.path().join("acacia.toml"),
-            "[project]\nname = \"external-fbx\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-fbx\", \"acacia-animation\"]\n",
+            "[project]\nname = \"external-fbx\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-fbx\", \"acacia-animation3d\"]\n",
         )
         .expect("write project manifest");
 

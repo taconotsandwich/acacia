@@ -1,0 +1,40 @@
+[package]
+name = "acacia-light3d"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-node/authoring",
+]
+shader-authoring = ["acacia-shader/authoring"]
+# W7: workspace-wide `server` feature gate. See
+# the design notes (ServerPlugins exclusion list). Mirrors
+# acacia-render3d so a server build that keeps the lighting domain forwards
+# the cfg to GPU.
+server = ["acacia-gpu/server"]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-3d"] }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-3d"] }
+acacia-shader = { path = "../acacia-shader" }
+bytemuck.workspace = true
+glam.workspace = true
+serde.workspace = true
+
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
+[dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+
+[[test]]
+name = "shader_registry"
+path = "tests/shader_registry.rs"
+required-features = ["shader-authoring"]

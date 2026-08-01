@@ -5,7 +5,7 @@ pub use options::FfiAudioPlayOptions;
 pub(crate) use options::{resolve_play_options, ResolvedAudioPlayOptions};
 
 mod clip;
-#[cfg(any(feature = "internal-core2d", feature = "internal-core3d"))]
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) use clip::resolve_audio_clip_asset;
 pub(crate) use clip::{resolve_audio_clip_handle, ResolvedAudioClip};
 #[cfg(test)]
@@ -16,9 +16,9 @@ pub(crate) use voice::play_resolved_voice;
 
 mod playback;
 pub use playback::acacia_audio_play;
-#[cfg(feature = "internal-core3d")]
+#[cfg(feature = "dimension-3d")]
 pub use playback::acacia_audio_play_at;
-#[cfg(feature = "internal-core2d")]
+#[cfg(feature = "dimension-2d")]
 pub use playback::acacia_audio_play_at_2d;
 
 mod global;
@@ -28,12 +28,12 @@ pub use global::{
     acacia_audio_set_speed_of_sound,
 };
 
-#[cfg(any(feature = "internal-core2d", feature = "internal-core3d"))]
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod listener;
-#[cfg(feature = "internal-core2d")]
+#[cfg(feature = "dimension-2d")]
 pub use listener::{acacia_audio_listener2d_get_volume, acacia_audio_listener2d_set_volume};
-#[cfg(feature = "internal-core3d")]
+#[cfg(feature = "dimension-3d")]
 pub use listener::{acacia_audio_listener3d_get_volume, acacia_audio_listener3d_set_volume};
 
-#[cfg(all(test, feature = "internal-core2d", feature = "internal-core3d"))]
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 mod tests;

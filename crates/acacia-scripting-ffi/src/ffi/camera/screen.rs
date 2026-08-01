@@ -8,7 +8,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 /// position instead of assuming which clip depth maps to the near plane, so the
 /// ray stays correct under a reversed depth range.
 fn pixel_ray(
-    cam: &acacia_render::Camera3D,
+    cam: &acacia_render3d::Camera3D,
     gt: &acacia_ecs::GlobalTransform3D,
     screen_x: f32,
     screen_y: f32,
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let cam = match world.get_component::<acacia_render::Camera3D>(e) {
+        let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
             Some(c) => c.clone(),
             None => {
                 set_last_error("component has no Camera3D");
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_camera3d_screen_to_world(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let cam = match world.get_component::<acacia_render::Camera3D>(e) {
+        let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
             Some(c) => c.clone(),
             None => {
                 set_last_error("component has no Camera3D");
@@ -222,7 +222,7 @@ pub unsafe extern "C" fn acacia_camera3d_screen_point_to_ray(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let cam = match world.get_component::<acacia_render::Camera3D>(e) {
+        let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
             Some(c) => c.clone(),
             None => {
                 set_last_error("component has no Camera3D");

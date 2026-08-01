@@ -53,7 +53,7 @@ pub struct PendingTransform2D {
 /// The deferred camera setters (`acacia_camera3d_set`, `acacia_camera3d_set_culling_mask`)
 /// always enqueue a *whole-component* write (`DomainCommand::SetCamera3D`), so the
 /// overlay mirrors that granularity: presence of an entry means this script
-/// replaced the entire camera component. `acacia_render::Camera3D`/`FfiCamera3D`
+/// replaced the entire camera component. `acacia_render3d::Camera3D`/`FfiCamera3D`
 /// live in the `-ffi`/render crates, so the fields are stored here as primitives
 /// (the three projection/clear/render enums as their raw `u8`) to keep this
 /// module free of those types; the FFI boundary converts to/from `FfiCamera3D`.

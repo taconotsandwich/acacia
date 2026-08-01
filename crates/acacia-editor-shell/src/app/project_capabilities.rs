@@ -85,7 +85,7 @@ pub(super) fn editor_package_capabilities_for_project(
         can_open_build_window: packages.contains(PLATFORM_BUILD_PACKAGE),
         can_create_material: packages.contains("acacia-render"),
         can_create_shader_graph: packages.contains("acacia-graph"),
-        can_create_animation_clip: packages.contains("acacia-animation"),
+        can_create_animation_clip: packages.contains("acacia-animation3d"),
         can_create_timeline: packages.contains("acacia-timeline"),
         can_create_ui_document: packages.contains("acacia-ui"),
         can_create_primitive_mesh: packages.contains("acacia-render3d"),

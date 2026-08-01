@@ -332,7 +332,7 @@ fn stale_assets_returns_sources_with_changed_primary_inputs() {
     fs::remove_dir_all(project_root).ok();
 }
 
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
+#[cfg(any(feature = "acacia-animation3d", feature = "acacia-render2d"))]
 #[test]
 fn acacia_material_imported() {
     let asset_dir = make_temp_dir();

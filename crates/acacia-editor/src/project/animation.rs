@@ -23,7 +23,7 @@ pub(crate) use view::selected_animation_view;
 /// and reconcile it into the registry. Returns the project-relative path. The
 /// clip starts with no skeleton and no tracks; the Animation window inspects it
 /// as an animation-clip context rather than a timeline asset.
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 pub fn create_animation_clip_asset(
     service: &ProjectImportService,
     state: &mut EditorState,

@@ -3,9 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_ecs::{GlobalTransform3D, Layers, World};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::{
-    Camera3D, CurrentRenderCamera, Decal, DecalChannels, MaterialId, RenderTargetSettings,
-};
+use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
+use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId};
 use glam::{Mat4, Vec3};
 
 use crate::camera_uniforms::CameraUniformBuffer;

@@ -17,7 +17,7 @@ use crate::*;
 pub(crate) mod acceptance_hierarchy_driver;
 mod action_context;
 mod action_registry;
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 mod animation_actions;
 mod app_state;
 mod application;

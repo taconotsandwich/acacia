@@ -2,7 +2,7 @@ use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
-use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
+use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{DrawLists, GpuDrivenDraw};

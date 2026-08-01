@@ -226,7 +226,7 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
                 "New Animation Clip",
                 "EditorBridge.can-create-animation-clip"
             ),
-            "animation clip creation must be absent without acacia-animation"
+            "animation clip creation must be absent without acacia-animation3d"
         );
         assert!(
             item_has_presence_condition(source, "New Timeline", "EditorBridge.can-create-timeline"),

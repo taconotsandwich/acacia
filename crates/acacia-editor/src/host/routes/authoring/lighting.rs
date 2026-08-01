@@ -48,7 +48,7 @@ impl EditorSession {
             Ok(lights) => lights,
             Err(response) => return response,
         };
-        let samples = acacia_light::bake_light_probes(ambient, &directionals, &points, &probes);
+        let samples = acacia_light3d::bake_light_probes(ambient, &directionals, &points, &probes);
         let list = samples
             .into_iter()
             .map(|sample| {

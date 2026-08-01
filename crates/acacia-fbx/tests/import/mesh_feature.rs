@@ -1,6 +1,6 @@
 use super::*;
 #[cfg(feature = "animation")]
-use acacia_animation::{AnimationClip3D, Skeleton, Skin};
+use acacia_animation3d::{AnimationClip3D, Skeleton, Skin};
 use acacia_loader::{AssetLoader as _, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
 

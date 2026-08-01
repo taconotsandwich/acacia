@@ -215,7 +215,7 @@ fn render3d_package_depends_on_shared_rendering() {
         "acacia-obj",
         "acacia-ufbx",
         "acacia-model-import",
-        "acacia-animation",
+        "acacia-animation3d",
     ] {
         assert!(!render3d.crates.contains(&tooling_crate));
     }
@@ -234,7 +234,7 @@ fn model_format_importers_are_independent_tooling_packages() {
         assert_eq!(spec.crates, [owned_crate]);
         assert!(spec.runtime_features.is_empty());
         assert_eq!(spec.import_features, [package]);
-        assert!(!spec.requires.contains(&"acacia-animation"));
+        assert!(!spec.requires.contains(&"acacia-animation3d"));
     }
 }
 

@@ -94,14 +94,14 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(LinePlugin);
         app.world
-            .register_component::<acacia_render::Camera3D>("Camera3D");
+            .register_component::<acacia_render3d::Camera3D>("Camera3D");
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
 
         let camera = app.world.spawn();
         app.world.add_component(
             camera,
-            acacia_render::Camera3D {
+            acacia_render3d::Camera3D {
                 priority: 10,
                 ..Default::default()
             },

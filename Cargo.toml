@@ -38,6 +38,7 @@ members = [
     "crates/acacia-gpu",
     "crates/acacia-gpu-test-support",
     "crates/acacia-render",
+    "crates/acacia-render3d",
     "crates/acacia-material",
     "crates/acacia-physics3d",
     "crates/acacia-physics3d-rapier",
@@ -85,18 +86,19 @@ members = [
     "crates/acacia-ui-paint",
     "crates/acacia-ui",
     "crates/acacia",
-    "crates/acacia-light",
+    "crates/acacia-light3d",
     "crates/acacia-post",
     "crates/acacia-skybox",
     "crates/acacia-gizmos",
     "crates/acacia-line",
     "crates/acacia-vfx",
-    "crates/acacia-animation",
+    "crates/acacia-animation3d",
     "crates/acacia-cloth",
     "crates/acacia-tween",
     "crates/acacia-api-desc",
     "crates/acacia-api-manifest",
     "crates/acacia-render2d",
+    "crates/acacia-animation2d",
     "crates/acacia-physics2d",
     "crates/acacia-physics2d-rapier",
     "crates/acacia-tilemap",
@@ -245,7 +247,9 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.acacia-render2d]
 opt-level = 3
-[profile.dev.package.acacia-animation]
+[profile.dev.package.acacia-animation3d]
+opt-level = 3
+[profile.dev.package.acacia-animation2d]
 opt-level = 3
 
 # Release: the single size-tuned shipping profile (the former `dist` profile,

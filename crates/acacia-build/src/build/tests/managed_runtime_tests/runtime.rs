@@ -271,7 +271,7 @@ fn server_runtime_features_replace_presentation_with_simulation_data() {
     assert!(features.contains(&"acacia-core".to_string()));
     assert!(features.contains(&"internal-server-tilemap".to_string()));
     assert!(features.contains(&"acacia-physics2d".to_string()));
-    assert!(features.contains(&"acacia-animation".to_string()));
+    assert!(features.contains(&"acacia-animation3d".to_string()));
     assert!(features.contains(&"acacia-net".to_string()));
     for excluded in [
         "acacia-input",

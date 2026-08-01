@@ -6,7 +6,8 @@ use std::sync::Arc;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render::{Camera3D, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render3d::Camera3D;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 

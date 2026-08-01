@@ -95,7 +95,7 @@ fn producer_clears_state_when_config_disabled() {
 
 #[test]
 fn producer_yields_to_unlit_gpu_driven_path() {
-    use acacia_render::gpu_cull::MultiBatchCull as Cull;
+    use acacia_render3d::gpu_cull::MultiBatchCull as Cull;
 
     let mut world = World::new();
     world.insert_resource(GpuDrivenLitConfig { enabled: true });

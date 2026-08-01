@@ -99,7 +99,7 @@ enabled = ["acacia-light2d", "acacia-tilemap", "acacia-timeline", "acacia-physic
         runtime_cargo_features_for_build(&server.engine_packages, true, TargetPlatform::Linux);
     assert!(features.contains(&"internal-server-tilemap".to_string()));
     assert!(features.contains(&"acacia-physics2d".to_string()));
-    assert!(features.contains(&"acacia-animation".to_string()));
+    assert!(features.contains(&"acacia-animation3d".to_string()));
     assert!(features.contains(&"acacia-net".to_string()));
     assert!(!features.contains(&"acacia-render".to_string()));
     assert!(!features.contains(&"acacia-render2d".to_string()));

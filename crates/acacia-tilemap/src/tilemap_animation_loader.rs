@@ -1,8 +1,8 @@
+use acacia_animation2d::PlaybackDirection;
 use acacia_core::AssetId;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
-use acacia_render2d::PlaybackDirection;
 use glam::UVec2;
 use serde::{Deserialize, Serialize};
 

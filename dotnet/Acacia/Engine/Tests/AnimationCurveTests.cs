@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// Behavioral parity tests for <see cref="AnimationCurve{T}"/>, transcribed from
-/// <c>crates/acacia-animation/src/curve.rs</c>'s <c>#[cfg(test)] mod tests</c>.
+/// <c>crates/acacia-animation3d/src/curve.rs</c>'s <c>#[cfg(test)] mod tests</c>.
 /// The Rust and C# implementations must agree on every observable behavior; new tests
 /// should be added in both places.
 /// </summary>

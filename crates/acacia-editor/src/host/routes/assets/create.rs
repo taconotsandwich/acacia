@@ -1,7 +1,7 @@
 #[cfg(feature = "editor-package-acacia-render")]
 use crate::host::optional_color_arg;
 #[cfg(any(
-    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
 ))]
 use crate::host::request_number;
@@ -60,7 +60,7 @@ impl EditorSession {
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
-    #[cfg(feature = "editor-package-acacia-animation")]
+    #[cfg(feature = "editor-package-acacia-animation3d")]
     pub(super) fn assets_create_animation_clip_route(
         &mut self,
         request: &EditorHostRequest,

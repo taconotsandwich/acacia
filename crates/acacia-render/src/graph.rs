@@ -288,6 +288,16 @@ impl RenderGraph {
         self.resource_names.contains_key(name)
     }
 
+    /// Pass at `index` in declaration order.
+    pub fn pass(&self, index: usize) -> Option<&PassDescriptor> {
+        self.passes.get(index)
+    }
+
+    /// Virtual resource registered under `name`.
+    pub fn resource_id(&self, name: &str) -> Option<VirtualResourceId> {
+        self.resource_names.get(name).copied()
+    }
+
     fn try_add_pass_with_kind(
         &mut self,
         name: &str,

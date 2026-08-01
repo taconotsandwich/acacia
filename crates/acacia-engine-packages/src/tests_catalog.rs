@@ -31,7 +31,7 @@ fn behavior_and_collections_are_explicit_feature_packages() {
 #[test]
 fn timeline_includes_audio_track_dependency() {
     let resolved = resolve_engine_packages(["acacia-timeline"]).unwrap();
-    assert!(resolved.contains("acacia-animation"));
+    assert!(resolved.contains("acacia-animation3d"));
     assert!(resolved.contains("acacia-audio"));
     assert!(resolved.contains("acacia-timeline"));
 }

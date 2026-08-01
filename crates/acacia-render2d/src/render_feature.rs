@@ -2,7 +2,8 @@
 //!
 //! The collect step iterates all entities with `SpriteRenderer2D +
 //! GlobalTransform2D`, culls against the active `Camera2D` viewport, resolves
-//! the effective sprite (via `Animator2D` if present), applies the
+//! the effective sprite (via a registered `EffectiveSpriteContributor` such as
+//! `acacia-animation2d`'s animator override, if present), applies the
 //! `ParallaxOffset` (if present) at instance-emit time, derives the sort key
 //! (with `YSort` / `IsometricSort` markers interpreted here, *not* via a
 //! separate system that mutates the renderer's `order_in_layer`), and packs
@@ -30,13 +31,15 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
-use crate::animation::Animator2D;
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera2d::{
     active_camera2d_background, active_camera2d_clear_color, viewport_rect, PixelsPerUnit,
     ScreenSize,
 };
 use crate::camera_selection::active_camera2d_with_transform;
+use crate::effective_sprite::{
+    resolve_effective_sprite, select_for_table, snapshot_into, EffectiveSpriteContributor,
+};
 use crate::instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
 };
@@ -106,6 +109,8 @@ pub(crate) struct SpriteCollectScratch {
     atlas_seen: HashSet<AssetId>,
     atlas_index_by_id: HashMap<AssetId, u32>,
     sprites_with_entity: Vec<(Entity, CollectedSprite)>,
+    sprite_overrides: Vec<EffectiveSpriteContributor>,
+    active_overrides: Vec<EffectiveSpriteContributor>,
 }
 
 /// Collect all visible sprites from the world into a sorted draw list.
@@ -118,7 +123,7 @@ pub(crate) struct SpriteCollectScratch {
 /// 3. For each entity with `SpriteRenderer2D + GlobalTransform2D + Sprite loaded`:
 ///    a. Compute effective world position (with `ParallaxOffset` if present).
 ///    b. Cull against the viewport using sprite bounds.
-///    c. Resolve effective sprite handle (via `Animator2D` if present).
+///    c. Resolve effective sprite handle (via a registered override if present).
 ///    d. Derive `order_in_layer` (YSort / IsometricSort interpreted here).
 ///    e. Build the `SpriteInstance` and `sort_key`.
 /// 4. Sort by `sort_key` ascending with `sort_unstable_by_key`.
@@ -140,6 +145,7 @@ pub(crate) fn collect_sprites_into(
     scratch.atlas_seen.clear();
     scratch.atlas_index_by_id.clear();
     scratch.sprites_with_entity.clear();
+    snapshot_into(world, &mut scratch.sprite_overrides);
 
     let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
     let renderer_tid = TypedComponentTypeId::<SpriteRenderer2D>::of();
@@ -215,7 +221,6 @@ pub(crate) fn collect_sprites_into(
     let ysort_tid = ComponentTypeId::of::<YSort>();
     let iso_tid = ComponentTypeId::of::<IsometricSort>();
     let parallax_tid = TypedComponentTypeId::<ParallaxOffset>::of();
-    let animator_tid = TypedComponentTypeId::<Animator2D>::of();
 
     for table in world.archetypes().tables_iter() {
         if !(table.has_component(renderer_tid.raw()) && table.has_component(transform_tid.raw())) {
@@ -224,7 +229,11 @@ pub(crate) fn collect_sprites_into(
         let has_parallax = table.has_component(parallax_tid.raw());
         let has_ysort = table.has_component(ysort_tid);
         let has_iso = table.has_component(iso_tid);
-        let has_animator = table.has_component(animator_tid.raw());
+        select_for_table(
+            &scratch.sprite_overrides,
+            table,
+            &mut scratch.active_overrides,
+        );
 
         for &entity in table.entities() {
             let Some(renderer) = world.get_component_with_id(entity, renderer_tid).cloned() else {
@@ -238,16 +247,10 @@ pub(crate) fn collect_sprites_into(
                 continue;
             };
 
-            // Resolve the effective sprite handle (animator override or
+            // Resolve the effective sprite handle (registered override or
             // authored), and check it's loaded.
-            let sprite_handle = if has_animator {
-                world
-                    .get_component_with_id(entity, animator_tid)
-                    .and_then(|p| p.current_sprite())
-                    .unwrap_or_else(|| renderer.sprite.clone())
-            } else {
-                renderer.sprite.clone()
-            };
+            let sprite_handle = resolve_effective_sprite(&scratch.active_overrides, world, entity)
+                .unwrap_or_else(|| renderer.sprite.clone());
             let Some(sprite) = resolve_sprite(&sprite_handle) else {
                 continue;
             };

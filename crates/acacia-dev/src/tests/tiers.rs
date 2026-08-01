@@ -509,7 +509,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             )
     }));
     assert_eq!(runtime_ratchet.kind, StepKind::Command);
-    for package in ["acacia-render", "acacia-vfx"] {
+    for package in ["acacia-render3d", "acacia-vfx"] {
         assert!(runtime_ratchet
             .args
             .windows(2)

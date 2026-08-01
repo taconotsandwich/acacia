@@ -1,4 +1,4 @@
-#[cfg(all(feature = "acacia-render2d", feature = "acacia-animation"))]
+#[cfg(all(feature = "acacia-render2d", feature = "acacia-animation3d"))]
 mod sprite;
 #[cfg(feature = "acacia-render2d")]
 mod sprite_sheet;

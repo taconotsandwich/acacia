@@ -8,7 +8,7 @@ mod support;
 
 use std::collections::HashMap;
 
-use acacia_animation::Skin;
+use acacia_animation3d::Skin;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::AssetId;

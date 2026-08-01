@@ -19,13 +19,13 @@ use acacia_node::NodePlugin;
 use acacia_physics2d_rapier::Physics2DPlugin;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::Physics3DPlugin;
-#[cfg(feature = "editor-package-acacia-render3d")]
-use acacia_render::Render3DPlugin;
 #[cfg(all(
     feature = "editor-package-acacia-render",
     not(feature = "editor-package-acacia-render3d")
 ))]
 use acacia_render::RenderCorePlugin;
+#[cfg(feature = "editor-package-acacia-render3d")]
+use acacia_render3d::Render3DPlugin;
 use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 

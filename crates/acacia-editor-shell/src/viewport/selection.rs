@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D};
-use acacia_render::components::MeshFilter;
+use acacia_render3d::components::MeshFilter;
 use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;

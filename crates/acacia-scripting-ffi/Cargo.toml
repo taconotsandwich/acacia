@@ -15,7 +15,7 @@ acacia-input = [
     "acacia-core",
     "dep:acacia-input",
 ]
-internal-core2d = [
+dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
     "acacia-audio?/dimension-2d",
@@ -23,7 +23,7 @@ internal-core2d = [
     "acacia-tween?/dimension-2d",
     "acacia-ui?/dimension-2d",
 ]
-internal-core3d = [
+dimension-3d = [
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
     "acacia-audio?/dimension-3d",
@@ -41,17 +41,19 @@ acacia-render = [
 acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
-    "internal-core2d",
+    "dep:acacia-animation2d",
+    "dimension-2d",
 ]
 acacia-render3d = [
     "acacia-render",
     "acacia-post",
+    "dep:acacia-light3d",
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
     "acacia-post/post3d",
-    "acacia-render/render3d",
-    "internal-core3d",
+    "dep:acacia-render3d",
+    "dimension-3d",
 ]
 acacia-ui = [
     "acacia-window",
@@ -64,7 +66,7 @@ acacia-physics2d = [
     "acacia-core",
     "dep:acacia-physics2d",
     "internal-physics",
-    "internal-core2d",
+    "dimension-2d",
     "acacia-tilemap?/physics-2d",
     "acacia-vfx?/physics-2d",
 ]
@@ -72,7 +74,7 @@ acacia-physics3d = [
     "acacia-core",
     "dep:acacia-physics3d",
     "internal-physics",
-    "internal-core3d",
+    "dimension-3d",
     "acacia-vfx?/physics-3d",
     "acacia-terrain?/physics-3d",
 ]
@@ -80,29 +82,29 @@ acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
 ]
-acacia-animation = [
+acacia-animation3d = [
     "acacia-core",
-    "dep:acacia-animation",
-    "acacia-animation/runtime",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
 ]
 acacia-camera = [
     "acacia-core",
     "dep:acacia-tween",
 ]
 acacia-timeline = [
-    "acacia-animation",
+    "acacia-animation3d",
     "acacia-audio",
 ]
 internal-navigation = ["dep:acacia-navigation"]
 acacia-navigation2d = [
     "acacia-core",
     "internal-navigation",
-    "internal-core2d",
+    "dimension-2d",
 ]
 acacia-navigation3d = [
     "acacia-core",
     "internal-navigation",
-    "internal-core3d",
+    "dimension-3d",
 ]
 acacia-terrain = [
     "acacia-render3d",
@@ -179,7 +181,7 @@ acacia-post = [
 acacia-binary = { path = "../acacia-binary" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
 acacia-core = { path = "../acacia-core" }
-acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app" }
@@ -191,6 +193,7 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
@@ -208,6 +211,8 @@ acacia-profiler = { path = "../acacia-profiler" }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
@@ -227,7 +232,7 @@ xxhash-rust.workspace = true
 [[test]]
 name = "tween_ffi"
 path = "tests/tween_ffi.rs"
-required-features = ["acacia-camera", "internal-core3d"]
+required-features = ["acacia-camera", "dimension-3d"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, default-features = false, features = ["rt-multi-thread", "fs", "sync", "macros"] }

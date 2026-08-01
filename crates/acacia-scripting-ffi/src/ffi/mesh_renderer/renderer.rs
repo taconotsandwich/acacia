@@ -1,7 +1,7 @@
 use super::common::{
     ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer, FfiMeshRenderer,
 };
-use acacia_render::MeshRenderer;
+use acacia_render3d::MeshRenderer;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};

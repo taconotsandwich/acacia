@@ -348,6 +348,7 @@ fn main() {}
         define_sets: &[&[]],
     }];
 
+    #[cfg(target_os = "macos")]
     const METAL_BINDING_SOURCE: &str = r#"@group(0) @binding(0)
 var<storage, read_write> values: array<u32>;
 
@@ -356,6 +357,7 @@ fn main() {
     values[0] = values[0] + 1u;
 }
 "#;
+    #[cfg(target_os = "macos")]
     const METAL_BINDING_SETS: &[ShaderVariantSet] = &[ShaderVariantSet {
         name: "metal_binding_fixture",
         root_path: "metal_binding_fixture.wgsl",

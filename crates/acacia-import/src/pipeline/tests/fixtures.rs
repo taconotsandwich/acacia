@@ -53,7 +53,7 @@ impl WorkerFixture for crate::CopyImporter {
     }
 }
 
-#[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
+#[cfg(any(feature = "acacia-animation3d", feature = "acacia-render2d"))]
 impl WorkerFixture for crate::AcaciaDataImporter {
     fn package(&self) -> &'static str {
         "acacia-core"

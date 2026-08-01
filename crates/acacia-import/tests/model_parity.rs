@@ -44,7 +44,7 @@
 #![cfg(all(
     feature = "acacia-import-gltf",
     feature = "acacia-import-fbx",
-    feature = "acacia-animation",
+    feature = "acacia-animation3d",
     feature = "import-worker-fixtures"
 ))]
 
@@ -52,7 +52,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_animation::{AnimationClip3D, MorphTargetData, Skeleton};
+use acacia_animation3d::{AnimationClip3D, MorphTargetData, Skeleton};
 use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
 use acacia_import::ArtifactChange;
@@ -108,7 +108,7 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
     let service = support::import_service(
         &project,
         ImportTarget::default(),
-        &["acacia-animation", package],
+        &["acacia-animation3d", package],
     );
     let outcome = service
         .import_file(&source)

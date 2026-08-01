@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::BuiltinImporterRegistry;
 
-const PACKAGE_ANIMATION: &str = "acacia-animation";
+const PACKAGE_ANIMATION: &str = "acacia-animation3d";
 #[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(feature = "acacia-render")]
@@ -75,7 +75,7 @@ pub(super) fn register_enabled_importers(
         feature = "acacia-video",
         feature = "acacia-terrain",
         feature = "acacia-ui",
-        feature = "acacia-animation"
+        feature = "acacia-animation3d"
     )))]
     {
         let _ = registry;

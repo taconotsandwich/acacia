@@ -185,14 +185,14 @@ pub(crate) fn validate_world_placement(
         set_last_error("world placement entity is not alive");
         return Err(StatusCode::InvalidArgument);
     }
-    #[cfg(feature = "internal-core2d")]
+    #[cfg(feature = "dimension-2d")]
     if world
         .get_component::<acacia_ecs::transform2d::LocalTransform2D>(world_placement)
         .is_some()
     {
         return Ok(Some(world_placement));
     }
-    #[cfg(feature = "internal-core3d")]
+    #[cfg(feature = "dimension-3d")]
     if world
         .get_component::<acacia_ecs::LocalTransform3D>(world_placement)
         .is_some()

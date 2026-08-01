@@ -9,7 +9,7 @@ pub(super) fn add_renderer_plugin(app: &mut App, config: &RuntimeConfig) {
     if config.has_rendering() {
         #[cfg(feature = "acacia-render3d")]
         if config.has_package("acacia-render3d") {
-            app.add_plugin(acacia_render::Render3DPlugin);
+            app.add_plugin(acacia_render3d::Render3DPlugin);
             return;
         }
         app.add_plugin(acacia_render::RenderCorePlugin);
@@ -61,7 +61,7 @@ mod tests {
         assert!(app_2d
             .world
             .component_registry()
-            .get(ComponentTypeId::of::<acacia_render::Camera3D>())
+            .get(ComponentTypeId::of::<acacia_render3d::Camera3D>())
             .is_none());
 
         let mut app_3d = App::new();
@@ -72,7 +72,7 @@ mod tests {
         assert!(app_3d
             .world
             .component_registry()
-            .get(ComponentTypeId::of::<acacia_render::Camera3D>())
+            .get(ComponentTypeId::of::<acacia_render3d::Camera3D>())
             .is_some());
     }
 }

@@ -129,7 +129,7 @@ fn quad_mesh() -> Mesh {
 
 /// An AssetServer with `MeshLoader` registered and `mesh` synchronously loaded
 /// under `id`, so `resolve_mesh_sample_data` finds it `Loaded` (mirrors the
-/// `load_from_bytes` setup in acacia-mesh / acacia-animation tests).
+/// `load_from_bytes` setup in acacia-mesh / acacia-animation3d tests).
 fn server_with_loaded_mesh(id: AssetId, mesh: &Mesh) -> AssetServer {
     let mut server = AssetServer::new();
     server.register_loader(MeshLoader);

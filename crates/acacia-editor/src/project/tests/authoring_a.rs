@@ -504,14 +504,14 @@ fn selected_animation_view_opens_empty_animation_clip3d() {
     assert_eq!(view.lanes[1].group, "Curves");
 }
 
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[test]
 fn selected_animation_view_opens_animation_clip3d_curve_keys() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    enable_test_engine_package(&project_dir, "acacia-animation");
+    enable_test_engine_package(&project_dir, "acacia-animation3d");
 
     let relative_path = "assets/animations/Move.acaciadata";
     let source = project_dir.join(relative_path);

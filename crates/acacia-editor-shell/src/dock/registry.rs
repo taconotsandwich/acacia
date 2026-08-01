@@ -174,7 +174,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        owner: PanelOwner::ProjectPackage("acacia-animation"),
+        owner: PanelOwner::ProjectPackage("acacia-animation3d"),
     },
     PanelDescriptor {
         id: BUILD,

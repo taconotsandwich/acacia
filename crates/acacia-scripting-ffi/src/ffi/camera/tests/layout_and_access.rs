@@ -192,7 +192,7 @@
         assert_eq!(mask, 0b1010);
 
         let camera = world
-            .get_component::<acacia_render::Camera3D>(acacia_core::Entity::from(entity))
+            .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
             .unwrap();
         assert_eq!(camera.culling_mask, 0b1010);
 

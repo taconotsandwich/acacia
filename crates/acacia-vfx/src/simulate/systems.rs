@@ -5,7 +5,7 @@
 /// Resolve a [`ParticleEffect`] by id through the [`AssetServer`].
 ///
 /// Returns the loaded asset, or `None` when the id is nil / unknown / still
-/// loading. Mirrors the resolve helpers in `acacia-animation`: prefer an
+/// loading. Mirrors the resolve helpers in `acacia-animation3d`: prefer an
 /// existing handle, otherwise kick off a load (so a freshly-referenced effect
 /// starts loading and resolves on a later frame).
 fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffect>> {

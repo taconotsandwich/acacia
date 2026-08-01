@@ -18,12 +18,12 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
         app.add_plugin(acacia_terrain_runtime::TerrainRenderPlugin);
     }
     #[cfg(all(
-        feature = "acacia-animation",
+        feature = "acacia-animation3d",
         feature = "acacia-render3d",
         not(feature = "server")
     ))]
-    if config.has_package("acacia-animation") && config.has_package("acacia-render3d") {
-        app.add_plugin(acacia_animation::AnimationPlugin);
+    if config.has_package("acacia-animation3d") && config.has_package("acacia-render3d") {
+        app.add_plugin(acacia_animation3d::AnimationPlugin);
     }
     // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /

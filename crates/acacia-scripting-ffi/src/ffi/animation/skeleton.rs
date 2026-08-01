@@ -29,7 +29,7 @@ pub unsafe extern "C" fn acacia_skeleton_bone_count(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<acacia_animation::components::SkeletonRef>(e) {
+        match world.get_component::<acacia_animation3d::components::SkeletonRef>(e) {
             Some(skel_ref) => {
                 if let Some(skel_arc) = skel_ref.skeleton.get() {
                     unsafe { *out = skel_arc.bone_count as u32 };
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<acacia_animation::components::SkeletonRef>(e) {
+        match world.get_component::<acacia_animation3d::components::SkeletonRef>(e) {
             Some(skel_ref) => {
                 if let Some(skel_arc) = skel_ref.skeleton.get() {
                     let idx = skel_arc.bone_index(name).map(|i| i as i32).unwrap_or(-1);

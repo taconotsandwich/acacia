@@ -8,7 +8,7 @@ use acacia_material::{
     AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial,
     UnlitMaterial,
 };
-use acacia_render::MaterialId;
+use acacia_render3d::MaterialId;
 
 pub(super) fn material_id_from_halves(lo: u64, hi: u64) -> MaterialId {
     let uuid_u128 = (hi as u128) << 64 | (lo as u128);

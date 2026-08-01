@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
-use acacia_render::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 

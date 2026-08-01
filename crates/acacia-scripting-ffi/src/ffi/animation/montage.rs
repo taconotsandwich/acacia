@@ -7,11 +7,11 @@ use super::str_from_raw;
 fn resolve_montage_asset(
     ffi_handle: u64,
 ) -> Option<(
-    std::sync::Arc<acacia_animation::montage::Montage>,
+    std::sync::Arc<acacia_animation3d::montage::Montage>,
     acacia_core::AssetId,
 )> {
     let untyped = crate::ffi::asset::asset_handles().get(&ffi_handle)?;
-    let typed: acacia_loader::Handle<acacia_animation::montage::Montage> =
+    let typed: acacia_loader::Handle<acacia_animation3d::montage::Montage> =
         untyped.value().handle().typed()?;
     let id = typed.id();
     let arc = typed.get()?;
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_animator3d_stop_montage(
     }
 
     with_animator_mut!(entity, |animator| {
-        animator.montage_stop(acacia_animation::MontageHandle::from_raw(handle.id));
+        animator.montage_stop(acacia_animation3d::MontageHandle::from_raw(handle.id));
         StatusCode::Ok
     })
 }
@@ -165,10 +165,11 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
             return StatusCode::EntityDead;
         }
 
-        let mh = acacia_animation::MontageHandle::from_raw(handle.id);
+        let mh = acacia_animation3d::MontageHandle::from_raw(handle.id);
 
         // First pass (read-only): find the montage asset ID.
-        let montage_id = match world.get_component::<acacia_animation::components::Animator3D>(e) {
+        let montage_id = match world.get_component::<acacia_animation3d::components::Animator3D>(e)
+        {
             Some(a) => a
                 .montage_instances()
                 .values()
@@ -188,7 +189,7 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
         // Resolve montage asset from the asset server.
         let montage_arc = world
             .get_resource::<acacia_loader::AssetServer>()
-            .and_then(|srv| srv.get_handle::<acacia_animation::montage::Montage>(montage_id))
+            .and_then(|srv| srv.get_handle::<acacia_animation3d::montage::Montage>(montage_id))
             .and_then(|h| h.get());
 
         let Some(montage_arc) = montage_arc else {
@@ -197,7 +198,7 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
         };
 
         // Second pass (mutable): perform the jump.
-        match world.get_component_mut::<acacia_animation::components::Animator3D>(e) {
+        match world.get_component_mut::<acacia_animation3d::components::Animator3D>(e) {
             Some(animator) => {
                 animator.montage_jump_to_section(mh, &montage_arc, section);
                 StatusCode::Ok

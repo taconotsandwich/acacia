@@ -14,7 +14,7 @@ use crate::{
 #[cfg(test)]
 use crate::state::{EditorState, NodeDimension};
 
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "session/animation.rs"]
 mod animation;
 #[path = "session/assets.rs"]

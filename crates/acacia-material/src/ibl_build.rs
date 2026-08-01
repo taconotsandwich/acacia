@@ -3,7 +3,7 @@
 //! The deferred lighting pass (`pbr_features.rs`) activates its `HAS_IBL`
 //! variant only when `IblBrdfLut`, `IblPrefilteredEnv`, and
 //! `IblDiffuseIrradiance` are all present as world resources. Those types
-//! live in `acacia-light` and were previously only ever constructed in
+//! live in `acacia-light3d` and were previously only ever constructed in
 //! tests, so the production path always fell back to flat ambient.
 //!
 //! [`build_ibl_from_skybox`] closes that gap: an exclusive `PreRender`
@@ -21,8 +21,8 @@
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
-use acacia_render::skybox::Skybox;
-use acacia_render::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_light3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_render3d::skybox::Skybox;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 /// Change-detection state for [`build_ibl_from_skybox`].

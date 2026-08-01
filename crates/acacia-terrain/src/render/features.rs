@@ -58,7 +58,7 @@ impl RenderFeature for TerrainShadowFeature {
 }
 
 /// Run the terrain shadow pass, looping over every cascade in
-/// [`acacia_render::ShadowState`]. Each cascade gets its own atlas
+/// [`acacia_light3d::ShadowState`]. Each cascade gets its own atlas
 /// viewport + scissor, its own light-space view-projection uniform,
 /// and a fresh group-0 bind group; everything else (frame uniform,
 /// ring uniform, textures, per-terrain bindings) is rebuilt inside
@@ -70,8 +70,8 @@ fn draw_terrain_shadow(
     resources: &TerrainRenderResources,
     gpu: &GpuDevice,
 ) {
-    let shadow_state = world.get_resource::<acacia_render::ShadowState>();
-    let cascades: &[acacia_render::CascadeData] =
+    let shadow_state = world.get_resource::<acacia_light3d::ShadowState>();
+    let cascades: &[acacia_light3d::CascadeData] =
         shadow_state.map(|s| s.cascades.as_slice()).unwrap_or(&[]);
 
     // Each cascade: build a per-cascade view-projection uniform +

@@ -1,5 +1,5 @@
     #[test]
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(feature = "acacia-animation3d")]
     fn skinned_mesh_renderer_blend_shape_weight_round_trip() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -57,7 +57,7 @@
     }
 
     #[test]
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(feature = "acacia-animation3d")]
     fn skinned_mesh_renderer_rejects_invalid_blend_shape_weights() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -97,7 +97,7 @@
     }
 
     #[test]
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(feature = "acacia-animation3d")]
     fn skinned_mesh_renderer_blend_shape_index_queries_loaded_targets() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -108,12 +108,12 @@
         let morphs = MorphTargetData {
             vertex_count: 1,
             targets: vec![
-                acacia_animation::MorphTarget {
+                acacia_animation3d::MorphTarget {
                     name: "Blink".to_string(),
                     position_deltas: vec![[0.0, 0.1, 0.0]],
                     normal_deltas: vec![[0.0, 0.0, 0.0]],
                 },
-                acacia_animation::MorphTarget {
+                acacia_animation3d::MorphTarget {
                     name: "Smile".to_string(),
                     position_deltas: vec![[0.2, 0.0, 0.0]],
                     normal_deltas: vec![[0.0, 0.0, 0.0]],
@@ -189,7 +189,7 @@
     }
 
     #[test]
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(feature = "acacia-animation3d")]
     fn skinned_mesh_renderer_blend_shape_name_errors_use_error_sentinel() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);

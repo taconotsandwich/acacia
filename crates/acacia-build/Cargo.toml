@@ -21,6 +21,7 @@ acacia-project = { path = "../acacia-project" }
 # binary pipeline payload baked into runtime.bin. The `authoring` feature enables
 # the config codec (`PipelineConfig::to_binary`); no GPU device is created here.
 acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
@@ -32,14 +33,16 @@ acacia-shader-aot = { path = "../acacia-shader-aot" }
 # the descriptor-id form players decode, which needs every engine package's
 # descriptor schema (see build/authoring_registry.rs). Feature selections stay
 # CPU-side; no GPU surface is created here.
-acacia-animation = { path = "../acacia-animation" }
+acacia-animation3d = { path = "../acacia-animation3d" }
 acacia-audio = { path = "../acacia-audio", features = ["dimension-2d", "dimension-3d"] }
 acacia-cloth = { path = "../acacia-cloth", features = ["runtime"] }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui" }
 acacia-light2d = { path = "../acacia-light2d" }
+acacia-light3d = { path = "../acacia-light3d", features = ["authoring"] }
 acacia-navigation = { path = "../acacia-navigation" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-physics3d = { path = "../acacia-physics3d" }
+acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
 acacia-terrain = { path = "../acacia-terrain", default-features = false }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false }

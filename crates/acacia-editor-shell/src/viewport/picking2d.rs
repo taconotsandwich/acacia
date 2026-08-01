@@ -189,7 +189,7 @@ fn resolve_pick_sprite(
     let handle = renderer
         .app
         .world
-        .get_component::<acacia_render2d::Animator2D>(entity)
+        .get_component::<acacia_animation2d::Animator2D>(entity)
         .and_then(|animator| animator.current_sprite())
         .unwrap_or_else(|| sprite_renderer.sprite.clone());
     resolve_loaded_handle(renderer, &handle)

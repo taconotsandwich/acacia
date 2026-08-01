@@ -4,7 +4,8 @@ use acacia_app::ProfilerPlugin;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gizmos::GizmoTool;
 use acacia_gpu::GpuDevice;
-use acacia_render::{Camera3D, CameraClearMode};
+use acacia_render::CameraClearMode;
+use acacia_render3d::Camera3D;
 use glam::Vec2;
 
 use crate::viewport_world::build_editor_viewport_app_with_gpu;

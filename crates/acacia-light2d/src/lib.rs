@@ -17,33 +17,29 @@
 //!
 //! Games that want 2D lighting must add [`Light2DPlugin`] explicitly.
 
-mod ambientlight2d_serde;
 mod components;
-mod directionallight2d_serde;
 pub mod frame_prep;
 pub mod light_buffer;
-mod pointlight2d_serde;
+pub mod node_descriptors;
 pub mod render_feature;
-mod serde_helpers;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
 pub mod shadow_pass;
-mod shadowcaster2d_serde;
 
-pub use ambientlight2d_serde::register_ambientlight2d_descriptor;
 pub use components::{
     AmbientLight2D, DirectionalLight2D, Light2DActive, Light2DViewport, PointLight2D,
     ShadowCaster2D,
 };
-pub use directionallight2d_serde::register_directionallight2d_descriptor;
 pub use light_buffer::{GpuLight2D, Light2DBuffer, MAX_LIGHTS_2D};
-pub use pointlight2d_serde::register_pointlight2d_descriptor;
+pub use node_descriptors::{
+    register_ambientlight2d_descriptor, register_directionallight2d_descriptor,
+    register_pointlight2d_descriptor, register_shadowcaster2d_descriptor,
+};
 pub use render_feature::Light2DRenderFeature;
 pub use shadow::ShadowPreparedFrame;
 pub use shadow_pass::{Shadow2DRenderFeature, ShadowMap2D, SHADOW_MAP_2D_NAME};
-pub use shadowcaster2d_serde::register_shadowcaster2d_descriptor;
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
@@ -52,10 +48,12 @@ use acacia_render::{RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 /// Registers 2D light components, node serialization descriptors, the GPU
 /// light buffer, the per-frame prepare system, and the render feature.
 ///
-/// Inserts [`Light2DActive`] into the world so downstream systems such as the
-/// sprite render feature can detect that the lighting pass is active.
+/// Inserts every resource this crate owns: [`Light2DActive`], so downstream
+/// systems such as the sprite render feature can detect that the lighting pass
+/// is active; [`Light2DViewport`], which the sprite layer writes each frame;
+/// and [`ShadowPreparedFrame`].
 ///
-/// Mirror of [`acacia_light::LightPlugin`] for the 2D subsystem.
+/// Mirror of `acacia_light3d::Light3DPlugin` for the 2D subsystem.
 pub struct Light2DPlugin;
 
 impl Plugin for Light2DPlugin {
@@ -80,6 +78,15 @@ impl Plugin for Light2DPlugin {
         // Marker resource so the sprite render feature can detect lighting is active.
         if app.world.get_resource::<Light2DActive>().is_none() {
             app.add_resource(Light2DActive);
+        }
+
+        // Per-frame camera viewport read by `prepare_lights_2d` and the light
+        // pass. `acacia-render2d`'s `PrepareLight2DViewport` system writes it —
+        // that system needs `Camera2D`, which this crate cannot depend on —
+        // but the resource is this crate's, so this plugin seeds the default
+        // and the writer keeps using `ResMut` without insert-if-absent logic.
+        if app.world.get_resource::<Light2DViewport>().is_none() {
+            app.add_resource(Light2DViewport::default());
         }
 
         // CPU-side shadow-prep result.

@@ -9,7 +9,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 #[cfg(feature = "editor-package-acacia-render3d")]
 use acacia_mesh::{cube_mesh, Mesh};
 #[cfg(feature = "editor-package-acacia-render3d")]
-use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
 
 #[cfg(feature = "editor-package-acacia-render")]
 pub(super) fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
