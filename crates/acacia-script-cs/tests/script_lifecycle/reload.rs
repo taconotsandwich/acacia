@@ -33,7 +33,8 @@ fn hot_reload_alc() {
 /// This test remains `#[ignore]` because NativeAOT publish is slow (~30s+)
 /// and requires the full .NET SDK with AOT workload installed.
 #[test]
-#[ignore]
+#[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); run through the \
+            acacia-script-cs NativeAOT parity breadth step"]
 fn nativeaot_parity_scenario() {
     use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
     use acacia_scripting_build::NativeAotBuilder;
@@ -183,7 +184,9 @@ fn position_trace_snapshot() {
 /// Also verifies that Start() is NOT re-called on already-started instances
 /// by checking the StartCounter across the reload boundary.
 #[test]
-#[ignore] // Requires .NET SDK; run with: cargo test --features dotnet -- --ignored
+#[ignore = "requires the .NET SDK and an exclusive CoreCLR host; currently fails when opted in \
+            because managed dispatch returns FatalManaged `Script attachment binding failed \
+            before lifecycle dispatch` from managed_dispatch::response"]
 fn hot_reload_preserves_state_and_applies_new_speed() {
     use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
 

@@ -181,6 +181,7 @@ formal.breadth.e11.acacia-run	breadth	macos-aarch64
 formal.breadth.e11.acacia-runtime	breadth	macos-aarch64
 formal.breadth.e11.acacia-script-cs	breadth	macos-aarch64
 formal.breadth.e11.acacia-script-cs.nativeaot	breadth	macos-aarch64
+formal.breadth.e11.acacia-script-cs.nativeaot-parity	breadth	macos-aarch64
 formal.breadth.e11.acacia-script-rs	breadth	macos-aarch64
 formal.breadth.e11.acacia-script-rs-derive	breadth	macos-aarch64
 formal.breadth.e11.acacia-scripting-build	breadth	macos-aarch64

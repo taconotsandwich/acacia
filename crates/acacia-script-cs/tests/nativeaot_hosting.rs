@@ -47,7 +47,8 @@ fn build_nativeaot() -> NativeAotBuild {
 }
 
 #[test]
-#[ignore]
+#[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); run through the \
+            acacia-script-cs NativeAOT breadth step"]
 fn nativeaot_build_produces_library() {
     let build = build_nativeaot();
     assert!(
@@ -58,7 +59,10 @@ fn nativeaot_build_produces_library() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); currently fails when \
+            opted in because managed `Init` returns LoadFailed(-1): BeginScriptRegistration \
+            reports InternalError `no world pointer set` for a runtime initialized without an \
+            ambient world"]
 fn nativeaot_load_and_init() {
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).expect("should load NativeAOT library");
@@ -72,7 +76,8 @@ fn nativeaot_load_and_init() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); run through the \
+            acacia-script-cs NativeAOT breadth step"]
 fn nativeaot_version() {
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).unwrap();

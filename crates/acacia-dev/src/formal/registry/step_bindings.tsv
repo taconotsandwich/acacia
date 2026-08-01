@@ -181,6 +181,7 @@ breadth.e11.acacia-run	formal.breadth.e11.acacia-run
 breadth.e11.acacia-runtime	formal.breadth.e11.acacia-runtime
 breadth.e11.acacia-script-cs	formal.breadth.e11.acacia-script-cs
 breadth.e11.acacia-script-cs.nativeaot	formal.breadth.e11.acacia-script-cs.nativeaot
+breadth.e11.acacia-script-cs.nativeaot-parity	formal.breadth.e11.acacia-script-cs.nativeaot-parity
 breadth.e11.acacia-script-rs	formal.breadth.e11.acacia-script-rs
 breadth.e11.acacia-script-rs-derive	formal.breadth.e11.acacia-script-rs-derive
 breadth.e11.acacia-scripting-build	formal.breadth.e11.acacia-scripting-build

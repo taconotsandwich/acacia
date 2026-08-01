@@ -389,7 +389,8 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "run by the verifier against the immediately preceding runtime wasm build"]
+    #[ignore = "requires ACACIA_RUNTIME_WASM_ARTIFACT to name a freshly built runtime wasm \
+                artifact; no verifier step sets it yet"]
     fn built_runtime_web_artifact_has_the_exact_function_export() {
         let artifact = std::env::var_os("ACACIA_RUNTIME_WASM_ARTIFACT")
             .expect("ACACIA_RUNTIME_WASM_ARTIFACT must name the built runtime wasm artifact");
