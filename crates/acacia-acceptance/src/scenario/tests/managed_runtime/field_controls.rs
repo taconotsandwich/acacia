@@ -156,8 +156,11 @@ fn missing_export_control(
     type_id: ScriptTypeId,
 ) -> ManagedNegativeControlArtifact {
     let before = native_state_digest(harness, entity, type_id);
-    let host = acacia_runtime::shared_coreclr_host(&harness.fixture.runtime_config())
-        .expect("reuse production CoreCLR host for missing-export control");
+    let host = acacia_runtime::shared_coreclr_host(
+        &harness.fixture.runtime_config(),
+        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
+    )
+    .expect("reuse production CoreCLR host for missing-export control");
     let guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
         &mut harness.app.world as *mut acacia_ecs::World,
     )

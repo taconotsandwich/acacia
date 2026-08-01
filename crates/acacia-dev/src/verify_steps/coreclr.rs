@@ -28,19 +28,19 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
                 "dotnet",
                 "--test",
                 "script_lifecycle",
-                "built_editor_engine_reports_managed_abi_v1",
+                "built_editor_engine_reports_the_editor_managed_abi_handshake",
                 "--",
                 "--exact",
             ],
             LibtestSelection::new(
-                Some("built_editor_engine_reports_managed_abi_v1"),
+                Some("built_editor_engine_reports_the_editor_managed_abi_handshake"),
                 true,
                 false,
             ),
             vec![LibtestSuite::new(
                 "acacia-script-cs",
                 CargoTestTarget::IntegrationTest("script_lifecycle"),
-                vec!["built_editor_engine_reports_managed_abi_v1"],
+                vec!["built_editor_engine_reports_the_editor_managed_abi_handshake"],
                 1,
             )],
         )

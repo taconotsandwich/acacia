@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::callback::{require_managed_abi_version, resolve_callback};
+use super::callback::{require_managed_abi, resolve_callback};
 use super::CoreClrHost;
 use crate::hosting::runtime::ScriptingError;
 
@@ -16,7 +16,13 @@ impl CoreClrHost {
             .and_then(|value| value.to_str())
             .ok_or_else(|| ScriptingError::AssemblyNotFound(assembly.display().to_string()))?;
         let bootstrap_type = format!("Acacia.Engine.GeneratedRuntimeBootstrap, {assembly_stem}");
-        require_managed_abi_version(&self.runtime, assembly, &bootstrap_type, "NativeVersion")?;
+        require_managed_abi(
+            &self.runtime,
+            self.host_kind,
+            assembly,
+            &bootstrap_type,
+            "NativeVersion",
+        )?;
         let init = resolve_callback::<ManagedBootstrapFn>(
             &self.runtime,
             assembly,
@@ -38,8 +44,9 @@ impl CoreClrHost {
         engine_dll: &Path,
         assembly: &Path,
     ) -> Result<(), ScriptingError> {
-        require_managed_abi_version(
+        require_managed_abi(
             &self.runtime,
+            self.host_kind,
             engine_dll,
             "Acacia.Engine.NativeEntry, Acacia.Engine",
             "GetVersion",

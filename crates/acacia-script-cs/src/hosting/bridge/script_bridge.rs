@@ -1,9 +1,10 @@
 use std::path::Path;
 
-use super::callback::{require_managed_abi_version, resolve_callback};
+use super::callback::{require_managed_abi, resolve_callback};
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{ManagedScriptDispatchPacketFn, ScriptDispatcher};
+use crate::hosting::abi::ManagedHostKind;
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 
 impl CoreClrHost {
@@ -11,16 +12,18 @@ impl CoreClrHost {
         &self,
         engine_dll: &Path,
     ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
-        resolve_dispatchers(&self.runtime, engine_dll)
+        resolve_dispatchers(&self.runtime, self.host_kind, engine_dll)
     }
 }
 
 fn resolve_dispatchers(
     runtime: &CoreClrRuntime,
+    host_kind: ManagedHostKind,
     engine_dll: &Path,
 ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
-    require_managed_abi_version(
+    require_managed_abi(
         runtime,
+        host_kind,
         engine_dll,
         "Acacia.Engine.NativeEntry, Acacia.Engine",
         "GetVersion",

@@ -1,3 +1,4 @@
+use super::abi::{validate_managed_abi, ManagedHostKind};
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
@@ -16,21 +17,11 @@ mod static_link;
 /// Function pointer type for the NativeAOT managed init entry point.
 pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
 pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
-pub const MANAGED_ABI_V1: i32 = 1;
 
 /// Function pointer types for the managed native-plugin library registration
 /// entry points. `nint` maps to a raw pointer and `int` to `i32`.
 pub type RegisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
 pub type UnregisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32);
-
-fn validate_managed_abi_version(actual: i32) -> Result<(), ScriptingError> {
-    if actual == MANAGED_ABI_V1 {
-        return Ok(());
-    }
-    Err(ScriptingError::ManagedLoadFailed(format!(
-        "managed ABI version mismatch: expected v1, got {actual}"
-    )))
-}
 
 fn managed_bootstrap_error(rc: i32) -> ScriptingError {
     let detail = std::env::var("ACACIA_MANAGED_BOOTSTRAP_ERROR")
@@ -71,9 +62,9 @@ pub struct NativeAotRuntime {
 }
 
 impl NativeAotRuntime {
-    pub fn validate_abi(&self) -> Result<(), ScriptingError> {
-        let actual_version = unsafe { (self.version)() };
-        validate_managed_abi_version(actual_version)
+    pub fn validate_abi(&self, host: ManagedHostKind) -> Result<(), ScriptingError> {
+        let actual = unsafe { (self.version)() };
+        validate_managed_abi(actual, host)
     }
 
     /// Return the managed plugin-library registration hooks resolved at load
@@ -99,8 +90,11 @@ impl NativeAotRuntime {
 
     /// Call the managed init function and return a populated ScriptDispatcher.
     /// Returns Err if init returns non-zero.
-    pub fn initialize(&self) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
-        self.validate_abi()?;
+    pub fn initialize(
+        &self,
+        host: ManagedHostKind,
+    ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
+        self.validate_abi(host)?;
         // Safety: The function pointer was resolved from a valid NativeAOT build.
         let rc = unsafe { (self.init)() };
         if rc != 0 {
@@ -125,21 +119,6 @@ mod tests {
 
     unsafe extern "C" fn mock_dispatch_packet(_packet: *mut u8, _len: u32) -> u32 {
         0
-    }
-    #[test]
-    fn managed_abi_requires_v1() {
-        assert!(validate_managed_abi_version(MANAGED_ABI_V1).is_ok());
-
-        let error = validate_managed_abi_version(i32::MAX)
-            .expect_err("unsupported ABI versions must be rejected");
-        assert!(matches!(
-            error,
-            ScriptingError::ManagedLoadFailed(message)
-                if message == format!(
-                    "managed ABI version mismatch: expected v1, got {}",
-                    i32::MAX
-                )
-        ));
     }
 
     #[test]

@@ -23,7 +23,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             adapters: &[ScenarioAdapter::ManagedCoreclr],
             capabilities: MANAGED_CAPABILITIES,
             observations: &[
-                unsigned("handshake.abi-marker", 1),
+                unsigned("handshake.abi-marker", 65_537),
                 text(
                     "session.readiness",
                     "managed-play-loaded=true; script-dispatch-ready=true; data-dispatch-ready=true; play-dispatch-ready=true",
@@ -39,7 +39,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     mutation_id: "mutation.managed-abi-marker.wrong-marker",
                     observation_id: "handshake.abi-marker",
                     mutation: "replace the public managed ABI marker with 0",
-                    expected_detection: "reject a managed ABI marker other than 1",
+                    expected_detection: "reject a managed ABI marker other than 65537",
                 },
                 ControlSpec {
                     id: "control.managed-abi-marker.not-ready",

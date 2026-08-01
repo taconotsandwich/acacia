@@ -28,7 +28,7 @@ pub(super) fn load_native_scripts(
     let runtime =
         runtime_result.map_err(|error| format!("failed to load NativeAOT scripts: {error}"))?;
     runtime
-        .validate_abi()
+        .validate_abi(acacia_script_cs::hosting::abi::ManagedHostKind::Player)
         .map_err(|error| format!("failed to validate NativeAOT scripts: {error}"))?;
     let owner = super::play::begin_managed_play_session()
         .map_err(|error| format!("failed to begin NativeAOT managed play session: {error}"))?;
@@ -72,7 +72,7 @@ pub(super) fn load_native_scripts(
         .world
         .resource::<ManagedNativeRuntimeResource>()
         ._runtime
-        .initialize();
+        .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player);
     drop(_world_guard);
     let (dispatcher, data_dispatcher) = match initialization {
         Ok(dispatchers) => dispatchers,

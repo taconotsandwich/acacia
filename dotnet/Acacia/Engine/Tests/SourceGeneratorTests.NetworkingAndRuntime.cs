@@ -206,7 +206,7 @@ public partial class SourceGeneratorTests
             "public static uint NativeDispatchPacket(nint packetPtr, uint packetLen) =>",
             source);
         Assert.Contains("ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);", source);
-        Assert.Contains("return 1;", source);
+        Assert.Contains("return ManagedAbi.Handshake;", source);
         foreach (string removed in new[]
         {
             "NativeOnReferencesCollected",

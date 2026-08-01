@@ -69,7 +69,7 @@ fn nativeaot_parity_scenario() {
     let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("NativeAOT initialization world context");
     let (dispatcher, data_dispatcher) = nativeaot_runtime
-        .initialize()
+        .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player)
         .expect("NativeAOT initialize must succeed");
     drop(world_guard);
 

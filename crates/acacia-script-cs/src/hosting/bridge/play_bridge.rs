@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::callback::{require_managed_abi_version, resolve_callback};
+use super::callback::{require_managed_abi, resolve_callback};
 use super::CoreClrHost;
 use crate::dispatch::{
     ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher,
@@ -13,8 +13,9 @@ impl CoreClrHost {
         &self,
         engine_dll: &Path,
     ) -> Result<ManagedPlayDispatcher, ScriptingError> {
-        require_managed_abi_version(
+        require_managed_abi(
             &self.runtime,
+            self.host_kind,
             engine_dll,
             "Acacia.Engine.NativeEntry, Acacia.Engine",
             "GetVersion",

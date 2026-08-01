@@ -63,7 +63,7 @@ fn real_managed_abi_marker_initializes_one_ready_project_session() {
             play_dispatch_ready,
             engine_assembly,
         } => {
-            assert_eq!(abi_version, 1);
+            assert_eq!(abi_version, 65_537);
             assert!(managed_play_loaded);
             assert!(script_dispatch_ready);
             assert!(data_dispatch_ready);
@@ -81,8 +81,11 @@ fn managed_abi_readiness_worker() {
     let mut harness = ManagedRuntimeHarness::open(&root, clock);
     let producer = harness.producer();
     harness.setup();
-    let host = acacia_runtime::shared_coreclr_host(&harness.fixture.runtime_config())
-        .expect("reuse the production CoreCLR host");
+    let host = acacia_runtime::shared_coreclr_host(
+        &harness.fixture.runtime_config(),
+        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
+    )
+    .expect("reuse the production CoreCLR host");
     let engine = acacia_runtime::shared_coreclr_engine_bridge_dll(&harness.fixture.engine())
         .expect("reuse the production editor engine assembly");
     let pointer = host

@@ -42,11 +42,12 @@ public static class NativeEntry
     }
 
     /// <summary>
-    /// Get the version of the managed runtime.
+    /// Get the ABI handshake of the managed runtime: the version plus the
+    /// capabilities this build carries.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "acacia_managed_version")]
     public static int GetVersion()
     {
-        return 1;
+        return ManagedAbi.Handshake;
     }
 }

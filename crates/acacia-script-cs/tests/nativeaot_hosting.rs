@@ -3,7 +3,8 @@
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_script_cs::hosting::nativeaot::{NativeAotRuntime, MANAGED_ABI_V1};
+use acacia_script_cs::hosting::abi::{ManagedHostKind, MANAGED_ABI_V1};
+use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
@@ -46,7 +47,9 @@ fn nativeaot_build_produces_library() {
 fn nativeaot_load_and_init() {
     let lib = build_nativeaot();
     let runtime = NativeAotRuntime::load(&lib).expect("should load NativeAOT library");
-    let (dispatcher, data_dispatcher) = runtime.initialize().expect("managed init should succeed");
+    let (dispatcher, data_dispatcher) = runtime
+        .initialize(ManagedHostKind::Player)
+        .expect("managed init should succeed");
     assert!(dispatcher.dispatch_packet.is_some());
     assert!(data_dispatcher.load.is_some());
     assert!(data_dispatcher.evict.is_some());

@@ -302,7 +302,10 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"acacia_managed_version\")]");
             sb.AppendLine("        public static int NativeVersion()");
             sb.AppendLine("        {");
-            sb.AppendLine("            return 1;");
+            // Forwarded rather than emitted as a literal: the handshake has to
+            // report the capabilities of the engine assembly this game assembly
+            // is loaded with, not the one it happened to compile against.
+            sb.AppendLine("            return ManagedAbi.Handshake;");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_script_dispatch_packet\")]");

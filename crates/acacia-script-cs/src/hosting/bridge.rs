@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use super::abi::ManagedHostKind;
 use super::hostfxr::{discover_hostfxr, Hostfxr};
 use super::runtime::{CoreClrRuntime, ScriptingError};
 use crate::data_dispatch::DataDispatcher;
@@ -20,10 +21,13 @@ mod script_bridge;
 pub struct CoreClrHost {
     _hostfxr: Hostfxr,
     runtime: CoreClrRuntime,
+    /// What this host is. Every managed assembly it resolves entry points from
+    /// has to report matching capabilities in the ABI handshake.
+    host_kind: ManagedHostKind,
 }
 
 impl CoreClrHost {
-    pub fn init(runtime_config: &Path) -> Result<Self, ScriptingError> {
+    pub fn init(runtime_config: &Path, host_kind: ManagedHostKind) -> Result<Self, ScriptingError> {
         // Enable hot-reload metadata updates in dev mode.
         // Safety: single-threaded at this point; no other thread reads this env var.
         unsafe { std::env::set_var("DOTNET_MODIFIABLE_ASSEMBLIES", "debug") };
@@ -39,6 +43,7 @@ impl CoreClrHost {
         Ok(Self {
             _hostfxr: hostfxr,
             runtime,
+            host_kind,
         })
     }
 
@@ -46,6 +51,11 @@ impl CoreClrHost {
     /// re-initializing CoreCLR (which can only be started once per process).
     pub fn runtime(&self) -> &CoreClrRuntime {
         &self.runtime
+    }
+
+    /// What this host advertises in the managed ABI handshake.
+    pub fn host_kind(&self) -> ManagedHostKind {
+        self.host_kind
     }
 }
 
@@ -57,7 +67,8 @@ impl CoreClrHost {
 pub fn init_managed_runtime(
     engine_dll: &Path,
     runtime_config: &Path,
+    host_kind: ManagedHostKind,
 ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
-    let host = CoreClrHost::init(runtime_config)?;
+    let host = CoreClrHost::init(runtime_config, host_kind)?;
     host.resolve_dispatchers(engine_dll)
 }

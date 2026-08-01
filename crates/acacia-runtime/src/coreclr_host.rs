@@ -153,6 +153,7 @@ pub(crate) fn claim_coreclr_play_session() -> Result<CoreClrPlayLease, String> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn shared_coreclr_host(
     runtime_config: &std::path::Path,
+    host_kind: acacia_script_cs::hosting::abi::ManagedHostKind,
 ) -> Result<
     &'static acacia_script_cs::hosting::bridge::CoreClrHost,
     acacia_script_cs::hosting::runtime::ScriptingError,
@@ -163,10 +164,21 @@ pub fn shared_coreclr_host(
         )
     })?;
     if let Some(state) = state.as_ref() {
+        // CoreCLR starts once per process, so the flavor the first caller
+        // advertised is the one every later caller has to live with.
+        if state.host.host_kind() != host_kind {
+            return Err(
+                acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+                    "the shared CoreCLR host was started as {:?} and cannot be reused as {host_kind:?}",
+                    state.host.host_kind()
+                )),
+            );
+        }
         return Ok(state.host);
     }
 
-    let initialized = acacia_script_cs::hosting::bridge::CoreClrHost::init(runtime_config)?;
+    let initialized =
+        acacia_script_cs::hosting::bridge::CoreClrHost::init(runtime_config, host_kind)?;
     let initialized = Box::leak(Box::new(initialized));
     *state = Some(SharedCoreClrHostState {
         host: initialized,

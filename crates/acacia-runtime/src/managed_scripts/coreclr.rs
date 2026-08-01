@@ -42,7 +42,10 @@ pub(super) fn load_coreclr_scripts(
     app.world
         .insert_resource(super::play::ManagedPlaySessionOwner(owner));
     super::play::register_packaged_managed_play_shutdown(app);
-    let host = match shared_coreclr_host(&runtime_config) {
+    let host = match shared_coreclr_host(
+        &runtime_config,
+        acacia_script_cs::hosting::abi::ManagedHostKind::Player,
+    ) {
         Ok(host) => host,
         Err(error) => {
             super::play::cancel_managed_play_session_start(&mut app.world, owner);

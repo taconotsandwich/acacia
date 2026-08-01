@@ -1,4 +1,6 @@
 #[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
+pub mod abi;
+#[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
 pub mod bridge;
 #[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
 pub mod hostfxr;

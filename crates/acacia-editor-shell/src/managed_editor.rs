@@ -75,7 +75,10 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     let runtime_config =
         required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
-    let host = acacia_runtime::shared_coreclr_host(&runtime_config)?;
+    let host = acacia_runtime::shared_coreclr_host(
+        &runtime_config,
+        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
+    )?;
     let shutdown = resolve_callback::<StartupShutdownFn>(
         host.runtime(),
         &editor_dll,
@@ -93,7 +96,10 @@ fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorI
     let bytes = value.as_bytes();
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
-    let host = acacia_runtime::shared_coreclr_host(&runtime_config)?;
+    let host = acacia_runtime::shared_coreclr_host(
+        &runtime_config,
+        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
+    )?;
     let invoke = resolve_callback::<StartupStringFn>(host.runtime(), &editor_dll, method)?;
     let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
     if rc != 0 {

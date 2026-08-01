@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::callback::{require_managed_abi_version, resolve_callback};
+use super::callback::{require_managed_abi, resolve_callback};
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
@@ -18,7 +18,13 @@ impl CoreClrHost {
     ) -> Result<(ScriptDispatcher, DataDispatcher, ManagedPlayDispatcher), ScriptingError> {
         let bootstrap_type = format!("Acacia.Engine.GeneratedRuntimeBootstrap, {assembly_stem}");
 
-        require_managed_abi_version(&self.runtime, assembly, &bootstrap_type, "NativeVersion")?;
+        require_managed_abi(
+            &self.runtime,
+            self.host_kind,
+            assembly,
+            &bootstrap_type,
+            "NativeVersion",
+        )?;
 
         let dispatch_packet = resolve_callback::<ManagedScriptDispatchPacketFn>(
             &self.runtime,

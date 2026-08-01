@@ -75,7 +75,10 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
     assert_eq!(
         abi.observations,
         BTreeMap::from([
-            ("handshake.abi-marker".to_owned(), ObservationValue::U64(1)),
+            (
+                "handshake.abi-marker".to_owned(),
+                ObservationValue::U64(65_537),
+            ),
             (
                 "session.readiness".to_owned(),
                 text(

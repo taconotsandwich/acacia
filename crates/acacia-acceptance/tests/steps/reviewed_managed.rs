@@ -10,7 +10,9 @@ fn initialize_coreclr(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.execute_reviewed_managed_when());
 }
 
-#[cucumber::then("the public handshake reports exactly MANAGED_ABI_V1 = 1")]
+#[cucumber::then(
+    "the public handshake reports exactly MANAGED_ABI_V1 with the editor capability = 65537"
+)]
 fn managed_abi_marker(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(
         world.record_reviewed_managed_then(ReviewedManagedAssertion::AbiMarker),

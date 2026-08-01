@@ -221,12 +221,13 @@ fn shared_host() -> &'static CoreClrHost {
     static HOST: OnceLock<CoreClrHost> = OnceLock::new();
     HOST.get_or_init(|| {
         let (_, config) = build_and_get_paths();
-        CoreClrHost::init(&config).expect("CoreCLR host init should succeed")
+        CoreClrHost::init(&config, ManagedHostKind::Editor)
+            .expect("CoreCLR host init should succeed")
     })
 }
 
 #[test]
-fn built_editor_engine_reports_managed_abi_v1() {
+fn built_editor_engine_reports_the_editor_managed_abi_handshake() {
     let _serial = serial();
     let host = shared_host();
     let engine_dll = engine_dll_path();
@@ -245,7 +246,10 @@ fn built_editor_engine_reports_managed_abi_v1() {
         .expect("Acacia.Engine.NativeEntry.GetVersion must resolve from the built engine");
     let get_version: ManagedVersionFn = unsafe { std::mem::transmute(pointer) };
 
-    assert_eq!(unsafe { get_version() }, MANAGED_ABI_V1);
+    assert_eq!(
+        unsafe { get_version() },
+        MANAGED_ABI_V1 | MANAGED_ABI_EDITOR_CAPABILITY
+    );
 }
 
 /// Serialize the managed tests. They share one CoreCLR runtime and touch

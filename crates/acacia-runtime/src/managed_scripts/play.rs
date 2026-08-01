@@ -94,8 +94,11 @@ pub fn setup_managed_play(
     let owner = begin_managed_play_session()
         .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
     app.world.insert_resource(ManagedPlaySessionOwner(owner));
-    let host = shared_coreclr_host(&runtime_config)
-        .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
+    let host = shared_coreclr_host(
+        &runtime_config,
+        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
+    )
+    .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
     let engine_bridge_dll = shared_coreclr_engine_bridge_dll(&engine_dll)
         .map_err(|error| abort_managed_play_session(&mut app.world, owner, error))?;
     let play_dispatcher = host

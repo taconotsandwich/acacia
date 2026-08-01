@@ -9,7 +9,7 @@ Feature: Managed runtime boundaries
   Scenario: Managed play reports the reviewed ABI marker from the real editor assembly
     Given the provenance-recorded real editor Acacia.Engine assembly
     When managed play initializes through the CoreCLR adapter
-    Then the public handshake reports exactly MANAGED_ABI_V1 = 1
+    Then the public handshake reports exactly MANAGED_ABI_V1 with the editor capability = 65537
     And the managed session reports ready
     And the resolved Acacia.Engine assembly path, length, and digest exactly match the recorded producer artifact
 

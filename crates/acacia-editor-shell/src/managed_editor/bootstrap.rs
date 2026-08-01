@@ -32,7 +32,10 @@ pub fn load_startup_declarations(
     let plugin_paths_json =
         serde_json::to_string(&plugin_paths).map_err(ManagedEditorLoadError::PluginListEncode)?;
 
-    let host = acacia_runtime::shared_coreclr_host(&runtime_config)?;
+    let host = acacia_runtime::shared_coreclr_host(
+        &runtime_config,
+        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
+    )?;
     let load = resolve_callback::<LoadStartupDeclarationsFn>(
         host.runtime(),
         &editor_dll,

@@ -1,11 +1,13 @@
 use std::ffi::c_void;
 use std::path::Path;
 
-use crate::hosting::nativeaot::{ManagedVersionFn, MANAGED_ABI_V1};
+use crate::hosting::abi::{validate_managed_abi, ManagedHostKind};
+use crate::hosting::nativeaot::ManagedVersionFn;
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 
-pub(super) fn require_managed_abi_version(
+pub(super) fn require_managed_abi(
     runtime: &CoreClrRuntime,
+    host_kind: ManagedHostKind,
     assembly_path: &Path,
     type_name: &str,
     method_name: &str,
@@ -13,16 +15,7 @@ pub(super) fn require_managed_abi_version(
     let version =
         resolve_callback::<ManagedVersionFn>(runtime, assembly_path, type_name, method_name)?;
     let actual = unsafe { version() };
-    validate_managed_abi_version(actual)
-}
-
-fn validate_managed_abi_version(actual: i32) -> Result<(), ScriptingError> {
-    if actual == MANAGED_ABI_V1 {
-        return Ok(());
-    }
-    Err(ScriptingError::ManagedLoadFailed(format!(
-        "managed ABI version mismatch: expected v1, got {actual}"
-    )))
+    validate_managed_abi(actual, host_kind)
 }
 
 /// Resolve a single managed callback function pointer by type and method name.
@@ -58,28 +51,4 @@ pub(super) fn resolve_callback<T>(
     // as *mut c_void. The caller is responsible for ensuring T matches the
     // actual managed function signature.
     Ok(unsafe { std::mem::transmute_copy::<*mut c_void, T>(&ptr) })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn managed_abi_accepts_v1() {
-        assert!(validate_managed_abi_version(MANAGED_ABI_V1).is_ok());
-    }
-
-    #[test]
-    fn managed_abi_rejects_unsupported_version() {
-        let error = validate_managed_abi_version(i32::MAX)
-            .expect_err("unsupported CoreCLR managed ABI versions must be rejected");
-        assert!(matches!(
-            error,
-            ScriptingError::ManagedLoadFailed(message)
-                if message == format!(
-                    "managed ABI version mismatch: expected v1, got {}",
-                    i32::MAX
-                )
-        ));
-    }
 }
