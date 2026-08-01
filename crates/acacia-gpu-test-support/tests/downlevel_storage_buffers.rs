@@ -99,7 +99,7 @@ fn production_pipeline_contracts() -> Vec<PipelineContract> {
 }
 
 fn gpu_cull_pipeline_contracts() -> Vec<PipelineContract> {
-    let variants = acacia_render::shader_registry::GPU_CULL_VARIANTS;
+    let variants = acacia_render3d::shader_registry::GPU_CULL_VARIANTS;
     variants
         .define_sets
         .iter()
