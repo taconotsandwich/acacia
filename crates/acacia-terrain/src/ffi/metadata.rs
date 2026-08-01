@@ -1,7 +1,7 @@
+use crate::Terrain;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_terrain::Terrain;
 
 /// Returns the cached `(min, max)` height range from the loaded
 /// `TerrainData`, written into the two `f32` out-pointers. Returns

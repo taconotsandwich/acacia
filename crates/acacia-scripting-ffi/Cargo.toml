@@ -74,7 +74,6 @@ acacia-physics3d = [
     "internal-physics",
     "dimension-3d",
     "acacia-vfx?/physics-3d",
-    "acacia-terrain?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",
@@ -101,12 +100,7 @@ acacia-navigation3d = [
     "internal-navigation",
     "dimension-3d",
 ]
-acacia-terrain = [
-    "acacia-render3d",
-    "dep:acacia-terrain",
-    "acacia-terrain/runtime-render",
-]
-terrain-authoring = ["acacia-terrain", "acacia-terrain/authoring"]
+acacia-terrain = ["acacia-render3d"]
 internal-particles = ["dep:acacia-vfx", "acacia-render"]
 acacia-particles2d = [
     "acacia-render2d",
@@ -209,7 +203,6 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # Only the in-world VideoPlayer component is needed here (no UI/audio surfaces).

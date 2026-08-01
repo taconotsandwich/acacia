@@ -1,8 +1,8 @@
 use super::query_tiles::collect_active_tile_data;
+use crate::{raycast_terrain, Terrain, TileSampleData};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiEntity;
-use acacia_terrain::{raycast_terrain, Terrain, TileSampleData};
 
 type TerrainRaycastHit = (glam::Vec3, glam::Vec3, f32);
 type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;

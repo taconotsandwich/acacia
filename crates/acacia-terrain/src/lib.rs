@@ -64,6 +64,8 @@ pub mod components;
 pub mod data;
 #[cfg(feature = "runtime-render")]
 pub mod debug;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 #[cfg(feature = "runtime-render")]
 pub mod gpu_storage;
 #[cfg(feature = "runtime-render")]

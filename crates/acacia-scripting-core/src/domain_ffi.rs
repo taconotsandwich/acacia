@@ -150,13 +150,30 @@ impl DomainFfiExports {
 /// symbol the managed side imports and the two can never drift. Bring the
 /// items into scope with `use` at the invocation site.
 ///
+/// An export may carry attributes, which the expansion applies to its table
+/// entry. That is what a domain whose exports are not all compiled at once
+/// needs -- terrain's `acacia_terrain_editor_*` entry points exist only under
+/// the crate's `authoring` feature:
+///
+/// ```text
+/// exports: [
+///     acacia_terrain_raycast,
+///     #[cfg(feature = "authoring")]
+///     acacia_terrain_editor_paint,
+/// ],
+/// ```
+///
+/// The completeness scan is textual and therefore cfg-blind, so the crate's
+/// own test must select the configuration in which every export exists.
+///
 /// One invocation per crate: a second one collides on the fixed item names.
 #[macro_export]
 macro_rules! domain_ffi_exports {
-    (domain: $domain:literal, exports: [$($symbol:ident),+ $(,)?] $(,)?) => {
+    (domain: $domain:literal, exports: [$($(#[$attribute:meta])* $symbol:ident),+ $(,)?] $(,)?) => {
         /// Every `#[no_mangle] extern "C"` export this crate owns.
         pub static DOMAIN_FFI_EXPORTS: $crate::domain_ffi::DomainFfiExports = {
             const SYMBOLS: &[$crate::domain_ffi::DomainFfiSymbol] = &[$(
+                $(#[$attribute])*
                 $crate::domain_ffi::DomainFfiSymbol::new(
                     stringify!($symbol),
                     || $symbol as *const () as usize,

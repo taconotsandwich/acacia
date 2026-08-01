@@ -88,8 +88,6 @@ pub mod script;
 pub mod sprite;
 #[cfg(feature = "acacia-render2d")]
 pub mod sprite_renderer;
-#[cfg(feature = "acacia-terrain")]
-pub mod terrain;
 #[cfg(feature = "acacia-render")]
 pub mod texture;
 #[cfg(feature = "acacia-render3d")]

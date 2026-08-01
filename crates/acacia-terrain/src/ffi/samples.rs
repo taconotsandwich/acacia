@@ -1,11 +1,11 @@
 use super::query_tiles::{collect_active_tile_data, collect_active_tile_data_with_splat};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_terrain::{
+use crate::{
     is_hole_at_world_xz, try_sample_normal_world_xz, try_sample_splat_world_xz,
     try_sample_terrain_height_world_xz, Terrain, TileSampleData, TileSplatSample,
 };
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::{FfiEntity, StatusCode};
 
 /// Try to sample the terrain height at a world-space `(x, z)`
 /// position, writing the result to `out_height` on success.
@@ -112,7 +112,7 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
                         .terrain_data
                         .get()
                         .map(|d| d.heightmap_format)
-                        .unwrap_or(acacia_terrain::HeightmapFormat::R16Unorm),
+                        .unwrap_or(crate::HeightmapFormat::R16Unorm),
                     hole_mask: Some(&tile.1.hole_mask),
                     resolution: tile.1.hole_mask.resolution(),
                 })

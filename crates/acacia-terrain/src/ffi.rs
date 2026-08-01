@@ -1,0 +1,111 @@
+//! FFI exports for terrain sampling queries.
+//!
+//! Spec the design notes §12 "C# API". Wraps the entity-aware queries
+//! that scripts need at runtime: height sampling, normal sampling,
+//! hole-mask probes, and the cached `Terrain` configuration accessors.
+//!
+//! ## Shape
+//!
+//! Every exported function takes an `FfiEntity` identifying the
+//! terrain root entity (the one carrying the
+//! [`Terrain`](crate::Terrain) component). The FFI walks the
+//! entity's children (each with a [`TerrainTile`](crate::TerrainTile)
+//! component) and assembles `tile_lookup` closures for status-returning
+//! terrain queries. Height sampling never exposes the terrain collider's
+//! internal hole sentinel over the C# API.
+//!
+//! ## Authoring (write-side) FFI
+//!
+//! The `acacia_terrain_editor_*` exports wrap [`crate::authoring`]'s
+//! [`RaiseTool`](crate::authoring::RaiseTool),
+//! [`LowerTool`](crate::authoring::LowerTool),
+//! [`SmoothTool`](crate::authoring::SmoothTool),
+//! [`FlattenTool`](crate::authoring::FlattenTool),
+//! [`PaintTool`](crate::authoring::PaintTool), and
+//! [`HoleTool`](crate::authoring::HoleTool). They mutate
+//! the per-tile [`TerrainTileData`](crate::TerrainTileData) asset and mark
+//! the parent [`TerrainTile`](crate::TerrainTile) component's
+//! `dirty_region` so the upload system streams the affected
+//! sub-rectangle to the GPU on the next tick. C# editor code in
+//! `dotnet/Acacia/Engine/Terrain/TerrainEditor.cs` calls these via
+//! `NativeMethodsTerrain.cs`. They are compiled only when the crate's
+//! `authoring` feature is on, which is what the editor selects and a
+//! shipped game build does not.
+//!
+//! ### Mutation model: clone-and-replace
+//!
+//! `Handle<TerrainTileData>` stores its asset behind an
+//! `arc_swap::ArcSwapOption<TerrainTileData>` so reads are
+//! lock-free. There is no in-place mutation API — callers clone the
+//! current `Arc<TerrainTileData>`, mutate the clone, and atomically
+//! swap it back in via `Handle::reload_with`. The authoring tools
+//! take `&mut TerrainTileData`, so each editor stroke step clones
+//! the tile's data, runs the tool, and reloads. The upload system
+//! reads the swapped-in value via the same handle on the next tick.
+//!
+//! This crate owns the terrain domain's `#[no_mangle] extern "C"` exports.
+//! The descriptors they are generated from live beside them in
+//! `api/terrain.toml`, registered with acacia-bindgen through
+//! `API_SOURCE_DIRS`. The table below is the domain's side of the
+//! [`acacia_scripting_core::domain_ffi`] contract: `tests/ffi.rs` asserts it
+//! names every export this crate declares.
+
+mod queries;
+pub use queries::{
+    acacia_terrain_is_hole, acacia_terrain_raycast, acacia_terrain_sample_normal,
+    acacia_terrain_sample_splat, acacia_terrain_try_sample_height,
+};
+
+#[cfg(feature = "authoring")]
+mod editor;
+#[cfg(feature = "authoring")]
+pub use editor::{
+    acacia_terrain_editor_add_height, acacia_terrain_editor_flatten, acacia_terrain_editor_paint,
+    acacia_terrain_editor_set_height, acacia_terrain_editor_set_hole, acacia_terrain_editor_smooth,
+};
+
+mod metadata;
+pub use metadata::{
+    acacia_terrain_get_grid_size, acacia_terrain_get_height_range, acacia_terrain_get_layer_count,
+    acacia_terrain_get_tile_world_size,
+};
+
+mod tile_content;
+
+pub use tile_content::{
+    acacia_terrain_create_tile, acacia_terrain_get_tile_state, acacia_terrain_read_heights,
+    acacia_terrain_release_tile, acacia_terrain_update_tile, acacia_terrain_write_heights,
+};
+
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "terrain",
+    exports: [
+        acacia_terrain_create_tile,
+        #[cfg(feature = "authoring")]
+        acacia_terrain_editor_add_height,
+        #[cfg(feature = "authoring")]
+        acacia_terrain_editor_flatten,
+        #[cfg(feature = "authoring")]
+        acacia_terrain_editor_paint,
+        #[cfg(feature = "authoring")]
+        acacia_terrain_editor_set_height,
+        #[cfg(feature = "authoring")]
+        acacia_terrain_editor_set_hole,
+        #[cfg(feature = "authoring")]
+        acacia_terrain_editor_smooth,
+        acacia_terrain_get_grid_size,
+        acacia_terrain_get_height_range,
+        acacia_terrain_get_layer_count,
+        acacia_terrain_get_tile_state,
+        acacia_terrain_get_tile_world_size,
+        acacia_terrain_is_hole,
+        acacia_terrain_raycast,
+        acacia_terrain_read_heights,
+        acacia_terrain_release_tile,
+        acacia_terrain_sample_normal,
+        acacia_terrain_sample_splat,
+        acacia_terrain_try_sample_height,
+        acacia_terrain_update_tile,
+        acacia_terrain_write_heights,
+    ],
+}

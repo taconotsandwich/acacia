@@ -28,6 +28,7 @@ mod tests;
 /// enumeration of descriptor locations in the workspace.
 pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("core", "crates/acacia-bindgen/api"),
+    ("terrain", "crates/acacia-terrain/api"),
     ("tilemap", "crates/acacia-tilemap/api"),
     ("tween", "crates/acacia-tween/api"),
 ];

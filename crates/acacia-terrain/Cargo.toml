@@ -27,6 +27,14 @@ authoring = [
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-node/authoring",
+    # `authoring/brush_gizmo.rs` implements `GizmoSink` for
+    # `acacia_render::ImmediateDrawQueue` under `#[cfg(feature =
+    # "runtime-render")]`, and that type is behind acacia-render's own
+    # `immediate` gate. The weak forward states the requirement where it is
+    # made instead of leaving it to feature unification: until now the only
+    # build with both features also pulled acacia-material, which selects
+    # `acacia-render/immediate` for its own reasons.
+    "acacia-render?/immediate",
 ]
 source = ["runtime", "dep:toml"]
 # GPU tile storage, clipmap meshing, and the render-feature/pipeline
@@ -50,6 +58,20 @@ shader-authoring = ["runtime-render", "acacia-shader/authoring"]
 # gate. Implies `runtime`: `physics.rs` sits on `crate::data` /
 # `crate::components` (the CPU core), not on anything render-only.
 physics-3d = ["dep:acacia-physics3d", "runtime"]
+# The terrain domain's C ABI for the managed bridge. Off for the plain rlib
+# consumers; acacia-runtime turns it on with the acacia-terrain package so the
+# exports reach the program image the managed side resolves `acacia_ffi`
+# against. Requires `runtime-render`: the tile lifecycle entry points release
+# the evicted tile's texture-array slot through `TerrainGpuStorage`, which is a
+# render-side component. This is the build the module already had --
+# acacia-scripting-ffi selected `acacia-terrain/runtime-render` for it. The
+# `acacia_terrain_editor_*` half is layered on `authoring` rather than folded in
+# here, so a shipped game build carries the sampling ABI without the brush tools.
+ffi = [
+    "runtime-render",
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -65,6 +87,7 @@ acacia-node = { path = "../acacia-node", default-features = false, optional = tr
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true
@@ -109,6 +132,11 @@ required-features = ["runtime"]
 name = "end_to_end"
 path = "tests/end_to_end.rs"
 required-features = ["runtime"]
+
+[[test]]
+name = "ffi"
+path = "tests/ffi.rs"
+required-features = ["ffi", "authoring"]
 
 [[test]]
 name = "node_descriptor"

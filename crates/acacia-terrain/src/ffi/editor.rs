@@ -1,12 +1,12 @@
+use crate::authoring::{
+    BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool,
+    SmoothTool, TerrainBrush, TerrainTool,
+};
+use crate::{Terrain, TerrainTile, TexelRect, TileState, MAX_LAYERS};
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_terrain::authoring::{
-    BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool,
-    SmoothTool, TerrainBrush, TerrainTool,
-};
-use acacia_terrain::{Terrain, TerrainTile, TexelRect, TileState, MAX_LAYERS};
 use glam::{UVec2, Vec3};
 
 // ---------------------------------------------------------------------------
@@ -336,8 +336,8 @@ fn apply_tool_to_overlapping_tiles(
     world_z: f32,
     brush_radius: f32,
     mut apply: impl FnMut(
-        &mut acacia_terrain::TerrainTileData,
-        &acacia_terrain::TerrainData,
+        &mut crate::TerrainTileData,
+        &crate::TerrainData,
         f32,
         f32,
     ) -> Option<TexelRect>,
@@ -410,7 +410,7 @@ fn apply_tool_to_overlapping_tiles(
                 // Race: tile unloaded between collection and apply.
                 continue;
             };
-            let mut working_copy: acacia_terrain::TerrainTileData = (*current).clone();
+            let mut working_copy: crate::TerrainTileData = (*current).clone();
             // The tool reads `tile_data.coord`, but the asset's
             // coord field may have been authored at (0, 0) when the
             // tile is loaded from a generic blob. Override with the
@@ -475,5 +475,5 @@ fn tile_overlaps_brush(
 struct TileEditCandidate {
     child: acacia_core::Entity,
     coord: UVec2,
-    handle: acacia_loader::Handle<acacia_terrain::TerrainTileData>,
+    handle: acacia_loader::Handle<crate::TerrainTileData>,
 }

@@ -153,6 +153,7 @@ breadth.e10.acacia-shader.graph	formal.breadth.e10.acacia-shader.graph
 breadth.e10.acacia-shader.phase	formal.breadth.e10.acacia-shader.phase
 breadth.e10.acacia-skybox	formal.breadth.e10.acacia-skybox
 breadth.e10.acacia-terrain-import	formal.breadth.e10.acacia-terrain-import
+breadth.e10.acacia-terrain.ffi	formal.breadth.e10.acacia-terrain.ffi
 breadth.e10.acacia-terrain.physics	formal.breadth.e10.acacia-terrain.physics
 breadth.e10.acacia-terrain.physics-render	formal.breadth.e10.acacia-terrain.physics-render
 breadth.e10.acacia-terrain.runtime	formal.breadth.e10.acacia-terrain.runtime

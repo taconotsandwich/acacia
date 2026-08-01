@@ -1,5 +1,5 @@
+use crate::{HoleMask, TerrainTile, TileState};
 use acacia_ecs::hierarchy::Children;
-use acacia_terrain::{HoleMask, TerrainTile, TileState};
 use glam::UVec2;
 
 pub(super) fn collect_active_tile_data(

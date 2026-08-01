@@ -1,15 +1,29 @@
-use super::*;
+//! FFI-surface tests for the terrain component.
+//!
+//! Each test installs the thread-local World pointer, exercises the
+//! `extern "C"` entry points exposed by `acacia_terrain::ffi`, and clears the
+//! pointer on the way out so other tests start clean. One further test holds
+//! the domain FFI contract: the export table names every `#[no_mangle]` item
+//! this crate declares.
+//!
+//! The target requires `authoring` as well as `ffi` because the completeness
+//! scan is textual: the `acacia_terrain_editor_*` exports are in this crate's
+//! sources whether or not they are compiled, so only the configuration that
+//! compiles all of them can prove the table complete.
+
+use std::path::Path;
+
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
+use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-#[cfg(feature = "terrain-authoring")]
-use acacia_terrain::MAX_LAYERS;
+use acacia_terrain::ffi::*;
 use acacia_terrain::{
     write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData,
-    TerrainTile, TerrainTileData, TexelRect, TileState,
+    TerrainTile, TerrainTileData, TexelRect, TileState, MAX_LAYERS,
 };
 use glam::UVec2;
 
@@ -212,7 +226,21 @@ fn tile_snapshot(world: &World, terrain_entity: Entity) -> (TileState, bool, Opt
     (tile.state, tile.scripted, tile.dirty_region)
 }
 
-include!("tests/sampling.rs");
-#[cfg(feature = "terrain-authoring")]
-include!("tests/editor.rs");
-include!("tests/tiles.rs");
+include!("ffi/sampling.rs");
+include!("ffi/editor.rs");
+include!("ffi/tiles.rs");
+
+/// The domain FFI contract: the export table is complete by construction, so
+/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// silently leaving the symbol outside the domain's retention story.
+#[test]
+fn domain_table_registers_every_no_mangle_export() {
+    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+        .expect("the terrain sources are readable");
+    assert!(
+        unregistered.is_empty(),
+        "unregistered terrain FFI exports: {unregistered:?}"
+    );
+    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "terrain");
+}
