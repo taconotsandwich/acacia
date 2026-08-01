@@ -1,7 +1,8 @@
 //! Shared field-accessor helpers for 2D light component descriptors.
 //!
 //! Mirrors `crates/acacia-render2d/src/serde_helpers.rs` — duplicated here
-//! because that module is crate-private.
+//! because `acacia-render2d` depends on this crate, so the edge cannot run the
+//! other way.
 
 use acacia_node::NodeError;
 

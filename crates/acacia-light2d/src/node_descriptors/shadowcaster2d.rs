@@ -11,8 +11,8 @@ use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
+use super::serde_helpers::field_error;
 use crate::components::ShadowCaster2D;
-use crate::serde_helpers::field_error;
 
 const SCHEMA_NAME: &str = "ShadowCaster2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.ShadowCaster2D";

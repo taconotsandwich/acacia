@@ -2,8 +2,8 @@
 
 use acacia_app::App;
 use acacia_light2d::{
-    AmbientLight2D, DirectionalLight2D, GpuLight2D, Light2DActive, Light2DPlugin, PointLight2D,
-    ShadowCaster2D,
+    AmbientLight2D, DirectionalLight2D, GpuLight2D, Light2DActive, Light2DPlugin, Light2DViewport,
+    PointLight2D, ShadowCaster2D,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_render::RenderPipeline;
@@ -165,6 +165,23 @@ fn light2d_round_trips_non_default_values() {
         app.world.get_component::<ShadowCaster2D>(entity),
         Some(&shadow)
     );
+}
+
+/// `Light2DViewport` is this crate's resource even though `acacia-render2d`'s
+/// `PrepareLight2DViewport` system is what writes it, so the default must come
+/// from `Light2DPlugin` and not from the sprite layer.
+#[test]
+fn light2d_inserts_viewport_resource() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(Light2DPlugin);
+
+    let viewport = app
+        .world
+        .get_resource::<Light2DViewport>()
+        .expect("Light2DViewport resource not inserted by Light2DPlugin");
+    assert_eq!(viewport.world_rect, [0.0; 4]);
+    assert_eq!(viewport.cam_uniform, [0.0; 4]);
 }
 
 #[test]

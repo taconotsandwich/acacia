@@ -7,8 +7,8 @@ use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::{Vec2, Vec3};
 
+use super::serde_helpers::{bool_field, float_field};
 use crate::components::DirectionalLight2D;
-use crate::serde_helpers::{bool_field, float_field};
 
 const SCHEMA_NAME: &str = "DirectionalLight2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.DirectionalLight2D";

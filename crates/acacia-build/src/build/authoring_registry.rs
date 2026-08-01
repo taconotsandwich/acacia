@@ -165,10 +165,10 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-light2d"],
         |registry| {
-            acacia_light2d::register_ambientlight2d_descriptor(registry);
-            acacia_light2d::register_directionallight2d_descriptor(registry);
-            acacia_light2d::register_pointlight2d_descriptor(registry);
-            acacia_light2d::register_shadowcaster2d_descriptor(registry);
+            acacia_light2d::node_descriptors::register_ambientlight2d_descriptor(registry);
+            acacia_light2d::node_descriptors::register_directionallight2d_descriptor(registry);
+            acacia_light2d::node_descriptors::register_pointlight2d_descriptor(registry);
+            acacia_light2d::node_descriptors::register_shadowcaster2d_descriptor(registry);
         },
     );
 

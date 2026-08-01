@@ -11,10 +11,13 @@
 //! ordered before `"PrepareLights2D"`, so the viewport data is visible when
 //! the light prep step runs.
 //!
-//! The `Light2DViewport` resource is initialised to `Default` by
-//! `SpritePlugin::build` so it always exists in the world once
-//! `SpritePlugin` is loaded. The system can therefore use
-//! `Option<ResMut<Light2DViewport>>` without any insert-if-absent logic.
+//! This system lives in `acacia-render2d` rather than `acacia-light2d` because
+//! it reads `Camera2D`, `ScreenSize` and `PixelsPerUnit`, all owned here, and
+//! `acacia-render2d` is the crate that depends on `acacia-light2d` — not the
+//! other way round. The `Light2DViewport` resource it writes belongs to
+//! `acacia-light2d` and is initialised to `Default` by `Light2DPlugin::build`,
+//! so the system can use `Option<ResMut<Light2DViewport>>` without any
+//! insert-if-absent logic.
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
@@ -34,7 +37,7 @@ use crate::camera_selection::select_active_camera2d;
 ///
 /// No-ops when:
 /// - `Light2DActive` is absent (light2d plugin not installed).
-/// - `Light2DViewport` is absent (should not happen after `SpritePlugin::build`
+/// - `Light2DViewport` is absent (should not happen after `Light2DPlugin::build`
 ///   inserts the default, but guarded via `Option<ResMut>` for safety).
 /// - No entity has both `Camera2D` and `GlobalTransform2D`.
 ///
