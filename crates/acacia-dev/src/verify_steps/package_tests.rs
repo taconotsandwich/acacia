@@ -76,13 +76,22 @@ fn import_format_contract_step() -> Step {
                 CargoTestTarget::Lib,
                 vec!["import_model::tests::stage_external_model_rejects_unsupported_extension"],
                 6,
+            )
+            .with_passed_inventory_digest(
+                "700c672ad7a4b8c9ff5410fec4be86bffcebe0d9a740f2afa5a77e933cebf942",
             ),
             LibtestSuite::for_hosts(
                 "acacia-import-cli",
                 CargoTestTarget::IntegrationTest("import_model"),
                 HostExpectations::new(
-                    LibtestOutcome::new(vec!["rejects_unsupported_extension"], 3),
-                    LibtestOutcome::new(vec!["rejects_unsupported_extension"], 3),
+                    LibtestOutcome::new(vec!["rejects_unsupported_extension"], 3)
+                        .with_passed_inventory_digest(
+                            "31fa62f359bad396351f48e60b297d3d3aa85dfe85d858dd43bd5b8779f7e0a9",
+                        ),
+                    LibtestOutcome::new(vec!["rejects_unsupported_extension"], 3)
+                        .with_passed_inventory_digest(
+                            "31fa62f359bad396351f48e60b297d3d3aa85dfe85d858dd43bd5b8779f7e0a9",
+                        ),
                     LibtestOutcome::new(vec!["rejects_unsupported_extension"], 2),
                 ),
             ),
