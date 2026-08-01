@@ -7,6 +7,8 @@ pub mod data_dispatch;
 pub mod data_store;
 #[cfg(feature = "managed")]
 pub mod dispatch;
+#[cfg(feature = "managed")]
+pub mod domain_ffi;
 #[cfg(feature = "managed-data")]
 pub mod dynamic_script_fields;
 #[cfg(feature = "managed")]
@@ -59,6 +61,11 @@ pub mod types;
 pub use authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 #[cfg(feature = "managed")]
 pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
+#[cfg(feature = "managed")]
+pub use domain_ffi::{
+    no_mangle_exports_in_source, unregistered_domain_ffi_exports, DomainFfiExports,
+    DomainFfiScanError, DomainFfiSymbol,
+};
 pub use field_tlv::{decode_fields, encode_fields, AuthoredValue, TlvError};
 
 // Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the
