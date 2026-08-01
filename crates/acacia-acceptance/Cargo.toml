@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+# `bincode` is reached only through the `Replicated` derive, which expands to
+# `bincode::` paths in the caller's crate; cargo-machete cannot see it.
+[package.metadata.cargo-machete]
+ignored = ["bincode"]
+
 [lib]
 name = "acacia_acceptance"
 path = "src/lib.rs"

@@ -491,7 +491,6 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
- "acacia-aseprite",
  "acacia-asset",
  "acacia-binary",
  "acacia-core",

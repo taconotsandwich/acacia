@@ -79,7 +79,6 @@ editor-package-acacia-render2d = [
 editor-package-acacia-import-aseprite = [
     "editor-package-acacia-render2d",
     "editor-package-acacia-tilemap",
-    "dep:acacia-aseprite",
     "acacia-import/acacia-import-aseprite",
 ]
 editor-package-acacia-render3d = [
@@ -169,7 +168,6 @@ editor-package-acacia-post = [
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }
-acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }

@@ -186,7 +186,7 @@ import_features = ["acacia-import-aseprite"]
 editor_features = ["editor-package-acacia-import-aseprite"]
 editor_shell_features = ["editor-package-acacia-import-aseprite"]
 import_feature_entries = ["dep:acacia-aseprite"]
-editor_feature_entries = ["dep:acacia-aseprite", "acacia-import/acacia-import-aseprite"]
+editor_feature_entries = ["acacia-import/acacia-import-aseprite"]
 editor_shell_feature_entries = ["acacia-import/acacia-import-aseprite", "acacia-editor?/editor-package-acacia-import-aseprite", "acacia-editor-manifest/editor-package-acacia-import-aseprite", "acacia-editor-runtime/editor-package-acacia-import-aseprite"]
 
 [[packages]]
