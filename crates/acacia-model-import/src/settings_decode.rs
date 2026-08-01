@@ -155,16 +155,15 @@ fn validate_model_settings(
 ) -> Result<(), AssetRegistryError> {
     validate_capabilities(settings, capabilities)?;
     validate_lod(&settings.lod)?;
-    if !settings.import_animations {
-        if settings.animation_sample_rate != DEFAULT_ANIMATION_SAMPLE_RATE
+    if !settings.import_animations
+        && (settings.animation_sample_rate != DEFAULT_ANIMATION_SAMPLE_RATE
             || settings.animation_loop
-            || settings.cubic_spline != CubicSplineMode::Resample
-        {
-            return Err(invalid_setting(
-                "$.import_animations",
-                "disabled animation requires the canonical animation defaults",
-            ));
-        }
+            || settings.cubic_spline != CubicSplineMode::Resample)
+    {
+        return Err(invalid_setting(
+            "$.import_animations",
+            "disabled animation requires the canonical animation defaults",
+        ));
     }
     if !settings.import_materials
         && (settings.material_pipeline != MaterialPipeline::Pbr

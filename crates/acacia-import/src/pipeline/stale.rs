@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::source_failure;
+use super::failure::{source_failure, FailingSource};
 use super::paths::source_path_from_registry_path;
 use super::ImportPipeline;
 
@@ -22,11 +22,13 @@ impl ImportPipeline {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(error) => {
                     return Err(source_failure(
-                        &full_path,
+                        FailingSource {
+                            key: Some(entry.key()),
+                            asset_id: Some(entry.id()),
+                            importer_id: entry.importer().map(|binding| binding.importer_id()),
+                            ..FailingSource::at(&full_path)
+                        },
                         &self.target,
-                        Some(entry.key()),
-                        Some(entry.id()),
-                        entry.importer().map(|binding| binding.importer_id()),
                         ImportFailurePhase::Preparation,
                         ImportFailureKind::Io,
                         error.into(),
@@ -37,11 +39,13 @@ impl ImportPipeline {
                 .validate_registry_entry(entry)
                 .map_err(|error| {
                     source_failure(
-                        &full_path,
+                        FailingSource {
+                            key: Some(entry.key()),
+                            asset_id: Some(entry.id()),
+                            importer_id: entry.importer().map(|binding| binding.importer_id()),
+                            ..FailingSource::at(&full_path)
+                        },
                         &self.target,
-                        Some(entry.key()),
-                        Some(entry.id()),
-                        entry.importer().map(|binding| binding.importer_id()),
                         ImportFailurePhase::Preparation,
                         ImportFailureKind::InvalidInput,
                         error,
@@ -59,11 +63,13 @@ impl ImportPipeline {
                 )
                 .map_err(|error| {
                     source_failure(
-                        &full_path,
+                        FailingSource {
+                            key: Some(entry.key()),
+                            asset_id: Some(entry.id()),
+                            importer_id: Some(binding.importer_id()),
+                            ..FailingSource::at(&full_path)
+                        },
                         &self.target,
-                        Some(entry.key()),
-                        Some(entry.id()),
-                        Some(binding.importer_id()),
                         ImportFailurePhase::Analysis,
                         ImportFailureKind::InvalidAction,
                         error,

@@ -106,7 +106,7 @@ fn serve(
                     .map_err(|message| WorkerProcessError::InvocationProtocol { message })
                     .or_else(|error| reject(writer, error.to_string()))?;
                 let request_id = invocation.request_id();
-                let outcome = runtime.invoke(invocation);
+                let outcome = runtime.invoke(*invocation);
                 write_worker_frame(
                     writer,
                     &WorkerFrame::Completed(ImporterCompletion {
@@ -296,7 +296,7 @@ impl WorkerRuntime {
                     WorkerRuntimeInitializationError::RegisterImporter {
                         artifact_key: artifact.artifact_key().to_string(),
                         importer_id,
-                        source,
+                        source: Box::new(source),
                     }
                 })?;
             }
@@ -520,7 +520,9 @@ pub(super) enum WorkerRuntimeInitializationError {
     RegisterImporter {
         artifact_key: String,
         importer_id: String,
-        source: ImporterCatalogError,
+        // Boxed for the same reason as `LoadPlugin`: this error travels as the
+        // `Err` half of the runtime's initialization results.
+        source: Box<ImporterCatalogError>,
     },
 }
 
@@ -579,7 +581,7 @@ fn failure_scope(
             request.target().clone(),
             ImportFailureContext::Action {
                 source_path: request.source_path().to_string(),
-                action: request.identity().clone(),
+                action: Box::new(request.identity().clone()),
             },
         ),
     }
@@ -620,7 +622,7 @@ fn action_failure(
         target.clone(),
         ImportFailureContext::Action {
             source_path: request.source_path().to_string(),
-            action: request.identity().clone(),
+            action: Box::new(request.identity().clone()),
         },
         error.to_string(),
     )

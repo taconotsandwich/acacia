@@ -2,7 +2,9 @@ use std::collections::BTreeSet;
 
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
-use acacia_import_support::compression::{bake_atex_texture, target_texture_format};
+use acacia_import_support::compression::{
+    bake_atex_texture, target_texture_format, AtexBakeOptions,
+};
 use acacia_import_support::sprite_emit::{
     cache_path_for_subasset, emit_sprite_outputs, encode_stored,
 };
@@ -327,11 +329,13 @@ pub(super) fn emit_tilesets(
             rgba,
             sheet.width,
             sheet.height,
-            ctx.target().max_texture_size(),
-            settings.generate_mips,
-            target_texture_format(ctx.target()),
-            settings.premultiply,
-            input_color_space(settings.color_space),
+            AtexBakeOptions {
+                max_size: ctx.target().max_texture_size(),
+                generate_mips: settings.generate_mips,
+                format: target_texture_format(ctx.target()),
+                premultiply: settings.premultiply,
+                input_space: input_color_space(settings.color_space),
+            },
         )
         .map_err(AsepriteError::Import)?;
         if baked.width != sheet.width || baked.height != sheet.height {

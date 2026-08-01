@@ -101,7 +101,8 @@ fn invoke_protocol(
         ImporterInvocation::new(request_id, importer_id, request.clone()).map_err(|error| {
             InvocationError::Transport(WorkerTransportError::Protocol(error.to_string()))
         })?;
-    write_coordinator_frame(stdin, &CoordinatorFrame::Invoke(invocation)).map_err(|error| {
+    let invoke_frame = CoordinatorFrame::Invoke(Box::new(invocation));
+    write_coordinator_frame(stdin, &invoke_frame).map_err(|error| {
         InvocationError::Transport(WorkerTransportError::Protocol(format!(
             "failed to send import worker request: {error}"
         )))

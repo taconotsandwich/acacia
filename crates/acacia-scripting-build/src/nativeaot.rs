@@ -313,21 +313,29 @@ fn configure_nativeaot_env(command: &mut Command, rid: &str, path_prepends: &[Pa
         prepend_env_path(command, "PATH", path_prepends);
     }
 
-    // The host openssl/brotli `LIBRARY_PATH` hints only help when ILC links for
-    // the host. A cross-compiled bionic target links through the NDK clang's
-    // own sysroot, so feeding it host library paths is at best noise.
+    configure_host_lib_paths(command, rid);
+}
+
+/// Point ILC at the host openssl/brotli libraries.
+///
+/// The hints only help when ILC links for the host. A cross-compiled bionic
+/// target links through the NDK clang's own sysroot, so feeding it host library
+/// paths is at best noise.
+#[cfg(target_os = "macos")]
+fn configure_host_lib_paths(command: &mut Command, rid: &str) {
     if rid.starts_with("linux-bionic") {
         return;
     }
 
-    #[cfg(target_os = "macos")]
-    {
-        let dirs = macos_native_lib_dirs();
-        if !dirs.is_empty() {
-            prepend_env_path(command, "LIBRARY_PATH", &dirs);
-        }
+    let dirs = macos_native_lib_dirs();
+    if !dirs.is_empty() {
+        prepend_env_path(command, "LIBRARY_PATH", &dirs);
     }
 }
+
+/// Hosts other than macOS have no extra `LIBRARY_PATH` hints to offer ILC.
+#[cfg(not(target_os = "macos"))]
+fn configure_host_lib_paths(_command: &mut Command, _rid: &str) {}
 
 /// Prepend `dirs` to a `PATH`-style environment variable for `command`,
 /// preserving the inherited value after them.

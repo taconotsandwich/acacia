@@ -56,7 +56,7 @@ fn hello_requires_exact_identity_token_and_pid() {
 
 #[test]
 fn frames_after_hello_roundtrip_without_negotiation() {
-    let frame = CoordinatorFrame::Invoke(
+    let frame = CoordinatorFrame::Invoke(Box::new(
         ImporterInvocation::new(
             12,
             "image",
@@ -65,7 +65,7 @@ fn frames_after_hello_roundtrip_without_negotiation() {
             }),
         )
         .unwrap(),
-    );
+    ));
     let mut encoded = Vec::new();
     write_coordinator_frame(&mut encoded, &frame).unwrap();
     assert_eq!(

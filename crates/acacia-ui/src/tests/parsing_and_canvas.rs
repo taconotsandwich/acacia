@@ -1,9 +1,7 @@
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_loader::{AssetEvent, AssetServer, Handle};
-use acacia_node::{
-    load_node, save_world_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
-};
+use acacia_loader::{AssetEvent, Handle};
+use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{
     UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiScreenCameraAuthoringPreview,
@@ -11,7 +9,6 @@ use acacia_ui_paint::{
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
-use uuid::Uuid;
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::canvas_state::{UiDocumentStore, UiFontAssets};

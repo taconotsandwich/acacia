@@ -161,7 +161,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
     let target = ctx.target.import_target(ctx.role);
     let output_index = ImportOutputIndex::load(&ctx.project_dir, &target)?;
     let registry = output_index.registry();
-    let excluded = editor_only_graph_view_asset_ids(&registry, &output_index)?;
+    let excluded = editor_only_graph_view_asset_ids(registry, &output_index)?;
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
     let mut content_variants = Vec::new();

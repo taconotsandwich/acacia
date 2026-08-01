@@ -257,8 +257,7 @@ fn malformed_external_tileset_reports_metadata_path() {
     let ctx = make_ctx(&map_path, &cache_dir);
     let error = TiledMapImporter
         .execute(&ctx)
-        .err()
-        .expect("malformed external metadata should fail");
+        .expect_err("malformed external metadata should fail");
     let message = error.to_string();
     assert!(message.contains("failed to parse external Tiled tileset"));
     assert!(message.contains("broken.tsj"));

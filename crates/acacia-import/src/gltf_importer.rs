@@ -48,7 +48,7 @@ impl Importer for GltfImporter {
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target());
+        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
         acacia_gltf::GltfImporter.import_with_encoder_and_animation(
             ctx,
             &encoder,

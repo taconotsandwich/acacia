@@ -298,8 +298,7 @@ fn standalone_image_collection_error_is_explicit() {
     );
     let error = TilesetImporter
         .execute(&ctx)
-        .err()
-        .expect("image collection should fail");
+        .expect_err("image collection should fail");
     assert!(error.to_string().contains("image-collection tilesets"));
 
     fs::remove_dir_all(&dir).ok();

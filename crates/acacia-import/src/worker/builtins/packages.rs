@@ -91,7 +91,7 @@ fn register_render_importers(
     if !package_enabled(PACKAGE_RENDER) {
         return;
     }
-    registry.register_builtin(crate::image_importer::ImageImporter::default());
+    registry.register_builtin(crate::image_importer::ImageImporter);
     registry.register_builtin(crate::shader_importer::ShaderImporter);
 }
 

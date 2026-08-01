@@ -252,8 +252,10 @@ fn staged_asset_key(asset_dir: &Path, staged_path: &Path) -> Result<AssetKey, Cl
         )));
     }
     #[cfg(windows)]
-    let reference = reference.replace('\\', "/");
-    AssetKey::project(&reference).map_err(|error| {
+    let normalized = reference.replace('\\', "/");
+    #[cfg(windows)]
+    let reference = normalized.as_str();
+    AssetKey::project(reference).map_err(|error| {
         CliError::Other(format!(
             "failed to author staged asset key '{reference}': {error}"
         ))

@@ -4,7 +4,7 @@ use acacia_asset::{AssetRegistryError, ImporterBinding, ImporterSettings};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::source_failure;
+use super::failure::{source_failure, FailingSource};
 use super::ImportPipeline;
 
 impl ImportPipeline {
@@ -40,11 +40,8 @@ impl ImportPipeline {
                 _ => ImportFailureKind::InvalidInput,
             };
             source_failure(
-                path,
+                FailingSource::at(path),
                 &self.target,
-                None,
-                None,
-                None,
                 ImportFailurePhase::Preparation,
                 kind,
                 error,

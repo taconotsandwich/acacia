@@ -1,3 +1,4 @@
+#[cfg(target_os = "macos")]
 use std::io::Read;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -80,6 +81,7 @@ fn ad_hoc_sign_macos_bundle(_app_dir: &Path, _executable: &Path) -> Result<(), s
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 fn is_macho(path: &Path) -> Result<bool, std::io::Error> {
     let mut file = std::fs::File::open(path)?;
     let mut magic = [0u8; 4];
@@ -90,6 +92,7 @@ fn is_macho(path: &Path) -> Result<bool, std::io::Error> {
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn is_macho_magic(magic: [u8; 4]) -> bool {
     matches!(
         magic,

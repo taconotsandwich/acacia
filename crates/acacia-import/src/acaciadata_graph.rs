@@ -166,7 +166,7 @@ pub(crate) fn import_graph(
     ctx: &ImportExecuteRequest,
     compilers: &GraphCompilerRegistry,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let bytes = fs::read(&ctx.source_path())?;
+    let bytes = fs::read(ctx.source_path())?;
     let source = GraphSourceDocument::parse(&bytes).map_err(|error| {
         AssetRegistryError::Import(format!(
             "failed to parse Graph source '{}': {error}",
@@ -201,7 +201,7 @@ pub(crate) fn import_graph(
         Ok(output) => output,
         Err(failure) => {
             return Err(graph_compile_failure(
-                &ctx.source_path(),
+                ctx.source_path(),
                 domain.as_str(),
                 failure,
                 &context_diagnostics,
@@ -217,9 +217,9 @@ pub(crate) fn import_graph(
         )));
     }
 
-    append_graph_view_output(&source, &ctx.source_path(), &mut output)?;
+    append_graph_view_output(&source, ctx.source_path(), &mut output)?;
 
-    validate_graph_compile_output(&ctx.source_path(), &output)?;
+    validate_graph_compile_output(ctx.source_path(), &output)?;
 
     let mut executed_dependencies = context_dependencies;
     executed_dependencies.extend(output.dependencies.iter().copied());

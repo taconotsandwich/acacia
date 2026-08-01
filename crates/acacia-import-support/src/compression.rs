@@ -388,6 +388,16 @@ pub struct BakedTexture {
     pub height: u32,
 }
 
+/// Everything `bake_atex_texture` needs beyond the pixels themselves.
+pub struct AtexBakeOptions {
+    /// Longest edge the baked texture may keep; larger inputs are downscaled.
+    pub max_size: u32,
+    pub generate_mips: bool,
+    pub format: TextureFormatOverride,
+    pub premultiply: bool,
+    pub input_space: InputColorSpace,
+}
+
 /// Bake decoded RGBA8 pixels into an ATEX container: clamp to `max_size`,
 /// generate a linear-space mip chain, optionally premultiply alpha, compress
 /// each mip per `format`, and serialize the container.
@@ -400,12 +410,15 @@ pub fn bake_atex_texture(
     mut rgba: Vec<u8>,
     mut width: u32,
     mut height: u32,
-    max_size: u32,
-    generate_mips: bool,
-    format: TextureFormatOverride,
-    premultiply: bool,
-    input_space: InputColorSpace,
+    options: AtexBakeOptions,
 ) -> Result<BakedTexture, String> {
+    let AtexBakeOptions {
+        max_size,
+        generate_mips,
+        format,
+        premultiply,
+        input_space,
+    } = options;
     let is_srgb = matches!(input_space, InputColorSpace::Srgb);
     // sRGB inputs are linearised before resampling and re-encoded as sRGB;
     // linear inputs resample on the raw byte values scaled to `[0, 1]`.

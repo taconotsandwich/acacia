@@ -62,8 +62,8 @@ pub(super) fn build_batch_plan(
     }
     let mut edges = BTreeSet::new();
 
-    for consumer in 0..candidates.len() {
-        let dependencies = candidates[consumer]
+    for (consumer, candidate) in candidates.iter_mut().enumerate() {
+        let dependencies = candidate
             .planned
             .planning_action
             .asset_dependencies()
@@ -91,22 +91,22 @@ pub(super) fn build_batch_plan(
                     target,
                     format!(
                         "import source `{}` depends on its own output {}",
-                        candidates[consumer].planned.source_key(),
+                        candidate.planned.source_key(),
                         dependency.asset_id()
                     ),
                 ));
             }
             edges.insert((producer, consumer));
-            candidates[consumer]
+            candidate
                 .planned
                 .internal_dependencies
                 .push(dependency.asset_id());
         }
-        candidates[consumer]
+        candidate
             .planned
             .internal_dependencies
             .sort_by_key(AssetId::uuid);
-        candidates[consumer].planned.internal_dependencies.dedup();
+        candidate.planned.internal_dependencies.dedup();
     }
 
     let graph = DependencyGraph::new(candidates.len(), edges).map_err(|error| {

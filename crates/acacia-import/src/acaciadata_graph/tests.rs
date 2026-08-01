@@ -85,8 +85,7 @@ fn graph_is_reserved_even_without_a_domain_compiler() {
 
     let error = importer
         .execute(&context)
-        .err()
-        .expect("Graph import must fail without a compiler")
+        .expect_err("Graph import must fail without a compiler")
         .to_string();
     assert!(error.contains("no Graph compiler is registered"), "{error}");
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
@@ -182,8 +181,7 @@ fn failed_recompile_preserves_the_exact_last_good_primary_artifact() {
     });
     let error = failing
         .execute(&context)
-        .err()
-        .expect("fake compiler must fail")
+        .expect_err("fake compiler must fail")
         .to_string();
     assert!(error.contains("intentional test failure"));
     assert_eq!(fs::read(primary_path).unwrap(), b"last-good");
@@ -206,8 +204,7 @@ fn compiler_cannot_publish_graph_as_a_runtime_type() {
 
     let error = importer
         .execute(&context)
-        .err()
-        .expect("Graph runtime type must be rejected")
+        .expect_err("Graph runtime type must be rejected")
         .to_string();
     assert!(
         error.contains("authoring-only runtime type 'Graph'"),
@@ -224,13 +221,12 @@ fn wrong_graph_schema_never_falls_through_to_copy() {
     let invalid = String::from_utf8(MINIMAL_GRAPH.to_vec())
         .unwrap()
         .replace("acacia.graph.v1", "acacia.graph.v999");
-    fs::write(&context.source_path(), invalid).unwrap();
+    fs::write(context.source_path(), invalid).unwrap();
     let importer = AcaciaDataImporter::default();
 
     let error = importer
         .execute(&context)
-        .err()
-        .expect("wrong Graph schema must fail")
+        .expect_err("wrong Graph schema must fail")
         .to_string();
     assert!(
         error.contains("schema must be 'acacia.graph.v1'"),

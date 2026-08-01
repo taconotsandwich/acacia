@@ -41,8 +41,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
 
         let error = importer
             .execute(&context)
-            .err()
-            .expect("disabled clip packages must reject the import");
+            .expect_err("disabled clip packages must reject the import");
         assert!(error.to_string().contains(package), "{error}");
     }
 }
@@ -152,8 +151,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
 
     let error = AcaciaDataImporter::for_packages(true, false)
         .execute(&context)
-        .err()
-        .expect("noncanonical schema identity must be rejected");
+        .expect_err("noncanonical schema identity must be rejected");
 
     assert!(
         error

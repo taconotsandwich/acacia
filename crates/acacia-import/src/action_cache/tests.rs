@@ -503,7 +503,7 @@ fn read_request(stream: &TcpStream) -> ReceivedRequest {
     reader
         .read_line(&mut request_line)
         .expect("read request line");
-    let mut parts = request_line.trim_end().split_whitespace();
+    let mut parts = request_line.split_whitespace();
     let method = parts.next().expect("request method").to_string();
     let path = parts.next().expect("request path").to_string();
     let mut headers = BTreeMap::new();

@@ -308,7 +308,7 @@ fn assert_execution_failure(
             action,
         } => {
             assert_eq!(source_path, request.source_path());
-            assert_eq!(action, request.identity());
+            assert_eq!(action.as_ref(), request.identity());
         }
         context => panic!("expected action failure context, received {context:?}"),
     }

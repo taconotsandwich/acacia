@@ -373,7 +373,9 @@ pub enum ImporterInvocationError {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum CoordinatorFrame {
     Initialize(WorkerInitialization),
-    Invoke(ImporterInvocation),
+    // Boxed: an inline invocation dwarfs the other frames, and every frame
+    // read allocates the enum.
+    Invoke(Box<ImporterInvocation>),
     Shutdown,
 }
 

@@ -5,7 +5,9 @@ use acacia_asset::{AssetRegistryError, ImportRecord};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::execution::ImportExecution;
-use super::failure::{action_failure, inputs_changed_failure, project_failure, source_failure};
+use super::failure::{
+    action_failure, inputs_changed_failure, project_failure, source_failure, FailingSource,
+};
 use super::planning::PlannedImport;
 use super::publication::artifact_change;
 use super::resolution::PendingImportExecution;
@@ -16,7 +18,9 @@ use super::{
 
 pub(super) enum PlannedImportReadiness {
     Complete(ImportOutcome),
-    Execute(PendingImportExecution),
+    // Boxed: a pending execution carries the whole analyze request and action
+    // identity, which dwarfs a finished outcome by an order of magnitude.
+    Execute(Box<PendingImportExecution>),
 }
 
 impl ImportPipeline {
@@ -153,11 +157,8 @@ impl ImportPipeline {
                         _ => ImportFailureKind::InvalidInput,
                     };
                     source_failure(
-                        path,
+                        FailingSource::at(path),
                         &self.target,
-                        None,
-                        None,
-                        None,
                         ImportFailurePhase::Preparation,
                         kind,
                         error,
@@ -191,11 +192,8 @@ impl ImportPipeline {
             .expect("one selected import path canonicalizes to one path");
         let requested_source_path = self.relative_asset_path(canonical_path).map_err(|error| {
             source_failure(
-                path,
+                FailingSource::at(path),
                 &self.target,
-                None,
-                None,
-                None,
                 ImportFailurePhase::Preparation,
                 ImportFailureKind::InvalidInput,
                 error,
@@ -204,11 +202,8 @@ impl ImportPipeline {
         let requested_registry_path =
             self.registry_asset_path(canonical_path).map_err(|error| {
                 source_failure(
-                    path,
+                    FailingSource::at(path),
                     &self.target,
-                    None,
-                    None,
-                    None,
                     ImportFailurePhase::Preparation,
                     ImportFailureKind::InvalidInput,
                     error,
@@ -217,11 +212,8 @@ impl ImportPipeline {
         let requested_source_key = acacia_asset::AssetKey::project(&requested_registry_path)
             .map_err(|error| {
                 source_failure(
-                    path,
+                    FailingSource::at(path),
                     &self.target,
-                    None,
-                    None,
-                    None,
                     ImportFailurePhase::Preparation,
                     ImportFailureKind::InvalidInput,
                     AssetRegistryError::InvalidAssetKey(error.to_string()),
@@ -232,11 +224,11 @@ impl ImportPipeline {
             .contains(&requested_source_key)
         {
             return Err(source_failure(
-                path,
+                FailingSource {
+                    key: Some(&requested_source_key),
+                    ..FailingSource::at(path)
+                },
                 &self.target,
-                Some(&requested_source_key),
-                None,
-                None,
                 ImportFailurePhase::Preparation,
                 ImportFailureKind::InvalidInput,
                 AssetRegistryError::Import(format!(
@@ -263,11 +255,8 @@ impl ImportPipeline {
         self.registry = before_registry;
         self.manifest = before_manifest;
         Err(source_failure(
-            path,
+            FailingSource::at(path),
             &self.target,
-            None,
-            None,
-            None,
             ImportFailurePhase::Evaluation,
             ImportFailureKind::InvalidAction,
             AssetRegistryError::Import(format!(
@@ -403,7 +392,7 @@ impl ImportPipeline {
             },
             options.force,
         )?;
-        Ok(PlannedImportReadiness::Execute(pending))
+        Ok(PlannedImportReadiness::Execute(Box::new(pending)))
     }
 
     pub(super) fn recorded_outputs_are_valid(

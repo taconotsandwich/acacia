@@ -265,7 +265,7 @@ impl<'a> Builder<'a> {
             samplers,
             double_sided: match pipeline {
                 MaterialPipeline::Stylized => {
-                    Some(over.as_ref().map_or(true, |o| o.double_sided))
+                    Some(over.as_ref().is_none_or(|o| o.double_sided))
                 }
                 _ => over.as_ref().map(|o| o.double_sided).or_else(|| {
                     material.double_sided().then_some(true)

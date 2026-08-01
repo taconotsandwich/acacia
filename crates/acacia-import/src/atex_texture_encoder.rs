@@ -12,7 +12,7 @@ use acacia_asset::{AssetRegistryError, ImportTarget, TextureFormatOverride};
 use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
 
 use acacia_import_support::compression::{
-    bake_atex_texture, target_texture_format, InputColorSpace,
+    bake_atex_texture, target_texture_format, AtexBakeOptions, InputColorSpace,
 };
 
 /// The sub-asset fragment extension a baked texture uses (`texture/{i}.tex`),
@@ -62,11 +62,13 @@ impl TextureEncoder for AtexTextureEncoder {
             rgba.into_raw(),
             width,
             height,
-            self.max_size,
-            true,
-            self.texture_format,
-            self.premultiply,
-            input_space,
+            AtexBakeOptions {
+                max_size: self.max_size,
+                generate_mips: true,
+                format: self.texture_format,
+                premultiply: self.premultiply,
+                input_space,
+            },
         )
         .map_err(AssetRegistryError::Import)?;
         Ok(EncodedTexture {
@@ -123,7 +125,7 @@ mod tests {
         let source = source_dir.join("texture.png");
         fs::write(&source, png).expect("write source png");
 
-        let importer = ImageImporter::default();
+        let importer = ImageImporter;
         let mut root = importer.settings_schema().defaults().values().clone();
         let texture = root
             .get_mut("texture")

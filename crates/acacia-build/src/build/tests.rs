@@ -78,10 +78,12 @@ fn record_import_output(
     let committed = publish_import_output(
         project_root,
         target,
-        asset_id,
-        asset_id,
-        subasset,
-        type_name,
+        PublishedOutput {
+            primary_asset_id: asset_id,
+            asset_id,
+            subasset,
+            type_name,
+        },
         output_path
             .file_name()
             .and_then(|name| name.to_str())
@@ -93,16 +95,28 @@ fn record_import_output(
     }
 }
 
+/// The manifest identity of a published test output: the source asset it was
+/// imported from, the asset the output itself is, and how it is typed.
+struct PublishedOutput<'a> {
+    primary_asset_id: AssetId,
+    asset_id: AssetId,
+    subasset: Option<&'a str>,
+    type_name: &'a str,
+}
+
 fn publish_import_output(
     project_root: &Path,
     target: &acacia_asset::ImportTarget,
-    primary_asset_id: AssetId,
-    asset_id: AssetId,
-    subasset: Option<&str>,
-    type_name: &str,
+    output: PublishedOutput<'_>,
     file_name: &str,
     contents: &[u8],
 ) -> PathBuf {
+    let PublishedOutput {
+        primary_asset_id,
+        asset_id,
+        subasset,
+        type_name,
+    } = output;
     let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
     let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(file_name);
@@ -186,10 +200,12 @@ fn write_import_output(
     publish_import_output(
         project_root,
         target,
-        asset_id,
-        asset_id,
-        None,
-        "TestAsset",
+        PublishedOutput {
+            primary_asset_id: asset_id,
+            asset_id,
+            subasset: None,
+            type_name: "TestAsset",
+        },
         file_name,
         contents,
     )
@@ -206,10 +222,12 @@ fn write_node_import_output(
     publish_import_output(
         project_root,
         target,
-        source_id,
-        asset_id,
-        Some("node.acacia"),
-        "Node",
+        PublishedOutput {
+            primary_asset_id: source_id,
+            asset_id,
+            subasset: Some("node.acacia"),
+            type_name: "Node",
+        },
         file_name,
         contents,
     )

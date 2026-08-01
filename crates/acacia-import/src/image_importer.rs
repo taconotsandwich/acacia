@@ -6,7 +6,7 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata,
 };
 use acacia_import_support::compression::{
-    bake_atex_texture, resolve_texture_format, InputColorSpace,
+    bake_atex_texture, resolve_texture_format, AtexBakeOptions, InputColorSpace,
 };
 #[cfg(feature = "acacia-render2d")]
 use acacia_import_support::sprite_emit::{
@@ -128,11 +128,13 @@ fn import_texture_or_sprite(
         rgba.into_raw(),
         source_width,
         source_height,
-        max_size,
-        settings.texture.generate_mips,
-        texture_format,
-        settings.texture.premultiply,
-        input_color_space,
+        AtexBakeOptions {
+            max_size,
+            generate_mips: settings.texture.generate_mips,
+            format: texture_format,
+            premultiply: settings.texture.premultiply,
+            input_space: input_color_space,
+        },
     )
     .map_err(AssetRegistryError::Import)?;
     #[cfg(feature = "acacia-render2d")]
@@ -296,7 +298,7 @@ mod tests {
 
     #[test]
     fn extensions_include_all_image_formats() {
-        let importer = ImageImporter::default();
+        let importer = ImageImporter;
         let exts = importer.metadata().extensions;
         assert!(exts.iter().any(|extension| extension == "png"));
         assert!(exts.iter().any(|extension| extension == "jpg"));
@@ -311,7 +313,7 @@ mod tests {
 
     #[test]
     fn importer_reports_binary_algorithm_version() {
-        let importer = ImageImporter::default();
+        let importer = ImageImporter;
         assert_eq!(
             importer.metadata().algorithm_version,
             IMAGE_IMPORTER_ALGORITHM
@@ -332,9 +334,7 @@ mod tests {
             [(source_key, asset_id)].into_iter().collect(),
         )
         .unwrap();
-        let analysis = ImageImporter::default()
-            .analyze(&request)
-            .expect("analyze image");
+        let analysis = ImageImporter.analyze(&request).expect("analyze image");
         assert_eq!(analysis.action_variant(), IMAGE_IMPORTER_ALGORITHM);
     }
 
@@ -355,9 +355,7 @@ mod tests {
             default_settings(),
         );
 
-        let result = ImageImporter::default()
-            .execute(&ctx)
-            .expect("import should succeed");
+        let result = ImageImporter.execute(&ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"ATEX");
@@ -392,9 +390,7 @@ mod tests {
             default_settings(),
         );
 
-        let result = ImageImporter::default()
-            .execute(&ctx)
-            .expect("import should succeed");
+        let result = ImageImporter.execute(&ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"ATEX");
@@ -421,9 +417,7 @@ mod tests {
             default_settings(),
         );
 
-        let result = ImageImporter::default()
-            .execute(&ctx)
-            .expect("import should succeed");
+        let result = ImageImporter.execute(&ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"ATEX");
@@ -453,9 +447,7 @@ mod tests {
             settings("texture", 4_096, "auto", false),
         );
 
-        let result = ImageImporter::default()
-            .execute(&ctx)
-            .expect("import should succeed");
+        let result = ImageImporter.execute(&ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let mip_count = u32::from_le_bytes(cached[20..24].try_into().expect("mip_count slice"));
@@ -482,9 +474,7 @@ mod tests {
             default_settings(),
         );
 
-        let result = ImageImporter::default()
-            .execute(&ctx)
-            .expect("import should succeed");
+        let result = ImageImporter.execute(&ctx).expect("import should succeed");
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let loader = acacia_image::ImageLoader;
         let mut load_ctx = LoadContext::new(asset_id);
@@ -520,9 +510,7 @@ mod tests {
             settings("texture", 2, "auto", true),
         );
 
-        let result = ImageImporter::default()
-            .execute(&ctx)
-            .expect("import should succeed");
+        let result = ImageImporter.execute(&ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let width = u32::from_le_bytes(cached[8..12].try_into().expect("width slice"));
@@ -551,9 +539,7 @@ mod tests {
             settings("texture", 4_096, "bc7", true),
         );
 
-        let result = ImageImporter::default()
-            .execute(&ctx)
-            .expect("import should succeed");
+        let result = ImageImporter.execute(&ctx).expect("import should succeed");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let pixel_format =

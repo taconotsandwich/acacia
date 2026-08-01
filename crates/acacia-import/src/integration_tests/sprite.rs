@@ -32,22 +32,25 @@ fn temp_dir(label: &str) -> PathBuf {
     path.canonicalize().expect("canonical temp dir")
 }
 
+/// Where one test's source lives, how the registry names it, and where its
+/// outputs go.
+struct RequestPaths<'a> {
+    source: &'a Path,
+    output_dir: &'a Path,
+    asset_dir: &'a Path,
+    registry_path: &'a str,
+}
+
 fn execute_request(
     registry: &ImporterRegistry,
     asset_id: AssetId,
-    source: &Path,
-    output_dir: &Path,
-    asset_dir: &Path,
-    source_registry_path: &str,
+    paths: RequestPaths<'_>,
     target: ImportTarget,
 ) -> ImportExecuteRequest {
     execute_request_with_settings(
         registry,
         asset_id,
-        source,
-        output_dir,
-        asset_dir,
-        source_registry_path,
+        paths,
         target,
         registry
             .resolve_by_id("image")
@@ -60,26 +63,23 @@ fn execute_request(
 fn execute_request_with_settings(
     registry: &ImporterRegistry,
     asset_id: AssetId,
-    source: &Path,
-    output_dir: &Path,
-    asset_dir: &Path,
-    source_registry_path: &str,
+    paths: RequestPaths<'_>,
     target: ImportTarget,
     settings: ImporterSettings,
 ) -> ImportExecuteRequest {
-    let source_key = AssetKey::project(source_registry_path).unwrap();
+    let source_key = AssetKey::project(paths.registry_path).unwrap();
     let asset_ids_by_key = BTreeMap::from([(source_key.clone(), asset_id)]);
     let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
         source_key,
-        source.to_string_lossy(),
-        asset_dir.to_string_lossy(),
+        paths.source.to_string_lossy(),
+        paths.asset_dir.to_string_lossy(),
         settings,
         target,
         asset_ids_by_key,
     )
     .unwrap();
-    materialized_execute_request(registry, "image", &analyze_request, output_dir)
+    materialized_execute_request(registry, "image", &analyze_request, paths.output_dir)
 }
 
 fn materialized_execute_request(
@@ -234,10 +234,12 @@ fn texture_asset_kind_produces_single_texture_output() {
     let ctx = execute_request(
         &registry,
         AssetId::new(),
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/plain.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/plain.png",
+        },
         ImportTarget::default(),
     );
     let result = registry.execute("image", &ctx).expect("import");
@@ -258,10 +260,12 @@ fn single_sprite_settings_emit_one_sprite_and_atlas() {
     let ctx = execute_request_with_settings(
         &registry,
         AssetId::new(),
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/plain.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/plain.png",
+        },
         ImportTarget::default(),
         sprite_settings(&registry, "single", |_| {}),
     );
@@ -288,10 +292,12 @@ fn grid_mode_emits_one_sprite_per_cell() {
     let ctx = execute_request_with_settings(
         &registry,
         AssetId::new(),
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/sheet.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/sheet.png",
+        },
         ImportTarget::default(),
         sprite_settings(&registry, "grid", |sprite| {
             sprite
@@ -328,10 +334,12 @@ fn manual_mode_uses_per_frame_entries() {
     let ctx = execute_request_with_settings(
         &registry,
         AssetId::new(),
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/hero.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/hero.png",
+        },
         ImportTarget::default(),
         sprite_settings(&registry, "manual", |sprite| {
             sprite.insert(
@@ -376,10 +384,12 @@ fn polygon_mode_writes_sprite_with_mesh() {
     let ctx = execute_request_with_settings(
         &registry,
         AssetId::new(),
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/hex.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/hex.png",
+        },
         ImportTarget::default(),
         sprite_settings(&registry, "polygon", |sprite| {
             sprite
@@ -420,10 +430,12 @@ fn automatic_mode_finds_alpha_islands() {
     let ctx = execute_request_with_settings(
         &registry,
         AssetId::new(),
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/islands.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/islands.png",
+        },
         ImportTarget::default(),
         sprite_settings(&registry, "automatic", |_| {}),
     );
@@ -448,10 +460,12 @@ fn stable_id_survives_name_rename() {
     let ctx = execute_request_with_settings(
         &registry,
         asset_id,
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/hero.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/hero.png",
+        },
         ImportTarget::default(),
         sprite_settings(&registry, "manual", |sprite| {
             sprite.insert(
@@ -471,10 +485,12 @@ fn stable_id_survives_name_rename() {
     let ctx_two = execute_request_with_settings(
         &registry,
         asset_id,
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/hero.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/hero.png",
+        },
         ImportTarget::default(),
         sprite_settings(&registry, "manual", |sprite| {
             sprite.insert(
@@ -498,10 +514,12 @@ fn stable_id_survives_name_rename() {
     let ctx_three = execute_request_with_settings(
         &registry,
         asset_id,
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/hero.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/hero.png",
+        },
         ImportTarget::default(),
         sprite_settings(&registry, "manual", |sprite| {
             sprite.insert(

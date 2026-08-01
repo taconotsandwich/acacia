@@ -25,12 +25,31 @@ pub(crate) fn project_failure(
     .expect("project import failures have valid structured context")
 }
 
+/// The source an import failure is about, as far as the pipeline has resolved
+/// it: preparation only knows a path, while later phases can name the key, the
+/// asset and the importer that was going to run.
+pub(super) struct FailingSource<'a> {
+    pub(super) path: &'a Path,
+    pub(super) key: Option<&'a AssetKey>,
+    pub(super) asset_id: Option<AssetId>,
+    pub(super) importer_id: Option<&'a str>,
+}
+
+impl<'a> FailingSource<'a> {
+    /// A source known only by its path.
+    pub(super) fn at(path: &'a Path) -> Self {
+        Self {
+            path,
+            key: None,
+            asset_id: None,
+            importer_id: None,
+        }
+    }
+}
+
 pub(super) fn source_failure(
-    source_path: &Path,
+    source: FailingSource<'_>,
     target: &ImportTarget,
-    source_key: Option<&AssetKey>,
-    asset_id: Option<AssetId>,
-    importer_id: Option<&str>,
     phase: ImportFailurePhase,
     kind: ImportFailureKind,
     error: AssetRegistryError,
@@ -40,10 +59,10 @@ pub(super) fn source_failure(
         kind,
         target.clone(),
         ImportFailureContext::Source {
-            source_path: display_path(source_path),
-            source_key: source_key.cloned(),
-            asset_id,
-            importer_id: importer_id.map(ToOwned::to_owned),
+            source_path: display_path(source.path),
+            source_key: source.key.cloned(),
+            asset_id: source.asset_id,
+            importer_id: source.importer_id.map(ToOwned::to_owned),
         },
         error.to_string(),
     )
@@ -64,7 +83,7 @@ pub(crate) fn action_failure(
         target.clone(),
         ImportFailureContext::Action {
             source_path: display_path(source_path),
-            action: action.clone(),
+            action: Box::new(action.clone()),
         },
         error.to_string(),
     )

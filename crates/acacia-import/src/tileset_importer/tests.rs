@@ -411,8 +411,7 @@ fn missing_source_image_returns_error() {
 
     let err = TilesetImporter
         .execute(&ctx)
-        .err()
-        .expect("missing image should return error");
+        .expect_err("missing image should return error");
     match err {
         AssetRegistryError::Import(msg) => {
             assert!(

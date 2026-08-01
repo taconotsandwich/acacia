@@ -25,7 +25,7 @@ impl Importer for ObjImporter {
     }
 
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(&ctx.target());
+        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
         acacia_obj::ObjImporter.import_with_encoder(ctx, &encoder)
     }
 

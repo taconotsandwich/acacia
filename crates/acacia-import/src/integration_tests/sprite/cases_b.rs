@@ -9,10 +9,12 @@ fn complete_texture_settings_change_the_baked_format() {
     let ctx_desktop = execute_request_with_settings(
         &desktop_registry,
         AssetId::new(),
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/hero.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/hero.png",
+        },
         ImportTarget::default(),
         texture_settings(&desktop_registry, |texture| {
             texture.insert("compression".to_string(), Value::String("none".to_string()));
@@ -27,10 +29,12 @@ fn complete_texture_settings_change_the_baked_format() {
     let ctx_mobile = execute_request_with_settings(
         &mobile_registry,
         AssetId::new(),
-        &source,
-        &cache_dir,
-        &asset_dir,
-        "assets/hero.png",
+        RequestPaths {
+            source: &source,
+            output_dir: &cache_dir,
+            asset_dir: &asset_dir,
+            registry_path: "assets/hero.png",
+        },
         mobile_target,
         texture_settings(&mobile_registry, |texture| {
             texture.insert(

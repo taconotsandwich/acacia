@@ -393,7 +393,7 @@ fn unsupported_typed_acaciadata(
 fn import_animation_clip_2d(
     ctx: &ImportExecuteRequest,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(&ctx.source_path())?;
+    let text = fs::read_to_string(ctx.source_path())?;
     let file: AnimationClip2DDocument = toml::from_str(&text).map_err(|err| {
         AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
     })?;
@@ -475,7 +475,7 @@ fn import_animation_clip_2d(
 fn import_animation_clip_3d(
     ctx: &ImportExecuteRequest,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let text = fs::read_to_string(&ctx.source_path())?;
+    let text = fs::read_to_string(ctx.source_path())?;
     let file: AnimationClip3DDocument = toml::from_str(&text).map_err(|err| {
         AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
     })?;
@@ -517,17 +517,17 @@ fn import_animation_clip_3d(
             translations: animation_curve_vec3_from_document(
                 track.translations,
                 &format!("{prefix}.translations"),
-                &ctx.source_path(),
+                ctx.source_path(),
             )?,
             rotations: animation_curve_quat_from_document(
                 track.rotations,
                 &format!("{prefix}.rotations"),
-                &ctx.source_path(),
+                ctx.source_path(),
             )?,
             scales: animation_curve_vec3_from_document(
                 track.scales,
                 &format!("{prefix}.scales"),
-                &ctx.source_path(),
+                ctx.source_path(),
             )?,
         });
     }
@@ -544,7 +544,7 @@ fn import_animation_clip_3d(
             weights: animation_curve_f32_from_document(
                 track.weights,
                 &format!("{prefix}.weights"),
-                &ctx.source_path(),
+                ctx.source_path(),
             )?,
         });
     }
@@ -553,12 +553,12 @@ fn import_animation_clip_3d(
             translations: animation_curve_vec3_from_document(
                 root_motion.translations,
                 "root_motion.translations",
-                &ctx.source_path(),
+                ctx.source_path(),
             )?,
             rotations: animation_curve_quat_from_document(
                 root_motion.rotations,
                 "root_motion.rotations",
-                &ctx.source_path(),
+                ctx.source_path(),
             )?,
         });
     }

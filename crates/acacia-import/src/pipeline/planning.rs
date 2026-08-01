@@ -7,7 +7,7 @@ use acacia_asset::{
 use acacia_core::{AssetId, DependencyGraph};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::{action_failure, project_failure, source_failure};
+use super::failure::{action_failure, project_failure, source_failure, FailingSource};
 use super::selection::expanded_source_paths;
 use super::{
     ImportBatchAction, ImportBatchProgress, ImportBatchProgressReporter, ImportPipeline,
@@ -382,11 +382,8 @@ impl ImportPipeline {
                 _ => ImportFailureKind::InvalidInput,
             };
             source_failure(
-                path,
+                FailingSource::at(path),
                 &self.target,
-                None,
-                None,
-                None,
                 ImportFailurePhase::Preparation,
                 kind,
                 error,
@@ -395,11 +392,8 @@ impl ImportPipeline {
         let path = canonical_path.as_path();
         let relative_path = self.relative_asset_path(path).map_err(|error| {
             source_failure(
-                path,
+                FailingSource::at(path),
                 &self.target,
-                None,
-                None,
-                None,
                 ImportFailurePhase::Preparation,
                 ImportFailureKind::InvalidInput,
                 error,
@@ -407,11 +401,8 @@ impl ImportPipeline {
         })?;
         let registry_path = self.registry_asset_path(path).map_err(|error| {
             source_failure(
-                path,
+                FailingSource::at(path),
                 &self.target,
-                None,
-                None,
-                None,
                 ImportFailurePhase::Preparation,
                 ImportFailureKind::InvalidInput,
                 error,
@@ -419,11 +410,8 @@ impl ImportPipeline {
         })?;
         let source_key = AssetKey::project(&registry_path).map_err(|error| {
             source_failure(
-                path,
+                FailingSource::at(path),
                 &self.target,
-                None,
-                None,
-                None,
                 ImportFailurePhase::Preparation,
                 ImportFailureKind::InvalidInput,
                 AssetRegistryError::InvalidAssetKey(error.to_string()),
@@ -433,11 +421,11 @@ impl ImportPipeline {
             .register_imported_source(path, &registry_path)
             .map_err(|error| {
                 source_failure(
-                    path,
+                    FailingSource {
+                        key: Some(&source_key),
+                        ..FailingSource::at(path)
+                    },
                     &self.target,
-                    Some(&source_key),
-                    None,
-                    None,
                     ImportFailurePhase::Preparation,
                     ImportFailureKind::InvalidInput,
                     error,
@@ -477,11 +465,13 @@ impl ImportPipeline {
             .analyze_request(asset_id, &registry_path, &path, settings)
             .map_err(|error| {
                 source_failure(
-                    &path,
+                    FailingSource {
+                        key: Some(&source_key),
+                        asset_id: Some(asset_id),
+                        importer_id: Some(&importer_id),
+                        ..FailingSource::at(&path)
+                    },
                     &self.target,
-                    Some(&source_key),
-                    Some(asset_id),
-                    Some(&importer_id),
                     ImportFailurePhase::Analysis,
                     ImportFailureKind::InvalidAction,
                     error,

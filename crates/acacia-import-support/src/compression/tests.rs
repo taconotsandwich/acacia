@@ -6,11 +6,13 @@ fn baked_atex_uses_the_sole_v1_contract() {
         vec![255, 0, 0, 255],
         1,
         1,
-        1,
-        true,
-        TextureFormatOverride::Original,
-        false,
-        InputColorSpace::Srgb,
+        AtexBakeOptions {
+            max_size: 1,
+            generate_mips: true,
+            format: TextureFormatOverride::Original,
+            premultiply: false,
+            input_space: InputColorSpace::Srgb,
+        },
     )
     .expect("bake ATEX v1");
 

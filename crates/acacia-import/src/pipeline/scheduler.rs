@@ -20,6 +20,71 @@ struct ExecutionCompletion {
     result: Result<ResolvedImport, ImportFailure>,
 }
 
+/// The scheduler's run state over one batch graph: how many dependencies each
+/// node is still waiting on, which nodes may start now, and what the finished
+/// ones produced.
+struct ScheduleState<'a> {
+    graph: &'a DependencyGraph,
+    remaining: Vec<usize>,
+    ready: BinaryHeap<Reverse<usize>>,
+    outcomes: Vec<Option<ImportOutcome>>,
+    completed: usize,
+}
+
+impl<'a> ScheduleState<'a> {
+    fn new(graph: &'a DependencyGraph) -> Self {
+        let remaining = graph.initial_in_degrees();
+        let ready = remaining
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(_, count)| *count == 0)
+            .map(|(node, _)| Reverse(node))
+            .collect();
+        Self {
+            graph,
+            remaining,
+            ready,
+            outcomes: (0..graph.len()).map(|_| None).collect(),
+            completed: 0,
+        }
+    }
+
+    fn is_finished(&self) -> bool {
+        self.completed == self.graph.len()
+    }
+
+    fn mark_completed(
+        &mut self,
+        node: usize,
+        action: ImportBatchAction,
+        outcome: ImportOutcome,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) {
+        let completion = if outcome.executed {
+            ImportBatchActionCompletion::Executed
+        } else {
+            ImportBatchActionCompletion::Skipped
+        };
+        assert!(self.outcomes[node].replace(outcome).is_none());
+        for &dependent in self.graph.dependents(node) {
+            self.remaining[dependent] = self.remaining[dependent]
+                .checked_sub(1)
+                .expect("dependency graph counts each edge exactly once");
+            if self.remaining[dependent] == 0 {
+                self.ready.push(Reverse(dependent));
+            }
+        }
+        self.completed += 1;
+        reporter.emit(ImportBatchProgress::ActionCompleted {
+            action,
+            completed: self.completed,
+            total: self.graph.len(),
+            completion,
+        });
+    }
+}
+
 impl ImportPipeline {
     pub(super) fn execute_import_batch(
         &mut self,
@@ -32,16 +97,7 @@ impl ImportPipeline {
             .topological_order()
             .expect("validated import batch graph must remain acyclic");
 
-        let mut remaining = graph.initial_in_degrees();
-        let mut ready = BinaryHeap::new();
-        for (node, count) in remaining.iter().copied().enumerate() {
-            if count == 0 {
-                ready.push(Reverse(node));
-            }
-        }
-
-        let mut outcomes = (0..graph.len()).map(|_| None).collect::<Vec<_>>();
-        let mut completed = 0usize;
+        let mut state = ScheduleState::new(&graph);
         let mut active = 0usize;
         let capacity = self.importer_registry.worker_capacity();
         let (sender, receiver) = mpsc::channel::<ExecutionCompletion>();
@@ -53,7 +109,7 @@ impl ImportPipeline {
                 cancelled = true;
             }
             while failures.is_empty() && !cancelled && active < capacity {
-                let Some(Reverse(node)) = ready.pop() else {
+                let Some(Reverse(node)) = state.ready.pop() else {
                     break;
                 };
                 let planned = actions[node]
@@ -73,17 +129,7 @@ impl ImportPipeline {
                             cancelled = true;
                             continue;
                         }
-                        mark_completed(
-                            node,
-                            action,
-                            outcome,
-                            &graph,
-                            &mut remaining,
-                            &mut ready,
-                            &mut outcomes,
-                            &mut completed,
-                            reporter,
-                        );
+                        state.mark_completed(node, action, outcome, reporter);
                     }
                     Ok(PlannedImportReadiness::Execute(pending)) => {
                         if reporter.is_cancelled() {
@@ -111,7 +157,7 @@ impl ImportPipeline {
                 }
             }
 
-            if completed == graph.len() || ((!failures.is_empty() || cancelled) && active == 0) {
+            if state.is_finished() || ((!failures.is_empty() || cancelled) && active == 0) {
                 break;
             }
             assert!(
@@ -130,15 +176,10 @@ impl ImportPipeline {
                 match completion.result {
                     Ok(resolved) => match self.publish_resolved_import(resolved) {
                         Ok(outcome) => {
-                            mark_completed(
+                            state.mark_completed(
                                 completion.node,
                                 completion.action,
                                 outcome,
-                                &graph,
-                                &mut remaining,
-                                &mut ready,
-                                &mut outcomes,
-                                &mut completed,
                                 reporter,
                             );
                         }
@@ -168,45 +209,11 @@ impl ImportPipeline {
             order
                 .into_iter()
                 .map(|node| {
-                    outcomes[node]
+                    state.outcomes[node]
                         .take()
                         .expect("every scheduled import produces one outcome")
                 })
                 .collect(),
         ))
     }
-}
-
-fn mark_completed(
-    node: usize,
-    action: ImportBatchAction,
-    outcome: ImportOutcome,
-    graph: &DependencyGraph,
-    remaining: &mut [usize],
-    ready: &mut BinaryHeap<Reverse<usize>>,
-    outcomes: &mut [Option<ImportOutcome>],
-    completed: &mut usize,
-    reporter: &mut ImportBatchProgressReporter<'_>,
-) {
-    let completion = if outcome.executed {
-        ImportBatchActionCompletion::Executed
-    } else {
-        ImportBatchActionCompletion::Skipped
-    };
-    assert!(outcomes[node].replace(outcome).is_none());
-    for &dependent in graph.dependents(node) {
-        remaining[dependent] = remaining[dependent]
-            .checked_sub(1)
-            .expect("dependency graph counts each edge exactly once");
-        if remaining[dependent] == 0 {
-            ready.push(Reverse(dependent));
-        }
-    }
-    *completed += 1;
-    reporter.emit(ImportBatchProgress::ActionCompleted {
-        action,
-        completed: *completed,
-        total: graph.len(),
-        completion,
-    });
 }

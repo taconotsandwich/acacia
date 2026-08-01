@@ -60,7 +60,7 @@ fn request_failure(
             ImportFailurePhase::Execution,
             ImportFailureContext::Action {
                 source_path: request.source_path().to_string(),
-                action: request.identity().clone(),
+                action: Box::new(request.identity().clone()),
             },
         ),
     };
@@ -97,7 +97,7 @@ pub(super) fn invalid_invocation(
             ImportFailurePhase::Execution,
             ImportFailureContext::Action {
                 source_path: request.source_path().to_string(),
-                action: request.identity().clone(),
+                action: Box::new(request.identity().clone()),
             },
         ),
     };

@@ -89,7 +89,10 @@ pub enum ImportFailureContext {
     },
     Action {
         source_path: String,
-        action: ImportActionIdentity,
+        // Boxed: an inline identity makes this variant an order of magnitude
+        // larger than the rest, and the whole failure travels inside the
+        // worker frames.
+        action: Box<ImportActionIdentity>,
     },
 }
 
@@ -109,7 +112,9 @@ pub struct ImportFailure {
     phase: ImportFailurePhase,
     kind: ImportFailureKind,
     target: ImportTarget,
-    context: ImportFailureContext,
+    // Boxed: failures travel as the `Err` half of most import results, so the
+    // context stays behind a pointer to keep those results small.
+    context: Box<ImportFailureContext>,
     message: String,
 }
 
@@ -145,7 +150,7 @@ impl ImportFailure {
             phase,
             kind,
             target,
-            context,
+            context: Box::new(context),
             message,
         })
     }
@@ -162,7 +167,7 @@ impl ImportFailure {
         &self.target
     }
 
-    pub const fn context(&self) -> &ImportFailureContext {
+    pub fn context(&self) -> &ImportFailureContext {
         &self.context
     }
 
@@ -191,7 +196,7 @@ impl From<ImportFailure> for ImportFailureFields {
             phase: failure.phase,
             kind: failure.kind,
             target: failure.target,
-            context: failure.context,
+            context: *failure.context,
             message: failure.message,
         }
     }
@@ -263,7 +268,7 @@ pub fn validate_failure_match(
         ) => {
             request.importer().importer_id() == importer_id
                 && source_path == request.source_path()
-                && action == request.identity()
+                && action.as_ref() == request.identity()
         }
         _ => false,
     };
@@ -529,7 +534,7 @@ mod tests {
                 other_target,
                 ImportFailureContext::Action {
                     source_path: "/project/assets/model.glb".to_string(),
-                    action,
+                    action: Box::new(action),
                 },
                 "wrong target",
             )
