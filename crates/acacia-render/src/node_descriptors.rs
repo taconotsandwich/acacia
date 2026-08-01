@@ -236,15 +236,15 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
 
 fn render_descriptor(
     name: &'static str,
-    display_name: &'static str,
+    _display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     #[cfg(feature = "authoring")]
-    let display_name = dimensioned_component_display_name(name, display_name);
+    let _display_name = dimensioned_component_display_name(name, _display_name);
     let mut descriptor = desc::component_descriptor!(
         desc::DescriptorKey::new(format!("acacia.render3d.{name}")).unwrap(),
         name,
-        display_name,
+        _display_name,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         // Every 3D-render component (mesh / skinned-mesh / billboard / decal /
