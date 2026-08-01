@@ -17,6 +17,10 @@ use super::{
 
 const ENVIRONMENT_FILE_INPUTS: &[(&str, &str)] = &[("cargo", "ACACIA_SHADER_LIBRARY_PATH")];
 
+#[path = "cache/shared.rs"]
+mod shared;
+pub(crate) use shared::{SharedStepCache, SharedStepCacheEntry, StepCacheAccess};
+
 // Fingerprints are content-based on purpose: the HEAD commit sha never enters the
 // hash, so a reword or a commit that leaves the pathspecs untouched keeps its hits.
 #[derive(Debug, Default)]

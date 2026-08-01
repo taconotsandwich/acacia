@@ -5,7 +5,10 @@ use std::time::{Duration, Instant};
 use crate::{formal::live_projection, workspace_root};
 
 use super::{
-    cache::{whole_tree_source_identity, StepCache, StepCacheEntry},
+    cache::{
+        whole_tree_source_identity, SharedStepCache, SharedStepCacheEntry, StepCacheAccess,
+        StepCacheEntry,
+    },
     evidence::validate_cargo_test_catalog,
     identity::verifier_source_identity_error,
     initialization::report_initialization_failure,
@@ -263,7 +266,7 @@ fn run_with_output(
         .map_err(|error| format!("write verifier JSON plan: {error}"))?;
     }
 
-    let mut cache = (!options.no_cache).then(|| StepCache::load(&root));
+    let cache = (!options.no_cache).then(|| SharedStepCache::load(&root));
     let prewarm_fingerprints = step_fingerprints(
         &root,
         &steps,
@@ -278,13 +281,18 @@ fn run_with_output(
     // Compile the tier's binaries untimed up front so each step's timeout only
     // ever measures execution, never a cold-cache compile.
     if !options.no_prewarm {
-        let reusable = reusable_step_ids(
-            &root,
-            &steps,
-            &prewarm_fingerprints,
-            cache.as_ref(),
-            reuse_recorded,
-        );
+        let reusable = match cache.as_ref() {
+            Some(cache) => cache.with(|cache| {
+                reusable_step_ids(
+                    &root,
+                    &steps,
+                    &prewarm_fingerprints,
+                    Some(cache),
+                    reuse_recorded,
+                )
+            }),
+            None => reusable_step_ids(&root, &steps, &prewarm_fingerprints, None, reuse_recorded),
+        };
         let commands = prewarm_commands(&steps, |step| {
             reusable.contains(step.id.as_str()) || step.unavailable_reason().is_some()
         });
@@ -305,9 +313,9 @@ fn run_with_output(
             &projection,
         )?;
         let entry = cache
-            .as_mut()
+            .as_ref()
             .zip(fingerprint.as_deref())
-            .map(|(cache, fingerprint)| StepCacheEntry {
+            .map(|(cache, fingerprint)| SharedStepCacheEntry {
                 cache,
                 fingerprint,
                 reuse: reuse_recorded,
@@ -419,11 +427,11 @@ pub(crate) fn run_or_reuse_step_with_source_identity(
     )
 }
 
-fn run_or_reuse_step_guarded(
+fn run_or_reuse_step_guarded<C: StepCacheAccess>(
     step: &Step,
     root: &Path,
     config: &StepRunConfig<'_>,
-    cache: Option<StepCacheEntry<'_>>,
+    mut cache: Option<C>,
     expected_source_identity: Option<&str>,
     formal_projection: Option<&acacia_validation::CatalogProjection>,
 ) -> Result<StepReport, String> {
@@ -438,12 +446,11 @@ fn run_or_reuse_step_guarded(
     let cache_eligible = step.cache_eligible();
     if cache_eligible {
         if let Some(entry) = &cache {
-            if entry.reuse {
+            if entry.reuse() {
                 if let Some(artifact_digests) = step.cache_artifact_digests(root) {
-                    if entry.cache.contains_with_artifacts(
+                    if entry.contains_with_artifacts(
                         step.id.as_str(),
                         &step.evidence_policy.descriptor(),
-                        entry.fingerprint,
                         &artifact_digests,
                     ) {
                         if let Some(reason) = expected_source_identity
@@ -456,7 +463,7 @@ fn run_or_reuse_step_guarded(
                                 root,
                                 step,
                                 config.timeout,
-                                entry.fingerprint,
+                                entry.fingerprint(),
                                 formal_projection,
                             ) {
                                 return Ok(step_source_stability_report(step, reason));
@@ -485,7 +492,7 @@ fn run_or_reuse_step_guarded(
                     root,
                     step,
                     config.timeout,
-                    entry.fingerprint,
+                    entry.fingerprint(),
                     formal_projection,
                 ) {
                     report.outcome = StepOutcome::Failed(reason);
@@ -497,15 +504,13 @@ fn run_or_reuse_step_guarded(
     }
     // Write through after each pass so an aborted run keeps its progress.
     if cache_eligible && report.outcome == StepOutcome::Passed {
-        if let Some(entry) = cache {
+        if let Some(entry) = cache.as_mut() {
             if let Some(artifact_digests) = step.cache_artifact_digests(root) {
-                entry.cache.record_with_artifacts(
+                entry.record_with_artifacts(
                     step.id.as_str(),
                     &step.evidence_policy.descriptor(),
-                    entry.fingerprint,
                     artifact_digests,
                 );
-                entry.cache.save();
             }
         }
     }
