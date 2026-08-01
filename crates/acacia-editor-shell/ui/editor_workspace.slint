@@ -4,6 +4,7 @@ import { EditorBridge } from "bridge.slint";
 import { EditorActions } from "editor_actions.slint";
 import { DockLeaf, SplitHandle } from "dock/region.slint";
 import { NewProjectDialog } from "new_project_dialog.slint";
+import { ScriptRebuildDialog } from "script_rebuild_dialog.slint";
 
     // Global editor shortcuts with no native menu equivalent (F2, Delete/Backspace,
     // Escape). The Cmd-letter editor shortcuts moved to the native MenuBar above.
@@ -163,6 +164,16 @@ export component EditorWorkspace inherits FocusScope {
     // top of all editor chrome. A conditional `if` keeps it out of the tree
     // entirely when closed.
     if EditorBridge.new-project-dialog-open: NewProjectDialog {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+
+    // Modal stale-script prompt, raised by Play before it enters. Same overlay
+    // shape and placement rules as the New Project dialog; it must stay above the
+    // dock and below the panel-drag overlay declared last.
+    if EditorBridge.script-rebuild-dialog-open: ScriptRebuildDialog {
         x: 0;
         y: 0;
         width: root.width;

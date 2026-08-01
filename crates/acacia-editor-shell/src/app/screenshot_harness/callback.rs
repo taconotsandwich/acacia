@@ -1,4 +1,7 @@
 use super::*;
+use crate::app::play_actions::script_prompt::{
+    prompt_script_rebuild_if_needed, wire_script_rebuild_prompt_actions,
+};
 use slint::SharedString;
 use std::cell::{Cell, RefCell};
 
@@ -305,5 +308,82 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
                     && row.detail.contains("3D")
             }),
         "the rejected UI drop must publish a visible 2D/3D validation error"
+    );
+}
+
+/// The proactive stale-script gate Play raises before it enters. Drives the
+/// generated dialog callbacks so the three decisions cross the same ABI the
+/// shell wires them to: Play Anyway enters, Cancel stays in edit mode, and
+/// Rebuild runs Build Scripts - each leaving the overlay closed.
+#[test]
+fn headless_stale_script_prompt_gates_play_entry() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(SwPlatform { window }))
+        .expect("install the headless Slint software platform");
+    let ui = MainWindow::new().expect("construct MainWindow on the headless platform");
+
+    let decisions = Rc::new(RefCell::new(Vec::<&'static str>::new()));
+    wire_script_rebuild_prompt_actions(
+        &ui,
+        {
+            let decisions = Rc::clone(&decisions);
+            move |_| decisions.borrow_mut().push("rebuild")
+        },
+        {
+            let decisions = Rc::clone(&decisions);
+            move |_| decisions.borrow_mut().push("play")
+        },
+    );
+
+    let temp = tempfile::tempdir().expect("create script prompt project root");
+    let project_dir = temp.path().join("script-prompt-project");
+    std::fs::create_dir_all(project_dir.join("assets/scripts")).expect("create script source tree");
+
+    let bridge = ui.global::<EditorBridge>();
+    let actions = ui.global::<crate::EditorActions>();
+    assert!(!bridge.get_script_rebuild_dialog_open());
+
+    // A project that authors no C# must never be interrupted by the gate.
+    assert!(
+        !prompt_script_rebuild_if_needed(&ui, &project_dir),
+        "a project without script sources must enter play without a prompt"
+    );
+    assert!(!bridge.get_script_rebuild_dialog_open());
+
+    std::fs::write(project_dir.join("assets/scripts/Player.cs"), "").expect("write script source");
+    assert!(
+        prompt_script_rebuild_if_needed(&ui, &project_dir),
+        "sources without a completed script build must gate the enter"
+    );
+    assert!(bridge.get_script_rebuild_dialog_open());
+    assert!(
+        !bridge.get_script_rebuild_reason().is_empty(),
+        "the raised prompt must carry the reason Rust measured"
+    );
+
+    actions.invoke_script_rebuild_play_anyway();
+    assert!(!bridge.get_script_rebuild_dialog_open());
+    assert_eq!(
+        decisions.borrow().as_slice(),
+        ["play"],
+        "Play Anyway must enter play without starting a build"
+    );
+
+    assert!(prompt_script_rebuild_if_needed(&ui, &project_dir));
+    actions.invoke_script_rebuild_cancel();
+    assert!(!bridge.get_script_rebuild_dialog_open());
+    assert_eq!(
+        decisions.borrow().as_slice(),
+        ["play"],
+        "Cancel must dismiss without entering play or starting a build"
+    );
+
+    assert!(prompt_script_rebuild_if_needed(&ui, &project_dir));
+    actions.invoke_script_rebuild_confirm();
+    assert!(!bridge.get_script_rebuild_dialog_open());
+    assert_eq!(
+        decisions.borrow().as_slice(),
+        ["play", "rebuild"],
+        "Rebuild and Play must run Build Scripts instead of entering directly"
     );
 }

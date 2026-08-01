@@ -92,6 +92,8 @@ mod node_asset;
 mod package_manifest_refresh;
 #[path = "project/paths.rs"]
 mod paths;
+#[path = "project/script_freshness.rs"]
+mod script_freshness;
 #[path = "project/scripts.rs"]
 mod scripts;
 #[path = "project/settings.rs"]
@@ -192,6 +194,7 @@ use paths::apply_asset_file_moves;
 use paths::resolve_asset_source_file;
 pub(crate) use paths::write_project_file_atomically;
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
+pub use script_freshness::{script_build_state, ScriptBuildState};
 pub use scripts::create_project_script_asset;
 #[cfg(test)]
 use scripts::project_script_namespace;

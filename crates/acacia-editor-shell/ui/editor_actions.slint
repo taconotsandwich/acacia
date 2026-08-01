@@ -267,6 +267,14 @@ export global EditorActions {
     // `build-window-error`; on success the job appears in Tasks and streams to Log.
     callback start-build(bool);
     callback enter-play();
+    // The stale-script prompt Play raises before entering: Rebuild runs the same
+    // Build Scripts flow the post-failure recovery uses, with play deferred until
+    // the build succeeds; Play Anyway enters against the output as it stands;
+    // Cancel dismisses and stays in edit mode. All three clear
+    // `script-rebuild-dialog-open`.
+    callback script-rebuild-confirm();
+    callback script-rebuild-play-anyway();
+    callback script-rebuild-cancel();
     callback exit-play();
     // Toggle pause while play mode owns the viewport. A no-op outside play mode.
     // Pausing stops the render timer from stepping the runtime; resuming lets it
