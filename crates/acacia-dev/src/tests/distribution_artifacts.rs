@@ -67,15 +67,34 @@ fn release_tier_runs_real_distribution_producers_with_qualified_oracles() {
         let suite = &target.required_suites[0];
         assert_eq!(suite.package, "acacia-dev-bundle");
         assert_eq!(suite.target, CargoTestTarget::Lib);
-        let outcome = suite
-            .current_outcome()
-            .expect("distribution evidence must model the current Unix host");
-        assert_eq!(outcome.required_tests, vec![test]);
-        assert_eq!(outcome.expected_executed, 1);
-        assert_eq!(
-            outcome.passed_inventory_digest,
-            Some(passed_inventory_digest)
+        let modeled = match host {
+            HostPlatform::MacOsAarch64 => vec![suite.expectations.macos_aarch64.as_ref()],
+            HostPlatform::UnixDesktop => vec![
+                suite.expectations.macos_aarch64.as_ref(),
+                suite.expectations.linux_x86_64.as_ref(),
+            ],
+            HostPlatform::LinuxX86_64 => unreachable!("not an E7 distribution host"),
+        };
+        for outcome in modeled {
+            let outcome = outcome
+                .unwrap_or_else(|| panic!("`{id}` must model every host its requirement admits"));
+            assert_eq!(outcome.required_tests, vec![test]);
+            assert_eq!(outcome.expected_executed, 1);
+            assert_eq!(
+                outcome.passed_inventory_digest,
+                Some(passed_inventory_digest)
+            );
+        }
+        assert!(
+            suite.expectations.windows_x86_64.is_none(),
+            "`{id}` must not claim Windows distribution evidence"
         );
+        if host == HostPlatform::MacOsAarch64 {
+            assert!(
+                suite.expectations.linux_x86_64.is_none(),
+                "`{id}` evidence must stay scoped to its required host"
+            );
+        }
     }
 }
 
