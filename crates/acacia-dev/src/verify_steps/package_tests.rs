@@ -38,14 +38,16 @@ fn dev_bin_suite() -> LibtestSuite {
         "acacia-dev",
         CargoTestTarget::Bin("acacia-dev"),
         HostExpectations::unix(
-            LibtestOutcome::new(required.clone(), 473)
+            LibtestOutcome::new(required.clone(), 500)
                 .with_expected_ignored(ignored.clone())
                 .with_passed_inventory_digest(
-                    "84cf0cf516de6f8e705a9d8275889373bc9c6a11778024307c07e0eee86491bb",
+                    "10daa6dc97b413dccb38c6fa433d3b6a1a2348e18aaec8611eb266fef1f07244",
                 ),
-            LibtestOutcome::new(required, 477)
+            LibtestOutcome::new(required, 504)
                 .with_expected_ignored(ignored)
-                .with_passed_inventory_digest(PENDING_PASSED_INVENTORY_DIGEST),
+                .with_passed_inventory_digest(
+                    "591de69cea6acae3f7122d023f6cc249d75c372ff3c35f04633ac1e870918f8b",
+                ),
         ),
     )
 }
