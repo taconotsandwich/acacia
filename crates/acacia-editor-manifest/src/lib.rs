@@ -16,7 +16,7 @@
 //! register their descriptors when the registry already exists.
 
 #[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::AnimationRuntimePlugin;
+use acacia_animation3d::AnimationRuntimePlugin;
 use acacia_api_desc::{
     ComponentDescriptor, DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType,
 };

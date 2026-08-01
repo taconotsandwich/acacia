@@ -41,7 +41,7 @@ editor-host = [
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
     "acacia-node/authoring",
-    "acacia-animation?/authoring",
+    "acacia-animation3d?/authoring",
     "acacia-audio?/authoring",
     "acacia-graph-view-ui?/authoring",
     "acacia-input?/authoring",
@@ -198,7 +198,7 @@ acacia-render3d = [
     "acacia-post/post3d",
     "dep:acacia-render3d",
     "internal-core3d",
-    "acacia-animation?/runtime-render",
+    "acacia-animation3d?/runtime-render",
     "acacia-script-cs?/acacia-render3d",
 ]
 acacia-ui = [
@@ -224,7 +224,7 @@ acacia-physics3d = [
     "dep:acacia-physics3d-rapier",
     "internal-physics",
     "internal-core3d",
-    "acacia-animation?/physics",
+    "acacia-animation3d?/physics",
     "acacia-script-cs?/acacia-physics3d",
     "acacia-vfx?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
@@ -236,8 +236,8 @@ acacia-audio = [
 ]
 acacia-animation = [
     "acacia-core",
-    "dep:acacia-animation",
-    "acacia-animation/runtime",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
     "acacia-script-cs?/acacia-animation",
 ]
 acacia-camera = [
@@ -376,7 +376,7 @@ tracing-subscriber.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
 xxhash-rust.workspace = true
-acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }

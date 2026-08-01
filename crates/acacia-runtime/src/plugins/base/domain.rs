@@ -35,11 +35,11 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(all(feature = "acacia-animation", not(feature = "acacia-render3d")))]
     if config.has_package("acacia-animation") {
-        app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+        app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
     #[cfg(all(feature = "acacia-animation", feature = "acacia-render3d"))]
     if config.has_package("acacia-animation") && !config.has_package("acacia-render3d") {
-        app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+        app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
     #[cfg(feature = "acacia-cloth")]
     if config.has_package("acacia-cloth") {

@@ -98,7 +98,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-animation"],
         |registry| {
-            acacia_animation::node_descriptors::register_animation_node_descriptors(registry);
+            acacia_animation3d::node_descriptors::register_animation_node_descriptors(registry);
         },
     );
 

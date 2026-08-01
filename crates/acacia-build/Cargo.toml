@@ -33,7 +33,7 @@ acacia-shader-aot = { path = "../acacia-shader-aot" }
 # the descriptor-id form players decode, which needs every engine package's
 # descriptor schema (see build/authoring_registry.rs). Feature selections stay
 # CPU-side; no GPU surface is created here.
-acacia-animation = { path = "../acacia-animation" }
+acacia-animation3d = { path = "../acacia-animation3d" }
 acacia-audio = { path = "../acacia-audio", features = ["dimension-2d", "dimension-3d"] }
 acacia-cloth = { path = "../acacia-cloth", features = ["runtime"] }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui" }

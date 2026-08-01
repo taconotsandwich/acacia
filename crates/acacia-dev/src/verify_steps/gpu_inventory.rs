@@ -413,7 +413,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             vec![
                 "test",
                 "-p",
-                "acacia-animation",
+                "acacia-animation3d",
                 "--features",
                 "runtime-render,acacia-loader/authoring",
                 "--lib",
@@ -430,7 +430,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 false,
             ),
             LibtestSuite::new(
-                "acacia-animation",
+                "acacia-animation3d",
                 CargoTestTarget::Lib,
                 vec![
                     "systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer",

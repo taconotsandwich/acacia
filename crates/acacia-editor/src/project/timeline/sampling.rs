@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_animation::{AnimationCurve, InterpolationMode, Keyframe};
+use acacia_animation3d::{AnimationCurve, InterpolationMode, Keyframe};
 use acacia_node::NodeFile;
 use glam::{Quat, Vec3};
 

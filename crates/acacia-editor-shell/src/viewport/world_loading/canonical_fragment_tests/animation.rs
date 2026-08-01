@@ -1,9 +1,9 @@
-use acacia_animation::clip::AnimationClip3D;
-use acacia_animation::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
-use acacia_animation::graph::descriptor::encode_clip_graph_descriptor;
-use acacia_animation::morph::{MorphTarget, MorphTargetData, MorphTargetRef};
-use acacia_animation::skeleton::{BoneTransform, Skeleton};
-use acacia_animation::skinning::{Skin, SkinInfluence};
+use acacia_animation3d::clip::AnimationClip3D;
+use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
+use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
+use acacia_animation3d::morph::{MorphTarget, MorphTargetData, MorphTargetRef};
+use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
+use acacia_animation3d::skinning::{Skin, SkinInfluence};
 use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
 use acacia_node::{remap_descendant_id, NodeFile, NodeHeader, NodeSettings};

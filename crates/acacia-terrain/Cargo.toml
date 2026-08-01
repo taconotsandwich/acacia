@@ -9,7 +9,7 @@ default = []
 # CPU core: data model, tile streaming logic, and node-file descriptor
 # registration. No authoring or source-format parser is included. No GPU or
 # render crate in the dependency tree, so a headless/server build can
-# select this alone. Mirrors the `acacia-cloth` / `acacia-animation`
+# select this alone. Mirrors the `acacia-cloth` / `acacia-animation3d`
 # `runtime` / `runtime-render` split.
 runtime = [
     "dep:acacia-api-desc",

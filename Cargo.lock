@@ -104,7 +104,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-animation"
+name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
@@ -279,7 +279,7 @@ dependencies = [
 name = "acacia-build"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
@@ -490,7 +490,7 @@ dependencies = [
 name = "acacia-editor"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
@@ -551,7 +551,7 @@ dependencies = [
 name = "acacia-editor-manifest"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
@@ -609,7 +609,7 @@ dependencies = [
 name = "acacia-editor-runtime"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
@@ -671,7 +671,7 @@ dependencies = [
 name = "acacia-editor-shell"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
@@ -766,7 +766,7 @@ dependencies = [
 name = "acacia-fbx"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-asset",
  "acacia-core",
  "acacia-import-test-support",
@@ -792,7 +792,7 @@ dependencies = [
 name = "acacia-gltf"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
@@ -928,7 +928,7 @@ dependencies = [
 name = "acacia-import"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
  "acacia-aseprite",
@@ -1208,7 +1208,7 @@ dependencies = [
 name = "acacia-model-import"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-asset",
  "acacia-binary",
@@ -1639,7 +1639,7 @@ dependencies = [
 name = "acacia-runtime"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
@@ -1779,7 +1779,7 @@ dependencies = [
 name = "acacia-scripting-ffi"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
+ "acacia-animation3d",
  "acacia-app",
  "acacia-audio",
  "acacia-behavior",

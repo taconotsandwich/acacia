@@ -3,7 +3,7 @@ use super::*;
 #[cfg(test)]
 mod cases {
     #[cfg(feature = "acacia-animation")]
-    use acacia_animation::{MorphTargetData, MorphTargetRef, MorphWeights};
+    use acacia_animation3d::{MorphTargetData, MorphTargetRef, MorphWeights};
     #[cfg(feature = "acacia-animation")]
     use acacia_core::AssetId;
     use acacia_ecs::world::World;

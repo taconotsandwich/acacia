@@ -112,7 +112,7 @@ editor-package-acacia-cloth = [
     "acacia-import/acacia-cloth",
 ]
 editor-package-acacia-animation = [
-    "dep:acacia-animation",
+    "dep:acacia-animation3d",
     "acacia-import/acacia-animation",
 ]
 editor-package-acacia-timeline = [
@@ -167,7 +167,7 @@ editor-package-acacia-post = [
 ]
 
 [dependencies]
-acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }

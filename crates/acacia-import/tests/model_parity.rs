@@ -52,7 +52,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_animation::{AnimationClip3D, MorphTargetData, Skeleton};
+use acacia_animation3d::{AnimationClip3D, MorphTargetData, Skeleton};
 use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
 use acacia_import::ArtifactChange;

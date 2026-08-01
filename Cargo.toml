@@ -92,7 +92,7 @@ members = [
     "crates/acacia-gizmos",
     "crates/acacia-line",
     "crates/acacia-vfx",
-    "crates/acacia-animation",
+    "crates/acacia-animation3d",
     "crates/acacia-cloth",
     "crates/acacia-tween",
     "crates/acacia-api-desc",
@@ -246,7 +246,7 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.acacia-render2d]
 opt-level = 3
-[profile.dev.package.acacia-animation]
+[profile.dev.package.acacia-animation3d]
 opt-level = 3
 
 # Release: the single size-tuned shipping profile (the former `dist` profile,

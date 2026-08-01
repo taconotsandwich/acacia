@@ -83,8 +83,8 @@ acacia-audio = [
 ]
 acacia-animation = [
     "acacia-core",
-    "dep:acacia-animation",
-    "acacia-animation/runtime",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
 ]
 acacia-camera = [
     "acacia-core",
@@ -180,7 +180,7 @@ acacia-post = [
 acacia-binary = { path = "../acacia-binary" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
 acacia-core = { path = "../acacia-core" }
-acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app" }

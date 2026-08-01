@@ -36,7 +36,7 @@ const E9_PACKAGE_WIDE_STEPS: &[&str] = &[
 ];
 
 const E10_PACKAGE_WIDE_STEPS: &[&str] = &[
-    "breadth.e10.acacia-animation",
+    "breadth.e10.acacia-animation3d",
     "breadth.e10.acacia-aseprite",
     "breadth.e10.acacia-asset",
     "breadth.e10.acacia-audio",
@@ -163,7 +163,7 @@ const E9_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
 ];
 
 const E10_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
-    ("breadth.e10.acacia-animation", "acacia_animation"),
+    ("breadth.e10.acacia-animation3d", "acacia_animation3d"),
     ("breadth.e10.acacia-aseprite", "acacia_aseprite"),
     ("breadth.e10.acacia-asset", "acacia_asset"),
     ("breadth.e10.acacia-audio", "acacia_audio"),

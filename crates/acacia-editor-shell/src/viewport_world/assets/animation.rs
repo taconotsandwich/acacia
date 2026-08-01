@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
-use acacia_animation::clip::AnimationClip3D;
-use acacia_animation::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
-use acacia_animation::graph::descriptor::AnimationGraphLoader;
-use acacia_animation::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights};
-use acacia_animation::skeleton::SkeletonLoader;
-use acacia_animation::skinning::{SkinLoader, SkinningData};
+use acacia_animation3d::clip::AnimationClip3D;
+use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
+use acacia_animation3d::graph::descriptor::AnimationGraphLoader;
+use acacia_animation3d::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights};
+use acacia_animation3d::skeleton::SkeletonLoader;
+use acacia_animation3d::skinning::{SkinLoader, SkinningData};
 use acacia_core::{Asset, AssetId, Entity, Resource};
 use acacia_ecs::World;
 use acacia_loader::{AssetLoader, AssetServer, Handle, HandleState, LoadContext};

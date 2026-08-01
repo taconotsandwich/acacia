@@ -8,9 +8,9 @@ use std::fs;
 use std::path::Path;
 
 #[cfg(feature = "acacia-animation")]
-use acacia_animation::clip::{LoopMode as LoopMode3D, RootMotionTrack};
+use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation")]
-use acacia_animation::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
+use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
 use acacia_asset::ImportOutput;
 use acacia_asset::{
@@ -504,7 +504,7 @@ fn import_animation_clip_3d(
         )));
     }
 
-    let mut clip = acacia_animation::AnimationClip3D::new(
+    let mut clip = acacia_animation3d::AnimationClip3D::new(
         file.skeleton.unwrap_or(AssetId::NIL),
         file.duration,
         file.sample_rate,

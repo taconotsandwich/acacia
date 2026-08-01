@@ -9,7 +9,7 @@ pub(super) fn exists(
         0 => gated_component_exists!(
             feature = "acacia-animation",
             world
-                .get_component::<acacia_animation::components::Animator3D>(entity)
+                .get_component::<acacia_animation3d::components::Animator3D>(entity)
                 .is_some()
         ),
         _ => None,

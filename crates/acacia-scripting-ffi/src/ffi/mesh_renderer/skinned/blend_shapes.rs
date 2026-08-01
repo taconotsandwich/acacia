@@ -1,4 +1,4 @@
-use acacia_animation::{MorphTargetData, MorphTargetRef, MorphWeights};
+use acacia_animation3d::{MorphTargetData, MorphTargetRef, MorphWeights};
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_render3d::SkinnedMeshRenderer;

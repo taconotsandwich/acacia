@@ -72,7 +72,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         not(feature = "editor-package-acacia-render3d")
     ))]
     if packages.contains("acacia-animation") {
-        _app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+        _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
     #[cfg(all(
         feature = "editor-package-acacia-animation",
@@ -80,9 +80,9 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     ))]
     if packages.contains("acacia-animation") {
         if packages.contains("acacia-render3d") {
-            _app.add_plugin(acacia_animation::AnimationPlugin);
+            _app.add_plugin(acacia_animation3d::AnimationPlugin);
         } else {
-            _app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+            _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
         }
     }
     #[cfg(feature = "editor-package-acacia-audio")]

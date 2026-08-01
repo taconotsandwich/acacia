@@ -10,9 +10,9 @@ use std::fs;
 use std::path::Path;
 
 #[cfg(feature = "animation")]
-use acacia_animation::graph::descriptor::encode_clip_graph_descriptor;
+use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 #[cfg(feature = "animation")]
-use acacia_animation::{
+use acacia_animation3d::{
     scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
     InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
 };
@@ -39,7 +39,7 @@ use crate::document::ModelInfluence;
 #[cfg(feature = "mesh")]
 use crate::document::ModelMesh;
 #[cfg(all(feature = "mesh", feature = "animation"))]
-use acacia_animation::{MorphTarget, MorphTargetData, Skin, SkinInfluence};
+use acacia_animation3d::{MorphTarget, MorphTargetData, Skin, SkinInfluence};
 #[cfg(feature = "mesh")]
 use acacia_mesh::{
     encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents, BoundingBox, Mesh,

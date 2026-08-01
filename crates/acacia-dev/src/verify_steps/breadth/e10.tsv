@@ -1,6 +1,6 @@
 step_id	name	package	selection	args	target	executed	required	ignored	digest	timeout	fixture	capability
-breadth.e10.acacia-animation	E10 acacia-animation breadth tests	acacia-animation	wide	test|-p|acacia-animation	doc:acacia_animation	0	-	-	a64870b9e6a78a8d75257332d37c7fda2f5554931432990d66775a9d65eb1b6f	600	none	none
-breadth.e10.acacia-animation	E10 acacia-animation breadth tests	acacia-animation	wide	test|-p|acacia-animation	lib	10	curve::tests::test_find_segment_basic	-	f640f83a2b30e4f91de24d315c4c57df4044c4cfa2c39aa5d603c38711b24f40	600	none	none
+breadth.e10.acacia-animation3d	E10 acacia-animation3d breadth tests	acacia-animation3d	wide	test|-p|acacia-animation3d	doc:acacia_animation3d	0	-	-	a64870b9e6a78a8d75257332d37c7fda2f5554931432990d66775a9d65eb1b6f	600	none	none
+breadth.e10.acacia-animation3d	E10 acacia-animation3d breadth tests	acacia-animation3d	wide	test|-p|acacia-animation3d	lib	10	curve::tests::test_find_segment_basic	-	f640f83a2b30e4f91de24d315c4c57df4044c4cfa2c39aa5d603c38711b24f40	600	none	none
 breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	doc:acacia_aseprite	0	-	-	a64870b9e6a78a8d75257332d37c7fda2f5554931432990d66775a9d65eb1b6f	600	none	none
 breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	lib	36	composite::blend::tests::multiply_matches_current_integer_channel_product	-	9867c2664e4998142112a5026c04005b59e61ce9082fd44699f3d89cdbe8e0ff	600	none	none
 breadth.e10.acacia-aseprite	E10 acacia-aseprite breadth tests	acacia-aseprite	wide	test|-p|acacia-aseprite	test:importer	6	analyzer_accepts_complete_settings	-	9546e0378ebe229c7a51ed1afb9cc0ef921abd361cc45ef052d369bc159bbcd7	600	none	none

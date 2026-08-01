@@ -315,7 +315,7 @@ fn skinned_two_clips_and_graph_wiring() {
 #[test]
 #[cfg(feature = "animation")]
 fn unskinned_node_animation_emits_controller_clip_and_target() {
-    use acacia_animation::{AnimationClip3D, Skeleton};
+    use acacia_animation3d::{AnimationClip3D, Skeleton};
 
     let Imported { result, _cache, .. } = import_fixture("unskinned_animated.fbx");
     let skeleton_output = result

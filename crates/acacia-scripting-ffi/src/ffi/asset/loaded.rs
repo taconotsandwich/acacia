@@ -1,5 +1,5 @@
 #[cfg(feature = "acacia-animation")]
-use acacia_animation::AnimationClip3D;
+use acacia_animation3d::AnimationClip3D;
 #[cfg(feature = "acacia-audio")]
 use acacia_audio::{AudioClip, AudioClipLoadType};
 #[cfg(feature = "acacia-render")]

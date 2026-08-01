@@ -9,7 +9,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
                     let layout = animator.parameter_layout.clone();
                     animator.set_float(&layout, &name, value);
@@ -23,7 +23,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
                     let layout = animator.parameter_layout.clone();
                     animator.set_bool(&layout, &name, value);
@@ -37,7 +37,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
                     let layout = animator.parameter_layout.clone();
                     animator.set_int(&layout, &name, value);
@@ -47,7 +47,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         AnimationCommand::SetAnimator3DTrigger { entity, name } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
                     let layout = animator.parameter_layout.clone();
                     animator.set_trigger(&layout, &name);
@@ -61,7 +61,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
                     let layout = animator.parameter_layout.clone();
                     animator
@@ -73,7 +73,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         AnimationCommand::SetAnimator3DSpeed { entity, speed } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
                     animator.speed = speed;
                 }
@@ -82,7 +82,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         AnimationCommand::SetAnimator3DEnabled { entity, enabled } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
                     animator.enabled = enabled;
                 }
@@ -91,7 +91,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         AnimationCommand::SetAnimator3DRootMotionMode { entity, mode } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
                     animator.root_motion_mode = mode;
                 }
@@ -106,12 +106,12 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 let montage_arc = world
                     .get_resource::<acacia_loader::AssetServer>()
                     .and_then(|srv| {
-                        srv.get_handle::<acacia_animation::montage::Montage>(montage_id)
+                        srv.get_handle::<acacia_animation3d::montage::Montage>(montage_id)
                     })
                     .and_then(|h| h.get());
                 if let (Some(montage_arc), Some(animator)) = (
                     montage_arc,
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity),
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity),
                 ) {
                     animator.play_montage(&montage_arc, montage_id, speed);
                 }
@@ -120,9 +120,9 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         AnimationCommand::StopMontage { entity, handle } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
-                    world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
+                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
                 {
-                    animator.montage_stop(acacia_animation::MontageHandle::from_raw(handle));
+                    animator.montage_stop(acacia_animation3d::MontageHandle::from_raw(handle));
                 }
             }
         }
@@ -132,9 +132,9 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
             section,
         } => {
             if world.is_alive(entity) {
-                let mh = acacia_animation::MontageHandle::from_raw(handle);
+                let mh = acacia_animation3d::MontageHandle::from_raw(handle);
                 let montage_id = world
-                    .get_component::<acacia_animation::components::Animator3D>(entity)
+                    .get_component::<acacia_animation3d::components::Animator3D>(entity)
                     .and_then(|a| {
                         a.montage_instances()
                             .values()
@@ -145,12 +145,14 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                     let montage_arc = world
                         .get_resource::<acacia_loader::AssetServer>()
                         .and_then(|srv| {
-                            srv.get_handle::<acacia_animation::montage::Montage>(montage_id)
+                            srv.get_handle::<acacia_animation3d::montage::Montage>(montage_id)
                         })
                         .and_then(|h| h.get());
                     if let (Some(montage_arc), Some(animator)) = (
                         montage_arc,
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity),
+                        world.get_component_mut::<acacia_animation3d::components::Animator3D>(
+                            entity,
+                        ),
                     ) {
                         animator.montage_jump_to_section(mh, &montage_arc, &section);
                     }

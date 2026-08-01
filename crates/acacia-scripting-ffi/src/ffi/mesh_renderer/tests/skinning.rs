@@ -108,12 +108,12 @@
         let morphs = MorphTargetData {
             vertex_count: 1,
             targets: vec![
-                acacia_animation::MorphTarget {
+                acacia_animation3d::MorphTarget {
                     name: "Blink".to_string(),
                     position_deltas: vec![[0.0, 0.1, 0.0]],
                     normal_deltas: vec![[0.0, 0.0, 0.0]],
                 },
-                acacia_animation::MorphTarget {
+                acacia_animation3d::MorphTarget {
                     name: "Smile".to_string(),
                     position_deltas: vec![[0.2, 0.0, 0.0]],
                     normal_deltas: vec![[0.0, 0.0, 0.0]],

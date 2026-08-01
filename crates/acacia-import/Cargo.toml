@@ -100,8 +100,8 @@ acacia-core = []
 acacia-input = ["acacia-core"]
 acacia-animation = [
     "acacia-core",
-    "dep:acacia-animation",
-    "acacia-animation/runtime",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
     "acacia-gltf?/animation",
     "acacia-fbx?/animation",
 ]
@@ -225,7 +225,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
-acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }

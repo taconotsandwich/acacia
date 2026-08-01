@@ -1,4 +1,4 @@
-use acacia_animation::root_motion::RootMotionMode;
+use acacia_animation3d::root_motion::RootMotionMode;
 use acacia_core::{AssetId, Entity};
 
 #[derive(Debug)]

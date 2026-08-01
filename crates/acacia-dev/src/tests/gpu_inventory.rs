@@ -1,5 +1,5 @@
 const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
-    "crates/acacia-animation/src/systems/tests/render_targets.rs",
+    "crates/acacia-animation3d/src/systems/tests/render_targets.rs",
     "crates/acacia-cloth/src/mesh_output.rs",
     "crates/acacia-editor-runtime/tests/render_frame.rs",
     "crates/acacia-editor-shell/src/app/background_work/model_thumbnails/tests.rs",
@@ -41,7 +41,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 
 const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     (
-        "crates/acacia-animation/src/systems/tests/render_targets.rs",
+        "crates/acacia-animation3d/src/systems/tests/render_targets.rs",
         "gpu.animation-morph-target",
     ),
     (

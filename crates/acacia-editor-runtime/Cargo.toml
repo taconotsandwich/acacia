@@ -77,7 +77,7 @@ editor-package-acacia-render3d = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
-    "acacia-animation?/runtime-render",
+    "acacia-animation3d?/runtime-render",
     "acacia-runtime/acacia-render3d",
 ]
 editor-package-acacia-terrain = [
@@ -111,7 +111,7 @@ editor-package-acacia-physics2d = [
 editor-package-acacia-physics3d = [
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
-    "acacia-animation?/physics",
+    "acacia-animation3d?/physics",
     "acacia-runtime/acacia-physics3d",
 ]
 editor-package-acacia-cloth = [
@@ -120,8 +120,8 @@ editor-package-acacia-cloth = [
     "acacia-runtime/acacia-cloth",
 ]
 editor-package-acacia-animation = [
-    "dep:acacia-animation",
-    "acacia-animation/runtime",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
     "acacia-runtime/acacia-animation",
 ]
 editor-package-acacia-timeline = [
@@ -194,7 +194,7 @@ acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-app = { path = "../acacia-app", features = ["authoring", "console", "native-plugin-dylib"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }

@@ -38,7 +38,7 @@ acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = 
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
-acacia-animation = { path = "../acacia-animation", default-features = false, optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
@@ -215,7 +215,7 @@ editor-package-acacia-render3d = [
     "dep:acacia-mesh",
     "dep:acacia-render3d",
     "acacia-post/post3d",
-    "acacia-animation?/runtime-render",
+    "acacia-animation3d?/runtime-render",
     "acacia-editor?/editor-package-acacia-render3d",
     "acacia-editor-manifest/editor-package-acacia-render3d",
     "acacia-editor-runtime/editor-package-acacia-render3d",
@@ -272,8 +272,8 @@ editor-package-acacia-cloth = [
     "acacia-editor-runtime/editor-package-acacia-cloth",
 ]
 editor-package-acacia-animation = [
-    "dep:acacia-animation",
-    "acacia-animation/runtime",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
     "acacia-editor?/editor-package-acacia-animation",
     "acacia-editor-manifest/editor-package-acacia-animation",
     "acacia-editor-runtime/editor-package-acacia-animation",

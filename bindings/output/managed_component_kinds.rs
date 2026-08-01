@@ -20,7 +20,7 @@ pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
 
 pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia_core::Entity, kind: u32) -> Option<bool> {
     match kind {
-        0 => Some(world.get_component::<acacia_animation::components::Animator3D>(entity).is_some()),
+        0 => Some(world.get_component::<acacia_animation3d::components::Animator3D>(entity).is_some()),
         1 => Some(world.get_component::<acacia_audio::AudioSource3D>(entity).is_some()),
         2 => Some(world.get_component::<acacia_audio::AudioListener3D>(entity).is_some()),
         3 => Some(matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Box { .. }))),
@@ -94,7 +94,7 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if !managed_component_category_exists(category) {
         return None;
     }
-    if managed_component_kind_in_category(0, category) && (world.get_component::<acacia_animation::components::Animator3D>(entity).is_some()) { return Some(0); }
+    if managed_component_kind_in_category(0, category) && (world.get_component::<acacia_animation3d::components::Animator3D>(entity).is_some()) { return Some(0); }
     if managed_component_kind_in_category(1, category) && (world.get_component::<acacia_audio::AudioSource3D>(entity).is_some()) { return Some(1); }
     if managed_component_kind_in_category(2, category) && (world.get_component::<acacia_audio::AudioListener3D>(entity).is_some()) { return Some(2); }
     if managed_component_kind_in_category(3, category) && (matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Box { .. }))) { return Some(3); }
@@ -168,7 +168,7 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
         return None;
     }
     let mut count = 0u32;
-    if managed_component_kind_in_category(0, category) && (world.get_component::<acacia_animation::components::Animator3D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(0, category) && (world.get_component::<acacia_animation3d::components::Animator3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(1, category) && (world.get_component::<acacia_audio::AudioSource3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(2, category) && (world.get_component::<acacia_audio::AudioListener3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(3, category) && (matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Box { .. }))) { count += 1; }
@@ -242,7 +242,7 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
         return None;
     }
     let mut current = 0u32;
-    if managed_component_kind_in_category(0, category) && (world.get_component::<acacia_animation::components::Animator3D>(entity).is_some()) { if current == index { return Some(0); } current += 1; }
+    if managed_component_kind_in_category(0, category) && (world.get_component::<acacia_animation3d::components::Animator3D>(entity).is_some()) { if current == index { return Some(0); } current += 1; }
     if managed_component_kind_in_category(1, category) && (world.get_component::<acacia_audio::AudioSource3D>(entity).is_some()) { if current == index { return Some(1); } current += 1; }
     if managed_component_kind_in_category(2, category) && (world.get_component::<acacia_audio::AudioListener3D>(entity).is_some()) { if current == index { return Some(2); } current += 1; }
     if managed_component_kind_in_category(3, category) && (matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Box { .. }))) { if current == index { return Some(3); } current += 1; }

@@ -2,7 +2,7 @@
 id = 0
 name = "Animator3D"
 csharp_type = "Animator3D"
-rust_probe = "world.get_component::<acacia_animation::components::Animator3D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_animation3d::components::Animator3D>(entity).is_some()"
 
 [[managed_components]]
 id = 1

@@ -112,8 +112,8 @@ editor-package-acacia-cloth = [
     "acacia-cloth/runtime-render",
 ]
 editor-package-acacia-animation = [
-    "dep:acacia-animation",
-    "acacia-animation/authoring",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/authoring",
 ]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation",
@@ -165,7 +165,7 @@ editor-package-acacia-compute = ["editor-package-acacia-render"]
 editor-package-acacia-post = ["editor-package-acacia-render"]
 
 [dependencies]
-acacia-animation = { path = "../acacia-animation", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app" }

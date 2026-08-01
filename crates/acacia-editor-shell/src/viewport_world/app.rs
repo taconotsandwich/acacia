@@ -60,12 +60,12 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
         feature = "editor-package-acacia-animation",
         feature = "editor-package-acacia-render3d"
     ))]
-    app.add_plugin(acacia_animation::AnimationPlugin);
+    app.add_plugin(acacia_animation3d::AnimationPlugin);
     #[cfg(all(
         feature = "editor-package-acacia-animation",
         not(feature = "editor-package-acacia-render3d")
     ))]
-    app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+    app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     #[cfg(feature = "editor-package-acacia-render2d")]
     render2d::add_plugins(&mut app);
     #[cfg(feature = "editor-package-acacia-physics2d")]
