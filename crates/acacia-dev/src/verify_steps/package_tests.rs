@@ -14,10 +14,10 @@ fn dev_test_step() -> Step {
                     "editor_mcp_tests_request_only_the_fixture_editor_feature",
                     "runtime_facing_crates_exclude_the_editor",
                 ],
-                6,
+                9,
             )
             .with_passed_inventory_digest(
-                "aca0ffe5359df8663fabacf6e7982bb621e49957f1d2ad3dfd032c97de870602",
+                "17baabe6397cc97f6537839240f1fb9afdb7ebae46822bdb4519d96155afbc3a",
             ),
         ],
     )
