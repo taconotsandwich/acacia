@@ -37,28 +37,65 @@ struct RuntimeBuildInput {
     cargo_features: Option<String>,
 }
 
-// The CLI is executed by this test, so it must be a host-native binary in a
-// directory this file dictates: an inherited CARGO_BUILD_TARGET would both pin
+pub(super) fn build_cli(workspace: &Path, cargo_lock: &CargoLockSnapshot) {
+    stage_host_binary(
+        workspace,
+        cargo_lock,
+        "Acacia CLI",
+        &["-p", "acacia-cli", "--features", "build"],
+        "acacia",
+    );
+    // A product build prepares its imports in a worker process the CLI resolves
+    // only as a sibling of the running host executable, so the worker is
+    // compiled into the same staged directory the CLI is compiled into.
+    stage_host_binary(
+        workspace,
+        cargo_lock,
+        "import worker",
+        &[
+            "-p",
+            "acacia-import",
+            "--bin",
+            "acacia-import-worker",
+            "--features",
+            "import-worker",
+        ],
+        "acacia-import-worker",
+    );
+}
+
+// The staged binaries are executed by this test, so they must be host-native in
+// a directory this file dictates: an inherited CARGO_BUILD_TARGET would both pin
 // the compile to a triple the test never chose and add a triple component to
 // the artifact path.
-pub(super) fn build_cli(workspace: &Path, cargo_lock: &CargoLockSnapshot) {
+fn stage_host_binary(
+    workspace: &Path,
+    cargo_lock: &CargoLockSnapshot,
+    label: &str,
+    selection: &[&str],
+    binary: &str,
+) {
     let status = Command::new("cargo")
         .current_dir(workspace)
         .env_remove("CARGO_BUILD_TARGET")
-        .args([
-            "build",
-            "--locked",
-            "-p",
-            "acacia-cli",
-            "--features",
-            "build",
-        ])
+        .args(["build", "--locked"])
+        .args(selection)
         .arg("--target-dir")
         .arg(workspace.join(CLI_TARGET_DIR))
         .status()
-        .expect("build Acacia CLI");
+        .unwrap_or_else(|error| panic!("build {label}: {error}"));
     cargo_lock.assert_unchanged();
-    assert!(status.success(), "Acacia CLI build failed: {status}");
+    assert!(status.success(), "{label} build failed: {status}");
+    let staged = staged_binary(workspace, binary);
+    assert!(
+        staged.is_file(),
+        "{label} build produced no binary at {}",
+        staged.display()
+    );
+}
+
+fn staged_binary(workspace: &Path, binary: &str) -> PathBuf {
+    workspace.join(CLI_TARGET_DIR).join("debug").join(binary)
 }
 
 pub(super) fn build_product(
@@ -67,7 +104,7 @@ pub(super) fn build_product(
     server: bool,
     cargo_lock: &CargoLockSnapshot,
 ) {
-    let cli = workspace.join(CLI_TARGET_DIR).join("debug/acacia");
+    let cli = staged_binary(workspace, "acacia");
     let mut command = Command::new(&cli);
     // The CLI compiles the host runtime into the workspace target directory and
     // resolves the artifact in the host-default layout, so it cannot inherit a
