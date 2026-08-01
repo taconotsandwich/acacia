@@ -123,7 +123,7 @@ pub(crate) fn loaded_asset<T: acacia_core::Asset>(handle: u64) -> Option<Arc<T>>
     feature = "acacia-video",
     all(
         feature = "acacia-audio",
-        any(feature = "internal-core2d", feature = "internal-core3d")
+        any(feature = "dimension-2d", feature = "dimension-3d")
     )
 ))]
 pub(crate) fn typed_asset_handle<T: acacia_core::Asset>(

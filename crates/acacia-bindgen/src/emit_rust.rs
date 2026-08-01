@@ -299,7 +299,7 @@ fn write_retention_cfg(out: &mut String, indent: &str, cfg: &FfiRetentionCfg) {
 
 fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg {
     if is_transform_2d_export(&function.name) {
-        return FfiRetentionCfg::Feature("internal-core2d".to_string());
+        return FfiRetentionCfg::Feature("dimension-2d".to_string());
     }
     if function.name.starts_with("acacia_terrain_editor_") {
         return FfiRetentionCfg::Feature("internal-terrain-authoring".to_string());
@@ -308,19 +308,13 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
         || function.name.starts_with("acacia_audio_listener2d")
         || function.name == "acacia_audio_play_at_2d"
     {
-        return FfiRetentionCfg::All(vec![
-            "acacia-audio".to_string(),
-            "internal-core2d".to_string(),
-        ]);
+        return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-2d".to_string()]);
     }
     if function.name.starts_with("acacia_audio_source3d")
         || function.name.starts_with("acacia_audio_listener3d")
         || function.name == "acacia_audio_play_at"
     {
-        return FfiRetentionCfg::All(vec![
-            "acacia-audio".to_string(),
-            "internal-core3d".to_string(),
-        ]);
+        return FfiRetentionCfg::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
     }
     // Blend-shape entry points on SkinnedMeshRenderer are only compiled when
     // acacia-scripting-ffi's `mesh_renderer::skinned::blend_shapes` submodule
@@ -395,7 +389,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-window");
     }
     if name.starts_with("acacia_entity_") && (name.ends_with("_3d") || name.contains("_3d_")) {
-        return Some("internal-core3d");
+        return Some("dimension-3d");
     }
     if name.starts_with("acacia_input") || name.starts_with("acacia_cursor") {
         return Some("acacia-input");

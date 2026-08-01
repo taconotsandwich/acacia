@@ -7,25 +7,25 @@ pub(super) fn exists(
 
     match kind {
         1 => gated_component_exists!(
-            all(feature = "acacia-audio", feature = "internal-core3d"),
+            all(feature = "acacia-audio", feature = "dimension-3d"),
             world
                 .get_component::<acacia_audio::AudioSource3D>(entity)
                 .is_some()
         ),
         2 => gated_component_exists!(
-            all(feature = "acacia-audio", feature = "internal-core3d"),
+            all(feature = "acacia-audio", feature = "dimension-3d"),
             world
                 .get_component::<acacia_audio::AudioListener3D>(entity)
                 .is_some()
         ),
         54 => gated_component_exists!(
-            all(feature = "acacia-audio", feature = "internal-core2d"),
+            all(feature = "acacia-audio", feature = "dimension-2d"),
             world
                 .get_component::<acacia_audio::AudioSource2D>(entity)
                 .is_some()
         ),
         55 => gated_component_exists!(
-            all(feature = "acacia-audio", feature = "internal-core2d"),
+            all(feature = "acacia-audio", feature = "dimension-2d"),
             world
                 .get_component::<acacia_audio::AudioListener2D>(entity)
                 .is_some()

@@ -4,13 +4,13 @@ pub(super) fn exists(
     kind: u32,
 ) -> Option<bool> {
     match kind {
-        #[cfg(feature = "internal-core3d")]
+        #[cfg(feature = "dimension-3d")]
         33 => Some(
             _world
                 .get_component::<acacia_ecs::transform3d::LocalTransform3D>(_entity)
                 .is_some(),
         ),
-        #[cfg(feature = "internal-core2d")]
+        #[cfg(feature = "dimension-2d")]
         53 => Some(
             _world
                 .get_component::<acacia_ecs::transform2d::LocalTransform2D>(_entity)

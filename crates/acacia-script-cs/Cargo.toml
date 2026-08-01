@@ -13,8 +13,8 @@ acacia-input = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-input",
 ]
-internal-core2d = ["acacia-scripting-ffi/internal-core2d"]
-internal-core3d = ["acacia-scripting-ffi/internal-core3d"]
+dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
+dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
 acacia-render = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-render",

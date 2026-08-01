@@ -248,7 +248,7 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D",
         ),
         "acacia-core" => None,
-        "engine" | "editor-core" | "internal-window" | "internal-core2d" | "internal-core3d" => {
+        "engine" | "editor-core" | "internal-window" | "dimension-2d" | "dimension-3d" => {
             None
         }
         _ => None,

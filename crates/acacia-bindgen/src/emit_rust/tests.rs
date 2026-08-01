@@ -292,16 +292,16 @@ fn spatial_audio_exports_require_the_matching_dimension() {
     let output = emit_rust_ffi_retain(&model);
 
     assert!(output.contains(
-        "#[cfg(all(feature = \"acacia-audio\", feature = \"internal-core2d\"))]\n        fn acacia_audio_source2d_add();"
+        "#[cfg(all(feature = \"acacia-audio\", feature = \"dimension-2d\"))]\n        fn acacia_audio_source2d_add();"
     ));
     assert!(output.contains(
-        "#[cfg(all(feature = \"acacia-audio\", feature = \"internal-core3d\"))]\n        fn acacia_audio_listener3d_get_volume();"
+        "#[cfg(all(feature = \"acacia-audio\", feature = \"dimension-3d\"))]\n        fn acacia_audio_listener3d_get_volume();"
     ));
     assert!(output.contains(
-        "#[cfg(all(feature = \"acacia-audio\", feature = \"internal-core2d\"))]\n        fn acacia_audio_play_at_2d();"
+        "#[cfg(all(feature = \"acacia-audio\", feature = \"dimension-2d\"))]\n        fn acacia_audio_play_at_2d();"
     ));
     assert!(output.contains(
-        "#[cfg(all(feature = \"acacia-audio\", feature = \"internal-core3d\"))]\n        fn acacia_audio_play_at();"
+        "#[cfg(all(feature = \"acacia-audio\", feature = \"dimension-3d\"))]\n        fn acacia_audio_play_at();"
     ));
 }
 
@@ -340,10 +340,10 @@ fn transform_2d_exports_require_the_core_2d_feature() {
     for name in names {
         assert!(is_transform_2d_export(name), "{name}");
         assert!(output.contains(&format!(
-            "#[cfg(feature = \"internal-core2d\")]\n        fn {name}();"
+            "#[cfg(feature = \"dimension-2d\")]\n        fn {name}();"
         )));
         assert!(output.contains(&format!(
-            "#[cfg(feature = \"internal-core2d\")]\n    black_box({name} as *const () as usize);"
+            "#[cfg(feature = \"dimension-2d\")]\n    black_box({name} as *const () as usize);"
         )));
     }
 }

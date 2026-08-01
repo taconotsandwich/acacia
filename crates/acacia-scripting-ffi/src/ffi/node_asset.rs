@@ -145,11 +145,11 @@ pub extern "C" fn acacia_node_asset_instantiate(
     let root_placement = if has_transform == 0 {
         None
     } else {
-        #[cfg(feature = "internal-core3d")]
+        #[cfg(feature = "dimension-3d")]
         {
             Some(acacia_node::NodeRootPlacement::D3(_transform.into()))
         }
-        #[cfg(not(feature = "internal-core3d"))]
+        #[cfg(not(feature = "dimension-3d"))]
         {
             set_last_error("3D root placement requires the 3D engine package");
             return FfiEntity(0);

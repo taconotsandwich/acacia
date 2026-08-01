@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_node_clone(
         let cloned = if has_transform_3d == 0 {
             world.clone_entity_recursive(source, parent)
         } else {
-            #[cfg(feature = "internal-core3d")]
+            #[cfg(feature = "dimension-3d")]
             {
                 world.clone_entity_recursive_with_transform_3d(
                     source,
@@ -101,7 +101,7 @@ pub unsafe extern "C" fn acacia_node_clone(
                     glam::Quat::from_xyzw(rot_x, rot_y, rot_z, rot_w),
                 )
             }
-            #[cfg(not(feature = "internal-core3d"))]
+            #[cfg(not(feature = "dimension-3d"))]
             {
                 set_last_error("3D transform overrides require the 3D engine package");
                 return StatusCode::DimensionMismatch;
