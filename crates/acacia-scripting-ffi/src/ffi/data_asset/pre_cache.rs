@@ -24,7 +24,9 @@ use super::{acacia_data_load, acacia_data_load_ref};
 ///
 /// Returns the number of registered managed assets cached, or the first load
 /// failure. Native-only `.acaciadata` entries are excluded by their unregistered
-/// managed type before loading.
+/// managed type before loading. A project that declares no `[AcaciaData]` types
+/// at all issues no `RegisterDataType` call, so it has no `DataAssetStore`; every
+/// entry is then native-only and nothing is cached.
 pub fn pre_cache_acaciadata(
     world: &mut acacia_ecs::World,
     label: Option<&str>,
@@ -32,14 +34,16 @@ pub fn pre_cache_acaciadata(
     let server = world
         .get_resource::<acacia_loader::AssetServer>()
         .ok_or_else(|| "pre_cache_acaciadata requires AssetServer".to_string())?;
-    let managed_types = world
-        .get_resource::<acacia_scripting_core::data_store::DataAssetStore>()
-        .ok_or_else(|| {
-            "pre_cache_acaciadata requires initialized managed data types".to_string()
-        })?;
+    // The store is created lazily by the first `RegisterDataType` call, so its
+    // absence means the project registered zero managed data-asset types -- not
+    // that registration has yet to run: every caller runs managed initialization
+    // as a hard gate ahead of this pass. An absent store therefore filters like
+    // an empty one, leaving every catalog entry native-only.
+    let managed_types = world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
     let ids: Vec<acacia_core::AssetId> = server.entry_ids_matching(|entry| {
         is_acaciadata_entry(entry)
-            && managed_types.registered_type_id(&entry.type_name).is_some()
+            && managed_types
+                .is_some_and(|types| types.registered_type_id(&entry.type_name).is_some())
             && match label {
                 Some(selected) => entry.labels.iter().any(|entry| entry == selected),
                 None => true,

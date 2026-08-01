@@ -324,6 +324,35 @@ fn pre_cache_excludes_unregistered_native_data_types() {
 }
 
 #[test]
+fn pre_cache_boots_a_project_with_no_managed_data_types() {
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    reset_for_test();
+
+    let id = acacia_core::AssetId::new();
+    let server = build_server_with(&[(
+        id,
+        "project://assets/settings/player.acaciadata",
+        bake("type = \"MobStatsData\"\nhp = 25\n"),
+        vec![],
+    )]);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(server);
+    // A project whose C# declares no [AcaciaData] type never calls
+    // RegisterDataType, so no DataAssetStore is ever inserted.
+    world.insert_resource(DataDispatcher {
+        load: Some(test_load_fn),
+        evict: None,
+        reload: None,
+    });
+
+    assert_eq!(pre_cache_acaciadata(&mut world, None).unwrap(), 0);
+    assert!(world.get_resource::<DataAssetStore>().is_none());
+    assert!(LOAD_CALLS.lock().unwrap().is_empty());
+}
+
+#[test]
 fn pre_cache_propagates_managed_load_failure() {
     let _guard = PRE_CACHE_TEST_LOCK
         .lock()
