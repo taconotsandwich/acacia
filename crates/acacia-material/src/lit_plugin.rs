@@ -2,8 +2,8 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, GpuDevice};
-use acacia_render::light::{DirectionalLight, PointLight, SpotLight};
 use acacia_render::RenderPipeline;
+use acacia_render3d::light::{DirectionalLight, PointLight, SpotLight};
 use glam::Vec3;
 
 use crate::gpu_driven_lit::{build_gpu_driven_lit_batches, GpuDrivenLitConfig, LitGpuCullFeature};

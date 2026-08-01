@@ -50,6 +50,7 @@ editor-host = [
     "acacia-physics3d?/authoring",
     "acacia-render?/authoring",
     "acacia-render2d?/authoring",
+    "acacia-render3d?/authoring",
     "acacia-terrain-runtime?/authoring",
     "acacia-tilemap?/authoring",
     "acacia-ui?/authoring",
@@ -121,6 +122,7 @@ server = [
     "acacia-net?/server",
     "acacia-window?/server",
     "acacia-render?/server",
+    "acacia-render3d?/server",
 ]
 web = []
 acacia-core = ["acacia-script-cs?/acacia-core"]
@@ -194,7 +196,7 @@ acacia-render3d = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "acacia-post/post3d",
-    "acacia-render/render3d",
+    "dep:acacia-render3d",
     "internal-core3d",
     "acacia-animation?/runtime-render",
     "acacia-script-cs?/acacia-render3d",
@@ -406,6 +408,7 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }

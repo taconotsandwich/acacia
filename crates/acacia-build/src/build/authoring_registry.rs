@@ -42,15 +42,15 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-render3d"],
         |registry| {
-            acacia_render::camera_serde::register_camera_descriptor(registry);
-            acacia_render::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
-            acacia_render::mesh_filter_serde::register_mesh_filter_descriptor(registry);
-            acacia_render::node_descriptors::register_skinned_mesh_renderer_descriptor(registry);
-            acacia_render::node_descriptors::register_billboard_renderer_descriptor(registry);
-            acacia_render::node_descriptors::register_decal_descriptor(registry);
-            acacia_render::node_descriptors::register_directional_light_descriptor(registry);
-            acacia_render::node_descriptors::register_point_light_descriptor(registry);
-            acacia_render::node_descriptors::register_spot_light_descriptor(registry);
+            acacia_render3d::camera_serde::register_camera_descriptor(registry);
+            acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
+            acacia_render3d::mesh_filter_serde::register_mesh_filter_descriptor(registry);
+            acacia_render3d::node_descriptors::register_skinned_mesh_renderer_descriptor(registry);
+            acacia_render3d::node_descriptors::register_billboard_renderer_descriptor(registry);
+            acacia_render3d::node_descriptors::register_decal_descriptor(registry);
+            acacia_render3d::node_descriptors::register_directional_light_descriptor(registry);
+            acacia_render3d::node_descriptors::register_point_light_descriptor(registry);
+            acacia_render3d::node_descriptors::register_spot_light_descriptor(registry);
         },
     );
 

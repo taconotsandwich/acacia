@@ -10,7 +10,7 @@
 //!
 //! There is no GPU in CI, so the compute dispatches and the indirect draw here
 //! cannot be runtime-verified — only that they compile and mirror the engine's
-//! compute path (`acacia_render::gpu_cull`). Every system/feature in this module
+//! compute path (`acacia_render3d::gpu_cull`). Every system/feature in this module
 //! is a silent no-op without a `GpuDevice` / `VfxGpuPipelines`, exactly like the
 //! CPU render feature, so the module is safe to register in headless builds. The
 //! CPU-testable seams (variant keys, dispatch math, buffer pool, budget, spawn

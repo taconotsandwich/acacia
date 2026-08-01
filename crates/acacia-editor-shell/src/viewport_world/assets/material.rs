@@ -8,7 +8,7 @@ use acacia_material::material::PBR_TEXTURE_SLOT_COUNT;
 use acacia_material::{
     Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader,
 };
-use acacia_render::components::{MaterialId, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshRenderer};
 
 #[derive(Default)]
 struct DirectHydratedMaterialIds {

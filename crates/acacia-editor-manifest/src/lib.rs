@@ -39,10 +39,10 @@ use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_physics2d_rapier::Physics2DPlugin;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::Physics3DPlugin;
-#[cfg(feature = "editor-package-acacia-render3d")]
-use acacia_render::Render3DPlugin;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_render2d::SpritePlugin;
+#[cfg(feature = "editor-package-acacia-render3d")]
+use acacia_render3d::Render3DPlugin;
 #[cfg(feature = "editor-package-acacia-terrain")]
 use acacia_terrain::TerrainPlugin;
 #[cfg(feature = "editor-package-acacia-tilemap")]

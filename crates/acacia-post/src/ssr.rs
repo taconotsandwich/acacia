@@ -29,9 +29,9 @@ use acacia_gpu::{
 use acacia_render::context::ComputePassContext;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::skybox::Skybox;
-use acacia_render::Camera3D;
-use acacia_render::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
+use acacia_render3d::skybox::Skybox;
+use acacia_render3d::Camera3D;
+use acacia_render3d::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use glam::Mat4;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};

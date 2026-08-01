@@ -1,7 +1,7 @@
 use acacia_animation::{MorphTargetData, MorphTargetRef, MorphWeights};
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_render::SkinnedMeshRenderer;
+use acacia_render3d::SkinnedMeshRenderer;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};

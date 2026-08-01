@@ -18,8 +18,8 @@ use acacia_loader::{AssetEvent, Handle};
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, encode_mesh, plane_mesh, sphere_mesh, LodLevel, Mesh};
 use acacia_node::{NodeData, NodeFile, NodeHeader};
-use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
-use acacia_render::light::{DirectionalLight, PointLight};
+use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::light::{DirectionalLight, PointLight};
 use glam::{Quat, Vec3};
 use uuid::Uuid;
 

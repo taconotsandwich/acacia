@@ -3,8 +3,8 @@ use acacia_gpu::GpuDevice;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::skybox::Skybox;
 use acacia_render::RenderTargetSettings;
+use acacia_render3d::skybox::Skybox;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;

@@ -7,12 +7,12 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, SamplerCache, Tex2DRegistry, TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
-use acacia_render::components::{
+use acacia_render3d::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer,
 };
-use acacia_render::gpu_mesh::GpuMesh;
-use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
-use acacia_render::{
+use acacia_render3d::gpu_mesh::GpuMesh;
+use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
+use acacia_render3d::{
     Camera3D, CameraOverlayStack, IndirectDrawBuffer, InstanceBuffer, LodCrossfade, LodIndex,
     MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer,
 };
@@ -53,7 +53,7 @@ pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
 
         for job in jobs {
             prepare_camera_render_job(world, &job);
-            let current_view = acacia_render::CurrentRenderView::from_camera3d(
+            let current_view = acacia_render3d::current_render_view_from_camera3d(
                 job.entity,
                 &job.camera,
                 &job.transform,

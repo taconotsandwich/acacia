@@ -9,7 +9,7 @@ acacia-gpu = { path = "../acacia-gpu" }
 
 [dev-dependencies]
 acacia-post = { path = "../acacia-post", features = ["shader-authoring"] }
-acacia-render = { path = "../acacia-render", features = ["render3d", "shader-authoring"] }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = [
     "particles3d",

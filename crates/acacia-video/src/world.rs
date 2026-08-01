@@ -31,7 +31,7 @@ use acacia_gpu::{
 };
 use acacia_loader::{AssetServer, Handle};
 use acacia_material::MaterialStore;
-use acacia_render::MeshRenderer;
+use acacia_render3d::MeshRenderer;
 
 use crate::clip::VideoClip;
 use crate::components::{VideoPlayer, VideoRenderMode};

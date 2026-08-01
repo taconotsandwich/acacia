@@ -21,8 +21,8 @@
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
-use acacia_render::skybox::Skybox;
-use acacia_render::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
+use acacia_render3d::skybox::Skybox;
+use acacia_render3d::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 /// Change-detection state for [`build_ibl_from_skybox`].

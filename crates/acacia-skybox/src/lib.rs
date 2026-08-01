@@ -6,7 +6,7 @@
 use acacia_app::{App, Plugin};
 
 pub use acacia_material::skybox_feature::{SkyboxFeature, SkyboxParams, SkyboxPipelineRes};
-pub use acacia_render::skybox::Skybox;
+pub use acacia_render3d::skybox::Skybox;
 
 /// Inserts the active skybox resource used by `SkyboxFeature`.
 ///

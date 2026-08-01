@@ -82,7 +82,7 @@ pub unsafe extern "C" fn acacia_camera3d_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<acacia_render::Camera3D>(e) {
+        match world.get_component::<acacia_render3d::Camera3D>(e) {
             Some(cam) => {
                 let ffi_cam = if acacia_scripting_core::script_commands::is_deferred() {
                     acacia_scripting_core::script_commands::overlay_get_camera(e)
@@ -172,7 +172,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> Status
     match with_world(|world| {
         let mut best: Option<(acacia_core::Entity, i32)> = None;
         for entity in world.all_entities() {
-            if let Some(cam) = world.get_component::<acacia_render::Camera3D>(entity) {
+            if let Some(cam) = world.get_component::<acacia_render3d::Camera3D>(entity) {
                 if cam.enabled
                     && cam.render_type == acacia_render::CameraRenderType::Base
                     && best.is_none_or(|(_, p)| cam.priority > p)
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> 
             return u32::MAX;
         }
         world
-            .get_component::<acacia_render::Camera3D>(e)
+            .get_component::<acacia_render3d::Camera3D>(e)
             .map(|camera| camera.culling_mask)
             .unwrap_or(u32::MAX)
     })
@@ -244,7 +244,7 @@ pub unsafe extern "C" fn acacia_camera3d_set_culling_mask(
                 .map(ffi_from_pending_camera)
                 .or_else(|| {
                     world
-                        .get_component::<acacia_render::Camera3D>(e)
+                        .get_component::<acacia_render3d::Camera3D>(e)
                         .cloned()
                         .map(FfiCamera3D::from)
                 })
@@ -274,7 +274,7 @@ pub unsafe extern "C" fn acacia_camera3d_set_culling_mask(
             return StatusCode::EntityDead;
         }
         let mut camera = world
-            .get_component::<acacia_render::Camera3D>(e)
+            .get_component::<acacia_render3d::Camera3D>(e)
             .cloned()
             .unwrap_or_default();
         camera.culling_mask = mask;

@@ -9,7 +9,7 @@ mod cases {
     use acacia_ecs::world::World;
     #[cfg(feature = "acacia-animation")]
     use acacia_loader::Handle;
-    use acacia_render::{
+    use acacia_render3d::{
         BillboardRenderer, Decal, DecalChannels, MeshFilter, MeshRenderer, SkinnedMeshRenderer,
     };
 

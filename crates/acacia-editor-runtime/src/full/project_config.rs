@@ -52,7 +52,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     // without a GPU device, so the physics and scripting backends can install it.
     #[cfg(feature = "editor-package-acacia-render3d")]
     if packages.contains("acacia-render3d") {
-        _app.add_plugin(acacia_render::Render3DPlugin);
+        _app.add_plugin(acacia_render3d::Render3DPlugin);
     }
     #[cfg(feature = "editor-package-acacia-compute")]
     if packages.contains("acacia-compute") {

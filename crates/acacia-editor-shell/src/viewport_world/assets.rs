@@ -4,7 +4,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
-use acacia_render::components::MeshFilter;
+use acacia_render3d::components::MeshFilter;
 
 #[cfg(feature = "editor-package-acacia-animation")]
 #[path = "assets/animation.rs"]

@@ -217,7 +217,7 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
     {
         assert_eq!(
             outer_world
-                .resource::<acacia_render::CameraOverlayStack>()
+                .resource::<acacia_render3d::CameraOverlayStack>()
                 .overlays(base_camera),
             [overlay_camera]
         );

@@ -21,6 +21,7 @@ acacia-project = { path = "../acacia-project" }
 # binary pipeline payload baked into runtime.bin. The `authoring` feature enables
 # the config codec (`PipelineConfig::to_binary`); no GPU device is created here.
 acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

@@ -20,8 +20,9 @@ acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
-acacia-render = { path = "../acacia-render", features = ["render3d"] }
+acacia-render = { path = "../acacia-render" }
 acacia-render2d = { path = "../acacia-render2d" }
+acacia-render3d = { path = "../acacia-render3d" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-vfx = { path = "../acacia-vfx" }
 acacia-window = { path = "../acacia-window" }
@@ -32,5 +33,6 @@ acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
 glam.workspace = true
 uuid.workspace = true

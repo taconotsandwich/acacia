@@ -11,8 +11,8 @@ use acacia_gpu::{
 };
 use acacia_image::{Image, ImageFormat};
 use acacia_loader::Handle;
-use acacia_render::gpu_mesh::GpuMesh;
-use acacia_render::{
+use acacia_render3d::gpu_mesh::GpuMesh;
+use acacia_render3d::{
     DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, MaterialId,
 };
 use glam::{Mat4, Vec3};

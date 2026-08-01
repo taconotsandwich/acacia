@@ -1,5 +1,5 @@
 use super::common::{write_mesh_filter, FfiMeshFilter};
-use acacia_render::MeshFilter;
+use acacia_render3d::MeshFilter;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};

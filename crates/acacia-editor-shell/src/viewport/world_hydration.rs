@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_loader::AssetEvent;
-use acacia_render::components::MeshFilter;
+use acacia_render3d::components::MeshFilter;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use crate::viewport_world::hydrate_ui_document_assets;

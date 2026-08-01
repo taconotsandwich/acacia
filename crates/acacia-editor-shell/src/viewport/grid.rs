@@ -2,7 +2,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, BoundingBox, Mesh, VertexFormat};
-use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
 pub(super) const EDITOR_GRID_HALF_EXTENT: f32 = 50.0;

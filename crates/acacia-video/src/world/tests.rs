@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_material::pbr::PbrMaterial;
-use acacia_render::MaterialId;
+use acacia_render3d::MaterialId;
 
 use crate::clip::{VideoClip, VideoClipLoader};
 use crate::components::VideoPlayer;

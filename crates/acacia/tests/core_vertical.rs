@@ -4,9 +4,9 @@ use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia::input::{InputPlugin, InputResource};
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
 use acacia::physics::{Collider3D, ColliderProps3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
-use acacia::render::{
-    Camera3D, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, Render3DPlugin, RenderGraph,
-    RenderPipeline,
+use acacia::render::{RenderGraph, RenderPipeline};
+use acacia::render3d::{
+    Camera3D, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, Render3DPlugin,
 };
 use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
 use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};

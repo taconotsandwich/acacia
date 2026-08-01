@@ -22,8 +22,8 @@ use acacia_gpu::{
 };
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::shadow::ShadowUniformBuffer;
-use acacia_render::Camera3D;
+use acacia_render3d::shadow::ShadowUniformBuffer;
+use acacia_render3d::Camera3D;
 use glam::Mat4;
 
 use crate::VolumetricConfig;

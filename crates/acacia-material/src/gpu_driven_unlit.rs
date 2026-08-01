@@ -4,7 +4,7 @@
 //! The homogeneous (#4), multi-mesh (#5), and bindless (#15) GPU-driven draw
 //! branches already live in [`crate::features::OpaqueUnlitFeature`]; they fire
 //! when the opt-in resources ([`GpuDrivenDraw`], [`BindlessDraw`],
-//! [`acacia_render::MultiBatchArgs`], [`BindlessTextures`]) are present and the
+//! [`acacia_render3d::MultiBatchArgs`], [`BindlessTextures`]) are present and the
 //! GPU culling buffers exist in the graph. What was missing was a *producer*:
 //! something that takes a real scene's visible unlit draws and populates those
 //! inputs. This module is that producer, in two layers:
@@ -43,8 +43,8 @@
 //!   its bindless slot, rebuilt against a white fallback.
 //!
 //! The result ([`UnlitBatches`]) carries those resources plus the per-batch
-//! culling parameters ([`acacia_render::MultiBatchCull`]) the caller feeds to a
-//! frustum-only [`acacia_render::gpu_cull::GpuCullFeature`]. Inserting the
+//! culling parameters ([`acacia_render3d::MultiBatchCull`]) the caller feeds to a
+//! frustum-only [`acacia_render3d::gpu_cull::GpuCullFeature`]. Inserting the
 //! returned resources into the world and scheduling that cull feature makes the
 //! existing GPU-driven draw branch fire and reproduce the legacy image.
 //!
@@ -61,14 +61,14 @@ use acacia_gpu::{
     BindGroupHandle, BufferHandle, BufferStore, GpuDevice, TextureHandle, TextureStore,
 };
 use acacia_mesh::{VertexFormat, SURFACE_VERTEX_STRIDE};
-use acacia_render::components::{MeshFilter, MeshRenderer};
 use acacia_render::feature::RenderFeature;
-use acacia_render::gpu_cull::{GpuCullFeature, MultiBatchCull};
-use acacia_render::gpu_mesh::GpuMesh;
 use acacia_render::graph::RenderGraph;
-use acacia_render::lod::LodIndex;
-use acacia_render::visibility::{bounding_sphere, VisibilityBitset};
-use acacia_render::{
+use acacia_render3d::components::{MeshFilter, MeshRenderer};
+use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
+use acacia_render3d::gpu_mesh::GpuMesh;
+use acacia_render3d::lod::LodIndex;
+use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
+use acacia_render3d::{
     DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MultiBatchArgs,
 };
 use glam::Mat4;

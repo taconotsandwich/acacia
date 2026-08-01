@@ -12,7 +12,7 @@ use acacia_mesh::{cube_mesh, encode_mesh, sphere_mesh};
 use acacia_node::{
     remap_descendant_id, NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData,
 };
-use acacia_render::components::{MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MeshFilter, MeshRenderer};
 use uuid::Uuid;
 
 use super::ViewportRenderer;

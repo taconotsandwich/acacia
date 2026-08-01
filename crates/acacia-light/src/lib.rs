@@ -10,12 +10,12 @@ pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSam
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
 
-pub use acacia_render::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
-pub use acacia_render::{
+pub use acacia_render3d::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
+pub use acacia_render3d::{
     register_directional_light_descriptor, register_point_light_descriptor,
     register_spot_light_descriptor,
 };
-pub use acacia_render::{
+pub use acacia_render3d::{
     IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, BRDF_LUT_SIZE, IRRADIANCE_FACE_SIZE,
     PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
 };

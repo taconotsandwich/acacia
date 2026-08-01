@@ -11,7 +11,7 @@
 //! `acacia_node::default_descriptor_key_for_component` but nothing registers
 //! under it).
 //!
-//! This mirrors `acacia_render::node_descriptors` for analogous plain-serde
+//! This mirrors `acacia_render3d::node_descriptors` for analogous plain-serde
 //! components (e.g. `BillboardRenderer`): each emitter is registered via
 //! [`NodeComponentRegistry::register_with_default_component_descriptor`], which
 //! reuses the derived `serde` serialize/deserialize (so the on-disk authored

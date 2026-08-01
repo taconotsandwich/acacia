@@ -50,7 +50,7 @@ acacia-render3d = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "acacia-post/post3d",
-    "acacia-render/render3d",
+    "dep:acacia-render3d",
     "internal-core3d",
 ]
 acacia-ui = [
@@ -208,6 +208,7 @@ acacia-profiler = { path = "../acacia-profiler" }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }

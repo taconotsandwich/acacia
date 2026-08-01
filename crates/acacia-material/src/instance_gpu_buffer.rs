@@ -1,6 +1,6 @@
-//! GPU-side storage buffer that mirrors `acacia_render::InstanceBuffer`.
+//! GPU-side storage buffer that mirrors `acacia_render3d::InstanceBuffer`.
 //!
-//! The CPU-side [`acacia_render::InstanceBuffer`] resource is populated each
+//! The CPU-side [`acacia_render3d::InstanceBuffer`] resource is populated each
 //! frame by `extract_instance_buffer_system`. This module owns the matching
 //! GPU buffer + bind group used by the PBR/Lit/Stylized/Unlit pipelines.
 //!
@@ -21,10 +21,10 @@ use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferDescriptor,
     BufferHandle, BufferStore, GpuDevice, SamplerCache, TextureStore,
 };
-use acacia_render::{InstanceBuffer, InstanceData};
+use acacia_render3d::{InstanceBuffer, InstanceData};
 
 /// Default starting capacity (in instances) for the GPU instance buffer.
-/// Mirrors `acacia_render::InstanceBuffer`'s `DEFAULT_CAPACITY` so a fresh
+/// Mirrors `acacia_render3d::InstanceBuffer`'s `DEFAULT_CAPACITY` so a fresh
 /// pipeline holds the same number of entries on both sides.
 pub const DEFAULT_INSTANCE_CAPACITY: u32 = 4096;
 

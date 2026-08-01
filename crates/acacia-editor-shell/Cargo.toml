@@ -69,6 +69,7 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 # Keep the default runtime features (C# `scripting`) and additionally opt the
 # editor into the native Rust-script host, matching acacia-editor-runtime so
 # play mode loads native plugins + their Rust scripts.
@@ -210,6 +211,7 @@ editor-package-acacia-render3d = [
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
+    "dep:acacia-render3d",
     "acacia-post/post3d",
     "acacia-animation?/runtime-render",
     "acacia-editor?/editor-package-acacia-render3d",

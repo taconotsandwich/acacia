@@ -2,8 +2,8 @@ use acacia_gizmos::{gizmo_screen_scale, GizmoAxis, GizmoTool};
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, Mesh};
-use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
-use acacia_render::{Camera3D, Projection};
+use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, Projection};
 use glam::{Quat, Vec3};
 
 use super::gizmo_drag::{hit_test_axis, GizmoCamera, GizmoDrag};

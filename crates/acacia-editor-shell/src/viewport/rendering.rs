@@ -1,7 +1,8 @@
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_render::components::MeshRenderer;
-use acacia_render::{Camera3D, CameraClearMode, Projection};
+use acacia_render::CameraClearMode;
+use acacia_render3d::components::MeshRenderer;
+use acacia_render3d::{Camera3D, Projection};
 
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};

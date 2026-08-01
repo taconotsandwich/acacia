@@ -112,14 +112,14 @@ fn enter_round_trips_render3d_components_in_headless_play() {
         session
             .app
             .world
-            .get_component::<acacia_render::Camera3D>(entity)
+            .get_component::<acacia_render3d::Camera3D>(entity)
             .is_some(),
         "Camera3D must load into the headless play world"
     );
     let light = session
         .app
         .world
-        .get_component::<acacia_render::DirectionalLight>(entity)
+        .get_component::<acacia_render3d::DirectionalLight>(entity)
         .expect("DirectionalLight3D must load into the headless play world");
     assert_eq!(light.intensity, 2.5);
 

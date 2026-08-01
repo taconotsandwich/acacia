@@ -1,4 +1,4 @@
-use acacia_render::{SkinInfluence, SkinnedMeshRenderer};
+use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};

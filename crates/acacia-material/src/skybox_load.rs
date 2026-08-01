@@ -21,8 +21,8 @@ use acacia_ecs::{Resource, World};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureHandle, TextureStore};
 use acacia_image::Image;
 use acacia_loader::{AssetServer, Handle, HandleState};
-use acacia_render::skybox::Skybox;
 use acacia_render::RenderTargetSettings;
+use acacia_render3d::skybox::Skybox;
 use acacia_shader::ShaderVariantCache;
 
 use crate::camera_uniforms::CameraUniformBuffer;

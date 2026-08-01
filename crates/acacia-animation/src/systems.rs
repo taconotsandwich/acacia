@@ -10,7 +10,7 @@ use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::Mesh;
-use acacia_render::{
+use acacia_render3d::{
     MeshFilter, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence, SkinnedMeshRenderer,
 };
 use glam::{Mat4, Vec3};

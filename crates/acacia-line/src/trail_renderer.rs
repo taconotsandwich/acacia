@@ -516,7 +516,7 @@ pub fn trail_renderer_update(
 
 pub fn trail_renderer_rebuild_meshes(
     mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D)>,
-    cameras: Query<'_, (&acacia_render::Camera3D, &GlobalTransform3D)>,
+    cameras: Query<'_, (&acacia_render3d::Camera3D, &GlobalTransform3D)>,
 ) {
     let camera_position = active_camera_position(cameras);
     for (trail, transform) in trails.iter_mut() {

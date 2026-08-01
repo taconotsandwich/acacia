@@ -75,6 +75,7 @@ editor-package-acacia-render3d = [
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
+    "dep:acacia-render3d",
     "acacia-animation?/runtime-render",
     "acacia-runtime/acacia-render3d",
 ]
@@ -236,6 +237,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", features = ["author
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }

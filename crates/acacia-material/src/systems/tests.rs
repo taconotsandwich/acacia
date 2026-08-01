@@ -3,8 +3,8 @@ use acacia_ecs::World;
 use acacia_render::camera::{CameraViewport, CameraViewportPixels};
 use acacia_render::graph::RenderGraph;
 use acacia_render::pipeline::RenderPipeline;
-use acacia_render::visibility::VisibilityBitset;
-use acacia_render::Projection;
+use acacia_render3d::visibility::VisibilityBitset;
+use acacia_render3d::Projection;
 use glam::{Quat, Vec2, Vec3};
 
 fn make_camera() -> Camera3D {

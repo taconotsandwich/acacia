@@ -1,6 +1,5 @@
 //! Constructors for the authored render features `acacia-material` (together with
-//! `acacia-post`'s `post3d` passes and `acacia-render`'s `render3d` gate)
-//! implements.
+//! `acacia-post`'s `post3d` passes and the `acacia-render3d` crate) implements.
 //!
 //! [`register_authored_feature_constructors`] fills the world's
 //! [`RenderFeatureConstructorRegistry`] with a constructor for every catalog
@@ -11,11 +10,9 @@
 //! themselves from `acacia-post`.
 
 use acacia_post::{DepthCopyFeature, SsaoConfig, SsaoFeature};
-use acacia_render::config::settings::{
-    indirect_draw_config_from_settings, setting_f32, setting_u32, setting_u32_at_least,
-};
+use acacia_render::config::settings::{setting_f32, setting_u32, setting_u32_at_least};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::IndirectDrawFeature;
+use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawFeature};
 
 use crate::{
     DecalFeature, DeferredLightingFeature, ForwardPlusConfig, ForwardPlusLightingFeature,

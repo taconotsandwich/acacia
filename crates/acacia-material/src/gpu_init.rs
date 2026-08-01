@@ -2,8 +2,8 @@ use acacia_gpu::{
     BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferStore, GpuDevice, SamplerCache,
     SamplerHandle, TextureHandle, TextureStore,
 };
-use acacia_render::shadow::ShadowConfig;
 use acacia_render::RenderTargetSettings;
+use acacia_render3d::shadow::ShadowConfig;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;
