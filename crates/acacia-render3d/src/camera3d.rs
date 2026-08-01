@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Component, GlobalTransform3D, Resource, World};
 use glam::{Mat4, Vec3, Vec4};
 
-use crate::camera::{
+use acacia_render::camera::{
     CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
 };
 
@@ -174,15 +174,21 @@ impl Camera3D {
     }
 }
 
-impl CurrentRenderView {
-    pub fn from_camera3d(entity: Entity, camera: &Camera3D, transform: &GlobalTransform3D) -> Self {
-        Self {
-            entity: Some(entity),
-            space: RenderViewSpace::World3D,
-            view_projection: camera.projection_matrix() * camera.view_matrix(transform),
-            camera_rotation: transform.rotation,
-            target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
-        }
+/// Build the neutral [`CurrentRenderView`] contract from an authored 3D camera.
+///
+/// `CurrentRenderView` is owned by the dimension-neutral render core, so the
+/// 3D constructor is a free function here rather than an inherent method.
+pub fn current_render_view_from_camera3d(
+    entity: Entity,
+    camera: &Camera3D,
+    transform: &GlobalTransform3D,
+) -> CurrentRenderView {
+    CurrentRenderView {
+        entity: Some(entity),
+        space: RenderViewSpace::World3D,
+        view_projection: camera.projection_matrix() * camera.view_matrix(transform),
+        camera_rotation: transform.rotation,
+        target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
     }
 }
 
@@ -222,5 +228,4 @@ impl Frustum {
 }
 
 #[cfg(test)]
-#[path = "camera/tests.rs"]
 mod tests;

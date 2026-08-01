@@ -1502,8 +1502,6 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-gpu-test-support",
- "acacia-loader",
- "acacia-mesh",
  "acacia-node",
  "acacia-profiler",
  "acacia-shader",
@@ -1512,14 +1510,12 @@ dependencies = [
  "glam 0.30.10",
  "half",
  "insta",
- "proptest",
  "rayon",
  "serde",
  "smallvec",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -1547,6 +1543,29 @@ dependencies = [
  "serde",
  "toml 0.8.23",
  "tracing",
+]
+
+[[package]]
+name = "acacia-render3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-loader",
+ "acacia-mesh",
+ "acacia-node",
+ "acacia-render",
+ "acacia-shader",
+ "acacia-wgsl-minify",
+ "bytemuck",
+ "glam 0.30.10",
+ "proptest",
+ "serde",
+ "uuid",
 ]
 
 [[package]]

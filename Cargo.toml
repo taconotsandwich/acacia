@@ -38,6 +38,7 @@ members = [
     "crates/acacia-gpu",
     "crates/acacia-gpu-test-support",
     "crates/acacia-render",
+    "crates/acacia-render3d",
     "crates/acacia-material",
     "crates/acacia-physics3d",
     "crates/acacia-physics3d-rapier",

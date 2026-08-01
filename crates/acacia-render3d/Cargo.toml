@@ -1,0 +1,47 @@
+[package]
+name = "acacia-render3d"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+    "acacia-render/authoring",
+]
+# W7: workspace-wide `server` feature gate. Mirrors acacia-render so a server
+# build that deliberately keeps the 3D render domain forwards the cfg to GPU.
+server = ["acacia-render/server", "acacia-gpu/server"]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-loader = { path = "../acacia-loader" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-3d"] }
+acacia-render = { path = "../acacia-render" }
+acacia-shader = { path = "../acacia-shader" }
+glam.workspace = true
+bytemuck.workspace = true
+serde.workspace = true
+
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-gpu = { path = "../acacia-gpu" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+proptest.workspace = true
+uuid.workspace = true

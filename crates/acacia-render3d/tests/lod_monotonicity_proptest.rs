@@ -5,11 +5,11 @@
 //!
 //!     `lod_screen_size(d1) > lod_screen_size(d2)` whenever `d1 < d2`
 //!
-//! The pure function under test is `acacia_render::lod_screen_size`. There
+//! The pure function under test is `acacia_render3d::lod_screen_size`. There
 //! is already a hand-written monotone test in `crates/acacia-render/src/lod.rs`;
 //! this file adds the `proptest`-based property exercise the spec asks for.
 
-use acacia_render::lod_screen_size;
+use acacia_render3d::lod_screen_size;
 use proptest::prelude::*;
 
 proptest! {

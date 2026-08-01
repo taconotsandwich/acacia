@@ -4,8 +4,8 @@ use acacia_api_desc as desc;
 use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 use crate::camera3d::{Camera3D, Projection};
+use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 
 #[cfg(any(feature = "authoring", test))]
 fn clear_mode_to_str(mode: CameraClearMode) -> &'static str {

@@ -5,6 +5,13 @@ use acacia_gpu::{Extent3d, LoadOp, StoreOp};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PassId(pub(crate) u32);
 
+impl PassId {
+    /// Position of this pass in its graph's declaration order.
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
 /// Whether a pass uses the render or compute pipeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PassKind {
@@ -91,6 +98,26 @@ impl PassDescriptor {
             .iter()
             .copied()
             .chain(self.buffer_reads.iter().copied())
+    }
+
+    /// Declared name of this pass.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Whether this pass uses the render or the compute pipeline.
+    pub fn kind(&self) -> PassKind {
+        self.kind
+    }
+
+    /// Buffers this pass reads, in declaration order.
+    pub fn buffer_reads(&self) -> &[VirtualResourceId] {
+        &self.buffer_reads
+    }
+
+    /// Buffers this pass writes, in declaration order.
+    pub fn buffer_writes(&self) -> &[VirtualResourceId] {
+        &self.buffer_writes
     }
 }
 

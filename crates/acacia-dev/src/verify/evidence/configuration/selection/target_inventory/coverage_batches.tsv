@@ -66,6 +66,7 @@ acacia-project	E9
 acacia-reflect	E9
 acacia-render	E10
 acacia-render2d	E10
+acacia-render3d	E10
 acacia-rhi	E10
 acacia-rhi-metal	E10
 acacia-rhi-wgpu	E10

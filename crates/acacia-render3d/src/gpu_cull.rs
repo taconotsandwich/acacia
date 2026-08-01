@@ -1,7 +1,5 @@
 use std::collections::BTreeSet;
 
-use crate::feature::{PipelineSlot, RenderFeature};
-use crate::graph::RenderGraph;
 use crate::indirect::DrawIndexedIndirectArgs;
 use crate::instance_buffer::InstanceBuffer;
 use acacia_ecs::{Resource, World};
@@ -11,6 +9,8 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{BufferUsages, ShaderStages};
+use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
 mod runtime;

@@ -129,7 +129,7 @@ fn run_lod_select(world: &mut acacia_ecs::World) {
 /// requested pixel size.
 #[cfg(test)]
 fn insert_frame_target(world: &mut acacia_ecs::World, width: u32, height: u32) {
-    use crate::frame_target::{FrameTarget, FrameTargetKind};
+    use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
     use acacia_gpu::TextureHandle;
 
     world.insert_resource(FrameTarget::imported(

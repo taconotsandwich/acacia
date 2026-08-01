@@ -6,9 +6,9 @@ use acacia_mesh::Mesh;
 
 use crate::camera3d::{Camera3D, Projection};
 use crate::components::MeshFilter;
-use crate::frame_target::FrameTarget;
 use crate::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_core::{AssetId, Entity};
+use acacia_render::frame_target::FrameTarget;
 
 /// Component storing the selected LOD level for an entity.
 #[derive(Debug, Clone, Copy, Component, Default, PartialEq, Eq)]

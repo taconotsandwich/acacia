@@ -10,7 +10,7 @@
 //! call equivalence at the trait level lets the fallback path be verified on
 //! every CI host -- including those without a usable GPU adapter.
 
-use acacia_render::{
+use acacia_render3d::{
     dispatch_indirect_draws, should_use_multi_draw, IndirectDispatcher, INDIRECT_ARGS_STRIDE,
 };
 

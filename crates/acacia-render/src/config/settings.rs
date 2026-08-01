@@ -7,9 +7,6 @@
 //! Feature-kind-specific parsers (shadow cubemaps, skybox faces, tonemap curves)
 //! stay with the packages that own those features.
 
-#[cfg(feature = "render3d")]
-use crate::IndirectDrawConfig;
-
 /// Read a `u32` setting, falling back to `default` when the key is absent.
 pub fn setting_u32(
     settings: &acacia_binary::Table,
@@ -81,26 +78,6 @@ pub fn setting_string(
         return Ok(None);
     }
     Ok(Some(value.to_string()))
-}
-
-/// Build an [`IndirectDrawConfig`] from a feature's authored settings.
-#[cfg(feature = "render3d")]
-pub fn indirect_draw_config_from_settings(
-    settings: &acacia_binary::Table,
-) -> Result<IndirectDrawConfig, String> {
-    Ok(IndirectDrawConfig {
-        max_draws: setting_u32_at_least(
-            settings,
-            "max_draws",
-            IndirectDrawConfig::default().max_draws,
-            1,
-        )?,
-        compact_draws: setting_bool(
-            settings,
-            "compact_draws",
-            IndirectDrawConfig::default().compact_draws,
-        )?,
-    })
 }
 
 /// Read a `u32` setting and require it to be at least `min`.

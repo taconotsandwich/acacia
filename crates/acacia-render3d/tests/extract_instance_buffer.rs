@@ -8,7 +8,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
 use acacia_loader::Handle;
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
-use acacia_render::{
+use acacia_render3d::{
     extract_instance_buffer_system, InstanceBuffer, LodCrossfade, LodIndex, MaterialId, MeshFilter,
     MeshRenderer, VisibilityBitset,
 };
@@ -150,7 +150,7 @@ fn extract_populates_per_instance_fields() {
     let buffer = world.resource::<InstanceBuffer>();
     assert_eq!(buffer.len(), 1);
     let raw = buffer.as_bytes();
-    let instance: &acacia_render::InstanceData = &bytemuck::cast_slice(raw)[0];
+    let instance: &acacia_render3d::InstanceData = &bytemuck::cast_slice(raw)[0];
 
     assert_eq!(instance.entity_index, entity.index());
     assert_eq!(instance.lod_level, 2);
@@ -187,7 +187,7 @@ fn invisible_entities_are_excluded() {
         1,
         "only the visible entity should be extracted"
     );
-    let instance: &acacia_render::InstanceData = &bytemuck::cast_slice(buffer.as_bytes())[0];
+    let instance: &acacia_render3d::InstanceData = &bytemuck::cast_slice(buffer.as_bytes())[0];
     assert_eq!(instance.entity_index, visible.index());
 }
 
@@ -228,7 +228,7 @@ fn missing_lod_components_default_to_zero() {
     run_extract(&mut world);
 
     let buffer = world.resource::<InstanceBuffer>();
-    let instance: &acacia_render::InstanceData = &bytemuck::cast_slice(buffer.as_bytes())[0];
+    let instance: &acacia_render3d::InstanceData = &bytemuck::cast_slice(buffer.as_bytes())[0];
     assert_eq!(instance.lod_level, 0);
     assert_eq!(instance.crossfade_factor, 0.0);
 }
@@ -265,7 +265,7 @@ fn buffer_is_cleared_between_frames() {
 
     let buffer = world.resource::<InstanceBuffer>();
     assert_eq!(buffer.len(), 1, "stale frame-1 instances must not linger");
-    let instance: &acacia_render::InstanceData = &bytemuck::cast_slice(buffer.as_bytes())[0];
+    let instance: &acacia_render3d::InstanceData = &bytemuck::cast_slice(buffer.as_bytes())[0];
     assert_eq!(instance.entity_index, b.index());
 }
 

@@ -16,7 +16,10 @@ authoring = [
 immediate = []
 profiler = ["dep:acacia-profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
-render3d = ["dep:acacia-mesh", "acacia-node/dimension-3d"]
+# The 3D render domain itself now lives in acacia-render3d. What remains here
+# is the dimension forward downstream manifests still key off; it retires once
+# every `acacia-render/render3d` consumer depends on acacia-render3d directly.
+render3d = ["acacia-node/dimension-3d"]
 shader-authoring = ["acacia-shader/authoring"]
 # W7: workspace-wide `server` feature gate. acacia-render is normally omitted
 # from headless builds by acacia-build's runtime feature planner. When another
@@ -31,8 +34,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
-acacia-loader = { path = "../acacia-loader" }
-acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-shader = { path = "../acacia-shader" }
@@ -57,44 +58,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 half.workspace = true
 insta.workspace = true
-uuid.workspace = true
-proptest.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
-
-[[test]]
-name = "advanced_integration_lod"
-path = "tests/advanced_integration_lod.rs"
-required-features = ["render3d"]
-
-[[test]]
-name = "extract_instance_buffer"
-path = "tests/extract_instance_buffer.rs"
-required-features = ["render3d"]
-
-[[test]]
-name = "failure_gpu_cull_zero_instances"
-path = "tests/failure_gpu_cull_zero_instances.rs"
-required-features = ["render3d"]
-
-[[test]]
-name = "failure_indirect_fallback_equivalence"
-path = "tests/failure_indirect_fallback_equivalence.rs"
-required-features = ["render3d"]
-
-[[test]]
-name = "gpu_cull_cpu_parity"
-path = "tests/gpu_cull_cpu_parity.rs"
-required-features = ["render3d"]
-
-[[test]]
-name = "indirect_fallback"
-path = "tests/indirect_fallback.rs"
-required-features = ["render3d"]
-
-[[test]]
-name = "lod_monotonicity_proptest"
-path = "tests/lod_monotonicity_proptest.rs"
-required-features = ["render3d"]
 
 [[test]]
 name = "shader_registry"

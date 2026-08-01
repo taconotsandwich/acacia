@@ -135,11 +135,11 @@ breadth.e10.acacia-obj	formal.breadth.e10.acacia-obj
 breadth.e10.acacia-post	formal.breadth.e10.acacia-post
 breadth.e10.acacia-post.shader	formal.breadth.e10.acacia-post.shader
 breadth.e10.acacia-render	formal.breadth.e10.acacia-render
-breadth.e10.acacia-render.render3d	formal.breadth.e10.acacia-render.render3d
 breadth.e10.acacia-render.shader	formal.breadth.e10.acacia-render.shader
 breadth.e10.acacia-render2d	formal.breadth.e10.acacia-render2d
 breadth.e10.acacia-render2d.lighting	formal.breadth.e10.acacia-render2d.lighting
 breadth.e10.acacia-render2d.shader	formal.breadth.e10.acacia-render2d.shader
+breadth.e10.acacia-render3d	formal.breadth.e10.acacia-render3d
 breadth.e10.acacia-rhi	formal.breadth.e10.acacia-rhi
 breadth.e10.acacia-rhi-metal	formal.breadth.e10.acacia-rhi-metal
 breadth.e10.acacia-rhi-wgpu	formal.breadth.e10.acacia-rhi-wgpu

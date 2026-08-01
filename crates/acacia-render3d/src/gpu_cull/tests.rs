@@ -1,6 +1,6 @@
 use super::*;
-use crate::pass::PassKind;
 use acacia_gpu::TextureHandle;
+use acacia_render::pass::PassKind;
 
 fn default_feature() -> GpuCullFeature {
     GpuCullFeature::default()
@@ -96,15 +96,15 @@ fn build_graph(feature: &GpuCullFeature) -> RenderGraph {
 fn build_creates_two_compute_passes() {
     let graph = build_graph(&default_feature());
     assert_eq!(graph.pass_count(), 2);
-    assert_eq!(graph.passes[0].kind, PassKind::Compute);
-    assert_eq!(graph.passes[1].kind, PassKind::Compute);
+    assert_eq!(graph.pass(0).unwrap().kind(), PassKind::Compute);
+    assert_eq!(graph.pass(1).unwrap().kind(), PassKind::Compute);
 }
 
 #[test]
 fn build_pass_names() {
     let graph = build_graph(&default_feature());
-    assert_eq!(graph.passes[0].name, "upload_instances");
-    assert_eq!(graph.passes[1].name, "gpu_cull");
+    assert_eq!(graph.pass(0).unwrap().name(), "upload_instances");
+    assert_eq!(graph.pass(1).unwrap().name(), "gpu_cull");
 }
 
 #[test]
@@ -112,25 +112,25 @@ fn build_creates_expected_resources() {
     let graph = build_graph(&default_feature());
     // instance_data, indirect_args, visible_instances
     assert_eq!(graph.resource_count(), 3);
-    assert!(graph.resource_names.contains_key("instance_data"));
-    assert!(graph.resource_names.contains_key("indirect_args"));
-    assert!(graph.resource_names.contains_key("visible_instances"));
+    assert!(graph.has_resource("instance_data"));
+    assert!(graph.has_resource("indirect_args"));
+    assert!(graph.has_resource("visible_instances"));
 }
 
 #[test]
 fn gpu_cull_reads_instance_data() {
     let graph = build_graph(&default_feature());
-    let gpu_cull_pass = &graph.passes[1];
-    assert_eq!(gpu_cull_pass.buffer_reads.len(), 1);
-    let instance_data_id = graph.resource_names["instance_data"];
-    assert_eq!(gpu_cull_pass.buffer_reads[0], instance_data_id);
+    let gpu_cull_pass = graph.pass(1).unwrap();
+    assert_eq!(gpu_cull_pass.buffer_reads().len(), 1);
+    let instance_data_id = graph.resource_id("instance_data").unwrap();
+    assert_eq!(gpu_cull_pass.buffer_reads()[0], instance_data_id);
 }
 
 #[test]
 fn gpu_cull_writes_two_buffers() {
     let graph = build_graph(&default_feature());
-    let gpu_cull_pass = &graph.passes[1];
-    assert_eq!(gpu_cull_pass.buffer_writes.len(), 2);
+    let gpu_cull_pass = graph.pass(1).unwrap();
+    assert_eq!(gpu_cull_pass.buffer_writes().len(), 2);
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn upload_comes_before_cull_in_compiled_graph() {
     let names: Vec<&str> = compiled
         .pass_order
         .iter()
-        .map(|id| graph.passes[id.0 as usize].name.as_str())
+        .map(|id| graph.pass(id.index()).unwrap().name())
         .collect();
 
     let upload_idx = names.iter().position(|&n| n == "upload_instances").unwrap();
@@ -192,7 +192,7 @@ fn hiz_disabled_builds_without_hiz_pyramid() {
     let graph = build_graph(&feature);
     // Should still produce the same 3 resources (no hiz_pyramid read).
     assert_eq!(graph.resource_count(), 3);
-    assert!(!graph.resource_names.contains_key("hiz_pyramid"));
+    assert!(!graph.has_resource("hiz_pyramid"));
 }
 
 #[test]
@@ -206,7 +206,7 @@ fn hiz_enabled_without_pyramid_resource_builds_ok() {
     };
     let graph = build_graph(&feature);
     assert_eq!(graph.resource_count(), 3);
-    assert!(!graph.resource_names.contains_key("hiz_pyramid"));
+    assert!(!graph.has_resource("hiz_pyramid"));
 }
 
 #[test]
@@ -225,7 +225,7 @@ fn compile_rejects_unconsumed_cull_outputs() {
 
     assert!(matches!(
         graph.compile(),
-        Err(crate::error::RenderGraphError::OrphanWriter { pass, resource })
+        Err(acacia_render::error::RenderGraphError::OrphanWriter { pass, resource })
             if pass == "gpu_cull" && resource == "indirect_args"
     ));
 }
@@ -298,14 +298,14 @@ fn two_phase_build_declares_rejected_resource() {
     let graph = build_graph(&feature);
     // instance_data, indirect_args, visible_instances, rejected_instances.
     assert_eq!(graph.resource_count(), 4);
-    assert!(graph.resource_names.contains_key("rejected_instances"));
+    assert!(graph.has_resource("rejected_instances"));
 }
 
 #[test]
 fn single_phase_build_has_no_rejected_resource() {
     let graph = build_graph(&default_feature());
     assert_eq!(graph.resource_count(), 3);
-    assert!(!graph.resource_names.contains_key("rejected_instances"));
+    assert!(!graph.has_resource("rejected_instances"));
 }
 
 // --- Shader resolver: gating keeps single-phase byte-identical ---

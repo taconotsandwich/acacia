@@ -201,7 +201,7 @@ fn select_lod_level_transitions_after_leaving_band() {
 fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use crate::camera3d::{Camera3D, Projection};
     use crate::components::MeshFilter;
-    use crate::frame_target::{FrameTarget, FrameTargetKind};
+    use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
     use crate::visibility::VisibilityBitset;
     use acacia_core::AssetId;
     use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};

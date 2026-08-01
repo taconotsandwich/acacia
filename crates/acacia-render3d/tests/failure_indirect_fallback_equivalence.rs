@@ -18,7 +18,7 @@
 //! the GPU sees the same draw stream up to a single multi_draw_indexed_indirect
 //! call vs. N draw_indexed_indirect calls.
 
-use acacia_render::{
+use acacia_render3d::{
     dispatch_indirect_draws, DrawIndexedIndirectArgs, IndirectDispatcher, IndirectDrawBatch,
     IndirectDrawBuffer, INDIRECT_ARGS_STRIDE,
 };

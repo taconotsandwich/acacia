@@ -171,6 +171,7 @@ fn runtime_facing_crates_exclude_the_editor() {
         "acacia-app",
         "acacia-node",
         "acacia-render",
+        "acacia-render3d",
         "acacia-ui",
     ] {
         let root = workspace_member(metadata, crate_name);

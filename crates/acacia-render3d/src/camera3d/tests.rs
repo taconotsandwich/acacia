@@ -1,5 +1,5 @@
 use super::*;
-use crate::camera::{CameraViewportPixels, CurrentRenderCameraOutput};
+use acacia_render::camera::{CameraViewportPixels, CurrentRenderCameraOutput};
 
 fn default_camera() -> Camera3D {
     Camera3D {
