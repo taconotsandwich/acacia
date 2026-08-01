@@ -228,6 +228,116 @@ fn registration_commit_quarantines_a_layout_mismatch_and_keeps_authored_fields()
 }
 
 #[test]
+fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() {
+    let mut world = setup_world();
+    let healthy_name = "Game.HealthySubsetScript";
+    let healthy = fixed_i32_field_map_entry(healthy_name, "Value");
+    let refused_name = "Game.MismatchedSubsetScript";
+    let refused = fixed_i32_field_map_entry(refused_name, "Value");
+    let field_map = preloaded_named_field_map(
+        &[healthy.clone(), refused.clone()],
+        &[healthy_name, refused_name],
+    );
+    world.insert_resource(field_map);
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = world.spawn();
+    let authored = authored_fields("value = 7");
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields(refused_name.to_owned(), authored.clone());
+    PendingScriptFields::register(&mut world);
+    world.add_component(entity, pending);
+    let mismatched_fingerprint = if refused.layout_fingerprint == u64::MAX {
+        1
+    } else {
+        refused.layout_fingerprint + 1
+    };
+
+    assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
+    assert_eq!(
+        register_type_with_metadata(
+            FfiScriptTypeId(healthy.type_id),
+            healthy_name,
+            healthy.layout_fingerprint,
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        register_type_with_metadata(
+            FfiScriptTypeId(refused.type_id),
+            refused_name,
+            mismatched_fingerprint,
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_script_registration_commit(),
+        StatusCode::Ok,
+        "{}",
+        acacia_scripting_core::error_buffer::peek_last_error()
+    );
+
+    let script_types = world.resource::<ScriptTypeMap>();
+    let healthy_info = script_types
+        .active_info(ScriptTypeId(healthy.type_id))
+        .expect("the healthy script registers beside a quarantined one");
+    assert_eq!(healthy_info.user_field_size, healthy.blob_size as usize);
+    assert_eq!(healthy_info.field_blob_size, healthy.blob_size as usize);
+    assert!(script_types
+        .active_info(ScriptTypeId(refused.type_id))
+        .is_none());
+    let quarantine = world.resource::<ScriptQuarantine>();
+    assert_eq!(
+        quarantine.iter().map(|(name, _)| name).collect::<Vec<_>>(),
+        [refused_name]
+    );
+    assert!(quarantine
+        .reason(refused_name)
+        .expect("quarantine reason")
+        .contains("layout fingerprint"));
+    assert_eq!(
+        world
+            .get_component::<PendingScriptFields>(entity)
+            .expect("a quarantined script keeps its authored fields")
+            .scripts
+            .get(refused_name)
+            .map(Vec::as_slice),
+        Some(authored.as_slice())
+    );
+
+    assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
+    for (entry, name) in [(&healthy, healthy_name), (&refused, refused_name)] {
+        assert_eq!(
+            register_type_with_metadata(
+                FfiScriptTypeId(entry.type_id),
+                name,
+                entry.layout_fingerprint,
+            ),
+            StatusCode::Ok
+        );
+    }
+    assert_eq!(
+        acacia_script_registration_commit(),
+        StatusCode::Ok,
+        "{}",
+        acacia_scripting_core::error_buffer::peek_last_error()
+    );
+
+    assert!(
+        world
+            .resource::<ScriptTypeMap>()
+            .active_info(ScriptTypeId(refused.type_id))
+            .is_some(),
+        "the reload that repairs a mismatch registers the quarantined type again"
+    );
+    assert!(world
+        .get_resource::<ScriptQuarantine>()
+        .is_none_or(ScriptQuarantine::is_empty));
+
+    clear_world_ptr();
+}
+
+#[test]
 fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);

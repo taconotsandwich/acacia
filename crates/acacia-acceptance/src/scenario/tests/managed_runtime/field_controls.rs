@@ -3,7 +3,8 @@ use std::ptr;
 use acacia_script_cs::{hosting::runtime::ScriptingError, types::FfiScriptTypeId, StatusCode};
 use acacia_scripting_core::{
     field_map::FieldMapResource, script_host::ScriptTypeId, ManagedLifecycleRegistry,
-    ManagedScriptStore, PendingScriptFields, ScriptReferenceFieldRegistry, ScriptTypeMap,
+    ManagedScriptStore, PendingScriptFields, ScriptQuarantine, ScriptReferenceFieldRegistry,
+    ScriptTypeMap,
 };
 use acacia_validation::EvidenceDigest;
 use serde::Serialize;
@@ -42,6 +43,10 @@ pub(super) fn run_negative_controls(
     vec![wrong_layout, swapped, missing]
 }
 
+/// Commit a mixed-validity registration set: every reviewed script staged as the
+/// managed assembly declares it, except the field script, whose layout
+/// fingerprint contradicts the paired metadata. The commit must register the
+/// healthy remainder and quarantine exactly the mismatched script.
 fn registration_control(
     harness: &mut ManagedRuntimeHarness,
     entity: acacia_core::Entity,
@@ -50,7 +55,7 @@ fn registration_control(
     control_id: &str,
     replacement_fingerprint: u64,
 ) -> ManagedNegativeControlArtifact {
-    let before = native_state_digest(harness, entity, type_id);
+    let before = native_state_digest(harness, entity, type_id, Some(FIELD_SCRIPT_NAME));
     let guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
         &mut harness.app.world as *mut acacia_ecs::World,
     )
@@ -71,29 +76,100 @@ fn registration_control(
         );
     }
     let status = acacia_script_cs::ffi::script::acacia_script_registration_commit();
-    assert_eq!(status, StatusCode::InternalError);
-    let error_message = read_public_last_error();
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        public_last_error_length(),
+        1,
+        "{control_id} published a host error for a quarantined script"
+    );
     drop(guard);
 
-    let after = native_state_digest(harness, entity, type_id);
-    assert_eq!(before, after, "{control_id} changed managed native state");
-    assert!(!harness
-        .app
-        .world
-        .resource::<ScriptTypeMap>()
-        .registration_set_active());
+    let quarantine = harness.app.world.resource::<ScriptQuarantine>();
+    assert_eq!(
+        quarantine.iter().map(|(name, _)| name).collect::<Vec<_>>(),
+        [FIELD_SCRIPT_NAME],
+        "{control_id} quarantined a script other than the mismatched one"
+    );
+    let error_message = quarantine
+        .reason(FIELD_SCRIPT_NAME)
+        .expect("quarantined script carries the validation text that refused it")
+        .to_owned();
+    let script_types = harness.app.world.resource::<ScriptTypeMap>();
+    assert!(
+        script_types.active_info(type_id).is_none(),
+        "{control_id} left the mismatched script registered"
+    );
+    assert!(!script_types.registration_set_active());
     assert!(!harness
         .app
         .world
         .resource::<ManagedLifecycleRegistry>()
         .registration_set_active());
+    assert_eq!(
+        registration_rows(&harness.app.world)
+            .into_iter()
+            .map(|row| row.name)
+            .collect::<Vec<_>>(),
+        rows.iter()
+            .filter(|row| row.name != FIELD_SCRIPT_NAME)
+            .map(|row| row.name.clone())
+            .collect::<Vec<_>>(),
+        "{control_id} did not keep the healthy subset registered"
+    );
+
+    let after = native_state_digest(harness, entity, type_id, Some(FIELD_SCRIPT_NAME));
+    assert_eq!(
+        before, after,
+        "{control_id} changed managed native state the quarantine must preserve"
+    );
+    repair_registration_set(harness, rows, type_id);
     negative(
         control_id,
-        "registration-commit-rejected",
+        "registration-commit-quarantined",
         error_message,
         before,
         after,
     )
+}
+
+/// Commit the reviewed set unchanged, so the quarantined script returns and the
+/// next control measures the same world the previous one did.
+fn repair_registration_set(
+    harness: &mut ManagedRuntimeHarness,
+    rows: &[RegistrationRow],
+    type_id: ScriptTypeId,
+) {
+    let guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
+        &mut harness.app.world as *mut acacia_ecs::World,
+    )
+    .expect("install world for the repaired managed registration set");
+    assert_eq!(
+        acacia_script_cs::ffi::script::acacia_script_registration_begin(),
+        StatusCode::Ok
+    );
+    for row in rows {
+        stage_registration(row, row.layout_fingerprint);
+    }
+    let status = acacia_script_cs::ffi::script::acacia_script_registration_commit();
+    drop(guard);
+    assert_eq!(status, StatusCode::Ok, "{}", read_public_last_error());
+    assert!(
+        harness
+            .app
+            .world
+            .get_resource::<ScriptQuarantine>()
+            .is_none_or(ScriptQuarantine::is_empty),
+        "a repaired registration set must clear the quarantine"
+    );
+    assert!(
+        harness
+            .app
+            .world
+            .resource::<ScriptTypeMap>()
+            .active_info(type_id)
+            .is_some(),
+        "a repaired registration set must register the quarantined script again"
+    );
 }
 
 fn stage_registration(row: &RegistrationRow, fingerprint: u64) {
@@ -155,7 +231,7 @@ fn missing_export_control(
     entity: acacia_core::Entity,
     type_id: ScriptTypeId,
 ) -> ManagedNegativeControlArtifact {
-    let before = native_state_digest(harness, entity, type_id);
+    let before = native_state_digest(harness, entity, type_id, None);
     let host = acacia_runtime::shared_coreclr_host(
         &harness.fixture.runtime_config(),
         acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
@@ -176,7 +252,7 @@ fn missing_export_control(
         } => ("function-not-found", format!("{type_name}::{method_name}")),
         other => panic!("missing required managed export returned {other:?}"),
     };
-    let after = native_state_digest(harness, entity, type_id);
+    let after = native_state_digest(harness, entity, type_id, None);
     assert_eq!(
         before, after,
         "missing required export changed managed native state"
@@ -236,10 +312,17 @@ fn registration_rows(world: &acacia_ecs::World) -> Vec<RegistrationRow> {
         .collect()
 }
 
+/// Digest the managed native state one control ran against.
+///
+/// `refused` names the script a quarantine dropped: its registration row and the
+/// registry revisions the accepted commit moved are left out, so the digest
+/// carries exactly the facts a quarantine has to preserve. `None` digests every
+/// projected fact, for a control that must leave the world byte-identical.
 fn native_state_digest(
     harness: &ManagedRuntimeHarness,
     entity: acacia_core::Entity,
     target_type: ScriptTypeId,
+    refused: Option<&str>,
 ) -> EvidenceDigest {
     let world = &harness.app.world;
     let pending = world
@@ -289,6 +372,7 @@ fn native_state_digest(
     });
 
     let mut script_rows = registration_rows(world);
+    script_rows.retain(|row| Some(row.name.as_str()) != refused);
     script_rows.sort_by_key(|row| row.type_id);
     let script_types = world.resource::<ScriptTypeMap>();
     let lifecycle = world.resource::<ManagedLifecycleRegistry>();
@@ -319,11 +403,13 @@ fn native_state_digest(
         store_topology_revision: store_revisions.topology(),
         store_dispatch_revision: store_revisions.dispatch_state(),
         store_entries,
-        script_active_revision: script_types.active_revision(),
-        script_dispatch_revision: script_types.dispatch_revision(),
+        registry_revisions: refused.is_none().then(|| RegistryRevisionProjection {
+            script_active: script_types.active_revision(),
+            script_dispatch: script_types.dispatch_revision(),
+            lifecycle: lifecycle.revision(),
+        }),
         script_registration_staged: script_types.registration_set_active(),
         script_rows,
-        lifecycle_revision: lifecycle.revision(),
         lifecycle_registration_staged: lifecycle.registration_set_active(),
         field_map_instance: field_map.instance_id(),
         field_map_rows,
@@ -383,8 +469,14 @@ fn sorted_pending_fields(pending: &PendingScriptFields) -> Vec<PendingFieldProje
     fields
 }
 
+/// Byte length the public error buffer reports, including its terminator: an
+/// empty buffer reports 1.
+fn public_last_error_length() -> i32 {
+    unsafe { acacia_script_cs::acacia_get_last_error(ptr::null_mut(), 0) }
+}
+
 fn read_public_last_error() -> String {
-    let required = unsafe { acacia_script_cs::acacia_get_last_error(ptr::null_mut(), 0) };
+    let required = public_last_error_length();
     assert!(
         required > 1,
         "failed registration must publish one diagnostic"
@@ -457,17 +549,22 @@ struct NativeStateProjection {
     store_topology_revision: u64,
     store_dispatch_revision: u64,
     store_entries: Vec<StoreEntryProjection>,
-    script_active_revision: u64,
-    script_dispatch_revision: u64,
+    registry_revisions: Option<RegistryRevisionProjection>,
     script_registration_staged: bool,
     script_rows: Vec<RegistrationRow>,
-    lifecycle_revision: u64,
     lifecycle_registration_staged: bool,
     field_map_instance: u64,
     field_map_rows: Vec<(String, u64, u64)>,
     target_field_map: TargetFieldMapProjection,
     component_count: usize,
     reference_names: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct RegistryRevisionProjection {
+    script_active: u64,
+    script_dispatch: u64,
+    lifecycle: u64,
 }
 
 #[derive(Serialize)]

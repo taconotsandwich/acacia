@@ -36,4 +36,4 @@ Feature: Managed runtime boundaries
     Given reviewed scalar and string fields on a real managed script
     When the managed script attaches through the exported transactional registration boundary
     Then the public managed result and native world contain the exact reviewed script identity, field identities, layout, and values
-    And the wrong-layout, swapped-field-identity, and missing-export controls each reject before native mutation
+    And the wrong-layout and swapped-field-identity controls quarantine only the mismatched script while the missing-export control rejects before native mutation

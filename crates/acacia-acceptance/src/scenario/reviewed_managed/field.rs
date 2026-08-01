@@ -4,7 +4,8 @@ use super::artifact::{
 };
 use crate::{ObservationUnit, ObservationValue};
 
-const REJECTION_TRACE: &str = "wrong-layout-fingerprint=>registration-commit-rejected before native mutation; swapped-field-identities=>registration-commit-rejected before native mutation; missing-required-export=>function-not-found before native mutation";
+const FIELD_SCRIPT_NAME: &str = "AcaciaAcceptance.ManagedRuntime.FieldBoundaryProbe";
+const REJECTION_TRACE: &str = "wrong-layout-fingerprint=>registration-commit-quarantined with the healthy subset registered; swapped-field-identities=>registration-commit-quarantined with the healthy subset registered; missing-required-export=>function-not-found before native mutation";
 
 pub(in crate::scenario) struct ManagedFieldObservation {
     script_type_name: String,
@@ -185,14 +186,16 @@ fn controls_match(controls: &[ManagedNegativeControlArtifact]) -> bool {
     let swapped = &controls[1];
     let missing = &controls[2];
     wrong_layout.control_id == "wrong-layout-fingerprint"
-        && wrong_layout.error_class == "registration-commit-rejected"
+        && wrong_layout.error_class == "registration-commit-quarantined"
+        && wrong_layout.error_message.contains(FIELD_SCRIPT_NAME)
         && wrong_layout
             .error_message
-            .contains("registered scripts do not match paired script metadata:")
+            .contains("uses layout fingerprint")
         && wrong_layout.error_message.contains("0xcd4a516f8e521c97")
         && wrong_layout.error_message.contains("0xcd4a516f8e521c96")
         && swapped.control_id == "swapped-field-identities"
-        && swapped.error_class == "registration-commit-rejected"
+        && swapped.error_class == "registration-commit-quarantined"
+        && swapped.error_message.contains(FIELD_SCRIPT_NAME)
         && swapped.error_message.contains("0x6212d74c076fad9c")
         && swapped.error_message.contains("0xcd4a516f8e521c96")
         && missing.control_id == "missing-required-export"

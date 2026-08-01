@@ -92,7 +92,7 @@ fn managed_field_projection(world: &mut acacia_acceptance::AcceptanceWorld) {
 }
 
 #[cucumber::then(
-    "the wrong-layout, swapped-field-identity, and missing-export controls each reject before native mutation"
+    "the wrong-layout and swapped-field-identity controls quarantine only the mismatched script while the missing-export control rejects before native mutation"
 )]
 fn managed_negative_controls(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(

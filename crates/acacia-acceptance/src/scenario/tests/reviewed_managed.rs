@@ -183,10 +183,10 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
             (
                 "controls.rejection-trace".to_owned(),
                 text(
-                    "wrong-layout-fingerprint=>registration-commit-rejected before native \
-                     mutation; swapped-field-identities=>registration-commit-rejected before \
-                     native mutation; missing-required-export=>function-not-found before native \
-                     mutation",
+                    "wrong-layout-fingerprint=>registration-commit-quarantined with the healthy \
+                     subset registered; swapped-field-identities=>registration-commit-quarantined \
+                     with the healthy subset registered; missing-required-export=>function-not-found \
+                     before native mutation",
                 ),
             ),
         ])

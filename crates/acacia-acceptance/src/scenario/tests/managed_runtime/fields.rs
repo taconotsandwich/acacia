@@ -100,18 +100,20 @@ fn assert_negative_controls(controls: Vec<ManagedNegativeControlArtifact>) {
     for control in &controls {
         assert_eq!(
             control.state_before, control.state_after,
-            "{} mutated native state before rejection",
+            "{} changed managed native state it had to preserve",
             control.control_id
         );
         assert!(!control.error_message.is_empty());
     }
-    assert_eq!(controls[0].error_class, "registration-commit-rejected");
+    assert_eq!(controls[0].error_class, "registration-commit-quarantined");
+    assert!(controls[0].error_message.contains(FIELD_SCRIPT_NAME));
     assert!(controls[0]
         .error_message
-        .contains("registered scripts do not match paired script metadata:"));
+        .contains("uses layout fingerprint"));
     assert!(controls[0].error_message.contains("0xcd4a516f8e521c97"));
     assert!(controls[0].error_message.contains("0xcd4a516f8e521c96"));
-    assert_eq!(controls[1].error_class, "registration-commit-rejected");
+    assert_eq!(controls[1].error_class, "registration-commit-quarantined");
+    assert!(controls[1].error_message.contains(FIELD_SCRIPT_NAME));
     assert!(controls[1].error_message.contains("0x6212d74c076fad9c"));
     assert!(controls[1].error_message.contains("0xcd4a516f8e521c96"));
     assert_eq!(controls[2].error_class, "function-not-found");

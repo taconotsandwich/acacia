@@ -117,7 +117,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                 text("values.native-label", "reviewed-field"),
                 text(
                     "controls.rejection-trace",
-                    "wrong-layout-fingerprint=>registration-commit-rejected before native mutation; swapped-field-identities=>registration-commit-rejected before native mutation; missing-required-export=>function-not-found before native mutation",
+                    "wrong-layout-fingerprint=>registration-commit-quarantined with the healthy subset registered; swapped-field-identities=>registration-commit-quarantined with the healthy subset registered; missing-required-export=>function-not-found before native mutation",
                 ),
             ],
             controls: &[],
