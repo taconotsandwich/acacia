@@ -45,16 +45,16 @@ acacia-audio = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-audio",
 ]
-acacia-animation = [
+acacia-animation3d = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-animation",
+    "acacia-scripting-ffi/acacia-animation3d",
 ]
 acacia-camera = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-camera",
 ]
 acacia-timeline = [
-    "acacia-animation",
+    "acacia-animation3d",
     "acacia-audio",
     "acacia-scripting-ffi/acacia-timeline",
 ]

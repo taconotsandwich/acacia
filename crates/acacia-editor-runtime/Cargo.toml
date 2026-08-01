@@ -33,7 +33,7 @@ default = [
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
-    "editor-package-acacia-animation",
+    "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
@@ -120,13 +120,13 @@ editor-package-acacia-cloth = [
     "editor-package-acacia-physics3d",
     "acacia-runtime/acacia-cloth",
 ]
-editor-package-acacia-animation = [
+editor-package-acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
-    "acacia-runtime/acacia-animation",
+    "acacia-runtime/acacia-animation3d",
 ]
 editor-package-acacia-timeline = [
-    "editor-package-acacia-animation",
+    "editor-package-acacia-animation3d",
     "editor-package-acacia-audio",
     "acacia-runtime/acacia-timeline",
 ]

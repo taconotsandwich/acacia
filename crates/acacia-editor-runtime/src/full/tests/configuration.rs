@@ -222,7 +222,7 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(
         project.path(),
-        &["acacia-render2d", "acacia-audio", "acacia-animation"],
+        &["acacia-render2d", "acacia-audio", "acacia-animation3d"],
         "",
     );
 

@@ -324,7 +324,7 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
     }
     // Blend-shape entry points on SkinnedMeshRenderer are only compiled when
     // acacia-scripting-ffi's `mesh_renderer::skinned::blend_shapes` submodule
-    // is present, which additionally requires `acacia-animation` on top of
+    // is present, which additionally requires `acacia-animation3d` on top of
     // the `acacia-render3d` gate that covers the rest of
     // `acacia_skinned_mesh_renderer_*` (skin matrices/influences).
     if function.name.starts_with("acacia_skinned_mesh_renderer")
@@ -332,7 +332,7 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
     {
         return FfiRetentionCfg::All(vec![
             "acacia-render3d".to_string(),
-            "acacia-animation".to_string(),
+            "acacia-animation3d".to_string(),
         ]);
     }
     // The render-pipeline feature builder is compiled in any build with a
@@ -453,7 +453,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_animation_clip")
         || name.starts_with("acacia_skeleton")
     {
-        return Some("acacia-animation");
+        return Some("acacia-animation3d");
     }
 
     if name.starts_with("acacia_audio_clip")

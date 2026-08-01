@@ -14,7 +14,7 @@ pub use renderer::{
 };
 
 mod skinned;
-#[cfg(all(test, feature = "acacia-animation"))]
+#[cfg(all(test, feature = "acacia-animation3d"))]
 use skinned::FFI_ERROR_I32;
 pub use skinned::*;
 

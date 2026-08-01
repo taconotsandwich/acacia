@@ -81,7 +81,7 @@ route_group! {
             ("sampleRate", "f64", false, "Sample rate in Hz (default 30.0)."),
         ],
         result: "string path",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-animation")],
+        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-animation3d")],
         refresh: [crate::routes::RefreshTarget::Assets],
         notes: ["Errors if the name is invalid or assets/animations/<name>.acaciadata already exists."],
     }

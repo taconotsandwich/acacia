@@ -146,7 +146,7 @@ fn editor_package_test_step() -> Step {
             "-p",
             "acacia-editor",
             "--features",
-            "import-worker-fixtures,editor-package-acacia-render3d,editor-package-acacia-ui,editor-package-acacia-animation,editor-package-acacia-timeline,editor-package-acacia-navigation3d",
+            "import-worker-fixtures,editor-package-acacia-render3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d",
             "--",
             "--test-threads=1",
         ],

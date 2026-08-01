@@ -47,7 +47,7 @@ use crate::state::{NodeDimension, ScriptBehaviorEntry, ScriptDimension};
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, TimelineTrackView};
 
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "project/animation.rs"]
 mod animation;
 #[path = "project/asset_create.rs"]
@@ -108,11 +108,11 @@ mod toml_edit_value;
 mod ui_authoring;
 #[path = "project/video_inspector.rs"]
 mod video_inspector;
-#[cfg(all(test, feature = "editor-package-acacia-animation"))]
+#[cfg(all(test, feature = "editor-package-acacia-animation3d"))]
 use animation::animation_clip_inspector_fields;
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 pub use animation::create_animation_clip_asset;
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 pub(crate) use animation::{
     animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
     animation_clip3d_set_sample_rate, selected_animation_view,
@@ -151,7 +151,7 @@ use build::{resolve_engine_paths, write_directory_build_props_if_available};
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use css_authoring::edit_css_stylesheet_field_journaled;
 #[cfg(any(
-    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
 ))]
 use data_inspector::read_data_document;
@@ -160,7 +160,7 @@ use data_inspector::{data_inspector_fields, data_kind_label, DATA_HINT_GROUP};
 use data_types::{is_animation_clip_data_type, is_timeline_type};
 #[cfg(any(
     test,
-    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
 ))]
 use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, TIMELINE_DATA_TYPE};
@@ -188,7 +188,7 @@ pub(crate) use package_manifest_refresh::{
 #[cfg(test)]
 use paths::apply_asset_file_moves;
 #[cfg(any(
-    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
 ))]
 use paths::resolve_asset_source_file;

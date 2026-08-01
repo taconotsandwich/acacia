@@ -82,7 +82,7 @@ acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
 ]
-acacia-animation = [
+acacia-animation3d = [
     "acacia-core",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
@@ -92,7 +92,7 @@ acacia-camera = [
     "dep:acacia-tween",
 ]
 acacia-timeline = [
-    "acacia-animation",
+    "acacia-animation3d",
     "acacia-audio",
 ]
 internal-navigation = ["dep:acacia-navigation"]

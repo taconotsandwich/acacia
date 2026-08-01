@@ -6,7 +6,7 @@ fn animation_and_timeline_session_modules_are_package_split() {
 
     assert!(
         session_src.contains(
-            "#[cfg(feature = \"editor-package-acacia-animation\")]\n#[path = \"session/animation.rs\"]\nmod animation;"
+            "#[cfg(feature = \"editor-package-acacia-animation3d\")]\n#[path = \"session/animation.rs\"]\nmod animation;"
         ) && session_src.contains(
             "#[cfg(feature = \"editor-package-acacia-timeline\")]\n#[path = \"session/timeline.rs\"]\nmod timeline;"
         ),

@@ -1,4 +1,4 @@
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::AnimationClip3D;
 #[cfg(feature = "acacia-audio")]
 use acacia_audio::{AudioClip, AudioClipLoadType};
@@ -298,7 +298,7 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
     }
 }
 
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
     loaded_asset::<AnimationClip3D>(handle)
@@ -309,7 +309,7 @@ pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
         })
 }
 
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
     loaded_asset::<AnimationClip3D>(handle)
@@ -320,7 +320,7 @@ pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
         })
 }
 
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
     loaded_asset::<AnimationClip3D>(handle)

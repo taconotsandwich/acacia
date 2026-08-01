@@ -16,6 +16,8 @@ pub mod mesh_filter_serde;
 pub mod mesh_renderer_serde;
 pub mod node_descriptors;
 pub mod plugin;
+#[cfg(feature = "shader-authoring")]
+pub mod shader_registry;
 pub mod skinned_mesh;
 pub mod skybox;
 pub mod systems;

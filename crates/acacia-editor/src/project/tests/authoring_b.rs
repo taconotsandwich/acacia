@@ -101,14 +101,14 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     assert_eq!(view.lanes[0].keys[1].time, 0.1);
 }
 
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[test]
 fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    enable_test_engine_package(&project_dir, "acacia-animation");
+    enable_test_engine_package(&project_dir, "acacia-animation3d");
 
     let relative_path =
         create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();

@@ -199,13 +199,13 @@ fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
 fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     let roots = CargoInventory::workspace_source_cfg_roots(&crate::workspace_root().unwrap())
         .expect("live source cfg roots");
-    assert_eq!(roots.len(), 36);
+    assert_eq!(roots.len(), 38);
     assert_eq!(
         roots
             .iter()
             .filter(|(_, _, predicate)| predicate.is_some())
             .count(),
-        34
+        36
     );
     assert_eq!(
         roots
@@ -223,7 +223,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         .expect("model dirty source predicate");
     assert_eq!(
         model_dirty.canonical(),
-        "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation,+acacia-import-gltf)))"
+        "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))"
     );
     for enabled in [
         BTreeSet::from([
@@ -231,7 +231,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "import-worker-fixtures".to_owned(),
         ]),
         BTreeSet::from([
-            "acacia-animation".to_owned(),
+            "acacia-animation3d".to_owned(),
             "acacia-import-gltf".to_owned(),
             "import-worker-fixtures".to_owned(),
         ]),

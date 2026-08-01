@@ -17,7 +17,7 @@
 
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_animation2d::Animation2DPlugin;
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 use acacia_animation3d::AnimationRuntimePlugin;
 use acacia_api_desc::{
     ComponentDescriptor, DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType,
@@ -76,7 +76,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(Physics3DPlugin);
     #[cfg(feature = "editor-package-acacia-cloth")]
     app.add_plugin(ClothPlugin);
-    #[cfg(feature = "editor-package-acacia-animation")]
+    #[cfg(feature = "editor-package-acacia-animation3d")]
     app.add_plugin(AnimationRuntimePlugin);
     // `without_output` keeps audio fully headless: it opens no output device and
     // wires the command channel to a no-op sink.
@@ -214,7 +214,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "AudioSource2D" | "AudioListener2D" => "acacia-audio",
         "AudioSource3D" | "AudioListener3D" => "acacia-audio",
 
-        "RootMotionDelta" => "acacia-animation",
+        "RootMotionDelta" => "acacia-animation3d",
         "SkeletonRef"
         | "PoseOutput"
         | "SocketAttachment"
@@ -223,7 +223,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "SkinRef"
         | "MorphTargetRef"
         | "MorphWeights"
-        | "TransformAnimationTarget3D" => "acacia-animation",
+        | "TransformAnimationTarget3D" => "acacia-animation3d",
 
         "Tilemap"
         | "TilemapAnimator"

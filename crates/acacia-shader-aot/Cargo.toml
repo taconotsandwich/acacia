@@ -23,14 +23,16 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 # resolution from unifying them into runtime builds).
 naga = { version = "=29.0.4", features = ["wgsl-in", "msl-out", "spv-out"] }
 
-# The ten registry crates, each with exactly the features required to expose
-# its shader variant registry.
+# The twelve registry crates, each with exactly the features required to
+# expose its shader variant registry.
 acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"] }
+acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
 acacia-line = { path = "../acacia-line", features = ["shader-authoring"] }
 acacia-material = { path = "../acacia-material", features = ["shader-authoring"] }
 acacia-post = { path = "../acacia-post", features = ["shader-authoring"] }
 acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["shader-authoring"] }
+acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"] }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["shader-authoring"] }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["shader-authoring"] }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["shader-authoring"] }

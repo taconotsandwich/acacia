@@ -179,7 +179,7 @@ fn color_grading_msl_contains_its_entry_points() {
     }
 }
 
-/// Named spot-check: the acacia-render `gpu_cull` compute set. The HAS_HIZ
+/// Named spot-check: the acacia-render3d `gpu_cull` compute set. The HAS_HIZ
 /// define conditionally declares the hi-z pyramid storage buffer; the plain
 /// variant must not carry it.
 #[test]
@@ -187,7 +187,7 @@ fn gpu_cull_reflection_tracks_conditional_hiz_binding() {
     let report = emit_corpus(&[EmitTarget::SpirV]).unwrap_or_else(|e| panic!("{e}"));
 
     let hiz = find_reflection(&report, "gpu_cull", &["HAS_HIZ"]);
-    assert_eq!(hiz.crate_name, "acacia-render");
+    assert_eq!(hiz.crate_name, "acacia-render3d");
 
     let params = binding_at(hiz, 0, 0);
     assert_eq!(params.visibility, vec![EntryPointStage::Compute]);

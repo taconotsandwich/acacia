@@ -1,4 +1,4 @@
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "canonical_fragment_tests/animation.rs"]
 mod animation;
 

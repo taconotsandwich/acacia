@@ -13,7 +13,7 @@ pub(super) fn apply_domain_command(world: &mut acacia_ecs::World, cmd: DomainCom
         DomainCommand::Physics3d(cmd) => super::physics3d::apply(world, cmd),
         #[cfg(feature = "acacia-physics2d")]
         DomainCommand::Physics2d(cmd) => super::physics2d::apply(world, cmd),
-        #[cfg(feature = "acacia-animation")]
+        #[cfg(feature = "acacia-animation3d")]
         DomainCommand::Animation(cmd) => super::animation::apply(world, cmd),
         #[cfg(feature = "acacia-render2d")]
         DomainCommand::Animation2d(cmd) => super::animation2d::apply(world, cmd),

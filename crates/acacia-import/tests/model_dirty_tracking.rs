@@ -9,7 +9,7 @@
 
 #![cfg(any(
     feature = "acacia-import-obj",
-    all(feature = "acacia-import-gltf", feature = "acacia-animation")
+    all(feature = "acacia-import-gltf", feature = "acacia-animation3d")
 ))]
 #![cfg(feature = "import-worker-fixtures")]
 
@@ -17,7 +17,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use acacia_core::AssetId;
-#[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
+#[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation3d"))]
 use acacia_import::ImportOptions;
 use acacia_import::ProjectImportService;
 
@@ -163,7 +163,7 @@ fn importer_modes_participate_in_import_identity() {
         animated_project.path(),
         acacia_asset::ImportTarget::default(),
         &[
-            "acacia-animation",
+            "acacia-animation3d",
             "acacia-import-fbx",
             "acacia-import-gltf",
             "acacia-import-obj",
@@ -182,7 +182,7 @@ fn importer_modes_participate_in_import_identity() {
 }
 
 #[test]
-#[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation"))]
+#[cfg(all(feature = "acacia-import-gltf", feature = "acacia-animation3d"))]
 fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
     let project_root = make_temp_project("animation-toggle");
     let asset_dir = project_root.join("assets");
@@ -212,7 +212,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .all(|entry| !animation_types.contains(&entry.type_name())));
 
     let animated_service =
-        service_with_packages(&project_root, &["acacia-animation", "acacia-import-gltf"]);
+        service_with_packages(&project_root, &["acacia-animation3d", "acacia-import-gltf"]);
     let animated = animated_service
         .import_file_with_options(&source, ImportOptions::default())
         .expect("animated import");

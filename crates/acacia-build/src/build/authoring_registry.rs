@@ -96,7 +96,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-animation"],
+        &["acacia-animation3d"],
         |registry| {
             acacia_animation3d::node_descriptors::register_animation_node_descriptors(registry);
         },

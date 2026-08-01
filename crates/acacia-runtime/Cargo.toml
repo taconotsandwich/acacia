@@ -235,11 +235,11 @@ acacia-audio = [
     "dep:acacia-audio",
     "acacia-script-cs?/acacia-audio",
 ]
-acacia-animation = [
+acacia-animation3d = [
     "acacia-core",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
-    "acacia-script-cs?/acacia-animation",
+    "acacia-script-cs?/acacia-animation3d",
 ]
 acacia-camera = [
     "acacia-core",
@@ -247,7 +247,7 @@ acacia-camera = [
     "acacia-script-cs?/acacia-camera",
 ]
 acacia-timeline = [
-    "acacia-animation",
+    "acacia-animation3d",
     "acacia-audio",
     "acacia-script-cs?/acacia-timeline",
 ]

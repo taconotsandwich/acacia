@@ -14,6 +14,7 @@ authoring = [
     "acacia-node/authoring",
     "acacia-render/authoring",
 ]
+shader-authoring = ["acacia-shader/authoring"]
 # W7: workspace-wide `server` feature gate. Mirrors acacia-render so a server
 # build that deliberately keeps the 3D render domain forwards the cfg to GPU.
 server = ["acacia-render/server", "acacia-light3d/server", "acacia-gpu/server"]
@@ -47,3 +48,8 @@ acacia-render = { path = "../acacia-render", features = ["authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 proptest.workspace = true
 uuid.workspace = true
+
+[[test]]
+name = "shader_registry"
+path = "tests/shader_registry.rs"
+required-features = ["shader-authoring"]

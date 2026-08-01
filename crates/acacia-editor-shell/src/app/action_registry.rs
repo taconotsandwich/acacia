@@ -1,6 +1,6 @@
 use crate::MainWindow;
 
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 use super::animation_actions::wire_animation_actions;
 use super::asset_actions::wire_asset_actions;
 use super::build_actions::wire_build_actions;
@@ -40,7 +40,7 @@ pub(super) fn wire_actions(window: &MainWindow, actions: &ActionContext) {
     #[cfg(feature = "editor-package-acacia-graph")]
     wire_graph_actions(window, actions);
 
-    #[cfg(feature = "editor-package-acacia-animation")]
+    #[cfg(feature = "editor-package-acacia-animation3d")]
     wire_animation_actions(window, actions);
     #[cfg(feature = "editor-package-acacia-timeline")]
     wire_timeline_actions(window, actions);

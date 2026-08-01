@@ -62,6 +62,10 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
         "acacia-light2d",
         acacia_light2d::shader_registry::VARIANT_SETS,
     ),
+    (
+        "acacia-light3d",
+        acacia_light3d::shader_registry::VARIANT_SETS,
+    ),
     ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     ("acacia-material", acacia_material::SHADER_VARIANT_SETS),
     ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
@@ -70,6 +74,10 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
         acacia_render::shader_registry::VARIANT_SETS,
     ),
     ("acacia-render2d", acacia_render2d::RENDER2D_SHADER_VARIANTS),
+    (
+        "acacia-render3d",
+        acacia_render3d::shader_registry::VARIANT_SETS,
+    ),
     ("acacia-terrain", acacia_terrain::TERRAIN_SHADER_VARIANTS),
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     (

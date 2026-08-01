@@ -22,7 +22,7 @@ pub(super) fn wire_animation_actions(window: &MainWindow, context: &ActionContex
                 .get_can_create_animation_clip()
             {
                 tracing::warn!(
-                    "Animation clip creation is unavailable: acacia-animation is not enabled"
+                    "Animation clip creation is unavailable: acacia-animation3d is not enabled"
                 );
                 return;
             }

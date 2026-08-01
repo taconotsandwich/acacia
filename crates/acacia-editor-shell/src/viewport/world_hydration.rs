@@ -12,7 +12,7 @@ use crate::viewport_world::{
     clear_direct_hydrated_material_assets, hydrate_material_assets, hydrate_mesh_assets,
     rehydrate_mesh_assets, remove_mesh_assets,
 };
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 use crate::viewport_world::{hydrate_animation_assets, refresh_animation_assets};
 
 use super::assets::{preload_viewport_asset_handles, read_imported_output};
@@ -32,7 +32,7 @@ impl ViewportRenderer {
             });
         }
 
-        #[cfg(feature = "editor-package-acacia-animation")]
+        #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(store) = self.import_store.clone() {
             hydrate_animation_assets(&mut self.app.world, |id| {
                 imported_output_or_record_error(&store, id, &import_error)
@@ -92,7 +92,7 @@ impl ViewportRenderer {
             .flat_map(|(_, filter)| filter.lod_meshes.iter().map(|handle| handle.id()))
             .collect();
 
-        #[cfg(feature = "editor-package-acacia-animation")]
+        #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(store) = self.import_store.clone() {
             refresh_animation_assets(&mut self.app.world, &changed, &removed, |id| {
                 if removed.contains(&id) {

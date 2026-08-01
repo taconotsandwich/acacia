@@ -59,7 +59,7 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
 }
 
 #[cfg(any(
-    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-render2d"
 ))]
 #[test]
@@ -97,7 +97,7 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
 }
 
 #[cfg(any(
-    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-render2d"
 ))]
 #[test]
@@ -125,7 +125,7 @@ fn create_data_asset_rejects_when_no_manifest() {
 }
 
 #[cfg(any(
-    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-render2d"
 ))]
 #[test]
@@ -155,7 +155,7 @@ fn refresh_populates_cached_data_asset_type_names() {
 }
 
 #[cfg(any(
-    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-render2d"
 ))]
 #[test]

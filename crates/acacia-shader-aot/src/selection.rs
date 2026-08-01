@@ -22,6 +22,20 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
     },
     PlayerShaderGroup {
         enabled_by_any: &["acacia-render3d"],
+        registry: (
+            "acacia-render3d",
+            acacia_render3d::shader_registry::VARIANT_SETS,
+        ),
+    },
+    PlayerShaderGroup {
+        enabled_by_any: &["acacia-render3d"],
+        registry: (
+            "acacia-light3d",
+            acacia_light3d::shader_registry::VARIANT_SETS,
+        ),
+    },
+    PlayerShaderGroup {
+        enabled_by_any: &["acacia-render3d"],
         registry: ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     },
     PlayerShaderGroup {

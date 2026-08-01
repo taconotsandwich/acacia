@@ -26,7 +26,7 @@ required-features = [
     "import-worker-fixtures",
     "editor-package-acacia-render3d",
     "editor-package-acacia-ui",
-    "editor-package-acacia-animation",
+    "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-navigation3d",
 ]
@@ -54,7 +54,7 @@ default = [
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
-    "editor-package-acacia-animation",
+    "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
@@ -111,12 +111,12 @@ editor-package-acacia-cloth = [
     "editor-package-acacia-physics3d",
     "acacia-import/acacia-cloth",
 ]
-editor-package-acacia-animation = [
+editor-package-acacia-animation3d = [
     "dep:acacia-animation3d",
-    "acacia-import/acacia-animation",
+    "acacia-import/acacia-animation3d",
 ]
 editor-package-acacia-timeline = [
-    "editor-package-acacia-animation",
+    "editor-package-acacia-animation3d",
     "editor-package-acacia-audio",
     "acacia-import/acacia-timeline",
 ]

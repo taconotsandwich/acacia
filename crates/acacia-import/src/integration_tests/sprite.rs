@@ -1,6 +1,6 @@
 #![cfg(all(
     feature = "acacia-render2d",
-    feature = "acacia-animation",
+    feature = "acacia-animation3d",
     feature = "import-worker-fixtures"
 ))]
 

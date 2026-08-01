@@ -25,7 +25,7 @@ public static class Assets
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
         RegisterAssetServerAsset<VideoClipAsset>("VideoClip", static (id, handle) => new VideoClipAsset(id, handle));
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
         RegisterAssetServerAsset<AnimationClip3D>("AnimationClip3D", static (id, handle) => new AnimationClip3D(id, handle));
         RegisterAssetServerAsset<MontageAsset>("Montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterDataAssetType<AnimationGraphAsset>("AnimationGraphAsset");

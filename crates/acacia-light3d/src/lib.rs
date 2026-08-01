@@ -12,6 +12,8 @@ pub mod ibl_brdf_lut;
 pub mod ibl_irradiance;
 pub mod ibl_prefilter;
 pub mod node_descriptors;
+#[cfg(feature = "shader-authoring")]
+pub mod shader_registry;
 pub mod shadow;
 
 pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};

@@ -77,7 +77,7 @@ fn compiled_import_feature(feature: &str) -> Option<bool> {
         "acacia-physics2d",
         "acacia-physics3d",
         "acacia-cloth",
-        "acacia-animation",
+        "acacia-animation3d",
         "acacia-timeline",
         "acacia-camera",
         "acacia-navigation2d",
@@ -131,7 +131,7 @@ mod tests {
     #[test]
     fn capability_validation_covers_behavior_only_packages() {
         for (package, required_feature) in [
-            ("acacia-animation", "acacia-animation"),
+            ("acacia-animation3d", "acacia-animation3d"),
             ("acacia-graph", "acacia-graph"),
         ] {
             let packages = [package.to_string()];

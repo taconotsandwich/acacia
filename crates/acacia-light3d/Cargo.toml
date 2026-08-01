@@ -10,6 +10,7 @@ authoring = [
     "acacia-api-desc/authoring",
     "acacia-node/authoring",
 ]
+shader-authoring = ["acacia-shader/authoring"]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list). Mirrors
 # acacia-render3d so a server build that keeps the lighting domain forwards
@@ -27,5 +28,13 @@ bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+
+[[test]]
+name = "shader_registry"
+path = "tests/shader_registry.rs"
+required-features = ["shader-authoring"]

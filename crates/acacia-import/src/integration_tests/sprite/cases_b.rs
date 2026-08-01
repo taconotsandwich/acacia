@@ -321,7 +321,7 @@ value = 1.0
 
     let registry = crate::test_support::fixture_importer_registry(
         ImportTarget::default(),
-        &["acacia-animation"],
+        &["acacia-animation3d"],
     );
     let mut pipeline = ImportPipeline::with_importer_registry(
         asset_dir

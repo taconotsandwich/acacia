@@ -12,7 +12,7 @@ use acacia_import::{
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField};
 
-#[cfg(feature = "editor-package-acacia-animation")]
+#[cfg(feature = "editor-package-acacia-animation3d")]
 use super::animation::animation_clip_inspector_fields;
 use super::asset_import::ProjectImportOptions;
 use super::data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
@@ -575,7 +575,7 @@ fn asset_entry_from_registry_entry_with_context(
         import_record,
     ));
     inspector_fields.extend(material_inspector_fields(project_dir, entry.path()));
-    #[cfg(feature = "editor-package-acacia-animation")]
+    #[cfg(feature = "editor-package-acacia-animation3d")]
     inspector_fields.extend(animation_clip_inspector_fields(project_dir, entry.path()));
     inspector_fields.extend(data_inspector_fields(
         project_dir,

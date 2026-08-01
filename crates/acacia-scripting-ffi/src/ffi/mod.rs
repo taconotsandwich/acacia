@@ -1,4 +1,4 @@
-#[cfg(feature = "acacia-animation")]
+#[cfg(feature = "acacia-animation3d")]
 pub mod animation;
 #[cfg(feature = "acacia-render2d")]
 pub mod animator2d;

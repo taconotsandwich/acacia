@@ -68,17 +68,17 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         _app.add_plugin(Physics3DPlugin);
     }
     #[cfg(all(
-        feature = "editor-package-acacia-animation",
+        feature = "editor-package-acacia-animation3d",
         not(feature = "editor-package-acacia-render3d")
     ))]
-    if packages.contains("acacia-animation") {
+    if packages.contains("acacia-animation3d") {
         _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
     #[cfg(all(
-        feature = "editor-package-acacia-animation",
+        feature = "editor-package-acacia-animation3d",
         feature = "editor-package-acacia-render3d"
     ))]
-    if packages.contains("acacia-animation") {
+    if packages.contains("acacia-animation3d") {
         if packages.contains("acacia-render3d") {
             _app.add_plugin(acacia_animation3d::AnimationPlugin);
         } else {

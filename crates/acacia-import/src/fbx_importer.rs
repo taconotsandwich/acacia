@@ -22,7 +22,7 @@ impl FbxImporter {
 
     const fn capabilities(&self) -> acacia_model_import::ModelImportCapabilities {
         acacia_fbx::model_import_capabilities(
-            self.animation_enabled && cfg!(feature = "acacia-animation"),
+            self.animation_enabled && cfg!(feature = "acacia-animation3d"),
         )
     }
 }
@@ -37,7 +37,7 @@ impl Importer for FbxImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "fbx",
-            if self.animation_enabled && cfg!(feature = "acacia-animation") {
+            if self.animation_enabled && cfg!(feature = "acacia-animation3d") {
                 acacia_fbx::FBX_IMPORTER_ANIMATED_V1
             } else {
                 acacia_fbx::FBX_IMPORTER_STATIC_V1
@@ -76,7 +76,7 @@ impl Importer for FbxImporter {
         Ok(acacia_fbx::FbxImporter
             .analyze_with_animation(
                 request,
-                self.animation_enabled && cfg!(feature = "acacia-animation"),
+                self.animation_enabled && cfg!(feature = "acacia-animation3d"),
             )?
             .with_action_variant(self.metadata().algorithm_version)?)
     }
@@ -210,7 +210,7 @@ Connections:  {
             FbxImporter::new(false).metadata().algorithm_version,
             acacia_fbx::FBX_IMPORTER_STATIC_V1
         );
-        #[cfg(feature = "acacia-animation")]
+        #[cfg(feature = "acacia-animation3d")]
         assert_eq!(
             FbxImporter::new(true).metadata().algorithm_version,
             acacia_fbx::FBX_IMPORTER_ANIMATED_V1

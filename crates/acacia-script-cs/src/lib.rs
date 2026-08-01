@@ -35,7 +35,7 @@ pub mod ffi {
 #[cfg(any(
     feature = "acacia-input",
     feature = "acacia-physics3d",
-    feature = "acacia-animation",
+    feature = "acacia-animation3d",
 ))]
 pub mod conversions {
     pub use acacia_scripting_ffi::conversions::*;
