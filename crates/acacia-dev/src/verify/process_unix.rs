@@ -11,40 +11,53 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use super::supervisor::PROCESS_REGISTRY_CAPACITY;
+
 const SPAWNING: i32 = -1;
+const FREE: i32 = 0;
 const CONTAINMENT_ENV: &str = "ACACIA_VERIFY_PROCESS_TOKEN";
 const DISCOVERY_POLL_INTERVAL: Duration = Duration::from_millis(5);
 const STABLE_DISCOVERY_PASSES: usize = 2;
 
-static ACTIVE_PROCESS_GROUP: AtomicI32 = AtomicI32::new(0);
+static ACTIVE_PROCESS_GROUPS: [AtomicI32; PROCESS_REGISTRY_CAPACITY] =
+    [const { AtomicI32::new(FREE) }; PROCESS_REGISTRY_CAPACITY];
 static PENDING_SIGNAL: AtomicI32 = AtomicI32::new(0);
 static TOKEN_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 static INSTALL_HANDLERS: Once = Once::new();
 static INSTALL_ERROR: AtomicI32 = AtomicI32::new(0);
 
 extern "C" fn record_termination_signal(signal: libc::c_int) {
-    PENDING_SIGNAL.store(signal, Ordering::SeqCst);
-    let process_group = ACTIVE_PROCESS_GROUP.load(Ordering::SeqCst);
-    if process_group == 0 {
+    let _ = PENDING_SIGNAL.compare_exchange(0, signal, Ordering::SeqCst, Ordering::SeqCst);
+    let mut active = false;
+    for slot in &ACTIVE_PROCESS_GROUPS {
+        let process_group = slot.load(Ordering::SeqCst);
+        if process_group != FREE {
+            active = true;
+        }
+        if process_group > 0 {
+            unsafe {
+                libc::kill(-process_group, libc::SIGSTOP);
+            }
+        }
+    }
+    if !active {
         unsafe {
             libc::_exit(128 + signal);
         }
     }
-    if process_group > 0 {
-        unsafe {
-            libc::kill(-process_group, libc::SIGSTOP);
-        }
-    }
 }
 
-pub(super) fn prepare(command: &mut Command) -> io::Result<String> {
+pub(super) fn prepare(command: &mut Command) -> io::Result<ProcessGroupReservation> {
     install_handlers()?;
-    PENDING_SIGNAL.store(0, Ordering::SeqCst);
-    ACTIVE_PROCESS_GROUP.store(SPAWNING, Ordering::SeqCst);
+    let mut reservation = ProcessGroupReservation::reserve()?;
+    if let Some(signal) = pending_signal() {
+        return Err(super::unix_interrupted_error(signal));
+    }
     let marker = containment_marker();
     command.env(CONTAINMENT_ENV, &marker);
     command.process_group(0);
-    Ok(marker)
+    reservation.marker = marker;
+    Ok(reservation)
 }
 
 fn install_handlers() -> io::Result<()> {
@@ -85,33 +98,66 @@ fn containment_marker() -> String {
     )
 }
 
-pub(super) fn register(child: &Child, marker: String) -> Containment {
-    let process_group = child.id() as i32;
-    ACTIVE_PROCESS_GROUP.store(process_group, Ordering::SeqCst);
-    if pending_signal().is_some() {
-        unsafe {
-            libc::kill(-process_group, libc::SIGSTOP);
+pub(super) struct ProcessGroupReservation {
+    index: usize,
+    marker: String,
+    reserved: bool,
+}
+
+impl ProcessGroupReservation {
+    fn reserve() -> io::Result<Self> {
+        for (index, slot) in ACTIVE_PROCESS_GROUPS.iter().enumerate() {
+            if slot
+                .compare_exchange(FREE, SPAWNING, Ordering::SeqCst, Ordering::SeqCst)
+                .is_ok()
+            {
+                return Ok(Self {
+                    index,
+                    marker: String::new(),
+                    reserved: true,
+                });
+            }
+        }
+        Err(io::Error::other(
+            "verifier process-group registry exhausted",
+        ))
+    }
+
+    pub(super) fn register(mut self, child: &Child) -> Containment {
+        let process_group = i32::try_from(child.id()).expect("OS child PID must fit in i32");
+        ACTIVE_PROCESS_GROUPS[self.index]
+            .compare_exchange(SPAWNING, process_group, Ordering::SeqCst, Ordering::SeqCst)
+            .expect("verifier process-group reservation changed before registration");
+        self.reserved = false;
+        if pending_signal().is_some() {
+            let _ = signal_group(process_group, libc::SIGSTOP);
+        }
+        Containment {
+            registration_index: self.index,
+            root_pid: process_group,
+            process_group,
+            marker: std::mem::take(&mut self.marker),
+            known: BTreeSet::from([process_group]),
+            #[cfg(test)]
+            snapshot_command_factory: None,
         }
     }
-    Containment {
-        root_pid: process_group,
-        process_group,
-        marker,
-        known: BTreeSet::from([process_group]),
-        #[cfg(test)]
-        snapshot_command_factory: None,
+
+    fn abort(&mut self) {
+        if !self.reserved {
+            return;
+        }
+        ACTIVE_PROCESS_GROUPS[self.index]
+            .compare_exchange(SPAWNING, FREE, Ordering::SeqCst, Ordering::SeqCst)
+            .expect("verifier process-group reservation changed before abort");
+        self.reserved = false;
     }
 }
 
-pub(super) fn spawn_failed() -> io::Result<Option<i32>> {
-    ACTIVE_PROCESS_GROUP
-        .compare_exchange(SPAWNING, 0, Ordering::SeqCst, Ordering::SeqCst)
-        .map_err(|actual| {
-            io::Error::other(format!(
-                "verifier spawning state changed unexpectedly to {actual}"
-            ))
-        })?;
-    Ok(take_pending_signal())
+impl Drop for ProcessGroupReservation {
+    fn drop(&mut self) {
+        self.abort();
+    }
 }
 
 pub(super) fn pending_signal() -> Option<i32> {
@@ -121,14 +167,8 @@ pub(super) fn pending_signal() -> Option<i32> {
     }
 }
 
-fn take_pending_signal() -> Option<i32> {
-    match PENDING_SIGNAL.swap(0, Ordering::SeqCst) {
-        0 => None,
-        signal => Some(signal),
-    }
-}
-
 pub(super) struct Containment {
+    registration_index: usize,
     root_pid: i32,
     process_group: i32,
     marker: String,
@@ -200,14 +240,14 @@ impl Containment {
     }
 
     pub(super) fn complete_registration(&self) -> io::Result<Option<i32>> {
-        ACTIVE_PROCESS_GROUP
-            .compare_exchange(self.process_group, 0, Ordering::SeqCst, Ordering::SeqCst)
+        ACTIVE_PROCESS_GROUPS[self.registration_index]
+            .compare_exchange(self.process_group, FREE, Ordering::SeqCst, Ordering::SeqCst)
             .map_err(|actual| {
                 io::Error::other(format!(
                     "active verifier process group changed unexpectedly to {actual}"
                 ))
             })?;
-        Ok(take_pending_signal())
+        Ok(pending_signal())
     }
 
     fn process_snapshot(&self, deadline: Instant) -> io::Result<Vec<ProcessRecord>> {

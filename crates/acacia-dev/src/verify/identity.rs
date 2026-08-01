@@ -385,6 +385,10 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("process.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/process/supervisor.rs",
+        include_str!("process/supervisor.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify/process_unix.rs",
         include_str!("process_unix.rs"),
     ),

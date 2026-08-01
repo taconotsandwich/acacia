@@ -23,11 +23,7 @@ fn step_run_classifies_timeout() {
 
 #[cfg(unix)]
 fn assert_recorded_process_is_gone(pid_file: &Path) {
-    let process_id = std::fs::read_to_string(pid_file)
-        .expect("read recorded descendant PID")
-        .trim()
-        .parse::<i32>()
-        .expect("parse recorded descendant PID");
+    let process_id = recorded_process_id(pid_file);
     // SAFETY: signal zero only probes the recorded process ID.
     let result = unsafe { libc::kill(process_id, 0) };
     let error = std::io::Error::last_os_error();
@@ -37,6 +33,15 @@ fn assert_recorded_process_is_gone(pid_file: &Path) {
         Some(libc::ESRCH),
         "probing descendant PID {process_id} failed unexpectedly"
     );
+}
+
+#[cfg(unix)]
+fn recorded_process_id(pid_file: &Path) -> i32 {
+    std::fs::read_to_string(pid_file)
+        .expect("read recorded descendant PID")
+        .trim()
+        .parse::<i32>()
+        .expect("parse recorded descendant PID")
 }
 
 #[cfg(unix)]
@@ -179,14 +184,17 @@ fn isolated_child_finish_is_idempotent() {
 
 #[cfg(unix)]
 #[test]
-fn process_slot_queue_wait_does_not_consume_execution_timeout() {
+fn concurrent_process_slots_run_without_waiting_for_each_other() {
     let temp = tempfile::tempdir().unwrap();
     let holder_root = temp.path().to_path_buf();
     let holder = std::thread::spawn(move || {
         test_step(
             "process slot holder",
             "sh",
-            vec!["-c", "printf ready > slot-ready; sleep 1"],
+            vec![
+                "-c",
+                "printf ready > first-ready; while [ ! -f release-first ]; do sleep 0.01; done",
+            ],
         )
         .run(
             &holder_root,
@@ -198,7 +206,7 @@ fn process_slot_queue_wait_does_not_consume_execution_timeout() {
         )
         .unwrap()
     });
-    let ready = temp.path().join("slot-ready");
+    let ready = temp.path().join("first-ready");
     let readiness_deadline = Instant::now() + Duration::from_secs(15);
     while !ready.is_file() {
         assert!(
@@ -208,25 +216,25 @@ fn process_slot_queue_wait_does_not_consume_execution_timeout() {
         std::thread::yield_now();
     }
 
-    let timeout = Duration::from_millis(100);
-    let started = Instant::now();
-    let report = test_step("blocked process slot", "sh", vec!["-c", "true"])
+    let report = test_step(
+        "concurrent process slot",
+        "sh",
+        vec!["-c", "printf ready > second-ready"],
+    )
         .run(
             temp.path(),
             &StepRunConfig {
                 index: 5,
-                timeout,
+                timeout: Duration::from_secs(5),
                 log_dir: None,
             },
         )
         .unwrap();
-    let elapsed = started.elapsed();
 
     assert_eq!(report.outcome, StepOutcome::Passed);
-    assert!(
-        elapsed >= Duration::from_millis(750),
-        "queued step did not wait for the active process slot: {elapsed:?}"
-    );
+    assert!(temp.path().join("second-ready").is_file());
+    assert!(!holder.is_finished(), "first process exited before release");
+    std::fs::write(temp.path().join("release-first"), "release").unwrap();
     assert_eq!(holder.join().unwrap().outcome, StepOutcome::Passed);
 }
 
@@ -493,7 +501,7 @@ fn isolated_child_drop_cleans_nested_session_during_unwind() {
 
 #[cfg(unix)]
 #[test]
-fn process_slot_stays_exclusive_until_cleanup_proof_finishes() {
+fn cleanup_proof_is_scoped_to_one_process_group() {
     let mut command = Command::new("sh");
     command.args(["-c", "true"]);
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -505,52 +513,56 @@ fn process_slot_stays_exclusive_until_cleanup_proof_finishes() {
     let cleanup = std::thread::spawn(move || child.finish());
     entered.wait();
 
-    let (attempting_tx, attempting_rx) = std::sync::mpsc::channel();
-    let (result_tx, result_rx) = std::sync::mpsc::channel();
-    let contender = std::thread::spawn(move || {
-        let mut blocked = Command::new("sh");
-        blocked.args(["-c", "true"]);
-        let deadline = Instant::now() + Duration::from_millis(100);
-        attempting_tx.send(()).unwrap();
-        let result =
-            super::verify::spawn_isolated_process(&mut blocked, deadline).and_then(|mut child| {
-                let status = child
-                    .wait_until(deadline)?
-                    .ok_or_else(|| std::io::Error::other("queued process timed out"))?;
-                child.finish()?;
-                Ok(status.success())
-            });
-        result_tx.send(result).unwrap();
-    });
-    attempting_rx.recv().unwrap();
-    let early_result = result_rx.recv_timeout(Duration::from_millis(150));
-    let waited_for_release = matches!(
-        &early_result,
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-    );
+    let mut concurrent = Command::new("sh");
+    concurrent.args(["-c", "true"]);
+    let concurrent_deadline = Instant::now() + Duration::from_secs(5);
+    let mut concurrent_child =
+        super::verify::spawn_isolated_process(&mut concurrent, concurrent_deadline).unwrap();
+    let concurrent_status = concurrent_child
+        .wait_until(concurrent_deadline)
+        .unwrap()
+        .expect("concurrent process exits");
+    concurrent_child.finish().unwrap();
 
     release.wait();
-    let cleanup_result = cleanup.join().unwrap();
-    let contender_result = match early_result {
-        Ok(result) => result,
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-            result_rx.recv_timeout(Duration::from_secs(5)).unwrap()
-        }
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-            Err(std::io::Error::other("queued process result disconnected"))
-        }
-    };
-    contender.join().unwrap();
+    cleanup.join().unwrap().unwrap();
+    assert!(concurrent_status.success());
+}
 
-    cleanup_result.unwrap();
-    assert!(
-        waited_for_release,
-        "cleanup gate released the process slot early"
+#[cfg(unix)]
+#[test]
+fn finishing_one_child_tree_does_not_kill_a_concurrent_sibling_tree() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut first_command = Command::new("sh");
+    first_command.current_dir(temp.path()).args([
+        "-c",
+        "sleep 60 & printf '%s\\n' \"$!\" > first-child.pid; wait",
+    ]);
+    let mut second_command = Command::new("sh");
+    second_command.current_dir(temp.path()).args([
+        "-c",
+        "sleep 60 & printf '%s\\n' \"$!\" > second-child.pid; wait",
+    ]);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut first = super::verify::spawn_isolated_process(&mut first_command, deadline).unwrap();
+    let mut second = super::verify::spawn_isolated_process(&mut second_command, deadline).unwrap();
+    let first_pid = temp.path().join("first-child.pid");
+    let second_pid = temp.path().join("second-child.pid");
+    wait_for_file(&first_pid, Duration::from_secs(5));
+    wait_for_file(&second_pid, Duration::from_secs(5));
+
+    first.finish().unwrap();
+    assert_recorded_process_is_gone(&first_pid);
+    let second_process = recorded_process_id(&second_pid);
+    // SAFETY: signal zero only probes the recorded sibling process ID.
+    assert_eq!(
+        unsafe { libc::kill(second_process, 0) },
+        0,
+        "finishing the first child tree killed its sibling"
     );
-    assert!(
-        contender_result.unwrap(),
-        "queued process did not succeed after cleanup proof released the slot"
-    );
+
+    second.finish().unwrap();
+    assert_recorded_process_is_gone(&second_pid);
 }
 
 #[cfg(unix)]

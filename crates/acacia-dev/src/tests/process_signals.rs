@@ -312,3 +312,83 @@ fn termination_signal_cleans_captured_helper_descendants() {
     assert!(!status.success(), "signal helper unexpectedly succeeded");
     assert_recorded_process_is_gone(&pid_file);
 }
+
+#[cfg(unix)]
+const MULTI_SIGNAL_HELPER_ENV: &str = "ACACIA_TEST_MULTI_SIGNAL_HELPER";
+#[cfg(unix)]
+const MULTI_SIGNAL_FIRST_PID_ENV: &str = "ACACIA_TEST_MULTI_SIGNAL_FIRST_PID";
+#[cfg(unix)]
+const MULTI_SIGNAL_SECOND_PID_ENV: &str = "ACACIA_TEST_MULTI_SIGNAL_SECOND_PID";
+
+#[cfg(unix)]
+#[test]
+fn termination_signal_cleans_all_concurrent_process_groups() {
+    if std::env::var_os(MULTI_SIGNAL_HELPER_ENV).is_some() {
+        let mut first_command = Command::new("sh");
+        first_command
+            .args([
+                "-c",
+                "sleep 60 & printf '%s\\n' \"$!\" > \"$ACACIA_TEST_MULTI_SIGNAL_FIRST_PID\"; wait",
+            ])
+            .env(
+                MULTI_SIGNAL_FIRST_PID_ENV,
+                std::env::var_os(MULTI_SIGNAL_FIRST_PID_ENV).expect("first PID file"),
+            );
+        let mut second_command = Command::new("sh");
+        second_command
+            .args([
+                "-c",
+                "sleep 60 & printf '%s\\n' \"$!\" > \"$ACACIA_TEST_MULTI_SIGNAL_SECOND_PID\"; wait",
+            ])
+            .env(
+                MULTI_SIGNAL_SECOND_PID_ENV,
+                std::env::var_os(MULTI_SIGNAL_SECOND_PID_ENV).expect("second PID file"),
+            );
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let mut first =
+            super::verify::spawn_isolated_process(&mut first_command, deadline).unwrap();
+        let mut second =
+            super::verify::spawn_isolated_process(&mut second_command, deadline).unwrap();
+
+        let first_error = first
+            .wait_until(deadline)
+            .expect_err("termination signal must interrupt the first process");
+        let second_error = second
+            .wait_until(deadline)
+            .expect_err("termination signal must interrupt the second process");
+        assert_eq!(first_error.kind(), std::io::ErrorKind::Interrupted);
+        assert_eq!(second_error.kind(), std::io::ErrorKind::Interrupted);
+        return;
+    }
+
+    let temp = tempfile::tempdir().unwrap();
+    let first_pid = temp.path().join("first-child.pid");
+    let second_pid = temp.path().join("second-child.pid");
+    let mut helper = SignalHelperGuard::new(
+        Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "tests::termination_signal_cleans_all_concurrent_process_groups",
+                "--nocapture",
+            ])
+            .env(MULTI_SIGNAL_HELPER_ENV, "1")
+            .env(MULTI_SIGNAL_FIRST_PID_ENV, &first_pid)
+            .env(MULTI_SIGNAL_SECOND_PID_ENV, &second_pid)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    wait_for_file(&first_pid, Duration::from_secs(5));
+    wait_for_file(&second_pid, Duration::from_secs(5));
+    // SAFETY: helper is a live child PID owned by this test.
+    assert_eq!(unsafe { libc::kill(helper.id() as i32, libc::SIGTERM) }, 0);
+    let status = helper
+        .wait_timeout(Duration::from_secs(10))
+        .unwrap()
+        .expect("multi-process signal helper did not terminate");
+    helper.mark_reaped();
+    assert!(status.success(), "multi-process signal helper failed: {status}");
+    assert_recorded_process_is_gone(&first_pid);
+    assert_recorded_process_is_gone(&second_pid);
+}
