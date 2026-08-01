@@ -3,7 +3,7 @@ use std::time::Duration;
 use super::{
     AcceptancePartition, CargoTestTarget, DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact,
     EvidencePolicy, HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite,
-    RequiredCapabilityKind, Step, UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
+    RequiredCapabilityKind, Step, StepResource, UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
 };
 pub(crate) use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::managed_artifacts::{

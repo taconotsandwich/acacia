@@ -24,6 +24,8 @@ use super::{
 mod completion;
 mod environment;
 mod review;
+mod scheduling;
+pub(crate) use scheduling::StepResource;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum StepKind {
@@ -57,6 +59,8 @@ pub(crate) struct Step {
     pub(crate) produced_artifacts: Vec<WorkspaceArtifact>,
     pub(crate) evidence_artifacts: Vec<WorkspaceArtifact>,
     pub(crate) required_artifacts: Vec<WorkspaceArtifact>,
+    pub(crate) dependencies: Vec<&'static str>,
+    pub(crate) exclusive_resources: Vec<StepResource>,
     pub(crate) kind: StepKind,
     pub(crate) evidence_policy: EvidencePolicy,
     pub(crate) timeout: Duration,
@@ -82,6 +86,8 @@ impl Step {
             produced_artifacts: Vec::new(),
             evidence_artifacts: Vec::new(),
             required_artifacts: Vec::new(),
+            dependencies: Vec::new(),
+            exclusive_resources: Vec::new(),
             kind: StepKind::Command,
             evidence_policy: EvidencePolicy::MaintenanceCommand,
             timeout: Duration::from_secs(120),
@@ -107,6 +113,8 @@ impl Step {
             produced_artifacts: Vec::new(),
             evidence_artifacts: Vec::new(),
             required_artifacts: Vec::new(),
+            dependencies: Vec::new(),
+            exclusive_resources: Vec::new(),
             kind: StepKind::UiSessionRequired(platform),
             evidence_policy: EvidencePolicy::MaintenanceCommand,
             timeout: Duration::from_secs(120),
@@ -262,6 +270,16 @@ impl Step {
             }),
         );
         fields.extend(
+            self.dependencies
+                .iter()
+                .map(|dependency| format!("after={dependency}")),
+        );
+        fields.extend(
+            self.scheduling_resources()
+                .into_iter()
+                .map(|resource| format!("exclusive_resource={}", resource.name())),
+        );
+        fields.extend(
             self.evidence_artifacts.iter().map(|artifact| {
                 format!("evidence:{:?}=<workspace>/{}", artifact.kind, artifact.path)
             }),
@@ -329,6 +347,30 @@ impl Step {
             &self.required_artifacts,
         ) {
             return Some(format!("invalid workspace artifact declarations: {reason}"));
+        }
+        for (index, dependency) in self.dependencies.iter().copied().enumerate() {
+            let dependency_id = StepId::new(dependency);
+            if !dependency_id.is_valid() {
+                return Some(format!(
+                    "invalid dependency step ID {dependency:?}; expected lowercase machine-safe text"
+                ));
+            }
+            if dependency == self.id.as_str() {
+                return Some("a verifier step cannot depend on itself".to_string());
+            }
+            if self.dependencies[..index].contains(&dependency) {
+                return Some(format!(
+                    "dependency `{dependency}` is declared more than once"
+                ));
+            }
+        }
+        for (index, resource) in self.exclusive_resources.iter().copied().enumerate() {
+            if self.exclusive_resources[..index].contains(&resource) {
+                return Some(format!(
+                    "exclusive resource `{}` is declared more than once",
+                    resource.name()
+                ));
+            }
         }
         for (index, key) in self.removed_env.iter().copied().enumerate() {
             if key.trim().is_empty() {

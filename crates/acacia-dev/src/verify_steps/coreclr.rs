@@ -45,6 +45,7 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
             )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
+        .using_exclusive_resource(StepResource::CoreClr)
         .with_timeout(Duration::from_secs(600)),
     ]);
     steps
@@ -72,6 +73,7 @@ fn coreclr_fixture_steps() -> Vec<Step> {
         .with_artifact_evidence()
         .requiring_host(HostPlatform::UnixDesktop)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+        .using_exclusive_resource(StepResource::CoreClr)
         .no_cache()
         .with_timeout(Duration::from_secs(1_200)),
     ]
@@ -112,6 +114,7 @@ pub(crate) fn coreclr_no_run_step(
     )
     .with_evidence(EvidencePolicy::CompileOnly)
     .requiring_host(HostPlatform::UnixDesktop)
+    .using_exclusive_resource(StepResource::CoreClr)
     .with_timeout(Duration::from_secs(180))
 }
 
@@ -147,5 +150,6 @@ pub(crate) fn isolated_coreclr_step(
     .requiring_host(HostPlatform::UnixDesktop)
     .with_env("RUST_TEST_THREADS", "1")
     .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")
+    .using_exclusive_resource(StepResource::CoreClr)
     .with_timeout(Duration::from_secs(300))
 }

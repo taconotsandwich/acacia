@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::super::{options::filter_steps, step::Step};
+use super::super::{options::filter_steps, schedule::validate_catalog_schedule, step::Step};
 
 pub(super) fn select_steps(
     catalog_steps: &[Step],
@@ -21,6 +21,7 @@ fn validate_steps(steps: &[Step]) -> Result<(), String> {
             return Err(format!("{} ({}): {reason}", step.name, step.id.as_str()));
         }
     }
+    validate_catalog_schedule(steps)?;
     Ok(())
 }
 

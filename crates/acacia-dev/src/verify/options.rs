@@ -6,6 +6,7 @@ use std::{
 use serde_json::{json, Value};
 
 use super::{
+    schedule::step_schedules,
     step::Step,
     verify_steps::{
         acceptance_steps, all_steps, coreclr_steps, dogfood_runtime_steps, dogfood_steps,
@@ -405,6 +406,7 @@ pub(super) fn default_log_dir(root: &Path, tier: VerifyTier) -> PathBuf {
 }
 
 pub(crate) fn verify_plan_json(tier: VerifyTier, steps: &[Step], options: &VerifyOptions) -> Value {
+    let schedules = step_schedules(steps);
     json!({
         "tier": tier.name(),
         "mode": options.mode.name(),
@@ -412,7 +414,7 @@ pub(crate) fn verify_plan_json(tier: VerifyTier, steps: &[Step], options: &Verif
         "keepGoing": options.keep_going,
         "only": &options.only,
         "skip": &options.skip,
-        "steps": steps.iter().map(|step| {
+        "steps": steps.iter().zip(&schedules).map(|(step, schedule)| {
             json!({
                 "id": step.id.as_str(),
                 "name": step.name,
@@ -423,6 +425,12 @@ pub(crate) fn verify_plan_json(tier: VerifyTier, steps: &[Step], options: &Verif
                 "requires": step.required_environment(),
                 "producedArtifacts": step.produced_artifact_words(),
                 "requiredArtifacts": step.required_artifact_words(),
+                "dependencies": schedule.dependencies.iter()
+                    .map(|index| steps[*index].id.as_str())
+                    .collect::<Vec<_>>(),
+                "exclusiveResources": schedule.exclusive_resources.iter()
+                    .map(|resource| resource.name())
+                    .collect::<Vec<_>>(),
             })
         }).collect::<Vec<_>>(),
     })

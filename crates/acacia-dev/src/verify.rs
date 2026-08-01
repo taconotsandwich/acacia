@@ -11,6 +11,7 @@ mod process;
 mod report;
 mod run_lock;
 mod runner;
+mod schedule;
 mod step;
 mod step_support;
 
@@ -33,7 +34,7 @@ pub(super) use self::{
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
     report::{StepOutcome, StepReport, VerifySummary},
     runner::{check, plan, tiers},
-    step::{HostPlatform, Step, StepKind, StepRunConfig, UiPlatform},
+    step::{HostPlatform, Step, StepKind, StepResource, StepRunConfig, UiPlatform},
     verify_steps::*,
 };
 

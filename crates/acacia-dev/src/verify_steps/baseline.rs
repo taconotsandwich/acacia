@@ -360,7 +360,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .no_cache()
         .with_timeout(Duration::from_secs(300)),
-        dotnet_weaver_test_step(),
+        dotnet_weaver_test_step().after("fast.dotnet-tool-restore"),
         Step::command(
             "fast.bindgen-consistency",
             "generated FFI binding consistency",

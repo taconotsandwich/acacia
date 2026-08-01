@@ -1,5 +1,5 @@
 pub(crate) fn feature_isolation_steps() -> Vec<Step> {
-    vec![
+    let steps = vec![
         Step::command(
             "isolation.import-cli-default-check",
             "import CLI default-feature all-target check",
@@ -369,7 +369,17 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
-    ]
+    ];
+    steps
+        .into_iter()
+        .map(|step| {
+            if step.id.as_str().starts_with("isolation.runtime-wasm-") {
+                step.using_exclusive_resource(StepResource::RuntimeWasm)
+            } else {
+                step
+            }
+        })
+        .collect()
 }
 
 fn import_cli_default_negative_test_step() -> Step {
