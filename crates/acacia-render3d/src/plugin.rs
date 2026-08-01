@@ -3,6 +3,7 @@ use acacia_app::plugin::Plugin;
 use acacia_core::AssetId;
 use acacia_ecs::{Phase, Query, Res, ResMut, Resource};
 use acacia_gpu::BufferStore;
+use acacia_light3d::Light3DPlugin;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::camera::CameraViewportProviders;
 use acacia_render::camera_source::CameraSourceProviders;
@@ -19,14 +20,12 @@ use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, Mes
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
 use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
-use crate::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
 use crate::lod::{lod_bridge_system, lod_select_system, LodConfig, LodCrossfade, LodIndex};
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor,
-    register_directional_light_descriptor, register_point_light_descriptor,
-    register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
+    register_skinned_mesh_renderer_descriptor,
 };
 use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
 use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
@@ -101,6 +100,10 @@ impl Plugin for Render3DPlugin {
 }
 
 fn install_render3d_domain(app: &mut App) {
+    // Lights are their own dimension crate; the 3D render stack installs the
+    // lighting domain rather than restating its registrations.
+    app.add_plugin(Light3DPlugin);
+
     if app.world.get_resource::<CameraOverlayStack>().is_none() {
         app.add_resource(CameraOverlayStack::default());
     }
@@ -124,11 +127,6 @@ fn install_render3d_domain(app: &mut App) {
     }
 
     app.world.register_component::<Camera3D>("Camera3D");
-    app.world
-        .register_component::<DirectionalLight>("DirectionalLight3D");
-    app.world.register_component::<PointLight>("PointLight3D");
-    app.world.register_component::<SpotLight>("SpotLight3D");
-    app.world.register_component::<ShadowCaster>("ShadowCaster");
     app.world.register_component::<MeshFilter>("MeshFilter3D");
     app.world
         .register_component::<MeshRenderer>("MeshRenderer3D");
@@ -154,9 +152,6 @@ fn install_render3d_domain(app: &mut App) {
         register_billboard_renderer_descriptor(registry);
         register_skinned_mesh_renderer_descriptor(registry);
         register_decal_descriptor(registry);
-        register_directional_light_descriptor(registry);
-        register_point_light_descriptor(registry);
-        register_spot_light_descriptor(registry);
     }
 }
 
@@ -219,6 +214,7 @@ mod tests {
     use acacia_app::SettingsProvider;
     use acacia_core::AssetId;
     use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_light3d::{DirectionalLight, PointLight, SpotLight};
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
     use acacia_node::{

@@ -87,19 +87,19 @@ rust_probe = "world.get_component::<acacia_render3d::Camera3D>(entity).is_some()
 id = 13
 name = "DirectionalLight3D"
 csharp_type = "DirectionalLight3D"
-rust_probe = "world.get_component::<acacia_render3d::DirectionalLight>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_light3d::DirectionalLight>(entity).is_some()"
 
 [[managed_components]]
 id = 14
 name = "PointLight3D"
 csharp_type = "PointLight3D"
-rust_probe = "world.get_component::<acacia_render3d::PointLight>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_light3d::PointLight>(entity).is_some()"
 
 [[managed_components]]
 id = 15
 name = "SpotLight3D"
 csharp_type = "SpotLight3D"
-rust_probe = "world.get_component::<acacia_render3d::SpotLight>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_light3d::SpotLight>(entity).is_some()"
 
 [[managed_components]]
 id = 16

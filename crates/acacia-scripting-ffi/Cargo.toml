@@ -46,6 +46,7 @@ acacia-render2d = [
 acacia-render3d = [
     "acacia-render",
     "acacia-post",
+    "dep:acacia-light3d",
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",
@@ -191,6 +192,7 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }

@@ -86,7 +86,7 @@ members = [
     "crates/acacia-ui-paint",
     "crates/acacia-ui",
     "crates/acacia",
-    "crates/acacia-light",
+    "crates/acacia-light3d",
     "crates/acacia-post",
     "crates/acacia-skybox",
     "crates/acacia-gizmos",

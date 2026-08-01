@@ -118,9 +118,9 @@ breadth.e10.acacia-import-protocol	formal.breadth.e10.acacia-import-protocol
 breadth.e10.acacia-import-support.base	formal.breadth.e10.acacia-import-support.base
 breadth.e10.acacia-import-support.sprite-texture	formal.breadth.e10.acacia-import-support.sprite-texture
 breadth.e10.acacia-import-test-support	formal.breadth.e10.acacia-import-test-support
-breadth.e10.acacia-light	formal.breadth.e10.acacia-light
 breadth.e10.acacia-light2d	formal.breadth.e10.acacia-light2d
 breadth.e10.acacia-light2d.shader	formal.breadth.e10.acacia-light2d.shader
+breadth.e10.acacia-light3d	formal.breadth.e10.acacia-light3d
 breadth.e10.acacia-line	formal.breadth.e10.acacia-line
 breadth.e10.acacia-line.shader	formal.breadth.e10.acacia-line.shader
 breadth.e10.acacia-material	formal.breadth.e10.acacia-material

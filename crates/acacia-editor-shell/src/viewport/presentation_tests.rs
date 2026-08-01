@@ -1,6 +1,6 @@
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::TextureStore;
-use acacia_render3d::light::PointLight;
+use acacia_light3d::PointLight;
 use glam::{Quat, Vec3};
 
 use super::*;

@@ -7,9 +7,9 @@ use acacia_scripting_core::{FfiEntity, FfiLight, FfiLightType, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_render3d::DirectionalLight>("DirectionalLight3D");
-    world.register_component::<acacia_render3d::PointLight>("PointLight3D");
-    world.register_component::<acacia_render3d::SpotLight>("SpotLight3D");
+    world.register_component::<acacia_light3d::DirectionalLight>("DirectionalLight3D");
+    world.register_component::<acacia_light3d::PointLight>("PointLight3D");
+    world.register_component::<acacia_light3d::SpotLight>("SpotLight3D");
     world
 }
 
@@ -368,7 +368,7 @@ fn deferred_light_read_your_writes() {
 
     // Live component is untouched (write was only deferred + overlaid).
     let live = world
-        .get_component::<acacia_render3d::PointLight>(e)
+        .get_component::<acacia_light3d::PointLight>(e)
         .unwrap();
     assert_eq!(live.intensity, 1.0, "live world must not be mutated");
 

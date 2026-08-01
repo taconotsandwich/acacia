@@ -52,7 +52,7 @@ pub(crate) fn vec3_value(value: [f32; 3]) -> EditorHostValue {
 #[cfg(feature = "editor-package-acacia-render3d")]
 pub(crate) fn parse_bake_directional_lights(
     request: &EditorHostRequest,
-) -> Result<Vec<acacia_light::BakeDirectionalLight>, EditorHostResponse> {
+) -> Result<Vec<acacia_light3d::BakeDirectionalLight>, EditorHostResponse> {
     let mut lights = Vec::new();
     if let Some(EditorHostValue::List(items)) = request.arguments.get("directionalLights") {
         for item in items {
@@ -64,7 +64,7 @@ pub(crate) fn parse_bake_directional_lights(
             };
             let color = fields.get("color").and_then(host_vec3).unwrap_or([1.0; 3]);
             let intensity = fields.get("intensity").and_then(host_number).unwrap_or(1.0) as f32;
-            lights.push(acacia_light::BakeDirectionalLight { color, intensity });
+            lights.push(acacia_light3d::BakeDirectionalLight { color, intensity });
         }
     }
     Ok(lights)
@@ -74,7 +74,7 @@ pub(crate) fn parse_bake_directional_lights(
 #[cfg(feature = "editor-package-acacia-render3d")]
 pub(crate) fn parse_bake_point_lights(
     request: &EditorHostRequest,
-) -> Result<Vec<acacia_light::BakePointLight>, EditorHostResponse> {
+) -> Result<Vec<acacia_light3d::BakePointLight>, EditorHostResponse> {
     let mut lights = Vec::new();
     if let Some(EditorHostValue::List(items)) = request.arguments.get("pointLights") {
         for item in items {
@@ -93,7 +93,7 @@ pub(crate) fn parse_bake_point_lights(
             let color = fields.get("color").and_then(host_vec3).unwrap_or([1.0; 3]);
             let intensity = fields.get("intensity").and_then(host_number).unwrap_or(1.0) as f32;
             let range = fields.get("range").and_then(host_number).unwrap_or(0.0) as f32;
-            lights.push(acacia_light::BakePointLight {
+            lights.push(acacia_light3d::BakePointLight {
                 position,
                 color,
                 intensity,

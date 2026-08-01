@@ -38,6 +38,7 @@ acacia-audio = { path = "../acacia-audio", features = ["dimension-2d", "dimensio
 acacia-cloth = { path = "../acacia-cloth", features = ["runtime"] }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui" }
 acacia-light2d = { path = "../acacia-light2d" }
+acacia-light3d = { path = "../acacia-light3d", features = ["authoring"] }
 acacia-navigation = { path = "../acacia-navigation" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-physics3d = { path = "../acacia-physics3d" }

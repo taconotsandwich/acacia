@@ -48,9 +48,9 @@ pub(super) fn authoring_components() -> AuthoringComponents {
             acacia_render3d::node_descriptors::register_skinned_mesh_renderer_descriptor(registry);
             acacia_render3d::node_descriptors::register_billboard_renderer_descriptor(registry);
             acacia_render3d::node_descriptors::register_decal_descriptor(registry);
-            acacia_render3d::node_descriptors::register_directional_light_descriptor(registry);
-            acacia_render3d::node_descriptors::register_point_light_descriptor(registry);
-            acacia_render3d::node_descriptors::register_spot_light_descriptor(registry);
+            acacia_light3d::node_descriptors::register_directional_light_descriptor(registry);
+            acacia_light3d::node_descriptors::register_point_light_descriptor(registry);
+            acacia_light3d::node_descriptors::register_spot_light_descriptor(registry);
         },
     );
 

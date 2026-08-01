@@ -10,12 +10,13 @@ authoring = [
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
     "acacia-binary/authoring",
+    "acacia-light3d/authoring",
     "acacia-node/authoring",
     "acacia-render/authoring",
 ]
 # W7: workspace-wide `server` feature gate. Mirrors acacia-render so a server
 # build that deliberately keeps the 3D render domain forwards the cfg to GPU.
-server = ["acacia-render/server", "acacia-gpu/server"]
+server = ["acacia-render/server", "acacia-light3d/server", "acacia-gpu/server"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -24,6 +25,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-light3d = { path = "../acacia-light3d" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-3d"] }

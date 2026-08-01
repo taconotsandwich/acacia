@@ -55,7 +55,7 @@ use acacia_render::{RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 /// Inserts [`Light2DActive`] into the world so downstream systems such as the
 /// sprite render feature can detect that the lighting pass is active.
 ///
-/// Mirror of [`acacia_light::LightPlugin`] for the 2D subsystem.
+/// Mirror of [`acacia_light3d::Light3DPlugin`] for the 2D subsystem.
 pub struct Light2DPlugin;
 
 impl Plugin for Light2DPlugin {

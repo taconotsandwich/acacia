@@ -13,8 +13,8 @@ acacia-ecs = { path = "../acacia-ecs" }
 # boundary (acacia-runtime's `gamepad` forward); native-plugin scripts consume
 # the provider-agnostic input API.
 acacia-input = { path = "../acacia-input", default-features = false }
-acacia-light = { path = "../acacia-light" }
 acacia-light2d = { path = "../acacia-light2d" }
+acacia-light3d = { path = "../acacia-light3d" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["lz4", "zstd"] }
 acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }

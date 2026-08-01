@@ -1,33 +1,44 @@
-//! Directional, point, and spot lights. CSM shadows. Environment lighting.
+//! The 3D lighting domain: directional, point, and spot lights, the CSM and
+//! local shadow-map data they drive, image-based environment lighting, and the
+//! GPU-free light-probe bake.
 //!
-//! Light types are defined in `acacia-render` and re-exported here as the
-//! lighting-focused public Rust entrypoint.
+//! Mirror of `acacia-light2d` for the 3D subsystem: the components and their
+//! node descriptors live here, and the renderer (`acacia-render3d`, materials,
+//! post) consumes them.
 
 pub mod bake;
+pub mod components;
+pub mod ibl_brdf_lut;
+pub mod ibl_irradiance;
+pub mod ibl_prefilter;
+pub mod node_descriptors;
+pub mod shadow;
 
 pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};
+pub use components::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
+pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
+pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
+pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
+pub use node_descriptors::{
+    register_directional_light_descriptor, register_point_light_descriptor,
+    register_spot_light_descriptor,
+};
+pub use shadow::{
+    compute_cascade_splits, compute_cascade_view_proj, CascadeData, ShadowAtlas, ShadowBuffer,
+    ShadowConfig, ShadowState, MAX_CASCADES,
+};
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
 
-pub use acacia_render3d::light::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
-pub use acacia_render3d::{
-    register_directional_light_descriptor, register_point_light_descriptor,
-    register_spot_light_descriptor,
-};
-pub use acacia_render3d::{
-    IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, BRDF_LUT_SIZE, IRRADIANCE_FACE_SIZE,
-    PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
-};
-
-/// Registers light components and their node serialization descriptors.
+/// Registers 3D light components and their node serialization descriptors.
 ///
-/// `Render3DPlugin` already performs this as part of the full render stack.
-/// Use this plugin only when a headless/tooling world wants light authoring
-/// components without installing the render graph.
-pub struct LightPlugin;
+/// `Render3DPlugin` installs this plugin as part of the full render stack. Add
+/// it directly when a headless/tooling world wants light authoring components
+/// without the render graph.
+pub struct Light3DPlugin;
 
-impl Plugin for LightPlugin {
+impl Plugin for Light3DPlugin {
     fn build(&self, app: &mut App) {
         app.world
             .register_component::<DirectionalLight>("DirectionalLight3D");
@@ -50,10 +61,10 @@ mod tests {
     use acacia_node::{NodeComponentRegistry, NodePlugin};
 
     #[test]
-    fn light_plugin_registers_components_and_node_descriptors() {
+    fn light3d_plugin_registers_components_and_node_descriptors() {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
-        app.add_plugin(LightPlugin);
+        app.add_plugin(Light3DPlugin);
 
         assert!(app
             .world

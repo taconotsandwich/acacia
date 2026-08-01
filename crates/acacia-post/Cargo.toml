@@ -9,11 +9,12 @@ publish = false
 # the design notes (ServerPlugins exclusion list).
 default = []
 # Depth-consuming passes: depth copy, HiZ, SSAO, SSR, volumetrics. They read
-# Camera3D, the shadow uniform buffer and the IBL prefiltered environment, so
-# they are the only reason this crate ever needs `acacia-render3d`. The shared
-# fullscreen effects (bloom, color grading, anti-aliasing, tone mapping,
-# composite) compile without it, so a 2D-only game never drags 3D rendering in.
-post3d = ["dep:acacia-render3d"]
+# Camera3D from `acacia-render3d`, plus the shadow uniform buffer and the IBL
+# prefiltered environment from `acacia-light3d`, so they are the only reason
+# this crate ever needs the 3D crates. The shared fullscreen effects (bloom,
+# color grading, anti-aliasing, tone mapping, composite) compile without them,
+# so a 2D-only game never drags 3D rendering in.
+post3d = ["dep:acacia-light3d", "dep:acacia-render3d"]
 server = []
 shader-authoring = ["post3d", "acacia-shader/authoring"]
 
@@ -22,6 +23,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-render = { path = "../acacia-render" }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-shader = { path = "../acacia-shader" }

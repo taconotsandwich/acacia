@@ -33,9 +33,9 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         10 => Some(world.get_component::<acacia_physics3d::CharacterController3D>(entity).is_some()),
         11 => Some(world.get_component::<acacia_cloth::ClothData>(entity).is_some()),
         12 => Some(world.get_component::<acacia_render3d::Camera3D>(entity).is_some()),
-        13 => Some(world.get_component::<acacia_render3d::DirectionalLight>(entity).is_some()),
-        14 => Some(world.get_component::<acacia_render3d::PointLight>(entity).is_some()),
-        15 => Some(world.get_component::<acacia_render3d::SpotLight>(entity).is_some()),
+        13 => Some(world.get_component::<acacia_light3d::DirectionalLight>(entity).is_some()),
+        14 => Some(world.get_component::<acacia_light3d::PointLight>(entity).is_some()),
+        15 => Some(world.get_component::<acacia_light3d::SpotLight>(entity).is_some()),
         16 => Some(world.get_component::<acacia_line::LineRendererData>(entity).is_some()),
         17 => Some(world.get_component::<acacia_line::TrailRendererData>(entity).is_some()),
         18 => Some(world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()),
@@ -107,9 +107,9 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(10, category) && (world.get_component::<acacia_physics3d::CharacterController3D>(entity).is_some()) { return Some(10); }
     if managed_component_kind_in_category(11, category) && (world.get_component::<acacia_cloth::ClothData>(entity).is_some()) { return Some(11); }
     if managed_component_kind_in_category(12, category) && (world.get_component::<acacia_render3d::Camera3D>(entity).is_some()) { return Some(12); }
-    if managed_component_kind_in_category(13, category) && (world.get_component::<acacia_render3d::DirectionalLight>(entity).is_some()) { return Some(13); }
-    if managed_component_kind_in_category(14, category) && (world.get_component::<acacia_render3d::PointLight>(entity).is_some()) { return Some(14); }
-    if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_render3d::SpotLight>(entity).is_some()) { return Some(15); }
+    if managed_component_kind_in_category(13, category) && (world.get_component::<acacia_light3d::DirectionalLight>(entity).is_some()) { return Some(13); }
+    if managed_component_kind_in_category(14, category) && (world.get_component::<acacia_light3d::PointLight>(entity).is_some()) { return Some(14); }
+    if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_light3d::SpotLight>(entity).is_some()) { return Some(15); }
     if managed_component_kind_in_category(16, category) && (world.get_component::<acacia_line::LineRendererData>(entity).is_some()) { return Some(16); }
     if managed_component_kind_in_category(17, category) && (world.get_component::<acacia_line::TrailRendererData>(entity).is_some()) { return Some(17); }
     if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()) { return Some(18); }
@@ -181,9 +181,9 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(10, category) && (world.get_component::<acacia_physics3d::CharacterController3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(11, category) && (world.get_component::<acacia_cloth::ClothData>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(12, category) && (world.get_component::<acacia_render3d::Camera3D>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(13, category) && (world.get_component::<acacia_render3d::DirectionalLight>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(14, category) && (world.get_component::<acacia_render3d::PointLight>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_render3d::SpotLight>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(13, category) && (world.get_component::<acacia_light3d::DirectionalLight>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(14, category) && (world.get_component::<acacia_light3d::PointLight>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_light3d::SpotLight>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(16, category) && (world.get_component::<acacia_line::LineRendererData>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(17, category) && (world.get_component::<acacia_line::TrailRendererData>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()) { count += 1; }
@@ -255,9 +255,9 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(10, category) && (world.get_component::<acacia_physics3d::CharacterController3D>(entity).is_some()) { if current == index { return Some(10); } current += 1; }
     if managed_component_kind_in_category(11, category) && (world.get_component::<acacia_cloth::ClothData>(entity).is_some()) { if current == index { return Some(11); } current += 1; }
     if managed_component_kind_in_category(12, category) && (world.get_component::<acacia_render3d::Camera3D>(entity).is_some()) { if current == index { return Some(12); } current += 1; }
-    if managed_component_kind_in_category(13, category) && (world.get_component::<acacia_render3d::DirectionalLight>(entity).is_some()) { if current == index { return Some(13); } current += 1; }
-    if managed_component_kind_in_category(14, category) && (world.get_component::<acacia_render3d::PointLight>(entity).is_some()) { if current == index { return Some(14); } current += 1; }
-    if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_render3d::SpotLight>(entity).is_some()) { if current == index { return Some(15); } current += 1; }
+    if managed_component_kind_in_category(13, category) && (world.get_component::<acacia_light3d::DirectionalLight>(entity).is_some()) { if current == index { return Some(13); } current += 1; }
+    if managed_component_kind_in_category(14, category) && (world.get_component::<acacia_light3d::PointLight>(entity).is_some()) { if current == index { return Some(14); } current += 1; }
+    if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_light3d::SpotLight>(entity).is_some()) { if current == index { return Some(15); } current += 1; }
     if managed_component_kind_in_category(16, category) && (world.get_component::<acacia_line::LineRendererData>(entity).is_some()) { if current == index { return Some(16); } current += 1; }
     if managed_component_kind_in_category(17, category) && (world.get_component::<acacia_line::TrailRendererData>(entity).is_some()) { if current == index { return Some(17); } current += 1; }
     if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()) { if current == index { return Some(18); } current += 1; }

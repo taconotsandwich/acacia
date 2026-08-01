@@ -75,7 +75,7 @@ fn render3d_authoring_world() -> NodeFile {
         .add_component(entity, acacia_render3d::Camera3D::default());
     app.world.add_component(
         entity,
-        acacia_render3d::DirectionalLight {
+        acacia_light3d::DirectionalLight {
             color: glam::Vec3::new(1.0, 0.9, 0.8),
             intensity: 2.5,
             enabled: true,

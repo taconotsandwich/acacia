@@ -52,6 +52,7 @@ acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["lz4", "zstd"] }
 acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }
@@ -208,6 +209,7 @@ editor-package-acacia-import-aseprite = [
 editor-package-acacia-render3d = [
     "editor-package-acacia-render",
     "editor-package-acacia-post",
+    "dep:acacia-light3d",
     "dep:acacia-line",
     "dep:acacia-material",
     "dep:acacia-mesh",

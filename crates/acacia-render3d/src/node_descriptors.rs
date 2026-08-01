@@ -6,7 +6,6 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 use crate::components::BillboardRenderer;
 use crate::decal::{Decal, DecalChannels};
-use crate::light::{DirectionalLight, PointLight, SpotLight};
 use crate::skinned_mesh::SkinnedMeshRenderer;
 
 pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
@@ -185,55 +184,6 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(descriptor);
 }
 
-pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<DirectionalLight>(
-        "DirectionalLight3D",
-        render_descriptor(
-            "DirectionalLight3D",
-            "Directional Light",
-            vec![
-                field("color", "Color", desc::FieldType::Color),
-                field("intensity", "Intensity", desc::FieldType::F32),
-                field("enabled", "Enabled", desc::FieldType::Bool),
-            ],
-        ),
-    );
-}
-
-pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<PointLight>(
-        "PointLight3D",
-        render_descriptor(
-            "PointLight3D",
-            "Point Light",
-            vec![
-                field("color", "Color", desc::FieldType::Color),
-                field("intensity", "Intensity", desc::FieldType::F32),
-                field("range", "Range", desc::FieldType::F32),
-                field("enabled", "Enabled", desc::FieldType::Bool),
-            ],
-        ),
-    );
-}
-
-pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<SpotLight>(
-        "SpotLight3D",
-        render_descriptor(
-            "SpotLight3D",
-            "Spot Light",
-            vec![
-                field("color", "Color", desc::FieldType::Color),
-                field("intensity", "Intensity", desc::FieldType::F32),
-                field("range", "Range", desc::FieldType::F32),
-                field("inner_angle", "Inner Angle", desc::FieldType::F32),
-                field("outer_angle", "Outer Angle", desc::FieldType::F32),
-                field("enabled", "Enabled", desc::FieldType::Bool),
-            ],
-        ),
-    );
-}
-
 fn render_descriptor(
     name: &'static str,
     _display_name: &'static str,
@@ -247,8 +197,8 @@ fn render_descriptor(
         _display_name,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
-        // Every 3D-render component (mesh / skinned-mesh / billboard / decal /
-        // lights) needs a world position, so it requires a 3D node.
+        // Every 3D-render component (mesh / skinned-mesh / billboard / decal)
+        // needs a world position, so it requires a 3D node.
         desc::ComponentDimension::Requires3D,
     );
     descriptor.fields = fields;
@@ -410,22 +360,5 @@ mod tests {
 
         let key = desc::DescriptorKey::new("acacia.render3d.Decal3D").unwrap();
         assert!(registry.get_by_descriptor_key(&key).is_some());
-    }
-
-    #[test]
-    fn light_descriptors_use_render3d_keys() {
-        let mut registry = NodeComponentRegistry::new();
-        register_directional_light_descriptor(&mut registry);
-        register_point_light_descriptor(&mut registry);
-        register_spot_light_descriptor(&mut registry);
-
-        for key in [
-            "acacia.render3d.DirectionalLight3D",
-            "acacia.render3d.PointLight3D",
-            "acacia.render3d.SpotLight3D",
-        ] {
-            let key = desc::DescriptorKey::new(key).unwrap();
-            assert!(registry.get_by_descriptor_key(&key).is_some());
-        }
     }
 }

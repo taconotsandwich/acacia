@@ -1,13 +1,13 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, World};
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
+use acacia_light3d::shadow::{ShadowConfig, ShadowState};
 use acacia_loader::AssetServer;
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
     ImmediateDepthFeature, ImmediateOverlayFeature, RenderPipeline, RenderTargetSettings,
 };
-use acacia_render3d::shadow::{ShadowConfig, ShadowState};
 use acacia_render3d::{
     invalidate_mesh_gpu_cache_system, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore,
     VisibilityBitset,
@@ -300,7 +300,7 @@ impl UnlitPlugin {
         world.insert_resource(init.deferred_lighting_pipeline);
         let shadow_uniform_handle = init.shadow_depth_pipeline.shadow_uniform_buffer;
         world.insert_resource(init.shadow_depth_pipeline);
-        world.insert_resource(acacia_render3d::shadow::ShadowUniformBuffer {
+        world.insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
             buffer: shadow_uniform_handle,
         });
         world.insert_resource(default_materials);

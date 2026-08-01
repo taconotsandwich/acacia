@@ -28,8 +28,8 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-input",
- "acacia-light",
  "acacia-light2d",
+ "acacia-light3d",
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
@@ -292,6 +292,7 @@ dependencies = [
  "acacia-graph-view-ui",
  "acacia-import",
  "acacia-light2d",
+ "acacia-light3d",
  "acacia-loader",
  "acacia-navigation",
  "acacia-node",
@@ -504,7 +505,7 @@ dependencies = [
  "acacia-graph",
  "acacia-import",
  "acacia-import-protocol",
- "acacia-light",
+ "acacia-light3d",
  "acacia-mesh",
  "acacia-node",
  "acacia-paths",
@@ -625,6 +626,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-graph-view",
  "acacia-input",
+ "acacia-light3d",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -693,6 +695,7 @@ dependencies = [
  "acacia-image",
  "acacia-import",
  "acacia-input",
+ "acacia-light3d",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -1079,15 +1082,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-light"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-node",
- "acacia-render3d",
-]
-
-[[package]]
 name = "acacia-light2d"
 version = "0.1.0"
 dependencies = [
@@ -1106,6 +1100,21 @@ dependencies = [
  "glam 0.30.10",
  "serde",
  "tracing",
+]
+
+[[package]]
+name = "acacia-light3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-node",
+ "acacia-shader",
+ "bytemuck",
+ "glam 0.30.10",
+ "serde",
 ]
 
 [[package]]
@@ -1161,6 +1170,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
+ "acacia-light3d",
  "acacia-loader",
  "acacia-mesh",
  "acacia-post",
@@ -1440,6 +1450,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-light3d",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
@@ -1563,6 +1574,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-light3d",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
@@ -1783,6 +1795,7 @@ dependencies = [
  "acacia-image",
  "acacia-input",
  "acacia-light2d",
+ "acacia-light3d",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -1910,6 +1923,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
+ "acacia-light3d",
  "acacia-loader",
  "acacia-node",
  "acacia-physics3d",

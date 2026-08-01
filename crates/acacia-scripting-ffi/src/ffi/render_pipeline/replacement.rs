@@ -2,14 +2,14 @@ use acacia_ecs::World;
 #[cfg(feature = "acacia-render3d")]
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
 #[cfg(feature = "acacia-render3d")]
+use acacia_light3d::shadow::{ShadowConfig, ShadowUniformBuffer};
+#[cfg(feature = "acacia-render3d")]
 use acacia_material::{
     DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes, SkyboxCubemapConfig,
 };
 use acacia_render::RenderPipeline;
 #[cfg(feature = "acacia-render3d")]
 use acacia_render::RenderTargetSettings;
-#[cfg(feature = "acacia-render3d")]
-use acacia_render3d::shadow::{ShadowConfig, ShadowUniformBuffer};
 #[cfg(feature = "acacia-render3d")]
 use acacia_render3d::IndirectDrawBuffer;
 use acacia_scripting_core::StatusCode;

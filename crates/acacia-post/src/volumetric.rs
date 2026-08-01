@@ -20,9 +20,9 @@ use acacia_gpu::api::{
 use acacia_gpu::{
     CompareFunction, Extent3d, ShaderArtifactPackage, ShaderStages, TextureDimension, TextureUsages,
 };
+use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::shadow::ShadowUniformBuffer;
 use acacia_render3d::Camera3D;
 use glam::Mat4;
 

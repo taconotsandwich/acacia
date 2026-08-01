@@ -18,6 +18,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-light3d = { path = "../acacia-light3d" }
 acacia-shader = { path = "../acacia-shader" }
 acacia-render = { path = "../acacia-render", features = ["immediate"] }
 acacia-render3d = { path = "../acacia-render3d" }

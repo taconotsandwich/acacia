@@ -5,8 +5,8 @@ pub use acacia_asset as asset;
 pub use acacia_core as core;
 pub use acacia_ecs as ecs;
 pub use acacia_input as input;
-pub use acacia_light as light;
 pub use acacia_light2d as light2d;
+pub use acacia_light3d as light3d;
 pub use acacia_loader as loader;
 /// 2D physics: the backend-agnostic API from `acacia-physics2d`, plus the
 /// rapier-backed [`Physics2DPlugin`] from `acacia-physics2d-rapier`.

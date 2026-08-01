@@ -15,19 +15,19 @@ pub(super) fn exists(
         13 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render3d::DirectionalLight>(entity)
+                .get_component::<acacia_light3d::DirectionalLight>(entity)
                 .is_some()
         ),
         14 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render3d::PointLight>(entity)
+                .get_component::<acacia_light3d::PointLight>(entity)
                 .is_some()
         ),
         15 => gated_component_exists!(
             feature = "acacia-render3d",
             world
-                .get_component::<acacia_render3d::SpotLight>(entity)
+                .get_component::<acacia_light3d::SpotLight>(entity)
                 .is_some()
         ),
         16 => gated_component_exists!(
