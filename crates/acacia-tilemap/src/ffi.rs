@@ -1,0 +1,49 @@
+//! FFI exports for the `Tilemap` 2D component.
+//!
+//! Scripts read and write cells (`acacia_tilemap_get_tile` /
+//! `acacia_tilemap_set_tile`), query collision and tile properties off the
+//! tilemap's loaded [`Tileset`](crate::Tileset), and convert between world
+//! space and grid cells through the same projection math the renderer and the
+//! collider generator use. Tile ids cross the boundary as `i32` with `-1`
+//! meaning "empty cell".
+//!
+//! This crate owns the tilemap domain's `#[no_mangle] extern "C"` exports. The
+//! descriptors they are generated from live beside them in `api/tilemap.toml`,
+//! registered with acacia-bindgen through `API_SOURCE_DIRS`. The table below
+//! is the domain's side of the [`acacia_scripting_core::domain_ffi`] contract:
+//! `tests/ffi.rs` asserts it names every export this crate declares.
+
+mod common;
+
+mod cells;
+pub use cells::{
+    acacia_tilemap_cell_has_collision, acacia_tilemap_get_projection, acacia_tilemap_get_size,
+    acacia_tilemap_get_tile, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
+};
+
+mod properties;
+pub use properties::{
+    acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64,
+    acacia_tilemap_tile_property_i64, acacia_tilemap_tile_property_string,
+};
+
+mod coordinates;
+pub use coordinates::{acacia_tilemap_tile_to_world, acacia_tilemap_world_to_tile};
+
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "tilemap",
+    exports: [
+        acacia_tilemap_cell_has_collision,
+        acacia_tilemap_get_projection,
+        acacia_tilemap_get_size,
+        acacia_tilemap_get_tile,
+        acacia_tilemap_set_tile,
+        acacia_tilemap_tile_has_collision,
+        acacia_tilemap_tile_property_bool,
+        acacia_tilemap_tile_property_f64,
+        acacia_tilemap_tile_property_i64,
+        acacia_tilemap_tile_property_string,
+        acacia_tilemap_tile_to_world,
+        acacia_tilemap_world_to_tile,
+    ],
+}

@@ -1,8 +1,11 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::script_commands::{is_deferred, overlay_record_tilemap_tile};
+use acacia_scripting_core::script_commands::{
+    is_deferred, overlay_record_tilemap_tile, push_world_command,
+};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_tilemap::{Projection, TileCell, Tilemap};
+
+use crate::{Projection, TileCell, Tilemap};
 
 use super::common::{
     checked_cell, checked_tile_id, loaded_tileset, observed_tile, with_tilemap, with_world,
@@ -133,14 +136,13 @@ pub extern "C" fn acacia_tilemap_set_tile(
     if is_deferred() {
         let e = acacia_core::Entity::from(entity);
         overlay_record_tilemap_tile(e, cx, cy, tile.tile_id());
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetTilemapTile {
-                entity: e,
-                x: cx,
-                y: cy,
-                tile,
-            },
-        );
+        push_world_command(move |world| {
+            if world.is_alive(e) {
+                if let Some(tilemap) = world.get_component_mut::<Tilemap>(e) {
+                    let _ = tilemap.set_tile(cx, cy, tile);
+                }
+            }
+        });
         return StatusCode::Ok;
     }
 

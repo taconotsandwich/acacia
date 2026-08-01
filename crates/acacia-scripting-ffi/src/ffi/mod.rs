@@ -92,8 +92,6 @@ pub mod sprite_renderer;
 pub mod terrain;
 #[cfg(feature = "acacia-render")]
 pub mod texture;
-#[cfg(feature = "acacia-tilemap")]
-pub mod tilemap;
 #[cfg(feature = "acacia-render3d")]
 pub mod trail_renderer;
 #[cfg(feature = "acacia-ui")]

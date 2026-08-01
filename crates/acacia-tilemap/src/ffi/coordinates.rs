@@ -3,8 +3,9 @@ use acacia_ecs::World;
 use acacia_render2d::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_tilemap::{Projection, Tilemap};
 use glam::{IVec2, Vec2};
+
+use crate::{Projection, Tilemap};
 
 use super::common::{loaded_tileset, with_tilemap};
 

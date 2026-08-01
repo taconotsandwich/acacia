@@ -353,6 +353,7 @@ acacia-tilemap = [
     "acacia-render2d",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
+    "acacia-tilemap/ffi",
     "acacia-script-cs?/acacia-tilemap",
 ]
 acacia-compute = [

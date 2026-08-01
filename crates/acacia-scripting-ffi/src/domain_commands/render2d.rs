@@ -62,13 +62,5 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render2dCommand) {
                 }
             }
         }
-        #[cfg(feature = "acacia-tilemap")]
-        Render2dCommand::SetTilemapTile { entity, x, y, tile } => {
-            if world.is_alive(entity) {
-                if let Some(tilemap) = world.get_component_mut::<acacia_tilemap::Tilemap>(entity) {
-                    let _ = tilemap.set_tile(x, y, tile);
-                }
-            }
-        }
     }
 }

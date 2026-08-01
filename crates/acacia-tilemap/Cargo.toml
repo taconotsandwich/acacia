@@ -31,6 +31,18 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 # this feature when both 2D rendering and 2D physics are selected. Mirrors the
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
 physics-2d = ["dep:acacia-physics2d"]
+# The tilemap domain's C ABI for the managed bridge. Off for the plain rlib
+# consumers; acacia-runtime turns it on with the acacia-tilemap package so the
+# exports reach the program image the managed side resolves `acacia_ffi`
+# against. Requires `render`: the cell and coordinate entry points resolve the
+# tilemap's `Tileset` through `canonical_tileset_handle`, the frame-prep
+# resolver, so scripts observe the same asset the renderer draws.
+ffi = [
+    "render",
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+    "acacia-scripting-core/dimension-2d",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -46,6 +58,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true
@@ -92,3 +105,7 @@ required-features = ["render"]
 [[test]]
 name = "shader_parse"
 required-features = ["shader-authoring"]
+
+[[test]]
+name = "ffi"
+required-features = ["ffi"]

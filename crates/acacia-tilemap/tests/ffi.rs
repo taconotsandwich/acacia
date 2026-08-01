@@ -1,16 +1,34 @@
-use super::*;
+//! FFI-surface tests for the tilemap component.
+//!
+//! Each test sets the thread-local World pointer, exercises the `extern "C"`
+//! entry points exposed by `acacia_tilemap::ffi`, and clears the pointer on the
+//! way out so other tests start clean. One further test holds the domain FFI
+//! contract: the export table names every `#[no_mangle]` item this crate
+//! declares.
+
+use std::path::Path;
+
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_render2d::{Rect2, TextureAtlas};
+use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_world_commands,
+    take_world_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_tilemap::ffi::{
+    acacia_tilemap_cell_has_collision, acacia_tilemap_get_projection, acacia_tilemap_get_size,
+    acacia_tilemap_get_tile, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
+    acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64,
+    acacia_tilemap_tile_property_i64, acacia_tilemap_tile_property_string,
+    acacia_tilemap_tile_to_world, acacia_tilemap_world_to_tile, DOMAIN_FFI_EXPORTS,
+};
 use acacia_tilemap::{Projection, TileCell, TileCollision, TileDef, Tilemap, Tileset};
 use glam::{UVec2, Vec2};
 
@@ -24,7 +42,7 @@ fn setup_world() -> World {
 fn reset_dispatch_state() {
     exit_deferred();
     end_script_overlay();
-    let _ = crate::domain_commands::take_domain_commands();
+    let _ = take_world_commands();
 }
 
 fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset> {
@@ -570,11 +588,26 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     );
 
     exit_deferred();
-    crate::domain_commands::flush_domain_commands(&mut world);
+    flush_world_commands(&mut world);
 
     let live = world.get_component::<Tilemap>(e).expect("tilemap present");
     assert_eq!(live.get_tile(0, 0), TileCell::new(0));
 
     clear_world_ptr();
     reset_dispatch_state();
+}
+
+/// The domain FFI contract: the export table is complete by construction, so
+/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// silently leaving the symbol outside the domain's retention story.
+#[test]
+fn domain_table_registers_every_no_mangle_export() {
+    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+        .expect("the tilemap sources are readable");
+    assert!(
+        unregistered.is_empty(),
+        "unregistered tilemap FFI exports: {unregistered:?}"
+    );
+    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "tilemap");
 }

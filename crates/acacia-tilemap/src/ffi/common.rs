@@ -6,7 +6,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_tile};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_tilemap::{canonical_tileset_handle, TileCell, Tilemap, Tileset};
+
+use crate::{canonical_tileset_handle, TileCell, Tilemap, Tileset};
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,

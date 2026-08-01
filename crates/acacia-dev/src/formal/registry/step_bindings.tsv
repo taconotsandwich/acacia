@@ -159,6 +159,7 @@ breadth.e10.acacia-terrain.runtime	formal.breadth.e10.acacia-terrain.runtime
 breadth.e10.acacia-terrain.shader	formal.breadth.e10.acacia-terrain.shader
 breadth.e10.acacia-terrain.source	formal.breadth.e10.acacia-terrain.source
 breadth.e10.acacia-tilemap	formal.breadth.e10.acacia-tilemap
+breadth.e10.acacia-tilemap.ffi	formal.breadth.e10.acacia-tilemap.ffi
 breadth.e10.acacia-tween	formal.breadth.e10.acacia-tween
 breadth.e10.acacia-tween.dimension-3d	formal.breadth.e10.acacia-tween.dimension-3d
 breadth.e10.acacia-tween.ffi	formal.breadth.e10.acacia-tween.ffi

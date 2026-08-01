@@ -2007,6 +2007,7 @@ dependencies = [
  "acacia-physics2d-rapier",
  "acacia-render",
  "acacia-render2d",
+ "acacia-scripting-core",
  "acacia-shader",
  "acacia-wgsl-minify",
  "bytemuck",
