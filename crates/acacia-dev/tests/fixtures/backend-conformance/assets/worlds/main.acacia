@@ -6,6 +6,6 @@ format_version = 1
 [[node]]
 id = "846a4e45-7718-442d-b35c-192bbfbb93e7"
 name = "Root"
-dimension = "3d"
+dimension = "general"
 
 [node.scripts."BackendConformance.BackendConformanceBehaviour"]
