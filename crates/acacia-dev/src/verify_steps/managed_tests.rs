@@ -11,6 +11,7 @@ fn managed_native_ffi_step() -> Step {
     .producing_workspace_artifact(MANAGED_HTTP_LIBRARY)
     .producing_workspace_artifact(MANAGED_NET_LIBRARY)
     .producing_workspace_artifact(MANAGED_RUNTIME_LIBRARY)
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(1_800))
 }
 
