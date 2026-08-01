@@ -216,7 +216,9 @@ impl Containment {
             return process_snapshot_from(&mut factory(), &self.marker, deadline);
         }
         let mut command = Command::new("/bin/ps");
-        command.args(["eww", "-axo", "pid=,ppid=,command="]);
+        // Pure BSD syntax: procps rejects mixing "eww" with "-axo" ("must set
+        // personality to get -x option"); this form works on macOS and Linux.
+        command.args(["axewwo", "pid=,ppid=,command="]);
         process_snapshot_from(&mut command, &self.marker, deadline)
     }
 
