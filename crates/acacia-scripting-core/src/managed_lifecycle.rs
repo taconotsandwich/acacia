@@ -143,6 +143,15 @@ impl ManagedLifecycleRegistry {
         Ok(())
     }
 
+    /// Drop the staged descriptors of a type the commit refuses to register, so
+    /// the active registry never describes a script the world cannot dispatch.
+    pub fn quarantine_staged_type(&mut self, script_type_id: ScriptTypeId) {
+        let Some(staged) = self.staged.as_mut() else {
+            return;
+        };
+        staged.retain(|(staged_id, _), _| *staged_id != script_type_id);
+    }
+
     pub fn descriptor(
         &self,
         script_type_id: ScriptTypeId,

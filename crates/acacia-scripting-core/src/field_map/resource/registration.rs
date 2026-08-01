@@ -44,27 +44,27 @@ impl FieldMapResource {
         Ok(())
     }
 
-    /// Require one runtime registration set to match paired v1 names, type IDs,
-    /// and shipped layout fingerprints exactly.
-    pub fn validate_runtime_registrations<'a>(
+    /// Split one runtime registration set into the types paired v1 metadata
+    /// accepts and the ones it refuses.
+    ///
+    /// Only a set that contradicts itself -- one script name or type ID staged
+    /// twice -- fails as a whole, because no single script owns that failure.
+    /// Every other mismatch belongs to exactly one script and is returned for
+    /// quarantine, so the rest of the set still registers.
+    pub fn triage_runtime_registrations<'a>(
         &self,
         registrations: impl IntoIterator<Item = (&'a str, u64, u64)>,
-    ) -> io::Result<()> {
-        let mut actual_names = HashMap::new();
-        let mut actual_ids = HashMap::new();
+    ) -> io::Result<Vec<QuarantinedScript>> {
+        let mut staged_names = BTreeMap::new();
+        let mut staged_ids = HashMap::new();
         for (name, type_id, layout_fingerprint) in registrations {
-            if layout_fingerprint == 0 {
-                return Err(invalid_registration(format!(
-                    "runtime script {name:?} ({type_id:#018x}) uses reserved layout fingerprint zero"
-                )));
-            }
-            if let Some(previous) = actual_names.insert(name, (type_id, layout_fingerprint)) {
+            if let Some(previous) = staged_names.insert(name, (type_id, layout_fingerprint)) {
                 return Err(invalid_registration(format!(
                     "runtime registers script name {name:?} more than once ({:#018x}/{:#018x} and {type_id:#018x}/{layout_fingerprint:#018x})",
                     previous.0, previous.1
                 )));
             }
-            if let Some(previous) = actual_ids.insert(type_id, (name, layout_fingerprint)) {
+            if let Some(previous) = staged_ids.insert(type_id, (name, layout_fingerprint)) {
                 return Err(invalid_registration(format!(
                     "runtime registers script type ID {type_id:#018x} for both {:?} ({:#018x}) and {name:?} ({layout_fingerprint:#018x})",
                     previous.0, previous.1
@@ -72,44 +72,14 @@ impl FieldMapResource {
             }
         }
 
-        if actual_names.len() != self.name_to_id.len() {
-            return Err(invalid_registration(format!(
-                "runtime registers {} canonical script types, but paired metadata contains {}",
-                actual_names.len(),
-                self.name_to_id.len()
-            )));
-        }
-        for (name, expected_id) in &self.name_to_id {
-            let expected_fingerprint = self
-                .entries
-                .get(expected_id)
-                .map(|entry| entry.layout_fingerprint)
-                .ok_or_else(|| {
-                    invalid_registration(format!(
-                        "paired metadata has no field-map entry for script {name:?} ({expected_id:#018x})"
-                    ))
-                })?;
-            match actual_names.get(name.as_str()) {
-                Some((actual_id, actual_fingerprint)) if actual_id == expected_id => {
-                    if *actual_fingerprint != expected_fingerprint {
-                        return Err(invalid_registration(format!(
-                            "runtime script {name:?} uses layout fingerprint {actual_fingerprint:#018x}, but paired metadata requires {expected_fingerprint:#018x}"
-                        )));
-                    }
-                }
-                Some((actual_id, _)) => {
-                    return Err(invalid_registration(format!(
-                        "runtime script {name:?} uses type ID {actual_id:#018x}, but paired metadata requires {expected_id:#018x}"
-                    )));
-                }
-                None => {
-                    return Err(invalid_registration(format!(
-                        "runtime is missing canonical script registration {name:?} ({expected_id:#018x})"
-                    )));
-                }
-            }
-        }
-        Ok(())
+        Ok(staged_names
+            .into_iter()
+            .filter_map(|(name, (type_id, layout_fingerprint))| {
+                self.validate_canonical_registration(name, type_id, layout_fingerprint)
+                    .err()
+                    .map(|error| QuarantinedScript::new(name, error.to_string()))
+            })
+            .collect())
     }
 
     fn seal_canonical_names(&mut self) {

@@ -4,7 +4,7 @@ pub(crate) use acacia_scripting_core::script_slot::ScriptSlot;
 pub(crate) use acacia_scripting_core::script_type_map::ScriptTypeMap;
 pub(crate) use acacia_scripting_core::{
     DynamicFieldEncoding, ManagedScriptEntry, ManagedScriptStore, PendingScriptFields,
-    ScriptReferenceTable,
+    ScriptQuarantine, ScriptReferenceTable,
 };
 
 pub(crate) use crate::ffi::entity_ext::acacia_entity_destroy_deferred;

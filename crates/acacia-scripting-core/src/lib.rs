@@ -44,6 +44,7 @@ pub mod script_host;
 pub mod script_mutation;
 #[cfg(feature = "managed-data")]
 pub mod script_packet;
+pub mod script_quarantine;
 pub mod script_reference_fields;
 #[cfg(feature = "managed")]
 pub mod script_slot;
@@ -110,6 +111,7 @@ pub use script_mutation::{
     ScriptStorageMutationObserver, ScriptStorageMutationObserverFn,
     ScriptStorageMutationPublication, DEFAULT_SCRIPT_MUTATION_CAPACITY,
 };
+pub use script_quarantine::{QuarantinedScript, ScriptQuarantine};
 pub use script_reference_fields::{
     ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
     ScriptReferenceValueShape,

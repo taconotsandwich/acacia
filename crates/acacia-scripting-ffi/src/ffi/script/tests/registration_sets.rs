@@ -143,7 +143,7 @@ fn registration_commit_accepts_empty_staged_set_with_empty_field_map() {
 }
 
 #[test]
-fn registration_commit_mismatch_rolls_back_and_reinserts_active_field_map() {
+fn registration_commit_quarantines_a_layout_mismatch_and_keeps_authored_fields() {
     let mut world = setup_world();
     let name = "Game.ReloadablePreloadedScript";
     let entry = fixed_i32_field_map_entry(name, "Value");
@@ -164,11 +164,12 @@ fn registration_commit_mismatch_rolls_back_and_reinserts_active_field_map() {
     assert_eq!(acacia_script_registration_commit(), StatusCode::Ok);
 
     let type_id = ScriptTypeId(entry.type_id);
-    let active_info = world
-        .resource::<ScriptTypeMap>()
-        .active_info(type_id)
-        .expect("active registration")
-        .clone();
+    let entity = world.spawn();
+    let authored = authored_fields("value = 7");
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields(name.to_owned(), authored.clone());
+    PendingScriptFields::register(&mut world);
+    world.add_component(entity, pending);
     let registry_len = world.component_registry().iter().count();
     let mismatched_fingerprint = if entry.layout_fingerprint == u64::MAX {
         1
@@ -183,13 +184,24 @@ fn registration_commit_mismatch_rolls_back_and_reinserts_active_field_map() {
     );
     assert_eq!(
         acacia_script_registration_commit(),
-        StatusCode::InternalError
+        StatusCode::Ok,
+        "{}",
+        acacia_scripting_core::error_buffer::peek_last_error()
     );
 
     let script_types = world.resource::<ScriptTypeMap>();
     assert!(!script_types.registration_set_active());
-    assert_eq!(script_types.active_info(type_id), Some(&active_info));
+    assert!(
+        script_types.active_info(type_id).is_none(),
+        "a quarantined type must not stay registered"
+    );
     assert_eq!(world.component_registry().iter().count(), registry_len);
+    let quarantine = world.resource::<ScriptQuarantine>();
+    assert_eq!(quarantine.len(), 1);
+    assert!(quarantine
+        .reason(name)
+        .expect("quarantine reason")
+        .contains("layout fingerprint"));
     assert_eq!(
         world.resource::<FieldMapResource>().instance_id(),
         field_map_instance_id
@@ -201,6 +213,15 @@ fn registration_commit_mismatch_rolls_back_and_reinserts_active_field_map() {
             .expect("active field-map entry")
             .layout_fingerprint,
         entry.layout_fingerprint
+    );
+    assert_eq!(
+        world
+            .get_component::<PendingScriptFields>(entity)
+            .expect("a quarantined script keeps its authored fields")
+            .scripts
+            .get(name)
+            .map(Vec::as_slice),
+        Some(authored.as_slice())
     );
 
     clear_world_ptr();
@@ -359,33 +380,6 @@ fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
         .clone();
     let registry_len = world.component_registry().iter().count();
 
-    let extra_name = "Game.UnshippedScript";
-    let extra = fixed_i32_field_map_entry(extra_name, "Value");
-    assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
-    assert_eq!(
-        register_type_with_metadata(
-            FfiScriptTypeId(extra.type_id),
-            extra_name,
-            extra.layout_fingerprint,
-        ),
-        StatusCode::Ok
-    );
-    let mismatched_path = write_field_map(
-        std::slice::from_ref(&active),
-        &[(active_name, active.type_id)],
-    );
-    assert_eq!(
-        call_field_map_load(&mismatched_path),
-        StatusCode::InternalError
-    );
-    remove_field_map_pair(&mismatched_path);
-    assert_eq!(world.component_registry().iter().count(), registry_len);
-    assert_eq!(
-        world.resource::<ScriptTypeMap>().get(active_type_id),
-        Some(&active_info)
-    );
-    assert!(!world.resource::<ScriptTypeMap>().registration_set_active());
-
     let changed = fixed_i32_field_map_entry(active_name, "RenamedValue");
     assert_ne!(changed.layout_fingerprint, active.layout_fingerprint);
     assert_eq!(
@@ -403,6 +397,60 @@ fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
         .expect("previous field map remains active");
     assert_eq!(retained.layout_fingerprint, active.layout_fingerprint);
     assert_eq!(retained.fields[0].name, "Value");
+
+    clear_world_ptr();
+}
+
+#[test]
+fn field_map_load_registers_the_shipped_subset_and_quarantines_the_rest() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let shipped_name = "Game.ShippedScript";
+    let shipped = fixed_i32_field_map_entry(shipped_name, "Value");
+    let unshipped_name = "Game.UnshippedScript";
+    let unshipped = fixed_i32_field_map_entry(unshipped_name, "Value");
+
+    assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
+    for (entry, name) in [(&shipped, shipped_name), (&unshipped, unshipped_name)] {
+        assert_eq!(
+            register_type_with_metadata(
+                FfiScriptTypeId(entry.type_id),
+                name,
+                entry.layout_fingerprint,
+            ),
+            StatusCode::Ok
+        );
+    }
+    let path = write_field_map(
+        std::slice::from_ref(&shipped),
+        &[(shipped_name, shipped.type_id)],
+    );
+    assert_eq!(
+        call_field_map_load(&path),
+        StatusCode::Ok,
+        "{}",
+        acacia_scripting_core::error_buffer::peek_last_error()
+    );
+    remove_field_map_pair(&path);
+
+    let script_types = world.resource::<ScriptTypeMap>();
+    assert!(!script_types.registration_set_active());
+    let shipped_info = script_types
+        .get(ScriptTypeId(shipped.type_id))
+        .expect("the shipped script still registers beside a quarantined one");
+    assert_eq!(shipped_info.user_field_size, shipped.blob_size as usize);
+    assert!(script_types.get(ScriptTypeId(unshipped.type_id)).is_none());
+    assert!(world
+        .resource::<FieldMapResource>()
+        .get_by_id(unshipped.type_id)
+        .is_none());
+    let quarantine = world.resource::<ScriptQuarantine>();
+    assert_eq!(quarantine.len(), 1);
+    assert!(quarantine
+        .reason(unshipped_name)
+        .expect("quarantine reason")
+        .contains("absent from the paired behavior manifest"));
 
     clear_world_ptr();
 }

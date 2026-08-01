@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::reference_table::{script_packet_layout_fingerprint, ReferenceSchema};
 use crate::script_packet::revision::DeterministicFieldIds;
+use crate::script_quarantine::QuarantinedScript;
 
 use super::container::parse_field_map;
 use super::types::{

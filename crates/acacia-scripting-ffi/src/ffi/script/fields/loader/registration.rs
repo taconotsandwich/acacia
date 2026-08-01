@@ -1,10 +1,15 @@
 use std::collections::HashSet;
 
+use acacia_scripting_core::managed_lifecycle::ManagedLifecycleRegistry;
 use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::script_quarantine::{QuarantinedScript, ScriptQuarantine};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptStore, StatusCode};
 
 use super::{align_up, registration_error};
+
+/// Diagnostic code of the once-per-script warning a quarantine reports.
+const QUARANTINED_SCRIPT_DIAGNOSTIC: &str = "ACACIA_SCRIPT_QUARANTINED_TYPE";
 
 pub(super) struct RegistrationStorageLayout {
     type_id: ScriptTypeId,
@@ -17,6 +22,77 @@ pub(super) struct RemovedNeutralizedScript {
     pub(super) entity: acacia_core::Entity,
     pub(super) type_id: ScriptTypeId,
     pub(super) type_name: String,
+}
+
+fn quarantined_names(quarantined: &[QuarantinedScript]) -> HashSet<&str> {
+    quarantined
+        .iter()
+        .map(|script| script.name.as_str())
+        .collect()
+}
+
+/// Keep the staged registrations paired metadata accepted.
+pub(super) fn accepted_registrations(
+    registrations: &[(ScriptTypeId, String, u64)],
+    quarantined: &[QuarantinedScript],
+) -> Vec<(ScriptTypeId, String, u64)> {
+    if quarantined.is_empty() {
+        return registrations.to_vec();
+    }
+    let refused = quarantined_names(quarantined);
+    registrations
+        .iter()
+        .filter(|(_, name, _)| !refused.contains(name.as_str()))
+        .cloned()
+        .collect()
+}
+
+/// Erase the refused types from the staged registration set so the commit
+/// publishes only the subset the world can dispatch.
+pub(super) fn drop_quarantined_registrations(
+    world: &mut acacia_ecs::World,
+    registrations: &[(ScriptTypeId, String, u64)],
+    quarantined: &[QuarantinedScript],
+) {
+    if quarantined.is_empty() {
+        return;
+    }
+    let refused = quarantined_names(quarantined);
+    let refused_types = registrations
+        .iter()
+        .filter(|(_, name, _)| refused.contains(name.as_str()))
+        .map(|(type_id, _, _)| *type_id)
+        .collect::<Vec<_>>();
+    for type_id in refused_types {
+        if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
+            script_types.quarantine_staged_type(type_id);
+        }
+        if let Some(lifecycle) = world.get_resource_mut::<ManagedLifecycleRegistry>() {
+            lifecycle.quarantine_staged_type(type_id);
+        }
+    }
+}
+
+/// Record the committed quarantine on the world and warn once per script.
+pub(super) fn record_script_quarantine(
+    world: &mut acacia_ecs::World,
+    quarantined: Vec<QuarantinedScript>,
+) {
+    let mut quarantine = world
+        .remove_resource::<ScriptQuarantine>()
+        .unwrap_or_default();
+    quarantine.replace(quarantined);
+    for script in quarantine.take_unreported() {
+        tracing::warn!(
+            diagnostic_code = QUARANTINED_SCRIPT_DIAGNOSTIC,
+            script = %script.name,
+            reason = %script.reason,
+            "managed script type was quarantined and left unregistered"
+        );
+    }
+    if !quarantine.is_empty() {
+        world.insert_resource(quarantine);
+    }
 }
 
 pub(super) fn prepare_registration_storage(

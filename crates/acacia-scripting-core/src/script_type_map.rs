@@ -163,6 +163,25 @@ impl ScriptTypeMap {
         )
     }
 
+    /// Drop one staged registration the commit refuses to accept, so the
+    /// quarantined type never reaches the active map while the rest of the set
+    /// commits. Registration indices stay contiguous in staging order.
+    pub fn quarantine_staged_type(&mut self, script_type_id: ScriptTypeId) {
+        let Some(staged) = self.staged.as_mut() else {
+            return;
+        };
+        if staged.type_map.remove(&script_type_id).is_none() {
+            return;
+        }
+        staged
+            .script_types
+            .retain(|staged_id| *staged_id != script_type_id);
+        staged.registration_indices.clear();
+        for (index, staged_id) in staged.script_types.iter().enumerate() {
+            staged.registration_indices.insert(*staged_id, index as u32);
+        }
+    }
+
     /// Snapshot the complete canonical set to validate against paired metadata.
     pub fn registration_snapshot(&self) -> Vec<(ScriptTypeId, String, u64)> {
         let source = self

@@ -11,7 +11,8 @@ use acacia_scripting_core::{
 
 use super::align_up;
 use registration::{
-    apply_registration_storage, preflight_removed_script_storage, prepare_registration_storage,
+    accepted_registrations, apply_registration_storage, drop_quarantined_registrations,
+    preflight_removed_script_storage, prepare_registration_storage, record_script_quarantine,
 };
 
 mod registration;
@@ -46,18 +47,26 @@ fn validate_and_commit_registration_set(
         .map(ScriptTypeMap::registration_snapshot)
         .unwrap_or_default();
 
-    if let Err(error) = field_map.validate_runtime_registrations(
+    let quarantined = match field_map.triage_runtime_registrations(
         registrations
             .iter()
             .map(|(type_id, name, fingerprint)| (name.as_str(), type_id.0, *fingerprint)),
     ) {
-        abort_registration_set_in_world(world);
-        set_last_error(&format!(
-            "registered scripts do not match paired script metadata: {error}"
-        ));
-        return StatusCode::InternalError;
-    }
+        Ok(quarantined) => quarantined,
+        Err(error) => {
+            abort_registration_set_in_world(world);
+            set_last_error(&format!(
+                "staged script registrations are not one canonical set: {error}"
+            ));
+            return StatusCode::InternalError;
+        }
+    };
+    let accepted = accepted_registrations(&registrations, &quarantined);
 
+    // A quarantined type is still declared by the managed assembly, so the
+    // whole staged set -- not just the accepted subset -- decides what a reload
+    // removed. That keeps a quarantined script's native storage and pending
+    // records in place for the reload that repairs it.
     let removed_neutralized = match preflight_removed_script_storage(world, &registrations) {
         Ok(entries) => entries,
         Err(status) => {
@@ -66,7 +75,7 @@ fn validate_and_commit_registration_set(
         }
     };
 
-    let storage_layouts = match prepare_registration_storage(world, &registrations, field_map) {
+    let storage_layouts = match prepare_registration_storage(world, &accepted, field_map) {
         Ok(layouts) => layouts,
         Err(status) => {
             abort_registration_set_in_world(world);
@@ -74,6 +83,7 @@ fn validate_and_commit_registration_set(
         }
     };
 
+    drop_quarantined_registrations(world, &registrations, &quarantined);
     apply_registration_storage(world, storage_layouts);
     if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
         script_types.commit_registration_set();
@@ -101,6 +111,7 @@ fn validate_and_commit_registration_set(
             world.remove_component::<PendingScriptFields>(entity);
         }
     }
+    record_script_quarantine(world, quarantined);
 
     StatusCode::Ok
 }

@@ -382,6 +382,35 @@ mod tests {
         assert!(pending.scripts.contains_key("Game.Retryable"));
     }
 
+    /// A quarantined script type is absent from the world's script type map, so
+    /// routing must reach it through the same individually recoverable lane a
+    /// deleted script takes: warn once, keep the authored fields for the reload
+    /// that repairs the type, and let the frame continue.
+    #[test]
+    fn quarantined_pending_script_fields_survive_for_retry() {
+        let (mut app, entity) = app_with_unrouted_script("Game.Quarantined");
+        let mut quarantine = acacia_scripting_core::ScriptQuarantine::default();
+        quarantine.replace([acacia_scripting_core::QuarantinedScript::new(
+            "Game.Quarantined",
+            "runtime script \"Game.Quarantined\" is absent from the paired behavior manifest",
+        )]);
+        app.world.insert_resource(quarantine);
+
+        let warnings = capture_warnings(|| run_three_frames(&mut app));
+
+        assert_eq!(warnings.len(), 1);
+        assert_pending_diagnostic(&warnings[0], &unrouted_detail("Game.Quarantined", entity));
+        let pending = app
+            .world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .expect("a quarantined script must keep its authored fields");
+        assert!(pending.scripts.contains_key("Game.Quarantined"));
+        assert!(app
+            .world
+            .resource::<acacia_scripting_core::ScriptQuarantine>()
+            .contains("Game.Quarantined"));
+    }
+
     #[test]
     fn unroutable_pending_script_does_not_stop_later_systems() {
         #[derive(Default)]
