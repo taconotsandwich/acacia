@@ -4,18 +4,19 @@ use std::time::{Duration, Instant};
 
 use crate::{formal::live_projection, workspace_root};
 
+#[cfg(test)]
+use super::cache::StepCacheEntry;
 use super::{
-    cache::{
-        whole_tree_source_identity, SharedStepCache, SharedStepCacheEntry, StepCacheAccess,
-        StepCacheEntry,
-    },
+    cache::{whole_tree_source_identity, SharedStepCache, SharedStepCacheEntry, StepCacheAccess},
     evidence::validate_cargo_test_catalog,
     identity::verifier_source_identity_error,
     initialization::report_initialization_failure,
     options::{default_log_dir, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier},
     prewarm::{prewarm_commands, run_prewarm},
+    process::automatic_process_capacity,
     report::{format_step_report, format_summary, StepOutcome, StepReport, VerifySummary},
     run_lock::VerifyRunLock,
+    schedule::step_schedules,
     step::{Step, StepRunConfig},
 };
 
@@ -25,17 +26,17 @@ mod cache_identity;
 mod catalog;
 #[path = "runner/presentation.rs"]
 mod presentation;
+#[path = "runner/scheduler.rs"]
+mod scheduler;
 pub(crate) use cache_identity::reusable_step_ids;
-use cache_identity::{
-    cache_input_stability_error, source_stability_error, step_fingerprint_with_projection,
-    step_fingerprints,
-};
+use cache_identity::{cache_input_stability_error, source_stability_error, step_fingerprints};
 #[cfg(test)]
 pub(crate) use cache_identity::{step_cache_salt, step_fingerprint};
 use catalog::select_steps;
 pub(crate) use presentation::{
     format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,
 };
+use scheduler::{execute_wave, WaveScheduler};
 
 pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     run(args, VerifyMode::Check)
@@ -302,50 +303,103 @@ fn run_with_output(
     }
 
     let started = Instant::now();
-    let mut reports = Vec::new();
+    let run_fingerprints = step_fingerprints(
+        &root,
+        &steps,
+        cache.is_some(),
+        options.timeout_override,
+        Some(&projection),
+    )?;
+    let schedules = step_schedules(&steps);
+    let mut scheduler = WaveScheduler::new(&schedules, automatic_process_capacity())?;
+    let mut indexed_reports = Vec::new();
+    let mut next_report_index = 0;
 
-    for (index, step) in steps.iter().enumerate() {
-        let fingerprint = step_fingerprint_with_projection(
-            &root,
-            step,
-            cache.is_some(),
-            options.effective_timeout(step),
-            &projection,
-        )?;
-        let entry = cache
-            .as_ref()
-            .zip(fingerprint.as_deref())
-            .map(|(cache, fingerprint)| SharedStepCacheEntry {
-                cache,
-                fingerprint,
-                reuse: reuse_recorded,
+    while let Some(wave) = scheduler.next_wave()? {
+        let outcomes =
+            execute_wave(&wave, |index| {
+                let step = &steps[index];
+                let fingerprint = run_fingerprints[index].as_deref();
+                let entry = cache.as_ref().zip(fingerprint).map(|(cache, fingerprint)| {
+                    SharedStepCacheEntry {
+                        cache,
+                        fingerprint,
+                        reuse: reuse_recorded,
+                    }
+                });
+                run_or_reuse_step_guarded(
+                    step,
+                    &root,
+                    &StepRunConfig {
+                        index,
+                        timeout: options.effective_timeout(step),
+                        log_dir: Some(&log_dir),
+                    },
+                    entry,
+                    Some(&run_source_identity),
+                    Some(&projection),
+                )
             });
-        let report = run_or_reuse_step_guarded(
-            step,
-            &root,
-            &StepRunConfig {
-                index,
-                timeout: options.effective_timeout(step),
-                log_dir: Some(&log_dir),
-            },
-            entry,
-            Some(&run_source_identity),
-            Some(&projection),
-        )?;
-        if !options.json {
-            write!(
-                output,
-                "{}",
-                format_step_report(&report, index + 1, steps.len())
-            )
-            .map_err(|error| format!("write verifier step report: {error}"))?;
+        scheduler.complete(&wave)?;
+
+        let mut infrastructure_error = None;
+        let mut stop = false;
+        for (index, outcome) in outcomes {
+            match outcome {
+                Ok(report) => {
+                    stop |= should_stop_after_step(
+                        &steps[index],
+                        &report,
+                        options.tier,
+                        options.keep_going,
+                    );
+                    indexed_reports.push((index, report));
+                }
+                Err(reason) if infrastructure_error.is_none() => {
+                    infrastructure_error = Some(reason);
+                }
+                Err(_) => {}
+            }
         }
-        let stop = should_stop_after_step(step, &report, options.tier, options.keep_going);
-        reports.push(report);
+        indexed_reports.sort_by_key(|(index, _)| *index);
+        if !options.json {
+            write_indexed_reports(
+                output,
+                &indexed_reports,
+                steps.len(),
+                &mut next_report_index,
+                true,
+            )?;
+        }
+        if let Some(reason) = infrastructure_error {
+            if !options.json {
+                write_indexed_reports(
+                    output,
+                    &indexed_reports,
+                    steps.len(),
+                    &mut next_report_index,
+                    false,
+                )?;
+            }
+            return Err(reason);
+        }
         if stop {
             break;
         }
     }
+    if !options.json {
+        write_indexed_reports(
+            output,
+            &indexed_reports,
+            steps.len(),
+            &mut next_report_index,
+            false,
+        )?;
+    }
+    let mut reports = indexed_reports
+        .into_iter()
+        .map(|(_, report)| report)
+        .collect::<Vec<_>>();
 
     if let Some(reason) = source_stability_error(&root, &run_source_identity) {
         let already_reported = reports.iter().any(
@@ -386,6 +440,27 @@ fn run_with_output(
     } else {
         Err(summary.failure_message())
     }
+}
+
+fn write_indexed_reports(
+    output: &mut dyn Write,
+    reports: &[(usize, StepReport)],
+    total: usize,
+    next_index: &mut usize,
+    contiguous_only: bool,
+) -> Result<(), String> {
+    for (index, report) in reports {
+        if *index < *next_index {
+            continue;
+        }
+        if contiguous_only && *index != *next_index {
+            break;
+        }
+        write!(output, "{}", format_step_report(report, index + 1, total))
+            .map_err(|error| format!("write verifier step report: {error}"))?;
+        *next_index = index + 1;
+    }
+    Ok(())
 }
 
 pub(crate) fn should_stop_after_step(

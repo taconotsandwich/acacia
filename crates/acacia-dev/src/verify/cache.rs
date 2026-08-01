@@ -361,6 +361,7 @@ fn git_hash_object_stdin(root: &Path, data: &[u8]) -> Option<String> {
     }
 }
 
+#[cfg(test)]
 pub(crate) struct StepCacheEntry<'a> {
     pub(crate) cache: &'a mut StepCache,
     pub(crate) fingerprint: &'a str,

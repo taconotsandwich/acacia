@@ -4,7 +4,9 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 
-use super::{StepCache, StepCacheEntry};
+use super::StepCache;
+#[cfg(test)]
+use super::StepCacheEntry;
 
 pub(crate) struct SharedStepCacheEntry<'a> {
     pub(crate) cache: &'a SharedStepCache,
@@ -30,6 +32,7 @@ pub(crate) trait StepCacheAccess {
     );
 }
 
+#[cfg(test)]
 impl StepCacheAccess for StepCacheEntry<'_> {
     fn fingerprint(&self) -> &str {
         self.fingerprint

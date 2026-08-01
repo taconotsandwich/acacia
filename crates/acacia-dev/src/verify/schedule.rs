@@ -59,6 +59,7 @@ pub(crate) fn step_schedules(steps: &[Step]) -> Vec<StepSchedule> {
                     dependencies.insert(previous);
                 }
             }
+            dependencies.remove(&index);
             StepSchedule {
                 dependencies: dependencies.into_iter().collect(),
                 exclusive_resources,
@@ -127,6 +128,18 @@ mod tests {
         let schedules = step_schedules(&[producer, consumer]);
 
         assert_eq!(schedules[1].dependencies, vec![0]);
+    }
+
+    #[test]
+    fn an_artifact_read_write_configuration_error_does_not_self_depend() {
+        let step = Step::command("fixture.invalid", "invalid", "true", vec![])
+            .requiring_workspace_artifact("target/shared.bin")
+            .producing_workspace_artifact("target/shared.bin");
+        assert!(step.configuration_error().is_some());
+
+        let schedules = step_schedules(&[step]);
+
+        assert!(schedules[0].dependencies.is_empty());
     }
 
     #[test]

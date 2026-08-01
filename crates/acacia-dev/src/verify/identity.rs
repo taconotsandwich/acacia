@@ -421,6 +421,10 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
         include_str!("runner/presentation.rs"),
     ),
     (
+        "crates/acacia-dev/src/verify/runner/scheduler.rs",
+        include_str!("runner/scheduler.rs"),
+    ),
+    (
         "crates/acacia-dev/src/verify/schedule.rs",
         include_str!("schedule.rs"),
     ),
