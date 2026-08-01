@@ -400,6 +400,12 @@ impl acacia_net::AuthHandler for RejectWithReason {
 }
 
 #[cfg(feature = "quic")]
+fn available_quic_addr() -> SocketAddr {
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0").expect("reserve UDP address");
+    socket.local_addr().expect("reserved UDP address")
+}
+
+#[cfg(feature = "quic")]
 #[test]
 fn auth_reject_reason_surfaces_on_client_disconnect() {
     use std::time::{Duration, Instant};
@@ -407,7 +413,7 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
     // observe `NetEvent::Disconnected { reason: AuthRejected(<reason>) }`
     // or `NetEvent::Error { error: <reason> }` containing the reason
     // string surfaced by our quinn-close-frame plumbing.
-    let server_addr: SocketAddr = "127.0.0.1:34569".parse().unwrap();
+    let server_addr = available_quic_addr();
     let reason_msg = "test policy: explicit reject reason";
     let development =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");

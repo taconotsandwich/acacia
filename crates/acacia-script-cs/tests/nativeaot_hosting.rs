@@ -1,6 +1,6 @@
 #![cfg(feature = "dotnet")]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use acacia_script_cs::hosting::abi::{ManagedHostKind, MANAGED_ABI_V1};
@@ -8,7 +8,12 @@ use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
-fn build_nativeaot() -> std::path::PathBuf {
+struct NativeAotBuild {
+    _output_dir: tempfile::TempDir,
+    library: PathBuf,
+}
+
+fn build_nativeaot() -> NativeAotBuild {
     let _guard = BUILD_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
@@ -23,14 +28,20 @@ fn build_nativeaot() -> std::path::PathBuf {
         .join("Acacia")
         .join("Engine");
 
-    let output_dir = std::env::temp_dir().join("acacia_nativeaot_test");
+    let output_dir = tempfile::Builder::new()
+        .prefix("acacia-nativeaot-test-")
+        .tempdir()
+        .expect("create isolated NativeAOT output directory");
 
     let builder =
         acacia_scripting_build::NativeAotBuilder::new(engine_dir.join("Acacia.Engine.csproj"))
-            .output_dir(&output_dir);
+            .output_dir(output_dir.path());
 
     match builder.build() {
-        Ok(path) => path,
+        Ok(library) => NativeAotBuild {
+            _output_dir: output_dir,
+            library,
+        },
         Err(e) => panic!("NativeAOT build failed: {}", e),
     }
 }
@@ -38,15 +49,19 @@ fn build_nativeaot() -> std::path::PathBuf {
 #[test]
 #[ignore]
 fn nativeaot_build_produces_library() {
-    let lib = build_nativeaot();
-    assert!(lib.exists(), "NativeAOT library should exist at {:?}", lib);
+    let build = build_nativeaot();
+    assert!(
+        build.library.exists(),
+        "NativeAOT library should exist at {:?}",
+        build.library
+    );
 }
 
 #[test]
 #[ignore]
 fn nativeaot_load_and_init() {
-    let lib = build_nativeaot();
-    let runtime = NativeAotRuntime::load(&lib).expect("should load NativeAOT library");
+    let build = build_nativeaot();
+    let runtime = NativeAotRuntime::load(&build.library).expect("should load NativeAOT library");
     let (dispatcher, data_dispatcher) = runtime
         .initialize(ManagedHostKind::Player)
         .expect("managed init should succeed");
@@ -59,8 +74,8 @@ fn nativeaot_load_and_init() {
 #[test]
 #[ignore]
 fn nativeaot_version() {
-    let lib = build_nativeaot();
-    let runtime = NativeAotRuntime::load(&lib).unwrap();
+    let build = build_nativeaot();
+    let runtime = NativeAotRuntime::load(&build.library).unwrap();
     let version = unsafe { (runtime.version)() };
     assert_eq!(version, MANAGED_ABI_V1);
 }

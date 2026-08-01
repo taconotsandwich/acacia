@@ -1674,6 +1674,7 @@ dependencies = [
  "insta",
  "libloading 0.9.0",
  "proptest",
+ "tempfile",
  "thiserror 2.0.18",
  "tracing",
  "uuid",
