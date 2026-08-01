@@ -166,6 +166,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-editor/src/host/tests/routing_architecture.rs", "host::tests::routing_architecture::build_script_routes_are_split_from_build_dispatch"),
     ("crates/acacia-editor/src/host/tests/routing_architecture.rs", "host::tests::routing_architecture::inspector_schema_values_are_split_from_route_dispatch"),
     ("crates/acacia-editor/src/host/tests/routing_architecture.rs", "host::tests::routing_architecture::world_transform_routes_are_split_from_world_dispatch"),
+    ("crates/acacia-editor/src/project/tests/assets_a.rs", "project::tests::assets_a::player_build_spawns_the_resolved_cli_not_the_running_exe"),
     ("crates/acacia-editor/src/project/tests/assets_a.rs", "project::tests::assets_a::project_asset_stem_validation_lives_in_paths_module"),
     ("crates/acacia-editor/src/project/tests/assets_b.rs", "project::tests::assets_b::project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_open_and_build"),
     ("crates/acacia-editor/src/project/tests/facade_structure.rs", "project::tests::facade_structure::project_asset_import_uses_core_results_and_stays_split_from_facade"),
