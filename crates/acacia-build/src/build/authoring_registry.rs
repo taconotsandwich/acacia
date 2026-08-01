@@ -61,7 +61,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         |registry| {
             acacia_render2d::camera2d_serde::register_camera2d_descriptor(registry);
             acacia_render2d::sprite_renderer_serde::register_sprite_renderer_descriptor(registry);
-            acacia_render2d::animator2d_serde::register_animator2d_descriptor(registry);
+            acacia_animation2d::node_descriptors::register_animator2d_descriptor(registry);
             acacia_render2d::sort_serde::register_ysort_descriptor(registry);
             acacia_render2d::sort_serde::register_isometric_sort_descriptor(registry);
             acacia_render2d::sort_serde::register_parallax_layer_descriptor(registry);

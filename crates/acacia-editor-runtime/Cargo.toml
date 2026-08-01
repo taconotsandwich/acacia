@@ -63,6 +63,7 @@ editor-package-acacia-render = [
 editor-package-acacia-render2d = [
     "editor-package-acacia-render",
     "dep:acacia-render2d",
+    "dep:acacia-animation2d",
     "acacia-runtime/acacia-render2d",
 ]
 editor-package-acacia-import-aseprite = [
@@ -239,6 +240,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", features = ["author
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }

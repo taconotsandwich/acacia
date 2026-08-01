@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use acacia_animation2d::{PlaybackDirection, StoredAnimationClip2D};
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::compression::{
@@ -12,7 +13,6 @@ use acacia_import_support::sprite_emit::{
 };
 use acacia_import_support::sprite_settings::TextureColorSpace;
 use acacia_import_support::sprite_slicing::SpriteEmission;
-use acacia_render2d::sprite_asset::{PlaybackDirection, StoredAnimationClip2D};
 use acacia_render2d::Rect2;
 use glam::Vec2;
 

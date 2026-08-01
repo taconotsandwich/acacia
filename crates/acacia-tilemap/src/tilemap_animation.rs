@@ -1,11 +1,11 @@
+use acacia_animation2d::{
+    playback_cycle_duration, playback_frame_at, playback_repeat_duration, PlaybackDirection,
+};
 use acacia_app::Time;
 use acacia_core::{Asset, Resource};
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component};
 use acacia_loader::Handle;
-use acacia_render2d::{
-    playback_cycle_duration, playback_frame_at, playback_repeat_duration, PlaybackDirection,
-};
 use glam::UVec2;
 
 use crate::{TileData, Tilemap};

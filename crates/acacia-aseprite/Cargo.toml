@@ -11,6 +11,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-import-support = { path = "../acacia-import-support", features = ["sprite", "texture"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["authoring"] }
 flate2 = "=1.1.9"

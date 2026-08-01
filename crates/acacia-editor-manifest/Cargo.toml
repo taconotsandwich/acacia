@@ -55,6 +55,8 @@ editor-package-acacia-render2d = [
     "editor-package-acacia-render",
     "dep:acacia-render2d",
     "acacia-render2d/authoring",
+    "dep:acacia-animation2d",
+    "acacia-animation2d/authoring",
 ]
 editor-package-acacia-import-aseprite = [
     "editor-package-acacia-render2d",
@@ -182,6 +184,7 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }

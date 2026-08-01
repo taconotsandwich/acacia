@@ -170,7 +170,7 @@ rust_probe = "world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_so
 id = 36
 name = "Animator2D"
 csharp_type = "Animator2D"
-rust_probe = "world.get_component::<acacia_render2d::Animator2D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_animation2d::Animator2D>(entity).is_some()"
 
 [[managed_components]]
 id = 37

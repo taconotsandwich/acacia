@@ -42,6 +42,7 @@ acacia-light3d = { path = "../acacia-light3d", features = ["authoring"] }
 acacia-navigation = { path = "../acacia-navigation" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-physics3d = { path = "../acacia-physics3d" }
+acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
 acacia-terrain = { path = "../acacia-terrain", default-features = false }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false }

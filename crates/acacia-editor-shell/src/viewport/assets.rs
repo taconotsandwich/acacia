@@ -39,7 +39,7 @@ pub(super) fn preload_viewport_asset_handles(world: &World) {
             server.load::<acacia_render2d::Sprite>(id);
         }
         for id in refs.anim_clips {
-            server.load::<acacia_render2d::AnimationClip2D>(id);
+            server.load::<acacia_animation2d::AnimationClip2D>(id);
         }
         #[cfg(feature = "editor-package-acacia-tilemap")]
         {
@@ -74,7 +74,7 @@ pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
         };
 
         count_asset_states::<acacia_render2d::Sprite>(server, &refs.sprites, &mut status);
-        count_asset_states::<acacia_render2d::AnimationClip2D>(
+        count_asset_states::<acacia_animation2d::AnimationClip2D>(
             server,
             &refs.anim_clips,
             &mut status,
@@ -103,7 +103,7 @@ fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer2D>() {
         push_asset_id(&mut refs.sprites, renderer.sprite.id());
     }
-    for (_, animator) in world.iter_all_instances::<acacia_render2d::Animator2D>() {
+    for (_, animator) in world.iter_all_instances::<acacia_animation2d::Animator2D>() {
         push_asset_id(&mut refs.anim_clips, animator.animation().id());
     }
     #[cfg(feature = "editor-package-acacia-tilemap")]

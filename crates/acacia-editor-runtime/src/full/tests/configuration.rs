@@ -235,7 +235,7 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
         .add_component(entity, acacia_audio::AudioSource2D::default());
     app.world.add_component(
         entity,
-        acacia_render2d::Animator2D::new(Handle::<acacia_render2d::AnimationClip2D>::new(
+        acacia_animation2d::Animator2D::new(Handle::<acacia_animation2d::AnimationClip2D>::new(
             AssetId::new(),
         )),
     );

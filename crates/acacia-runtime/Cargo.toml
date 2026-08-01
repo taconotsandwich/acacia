@@ -186,6 +186,7 @@ acacia-render = [
 acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
+    "dep:acacia-animation2d",
     "internal-core2d",
     "acacia-script-cs?/acacia-render2d",
 ]
@@ -408,6 +409,7 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }

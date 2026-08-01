@@ -7,6 +7,10 @@
 use std::fs;
 use std::path::Path;
 
+#[cfg(feature = "acacia-render2d")]
+use acacia_animation2d::{
+    playback_cycle_duration, playback_repeat_duration, PlaybackDirection, StoredAnimationClip2D,
+};
 #[cfg(feature = "acacia-animation")]
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation")]
@@ -23,11 +27,6 @@ use acacia_core::AssetId;
 use acacia_graph::GraphCompilerRegistry;
 #[cfg(feature = "acacia-render2d")]
 use acacia_import_support::sprite_emit::encode_stored;
-#[cfg(feature = "acacia-render2d")]
-use acacia_render2d::{
-    playback_cycle_duration, playback_repeat_duration, sprite_asset::StoredAnimationClip2D,
-    PlaybackDirection,
-};
 #[cfg(feature = "acacia-animation")]
 use glam::{Quat, Vec3};
 #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]

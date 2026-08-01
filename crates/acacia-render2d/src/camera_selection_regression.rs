@@ -5,7 +5,6 @@ use acacia_ecs::{GlobalTransform2D, World};
 use acacia_loader::Handle;
 use glam::Vec2;
 
-use crate::animation::Animator2D;
 use crate::camera2d::{active_camera2d_background, Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera_selection::{active_camera2d_with_transform, compare_camera2d_candidates};
 use crate::parallax::{parallax_offset_system, ParallaxOffset};
@@ -48,7 +47,6 @@ fn equal_priority_camera_fixture() -> CameraFixture {
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
     world.register_component::<SpriteRenderer2D>("SpriteRenderer2D");
-    world.register_component::<Animator2D>("Animator2D");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<YSort>("YSort");

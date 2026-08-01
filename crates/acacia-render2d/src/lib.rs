@@ -3,20 +3,16 @@
 //!
 //! Shipped here:
 //! - [`Camera2D`] + orthographic projection sync system
-//! - Asset types: [`Sprite`], [`TextureAtlas`], [`AnimationClip2D`]
+//! - Asset types: [`Sprite`], [`TextureAtlas`]
 //! - Stored types and TOML loaders bridging on-disk importer artifacts to
 //!   runtime handles (see [`loader::SpriteLoader`])
-//! - Components: [`SpriteRenderer2D`], [`Animator2D`], [`ParallaxOffset`]
+//! - Components: [`SpriteRenderer2D`], [`ParallaxOffset`]
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
 //! - Resources: [`SortLayers`], [`IsometricProjection`], [`YSortScale`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
 //! - [`Render2DPlugin`] — owns the single painter-ordered 2D render feature
 
-#[cfg(feature = "render")]
-pub mod animation;
-#[cfg(feature = "render")]
-pub mod animator2d_serde;
 pub mod atlas_loader;
 #[cfg(feature = "render")]
 pub mod atlas_upload;
@@ -26,6 +22,8 @@ pub mod camera2d;
 pub mod camera2d_serde;
 #[cfg(feature = "render")]
 pub mod camera_selection;
+#[cfg(feature = "render")]
+pub mod effective_sprite;
 #[cfg(feature = "render")]
 pub mod frame_prep;
 #[cfg(feature = "render")]
@@ -67,9 +65,7 @@ pub mod view_uniform;
 #[cfg(feature = "render")]
 pub mod visibility;
 
-#[cfg(feature = "render")]
-pub use animation::{animator2d_tick_system, Animator2D};
-pub use atlas_loader::{register_texture_atlas_data_loaders, TextureAtlasLoader};
+pub use atlas_loader::{decode_stored, register_texture_atlas_data_loaders, TextureAtlasLoader};
 #[cfg(feature = "render")]
 pub use atlas_upload::{
     upload_sprite_atlas_textures_system, SpriteAtlasTextures, SpriteAtlasUploadPlugin,
@@ -85,6 +81,10 @@ pub use camera_selection::{
     active_camera2d, active_camera2d_with_transform, select_active_camera2d,
 };
 #[cfg(feature = "render")]
+pub use effective_sprite::{
+    EffectiveSpriteContributor, EffectiveSpriteRegistry, ResolveEffectiveSprite,
+};
+#[cfg(feature = "render")]
 pub use frame_prep::{
     PreparedAtlas, SpriteInstanceBuffer, SpriteNormalMapBindings, SpritePreparedFrame,
 };
@@ -94,7 +94,7 @@ pub use instance::{
     SpriteInstance, INSTANCE_ATLAS_MASK, INSTANCE_ATLAS_SHIFT, INSTANCE_FLIP_X, INSTANCE_FLIP_Y,
 };
 #[cfg(feature = "render")]
-pub use loader::{AnimationClip2DLoader, SpriteLoader};
+pub use loader::SpriteLoader;
 #[cfg(feature = "render")]
 pub use parallax::{parallax_offset_system, ParallaxOffset};
 #[cfg(feature = "render")]
@@ -139,10 +139,8 @@ pub use sort_key::{
     MAX_ATLAS_INDEX,
 };
 pub use sprite_asset::{
-    playback_cycle_duration, playback_frame_at, playback_repeat_duration, AlphaMode,
-    AnimationClip2D, AtlasSpriteEntry, ColorSpace, FilterMode, PlaybackDirection, Sprite,
-    SpriteFilter, SpriteMesh, SpriteWrap, StoredAnimationClip2D, StoredAtlasEntry, StoredSprite,
-    StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
+    AlphaMode, AtlasSpriteEntry, ColorSpace, FilterMode, Sprite, SpriteFilter, SpriteMesh,
+    SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
 };
 #[cfg(feature = "ui-integration")]
 pub use ui_integration::{

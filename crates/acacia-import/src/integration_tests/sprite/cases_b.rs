@@ -242,7 +242,7 @@ duration = 0.25
     assert_eq!(stored.repeat_count, 0);
     assert_eq!(
         stored.direction,
-        acacia_render2d::PlaybackDirection::Forward
+        acacia_animation2d::PlaybackDirection::Forward
     );
 
     fs::remove_dir_all(&project).ok();

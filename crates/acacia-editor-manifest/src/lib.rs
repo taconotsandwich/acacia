@@ -15,6 +15,8 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
+#[cfg(feature = "editor-package-acacia-render2d")]
+use acacia_animation2d::Animation2DPlugin;
 #[cfg(feature = "editor-package-acacia-animation")]
 use acacia_animation3d::AnimationRuntimePlugin;
 use acacia_api_desc::{
@@ -118,10 +120,12 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // `TilemapPlugin` (the tilemap defensively re-registers Rigidbody2D /
     // Collider2D — idempotent either way, but keeping physics ahead matches the
     // normal install order). `Light2DPlugin` is independent.
-    // Sprite (SpriteRenderer2D / Camera2D / Animator2D / YSort / IsometricSort /
-    // ParallaxLayer).
+    // Sprite (SpriteRenderer2D / Camera2D / YSort / IsometricSort /
+    // ParallaxLayer) plus the 2D animation domain (Animator2D).
     #[cfg(feature = "editor-package-acacia-render2d")]
     app.add_plugin(SpritePlugin);
+    #[cfg(feature = "editor-package-acacia-render2d")]
+    app.add_plugin(Animation2DPlugin);
     // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
     // CharacterController2D).
     #[cfg(feature = "editor-package-acacia-physics2d")]

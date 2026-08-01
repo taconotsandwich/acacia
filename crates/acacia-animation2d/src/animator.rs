@@ -2,18 +2,20 @@
 //!
 //! The player owns animation playback state (`time`, `playing`, `speed`,
 //! `finished_pulse`). The tick system advances `time` each `Phase::Update`
-//! tick; the render-feature collect step reads the resolved sprite via
-//! [`Animator2D::current_sprite`] and overrides the entity's
-//! `SpriteRenderer2D.sprite` at instance-emit time. The renderer's authored
-//! `sprite` field is never mutated — editor preview and gameplay scripts
-//! can both read the authored frame.
+//! tick; the 2D collect step reads the resolved sprite via
+//! [`Animator2D::current_sprite`] — reached through the effective-sprite
+//! override this crate's plugin registers with `acacia-render2d` — and draws
+//! it in place of the entity's `SpriteRenderer2D.sprite`. The renderer's
+//! authored `sprite` field is never mutated — editor preview and gameplay
+//! scripts can both read the authored frame.
 
 use acacia_app::Time;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component};
 use acacia_loader::Handle;
+use acacia_render2d::sprite_asset::Sprite;
 
-use crate::sprite_asset::{AnimationClip2D, Sprite};
+use crate::clip::AnimationClip2D;
 
 /// Frame-based sprite-animation playback component.
 #[derive(Debug, Clone)]
@@ -196,7 +198,7 @@ pub fn animator2d_tick_system(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sprite_asset::PlaybackDirection;
+    use crate::clip::PlaybackDirection;
     use acacia_core::AssetId;
 
     fn make_animation(

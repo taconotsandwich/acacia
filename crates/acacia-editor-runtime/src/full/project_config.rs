@@ -117,6 +117,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
             ));
         }
         _app.add_plugin(acacia_render2d::SpritePlugin);
+        _app.add_plugin(acacia_animation2d::Animation2DPlugin);
     }
     #[cfg(feature = "editor-package-acacia-physics2d")]
     if packages.contains("acacia-physics2d") {

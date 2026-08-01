@@ -27,7 +27,9 @@ use acacia_image::{Image, ImageFormat};
 use acacia_loader::Handle;
 use std::collections::HashMap;
 
-use crate::animation::Animator2D;
+use crate::effective_sprite::{
+    resolve_effective_sprite, select_for_table, snapshot_into, EffectiveSpriteContributor,
+};
 use crate::frame_prep::SpriteNormalMapBindings;
 use crate::renderer::SpriteRenderer2D;
 use crate::sprite_asset::Sprite;
@@ -46,6 +48,8 @@ impl Resource for SpriteAtlasTextures {}
 pub(crate) struct SpriteAtlasUploadScratch {
     pending_atlases: Vec<(AssetId, std::sync::Arc<Image>)>,
     pending_normals: Vec<(AssetId, std::sync::Arc<Image>)>,
+    sprite_overrides: Vec<EffectiveSpriteContributor>,
+    active_overrides: Vec<EffectiveSpriteContributor>,
 }
 
 impl Resource for SpriteAtlasUploadScratch {}
@@ -274,31 +278,30 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // the server's canonical handle table (mirrors `canonical_image_handle`
     // in `acacia-material`).
     let renderer_tid = TypedComponentTypeId::<SpriteRenderer2D>::of();
-    let animator_tid = TypedComponentTypeId::<Animator2D>::of();
     let mut scratch = world
         .remove_resource::<SpriteAtlasUploadScratch>()
         .unwrap_or_default();
     scratch.pending_atlases.clear();
     scratch.pending_normals.clear();
+    snapshot_into(world, &mut scratch.sprite_overrides);
     let atlas_cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
     let normal_cache_present = world.get_resource::<SpriteNormalMapBindings>().is_some();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(renderer_tid.raw()) {
             continue;
         }
-        let has_animator = table.has_component(animator_tid.raw());
+        select_for_table(
+            &scratch.sprite_overrides,
+            table,
+            &mut scratch.active_overrides,
+        );
         for &entity in table.entities() {
             let Some(renderer) = world.get_component_with_id(entity, renderer_tid) else {
                 continue;
             };
-            let authored_sprite = if has_animator {
-                world
-                    .get_component_with_id(entity, animator_tid)
-                    .and_then(|p| p.current_sprite())
-                    .unwrap_or_else(|| renderer.sprite.clone())
-            } else {
-                renderer.sprite.clone()
-            };
+            let authored_sprite =
+                resolve_effective_sprite(&scratch.active_overrides, world, entity)
+                    .unwrap_or_else(|| renderer.sprite.clone());
             let server = world.get_resource::<acacia_loader::AssetServer>();
             let sprite_handle = canonical_handle(server, &authored_sprite);
             let Some(sprite) = sprite_handle.get() else {

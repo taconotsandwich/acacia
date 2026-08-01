@@ -6,6 +6,7 @@ use crate::{run_status, workspace_root};
 /// pulling an editor product into their dependency graph.
 pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia",
+    "acacia-animation2d",
     "acacia-animation3d",
     "acacia-api-desc",
     "acacia-api-manifest",

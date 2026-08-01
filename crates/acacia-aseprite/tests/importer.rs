@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use acacia_animation2d::{PlaybackDirection, StoredAnimationClip2D};
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
     ImportAnalyzeRequest, ImportExecuteRequest, ImportRole, ImportTarget, Importer,
@@ -11,8 +12,7 @@ use acacia_core::AssetId;
 use acacia_import_test_support::test_execute_request;
 use acacia_node::file::{NodeData, COMPONENT_FIELDS_FIELD};
 use acacia_render2d::sprite_asset::{
-    AlphaMode, ColorSpace, FilterMode, PlaybackDirection, SpriteFilter, SpriteWrap,
-    StoredAnimationClip2D, StoredSprite, StoredTextureAtlas,
+    AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredSprite, StoredTextureAtlas,
 };
 use acacia_tilemap::{StoredTilemapAnimationClip, TileData};
 use tempfile::TempDir;

@@ -1,7 +1,8 @@
 //! `SpritePlugin` registers the 2D foundation + the renderer components:
-//! transforms, Camera2D, sort markers, SpriteRenderer2D, Animator2D,
-//! ParallaxOffset, the animator/parallax systems, the importer-emitted asset
-//! loaders, and all `.node` descriptors.
+//! transforms, Camera2D, sort markers, SpriteRenderer2D, ParallaxOffset, the
+//! parallax system, the importer-emitted asset loaders, and all `.node`
+//! descriptors. The animation domain (`Animator2D`, its clip loader and tick)
+//! is `acacia-animation2d`'s `Animation2DPlugin`.
 //!
 //! Data-only. GPU rendering is the responsibility of `Render2DPlugin`
 //! (in `crate::render_plugin`); headless / server builds skip that plugin.
@@ -12,13 +13,11 @@ use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
-use crate::animation::{animator2d_tick_system, Animator2D};
-use crate::animator2d_serde::register_animator2d_descriptor;
 use crate::camera2d::{camera2d_sources_into, Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera2d_serde::register_camera2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
-use crate::loader::{AnimationClip2DLoader, SpriteLoader};
+use crate::loader::SpriteLoader;
 use crate::parallax::{parallax_offset_system, ParallaxOffset, ParallaxOffsetScratch};
 use crate::renderer::SpriteRenderer2D;
 use crate::sort::{
@@ -50,7 +49,6 @@ impl Plugin for SpritePlugin {
             .register_component::<ParallaxOffset>("ParallaxOffset");
         app.world
             .register_component::<SpriteRenderer2D>("SpriteRenderer2D");
-        app.world.register_component::<Animator2D>("Animator2D");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests
@@ -61,7 +59,6 @@ impl Plugin for SpritePlugin {
             register_isometric_sort_descriptor(registry);
             register_parallax_layer_descriptor(registry);
             register_sprite_renderer_descriptor(registry);
-            register_animator2d_descriptor(registry);
         }
 
         // Resource defaults.
@@ -105,16 +102,13 @@ impl Plugin for SpritePlugin {
             let server = app.world.resource_mut::<AssetServer>();
             server.register_loader(SpriteLoader);
             crate::register_texture_atlas_data_loaders(server);
-            server.register_loader(AnimationClip2DLoader);
         }
 
         #[cfg(feature = "ui-integration")]
         crate::ui_integration::register_ui_integration(app);
 
-        // Animator2D tick + parallax offset run in `Update` (they only write
-        // their own components — no cross-system hazards).
-        app.schedule
-            .add_system_to_set(Phase::Update, "Animator2DTick", animator2d_tick_system);
+        // Parallax offset runs in `Update` (it only writes its own component
+        // — no cross-system hazards).
         app.add_exclusive_system(Phase::Update, parallax_offset_system);
 
         #[cfg(feature = "lighting-2d")]

@@ -1,9 +1,8 @@
 use super::*;
+use acacia_animation2d::{AnimationClip2D, Animator2D};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_render2d::sprite_asset::AnimationClip2D;
-use acacia_render2d::Animator2D;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};

@@ -65,7 +65,7 @@ fn world_with_camera(view: (u32, u32)) -> World {
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
-    world.register_component::<Animator2D>("Animator2D");
+    world.register_component::<StubOverride>("StubOverride");
     world.insert_resource(ScreenSize {
         width: view.0,
         height: view.1,
@@ -258,83 +258,92 @@ fn ysort_scale_resource_resolves_sub_unit_depth() {
     assert_ne!(a, b, "YSortScale(100) should resolve 0.5-unit depth");
 }
 
-#[test]
-fn collect_clones_animator_resolved_sprite() {
-    // The animator's `current_sprite` overrides the renderer's authored
-    // sprite at collect time without mutating the component.
-    let mut world = world_with_camera((800, 600));
-    let atlas = loaded_atlas();
-    let authored = loaded_sprite(atlas.clone());
-    let animated = loaded_sprite(atlas);
+/// Stand-in for a downstream package's animation component (the real one is
+/// `acacia-animation2d`'s `Animator2D`). Marks the entities whose effective
+/// sprite the registered contributor resolves.
+#[derive(acacia_ecs::Component)]
+struct StubOverride;
 
-    // Build a tiny one-frame animation that resolves to `animated`.
-    let anim = crate::sprite_asset::AnimationClip2D {
-        frames: vec![animated.clone()],
-        frame_offsets: vec![0.0, 1.0],
-        repeat_count: 0,
-        direction: crate::sprite_asset::PlaybackDirection::Forward,
-    };
-    let anim_handle = Handle::<crate::sprite_asset::AnimationClip2D>::new(AssetId::new());
-    anim_handle.set_loading();
-    anim_handle.set_loaded(anim);
+/// Sprite the stub contributor resolves to, so the `fn`-pointer resolver can
+/// reach it without capturing.
+struct StubOverrideSprite(Handle<Sprite>);
+
+impl acacia_ecs::Resource for StubOverrideSprite {}
+
+fn stub_effective_sprite(world: &World, entity: Entity) -> Option<Handle<Sprite>> {
+    world.get_component::<StubOverride>(entity)?;
+    Some(world.get_resource::<StubOverrideSprite>()?.0.clone())
+}
+
+fn register_stub_override(world: &mut World, sprite: Handle<Sprite>) {
+    world.insert_resource(StubOverrideSprite(sprite));
+    let mut registry = crate::effective_sprite::EffectiveSpriteRegistry::new();
+    registry.register(crate::effective_sprite::EffectiveSpriteContributor::new(
+        "test::stub",
+        acacia_core::ComponentTypeId::of::<StubOverride>(),
+        stub_effective_sprite,
+    ));
+    world.insert_resource(registry);
+}
+
+#[test]
+fn collect_uses_the_registered_effective_sprite_override() {
+    // A registered contributor replaces the authored sprite at collect time
+    // without mutating the renderer component. Two distinct atlases make the
+    // substitution observable on `frame.sprites[0]` — the collected atlas has
+    // to be the override's, not the authored one.
+    let mut world = world_with_camera((800, 600));
+    let authored_atlas = loaded_atlas();
+    let override_atlas = loaded_atlas();
+    let authored_atlas_id = authored_atlas.id();
+    let override_atlas_id = override_atlas.id();
+    assert_ne!(authored_atlas_id, override_atlas_id);
+
+    let authored = loaded_sprite(authored_atlas);
+    let overridden = loaded_sprite(override_atlas);
+    register_stub_override(&mut world, overridden);
 
     let e = world.spawn();
     world.add_component(e, SpriteRenderer2D::new(authored.clone()));
     world.add_component(e, make_global(Vec2::ZERO));
-    world.add_component(e, Animator2D::new(anim_handle));
-
-    let frame = collect_sprites(&world);
-    assert_eq!(frame.sprites.len(), 1);
-    // The renderer's authored sprite is preserved.
-    let r = world.get_component::<SpriteRenderer2D>(e).unwrap();
-    assert_eq!(r.sprite.id(), authored.id());
-}
-
-#[test]
-fn collect_uses_animator_override_for_collected_atlas() {
-    // Regression: the build path used to re-read `renderer.sprite` after
-    // resolving the animator override at collect time, dropping the
-    // override and emitting the authored sprite's atlas. With two
-    // distinct atlases the bug is observable on `frame.sprites[0]`.
-    let mut world = world_with_camera((800, 600));
-    let authored_atlas = loaded_atlas();
-    let animated_atlas = loaded_atlas();
-    let authored_atlas_id = authored_atlas.id();
-    let animated_atlas_id = animated_atlas.id();
-    assert_ne!(authored_atlas_id, animated_atlas_id);
-
-    let authored = loaded_sprite(authored_atlas);
-    let animated = loaded_sprite(animated_atlas);
-
-    let anim = crate::sprite_asset::AnimationClip2D {
-        frames: vec![animated.clone()],
-        frame_offsets: vec![0.0, 1.0],
-        repeat_count: 0,
-        direction: crate::sprite_asset::PlaybackDirection::Forward,
-    };
-    let anim_handle = Handle::<crate::sprite_asset::AnimationClip2D>::new(AssetId::new());
-    anim_handle.set_loading();
-    anim_handle.set_loaded(anim);
-
-    let e = world.spawn();
-    world.add_component(e, SpriteRenderer2D::new(authored));
-    world.add_component(e, make_global(Vec2::ZERO));
-    world.add_component(e, Animator2D::new(anim_handle));
+    world.add_component(e, StubOverride);
 
     let frame = collect_sprites(&world);
     assert_eq!(frame.sprites.len(), 1);
     assert_eq!(
-        frame.sprites[0].atlas_asset, animated_atlas_id,
-        "collected sprite must use the animator's atlas, not the authored one"
+        frame.sprites[0].atlas_asset, override_atlas_id,
+        "collected sprite must use the override's atlas, not the authored one"
     );
     assert!(
-        frame.atlases.contains(&animated_atlas_id),
-        "atlas list must include the animator's atlas"
+        frame.atlases.contains(&override_atlas_id),
+        "atlas list must include the override's atlas"
     );
     assert!(
         !frame.atlases.contains(&authored_atlas_id),
-        "atlas list must not include the authored atlas (animator overrode it)"
+        "atlas list must not include the authored atlas (the override replaced it)"
     );
+    // The renderer's authored sprite is preserved.
+    let renderer = world.get_component::<SpriteRenderer2D>(e).unwrap();
+    assert_eq!(renderer.sprite.id(), authored.id());
+}
+
+#[test]
+fn collect_falls_back_to_the_authored_sprite_without_the_marker() {
+    // Entities the contributor does not mark keep the authored sprite, so a
+    // package registering an override never disturbs plain sprites.
+    let mut world = world_with_camera((800, 600));
+    let authored_atlas = loaded_atlas();
+    let authored_atlas_id = authored_atlas.id();
+    let authored = loaded_sprite(authored_atlas);
+    register_stub_override(&mut world, loaded_sprite(loaded_atlas()));
+
+    let e = world.spawn();
+    world.add_component(e, SpriteRenderer2D::new(authored));
+    world.add_component(e, make_global(Vec2::ZERO));
+
+    let frame = collect_sprites(&world);
+    assert_eq!(frame.sprites.len(), 1);
+    assert_eq!(frame.sprites[0].atlas_asset, authored_atlas_id);
 }
 
 #[test]

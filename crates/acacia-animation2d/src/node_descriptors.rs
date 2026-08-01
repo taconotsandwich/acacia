@@ -11,10 +11,10 @@ use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+use acacia_render2d::serde_helpers::{float_field, parse_asset_id_field};
 
-use crate::animation::Animator2D;
-use crate::serde_helpers::{float_field, parse_asset_id_field};
-use crate::sprite_asset::AnimationClip2D;
+use crate::animator::Animator2D;
+use crate::clip::AnimationClip2D;
 
 const SCHEMA_NAME: &str = "Animator2D";
 const DESCRIPTOR_KEY: &str = "acacia.animation.Animator2D";

@@ -17,10 +17,11 @@ use glam::Vec2;
 
 use crate::sprite_asset::{AtlasSpriteEntry, StoredTextureAtlas, TextureAtlas};
 
-/// Decode an importer-emitted binary `AVAL` cache payload. Shared by the atlas,
-/// sprite, and animation loaders (this module is compiled headless, so the
-/// helper lives here rather than in the render-only `loader` module).
-pub(crate) fn decode_stored<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, AssetError> {
+/// Decode an importer-emitted binary `AVAL` cache payload. Shared by the atlas
+/// and sprite loaders here and by `acacia-animation2d`'s clip loader (this
+/// module is compiled headless, so the helper lives here rather than in the
+/// render-only `loader` module).
+pub fn decode_stored<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, AssetError> {
     let value = acacia_binary::binary_value::decode(bytes)
         .map_err(|error| AssetError::Deserialize(error.to_string()))?;
     acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))

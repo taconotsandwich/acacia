@@ -104,6 +104,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-animation2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render2d",
+ "glam 0.30.10",
+ "serde",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
@@ -174,6 +191,7 @@ dependencies = [
 name = "acacia-aseprite"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-api-desc",
  "acacia-asset",
  "acacia-binary",
@@ -279,6 +297,7 @@ dependencies = [
 name = "acacia-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
@@ -551,6 +570,7 @@ dependencies = [
 name = "acacia-editor-manifest"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
@@ -609,6 +629,7 @@ dependencies = [
 name = "acacia-editor-runtime"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
@@ -671,6 +692,7 @@ dependencies = [
 name = "acacia-editor-shell"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-api-manifest",
@@ -928,6 +950,7 @@ dependencies = [
 name = "acacia-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
@@ -1639,6 +1662,7 @@ dependencies = [
 name = "acacia-runtime"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-api-desc",
  "acacia-app",
@@ -1779,6 +1803,7 @@ dependencies = [
 name = "acacia-scripting-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-animation3d",
  "acacia-app",
  "acacia-audio",
@@ -1963,6 +1988,7 @@ dependencies = [
 name = "acacia-tilemap"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
  "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",

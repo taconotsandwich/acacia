@@ -36,6 +36,7 @@ physics-2d = ["dep:acacia-physics2d"]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-2d"] }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }

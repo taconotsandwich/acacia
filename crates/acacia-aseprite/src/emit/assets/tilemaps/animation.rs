@@ -1,7 +1,7 @@
+use acacia_animation2d::PlaybackDirection;
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::sprite_emit::{cache_path_for_subasset, encode_stored};
-use acacia_render2d::sprite_asset::PlaybackDirection;
 use acacia_tilemap::{StoredTilemapAnimationClip, StoredTilemapAnimationFrame};
 
 use super::super::{map_direction, write_file};

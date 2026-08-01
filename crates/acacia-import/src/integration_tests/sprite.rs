@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use acacia_animation2d::StoredAnimationClip2D;
 use acacia_animation3d::AnimationClip3D;
 use acacia_asset::{
     AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRole, ImportTarget,
@@ -17,7 +18,7 @@ use acacia_asset::{
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_render2d::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
+use acacia_render2d::sprite_asset::{StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
 use crate::pipeline::ImportPipeline;

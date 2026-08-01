@@ -1,7 +1,6 @@
+use acacia_animation2d::{AnimationClip2D, Animator2D};
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
-use acacia_render2d::sprite_asset::AnimationClip2D;
-use acacia_render2d::Animator2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
