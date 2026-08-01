@@ -2,6 +2,8 @@
 
 pub mod completion;
 pub mod ease;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 pub mod pool;
 pub mod property;
 pub mod registry;

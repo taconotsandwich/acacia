@@ -1,13 +1,21 @@
 //! FFI surface for the Rust tween system. See spec 7f §5.
+//!
+//! This crate owns the tween domain's `#[no_mangle] extern "C"` exports. The
+//! descriptors they are generated from live beside them in `api/tween.toml`,
+//! registered with acacia-bindgen through `API_SOURCE_DIRS`. The table below
+//! is the domain's side of the [`acacia_scripting_core::domain_ffi`] contract:
+//! `tests/ffi.rs` asserts it names every export this crate declares, and that
+//! each one is carried by the runtime's generated retention list.
 
 use acacia_core::Entity;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
-use acacia_tween::completion::{CompletionQueueFfi, CompletionTable, TweenCompletedFfiEntry};
-use acacia_tween::ease::EaseKind;
-use acacia_tween::pool::{LoopMode, TweenData, TweenId, TweenPool};
-use acacia_tween::property::{write_interpolated_value, TweenProperty};
-use acacia_tween::registry::TweenRegistry;
+
+use crate::completion::{CompletionQueueFfi, CompletionTable, TweenCompletedFfiEntry};
+use crate::ease::EaseKind;
+use crate::pool::{LoopMode, TweenData, TweenId, TweenPool};
+use crate::property::{write_interpolated_value, TweenProperty};
+use crate::registry::TweenRegistry;
 
 /// FFI-exposed completion record. Layout matches [`TweenCompletedFfiEntry`]
 /// in the engine crate; the two are kept in sync via the bindgen layout
@@ -51,7 +59,7 @@ const LOOP_MODE_LOOP: u8 = 1;
 const LOOP_MODE_PING_PONG: u8 = 2;
 
 #[inline]
-pub(super) fn ease_from_u8(value: u8) -> Option<EaseKind> {
+pub(crate) fn ease_from_u8(value: u8) -> Option<EaseKind> {
     if (value as usize) < EaseKind::ALL.len() {
         Some(EaseKind::ALL[value as usize])
     } else {
@@ -81,7 +89,7 @@ fn loop_mode_to_u8(mode: LoopMode) -> u8 {
 }
 
 #[inline]
-pub(super) fn loop_mode_from_u8(mode: u8, count: u32) -> Option<LoopMode> {
+pub(crate) fn loop_mode_from_u8(mode: u8, count: u32) -> Option<LoopMode> {
     match mode {
         LOOP_MODE_ONCE => Some(LoopMode::Once),
         LOOP_MODE_LOOP => Some(LoopMode::Loop(count)),
@@ -115,6 +123,33 @@ pub use control::{
 mod completion;
 pub use completion::{acacia_tween_drain_completions, acacia_tween_set_on_complete};
 
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "tween",
+    exports: [
+        acacia_tween_active_count,
+        acacia_tween_complete,
+        acacia_tween_create_color,
+        acacia_tween_create_float,
+        acacia_tween_create_position,
+        acacia_tween_create_rotation,
+        acacia_tween_create_scale,
+        acacia_tween_create_uniform_scale,
+        acacia_tween_debug_list,
+        acacia_tween_drain_completions,
+        acacia_tween_init,
+        acacia_tween_is_active,
+        acacia_tween_kill,
+        acacia_tween_kill_all_for_entity,
+        acacia_tween_pause,
+        acacia_tween_resume,
+        acacia_tween_set_delay,
+        acacia_tween_set_ease,
+        acacia_tween_set_from,
+        acacia_tween_set_loops,
+        acacia_tween_set_on_complete,
+    ],
+}
+
 /// Initialize the tween resources in the active World. No-op when they are
 /// already present, so this is safe to call multiple times.
 #[no_mangle]
@@ -138,7 +173,7 @@ pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
 }
 
 #[inline]
-pub(super) fn with_tween_mut<F>(index: u32, generation: u32, f: F) -> StatusCode
+pub(crate) fn with_tween_mut<F>(index: u32, generation: u32, f: F) -> StatusCode
 where
     F: FnOnce(&mut TweenData) -> StatusCode,
 {
@@ -187,7 +222,7 @@ pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCo
                 .get_resource_mut::<CompletionTable>()
                 .and_then(|table| table.take(completion))
                 .unwrap_or(0);
-            world.send_event(acacia_tween::completion::TweenCompleted {
+            world.send_event(crate::completion::TweenCompleted {
                 tween_id: id,
                 entity,
                 callback_id,

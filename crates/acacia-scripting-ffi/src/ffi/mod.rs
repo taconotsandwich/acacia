@@ -96,8 +96,6 @@ pub mod texture;
 pub mod tilemap;
 #[cfg(feature = "acacia-render3d")]
 pub mod trail_renderer;
-#[cfg(feature = "acacia-camera")]
-pub mod tween;
 #[cfg(feature = "acacia-ui")]
 pub mod ui;
 #[cfg(feature = "acacia-video")]

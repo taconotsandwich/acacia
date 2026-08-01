@@ -161,6 +161,7 @@ formal.breadth.e10.acacia-terrain.source	breadth	macos-aarch64
 formal.breadth.e10.acacia-tilemap	breadth	macos-aarch64
 formal.breadth.e10.acacia-tween	breadth	macos-aarch64
 formal.breadth.e10.acacia-tween.dimension-3d	breadth	macos-aarch64
+formal.breadth.e10.acacia-tween.ffi	breadth	macos-aarch64
 formal.breadth.e10.acacia-tween.profiler	breadth	macos-aarch64
 formal.breadth.e10.acacia-ufbx	breadth	macos-aarch64
 formal.breadth.e10.acacia-vfx	breadth	macos-aarch64
@@ -187,7 +188,6 @@ formal.breadth.e11.acacia-script-rs-derive	breadth	macos-aarch64
 formal.breadth.e11.acacia-scripting-build	breadth	macos-aarch64
 formal.breadth.e11.acacia-scripting-core	breadth	macos-aarch64
 formal.breadth.e11.acacia-scripting-ffi	breadth	macos-aarch64
-formal.breadth.e11.acacia-scripting-ffi.tween-ffi	breadth	macos-aarch64
 formal.breadth.e11.acacia-ui	breadth	macos-aarch64
 formal.breadth.e11.acacia-ui-controls	breadth	macos-aarch64
 formal.breadth.e11.acacia-ui-core	breadth	macos-aarch64

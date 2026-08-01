@@ -1,23 +1,29 @@
 //! FFI-surface tests for the tween system (see spec 7f §5).
 //!
 //! Each test sets the thread-local World pointer, exercises the `extern "C"`
-//! entry points exposed by `acacia_scripting_ffi::ffi::tween`, and clears the
-//! pointer on the way out so other tests start clean.
+//! entry points exposed by `acacia_tween::ffi`, and clears the pointer on the
+//! way out so other tests start clean. Two further tests hold the domain FFI
+//! contract: the export table names every `#[no_mangle]` item this crate
+//! declares, and every name in it is carried by the runtime's generated
+//! retention list.
+
+use std::path::Path;
 
 use acacia_core::Entity;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
+use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_scripting_ffi::ffi::tween::{
+use acacia_tween::completion::{CompletionQueueFfi, CompletionTable, TweenCompleted};
+use acacia_tween::ease::EaseKind;
+use acacia_tween::ffi::{
     acacia_tween_active_count, acacia_tween_complete, acacia_tween_create_position,
     acacia_tween_debug_list, acacia_tween_drain_completions, acacia_tween_init,
     acacia_tween_is_active, acacia_tween_kill, acacia_tween_kill_all_for_entity,
     acacia_tween_pause, acacia_tween_resume, acacia_tween_set_ease, acacia_tween_set_on_complete,
-    TweenCompletedFfi, TweenDebugInfoFfi,
+    TweenCompletedFfi, TweenDebugInfoFfi, DOMAIN_FFI_EXPORTS,
 };
-use acacia_tween::completion::{CompletionQueueFfi, CompletionTable, TweenCompleted};
-use acacia_tween::ease::EaseKind;
 use acacia_tween::pool::TweenPool;
 use acacia_tween::registry::TweenRegistry;
 use acacia_tween::system::tween_system_tick;
@@ -458,4 +464,19 @@ fn debug_list_round_trip() {
         assert!(indices.contains(&entry.index));
         assert_eq!(entry.generation, 0);
     }
+}
+
+/// The domain FFI contract: the export table is complete by construction, so
+/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// silently leaving the symbol outside the domain's retention story.
+#[test]
+fn domain_table_registers_every_no_mangle_export() {
+    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+        .expect("the tween sources are readable");
+    assert!(
+        unregistered.is_empty(),
+        "unregistered tween FFI exports: {unregistered:?}"
+    );
+    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "tween");
 }

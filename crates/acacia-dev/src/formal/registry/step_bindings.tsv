@@ -161,6 +161,7 @@ breadth.e10.acacia-terrain.source	formal.breadth.e10.acacia-terrain.source
 breadth.e10.acacia-tilemap	formal.breadth.e10.acacia-tilemap
 breadth.e10.acacia-tween	formal.breadth.e10.acacia-tween
 breadth.e10.acacia-tween.dimension-3d	formal.breadth.e10.acacia-tween.dimension-3d
+breadth.e10.acacia-tween.ffi	formal.breadth.e10.acacia-tween.ffi
 breadth.e10.acacia-tween.profiler	formal.breadth.e10.acacia-tween.profiler
 breadth.e10.acacia-ufbx	formal.breadth.e10.acacia-ufbx
 breadth.e10.acacia-vfx	formal.breadth.e10.acacia-vfx
@@ -187,7 +188,6 @@ breadth.e11.acacia-script-rs-derive	formal.breadth.e11.acacia-script-rs-derive
 breadth.e11.acacia-scripting-build	formal.breadth.e11.acacia-scripting-build
 breadth.e11.acacia-scripting-core	formal.breadth.e11.acacia-scripting-core
 breadth.e11.acacia-scripting-ffi	formal.breadth.e11.acacia-scripting-ffi
-breadth.e11.acacia-scripting-ffi.tween-ffi	formal.breadth.e11.acacia-scripting-ffi.tween-ffi
 breadth.e11.acacia-ui	formal.breadth.e11.acacia-ui
 breadth.e11.acacia-ui-controls	formal.breadth.e11.acacia-ui-controls
 breadth.e11.acacia-ui-core	formal.breadth.e11.acacia-ui-core

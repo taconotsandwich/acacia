@@ -1,3 +1,6 @@
+use crate::ease::EaseKind;
+use crate::pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
+use crate::property::TweenProperty;
 use acacia_core::{ComponentTypeId, Entity};
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::LocalTransform2D;
@@ -6,9 +9,6 @@ use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_tween::ease::EaseKind;
-use acacia_tween::pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
-use acacia_tween::property::TweenProperty;
 use glam::{Quat, Vec3, Vec4};
 
 /// Read the current value at the entity that maps to `property`. Returns

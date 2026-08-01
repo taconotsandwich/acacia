@@ -20,14 +20,14 @@
 //! either
 //!
 //! ```text
-//! retain!(acacia_tween_ffi::retain_domain_ffi_exports);
+//! retain!(acacia_tween::ffi::retain_domain_ffi_exports);
 //! ```
 //!
 //! which keeps the entry point -- and with it every address its body
 //! references -- or, when the runtime prefers to drive its own sink,
 //!
 //! ```text
-//! for address in acacia_tween_ffi::DOMAIN_FFI_EXPORTS.addresses() {
+//! for address in acacia_tween::ffi::DOMAIN_FFI_EXPORTS.addresses() {
 //!     retain_ffi_symbol(address);
 //! }
 //! ```

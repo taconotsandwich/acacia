@@ -6,15 +6,21 @@ publish = false
 
 [features]
 default = []
-dimension-2d = ["acacia-ecs/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core?/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core?/dimension-3d"]
 profiler = ["dep:acacia-profiler"]
+# The tween domain's C ABI for the managed bridge. Off for the plain rlib
+# consumers; acacia-runtime turns it on with the acacia-camera package so the
+# exports reach the program image the managed side resolves `acacia_ffi`
+# against.
+ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 glam = { workspace = true }
 hashbrown = { workspace = true }
 smallvec = { workspace = true }
@@ -43,3 +49,8 @@ required-features = ["dimension-3d", "profiler"]
 name = "system_tests"
 path = "tests/system_tests.rs"
 required-features = ["dimension-3d"]
+
+[[test]]
+name = "ffi"
+path = "tests/ffi.rs"
+required-features = ["ffi", "dimension-3d"]

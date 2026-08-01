@@ -244,6 +244,7 @@ acacia-animation3d = [
 acacia-camera = [
     "acacia-core",
     "dep:acacia-tween",
+    "acacia-tween/ffi",
     "acacia-script-cs?/acacia-camera",
 ]
 acacia-timeline = [

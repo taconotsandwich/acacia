@@ -26,7 +26,10 @@ mod tests;
 /// `core` is the central catalog. A domain crate that carries its own bindings
 /// registers its `api` directory here, and nowhere else: this list is the only
 /// enumeration of descriptor locations in the workspace.
-pub const API_SOURCE_DIRS: &[(&str, &str)] = &[("core", "crates/acacia-bindgen/api")];
+pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
+    ("core", "crates/acacia-bindgen/api"),
+    ("tween", "crates/acacia-tween/api"),
+];
 
 /// One `*.toml` descriptor contributed by a registered source.
 #[derive(Debug, Clone, PartialEq, Eq)]

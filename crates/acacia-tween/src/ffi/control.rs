@@ -1,7 +1,7 @@
+use crate::pool::{TweenId, TweenPool, TweenState};
 use acacia_core::Entity;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_tween::pool::{TweenId, TweenPool, TweenState};
 
 use super::with_tween_mut;
 

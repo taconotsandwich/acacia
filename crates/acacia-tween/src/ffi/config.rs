@@ -1,6 +1,6 @@
+use crate::pool::TweenValue;
+use crate::property::TweenProperty;
 use acacia_scripting_core::StatusCode;
-use acacia_tween::pool::TweenValue;
-use acacia_tween::property::TweenProperty;
 use glam::{Quat, Vec3, Vec4};
 
 use super::{ease_from_u8, loop_mode_from_u8, with_tween_mut};

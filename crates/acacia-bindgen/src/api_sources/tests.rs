@@ -66,7 +66,10 @@ fn emitted(model: &ApiModel) -> String {
 fn registry_lists_the_core_catalog() {
     assert_eq!(
         API_SOURCE_DIRS,
-        &[("core", "crates/acacia-bindgen/api")],
+        &[
+            ("core", "crates/acacia-bindgen/api"),
+            ("tween", "crates/acacia-tween/api"),
+        ],
         "the descriptor source registry is the only enumeration of API locations; \
          a domain crate that carries its own bindings is added here"
     );
@@ -89,13 +92,26 @@ fn every_registered_source_dir_holds_descriptors() {
     }
 }
 
+/// The real catalog, flattened into one directory, emits exactly what the
+/// registry composes from its scattered sources. Moving a descriptor into its
+/// owning crate is a relocation and nothing else.
 #[test]
-fn registered_composition_matches_the_core_catalog() {
+fn registered_composition_matches_the_flattened_catalog() {
     let root = workspace_root();
-    let composed = ApiModel::load_workspace(&root).unwrap();
-    let core = ApiModel::load_dir(&root.join("crates/acacia-bindgen/api")).unwrap();
+    let flat = scratch("flattened-catalog");
+    for dir in registered_source_dirs(&root) {
+        for path in descriptor_files(&dir).unwrap() {
+            let name = path.file_name().expect("descriptor path names a file");
+            fs::copy(&path, flat.join(name)).unwrap();
+        }
+    }
 
-    assert_eq!(emitted(&composed), emitted(&core));
+    let composed = ApiModel::load_workspace(&root).unwrap();
+    let flattened = ApiModel::load_dir(&flat).unwrap();
+
+    assert_eq!(emitted(&composed), emitted(&flattened));
+
+    fs::remove_dir_all(&flat).unwrap();
 }
 
 #[test]
