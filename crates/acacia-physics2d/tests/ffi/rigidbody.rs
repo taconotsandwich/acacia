@@ -1,10 +1,32 @@
-use super::*;
-use crate::ffi::physics2d::rigidbody_from_ffi;
+//! The `Rigidbody2D` entry points: whole-component get/set, velocity, force,
+//! torque and wake-up, in both the immediate and the deferred path.
+//!
+//! No case here needs a live physics body -- the velocity and wake-up setters
+//! are only asserted to route through the deferred queue without touching the
+//! live world, which is exactly what a world with no bodies observes. The cases
+//! that do need a body live in `acacia-physics2d-rapier`.
+
+use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_physics2d::ffi::rigidbody::{
+    acacia_rigidbody2d_apply_force, acacia_rigidbody2d_apply_force_at_point,
+    acacia_rigidbody2d_apply_impulse, acacia_rigidbody2d_apply_impulse_at_point,
+    acacia_rigidbody2d_apply_torque, acacia_rigidbody2d_apply_torque_impulse,
+    acacia_rigidbody2d_get, acacia_rigidbody2d_set, acacia_rigidbody2d_set_angular_velocity,
+    acacia_rigidbody2d_set_linear_velocity, acacia_rigidbody2d_wake_up,
+};
+use acacia_physics2d::ffi::types::{
+    rigidbody_from_ffi, FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE,
+};
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
-use acacia_physics2d::{Collider2D, CollisionMatrix2D, Layers2D, Physics2DConfig};
+use acacia_physics2d::{
+    Collider2D, CollisionMatrix2D, Layers2D, Physics2DConfig, PhysicsBackend2D, Rigidbody2D,
+};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::script_commands::{
+    clear_world_commands, flush_world_commands, take_world_commands,
+};
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -13,11 +35,8 @@ fn setup_world() -> World {
     world.register_component::<Layers2D>("Layers2D");
     world.insert_resource(ForceBuffer2D::default());
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
-        std::sync::Arc::new(
-            |_gravity: glam::Vec2| -> Box<dyn acacia_physics2d::PhysicsBackend2D> {
-                Box::new(acacia_physics2d_rapier::RapierBackend2D::new())
-            },
-        ),
+        // No case here creates a physics world, so the factory is never called.
+        std::sync::Arc::new(|_gravity: glam::Vec2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
         glam::Vec2::new(0.0, -9.81),
     ));
     world.insert_resource(CollisionMatrix2D::default());
@@ -153,7 +172,7 @@ fn rigidbody_2d_operations_reject_invalid_values_before_world_lookup() {
 }
 
 // -------------------------------------------------------------------
-// Deferred dispatch: read-through overlay + DomainCommand flush.
+// Deferred dispatch: read-through overlay + world-command flush.
 // Mirrors the 3D `acacia_rigidbody3d_*` deferred tests.
 // -------------------------------------------------------------------
 
@@ -168,7 +187,7 @@ fn reset_dispatch_state() {
     clear_world_ptr();
     exit_deferred();
     end_script_overlay();
-    let _ = crate::domain_commands::take_domain_commands();
+    clear_world_commands();
 }
 
 fn rb_2d(gravity_scale: f32) -> FfiRigidbody2D {
@@ -268,7 +287,7 @@ fn deferred_cross_script_rigidbody_sees_snapshot_2d() {
 }
 
 /// Cross-phase visibility: a deferred rigidbody write is NOT live during the
-/// dispatch scope, but after `flush_domain_commands` the live component
+/// dispatch scope, but after `flush_world_commands` the live component
 /// reflects it (the next phase observes the write). The per-script overlay
 /// is also cleared once the scope ends, so no pending write survives the
 /// flush.
@@ -302,7 +321,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush_2d() {
     );
 
     exit_deferred();
-    crate::domain_commands::flush_domain_commands(&mut world);
+    flush_world_commands(&mut world);
 
     assert_eq!(
         world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale,
@@ -335,7 +354,7 @@ fn non_deferred_rigidbody_2d_writes_are_immediate() {
         "live world reflects write immediately"
     );
     assert!(
-        crate::domain_commands::take_domain_commands().is_empty(),
+        take_world_commands().is_empty(),
         "immediate path must not defer"
     );
 
@@ -389,11 +408,11 @@ fn deferred_force_and_velocity_setters_enqueue_2d() {
     );
 
     exit_deferred();
-    crate::domain_commands::flush_domain_commands(&mut world);
+    flush_world_commands(&mut world);
 
     // After flush, the two force/impulse entries plus the two torque
-    // entries are in the buffer (4 total). Velocity / wake-up target a
-    // missing rapier body, so they are safely skipped without error.
+    // entries are in the buffer (4 total). Velocity / wake-up resolve a
+    // world that was never created, so they are safely skipped.
     assert_eq!(
         world.get_resource::<ForceBuffer2D>().unwrap().len(),
         4,
@@ -579,7 +598,7 @@ fn deferred_at_point_commands_enqueue_and_flush_2d() {
     );
 
     exit_deferred();
-    crate::domain_commands::flush_domain_commands(&mut world);
+    flush_world_commands(&mut world);
 
     assert_eq!(
         world.get_resource::<ForceBuffer2D>().unwrap().len(),

@@ -1,0 +1,52 @@
+//! The 2D gravity FFI case, which needs a live physics world.
+//!
+//! `acacia-physics2d` owns this entry point and tests the rest of its FFI in
+//! its own `tests/ffi.rs`, but `acacia_physics_2d_set_gravity` creates world 0
+//! on demand and therefore mints a backend. The backend crate already depends
+//! on `acacia-physics2d` normally, so hosting the case here costs no new
+//! dependency edge -- the reverse (a dev-dependency from the API crate onto its
+//! backend) would reintroduce exactly the cycle shape the physics API crates
+//! were split to remove.
+
+use acacia_ecs::World;
+use acacia_physics2d::ffi::layers_and_gravity::{
+    acacia_physics_2d_get_gravity, acacia_physics_2d_set_gravity,
+};
+use acacia_physics2d::resources::PhysicsWorlds2D;
+use acacia_physics2d::{Physics2DConfig, PhysicsBackend2D};
+use acacia_physics2d_rapier::RapierBackend2D;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::{FfiVec2, StatusCode};
+use glam::Vec2;
+
+fn setup_world() -> World {
+    let mut world = World::new();
+    world.insert_resource(PhysicsWorlds2D::from_backend_factory(
+        std::sync::Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> {
+            Box::new(RapierBackend2D::new())
+        }),
+        Vec2::new(0.0, -9.81),
+    ));
+    world.insert_resource(Physics2DConfig::default());
+    world
+}
+
+#[test]
+fn gravity_get_set_default_world() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let new_gravity = FfiVec2 { x: 0.0, y: -42.0 };
+    assert_eq!(
+        unsafe { acacia_physics_2d_set_gravity(0, &new_gravity) },
+        StatusCode::Ok
+    );
+    let mut out = FfiVec2 { x: 0.0, y: 0.0 };
+    assert_eq!(
+        unsafe { acacia_physics_2d_get_gravity(0, &mut out) },
+        StatusCode::Ok
+    );
+    assert_eq!(out.y, -42.0);
+
+    clear_world_ptr();
+}

@@ -230,7 +230,6 @@ acacia-input = { path = "../acacia-input", default-features = false, features = 
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
-acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 criterion.workspace = true
 crossbeam-channel.workspace = true
 tempfile.workspace = true

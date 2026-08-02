@@ -62,13 +62,9 @@ pub mod particle_emitter;
 pub mod particle_events;
 #[cfg(feature = "acacia-storage")]
 pub mod persistence;
-#[cfg(feature = "acacia-physics2d")]
-pub mod physics2d;
 pub mod profiler;
 #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
 pub mod render_pipeline;
-#[cfg(feature = "acacia-physics2d")]
-pub mod rigidbody_2d;
 pub mod script;
 #[cfg(feature = "acacia-render2d")]
 pub mod sprite;

@@ -4,13 +4,13 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 
-use acacia_physics2d::components::World2DId;
-use acacia_physics2d::queries::{
+use crate::components::World2DId;
+use crate::queries::{
     OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D,
 };
-use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
+use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
-use super::{
+use super::types::{
     invalid_ffi, nonzero_vec2_from_ffi_checked, require_non_negative, require_positive,
     require_positive_vec2, vec2_from_ffi_checked, vec2_to_ffi, FfiPhysicsQuery2D, FfiRaycastHit2D,
 };

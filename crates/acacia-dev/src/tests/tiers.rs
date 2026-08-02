@@ -49,7 +49,7 @@ fn tilemap_tier_covers_viewport_prep_collision_and_shader_contracts() {
 #[test]
 fn physics_tier_gates_all_four_backend_crates() {
     let steps = physics_steps();
-    assert_eq!(steps.len(), 5);
+    assert_eq!(steps.len(), 6);
     for expected_args in [
         vec!["test", "-p", "acacia-physics3d"],
         vec!["test", "-p", "acacia-physics2d"],
@@ -74,6 +74,20 @@ fn physics_tier_gates_all_four_backend_crates() {
                 "ffi",
             ]),
         "physics tier missing the 3D FFI domain step"
+    );
+    assert!(
+        steps.iter().any(|step| step.args
+            == vec![
+                "test",
+                "-p",
+                "acacia-physics2d",
+                "--no-default-features",
+                "--features",
+                "ffi",
+                "--test",
+                "ffi",
+            ]),
+        "physics tier missing the 2D FFI domain step"
     );
     assert_eq!(VerifyTier::Physics.steps(), physics_steps());
     assert!(headless_validation_steps()

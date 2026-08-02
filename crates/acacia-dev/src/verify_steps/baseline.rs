@@ -593,6 +593,31 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             ),
         )
         .with_timeout(Duration::from_secs(240)),
+        libtest_step(
+            "physics.2d-ffi",
+            "physics 2D FFI domain tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-physics2d",
+                "--no-default-features",
+                "--features",
+                "ffi",
+                "--test",
+                "ffi",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-physics2d",
+                CargoTestTarget::IntegrationTest("ffi"),
+                vec!["physics::collider_props_2d_round_trip"],
+                38,
+            )
+            .with_passed_inventory_digest(
+                "bb2124c56033f29dca73fdded93ffd13dc2afd5ffad0de523a595f4ff6a6799c",
+            )],
+        )
+        .with_timeout(Duration::from_secs(240)),
         physics_3d_rapier_test_step(),
         physics_2d_rapier_test_step(),
     ]

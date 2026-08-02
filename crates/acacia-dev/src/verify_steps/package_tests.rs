@@ -324,6 +324,15 @@ fn physics_2d_rapier_test_step() -> Step {
             ),
             LibtestSuite::new(
                 "acacia-physics2d-rapier",
+                CargoTestTarget::IntegrationTest("ffi_gravity"),
+                vec!["gravity_get_set_default_world"],
+                1,
+            )
+            .with_passed_inventory_digest(
+                "c96ac319c58678d7f1e04a917c4ce062cae2093050c5aeea9e841c3642c702ec",
+            ),
+            LibtestSuite::new(
+                "acacia-physics2d-rapier",
                 CargoTestTarget::IntegrationTest("physics2d_phase_gate"),
                 vec!["forces_worlds::force_buffer_impulse_produces_analytical_delta_v"],
                 25,

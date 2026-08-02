@@ -1,11 +1,11 @@
 use acacia_core::Entity;
-use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
-use super::{entity_world_id, finite_scalar, vec2_from_ffi_checked};
-use crate::ffi::physics2d::vec2_to_ffi;
+use super::{defer_body_write, entity_world_id, finite_scalar, vec2_from_ffi_checked};
+use crate::ffi::types::vec2_to_ffi;
+use crate::resources::PhysicsWorlds2D;
 
 /// Read the linear velocity from the live rapier body.
 ///
@@ -75,13 +75,9 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
         Err(status) => return status,
     };
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::SetLinearVelocity2D {
-                entity: Entity::from(entity),
-                velocity: [v.x, v.y],
-            },
-        );
-        return StatusCode::Ok;
+        return defer_body_write(Entity::from(entity), move |pw, e| {
+            pw.set_linear_velocity(e, v_vec);
+        });
     }
     match with_world_mut(|world| {
         let e = Entity::from(entity);
@@ -172,13 +168,9 @@ pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
         Err(status) => return status,
     };
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::SetAngularVelocity2D {
-                entity: Entity::from(entity),
-                velocity,
-            },
-        );
-        return StatusCode::Ok;
+        return defer_body_write(Entity::from(entity), move |pw, e| {
+            pw.set_angular_velocity(e, velocity);
+        });
     }
     match with_world_mut(|world| {
         let e = Entity::from(entity);

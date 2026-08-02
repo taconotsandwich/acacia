@@ -1,21 +1,16 @@
 use acacia_core::Entity;
-use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::entity_world_id;
+use super::{defer_body_write, entity_world_id};
+use crate::resources::PhysicsWorlds2D;
 
 /// Wake a sleeping rigid body.
 #[no_mangle]
 pub extern "C" fn acacia_rigidbody2d_wake_up(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::WakeUp2D {
-                entity: Entity::from(entity),
-            },
-        );
-        return StatusCode::Ok;
+        return defer_body_write(Entity::from(entity), |pw, e| pw.wake_up(e));
     }
     match with_world_mut(|world| {
         let e = Entity::from(entity);

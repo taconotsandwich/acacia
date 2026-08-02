@@ -1,3 +1,23 @@
+//! The capsule, polygon and edge collider entry points. The circle and box
+//! variants, the collider discriminant and `ColliderProps2D` live in
+//! [`super::colliders`].
+
+use acacia_core::Entity;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands;
+use acacia_scripting_core::{FfiEntity, StatusCode};
+use glam::Vec2;
+
+use crate::components::Collider2D;
+
+use super::types::{
+    decode_vec2_list, defer_collider_2d_kind, encode_vec2_list, pending_collider_2d_kind,
+    vec2_from_ffi, vec2_to_ffi, FfiCapsuleCollider2D, FfiEdgeCollider2D, COLLIDER_2D_CAPSULE_KEY,
+    COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY, COLLIDER_2D_TYPE_CAPSULE, COLLIDER_2D_TYPE_EDGE,
+    COLLIDER_2D_TYPE_POLYGON,
+};
+
 /// Read the entity's `Collider2D::Capsule` data into `out`. The capsule axis
 /// is local Y. Returns `ComponentNotFound` if the collider is not a Capsule.
 ///

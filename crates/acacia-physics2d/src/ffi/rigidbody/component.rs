@@ -1,12 +1,12 @@
 use acacia_core::Entity;
-use acacia_physics2d::resources::PhysicsWorlds2D;
-use acacia_physics2d::Rigidbody2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::{rigidbody_from_overlay, rigidbody_to_overlay};
-use crate::ffi::physics2d::{rigidbody_from_ffi, rigidbody_to_ffi, FfiRigidbody2D};
+use crate::ffi::types::{rigidbody_from_ffi, rigidbody_to_ffi, FfiRigidbody2D};
+use crate::resources::PhysicsWorlds2D;
+use crate::Rigidbody2D;
 
 /// Copy the entity's `Rigidbody2D` into `out`.
 ///
@@ -54,6 +54,31 @@ pub unsafe extern "C" fn acacia_rigidbody2d_get(
     }
 }
 
+/// Overwrite `entity`'s `Rigidbody2D`, dropping its live body first when the
+/// new value moves it to another physics world or changes its body type — the
+/// backend rebuilds the body from the new component on the next sync.
+fn replace_rigidbody(world: &mut acacia_ecs::World, e: Entity, new_rb: Rigidbody2D) {
+    let prev_meta = world
+        .get_component::<Rigidbody2D>(e)
+        .map(|prev| (prev.world, prev.body_type));
+    let needs_rebuild = prev_meta
+        .map(|(prev_world, prev_body_type)| {
+            prev_world != new_rb.world || prev_body_type != new_rb.body_type
+        })
+        .unwrap_or(false);
+    if needs_rebuild {
+        let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
+        if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
+            if let Some(pw) = worlds.get_mut(prev_world) {
+                if pw.has_body(e) {
+                    pw.remove_body(e);
+                }
+            }
+        }
+    }
+    world.add_component(e, new_rb);
+}
+
 /// Write the entity's `Rigidbody2D`. Adds the component if missing.
 ///
 /// # Safety
@@ -75,14 +100,15 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = Entity::from(entity);
-        let overlay = rigidbody_to_overlay(ffi);
-        acacia_scripting_core::script_commands::overlay_record_rigidbody_2d(e, overlay);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::SetRigidbody2D {
-                entity: e,
-                data: overlay,
-            },
+        acacia_scripting_core::script_commands::overlay_record_rigidbody_2d(
+            e,
+            rigidbody_to_overlay(ffi),
         );
+        acacia_scripting_core::script_commands::push_world_command(move |world| {
+            if world.is_alive(e) {
+                replace_rigidbody(world, e, new_rb);
+            }
+        });
         return StatusCode::Ok;
     }
     match with_world_mut(|world| {
@@ -91,25 +117,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let prev_meta = world
-            .get_component::<Rigidbody2D>(e)
-            .map(|prev| (prev.world, prev.body_type));
-        let needs_rebuild = prev_meta
-            .map(|(prev_world, prev_body_type)| {
-                prev_world != new_rb.world || prev_body_type != new_rb.body_type
-            })
-            .unwrap_or(false);
-        if needs_rebuild {
-            let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
-            if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
-                if let Some(pw) = worlds.get_mut(prev_world) {
-                    if pw.has_body(e) {
-                        pw.remove_body(e);
-                    }
-                }
-            }
-        }
-        world.add_component(e, new_rb);
+        replace_rigidbody(world, e, new_rb);
         StatusCode::Ok
     }) {
         Some(status) => status,

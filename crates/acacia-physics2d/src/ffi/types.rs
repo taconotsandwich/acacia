@@ -1,47 +1,22 @@
-//! C ABI bindings for the 2D physics surface.
+//! The FFI-safe value types the 2D physics entry points exchange, and the
+//! validation and conversion helpers they share.
 //!
-//! This mirrors the 3D physics ownership model: `acacia-physics2d` owns domain
-//! types and simulation logic, while `acacia-scripting-ffi` owns managed-facing
-//! C ABI exports.
-//!
-//! Scope: Stage 2 of the 2D physics roadmap, extended in Stage 3 with
-//! Capsule / Polygon / Edge collider variants and Stage 4 with the embedded
-//! `PhysicsMaterial2D` field on `ColliderProps2D`. The material itself is NOT
-//! re-exported through `FfiColliderProps2D` — friction / restitution / combine
-//! rules are configured from Rust via the node-descriptor TOML.
+//! The material embedded in `ColliderProps2D` is deliberately NOT mirrored
+//! through `FfiColliderProps2D` — friction, restitution and combine rules are
+//! configured from Rust via the node-descriptor TOML, so
+//! `acacia_collider_props_2d_set` preserves whatever material the entity
+//! already carries (see `collider_props_from_ffi`).
 
 use acacia_core::Entity;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiVec2, StatusCode};
 use glam::Vec2;
 
-use acacia_physics2d::components::{
-    BodyType, Collider2D, ColliderProps2D, Interpolation2D, Rigidbody2D, World2DId,
-};
-use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
-use acacia_physics2d::resources::{Physics2DConfig, PhysicsWorlds2D};
-
-mod character;
-pub use character::{
-    acacia_character_controller2d_get_ground_normal, acacia_character_controller2d_get_is_grounded,
-    acacia_character_controller2d_get_velocity, acacia_character_controller2d_move,
-    acacia_character_controller2d_set_skin_width, acacia_character_controller2d_set_slope_limit,
-    acacia_character_controller2d_set_step_height,
-};
-
-mod joints;
-pub use joints::{acacia_joint_2d_get, acacia_joint_2d_remove, acacia_joint_2d_set, FfiJoint2D};
-mod queries;
-pub use queries::{
-    acacia_physics_2d_overlap_box, acacia_physics_2d_overlap_circle,
-    acacia_physics_2d_point_inside, acacia_physics_2d_raycast, acacia_physics_2d_raycast_all,
-    acacia_physics_2d_shapecast_box, acacia_physics_2d_shapecast_circle,
-};
+use crate::components::{BodyType, ColliderProps2D, Interpolation2D, Rigidbody2D, World2DId};
 
 // ---------------------------------------------------------------------------
-// FFI-safe value types for this module
+// FFI-safe value types for this domain
 // ---------------------------------------------------------------------------
 
 pub const COLLIDER_2D_TYPE_CIRCLE: u8 = 0;
@@ -62,15 +37,15 @@ pub const JOINT_TYPE_2D_PRISMATIC: u8 = 2;
 pub const JOINT_TYPE_2D_DISTANCE: u8 = 3;
 pub const JOINT_TYPE_2D_SPRING: u8 = 4;
 
-const COLLIDER_2D_KIND_KEY: &str = "acacia.collider2d.kind";
-const COLLIDER_2D_PROPS_KEY: &str = "acacia.collider2d.props";
-const COLLIDER_2D_CIRCLE_KEY: &str = "acacia.collider2d.circle";
-const COLLIDER_2D_BOX_KEY: &str = "acacia.collider2d.box";
-const COLLIDER_2D_CAPSULE_KEY: &str = "acacia.collider2d.capsule";
-const COLLIDER_2D_EDGE_KEY: &str = "acacia.collider2d.edge";
-const COLLIDER_2D_POLYGON_KEY: &str = "acacia.collider2d.polygon";
-const LAYERS_2D_KEY: &str = "acacia.layers2d.value";
-const JOINT_2D_KEY: &str = "acacia.joint2d.value";
+pub(super) const COLLIDER_2D_KIND_KEY: &str = "acacia.collider2d.kind";
+pub(super) const COLLIDER_2D_PROPS_KEY: &str = "acacia.collider2d.props";
+pub(super) const COLLIDER_2D_CIRCLE_KEY: &str = "acacia.collider2d.circle";
+pub(super) const COLLIDER_2D_BOX_KEY: &str = "acacia.collider2d.box";
+pub(super) const COLLIDER_2D_CAPSULE_KEY: &str = "acacia.collider2d.capsule";
+pub(super) const COLLIDER_2D_EDGE_KEY: &str = "acacia.collider2d.edge";
+pub(super) const COLLIDER_2D_POLYGON_KEY: &str = "acacia.collider2d.polygon";
+pub(super) const LAYERS_2D_KEY: &str = "acacia.layers2d.value";
+pub(super) const JOINT_2D_KEY: &str = "acacia.joint2d.value";
 
 /// FFI-safe view of `Rigidbody2D`. Layout matches the generated `FfiRigidbody2D`
 /// in `bindings/output/ffi_types.rs` (size 28, alignment 4).
@@ -175,26 +150,26 @@ pub struct FfiRaycastHit2D {
 // Conversions
 // ---------------------------------------------------------------------------
 
-fn invalid_ffi<T>(message: &str) -> Result<T, StatusCode> {
+pub(super) fn invalid_ffi<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
     Err(StatusCode::InvalidArgument)
 }
 
-fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
+pub(super) fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
     if !value.is_finite() || value < 0.0 {
         return invalid_ffi(&format!("{name} must be finite and non-negative"));
     }
     Ok(value)
 }
 
-fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
+pub(super) fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     if !value.is_finite() || value <= 0.0 {
         return invalid_ffi(&format!("{name} must be finite and greater than zero"));
     }
     Ok(value)
 }
 
-fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
+pub(super) fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
     if !value.is_finite() {
         return invalid_ffi(&format!("{name} must be finite"));
     }
@@ -241,14 +216,17 @@ pub fn vec2_to_ffi(v: Vec2) -> FfiVec2 {
     FfiVec2 { x: v.x, y: v.y }
 }
 
-fn vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
+pub(super) fn vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
     if !value.x.is_finite() || !value.y.is_finite() {
         return invalid_ffi(&format!("{name} must contain only finite values"));
     }
     Ok(Vec2::new(value.x, value.y))
 }
 
-fn nonzero_vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
+pub(super) fn nonzero_vec2_from_ffi_checked(
+    value: FfiVec2,
+    name: &str,
+) -> Result<Vec2, StatusCode> {
     let value = vec2_from_ffi_checked(value, name)?;
     let length_squared = value.length_squared();
     if !length_squared.is_finite() || length_squared <= 0.0 {
@@ -257,7 +235,7 @@ fn nonzero_vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<Vec2, Sta
     Ok(value)
 }
 
-fn require_positive_vec2(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
+pub(super) fn require_positive_vec2(value: FfiVec2, name: &str) -> Result<Vec2, StatusCode> {
     let value = vec2_from_ffi_checked(value, name)?;
     if value.x <= 0.0 || value.y <= 0.0 {
         return invalid_ffi(&format!("{name} components must be greater than zero"));
@@ -310,7 +288,7 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode
     })
 }
 
-fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
+pub(super) fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
     FfiColliderProps2D {
         offset: vec2_to_ffi(p.offset),
         density: p.density,
@@ -321,7 +299,7 @@ fn collider_props_to_ffi(p: ColliderProps2D) -> FfiColliderProps2D {
 
 /// Build a `ColliderProps2D` from FFI, preserving `material` from an existing
 /// component (when present) since the FFI struct does not carry material data.
-fn collider_props_from_ffi(
+pub(super) fn collider_props_from_ffi(
     ffi: FfiColliderProps2D,
     prev: Option<ColliderProps2D>,
 ) -> ColliderProps2D {
@@ -334,15 +312,15 @@ fn collider_props_from_ffi(
     }
 }
 
-fn pending_collider_2d_kind(entity: Entity) -> Option<u8> {
+pub(super) fn pending_collider_2d_kind(entity: Entity) -> Option<u8> {
     script_commands::overlay_get_value(entity, COLLIDER_2D_KIND_KEY)
 }
 
-fn defer_collider_2d_kind(entity: Entity, kind: u8) {
+pub(super) fn defer_collider_2d_kind(entity: Entity, kind: u8) {
     script_commands::overlay_record_value(entity, COLLIDER_2D_KIND_KEY, kind);
 }
 
-fn encode_vec2_list(vertices: &[Vec2]) -> Vec<u8> {
+pub(super) fn encode_vec2_list(vertices: &[Vec2]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(vertices.len() * 2 * std::mem::size_of::<f32>());
     for vertex in vertices {
         bytes.extend_from_slice(&vertex.x.to_ne_bytes());
@@ -351,7 +329,7 @@ fn encode_vec2_list(vertices: &[Vec2]) -> Vec<u8> {
     bytes
 }
 
-fn decode_vec2_list(bytes: &[u8]) -> Vec<Vec2> {
+pub(super) fn decode_vec2_list(bytes: &[u8]) -> Vec<Vec2> {
     bytes
         .chunks_exact(2 * std::mem::size_of::<f32>())
         .map(|chunk| {
@@ -361,8 +339,3 @@ fn decode_vec2_list(bytes: &[u8]) -> Vec<Vec2> {
         })
         .collect()
 }
-
-include!("physics2d/colliders.rs");
-include!("physics2d/extended_colliders.rs");
-include!("physics2d/layers_and_gravity.rs");
-include!("physics2d/tests.rs");

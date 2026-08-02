@@ -1,9 +1,22 @@
+//! The circle and box collider entry points, plus the shared collider
+//! discriminant and `ColliderProps2D` accessors. Capsule, polygon and edge
+//! colliders live in [`super::extended_colliders`].
 
-// The `Rigidbody2D` get/set, force/torque application, linear/angular
-// velocity get/set, and wake-up FFI live in `acacia-scripting-ffi`
-// (`src/ffi/rigidbody_2d.rs`) alongside the 3D rigidbody FFI so they share
-// the `DomainCommand` deferral path. See that module for the deferral
-// surface.
+use acacia_core::Entity;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands;
+use acacia_scripting_core::{FfiEntity, StatusCode};
+
+use crate::components::{Collider2D, ColliderProps2D};
+
+use super::types::{
+    collider_props_from_ffi, collider_props_to_ffi, defer_collider_2d_kind,
+    pending_collider_2d_kind, vec2_from_ffi, vec2_to_ffi, FfiBoxCollider2D, FfiCircleCollider2D,
+    FfiColliderProps2D, COLLIDER_2D_BOX_KEY, COLLIDER_2D_CIRCLE_KEY, COLLIDER_2D_PROPS_KEY,
+    COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CAPSULE, COLLIDER_2D_TYPE_CIRCLE, COLLIDER_2D_TYPE_EDGE,
+    COLLIDER_2D_TYPE_POLYGON,
+};
 
 // ---------------------------------------------------------------------------
 // Collider2D + ColliderProps2D

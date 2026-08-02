@@ -5,14 +5,14 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
-use acacia_physics2d::components::CharacterController2D;
-use acacia_physics2d::systems::CharacterMotionBuffer2D;
+use crate::components::CharacterController2D;
+use crate::systems::CharacterMotionBuffer2D;
 
-use super::vec2_to_ffi;
+use super::types::vec2_to_ffi;
 
 // ---------------------------------------------------------------------------
-// CharacterController2D — mirrors `acacia_character_*` in
-// `crates/acacia-scripting-ffi/src/ffi/character.rs`, modulo Vec3 → Vec2.
+// CharacterController2D — mirrors the 3D `acacia_character_*` surface in
+// `acacia-physics3d`, modulo Vec3 → Vec2.
 // ---------------------------------------------------------------------------
 
 /// Queue a 2D character movement for the current frame. The actual motion is

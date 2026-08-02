@@ -1,11 +1,10 @@
 use acacia_core::Entity;
-use acacia_physics2d::resources::ForceBuffer2D;
-use acacia_physics2d::ForceMode2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
 use super::{finite_scalar, force_mode_from_ffi, vec2_from_ffi_checked};
+use crate::resources::ForceBuffer2D;
 
 fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> StatusCode {
     match with_world_mut(|world| {
@@ -30,6 +29,25 @@ fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> S
             StatusCode::InternalError
         }
     }
+}
+
+/// Queue a force-buffer write for the phase-boundary flush. The buffer is only
+/// looked up when the command runs, so a world without a `ForceBuffer2D`
+/// silently drops the entry -- the same outcome the immediate path reports as
+/// `InternalError`, minus a diagnostic no script can observe mid-dispatch.
+fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + 'static>(
+    entity: Entity,
+    push: F,
+) -> StatusCode {
+    acacia_scripting_core::script_commands::push_world_command(move |world| {
+        if !world.is_alive(entity) {
+            return;
+        }
+        if let Some(buf) = world.get_resource_mut::<ForceBuffer2D>() {
+            push(buf);
+        }
+    });
+    StatusCode::Ok
 }
 
 /// Queue a force (or impulse, depending on `mode`) for the next physics step.
@@ -60,18 +78,12 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
         Ok(value) => value,
         Err(status) => return status,
     };
+    let e = Entity::from(entity);
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::ApplyForce2D {
-                entity: Entity::from(entity),
-                force: [f.x, f.y],
-                mode,
-            },
-        );
-        return StatusCode::Ok;
+        return defer_force_entry(e, move |buf| buf.add(e, f_vec, mode));
     }
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add(Entity::from(entity), f_vec, mode);
+    push_force_entry(e, |buf| {
+        buf.add(e, f_vec, mode);
     })
 }
 
@@ -94,18 +106,12 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse(
         Ok(value) => value,
         Err(status) => return status,
     };
+    let e = Entity::from(entity);
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::ApplyForce2D {
-                entity: Entity::from(entity),
-                force: [i.x, i.y],
-                mode: ForceMode2D::Impulse,
-            },
-        );
-        return StatusCode::Ok;
+        return defer_force_entry(e, move |buf| buf.add_impulse(e, i_vec));
     }
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add_impulse(Entity::from(entity), i_vec);
+    push_force_entry(e, |buf| {
+        buf.add_impulse(e, i_vec);
     })
 }
 
@@ -116,17 +122,12 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32
         Ok(value) => value,
         Err(status) => return status,
     };
+    let e = Entity::from(entity);
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::ApplyTorque2D {
-                entity: Entity::from(entity),
-                torque,
-            },
-        );
-        return StatusCode::Ok;
+        return defer_force_entry(e, move |buf| buf.add_torque(e, torque));
     }
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add_torque(Entity::from(entity), torque);
+    push_force_entry(e, |buf| {
+        buf.add_torque(e, torque);
     })
 }
 
@@ -140,17 +141,12 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
         Ok(value) => value,
         Err(status) => return status,
     };
+    let e = Entity::from(entity);
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::ApplyTorqueImpulse2D {
-                entity: Entity::from(entity),
-                impulse,
-            },
-        );
-        return StatusCode::Ok;
+        return defer_force_entry(e, move |buf| buf.add_torque_impulse(e, impulse));
     }
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add_torque_impulse(Entity::from(entity), impulse);
+    push_force_entry(e, |buf| {
+        buf.add_torque_impulse(e, impulse);
     })
 }
 
@@ -184,18 +180,12 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force_at_point(
         Ok(value) => value,
         Err(status) => return status,
     };
+    let e = Entity::from(entity);
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::ApplyForceAtPoint2D {
-                entity: Entity::from(entity),
-                force: [f.x, f.y],
-                point: [p.x, p.y],
-            },
-        );
-        return StatusCode::Ok;
+        return defer_force_entry(e, move |buf| buf.add_force_at_point(e, f_vec, p_vec));
     }
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add_force_at_point(Entity::from(entity), f_vec, p_vec);
+    push_force_entry(e, |buf| {
+        buf.add_force_at_point(e, f_vec, p_vec);
     })
 }
 
@@ -229,17 +219,11 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse_at_point(
         Ok(value) => value,
         Err(status) => return status,
     };
+    let e = Entity::from(entity);
     if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::ApplyImpulseAtPoint2D {
-                entity: Entity::from(entity),
-                impulse: [i.x, i.y],
-                point: [p.x, p.y],
-            },
-        );
-        return StatusCode::Ok;
+        return defer_force_entry(e, move |buf| buf.add_impulse_at_point(e, i_vec, p_vec));
     }
-    push_force_entry(Entity::from(entity), |buf| {
-        buf.add_impulse_at_point(Entity::from(entity), i_vec, p_vec);
+    push_force_entry(e, |buf| {
+        buf.add_impulse_at_point(e, i_vec, p_vec);
     })
 }

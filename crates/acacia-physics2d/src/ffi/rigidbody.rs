@@ -1,25 +1,21 @@
-//! C ABI bindings for the 2D rigidbody deferral surface.
+//! The `Rigidbody2D` entry points: whole-component get/set, linear and angular
+//! velocity, force / impulse / torque application, and wake-up.
 //!
-//! Relocated here from `acacia-physics2d/src/ffi.rs` so the 2D rigidbody setters
-//! share the same `DomainCommand` deferral path as the 3D rigidbody FFI (see
-//! `crate::ffi::rigidbody` and `crate::domain_commands`). During script dispatch
-//! the engine defers component value-writes to a command buffer (flushed at the
-//! phase boundary) so the world is immutable mid-phase; a per-script read-through
-//! overlay (`PendingRigidbody2D`, in `acacia-scripting-core`) gives
-//! read-your-writes. This mirrors the 3D `acacia_rigidbody3d_*` surface exactly.
-//!
-//! Scope: the `Rigidbody2D` core surface (whole-component set, linear / angular
-//! velocity, force / impulse / torque application, and wake-up). The rest of the
-//! 2D physics managed ABI lives in `crate::ffi::physics2d`.
+//! During script dispatch the engine defers world mutations to a command buffer
+//! flushed at the phase boundary, so the world stays immutable mid-phase; a
+//! per-script read-through overlay (`PendingRigidbody2D`, in
+//! `acacia-scripting-core`) gives read-your-writes. This mirrors the 3D
+//! `acacia_rigidbody3d_*` surface exactly.
 
 use acacia_core::Entity;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::PendingRigidbody2D;
 use acacia_scripting_core::{FfiVec2, StatusCode};
 
-use acacia_physics2d::{ForceMode2D, Rigidbody2D, World2DId};
+use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
+use crate::{ForceMode2D, Rigidbody2D, World2DId};
 
-use super::physics2d::{FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE};
+use super::types::{FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE};
 
 fn invalid_rigidbody2d<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
@@ -68,8 +64,7 @@ pub(crate) fn rigidbody_to_overlay(ffi: FfiRigidbody2D) -> PendingRigidbody2D {
 }
 
 /// Inverse of [`rigidbody_to_overlay`]: rebuild an `FfiRigidbody2D` from the
-/// primitive overlay record so `acacia_rigidbody2d_get` can read it through and
-/// `flush_domain_commands` can apply the deferred whole-component write.
+/// primitive overlay record so `acacia_rigidbody2d_get` can read it through.
 pub(crate) fn rigidbody_from_overlay(p: PendingRigidbody2D) -> FfiRigidbody2D {
     FfiRigidbody2D {
         gravity_scale: p.gravity_scale,
@@ -99,6 +94,36 @@ pub(super) fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> Worl
         .unwrap_or_default()
 }
 
+/// Queue a write to an entity's live 2D body for the phase-boundary flush.
+///
+/// The world id is resolved when the command runs, so a `Rigidbody2D` write
+/// queued earlier in the same flush is already visible and the write lands in
+/// the body's new world. A dead entity, an uncreated physics world or a body
+/// the backend never built drops the write -- the same outcome the immediate
+/// path reports as an error, minus a diagnostic no script can observe
+/// mid-dispatch.
+pub(super) fn defer_body_write<F>(entity: Entity, apply: F) -> StatusCode
+where
+    F: FnOnce(&mut PhysicsWorld2D, Entity) + 'static,
+{
+    acacia_scripting_core::script_commands::push_world_command(move |world| {
+        if !world.is_alive(entity) {
+            return;
+        }
+        let world_id = entity_world_id(world, entity);
+        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
+            return;
+        };
+        let Some(pw) = worlds.get_mut(world_id) else {
+            return;
+        };
+        if pw.has_body(entity) {
+            apply(pw, entity);
+        }
+    });
+    StatusCode::Ok
+}
+
 mod component;
 pub use component::{acacia_rigidbody2d_get, acacia_rigidbody2d_set};
 
@@ -117,6 +142,3 @@ pub use velocity::{
 
 mod wake;
 pub use wake::acacia_rigidbody2d_wake_up;
-
-#[cfg(test)]
-mod tests;

@@ -214,6 +214,7 @@ internal-physics = ["acacia-script-cs?/internal-physics"]
 acacia-physics2d = [
     "acacia-core",
     "dep:acacia-physics2d",
+    "acacia-physics2d/ffi",
     "dep:acacia-physics2d-rapier",
     "internal-physics",
     "dimension-2d",

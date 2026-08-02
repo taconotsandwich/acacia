@@ -1,3 +1,17 @@
+//! The `Layers2D` component accessors, the collision-matrix switches and the
+//! per-world gravity get/set.
+
+use acacia_core::Entity;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands;
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+
+use crate::components::World2DId;
+use crate::layers::{CollisionMatrix2D, Layers2D};
+use crate::resources::{Physics2DConfig, PhysicsWorlds2D};
+
+use super::types::{vec2_from_ffi_checked, vec2_to_ffi, FfiLayers2D, LAYERS_2D_KEY};
 
 // ---------------------------------------------------------------------------
 // Layers2D + CollisionMatrix2D

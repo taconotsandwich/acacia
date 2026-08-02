@@ -69,6 +69,7 @@ fn registry_lists_the_core_catalog() {
         &[
             ("core", "crates/acacia-bindgen/api"),
             ("line", "crates/acacia-line/api"),
+            ("physics2d", "crates/acacia-physics2d/api"),
             ("physics3d", "crates/acacia-physics3d/api"),
             ("render2d", "crates/acacia-render2d/api"),
             ("terrain", "crates/acacia-terrain/api"),
