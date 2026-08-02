@@ -1,6 +1,7 @@
-//! The two authored shapes `Camera3D` needs that no single wire key can carry:
-//! a colour that authors as four channels, and a projection that authors as a
-//! type tag plus the keys its variant uses.
+//! The authored shape `Camera3D` needs that no single wire key can carry: a
+//! projection that authors as a type tag plus the keys its variant uses. Its
+//! clear colour uses the four-channel adapter both cameras share, in
+//! `acacia-render`.
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
@@ -8,44 +9,6 @@ use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 
 use crate::camera3d::{Camera3D, Projection};
-
-/// The clear colour authors as four scalars suffixed `R`, `G`, `B` and `A`,
-/// each defaulting to opaque black. The adapter is separate from `[f32; 4]`
-/// because the same Rust type fans out under other names and other defaults
-/// elsewhere — a sprite tint is `Color*` and defaults to opaque white.
-pub struct ClearColorKeys;
-
-impl DescriptorFieldGroup for ClearColorKeys {
-    type Value = [f32; 4];
-
-    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        ["R", "G", "B", "A"]
-            .into_iter()
-            .map(|channel| {
-                desc::field_descriptor!(
-                    format!("{field}{channel}"),
-                    format!("{_display} {channel}"),
-                    desc::FieldType::F32,
-                )
-            })
-            .collect()
-    }
-
-    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        for (channel, component) in ["R", "G", "B", "A"].into_iter().zip(value) {
-            table.insert(format!("{field}{channel}"), component.encode_field());
-        }
-    }
-
-    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok([
-            group_key(component, &format!("{field}R"), table, 0.0)?,
-            group_key(component, &format!("{field}G"), table, 0.0)?,
-            group_key(component, &format!("{field}B"), table, 0.0)?,
-            group_key(component, &format!("{field}A"), table, 1.0)?,
-        ])
-    }
-}
 
 /// A projection authors as a type tag plus the keys its variants carry.
 ///

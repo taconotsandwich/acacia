@@ -50,7 +50,7 @@ pub struct Camera3D {
     pub clear_mode: CameraClearMode,
     #[node_component(rename = "RenderType")]
     pub render_type: CameraRenderType,
-    #[node_component(rename = "ClearColor", group = crate::camera_serde::ClearColorKeys)]
+    #[node_component(rename = "ClearColor", group = acacia_render::camera::ClearColorKeys)]
     pub clear_color: [f32; 4],
     #[node_component(rename = "Viewport", group = CameraViewport)]
     pub viewport: CameraViewport,

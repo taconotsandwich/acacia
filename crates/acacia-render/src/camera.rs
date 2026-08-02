@@ -185,6 +185,49 @@ impl DescriptorField for CameraRenderType {
     }
 }
 
+/// A camera's clear colour authors as four scalars suffixed `R`, `G`, `B` and
+/// `A`, each defaulting to opaque black. Both cameras fan it out that way — the
+/// 3D camera spells the keys `ClearColor*` and the 2D camera `Background*`,
+/// which is the field name the adapter takes as its prefix — so one adapter
+/// serves them, and it lives here because that is the deepest crate both reach.
+///
+/// It stays separate from `[f32; 4]`'s own conversion because the same Rust
+/// type fans out under other names and other defaults elsewhere: a sprite tint
+/// is `Color*` and defaults to opaque white.
+pub struct ClearColorKeys;
+
+impl DescriptorFieldGroup for ClearColorKeys {
+    type Value = [f32; 4];
+
+    fn group_fields(field: &str, _display: &str) -> Vec<FieldDescriptor> {
+        ["R", "G", "B", "A"]
+            .into_iter()
+            .map(|channel| {
+                acacia_api_desc::field_descriptor!(
+                    format!("{field}{channel}"),
+                    format!("{_display} {channel}"),
+                    FieldType::F32,
+                )
+            })
+            .collect()
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        for (channel, component) in ["R", "G", "B", "A"].into_iter().zip(value) {
+            table.insert(format!("{field}{channel}"), component.encode_field());
+        }
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        Ok([
+            group_key(component, &format!("{field}R"), table, 0.0)?,
+            group_key(component, &format!("{field}G"), table, 0.0)?,
+            group_key(component, &format!("{field}B"), table, 0.0)?,
+            group_key(component, &format!("{field}A"), table, 1.0)?,
+        ])
+    }
+}
+
 /// A viewport authors as four scalars named for the field plus the rectangle's
 /// components, and the assembled rectangle goes through [`CameraViewport::sanitized`]
 /// so an authored file can never hand the render graph a viewport outside the

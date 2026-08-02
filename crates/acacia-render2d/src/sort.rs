@@ -31,11 +31,26 @@ pub struct IsometricSort;
 /// does not yet tile/wrap when the camera leaves the layer's authored bounds.
 /// A `repeat` field will return alongside the wrap-mode and instance-
 /// duplication logic in a later slice.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    serde::Serialize,
+    serde::Deserialize,
+    Component,
+    acacia_node::NodeComponent,
+)]
+#[node_component(
+    key = "acacia.render2d.ParallaxLayer",
+    category = Rendering,
+    dimension = Requires2D
+)]
 pub struct ParallaxLayer {
     /// Multiplier on camera movement. `1.0` moves with the camera (no
     /// parallax); `0.0` is fixed (background card); `< 1.0` appears farther
     /// (background); `> 1.0` appears closer (foreground foliage).
+    #[node_component(rename = "Scroll", group = crate::sort_serde::ParallaxScrollKeys)]
     pub scroll_factor: Vec2,
 }
 
