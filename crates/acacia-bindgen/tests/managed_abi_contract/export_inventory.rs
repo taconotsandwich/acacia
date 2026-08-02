@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use super::managed_imports::ManagedImport;
+use super::supplemental_retention::{domain_table_exports, parse_supplemental_retention};
 
 struct ExcludedManagedImport {
     path: &'static str,
@@ -115,7 +116,9 @@ pub(super) fn validate_managed_export_inventory(
             return errors;
         }
     };
-    let supplemental = match parse_supplemental_retention(&supplemental_source) {
+    let supplemental = match parse_supplemental_retention(&supplemental_source, &|module| {
+        domain_table_exports(root, module)
+    }) {
         Ok(symbols) => symbols,
         Err(error) => {
             errors.push(format!("supplemental retention parser failed: {error}"));
@@ -411,24 +414,8 @@ fn validate_retained_parity(
                 lines.len()
             ));
         }
-        if generated.contains_key(symbol) {
-            errors.push(format!(
-                "retention symbol {symbol} appears in generated and supplemental sources"
-            ));
-        }
-        if direct.contains(symbol) {
-            errors.push(format!(
-                "retention symbol {symbol} appears in supplemental and direct sources"
-            ));
-        }
     }
-    for symbol in direct {
-        if generated.contains_key(symbol) {
-            errors.push(format!(
-                "retention symbol {symbol} appears in generated and direct sources"
-            ));
-        }
-    }
+    validate_single_retention_source(generated, supplemental, direct, errors);
 
     let retained = generated
         .keys()
@@ -449,99 +436,37 @@ fn validate_retained_parity(
     }
 }
 
-fn parse_supplemental_retention(source: &str) -> Result<BTreeMap<String, Vec<usize>>, String> {
-    let mut symbols = BTreeMap::<String, Vec<usize>>::new();
-    let mut cursor = 0;
-    while let Some(relative_start) = source[cursor..].find("retain!") {
-        let start = cursor + relative_start;
-        let mut open = start + "retain!".len();
-        while source
-            .as_bytes()
-            .get(open)
-            .is_some_and(u8::is_ascii_whitespace)
-        {
-            open += 1;
-        }
-        if source.as_bytes().get(open) != Some(&b'(') {
-            return Err(format!(
-                "line {} has retain! without an argument list",
-                line_number(source, start)
+/// Report every symbol retained from more than one source, once.
+///
+/// Retention has three sources and a symbol belongs to exactly one of them.
+/// The fault is the symbol having several, not each pair it forms: reporting
+/// pairs turns one duplicated symbol into three errors, and would turn it into
+/// six once a domain table joins the supplemental source.
+fn validate_single_retention_source(
+    generated: &BTreeMap<String, usize>,
+    supplemental: &BTreeMap<String, Vec<usize>>,
+    direct: &BTreeSet<String>,
+    errors: &mut Vec<String>,
+) {
+    let mut sources = BTreeMap::<&String, Vec<&str>>::new();
+    for symbol in generated.keys() {
+        sources.entry(symbol).or_default().push("generated");
+    }
+    for symbol in supplemental.keys() {
+        sources.entry(symbol).or_default().push("supplemental");
+    }
+    for symbol in direct {
+        sources.entry(symbol).or_default().push("direct");
+    }
+    for (symbol, sources) in sources {
+        if sources.len() > 1 {
+            errors.push(format!(
+                "retention symbol {symbol} is retained from {} sources: {}",
+                sources.len(),
+                sources.join(", ")
             ));
         }
-        let close = source[open + 1..]
-            .find(')')
-            .map(|offset| open + 1 + offset)
-            .ok_or_else(|| {
-                format!(
-                    "line {} has unterminated retain! invocation",
-                    line_number(source, start)
-                )
-            })?;
-        let mut semicolon = close + 1;
-        while source
-            .as_bytes()
-            .get(semicolon)
-            .is_some_and(u8::is_ascii_whitespace)
-        {
-            semicolon += 1;
-        }
-        if source.as_bytes().get(semicolon) != Some(&b';') {
-            return Err(format!(
-                "line {} retain! invocation has no semicolon",
-                line_number(source, start)
-            ));
-        }
-
-        let path = source[open + 1..close]
-            .chars()
-            .filter(|character| !character.is_ascii_whitespace())
-            .collect::<String>();
-        validate_rust_symbol_path(&path)
-            .map_err(|error| format!("line {}: {error}", line_number(source, start)))?;
-        let symbol = path
-            .rsplit("::")
-            .next()
-            .expect("validated path has components");
-        if !symbol.starts_with("acacia_") {
-            return Err(format!(
-                "line {} retains non-Acacia symbol {symbol}",
-                line_number(source, start)
-            ));
-        }
-        symbols
-            .entry(symbol.to_owned())
-            .or_default()
-            .push(line_number(source, start));
-        cursor = semicolon + 1;
     }
-    let parsed = symbols.values().map(Vec::len).sum::<usize>();
-    let markers = source.matches("retain!").count();
-    if parsed != markers {
-        return Err(format!(
-            "found {markers} retain! markers but parsed {parsed} invocations"
-        ));
-    }
-    if symbols.is_empty() {
-        return Err("supplemental retention source has no retain! invocations".to_owned());
-    }
-    Ok(symbols)
-}
-
-fn validate_rust_symbol_path(path: &str) -> Result<(), String> {
-    let components = path.split("::").collect::<Vec<_>>();
-    if components.len() < 2
-        || components.iter().any(|component| {
-            let mut characters = component.chars();
-            !characters
-                .next()
-                .is_some_and(|character| character.is_ascii_alphabetic() || character == '_')
-                || !characters
-                    .all(|character| character.is_ascii_alphanumeric() || character == '_')
-        })
-    {
-        return Err(format!("invalid retained Rust symbol path `{path}`"));
-    }
-    Ok(())
 }
 
 fn relative_source(root: &Path, source: &Path) -> String {
@@ -550,14 +475,6 @@ fn relative_source(root: &Path, source: &Path) -> String {
         .unwrap_or(source)
         .to_string_lossy()
         .replace('\\', "/")
-}
-
-fn line_number(source: &str, offset: usize) -> usize {
-    source.as_bytes()[..offset]
-        .iter()
-        .filter(|byte| **byte == b'\n')
-        .count()
-        + 1
 }
 
 #[cfg(test)]

@@ -10,6 +10,8 @@ mod export_inventory;
 mod managed_imports;
 #[path = "managed_abi_contract/marshalling.rs"]
 mod marshalling;
+#[path = "managed_abi_contract/supplemental_retention.rs"]
+mod supplemental_retention;
 
 use managed_imports::{collect_managed_imports, AbiSignature, AbiType, ManagedImport};
 

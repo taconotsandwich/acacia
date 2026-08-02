@@ -1,20 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::{parse_supplemental_retention, validate_generated_retention, validate_retained_parity};
+use super::{validate_generated_retention, validate_retained_parity};
 use crate::managed_imports::parse_managed_imports;
-
-#[test]
-fn supplemental_parser_handles_multiline_paths_and_rejects_truncation() {
-    let valid = "retain!(crate::ffi::acacia_first);\nretain!(\n crate::ffi::acacia_second\n);\n";
-    let parsed = parse_supplemental_retention(valid).expect("parse valid retention source");
-    assert_eq!(parsed["acacia_first"], vec![1]);
-    assert_eq!(parsed["acacia_second"], vec![2]);
-
-    let error = parse_supplemental_retention("retain!(crate::ffi::acacia_first)")
-        .expect_err("missing semicolon must fail closed");
-    assert!(error.contains("no semicolon"), "{error}");
-}
 
 #[test]
 fn parity_validator_detects_missing_unexpected_and_duplicate_symbols() {
@@ -85,9 +73,50 @@ fn parity_validator_detects_missing_unexpected_and_duplicate_symbols() {
     );
     assert!(
         duplicate_errors.iter().any(|error| {
-            error.contains("acacia_present") && error.contains("generated and supplemental")
+            error.contains("acacia_present")
+                && error.contains("retained from 2 sources: generated, supplemental")
         }),
         "{duplicate_errors:#?}"
+    );
+}
+
+#[test]
+fn parity_validator_reports_one_duplicate_source_error_per_symbol() {
+    let managed = BTreeSet::from(["acacia_shared".to_owned(), "acacia_single".to_owned()]);
+    let generated = BTreeMap::from([
+        ("acacia_shared".to_owned(), 1),
+        ("acacia_single".to_owned(), 1),
+    ]);
+    let supplemental = BTreeMap::from([("acacia_shared".to_owned(), vec![12_usize])]);
+    let direct = BTreeSet::from(["acacia_shared".to_owned()]);
+    let mut errors = Vec::new();
+    validate_retained_parity(
+        &managed,
+        &generated,
+        &supplemental,
+        &direct,
+        &BTreeSet::new(),
+        &mut errors,
+    );
+
+    let duplicates = errors
+        .iter()
+        .filter(|error| error.contains("retained from"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        duplicates.len(),
+        1,
+        "one symbol retained from every source is one fault, not one per pair: {errors:#?}"
+    );
+    assert_eq!(
+        duplicates[0],
+        &"retention symbol acacia_shared is retained from 3 sources: generated, supplemental, direct"
+            .to_owned(),
+        "{errors:#?}"
+    );
+    assert!(
+        !errors.iter().any(|error| error.contains("acacia_single")),
+        "a symbol with one source is not a duplicate: {errors:#?}"
     );
 }
 
