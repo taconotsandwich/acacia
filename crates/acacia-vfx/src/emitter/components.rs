@@ -105,10 +105,23 @@ macro_rules! define_emitter {
             death_events: Vec<crate::events::ParticleDeathEvent>,
             /// Collision events captured during the most recent simulate step
             /// (runtime-only). Populated only when the effect enables collision
-            /// events and the simulate system has a collision provider; drained
-            /// by [`take_collision_events`](Self::take_collision_events).
+            /// events or authors a `Collision` sub-emitter, and the simulate
+            /// system has a collision provider; drained by
+            /// [`take_collision_events`](Self::take_collision_events).
             #[serde(skip)]
             collision_events: Vec<crate::events::ParticleCollisionEvent>,
+            /// Particles born during the most recent simulate step
+            /// (runtime-only). Populated only when the effect authors a `Birth`
+            /// sub-emitter; read by
+            /// [`simulate_sub_emitters`](Self::simulate_sub_emitters).
+            #[serde(skip)]
+            births: Vec<crate::sub_emitter::TriggerPoint<$vec>>,
+            /// Live particles released by each authored sub-emitter
+            /// (runtime-only), kept one-to-one with the effect's
+            /// `sub_emitters` list. Never serialized: like the particle buffer,
+            /// this is simulation state, not authored data.
+            #[serde(skip)]
+            sub_emitters: Vec<crate::sub_emitter::SubEmitterState<$vec>>,
         }
 
         impl Default for $name {
@@ -155,6 +168,8 @@ macro_rules! define_emitter {
                     last_world_pos: None,
                     death_events: Vec::new(),
                     collision_events: Vec::new(),
+                    births: Vec::new(),
+                    sub_emitters: Vec::new(),
                 }
             }
 
@@ -232,11 +247,16 @@ macro_rules! define_emitter {
                 &mut self.particles
             }
 
-            /// Clear all live particles and reset the spawn accumulator.
+            /// Clear all live particles (including every sub-emitter's released
+            /// particles) and reset the spawn accumulator.
             pub fn clear(&mut self) {
                 self.particles.clear();
                 self.accumulator = 0.0;
                 self.pending_emit = 0;
+                self.births.clear();
+                for sub in &mut self.sub_emitters {
+                    sub.clear();
+                }
             }
 
             /// Queue `count` particles to be spawned on the next simulate step.
@@ -394,15 +414,26 @@ macro_rules! define_emitter {
                 // simulation only; keep collection opt-in to avoid hot-path work.
                 self.death_events.clear();
                 self.collision_events.clear();
-                let want_death = effect.events.death;
+                self.births.clear();
+                // A sub-emitter needs the same capture its matching event
+                // stream provides, whether or not the effect also publishes
+                // that event to the rest of the engine.
+                let fires = crate::sub_emitter::authored_events(&effect.sub_emitters);
+                let want_death = effect.events.death || fires.death;
                 let death_events = if want_death {
                     Some(&mut self.death_events)
                 } else {
                     None
                 };
-                let want_collision = effect.events.collision && collision_provider.is_some();
+                let want_collision =
+                    (effect.events.collision || fires.collision) && collision_provider.is_some();
                 let collision_events = if want_collision {
                     Some(&mut self.collision_events)
+                } else {
+                    None
+                };
+                let birth_points = if fires.birth {
+                    Some(&mut self.births)
                 } else {
                     None
                 };
@@ -415,6 +446,7 @@ macro_rules! define_emitter {
                     last_world_pos: &mut self.last_world_pos,
                     death_events,
                     collision_events,
+                    birth_points,
                 };
                 let inputs = crate::simulate::EmitterInputs {
                     effect,

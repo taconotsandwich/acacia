@@ -188,15 +188,6 @@ fn modifier_desc_scalar_and_enum_variants_map() {
             mode: InheritMode::Current,
         }
     );
-    assert_eq!(
-        ModifierDesc::SubEmitterTrigger {
-            event: SubEmitterEventDesc::Death,
-        }
-        .to_modifier::<Vec3>(),
-        Modifier::SubEmitterTrigger {
-            event: SubEmitterEvent::Death,
-        }
-    );
 }
 
 #[test]
@@ -254,6 +245,24 @@ fn particle_effect_default_is_sane() {
     assert!(effect.modifiers.is_empty());
     assert!(effect.bursts.is_empty());
     assert!(effect.texture.is_none());
+    assert!(effect.sub_emitters.is_empty());
+}
+
+#[test]
+fn sub_emitter_desc_defaults_to_one_particle_per_firing() {
+    // An authored entry may omit `count`; a document that releases nothing
+    // would be a silent authoring trap.
+    let desc: SubEmitterDesc = toml::from_str(
+        r#"
+event = "Birth"
+effect = "3f1a2b4c-5d6e-4f80-9123-456789abcdef"
+"#,
+    )
+    .expect("sub-emitter entry parses without a count");
+    assert_eq!(desc.count, 1);
+    assert_eq!(desc.event, SubEmitterEventDesc::Birth);
+    assert_eq!(SubEmitterEvent::from(desc.event), SubEmitterEvent::Birth);
+    assert_eq!(SubEmitterDesc::default().count, 1);
 }
 
 fn sample_effect() -> ParticleEffect {
@@ -303,6 +312,18 @@ fn sample_effect() -> ParticleEffect {
         culling: CullingConfig {
             simulate_off_screen: false,
         },
+        sub_emitters: vec![
+            SubEmitterDesc {
+                event: SubEmitterEventDesc::Collision,
+                effect: AssetRef::new(AssetId::new()),
+                count: 4,
+            },
+            SubEmitterDesc {
+                event: SubEmitterEventDesc::Death,
+                effect: AssetRef::new(AssetId::new()),
+                count: 1,
+            },
+        ],
     }
 }
 

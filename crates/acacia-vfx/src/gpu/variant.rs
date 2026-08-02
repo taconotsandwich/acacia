@@ -39,7 +39,6 @@ pub const MOD_ROTATION_OVER_LIFETIME: &str = "MOD_ROTATION_OVER_LIFETIME";
 ///
 /// - `InheritVelocity { Initial }`: applied at spawn, not per-frame.
 /// - `TextureSheetAnimation`: a render-time UV concern.
-/// - `SubEmitterTrigger`: CPU-coordinated (spec §10 keeps sub-emitters on CPU).
 ///
 /// `ForceOverLifetime` / `VelocityOverLifetime` / `ColorOverLifetime` /
 /// `SizeOverLifetime` / `RotationOverLifetime` map to gated blocks that sample a
@@ -62,7 +61,7 @@ fn modifier_define(m: &ModifierDesc) -> Option<&'static str> {
         ModifierDesc::SizeOverLifetime { .. } => Some(MOD_SIZE_OVER_LIFETIME),
         ModifierDesc::RotationOverLifetime { .. } => Some(MOD_ROTATION_OVER_LIFETIME),
         // No per-particle GPU sim block.
-        ModifierDesc::TextureSheetAnimation { .. } | ModifierDesc::SubEmitterTrigger { .. } => None,
+        ModifierDesc::TextureSheetAnimation { .. } => None,
     }
 }
 
@@ -218,16 +217,17 @@ mod tests {
 
     #[test]
     fn non_gpu_modifiers_contribute_no_define() {
-        // TextureSheetAnimation (render-time UV) and SubEmitterTrigger
-        // (CPU-coordinated) have no per-particle GPU sim block.
+        // TextureSheetAnimation is a render-time UV concern with no
+        // per-particle GPU sim block.
         let key = ParticleVariantKey::from_modifiers(&[
             ModifierDesc::TextureSheetAnimation {
                 grid: UVec2::new(2, 2),
                 frame_curve: Curve::constant(0.0),
                 cycles: 1,
             },
-            ModifierDesc::SubEmitterTrigger {
-                event: crate::effect::SubEmitterEventDesc::Death,
+            ModifierDesc::InheritVelocity {
+                factor: 0.5,
+                mode: InheritModeDesc::Initial,
             },
         ]);
         assert!(key.is_base(), "none of these map to a GPU sim block");

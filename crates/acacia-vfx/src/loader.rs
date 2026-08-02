@@ -9,10 +9,15 @@
 //! `type = "acacia.particles.ParticleEffect"` envelope field that serde ignores
 //! ([`ParticleEffect`] has no `deny_unknown_fields`).
 //!
-//! The effect's optional `texture` is the one asset dependency: it is stored as
-//! a bare [`AssetId`] (the concrete `Texture` lives in `acacia-gpu`, which this
-//! crate deliberately does not depend on) and registered here so the asset
-//! system drives the texture to `Loaded` alongside the effect.
+//! The effect has two kinds of asset dependency, both registered here so the
+//! asset system drives them to `Loaded` alongside the effect:
+//!
+//! - the optional `texture`, stored as a bare [`AssetId`] (the concrete
+//!   `Texture` lives in `acacia-gpu`, which this crate deliberately does not
+//!   depend on);
+//! - each `sub_emitters` child effect, stored as a typed
+//!   [`AssetRef<ParticleEffect>`](acacia_core::AssetRef) — a `ParticleEffect`
+//!   depending on other `ParticleEffect`s.
 
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -35,10 +40,16 @@ impl AssetLoader for ParticleEffectLoader {
         let effect: ParticleEffect = acacia_binary::from_value(value)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
 
-        // The optional particle texture is the sole asset dependency; register
-        // it so the asset system resolves it alongside the effect.
+        // Register every referenced asset so the system resolves them alongside
+        // the effect.
         if let Some(texture) = effect.texture {
             ctx.add_dependency(texture);
+        }
+        for sub in &effect.sub_emitters {
+            // A nil child reference is an authoring hole, not a dependency.
+            if !sub.effect.is_nil() {
+                ctx.add_dependency(sub.effect.id());
+            }
         }
 
         Ok(effect)
@@ -54,7 +65,9 @@ mod tests {
     use super::*;
     use acacia_core::AssetId;
 
-    use crate::effect::{EmitterShapeDesc, ModifierDesc, RenderMode, SortMode};
+    use crate::effect::{
+        EmitterShapeDesc, ModifierDesc, RenderMode, SortMode, SubEmitterEventDesc,
+    };
     use crate::modifier::Modifier;
     use glam::{Vec2, Vec3};
 
@@ -174,6 +187,51 @@ texture = "{texture_id}"
 
         assert_eq!(effect.texture, Some(texture_id));
         assert_eq!(ctx.dependencies, vec![texture_id]);
+    }
+
+    #[test]
+    fn registers_sub_emitter_children_as_dependencies() {
+        let texture_id = AssetId::new();
+        let spark_id = AssetId::new();
+        let smoke_id = AssetId::new();
+        let toml = format!(
+            r#"
+type = "acacia.particles.ParticleEffect"
+spawn_rate = 10.0
+speed_range = [1.0, 1.0]
+lifetime_range = [1.0, 1.0]
+max_particles = 32
+texture = "{texture_id}"
+
+[[sub_emitters]]
+event = "Collision"
+effect = "{spark_id}"
+count = 4
+
+[[sub_emitters]]
+event = "Death"
+effect = "{smoke_id}"
+
+[[sub_emitters]]
+event = "Birth"
+effect = "00000000-0000-0000-0000-000000000000"
+"#,
+        );
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let effect = ParticleEffectLoader
+            .load(&bake(toml.as_bytes()), &mut ctx)
+            .expect("effect with sub-emitters should load");
+
+        assert_eq!(effect.sub_emitters.len(), 3);
+        assert_eq!(effect.sub_emitters[0].event, SubEmitterEventDesc::Collision);
+        assert_eq!(effect.sub_emitters[0].effect.id(), spark_id);
+        assert_eq!(effect.sub_emitters[0].count, 4);
+        // An omitted count releases one particle per firing.
+        assert_eq!(effect.sub_emitters[1].count, 1);
+        // Texture and every non-nil child are dependencies; the nil child is an
+        // authoring hole, not something to chase through the asset server.
+        assert_eq!(ctx.dependencies, vec![texture_id, spark_id, smoke_id]);
     }
 
     #[test]

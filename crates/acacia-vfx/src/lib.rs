@@ -24,6 +24,7 @@ pub mod shader_registry;
 pub mod shape;
 pub mod simulate;
 pub mod spawn;
+pub mod sub_emitter;
 
 pub use budget::{
     should_simulate_while_culled, CullingConfig, VfxBudget, DEFAULT_CPU_BUDGET_BYTES,
@@ -33,7 +34,7 @@ pub use buffer::{ParticleBuffer, ParticleVec};
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
     Burst, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
-    SubEmitterEventDesc,
+    SubEmitterDesc, SubEmitterEventDesc,
 };
 #[cfg(feature = "particles3d")]
 pub use emitter::ParticleEmitter;
@@ -56,7 +57,7 @@ pub use instance::{
 pub use kill::{kill_distant, kill_expired, kill_expired_with_events};
 pub use loader::ParticleEffectLoader;
 pub use lod::{lod_spawn_scale, LodConfig};
-pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
+pub use modifier::{InheritMode, Modifier, ModifierContext};
 pub use node_descriptors::register_emitter_descriptors;
 #[cfg(feature = "particles2d")]
 pub use node_descriptors::register_particle_emitter_2d_descriptor;
@@ -84,3 +85,6 @@ pub use simulate::particle_simulate_2d;
 pub use simulate::particle_simulate_3d;
 pub use simulate::{simulate_emitter, vfx_budget_begin_frame};
 pub use spawn::{burst_spawn_count, rate_spawn_count};
+pub use sub_emitter::{
+    SubEmitterEvent, SubEmitterState, TriggerPoint, TriggerSources, SUB_EMITTER_CHAIN_LIMIT,
+};

@@ -463,21 +463,6 @@ fn texture_sheet_huge_grid_does_not_overflow() {
 }
 
 #[test]
-fn sub_emitter_trigger_is_noop() {
-    let mut buf = ParticleBuffer::<Vec3>::with_capacity(1);
-    buf.push(Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0), 1.0);
-    Modifier::SubEmitterTrigger {
-        event: SubEmitterEvent::Death,
-    }
-    .apply(&mut buf, &ctx_dt(0.016));
-    // Buffer is entirely unchanged.
-    assert_eq!(buf.positions()[0], Vec3::new(1.0, 2.0, 3.0));
-    assert_eq!(buf.velocities()[0], Vec3::new(4.0, 5.0, 6.0));
-    assert!(buf.colors().is_none());
-    assert!(buf.custom_data().is_none());
-}
-
-#[test]
 fn zero_lifetime_is_skipped_no_nan() {
     // A particle with lifetime 0 must be skipped by lifetime-driven
     // modifiers (no division by zero / NaN).

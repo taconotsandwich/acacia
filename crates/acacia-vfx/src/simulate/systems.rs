@@ -24,6 +24,34 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
     None
 }
 
+/// Resolve an emitter's authored child effects and run its sub-emitter step.
+///
+/// A macro rather than a function because the 3D and 2D emitter components are
+/// deliberately distinct concrete types with no shared trait (the same reason
+/// the components themselves come from a macro). Resolution is skipped entirely
+/// for the common effect that authors no sub-emitters.
+///
+/// Must run before the death/collision event drains below: the release reads
+/// those buffers.
+#[cfg(any(feature = "particles3d", feature = "particles2d"))]
+macro_rules! release_sub_emitters {
+    ($server:expr, $emitter:expr, $effect:expr, $dt:expr) => {{
+        // Reborrow: the caller keeps using its `&mut` emitter after this.
+        let emitter = &mut *$emitter;
+        let effect = $effect;
+        if !effect.sub_emitters.is_empty() || !emitter.sub_emitter_states().is_empty() {
+            let resolved: Vec<Option<Arc<ParticleEffect>>> = effect
+                .sub_emitters
+                .iter()
+                .map(|desc| resolve_effect($server, desc.effect.id()))
+                .collect();
+            let children: Vec<Option<&ParticleEffect>> =
+                resolved.iter().map(Option::as_deref).collect();
+            emitter.simulate_sub_emitters(effect, &children, $dt);
+        }
+    }};
+}
+
 // ---------------------------------------------------------------------------
 // ECS systems
 // ---------------------------------------------------------------------------
@@ -157,6 +185,7 @@ pub fn particle_simulate_3d(
             mesh_data,
             collision_provider,
         );
+        release_sub_emitters!(&server, emitter, &effect, dt);
         if effect.events.death {
             for event in emitter.drain_death_events() {
                 death_writer.send(event);
@@ -218,6 +247,7 @@ pub fn particle_simulate_2d(
             None,
             collision_provider,
         );
+        release_sub_emitters!(&server, emitter, &effect, dt);
         if effect.events.death {
             for event in emitter.drain_death_events() {
                 death_writer.send(event);

@@ -65,6 +65,7 @@ use crate::lod::lod_spawn_scale;
 use crate::modifier::{Modifier, ModifierContext};
 use crate::rng::Rng;
 use crate::spawn::{spawn_bursts, spawn_pending, spawn_rate, SpawnParams, SpawnTransform};
+use crate::sub_emitter::TriggerPoint;
 
 include!("simulate/core.rs");
 include!("simulate/systems.rs");

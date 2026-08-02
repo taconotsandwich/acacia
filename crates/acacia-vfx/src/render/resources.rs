@@ -14,6 +14,11 @@ enum VfxEmitterView {
 struct EmitterKey {
     entity: Entity,
     view: VfxEmitterView,
+    /// Which of the emitter's particle buffers this key names: `None` for the
+    /// emitter's own particles, `Some(i)` for the particles released by its
+    /// `i`-th sub-emitter. A sub-emitter gets its own buffer because it draws
+    /// with the *child* effect's texture and sheet grid, not the parent's.
+    sub: Option<u32>,
 }
 
 impl EmitterKey {
@@ -22,6 +27,15 @@ impl EmitterKey {
         Self {
             entity,
             view: VfxEmitterView::ThreeD,
+            sub: None,
+        }
+    }
+
+    #[cfg(feature = "particles3d")]
+    fn three_d_sub(entity: Entity, index: u32) -> Self {
+        Self {
+            sub: Some(index),
+            ..Self::three_d(entity)
         }
     }
 
@@ -30,6 +44,15 @@ impl EmitterKey {
         Self {
             entity,
             view: VfxEmitterView::TwoD,
+            sub: None,
+        }
+    }
+
+    #[cfg(feature = "particles2d")]
+    fn two_d_sub(entity: Entity, index: u32) -> Self {
+        Self {
+            sub: Some(index),
+            ..Self::two_d(entity)
         }
     }
 }

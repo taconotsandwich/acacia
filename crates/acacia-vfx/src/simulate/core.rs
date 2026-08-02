@@ -38,11 +38,21 @@ pub struct SimulateState<'a, V: ParticleVec + Lerp> {
     pub death_events: Option<&'a mut Vec<ParticleDeathEvent>>,
     /// Drain target for [`ParticleCollisionEvent`]s captured this step.
     ///
-    /// `Some` only when the effect's
+    /// `Some` only when the caller wants collisions — the effect's
     /// [`EventConfig::collision`](crate::events::EventConfig::collision) is set
-    /// and the ECS system supplied a provider. `None` keeps the integration
-    /// loop free of collision raycasts.
+    /// or a `Collision` sub-emitter is authored — *and* the ECS system supplied
+    /// a provider. `None` (the common case) keeps the integration loop free of
+    /// collision raycasts, and is what gates them: a `Some` target is the
+    /// single signal that the swept query should run.
     pub collision_events: Option<&'a mut Vec<ParticleCollisionEvent>>,
+    /// Drain target for the particles spawned this step, in the form the
+    /// sub-emitter release loop reads them
+    /// ([`TriggerPoint`](crate::sub_emitter::TriggerPoint)).
+    ///
+    /// `Some` only when the effect authors a `Birth` sub-emitter. Captured
+    /// straight after spawning — before aging, modifiers, and integration — so
+    /// each point is the particle's birth position and birth velocity.
+    pub birth_points: Option<&'a mut Vec<TriggerPoint<V>>>,
 }
 
 /// Per-emitter immutable inputs for one simulate step.
@@ -161,7 +171,7 @@ impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
 ///    world-position delta (`(pos - last_pos) / dt`), then record `last_pos`.
 /// 4. Spawn: continuous rate (fractional accumulator) + scheduled bursts +
 ///    drained pending emits, scaled by distance LOD and clamped to the global
-///    particle budget.
+///    particle budget, then record the births for `Birth` sub-emitters.
 /// 5. `age += dt` for all live particles.
 /// 6. Apply each modifier in author order.
 /// 7. `pos += vel * dt`.
@@ -356,6 +366,21 @@ pub fn simulate_emitter<V, S, R>(
         budget.reserve(added);
     }
 
+    // 4b. Record this step's births for `Birth` sub-emitters. Everything from
+    //     `live_now` up is new: the spawn helpers only ever push (they never
+    //     reorder), and the swap-remove kill pass runs at the very end of the
+    //     step. Reading here — before aging, modifiers, and integration — gives
+    //     each child the parent's true birth position and velocity.
+    if let Some(births) = state.birth_points {
+        let count = state.particles.count() as usize;
+        for i in live_now as usize..count {
+            births.push(TriggerPoint {
+                position: state.particles.positions()[i],
+                velocity: state.particles.velocities()[i],
+            });
+        }
+    }
+
     // 5. Age every live particle.
     for age in state.particles.ages_mut() {
         *age += dt;
@@ -378,7 +403,11 @@ pub fn simulate_emitter<V, S, R>(
     //    previous to current particle position and record hits.
     let count = state.particles.count() as usize;
     let mut collision_events = state.collision_events;
-    let collision_provider = if inputs.effect.events.collision {
+    // A `Some` capture target is the gate: the caller sets it only when the
+    // effect opts into collision events or authors a `Collision` sub-emitter,
+    // so a sub-emitter can be fired without also forcing the effect to publish
+    // collision events to the rest of the engine.
+    let collision_provider = if collision_events.is_some() {
         inputs.collision_provider
     } else {
         None

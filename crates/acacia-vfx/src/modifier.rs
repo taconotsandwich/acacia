@@ -46,20 +46,6 @@ pub enum InheritMode {
     Current,
 }
 
-/// Particle events that can trigger a child (sub-)emitter.
-///
-/// Used only as a tag on [`Modifier::SubEmitterTrigger`]; the actual triggering
-/// is wired up in the events unit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SubEmitterEvent {
-    /// Fired when a particle is born.
-    Birth,
-    /// Fired when a particle dies (age reaches its lifetime).
-    Death,
-    /// Fired when a particle collides with the world.
-    Collision,
-}
-
 /// The runtime, data-driven representation of a particle modifier.
 ///
 /// An enum (rather than `Box<dyn ParticleModifier>`) is used on purpose: it
@@ -143,16 +129,6 @@ pub enum Modifier<V: ParticleVec + Lerp> {
         frame_curve: Curve<f32>,
         /// How many times to loop the sheet across one lifetime.
         cycles: u32,
-    },
-
-    // --- 4. Events ---
-    /// Trigger a child emitter on a particle event. Placeholder: [`apply`] is a
-    /// no-op; real triggering is handled by the events unit.
-    ///
-    /// [`apply`]: Modifier::apply
-    SubEmitterTrigger {
-        /// Which particle event fires the child emitter.
-        event: SubEmitterEvent,
     },
 }
 
@@ -357,9 +333,6 @@ impl<V: ParticleVec + Lerp> Modifier<V> {
                     }
                 }
             }
-
-            // Placeholder: triggering is handled by the events unit.
-            Modifier::SubEmitterTrigger { .. } => {}
         }
     }
 }

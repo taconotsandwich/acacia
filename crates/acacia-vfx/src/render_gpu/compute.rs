@@ -218,6 +218,11 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     //    fallback below lossless (S1): an emitter denied GPU admission must not
     //    have already drained its `pending_emit` / advanced `elapsed`. --
     let mut pending: Vec<Pending> = Vec::new();
+    // Emitters to hand back to the CPU backend at the end of this system, after
+    // the device borrow is gone. Filled by the pre-pass (sub-emitters) and the
+    // admission pass (no GPU room / no shader variant); in both cases the
+    // emitter is never spawn-stepped here, so the handover is lossless.
+    let mut fall_back_to_cpu: Vec<Entity> = Vec::new();
     for entity in gpu_entities {
         let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
             continue;
@@ -226,6 +231,21 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             continue;
         }
         let effect = resolve_effect(world, emitter);
+        // Releasing a sub-emitter needs the parent particle's position at its
+        // birth/death/collision — CPU-side state the GPU sim only has in device
+        // memory, so honoring it here would mean a per-frame readback. Rather
+        // than drop the authored children on the floor, hand the whole emitter
+        // to the CPU backend (the same lossless path an emitter denied GPU
+        // admission takes) and say so once.
+        if !effect.sub_emitters.is_empty() {
+            tracing::warn!(
+                entity = ?entity,
+                sub_emitters = effect.sub_emitters.len(),
+                "particle effect authors sub-emitters, which only the CPU backend releases; simulating this emitter on the CPU"
+            );
+            fall_back_to_cpu.push(entity);
+            continue;
+        }
         let world_pos = world
             .get_component::<GlobalTransform3D>(entity)
             .map(|t| t.position)
@@ -247,6 +267,10 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     }
 
     if pending.is_empty() {
+        // Still hand over the emitters the pre-pass rejected: an effect that is
+        // *only* sub-emitters would otherwise warn every frame and never
+        // simulate at all.
+        apply_cpu_fallbacks(world, fall_back_to_cpu);
         return;
     }
 
@@ -265,7 +289,6 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     //    spawns survive for the CPU path to pick up (S1). The admission decision
     //    is made HERE, once, before any spawn bookkeeping is consumed. --
     let mut gpu_confirmed: Vec<usize> = Vec::with_capacity(pending.len());
-    let mut fall_back_to_cpu: Vec<Entity> = Vec::new();
     {
         let gpu = world
             .get_resource::<GpuDevice>()
@@ -351,10 +374,18 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     world.insert_resource(pipelines);
     world.insert_resource(state);
 
-    // Apply deferred CPU fallbacks now that the device borrow is gone. These
-    // emitters were never spawn-stepped, so their pending_emit / elapsed are
-    // intact and the CPU simulate path resumes them losslessly next frame.
-    for entity in fall_back_to_cpu {
+    apply_cpu_fallbacks(world, fall_back_to_cpu);
+}
+
+/// Apply the deferred CPU fallbacks once the device borrow is gone.
+///
+/// These emitters were never spawn-stepped, so their `pending_emit` / `elapsed`
+/// are intact and the CPU simulate path resumes them losslessly next frame.
+/// Flipping the backend is also what makes the pre-pass's sub-emitter warning
+/// fire once per emitter rather than every frame: a CPU-backed emitter is
+/// skipped by this system entirely.
+fn apply_cpu_fallbacks(world: &mut World, entities: Vec<Entity>) {
+    for entity in entities {
         if let Some(emitter) = world.get_component_mut::<ParticleEmitter>(entity) {
             emitter.backend = ParticleBackend::Cpu;
         }

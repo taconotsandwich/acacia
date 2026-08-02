@@ -34,10 +34,11 @@
 //! - A `MeshSurface` shape stores its mesh as [`AssetRef<Mesh>`] — `Mesh` is an
 //!   [`Asset`] reachable through the existing `acacia-mesh` dependency, so the
 //!   id can be kept type-safe here.
+//! - A [`SubEmitterDesc`] stores its child effect as [`AssetRef<ParticleEffect>`],
+//!   the self-referential case: an effect names the effects its particles
+//!   release. The loader registers each as a load dependency.
 
-#[cfg(feature = "particles3d")]
-use acacia_core::AssetRef;
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, AssetRef, Resource};
 #[cfg(feature = "particles3d")]
 use acacia_loader::Handle;
 #[cfg(feature = "particles3d")]
@@ -50,10 +51,11 @@ use crate::buffer::ParticleVec;
 use crate::curve::{Curve, Gradient, Lerp};
 use crate::events::EventConfig;
 use crate::lod::LodConfig;
-use crate::modifier::{InheritMode, Modifier, SubEmitterEvent};
+use crate::modifier::{InheritMode, Modifier};
 use crate::shape::EmitterShape2D;
 #[cfg(feature = "particles3d")]
 use crate::shape::EmitterShape3D;
+use crate::sub_emitter::SubEmitterEvent;
 
 // ---------------------------------------------------------------------------
 // EmitterShapeDesc
@@ -263,11 +265,6 @@ pub enum ModifierDesc {
         /// How many times to loop the sheet across one lifetime.
         cycles: u32,
     },
-    /// See [`Modifier::SubEmitterTrigger`].
-    SubEmitterTrigger {
-        /// Which particle event fires the child emitter.
-        event: SubEmitterEventDesc,
-    },
 }
 
 /// Serializable mirror of [`InheritMode`].
@@ -306,6 +303,41 @@ impl From<SubEmitterEventDesc> for SubEmitterEvent {
             SubEmitterEventDesc::Birth => SubEmitterEvent::Birth,
             SubEmitterEventDesc::Death => SubEmitterEvent::Death,
             SubEmitterEventDesc::Collision => SubEmitterEvent::Collision,
+        }
+    }
+}
+
+/// Particles released per firing when a document omits `count`.
+fn default_sub_emitter_count() -> u32 {
+    1
+}
+
+/// One child effect an effect's particles release, and what fires it.
+///
+/// Listed in [`ParticleEffect::sub_emitters`]. Each entry is independent: the
+/// same child effect may appear twice under different events, and several
+/// children may share one event. See [`crate::sub_emitter`] for the runtime
+/// side (spawn basis, one-level chain limit).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubEmitterDesc {
+    /// The parent-particle event that fires this child.
+    pub event: SubEmitterEventDesc,
+    /// The child effect released at the firing particle. Resolved through the
+    /// [`AssetServer`](acacia_loader::AssetServer) like any other reference;
+    /// an unresolved child releases nothing (and never blocks the parent).
+    pub effect: AssetRef<ParticleEffect>,
+    /// How many child particles one firing releases. Defaults to 1; the child
+    /// effect's own `max_particles` still caps the live child population.
+    #[serde(default = "default_sub_emitter_count")]
+    pub count: u32,
+}
+
+impl Default for SubEmitterDesc {
+    fn default() -> Self {
+        Self {
+            event: SubEmitterEventDesc::Death,
+            effect: AssetRef::nil(),
+            count: default_sub_emitter_count(),
         }
     }
 }
@@ -377,9 +409,6 @@ impl ModifierDesc {
                 grid: *grid,
                 frame_curve: frame_curve.clone(),
                 cycles: *cycles,
-            },
-            ModifierDesc::SubEmitterTrigger { event } => Modifier::SubEmitterTrigger {
-                event: (*event).into(),
             },
         }
     }
@@ -498,6 +527,12 @@ pub struct ParticleEffect {
     /// simulating while culled. See [`CullingConfig`].
     #[serde(default)]
     pub culling: CullingConfig,
+    /// Child effects this effect's particles release, and what fires each.
+    /// Empty (the default) means no sub-emitters and zero extra per-step work.
+    ///
+    /// Only the CPU backend releases children; see [`crate::sub_emitter`].
+    #[serde(default)]
+    pub sub_emitters: Vec<SubEmitterDesc>,
 }
 
 impl Default for ParticleEffect {
@@ -517,6 +552,7 @@ impl Default for ParticleEffect {
             lod: None,
             events: EventConfig::default(),
             culling: CullingConfig::default(),
+            sub_emitters: Vec::new(),
         }
     }
 }

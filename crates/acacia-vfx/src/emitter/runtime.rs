@@ -41,6 +41,16 @@ define_emitter! {
     mesh = crate::shape::MeshSampleData
 }
 
+#[cfg(feature = "particles3d")]
+define_emitter_sub_emitters! {
+    ParticleEmitter, Vec3,
+    shape_method = to_shape_3d,
+    modifiers_method = modifiers_3d,
+    sampler = crate::simulate::sample_shape_3d,
+    mesh = crate::shape::MeshSampleData,
+    rotate_from_dir = crate::sub_emitter::rotate_from_dir_3d
+}
+
 #[cfg(feature = "particles2d")]
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec2>`] and runs in the 2D particle phases.
@@ -50,6 +60,16 @@ define_emitter! {
     modifiers_method = modifiers_2d,
     sampler = crate::simulate::sample_shape_2d,
     mesh = ()
+}
+
+#[cfg(feature = "particles2d")]
+define_emitter_sub_emitters! {
+    ParticleEmitter2D, Vec2,
+    shape_method = to_shape_2d,
+    modifiers_method = modifiers_2d,
+    sampler = crate::simulate::sample_shape_2d,
+    mesh = (),
+    rotate_from_dir = crate::sub_emitter::rotate_from_dir_2d
 }
 
 // Marker impls so emitter buffers/effects can satisfy resource bounds in later

@@ -162,40 +162,73 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 }
                 let key = EmitterKey::three_d(entity);
                 // The emitter exists (it's a CPU emitter we track), so it must not
-                // be dropped from the cache even if it has nothing to draw.
+                // be dropped from the cache even if it has nothing to draw. Its
+                // sub-emitter buffers are cached per emitter the same way.
                 scratch.existing.insert(key);
+                for index in 0..emitter.sub_emitter_states().len() as u32 {
+                    scratch
+                        .existing
+                        .insert(EmitterKey::three_d_sub(entity, index));
+                }
                 if emitter.state() == EmitterState::Stopped {
                     continue;
                 }
-                if emitter.particle_count() == 0 {
-                    continue;
-                }
 
-                let effect = resolve_effect(world, emitter);
-                let grid = sheet_grid(&effect);
-                {
-                    let upload = scratch.next_upload(key);
-                    instance::build_instances_into(
-                        emitter.particles(),
-                        grid,
-                        &mut upload.instances,
-                    );
-                    if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                        sort_back_to_front(&mut upload.instances, camera_pos_3d);
+                if emitter.particle_count() > 0 {
+                    let effect = resolve_effect(world, emitter);
+                    let grid = sheet_grid(&effect);
+                    {
+                        let upload = scratch.next_upload(key);
+                        instance::build_instances_into(
+                            emitter.particles(),
+                            grid,
+                            &mut upload.instances,
+                        );
+                        if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                            sort_back_to_front(&mut upload.instances, camera_pos_3d);
+                        }
+                        // The authored texture the draw loop binds for this emitter
+                        // (uploaded separately by the texture prep system).
+                        upload.texture = effect_texture(&effect);
+
+                        // Buffer capacity tracks the emitter's max_particles (its buffer
+                        // capacity), so a single allocation serves the emitter's lifetime.
+                        upload.max_particles = emitter
+                            .particles()
+                            .capacity()
+                            .max(emitter.max_particles)
+                            .max(upload.instances.len() as u32);
                     }
-                    // The authored texture the draw loop binds for this emitter
-                    // (uploaded separately by the texture prep system).
-                    upload.texture = effect_texture(&effect);
-
-                    // Buffer capacity tracks the emitter's max_particles (its buffer
-                    // capacity), so a single allocation serves the emitter's lifetime.
-                    upload.max_particles = emitter
-                        .particles()
-                        .capacity()
-                        .max(emitter.max_particles)
-                        .max(upload.instances.len() as u32);
+                    scratch.live.insert(key);
                 }
-                scratch.live.insert(key);
+
+                // Released sub-emitter particles draw from their own child
+                // effect: its texture, its sheet grid, its sort mode.
+                for (index, sub) in emitter.sub_emitter_states().iter().enumerate() {
+                    if sub.particles().count() == 0 {
+                        continue;
+                    }
+                    let sub_key = EmitterKey::three_d_sub(entity, index as u32);
+                    let child = resolve_effect_ref(world, sub.effect());
+                    let grid = sheet_grid(&child);
+                    {
+                        let upload = scratch.next_upload(sub_key);
+                        instance::build_instances_into(
+                            sub.particles(),
+                            grid,
+                            &mut upload.instances,
+                        );
+                        if matches!(child.sorting, crate::effect::SortMode::PerParticle) {
+                            sort_back_to_front(&mut upload.instances, camera_pos_3d);
+                        }
+                        upload.texture = effect_texture(&child);
+                        upload.max_particles = sub
+                            .particles()
+                            .capacity()
+                            .max(upload.instances.len() as u32);
+                    }
+                    scratch.live.insert(sub_key);
+                }
             }
         }
     }
@@ -216,34 +249,62 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 }
                 let key = EmitterKey::two_d(entity);
                 scratch.existing.insert(key);
+                for index in 0..emitter.sub_emitter_states().len() as u32 {
+                    scratch.existing.insert(EmitterKey::two_d_sub(entity, index));
+                }
                 if emitter.state() == EmitterState::Stopped {
                     continue;
                 }
-                if emitter.particle_count() == 0 {
-                    continue;
-                }
 
-                let effect = resolve_effect_2d(world, emitter);
-                let grid = sheet_grid(&effect);
-                {
-                    let upload = scratch.next_upload(key);
-                    instance::build_instances_into(
-                        emitter.particles(),
-                        grid,
-                        &mut upload.instances,
-                    );
-                    if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                        sort_back_to_front(&mut upload.instances, camera_pos_2d);
+                if emitter.particle_count() > 0 {
+                    let effect = resolve_effect_2d(world, emitter);
+                    let grid = sheet_grid(&effect);
+                    {
+                        let upload = scratch.next_upload(key);
+                        instance::build_instances_into(
+                            emitter.particles(),
+                            grid,
+                            &mut upload.instances,
+                        );
+                        if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                            sort_back_to_front(&mut upload.instances, camera_pos_2d);
+                        }
+                        upload.texture = effect_texture(&effect);
+
+                        upload.max_particles = emitter
+                            .particles()
+                            .capacity()
+                            .max(emitter.max_particles)
+                            .max(upload.instances.len() as u32);
                     }
-                    upload.texture = effect_texture(&effect);
-
-                    upload.max_particles = emitter
-                        .particles()
-                        .capacity()
-                        .max(emitter.max_particles)
-                        .max(upload.instances.len() as u32);
+                    scratch.live.insert(key);
                 }
-                scratch.live.insert(key);
+
+                for (index, sub) in emitter.sub_emitter_states().iter().enumerate() {
+                    if sub.particles().count() == 0 {
+                        continue;
+                    }
+                    let sub_key = EmitterKey::two_d_sub(entity, index as u32);
+                    let child = resolve_effect_ref(world, sub.effect());
+                    let grid = sheet_grid(&child);
+                    {
+                        let upload = scratch.next_upload(sub_key);
+                        instance::build_instances_into(
+                            sub.particles(),
+                            grid,
+                            &mut upload.instances,
+                        );
+                        if matches!(child.sorting, crate::effect::SortMode::PerParticle) {
+                            sort_back_to_front(&mut upload.instances, camera_pos_2d);
+                        }
+                        upload.texture = effect_texture(&child);
+                        upload.max_particles = sub
+                            .particles()
+                            .capacity()
+                            .max(upload.instances.len() as u32);
+                    }
+                    scratch.live.insert(sub_key);
+                }
             }
         }
     }
