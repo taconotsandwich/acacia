@@ -1,8 +1,9 @@
-use acacia_line::LineRendererData;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode};
+
+use crate::LineRendererData;
 
 use super::{require_finite_vec3, with_line_renderer_mut};
 

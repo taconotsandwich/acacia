@@ -68,6 +68,7 @@ fn registry_lists_the_core_catalog() {
         API_SOURCE_DIRS,
         &[
             ("core", "crates/acacia-bindgen/api"),
+            ("line", "crates/acacia-line/api"),
             ("terrain", "crates/acacia-terrain/api"),
             ("tilemap", "crates/acacia-tilemap/api"),
             ("tween", "crates/acacia-tween/api"),

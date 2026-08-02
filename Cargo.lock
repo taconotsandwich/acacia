@@ -1152,6 +1152,7 @@ dependencies = [
  "acacia-material",
  "acacia-render",
  "acacia-render3d",
+ "acacia-scripting-core",
  "acacia-shader",
  "bytemuck",
  "glam 0.30.10",

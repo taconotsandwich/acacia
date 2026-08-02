@@ -10,6 +10,14 @@ publish = false
 default = []
 server = []
 shader-authoring = ["acacia-shader/authoring"]
+# The line and trail renderer domains' C ABI for the managed bridge. Off for
+# the plain rlib consumers; acacia-runtime turns it on with the acacia-render3d
+# package so the exports reach the program image the managed side resolves
+# `acacia_ffi` against. Nothing beyond the managed ABI types is needed: the
+# entry points read and write `LineRendererData` / `TrailRendererData`, which
+# are unconditional components of this crate, and defer through the world
+# command queue rather than any dimension-gated transform.
+ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -19,10 +27,16 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-render3d = { path = "../acacia-render3d" }
 acacia-material = { path = "../acacia-material" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }
 bytemuck = { workspace = true }
 tracing = { workspace = true }
+
+[[test]]
+name = "ffi"
+path = "tests/ffi.rs"
+required-features = ["ffi"]
 
 [[test]]
 name = "shader_registry"

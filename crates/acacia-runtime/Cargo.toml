@@ -194,6 +194,7 @@ acacia-render3d = [
     "acacia-render",
     "acacia-post",
     "dep:acacia-line",
+    "acacia-line/ffi",
     "dep:acacia-material",
     "dep:acacia-mesh",
     "acacia-post/post3d",

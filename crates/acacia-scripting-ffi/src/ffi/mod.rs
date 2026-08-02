@@ -47,8 +47,6 @@ pub mod light;
 #[cfg(feature = "acacia-light2d")]
 pub mod light2d;
 #[cfg(feature = "acacia-render3d")]
-pub mod line_renderer;
-#[cfg(feature = "acacia-render3d")]
 pub mod material;
 #[cfg(feature = "acacia-render3d")]
 pub mod mesh;
@@ -90,8 +88,6 @@ pub mod sprite;
 pub mod sprite_renderer;
 #[cfg(feature = "acacia-render")]
 pub mod texture;
-#[cfg(feature = "acacia-render3d")]
-pub mod trail_renderer;
 #[cfg(feature = "acacia-ui")]
 pub mod ui;
 #[cfg(feature = "acacia-video")]

@@ -4,7 +4,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 
-use acacia_line::TrailRendererData;
+use crate::TrailRendererData;
 
 fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
     match value {
@@ -289,6 +289,3 @@ pub extern "C" fn acacia_trail_renderer3d_set_emitting(
         StatusCode::Ok
     })
 }
-
-#[cfg(test)]
-mod tests;

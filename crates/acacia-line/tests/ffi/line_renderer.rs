@@ -1,12 +1,20 @@
 use acacia_ecs::world::World;
-
-use super::*;
+use acacia_line::ffi::{
+    acacia_line_renderer3d_get_enabled, acacia_line_renderer3d_get_position,
+    acacia_line_renderer3d_set_alignment, acacia_line_renderer3d_set_enabled,
+    acacia_line_renderer3d_set_end_color, acacia_line_renderer3d_set_end_width,
+    acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,
+    acacia_line_renderer3d_set_positions, acacia_line_renderer3d_set_start_color,
+    acacia_line_renderer3d_set_start_width, acacia_line_renderer3d_set_texture_mode,
+};
+use acacia_line::LineRendererData;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred, exit_deferred,
     flush_world_commands, take_commands,
 };
+use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();

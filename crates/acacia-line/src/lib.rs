@@ -5,6 +5,8 @@
 //! and index arrays suitable for GPU upload.
 
 pub mod draw;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 pub mod gpu;
 pub mod line_renderer;
 pub mod mesh_gen;

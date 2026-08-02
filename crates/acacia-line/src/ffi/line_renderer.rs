@@ -4,7 +4,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 
-use acacia_line::{LineAlignment, LineRendererData, TextureMode};
+use crate::{LineAlignment, LineRendererData, TextureMode};
 
 fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
     match value {
@@ -330,6 +330,3 @@ pub extern "C" fn acacia_line_renderer3d_set_texture_mode(
         StatusCode::Ok
     })
 }
-
-#[cfg(test)]
-mod tests;
