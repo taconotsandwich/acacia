@@ -1,99 +1,22 @@
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, OnceLock};
-
-use dashmap::DashMap;
-
 use acacia_core::AssetId;
-use acacia_loader::handle::UntypedHandle;
 
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::StatusCode;
 
-pub(crate) struct FfiAssetHandle {
-    handle: UntypedHandle,
-    refs: AtomicU32,
-}
-
-impl FfiAssetHandle {
-    pub(crate) fn new(handle: UntypedHandle) -> Self {
-        handle.add_ref();
-        Self {
-            handle,
-            refs: AtomicU32::new(1),
-        }
-    }
-
-    pub(crate) fn handle(&self) -> &UntypedHandle {
-        &self.handle
-    }
-
-    fn error_message(&self) -> Option<String> {
-        self.handle.error().map(|error| error.to_string())
-    }
-
-    pub(crate) fn add_ref(&self) -> bool {
-        if self
-            .refs
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                if count == 0 {
-                    None
-                } else {
-                    count.checked_add(1)
-                }
-            })
-            .is_ok()
-        {
-            self.handle.add_ref();
-            true
-        } else {
-            false
-        }
-    }
-
-    pub(crate) fn release_ref(&self) -> Option<u32> {
-        let previous = self
-            .refs
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                count.checked_sub(1)
-            })
-            .ok()?;
-        self.handle.remove_ref();
-        Some(previous - 1)
-    }
-}
-
-static ASSET_HANDLES: OnceLock<DashMap<u64, Arc<FfiAssetHandle>>> = OnceLock::new();
-
-pub(crate) fn asset_handles() -> &'static DashMap<u64, Arc<FfiAssetHandle>> {
-    ASSET_HANDLES.get_or_init(DashMap::new)
-}
-
-pub(crate) fn alloc_asset_handle(handle: UntypedHandle) -> u64 {
-    let ffi_handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
-    asset_handles().insert(ffi_handle, Arc::new(FfiAssetHandle::new(handle)));
-    ffi_handle
-}
-
-pub(crate) fn release_asset_handle(handle: u64) -> StatusCode {
-    let Some(entry) = asset_handles().get(&handle) else {
-        set_last_error("invalid asset handle");
-        return StatusCode::InvalidArgument;
-    };
-
-    let remaining = match entry.release_ref() {
-        Some(count) => count,
-        None => {
-            set_last_error("invalid asset handle");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    drop(entry);
-
-    if remaining == 0 {
-        asset_handles().remove(&handle);
-    }
-    StatusCode::Ok
-}
+// The handle table these entry points resolve against lives in
+// acacia-scripting-core, so that FFI domains hosted in the crates that define
+// their assets can reach it without depending on this one. Re-exported under
+// the names the domains here already use.
+#[cfg(any(
+    feature = "acacia-video",
+    all(
+        feature = "acacia-audio",
+        any(feature = "dimension-2d", feature = "dimension-3d")
+    )
+))]
+pub(crate) use acacia_scripting_core::ffi::asset_registry::typed_asset_handle;
+pub(crate) use acacia_scripting_core::ffi::asset_registry::{
+    alloc_asset_handle, asset_handles, loaded_asset, release_asset_handle,
+};
 
 pub(super) unsafe fn copy_utf8(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
     if out_len < 0 {
@@ -111,26 +34,6 @@ pub(super) unsafe fn copy_utf8(text: &str, out_ptr: *mut u8, out_len: i32) -> i3
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, copy_len);
     }
     bytes.len() as i32
-}
-
-pub(crate) fn loaded_asset<T: acacia_core::Asset>(handle: u64) -> Option<Arc<T>> {
-    let asset = asset_handles().get(&handle)?;
-    let typed = asset.handle().typed::<T>()?;
-    typed.get()
-}
-
-#[cfg(any(
-    feature = "acacia-video",
-    all(
-        feature = "acacia-audio",
-        any(feature = "dimension-2d", feature = "dimension-3d")
-    )
-))]
-pub(crate) fn typed_asset_handle<T: acacia_core::Asset>(
-    handle: u64,
-) -> Option<acacia_loader::Handle<T>> {
-    let asset = asset_handles().get(&handle)?;
-    asset.handle().typed::<T>()
 }
 
 mod catalog;

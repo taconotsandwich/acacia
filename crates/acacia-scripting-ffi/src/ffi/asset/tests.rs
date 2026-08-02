@@ -12,6 +12,9 @@ mod cases {
     use acacia_loader::handle::{Handle, UntypedHandle};
     use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader, TomlCatalog};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::StatusCode;
+    #[cfg(feature = "acacia-audio")]
+    use std::sync::Arc;
     use std::sync::{Mutex, MutexGuard};
 
     static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
