@@ -73,6 +73,57 @@ mod tests {
     }
 
     #[test]
+    fn cpu_only_reason_names_each_capability_the_gpu_path_lacks() {
+        use crate::effect::{SubEmitterDesc, SubEmitterEventDesc};
+
+        // A billboard effect with no sub-emitters and no collisions stays on
+        // the GPU.
+        let plain = ParticleEffect::default();
+        assert_eq!(cpu_only_reason(&plain), None);
+
+        let children = ParticleEffect {
+            sub_emitters: vec![SubEmitterDesc {
+                event: SubEmitterEventDesc::Death,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert_eq!(cpu_only_reason(&children), Some(CpuOnlyReason::SubEmitters));
+
+        let ribbon = ParticleEffect {
+            render_mode: RenderMode::Trail,
+            ..Default::default()
+        };
+        assert_eq!(cpu_only_reason(&ribbon), Some(CpuOnlyReason::RenderMode));
+    }
+
+    #[test]
+    fn collision_effects_are_handed_to_the_cpu_backend() {
+        // The GPU sim has no collision provider: it cannot raycast the physics
+        // world. An effect that asks to publish collision events or to bounce
+        // its particles must therefore take the same lossless CPU handover the
+        // other GPU-unsupported capabilities take, rather than silently
+        // simulating without either.
+        let events = ParticleEffect {
+            events: crate::events::EventConfig {
+                collision: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(cpu_only_reason(&events), Some(CpuOnlyReason::Collision));
+
+        let response = ParticleEffect {
+            collision: crate::events::CollisionConfig {
+                response: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(cpu_only_reason(&response), Some(CpuOnlyReason::Collision));
+    }
+
+    #[test]
     fn tiny_gpu_budget_forces_fallback_decision() {
         // The prepare system gates the spawn-step on the admission decision: an
         // emitter whose buffers don't fit even at one particle decides

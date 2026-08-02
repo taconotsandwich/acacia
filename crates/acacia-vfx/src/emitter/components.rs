@@ -387,9 +387,11 @@ macro_rules! define_emitter {
             /// This is the ECS-facing entry point. It keeps the public
             /// [`simulate_step_with`](Self::simulate_step_with) signature
             /// stable for tests and direct callers while allowing the engine
-            /// systems to feed physics-backed collision queries when
+            /// systems to feed physics-backed collision queries when the effect
+            /// publishes
             /// [`EventConfig::collision`](crate::events::EventConfig::collision)
-            /// is enabled.
+            /// events or enables the contact response
+            /// ([`CollisionConfig::response`](crate::events::CollisionConfig::response)).
             #[allow(clippy::too_many_arguments)]
             pub fn simulate_step_with_collision<R>(
                 &mut self,

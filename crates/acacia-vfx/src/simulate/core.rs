@@ -38,12 +38,13 @@ pub struct SimulateState<'a, V: ParticleVec + Lerp> {
     pub death_events: Option<&'a mut Vec<ParticleDeathEvent>>,
     /// Drain target for [`ParticleCollisionEvent`]s captured this step.
     ///
-    /// `Some` only when the caller wants collisions — the effect's
+    /// `Some` only when the caller wants the hits reported — the effect's
     /// [`EventConfig::collision`](crate::events::EventConfig::collision) is set
     /// or a `Collision` sub-emitter is authored — *and* the ECS system supplied
-    /// a provider. `None` (the common case) keeps the integration loop free of
-    /// collision raycasts, and is what gates them: a `Some` target is the
-    /// single signal that the swept query should run.
+    /// a provider. `None` is the common case, and does not by itself disable
+    /// the swept query: an effect that only wants
+    /// [`CollisionConfig::response`](crate::events::CollisionConfig::response)
+    /// still runs it and simply reports nothing.
     pub collision_events: Option<&'a mut Vec<ParticleCollisionEvent>>,
     /// Drain target for the particles spawned this step, in the form the
     /// sub-emitter release loop reads them
@@ -93,7 +94,7 @@ where
     /// budget; existing particles are never killed to make room.
     pub budget: Option<&'a mut VfxBudget>,
     /// Per-particle swept collision query provider, used only when the effect
-    /// opts into collision events.
+    /// opts into collision events or into the contact response.
     pub collision_provider: Option<&'a dyn CollisionProvider>,
 }
 
@@ -174,7 +175,9 @@ impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
 ///    particle budget, then record the births for `Birth` sub-emitters.
 /// 5. `age += dt` for all live particles.
 /// 6. Apply each modifier in author order.
-/// 7. `pos += vel * dt`.
+/// 7. `pos += vel * dt`, then (when the effect collides with the world) raycast
+///    the swept segment, bounce the particle off any contact, and record the
+///    hit for the event stream.
 /// 8. Kill expired particles (capturing death events when enabled).
 pub fn simulate_emitter<V, S, R>(
     state: SimulateState<'_, V>,
@@ -399,15 +402,18 @@ pub fn simulate_emitter<V, S, R>(
 
     // 7. Integrate position with the post-modifier velocity (semi-implicit
     //    Euler, matching the modifier crate's gravity test expectations).
-    //    When collision events are enabled, raycast the swept segment from the
-    //    previous to current particle position and record hits.
+    //    When the effect collides with the world, raycast the swept segment
+    //    from the previous to the current particle position; the single hit
+    //    that query returns feeds both consumers below.
     let count = state.particles.count() as usize;
     let mut collision_events = state.collision_events;
-    // A `Some` capture target is the gate: the caller sets it only when the
-    // effect opts into collision events or authors a `Collision` sub-emitter,
-    // so a sub-emitter can be fired without also forcing the effect to publish
-    // collision events to the rest of the engine.
-    let collision_provider = if collision_events.is_some() {
+    let collision = inputs.effect.collision;
+    // Two independent opt-ins want the swept query, and each is enough on its
+    // own. A `Some` capture target means the effect publishes collision events
+    // or authors a `Collision` sub-emitter; `response` means it bounces its
+    // particles off the world. An effect that asks for both is still queried
+    // exactly once per particle per step.
+    let collision_provider = if collision_events.is_some() || collision.response {
         inputs.collision_provider
     } else {
         None
@@ -417,14 +423,19 @@ pub fn simulate_emitter<V, S, R>(
         let prev = state.particles.positions()[i];
         let curr = prev + v * dt;
         state.particles.positions_mut()[i] = curr;
-        if let (Some(provider), Some(out)) = (collision_provider, collision_events.as_deref_mut()) {
-            if let Some(event) = provider.raycast(
-                prev.to_vec3(),
-                curr.to_vec3(),
-                inputs.effect.events.collision_layers,
-            ) {
-                out.push(event);
-            }
+        let Some(provider) = collision_provider else {
+            continue;
+        };
+        let Some(hit) = provider.raycast(prev.to_vec3(), curr.to_vec3(), collision.layers) else {
+            continue;
+        };
+        // Response first: it overwrites the position this step just integrated,
+        // and the event reports the contact either way.
+        if collision.response {
+            apply_collision_response(state.particles, i, &hit, &collision);
+        }
+        if let Some(out) = collision_events.as_deref_mut() {
+            out.push(hit);
         }
     }
 

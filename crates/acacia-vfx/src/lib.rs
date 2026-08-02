@@ -43,7 +43,8 @@ pub use emitter::ParticleEmitter;
 pub use emitter::ParticleEmitter2D;
 pub use emitter::{EmitterState, GpuSpawnStep, ParticleBackend};
 pub use events::{
-    CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent, ParticleDeathEvent,
+    CollisionConfig, CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent,
+    ParticleDeathEvent,
 };
 #[cfg(feature = "particles3d")]
 pub use geometry::build_mesh_geometry;

@@ -23,6 +23,11 @@
 //! [`kill_expired_with_events`](crate::kill::kill_expired_with_events), which
 //! captures each dying particle *before* the swap-remove.
 //!
+//! The swept collision query is likewise off until something asks for it. Two
+//! independent opt-ins can: [`EventConfig::collision`] (publish the hit) and
+//! [`CollisionConfig::response`] (bounce the particle off it). They share one
+//! query per particle per step, configured by [`CollisionConfig`].
+//!
 //! ## Publishing
 //!
 //! The generic simulate core cannot name the concrete `Event` type for both
@@ -89,12 +94,12 @@ pub struct EventConfig {
     #[serde(default)]
     pub death: bool,
     /// Emit [`ParticleCollisionEvent`]s (requires a [`CollisionProvider`]).
+    ///
+    /// The mask the query runs under lives on [`CollisionConfig::layers`], with
+    /// the query it filters, because the same query also drives the collision
+    /// response.
     #[serde(default)]
     pub collision: bool,
-    /// Physics layer mask used when testing collisions. Ignored unless
-    /// [`collision`](Self::collision) is set.
-    #[serde(default)]
-    pub collision_layers: u32,
 }
 
 impl EventConfig {
@@ -102,6 +107,71 @@ impl EventConfig {
     #[inline]
     pub fn any(&self) -> bool {
         self.death || self.collision
+    }
+}
+
+/// Every physics layer: the default mask for the swept collision query.
+fn all_layers() -> u32 {
+    u32::MAX
+}
+
+/// A fully elastic bounce: the default restitution.
+fn default_bounce() -> f32 {
+    1.0
+}
+
+/// The swept collision query and the physical response applied at each contact
+/// (stored on [`ParticleEffect`]).
+///
+/// Kept apart from [`EventConfig`] because one contact has two independent
+/// consumers: publishing a [`ParticleCollisionEvent`]
+/// ([`EventConfig::collision`]) and bouncing the particle off the surface
+/// ([`response`](Self::response)). Either alone runs the query, both together
+/// run it once. The layer mask therefore belongs here, with the query it
+/// filters, rather than beside the event opt-in.
+///
+/// [`ParticleEffect`]: crate::effect::ParticleEffect
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CollisionConfig {
+    /// Bounce and dampen particles at each contact.
+    ///
+    /// `false` (the default) leaves the particle's motion untouched: it passes
+    /// through the geometry, and only the event (if enabled) records the hit.
+    #[serde(default)]
+    pub response: bool,
+    /// Restitution applied to the velocity component along the contact normal.
+    /// `1.0` (the default) reflects it fully — an elastic bounce that keeps the
+    /// particle's speed; `0.0` cancels it, leaving only the tangential slide;
+    /// above `1.0` the bounce adds energy.
+    #[serde(default = "default_bounce")]
+    pub bounce: f32,
+    /// Fraction of the speed removed at each contact, clamped to `[0, 1]`.
+    /// `0.0` (the default) keeps the reflected speed; `1.0` stops the particle
+    /// at the contact point.
+    #[serde(default)]
+    pub dampen: f32,
+    /// Fraction of the particle's total lifetime consumed at each contact,
+    /// clamped to `[0, 1]`. `1.0` retires the particle on its first contact —
+    /// the kill pass runs later in the same step — which is how a spark dies
+    /// where it lands instead of piling up on the floor.
+    #[serde(default)]
+    pub lifetime_loss: f32,
+    /// Physics layer mask for the swept query, defaulting to every layer. A
+    /// mask of `0` matches no collider at all, so the particle passes through
+    /// the world and neither events nor response ever fire.
+    #[serde(default = "all_layers")]
+    pub layers: u32,
+}
+
+impl Default for CollisionConfig {
+    fn default() -> Self {
+        Self {
+            response: false,
+            bounce: default_bounce(),
+            dampen: 0.0,
+            lifetime_loss: 0.0,
+            layers: all_layers(),
+        }
     }
 }
 
@@ -113,7 +183,7 @@ impl EventConfig {
 pub trait CollisionProvider {
     /// Test the swept segment `prev -> curr` against the physics world.
     ///
-    /// `layers` is the emitter's [`EventConfig::collision_layers`] mask. Returns
+    /// `layers` is the emitter's [`CollisionConfig::layers`] mask. Returns
     /// `Some(event)` on the first hit along the segment, else `None`.
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent>;
 }
@@ -141,8 +211,47 @@ mod tests {
         let cfg = EventConfig::default();
         assert!(!cfg.death);
         assert!(!cfg.collision);
-        assert_eq!(cfg.collision_layers, 0);
         assert!(!cfg.any());
+    }
+
+    #[test]
+    fn collision_config_default_is_response_off_on_every_layer() {
+        let cfg = CollisionConfig::default();
+        assert!(!cfg.response);
+        assert_eq!(cfg.bounce, 1.0);
+        assert_eq!(cfg.dampen, 0.0);
+        assert_eq!(cfg.lifetime_loss, 0.0);
+        // A zero mask would match no collider, so an effect that enables
+        // collisions without naming layers must still hit the world.
+        assert_eq!(cfg.layers, u32::MAX);
+    }
+
+    #[test]
+    fn collision_config_round_trips() {
+        let cfg = CollisionConfig {
+            response: true,
+            bounce: 0.25,
+            dampen: 0.5,
+            lifetime_loss: 0.75,
+            layers: 0xF0F0,
+        };
+        let toml = toml::to_string(&cfg).expect("serialize");
+        let parsed: CollisionConfig = toml::from_str(&toml).expect("deserialize");
+        assert_eq!(parsed, cfg);
+    }
+
+    #[test]
+    fn collision_config_fills_defaults_for_omitted_fields() {
+        // An authored block that names only the gate keeps every other knob at
+        // its default (notably the all-layers mask).
+        let parsed: CollisionConfig = toml::from_str("response = true").expect("deserialize");
+        assert_eq!(
+            parsed,
+            CollisionConfig {
+                response: true,
+                ..Default::default()
+            }
+        );
     }
 
     #[test]
@@ -164,7 +273,6 @@ mod tests {
         let cfg = EventConfig {
             death: true,
             collision: true,
-            collision_layers: 0xFF,
         };
         let toml = toml::to_string(&cfg).expect("serialize");
         let parsed: EventConfig = toml::from_str(&toml).expect("deserialize");

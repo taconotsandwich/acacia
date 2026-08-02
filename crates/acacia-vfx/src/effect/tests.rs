@@ -309,7 +309,13 @@ fn sample_effect() -> ParticleEffect {
         events: EventConfig {
             death: true,
             collision: true,
-            collision_layers: 0xFF,
+        },
+        collision: CollisionConfig {
+            response: true,
+            bounce: 0.4,
+            dampen: 0.2,
+            lifetime_loss: 0.1,
+            layers: 0xFF,
         },
         culling: CullingConfig {
             simulate_off_screen: false,
@@ -343,4 +349,41 @@ fn particle_effect_json_round_trip() {
     let serialized = serde_json::to_string(&effect).expect("serialize to JSON");
     let parsed: ParticleEffect = serde_json::from_str(&serialized).expect("deserialize from JSON");
     assert_eq!(parsed, effect);
+}
+
+#[test]
+fn effect_without_a_collision_block_loads_with_response_disabled() {
+    // Authored data written before collision response existed names no
+    // `collision` table at all: it must load with the response off (particles
+    // pass through geometry exactly as they did) and every layer masked in.
+    let toml = r#"
+spawn_rate = 10.0
+speed_range = [1.0, 2.0]
+lifetime_range = [1.0, 2.0]
+max_particles = 32
+"#;
+    let effect: ParticleEffect = toml::from_str(toml).expect("deserialize");
+    assert!(!effect.collision.response);
+    assert_eq!(effect.collision, CollisionConfig::default());
+}
+
+#[test]
+fn effect_collision_response_is_authored_per_field() {
+    let toml = r#"
+spawn_rate = 10.0
+speed_range = [1.0, 2.0]
+lifetime_range = [1.0, 2.0]
+max_particles = 32
+
+[collision]
+response = true
+bounce = 0.5
+dampen = 0.25
+"#;
+    let effect: ParticleEffect = toml::from_str(toml).expect("deserialize");
+    assert!(effect.collision.response);
+    assert_eq!(effect.collision.bounce, 0.5);
+    assert_eq!(effect.collision.dampen, 0.25);
+    assert_eq!(effect.collision.lifetime_loss, 0.0);
+    assert_eq!(effect.collision.layers, u32::MAX);
 }

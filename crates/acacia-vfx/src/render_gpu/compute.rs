@@ -157,6 +157,46 @@ fn resolve_mesh_sample_data(
 }
 
 // ---------------------------------------------------------------------------
+// CPU-only admission
+// ---------------------------------------------------------------------------
+
+/// Why an authored effect cannot be simulated by the GPU backend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CpuOnlyReason {
+    /// Releasing a sub-emitter needs the parent particle's position at its
+    /// birth/death/collision — CPU-side state the GPU sim only has in device
+    /// memory, so honoring it here would mean a per-frame readback.
+    SubEmitters,
+    /// The GPU draw is a vertex-pull billboard: a ribbon needs each particle's
+    /// recent positions and an instanced mesh needs the authored mesh's
+    /// geometry, neither of which this path builds.
+    RenderMode,
+    /// The swept collision query runs against the physics world through a
+    /// [`CollisionProvider`](crate::events::CollisionProvider), which the GPU
+    /// sim has no way to call from a compute kernel — so neither collision
+    /// events nor the contact response would ever fire there.
+    Collision,
+}
+
+/// Decide whether an effect must be handed to the CPU backend, and why.
+///
+/// Every reason is a capability the GPU path does not have. Rather than drop
+/// the authored behavior on the floor, the caller hands the whole emitter to the
+/// CPU backend through the deferred lossless fallback and warns once.
+fn cpu_only_reason(effect: &ParticleEffect) -> Option<CpuOnlyReason> {
+    if !effect.sub_emitters.is_empty() {
+        return Some(CpuOnlyReason::SubEmitters);
+    }
+    if matches!(effect.render_mode, RenderMode::Trail | RenderMode::Mesh) {
+        return Some(CpuOnlyReason::RenderMode);
+    }
+    if effect.events.collision || effect.collision.response {
+        return Some(CpuOnlyReason::Collision);
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
 // Prepare system (PreRender): drive the compute pipeline per GPU emitter
 // ---------------------------------------------------------------------------
 
@@ -231,32 +271,25 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             continue;
         }
         let effect = resolve_effect(world, emitter);
-        // Releasing a sub-emitter needs the parent particle's position at its
-        // birth/death/collision — CPU-side state the GPU sim only has in device
-        // memory, so honoring it here would mean a per-frame readback. Rather
-        // than drop the authored children on the floor, hand the whole emitter
-        // to the CPU backend (the same lossless path an emitter denied GPU
-        // admission takes) and say so once.
-        if !effect.sub_emitters.is_empty() {
-            tracing::warn!(
-                entity = ?entity,
-                sub_emitters = effect.sub_emitters.len(),
-                "particle effect authors sub-emitters, which only the CPU backend releases; simulating this emitter on the CPU"
-            );
-            fall_back_to_cpu.push(entity);
-            continue;
-        }
-        // The GPU draw is a vertex-pull billboard: a ribbon needs each
-        // particle's recent positions and an instanced mesh needs the authored
-        // mesh's geometry, neither of which this path builds. Hand the emitter
-        // to the CPU backend, which draws both, instead of quietly rendering
-        // the wrong thing.
-        if matches!(effect.render_mode, RenderMode::Trail | RenderMode::Mesh) {
-            tracing::warn!(
-                entity = ?entity,
-                render_mode = ?effect.render_mode,
-                "particle effect authors a render mode only the CPU backend draws; simulating this emitter on the CPU"
-            );
+        if let Some(reason) = cpu_only_reason(&effect) {
+            match reason {
+                CpuOnlyReason::SubEmitters => tracing::warn!(
+                    entity = ?entity,
+                    sub_emitters = effect.sub_emitters.len(),
+                    "particle effect authors sub-emitters, which only the CPU backend releases; simulating this emitter on the CPU"
+                ),
+                CpuOnlyReason::RenderMode => tracing::warn!(
+                    entity = ?entity,
+                    render_mode = ?effect.render_mode,
+                    "particle effect authors a render mode only the CPU backend draws; simulating this emitter on the CPU"
+                ),
+                CpuOnlyReason::Collision => tracing::warn!(
+                    entity = ?entity,
+                    events = effect.events.collision,
+                    response = effect.collision.response,
+                    "particle effect collides with the world, which only the CPU backend queries; simulating this emitter on the CPU"
+                ),
+            }
             fall_back_to_cpu.push(entity);
             continue;
         }

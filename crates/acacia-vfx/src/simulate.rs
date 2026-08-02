@@ -47,7 +47,12 @@ use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 #[cfg(feature = "physics-3d")]
 use acacia_physics3d::PhysicsWorld3D;
 use glam::Vec2;
-#[cfg(feature = "particles3d")]
+// The 2D provider implements the dimension-neutral CollisionProvider trait, so
+// it names Vec3 in its own signature without particles3d being enabled.
+#[cfg(any(
+    feature = "particles3d",
+    all(feature = "particles2d", feature = "physics-2d")
+))]
 use glam::Vec3;
 
 use crate::budget::{should_simulate_while_culled, VfxBudget};
@@ -59,7 +64,9 @@ use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleEmitter2D;
 use crate::emitter::{EmitterState, ParticleBackend};
-use crate::events::{CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent};
+use crate::events::{
+    CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,
+};
 use crate::kill::{kill_expired, kill_expired_with_events};
 use crate::lod::lod_spawn_scale;
 use crate::modifier::{Modifier, ModifierContext};
@@ -67,6 +74,7 @@ use crate::rng::Rng;
 use crate::spawn::{spawn_bursts, spawn_pending, spawn_rate, SpawnParams, SpawnTransform};
 use crate::sub_emitter::TriggerPoint;
 
+include!("simulate/collision.rs");
 include!("simulate/core.rs");
 include!("simulate/systems.rs");
 include!("simulate/tests.rs");

@@ -49,7 +49,7 @@ use serde::{Deserialize, Serialize};
 use crate::budget::CullingConfig;
 use crate::buffer::ParticleVec;
 use crate::curve::{Curve, Gradient, Lerp};
-use crate::events::EventConfig;
+use crate::events::{CollisionConfig, EventConfig};
 use crate::lod::LodConfig;
 use crate::modifier::{InheritMode, Modifier};
 use crate::shape::EmitterShape2D;
@@ -534,6 +534,12 @@ pub struct ParticleEffect {
     /// all-off (zero overhead). See [`EventConfig`].
     #[serde(default)]
     pub events: EventConfig,
+    /// Swept collision query and contact response (bounce / dampen / lifetime
+    /// loss) plus the layer mask both the response and
+    /// [`EventConfig::collision`] query under. Defaults to response-off. See
+    /// [`CollisionConfig`].
+    #[serde(default)]
+    pub collision: CollisionConfig,
     /// Frustum-culling behavior (off-screen simulation toggle). Defaults to
     /// simulating while culled. See [`CullingConfig`].
     #[serde(default)]
@@ -564,6 +570,7 @@ impl Default for ParticleEffect {
             mesh: AssetRef::nil(),
             lod: None,
             events: EventConfig::default(),
+            collision: CollisionConfig::default(),
             culling: CullingConfig::default(),
             sub_emitters: Vec::new(),
         }

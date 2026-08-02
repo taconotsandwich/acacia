@@ -216,7 +216,7 @@ fn collision_events_are_captured_when_enabled_and_provider_hits() {
     let mut effect = point_effect(0.0, 10.0);
     effect.speed_range = (1.0, 1.0);
     effect.events.collision = true;
-    effect.events.collision_layers = 0xA5A5;
+    effect.collision.layers = 0xA5A5;
     effect.bursts = vec![Burst {
         time: 0.0,
         count: 1,
