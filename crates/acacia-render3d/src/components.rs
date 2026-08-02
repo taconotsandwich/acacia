@@ -3,6 +3,7 @@ use acacia_ecs::Component;
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::Handle;
 use acacia_mesh::{Mesh, SurfaceVertex, VertexFormat};
+use acacia_node::DescriptorField;
 use glam::Vec2;
 
 use crate::gpu_mesh::GpuMesh;
@@ -10,6 +11,30 @@ use crate::gpu_mesh::GpuMesh;
 /// Identifies a material. Wraps `AssetId` (UUID v4) for stable serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct MaterialId(pub AssetId);
+
+/// A material reference is an asset reference on the wire and in the schema; the
+/// newtype only distinguishes it in Rust.
+impl DescriptorField for MaterialId {
+    fn descriptor_field_type() -> acacia_api_desc::FieldType {
+        AssetId::descriptor_field_type()
+    }
+
+    fn descriptor_default() -> Self {
+        MaterialId(AssetId::descriptor_default())
+    }
+
+    fn encode_field(&self) -> acacia_binary::Value {
+        self.0.encode_field()
+    }
+
+    fn decode_field(
+        component: &str,
+        field: &str,
+        value: &acacia_binary::Value,
+    ) -> Result<Self, acacia_node::NodeError> {
+        AssetId::decode_field(component, field, value).map(MaterialId)
+    }
+}
 
 /// References a Mesh asset for rendering.
 #[derive(Debug, Clone)]
@@ -39,12 +64,23 @@ impl MeshFilter {
 }
 
 /// Controls how an entity's mesh is rendered.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.render3d.MeshRenderer3D",
+    name = "MeshRenderer3D",
+    category = Rendering,
+    dimension = Requires3D
+)]
 pub struct MeshRenderer {
+    #[node_component(rename = "Material")]
     pub material: MaterialId,
+    #[node_component(rename = "Enabled", default = true)]
     pub enabled: bool,
+    #[node_component(rename = "SortLayer")]
     pub sort_layer: u8,
+    #[node_component(rename = "SortOrder")]
     pub sort_order: u16,
+    #[node_component(rename = "CastsShadows", default = true)]
     pub casts_shadows: bool,
 }
 

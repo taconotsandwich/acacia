@@ -1,0 +1,199 @@
+//! Leaf-field conversions for derived component descriptors.
+//!
+//! One implementation of [`DescriptorField`] carries everything the generated
+//! code needs to know about a field's type: the `FieldType` it reports to the
+//! editor and the managed side, the value it takes when an authored table omits
+//! its key, its wire encoding, and the diagnostics a bad value produces. The
+//! diagnostics reproduce the wording the hand-written descriptors used, so a
+//! migrated component keeps its error text.
+
+use acacia_api_desc::FieldType;
+use acacia_binary::Value;
+use acacia_core::AssetId;
+
+use crate::error::NodeError;
+
+/// A field type a derived component descriptor can describe and transcode.
+pub trait DescriptorField: Sized {
+    /// The schema type this field reports; `u8` and `u16` both widen to `U32`
+    /// because the authored schema has no narrow integer kinds.
+    fn descriptor_field_type() -> FieldType;
+
+    /// The value the decoder substitutes when the authored table has no entry
+    /// for this field. A field whose default differs from its type's default
+    /// spells it with `#[node_component(default = ...)]`.
+    fn descriptor_default() -> Self;
+
+    fn encode_field(&self) -> Value;
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError>;
+}
+
+/// The `component: field: message` shape every descriptor decode error uses.
+pub fn field_error(component: &str, field: &str, message: impl Into<String>) -> NodeError {
+    NodeError::ComponentDeserialize {
+        component: component.to_string(),
+        message: format!("field '{field}' {}", message.into()),
+    }
+}
+
+/// Reject a non-table component value with the wording every hand-written
+/// decoder used.
+pub fn expect_table<'a>(
+    value: &'a Value,
+    component: &str,
+) -> Result<&'a acacia_binary::Table, NodeError> {
+    value
+        .as_table()
+        .ok_or_else(|| NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: "expected value table".to_string(),
+        })
+}
+
+impl DescriptorField for bool {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::Bool
+    }
+
+    fn descriptor_default() -> Self {
+        false
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::Boolean(*self)
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        value
+            .as_bool()
+            .ok_or_else(|| field_error(component, field, "must be a boolean"))
+    }
+}
+
+impl DescriptorField for String {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::String
+    }
+
+    fn descriptor_default() -> Self {
+        String::new()
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(self.clone())
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        value
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| field_error(component, field, "must be a string"))
+    }
+}
+
+impl DescriptorField for AssetId {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::AssetRef { asset_type: None }
+    }
+
+    fn descriptor_default() -> Self {
+        AssetId::NIL
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(self.to_string())
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(text) = value.as_str() else {
+            return Err(field_error(component, field, "must be an asset id string"));
+        };
+        text.parse::<AssetId>().map_err(|error| {
+            field_error(
+                component,
+                field,
+                format!("must be a valid asset id: {error}"),
+            )
+        })
+    }
+}
+
+macro_rules! float_field {
+    ($ty:ty, $field_type:expr) => {
+        impl DescriptorField for $ty {
+            fn descriptor_field_type() -> FieldType {
+                $field_type
+            }
+
+            fn descriptor_default() -> Self {
+                0.0
+            }
+
+            fn encode_field(&self) -> Value {
+                Value::Float(*self as f64)
+            }
+
+            fn decode_field(
+                component: &str,
+                field: &str,
+                value: &Value,
+            ) -> Result<Self, NodeError> {
+                value
+                    .as_float()
+                    .map(|value| value as $ty)
+                    .or_else(|| value.as_integer().map(|value| value as $ty))
+                    .ok_or_else(|| field_error(component, field, "must be a float"))
+            }
+        }
+    };
+}
+
+float_field!(f32, FieldType::F32);
+float_field!(f64, FieldType::F64);
+
+macro_rules! integer_field {
+    ($ty:ty, $field_type:expr, $min:expr, $max:expr) => {
+        impl DescriptorField for $ty {
+            fn descriptor_field_type() -> FieldType {
+                $field_type
+            }
+
+            fn descriptor_default() -> Self {
+                0
+            }
+
+            fn encode_field(&self) -> Value {
+                Value::Integer(*self as i64)
+            }
+
+            fn decode_field(
+                component: &str,
+                field: &str,
+                value: &Value,
+            ) -> Result<Self, NodeError> {
+                let raw = value
+                    .as_integer()
+                    .ok_or_else(|| field_error(component, field, "must be an integer"))?;
+                let (min, max): (i64, i64) = ($min, $max);
+                if !(min..=max).contains(&raw) {
+                    return Err(field_error(
+                        component,
+                        field,
+                        format!("must be between {min} and {max}"),
+                    ));
+                }
+                Ok(raw as $ty)
+            }
+        }
+    };
+}
+
+integer_field!(u8, FieldType::U32, 0, u8::MAX as i64);
+integer_field!(u16, FieldType::U32, 0, u16::MAX as i64);
+integer_field!(u32, FieldType::U32, 0, u32::MAX as i64);
+integer_field!(u64, FieldType::U64, 0, i64::MAX);
+integer_field!(i8, FieldType::I32, i8::MIN as i64, i8::MAX as i64);
+integer_field!(i16, FieldType::I32, i16::MIN as i64, i16::MAX as i64);
+integer_field!(i32, FieldType::I32, i32::MIN as i64, i32::MAX as i64);
+integer_field!(i64, FieldType::I64, i64::MIN, i64::MAX);

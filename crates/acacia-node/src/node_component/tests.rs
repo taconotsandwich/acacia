@@ -1,0 +1,305 @@
+use std::sync::Arc;
+
+use acacia_api_desc as desc;
+use acacia_core::{AssetId, ComponentTypeId};
+use acacia_ecs::World;
+
+use super::equivalence::{assert_registrations_equivalent, descriptor_report, value_report};
+use super::{DescriptorField, NodeComponent};
+use crate::error::NodeError;
+use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
+
+const KEY: &str = "acacia.test.DerivedProbe";
+
+/// Exercises the whole attribute vocabulary in one component: a renamed field,
+/// an explicit display name, a spelled default, an inspector attribute marker,
+/// and a runtime-only field that never reaches the authored table.
+#[derive(Debug, Clone, PartialEq, crate::NodeComponent)]
+#[node_component(
+    key = "acacia.test.DerivedProbe",
+    name = "DerivedProbe",
+    category = Core,
+    dimension = Requires2D
+)]
+struct DerivedProbe {
+    #[node_component(rename = "Clip")]
+    clip: AssetId,
+    #[node_component(rename = "Speed", default = 1.0)]
+    speed: f32,
+    #[node_component(rename = "SortLayer")]
+    sort_layer: u8,
+    #[node_component(rename = "Mask", display = "Layer Mask", attribute = "Flags")]
+    mask: u32,
+    #[node_component(rename = "Label", default = String::from("probe"))]
+    label: String,
+    #[node_component(skip)]
+    runtime_cursor: f32,
+}
+
+impl DerivedProbe {
+    fn sample(clip: AssetId) -> Self {
+        Self {
+            clip,
+            speed: 2.5,
+            sort_layer: 3,
+            mask: 9,
+            label: "authored".to_string(),
+            runtime_cursor: 12.0,
+        }
+    }
+}
+
+/// The same registration written the way the tree writes them today, so the
+/// harness has a hand-written side to compare against.
+fn hand_written_registration() -> NodeComponentDescriptor {
+    let deserialize_fn: crate::registry::DeserializeFn = Arc::new(|world, entity, value| {
+        let table = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: "DerivedProbe".to_string(),
+                message: "expected value table".to_string(),
+            })?;
+        let clip = match table.get("Clip") {
+            Some(value) => AssetId::decode_field("DerivedProbe", "Clip", value)?,
+            None => AssetId::NIL,
+        };
+        let speed = match table.get("Speed") {
+            Some(value) => f32::decode_field("DerivedProbe", "Speed", value)?,
+            None => 1.0,
+        };
+        let sort_layer = match table.get("SortLayer") {
+            Some(value) => u8::decode_field("DerivedProbe", "SortLayer", value)?,
+            None => 0,
+        };
+        let mask = match table.get("Mask") {
+            Some(value) => u32::decode_field("DerivedProbe", "Mask", value)?,
+            None => 0,
+        };
+        let label = match table.get("Label") {
+            Some(value) => String::decode_field("DerivedProbe", "Label", value)?,
+            None => "probe".to_string(),
+        };
+        world.add_component(
+            entity,
+            DerivedProbe {
+                clip,
+                speed,
+                sort_layer,
+                mask,
+                label,
+                runtime_cursor: 0.0,
+            },
+        );
+        Ok(())
+    });
+
+    let mut component_descriptor = desc::component_descriptor!(
+        desc::DescriptorKey::new(KEY).unwrap(),
+        "DerivedProbe",
+        "Derived Probe",
+        desc::ComponentCategory::Core,
+        desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
+    );
+    component_descriptor.fields.push(desc::field_descriptor!(
+        "Clip",
+        "Clip",
+        desc::FieldType::AssetRef { asset_type: None },
+    ));
+    component_descriptor.fields.push(desc::field_descriptor!(
+        "Speed",
+        "Speed",
+        desc::FieldType::F32,
+    ));
+    component_descriptor.fields.push(desc::field_descriptor!(
+        "SortLayer",
+        "Sort Layer",
+        desc::FieldType::U32,
+    ));
+    let mask_field = {
+        let mut mask_field = desc::field_descriptor!("Mask", "Layer Mask", desc::FieldType::U32);
+        mask_field
+            .attributes
+            .push(desc::FieldAttribute::marker("Flags"));
+        mask_field
+    };
+    component_descriptor.fields.push(mask_field);
+    component_descriptor.fields.push(desc::field_descriptor!(
+        "Label",
+        "Label",
+        desc::FieldType::String,
+    ));
+
+    let serialize_fn: crate::registry::SerializeFn = Arc::new(|world, entity| {
+        let Some(probe) = world.get_component::<DerivedProbe>(entity) else {
+            return Ok(None);
+        };
+        let mut table = acacia_binary::Table::new();
+        table.insert(
+            "Clip".to_string(),
+            acacia_binary::Value::String(probe.clip.to_string()),
+        );
+        table.insert(
+            "Speed".to_string(),
+            acacia_binary::Value::Float(probe.speed as f64),
+        );
+        table.insert(
+            "SortLayer".to_string(),
+            acacia_binary::Value::Integer(probe.sort_layer as i64),
+        );
+        table.insert(
+            "Mask".to_string(),
+            acacia_binary::Value::Integer(probe.mask as i64),
+        );
+        table.insert(
+            "Label".to_string(),
+            acacia_binary::Value::String(probe.label.clone()),
+        );
+        Ok(Some(acacia_binary::Value::Table(table)))
+    });
+    let default_fn: crate::registry::DefaultFn = Arc::new(|| {
+        let mut table = acacia_binary::Table::new();
+        table.insert(
+            "Clip".to_string(),
+            acacia_binary::Value::String(AssetId::NIL.to_string()),
+        );
+        table.insert("Speed".to_string(), acacia_binary::Value::Float(1.0));
+        table.insert("SortLayer".to_string(), acacia_binary::Value::Integer(0));
+        table.insert("Mask".to_string(), acacia_binary::Value::Integer(0));
+        table.insert(
+            "Label".to_string(),
+            acacia_binary::Value::String("probe".to_string()),
+        );
+        Ok(acacia_binary::Value::Table(table))
+    });
+
+    NodeComponentDescriptor::with_component_descriptor(
+        "DerivedProbe",
+        component_descriptor,
+        ComponentTypeId::of::<DerivedProbe>(),
+        deserialize_fn,
+        Vec::new(),
+    )
+    .with_authoring(serialize_fn, Some(default_fn))
+}
+
+fn world_with_sample(clip: AssetId) -> (World, acacia_core::Entity) {
+    let mut world = World::new();
+    world.register_component::<DerivedProbe>("DerivedProbe");
+    let entity = world.spawn();
+    world.add_component(entity, DerivedProbe::sample(clip));
+    (world, entity)
+}
+
+#[test]
+fn derived_registration_matches_the_hand_written_one() {
+    let clip = AssetId::new();
+    let (mut world, entity) = world_with_sample(clip);
+    assert_registrations_equivalent(
+        &hand_written_registration(),
+        &DerivedProbe::node_component_registration(),
+        &mut world,
+        entity,
+    );
+}
+
+#[test]
+fn derived_descriptor_ids_are_seeded_by_the_descriptor_key() {
+    let descriptor = DerivedProbe::component_descriptor();
+    let key = desc::DescriptorKey::new(KEY).unwrap();
+    assert_eq!(descriptor.id, key.descriptor_id());
+    assert_eq!(descriptor.key, key);
+    descriptor.validate().expect("derived descriptor validates");
+
+    let report = descriptor_report(&descriptor);
+    for field in ["Clip", "Speed", "SortLayer", "Mask", "Label"] {
+        let id = desc::FieldId::from_component_field(&key, field);
+        assert!(
+            report.contains(&id.to_string()),
+            "field '{field}' id is missing from the report"
+        );
+    }
+}
+
+#[test]
+fn skipped_fields_are_absent_from_the_schema_and_both_codecs() {
+    let descriptor = DerivedProbe::component_descriptor();
+    let names: Vec<&str> = descriptor
+        .fields
+        .iter()
+        .map(|field| field.name.as_str())
+        .collect();
+    assert_eq!(names, ["Clip", "Speed", "SortLayer", "Mask", "Label"]);
+
+    let encoded = DerivedProbe::sample(AssetId::new()).encode_component();
+    let table = encoded.as_table().unwrap();
+    assert!(table.get("runtime_cursor").is_none());
+
+    let decoded = DerivedProbe::decode_component(&encoded).unwrap();
+    assert_eq!(decoded.runtime_cursor, 0.0);
+}
+
+#[test]
+fn spelled_defaults_fill_missing_keys_and_seed_the_default_value() {
+    let empty = acacia_binary::Value::Table(acacia_binary::Table::new());
+    let decoded = DerivedProbe::decode_component(&empty).unwrap();
+    assert_eq!(decoded.clip, AssetId::NIL);
+    assert_eq!(decoded.speed, 1.0);
+    assert_eq!(decoded.sort_layer, 0);
+    assert_eq!(decoded.label, "probe");
+
+    assert_eq!(
+        value_report(&DerivedProbe::default_component_value()),
+        value_report(&DerivedProbe::sample(AssetId::NIL).encode_component())
+            .replace("float 2.5", "float 1.0")
+            .replace("int 3", "int 0")
+            .replace("int 9", "int 0")
+            .replace("string \"authored\"", "string \"probe\"")
+    );
+}
+
+#[test]
+fn decode_diagnostics_name_the_component_and_the_field() {
+    let mut table = acacia_binary::Table::new();
+    table.insert("Speed".to_string(), acacia_binary::Value::Boolean(true));
+    let error = DerivedProbe::decode_component(&acacia_binary::Value::Table(table)).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "component deserialization error: DerivedProbe: field 'Speed' must be a float"
+    );
+
+    let error = DerivedProbe::decode_component(&acacia_binary::Value::Integer(1)).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "component deserialization error: DerivedProbe: expected value table"
+    );
+}
+
+#[test]
+fn narrow_integer_fields_reject_out_of_range_values() {
+    let mut table = acacia_binary::Table::new();
+    table.insert("SortLayer".to_string(), acacia_binary::Value::Integer(256));
+    let error = DerivedProbe::decode_component(&acacia_binary::Value::Table(table)).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "component deserialization error: DerivedProbe: field 'SortLayer' must be between 0 and 255"
+    );
+}
+
+#[test]
+fn derived_registration_resolves_through_the_registry() {
+    let mut registry = NodeComponentRegistry::new();
+    registry.register_custom(DerivedProbe::node_component_registration());
+
+    let key = desc::DescriptorKey::new(KEY).unwrap();
+    let registration = registry
+        .get_by_descriptor_key(&key)
+        .expect("the derived registration resolves by descriptor key");
+    assert_eq!(registration.name, "DerivedProbe");
+    assert!(registration.serialize_fn.is_some());
+    assert!(registration.default_fn.is_some());
+    assert_eq!(
+        registry.get_name_by_type_id(ComponentTypeId::of::<DerivedProbe>()),
+        Some("DerivedProbe")
+    );
+}

@@ -2,6 +2,8 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{parse_macro_input, DeriveInput};
 
+mod node_component;
+
 /// Derive the `Component` trait for a struct or enum.
 ///
 /// Generates an implementation of `acacia_ecs::component::Component` that
@@ -36,4 +38,25 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
     };
 
     TokenStream::from(expanded)
+}
+
+/// Derive `acacia_node::NodeComponent` for an authored component struct.
+///
+/// From the struct's field list this generates the component's
+/// `ComponentDescriptor` — stable key, schema and display names, category,
+/// classification, dimension, and one `FieldDescriptor` per authored field in
+/// declaration order — together with the encoder, the decoder and the
+/// default-value factory. Leaf conversions come from the field type's own
+/// `acacia_node::DescriptorField` implementation.
+///
+/// The container spells `key` (required, the UUIDv5 seed for the descriptor id
+/// and every field id), `category` (required), and optionally `name`,
+/// `display`, `classification` and `dimension`. A field spells `rename`,
+/// `display`, `default`, `skip` and `attribute`.
+#[proc_macro_derive(NodeComponent, attributes(node_component))]
+pub fn derive_node_component(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    node_component::expand(input)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
 }
