@@ -43,10 +43,10 @@ fn dev_bin_suite() -> LibtestSuite {
                 .with_passed_inventory_digest(
                     "10daa6dc97b413dccb38c6fa433d3b6a1a2348e18aaec8611eb266fef1f07244",
                 ),
-            LibtestOutcome::new(required, 504)
+            LibtestOutcome::new(required, 525)
                 .with_expected_ignored(ignored)
                 .with_passed_inventory_digest(
-                    "591de69cea6acae3f7122d023f6cc249d75c372ff3c35f04633ac1e870918f8b",
+                    "f0a085a128ac158e3dfedc74a847ffb75e3d5790e6fb596eb54b4b01a70ca83c",
                 ),
         ),
     )
