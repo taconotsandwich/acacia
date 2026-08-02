@@ -250,6 +250,10 @@ fn compact_successful_summary_prints_only_the_final_log_directory() {
 
     assert_eq!(output.matches("target/logs").count(), 1);
     assert!(output.starts_with("check fast passed"));
+    assert!(
+        output.contains("1 of 1 step executed and passed, 0 cached\n"),
+        "unexpected summary: {output}"
+    );
     assert!(output.ends_with("logs: target/logs\n"));
     assert!(!output.contains("focused check"));
     assert!(!output.contains("stdout.log"));
@@ -297,16 +301,80 @@ fn summary_states_the_cached_count_only_when_steps_were_reused() {
         "unexpected summary: {output}"
     );
     assert!(output.starts_with("check fast passed"));
+    assert!(
+        output.contains("1 of 3 steps executed and passed, 2 cached\n"),
+        "unexpected summary: {output}"
+    );
     assert!(output.ends_with("logs: target/logs\n"));
     assert_eq!(reused.to_json()["cachedSteps"], 2);
 
     let single = summarize(vec![cached("only")]);
-    assert!(format_summary(&single).contains("1 of 1 step cached ("));
+    let output = format_summary(&single);
+    assert!(output.contains("1 of 1 step cached ("));
+    assert!(
+        output.contains("0 of 1 step executed and passed, 1 cached\n"),
+        "unexpected summary: {output}"
+    );
 
     let executed_only = summarize(vec![executed]);
     let output = format_summary(&executed_only);
-    assert!(!output.contains("cached"), "unexpected summary: {output}");
+    assert!(
+        !output.contains("use --all to re-run everything"),
+        "unexpected summary: {output}"
+    );
+    assert!(
+        output.contains("1 of 1 step executed and passed, 0 cached\n"),
+        "unexpected summary: {output}"
+    );
     assert_eq!(executed_only.to_json()["cachedSteps"], 0);
+}
+
+#[test]
+fn summary_splits_executed_cached_and_unavailable_steps() {
+    let report = |name: &str, outcome: StepOutcome| StepReport {
+        id: "test.fixture".to_string(),
+        name: name.to_string(),
+        command: vec!["cargo".to_string(), "check".to_string()],
+        evidence_policy: "maintenance-command".to_string(),
+        evidence: None,
+        duration: Duration::from_millis(3),
+        outcome,
+        stdout_log: None,
+        stderr_log: None,
+    };
+    let summary = VerifySummary {
+        tier: VerifyTier::AllAvailable,
+        mode: VerifyMode::Check,
+        duration: Duration::from_secs(3),
+        log_dir: PathBuf::from("target/logs"),
+        reports: vec![
+            report("fresh check", StepOutcome::Passed),
+            report("second fresh check", StepOutcome::Passed),
+            report("reused check", StepOutcome::Cached),
+            report(
+                "graphical check",
+                StepOutcome::Unavailable("no graphical session".to_string()),
+            ),
+        ],
+    };
+
+    let output = format_summary(&summary);
+
+    assert!(output.starts_with("check all passed"));
+    assert!(
+        output.contains("2 of 4 steps executed and passed, 1 cached, 1 unavailable\n"),
+        "unexpected summary: {output}"
+    );
+    assert!(
+        output.contains("1 of 4 steps cached ("),
+        "unexpected summary: {output}"
+    );
+    assert!(output.ends_with("logs: target/logs\n"));
+
+    let json = summary.to_json();
+    assert_eq!(json["executedPassedSteps"], 2);
+    assert_eq!(json["cachedSteps"], 1);
+    assert_eq!(json["unavailableSteps"], 1);
 }
 
 #[test]

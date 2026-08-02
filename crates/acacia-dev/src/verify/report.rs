@@ -29,6 +29,20 @@ impl VerifySummary {
             .count()
     }
 
+    fn executed_pass_count(&self) -> usize {
+        self.reports
+            .iter()
+            .filter(|report| report.outcome == StepOutcome::Passed)
+            .count()
+    }
+
+    fn unavailable_count(&self) -> usize {
+        self.reports
+            .iter()
+            .filter(|report| matches!(report.outcome, StepOutcome::Unavailable(_)))
+            .count()
+    }
+
     pub(super) fn failure_message(&self) -> String {
         let failures = self
             .reports
@@ -53,7 +67,9 @@ impl VerifySummary {
             "passed": self.passed(),
             "durationMs": self.duration.as_millis(),
             "logDir": self.log_dir.display().to_string(),
+            "executedPassedSteps": self.executed_pass_count(),
             "cachedSteps": self.cached_count(),
+            "unavailableSteps": self.unavailable_count(),
             "steps": self.reports.iter().map(StepReport::to_json).collect::<Vec<_>>(),
         })
     }
@@ -122,13 +138,23 @@ pub(crate) fn format_summary(summary: &VerifySummary) -> String {
             summary.duration
         );
     }
+    let noun = if summary.reports.len() == 1 {
+        "step"
+    } else {
+        "steps"
+    };
     let cached = summary.cached_count();
+    let unavailable = summary.unavailable_count();
+    let mut split = format!(
+        "{} of {} {noun} executed and passed, {cached} cached",
+        summary.executed_pass_count(),
+        summary.reports.len()
+    );
+    if unavailable > 0 {
+        let _ = write!(split, ", {unavailable} unavailable");
+    }
+    let _ = writeln!(output, "{split}");
     if cached > 0 {
-        let noun = if summary.reports.len() == 1 {
-            "step"
-        } else {
-            "steps"
-        };
         let _ = writeln!(
             output,
             "{cached} of {} {noun} cached (matching step, policy, inputs, and artifacts from their last pass; evidence not re-evaluated); use --all to re-run everything",
