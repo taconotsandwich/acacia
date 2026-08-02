@@ -159,8 +159,29 @@ impl AudioSourceComponent for AudioSource2D {
     }
 }
 
+/// The volume every voice a 3D listener hears is scaled by.
+///
+/// `acacia-node` is only in the graph on the dimension features, so the derive
+/// that generates this component's registration is spelled on the same
+/// condition as the module that registers it.
 #[derive(Debug, Clone)]
+#[cfg_attr(
+    any(feature = "dimension-2d", feature = "dimension-3d"),
+    derive(acacia_node::NodeComponent),
+    node_component(
+        key = "acacia.audio.AudioListener3D",
+        category = Audio,
+        dimension = Requires3D
+    )
+)]
 pub struct AudioListener3D {
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "Volume",
+            group = crate::node_descriptors::listener::ListenerVolumeKey
+        )
+    )]
     pub volume: f32,
 }
 
@@ -170,8 +191,25 @@ impl Default for AudioListener3D {
     }
 }
 
+/// The volume every voice a 2D listener hears is scaled by.
 #[derive(Debug, Clone)]
+#[cfg_attr(
+    any(feature = "dimension-2d", feature = "dimension-3d"),
+    derive(acacia_node::NodeComponent),
+    node_component(
+        key = "acacia.audio.AudioListener2D",
+        category = Audio,
+        dimension = Requires2D
+    )
+)]
 pub struct AudioListener2D {
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "Volume",
+            group = crate::node_descriptors::listener::ListenerVolumeKey
+        )
+    )]
     pub volume: f32,
 }
 
