@@ -5,9 +5,3 @@ edition = "2021"
 publish = false
 
 [dependencies]
-glam.workspace = true
-serde.workspace = true
-
-[dev-dependencies]
-acacia-derive = { path = "../acacia-derive" }
-serde_json = { version = "=1.0.150" }
