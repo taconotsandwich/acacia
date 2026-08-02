@@ -3,13 +3,13 @@ use std::ffi::c_char;
 use std::ffi::CStr;
 use std::sync::OnceLock;
 
-#[cfg(not(target_arch = "wasm32"))]
-use acacia_navigation::FilesystemTileSource;
-use acacia_navigation::{TileRetryPolicy, TileStreamingPolicy};
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
 use super::registry;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::FilesystemTileSource;
+use crate::{TileRetryPolicy, TileStreamingPolicy};
 
 /// Process-global tokio runtime for the streaming subsystem. Lazily
 /// initialized on the first streaming call. Modest 2-thread pool so it
@@ -63,7 +63,7 @@ pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
 /// Install a [`TileStreamingPolicy`] with an explicit retry policy. Mirrors
 /// [`acacia_tiled_nav_set_streaming_policy`] but exposes the retry fields
 /// so host code can opt into exponential-backoff retries on transient
-/// [`acacia_navigation::TileSource`] failures. Returns `false` on invalid
+/// [`crate::TileSource`] failures. Returns `false` on invalid
 /// handle, non-finite arguments, or `backoff_multiplier < 1.0`.
 #[no_mangle]
 pub extern "C" fn acacia_tiled_nav_set_streaming_policy_with_retry(
@@ -163,7 +163,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
 }
 
 /// Drive the streaming subsystem one tick. The counters from
-/// [`acacia_navigation::StreamingTickResult`] are written into the
+/// [`crate::StreamingTickResult`] are written into the
 /// out-pointer arguments (skipped when null). Returns `false` on invalid
 /// handle. A return value of `true` with all counters zero is valid:
 /// the policy or source may be absent, or the system may be in steady

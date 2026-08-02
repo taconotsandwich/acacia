@@ -4,8 +4,8 @@
 //! [`NavMeshBuilder::bake`] / [`NavMeshBuilder::bake_tiled`] pipelines.
 //!
 //! Builder instances are tracked in a process-global registry keyed by an
-//! opaque non-zero `u64` handle, mirroring the
-//! [`crate::ffi::navigation_tiled`] handle-registry convention. The
+//! opaque non-zero `u64` handle, mirroring the tiled-navmesh
+//! handle-registry convention in `acacia_navigation::ffi`. The
 //! registry uses a [`Mutex`]; lookups are short-lived so contention is
 //! negligible. Each entry owns the builder by value -- builders are cheap
 //! enough that `Clone` is acceptable, but the C# side never sees the

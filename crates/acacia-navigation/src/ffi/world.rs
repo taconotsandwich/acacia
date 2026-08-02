@@ -1,11 +1,11 @@
-use acacia_navigation::NavigationWorld;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
 use super::{ffi_bool, registry, FFI_ERROR, FFI_TRUE};
+use crate::NavigationWorld;
 
 /// Register the tiled navmesh identified by `handle` with the world's
-/// [`NavigationWorld`] so spawned [`acacia_navigation::NavMeshAgent`]s of
+/// [`NavigationWorld`] so spawned [`crate::NavMeshAgent`]s of
 /// `agent_type_id` pathfind against it. The handle registry and the
 /// navigation world share the same `Arc<TiledNavMesh>`, so tile load/unload
 /// events made through the FFI are visible to ECS agents on the next tick.

@@ -39,8 +39,6 @@ pub mod navigation;
 pub mod navigation_builder;
 #[cfg(feature = "internal-navigation")]
 pub mod navigation_debug;
-#[cfg(feature = "internal-navigation")]
-pub mod navigation_tiled;
 pub mod node;
 pub mod node_asset;
 #[cfg(feature = "internal-particles")]

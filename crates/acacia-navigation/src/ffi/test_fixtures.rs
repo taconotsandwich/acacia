@@ -1,6 +1,7 @@
-use acacia_navigation::NavigationWorld;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
+
+use crate::NavigationWorld;
 
 /// Tile width/height in cells used by the test-grid bake helper. Picked to
 /// match the tile_size of 10.0 below (one cell per world unit) so the parent
@@ -35,7 +36,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     z: i32,
     out_len: *mut u32,
 ) -> *mut u8 {
-    use acacia_navigation::tiled::{write_tile, NavMeshTile, TileCoord};
+    use crate::tiled::{write_tile, NavMeshTile, TileCoord};
 
     if !out_len.is_null() {
         unsafe { *out_len = 0 };
@@ -58,10 +59,10 @@ pub unsafe extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     ptr
 }
 
-fn build_test_grid_navmesh() -> acacia_navigation::navmesh::NavMesh {
-    use acacia_navigation::area::AREA_WALKABLE;
-    use acacia_navigation::bvh::NavBvh;
-    use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
+fn build_test_grid_navmesh() -> crate::navmesh::NavMesh {
+    use crate::area::AREA_WALKABLE;
+    use crate::bvh::NavBvh;
+    use crate::navmesh::{NavMesh, NavMeshPolygon};
 
     let total_cells = TEST_GRID_TILE_SPAN * TEST_GRID_TILE_CELLS;
     let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));

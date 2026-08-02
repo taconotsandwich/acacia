@@ -16,6 +16,8 @@ pub mod components;
 pub mod config;
 pub mod debug;
 pub mod events;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 pub mod navmesh;
 pub mod node_descriptors;
 pub mod obstacle;

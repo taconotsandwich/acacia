@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use acacia_navigation::tiled::{TiledNavMesh, TiledNavMeshQuery};
-use acacia_navigation::{TileCoord, TileSource, TileStreamingPolicy};
+use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};
+use crate::{TileCoord, TileSource, TileStreamingPolicy};
 
 struct TiledEntry {
     /// The owning tiled navmesh. Tile load/unload mutations go through
     /// [`TiledNavMesh`]'s interior locks; the `Arc` is stable across the
     /// lifetime of the registry entry so other holders (e.g.
-    /// [`acacia_navigation::NavigationWorld::tiled_navmeshes`]) sharing the
-    /// same `Arc` observe every mutation in place.
+    /// [`crate::NavigationWorld::tiled_navmeshes`]) sharing the same `Arc`
+    /// observe every mutation in place.
     tiled: Arc<TiledNavMesh>,
     /// Cached query engine over `tiled`. Reused across find_path calls; the
     /// `Arc<TiledNavMesh>` it carries is the same one as the entry's, so

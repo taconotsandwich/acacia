@@ -12,6 +12,16 @@ authoring = [
     "acacia-binary/authoring",
     "acacia-node/authoring",
 ]
+# The navigation domain's C ABI for the managed bridge. Off for the plain rlib
+# consumers; acacia-runtime turns it on so the tiled-navmesh exports reach the
+# program image the managed side resolves `acacia_ffi` against. It needs nothing
+# from this crate beyond the default build: the entry points drive
+# `TiledNavMesh`, its streaming policy and `NavigationWorld`, all of which are
+# unconditional here.
+ffi = [
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -20,6 +30,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-node = { path = "../acacia-node" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 glam.workspace = true
 hashbrown.workspace = true
 smallvec = { workspace = true, features = ["serde"] }
@@ -47,6 +58,11 @@ proptest.workspace = true
 uuid.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time"] }
+
+[[test]]
+name = "ffi"
+path = "tests/ffi/main.rs"
+required-features = ["ffi"]
 
 [[bench]]
 name = "navigation_hot_paths"

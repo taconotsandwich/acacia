@@ -25,10 +25,10 @@ fn retain_script_quarantine_exports() {
 
 #[cfg(feature = "internal-navigation")]
 fn retain_navigation_test_exports() {
-    retain!(acacia_script_cs::ffi::navigation_tiled::acacia_tiled_nav_bake_test_grid_tile);
-    retain!(acacia_script_cs::ffi::navigation_tiled::acacia_tiled_nav_free_test_bytes);
-    retain!(acacia_script_cs::ffi::navigation_tiled::acacia_test_world_install);
-    retain!(acacia_script_cs::ffi::navigation_tiled::acacia_test_world_uninstall);
+    retain!(acacia_navigation::ffi::acacia_tiled_nav_bake_test_grid_tile);
+    retain!(acacia_navigation::ffi::acacia_tiled_nav_free_test_bytes);
+    retain!(acacia_navigation::ffi::acacia_test_world_install);
+    retain!(acacia_navigation::ffi::acacia_test_world_uninstall);
 }
 
 #[cfg(feature = "internal-server-http")]

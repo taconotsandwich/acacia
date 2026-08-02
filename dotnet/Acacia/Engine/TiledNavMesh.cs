@@ -411,7 +411,7 @@ public sealed class TiledNavMesh : IDisposable
 
 /// <summary>
 /// Negative status codes returned by the <c>acacia_tiled_nav_*</c> FFI.
-/// Mirrors the constants in <c>crates/acacia-scripting-ffi/src/ffi/navigation_tiled.rs</c>.
+/// Mirrors the constants in <c>crates/acacia-navigation/src/ffi.rs</c>.
 /// </summary>
 internal static class NavigationErrorCodes
 {

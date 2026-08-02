@@ -75,8 +75,8 @@ pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u
     }
 }
 
-/// Compute a cross-tile path. Mirrors the contract of
-/// [`crate::ffi::navigation::acacia_nav_find_path`]: returns the number of
+/// Compute a cross-tile path. Mirrors the contract of the single-mesh
+/// `acacia_nav_find_path`: returns the number of
 /// waypoints written, [`TRUNCATED`] when the buffer is too small (the slot
 /// out_count is still set to the full waypoint count), or a negative status
 /// code on error.
