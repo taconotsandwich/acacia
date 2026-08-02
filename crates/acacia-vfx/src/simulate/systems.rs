@@ -95,17 +95,16 @@ pub fn vfx_budget_begin_frame(
 }
 
 // ---------------------------------------------------------------------------
-// Frustum culling: see module docs. The vfx crate does not depend on
-// `acacia-render`, so the `VisibilityBitset` test against each emitter's
-// bounding sphere is not wired here. The *decision* logic lives in
-// `budget::should_simulate_while_culled` and is applied inside
-// `simulate_emitter`; until a render-integration unit supplies real visibility,
-// the systems below pass `visible = true` (emitters always simulate and the LOD
-// `far` band is the only distance-based cull).
+// LOD distance and frustum culling
 //
-// TODO(render-integration): take `Res<VisibilityBitset>` here, compute each
-// emitter's bounding sphere (center = world_pos, radius = max particle
-// distance), and pass the tested visibility into `simulate_step_with`.
+// Both simulate systems query the active camera themselves and test each
+// emitter's own bounding sphere against its frustum, rather than reading the
+// render crates' `VisibilityBitset`/`VisibilityBitset2D`: those are written
+// per *renderable* entity (`frustum_cull_system` only visits entities with a
+// `MeshFilter`), so an emitter's bit is never set and testing it would report
+// every emitter off-screen. The camera-selection rule here is deliberately the
+// same one `frustum_cull_system` uses, so an emitter is culled against the very
+// camera the mesh renderers are culled against. See `simulate/culling.rs`.
 // ---------------------------------------------------------------------------
 
 #[cfg(feature = "particles3d")]
@@ -113,6 +112,22 @@ type Particle3dEventWriters<'w> = (
     EventWriter<'w, ParticleDeathEvent>,
     EventWriter<'w, ParticleCollisionEvent>,
 );
+
+/// The 2D camera state the simulate system derives LOD distance and viewport
+/// visibility from. Grouped into one system parameter to keep the signature
+/// readable.
+#[cfg(feature = "particles2d")]
+type Camera2dInputs<'w> = (
+    Query<'w, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
+    Option<Res<'w, ScreenSize>>,
+    Option<Res<'w, PixelsPerUnit>>,
+);
+
+/// The frame clock and asset resolver both simulate systems need before they
+/// can step anything. Grouped into one system parameter to keep the signatures
+/// within the argument limit.
+#[cfg(any(feature = "particles3d", feature = "particles2d"))]
+type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServer>>);
 
 /// `Update`-phase system: simulate every 3D CPU particle emitter.
 ///
@@ -130,11 +145,15 @@ type Particle3dEventWriters<'w> = (
 /// analogue of the GPU prepare path's `resolve_mesh_sample_data` + per-mesh
 /// triangle-buffer cache. While the mesh is still loading the data is `None` and
 /// the emitter takes the Point fallback, matching the GPU's no-triangles path.
+///
+/// Reads the active [`Camera3D`] for each emitter's LOD distance and frustum
+/// visibility; with no camera in the world every emitter simulates at full LOD
+/// and is never culled.
 #[cfg(feature = "particles3d")]
 pub fn particle_simulate_3d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D), Active>,
-    time: Option<Res<'_, Time>>,
-    server: Option<Res<'_, AssetServer>>,
+    cameras: Query<'_, (&'static Camera3D, &'static GlobalTransform3D), Active>,
+    (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut mesh_cache: ResMut<'_, crate::shape::MeshSampleDataCache>,
@@ -156,6 +175,7 @@ pub fn particle_simulate_3d(
     // simulate with collision disabled.
     #[cfg(not(feature = "physics-3d"))]
     let collision_provider: Option<&dyn CollisionProvider> = None;
+    let camera = CameraView3D::resolve(cameras.iter());
     for (emitter, transform) in emitters.iter_mut() {
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
@@ -172,15 +192,16 @@ pub fn particle_simulate_3d(
             }
             _ => None,
         };
-        // Visibility/distance wiring is a render-integration TODO (see above):
-        // always visible, no LOD distance, for now.
+        let radius = emitter_bounding_radius(emitter.particles(), transform.position);
+        let (distance, visible) =
+            emitter_lod_inputs_3d(camera.as_ref(), transform.position, radius);
         emitter.simulate_step_with_collision(
             &effect,
             dt,
             transform.position,
             move |v: Vec3| rotation * v,
-            None,
-            true,
+            distance,
+            visible,
             budget.as_deref_mut(),
             mesh_data,
             collision_provider,
@@ -204,11 +225,15 @@ pub fn particle_simulate_3d(
 /// The 2D analogue of [`particle_simulate_3d`], reading `&GlobalTransform2D`
 /// for the emitter world position and (scalar) rotation. Spawned particle
 /// directions are rotated by that angle in the XY plane.
+///
+/// LOD distance and visibility come from the active [`Camera2D`]: distance is
+/// measured in the XY plane, and the "frustum" is the camera's world-space
+/// viewport rectangle.
 #[cfg(feature = "particles2d")]
 pub fn particle_simulate_2d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D), Active>,
-    time: Option<Res<'_, Time>>,
-    server: Option<Res<'_, AssetServer>>,
+    (cameras, screen, ppu): Camera2dInputs<'_>,
+    (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,
@@ -230,18 +255,28 @@ pub fn particle_simulate_2d(
     // simulate with collision disabled.
     #[cfg(not(feature = "physics-2d"))]
     let collision_provider: Option<&dyn CollisionProvider> = None;
+    let camera = CameraView2D::resolve(
+        cameras
+            .iter()
+            .map(|(entity, camera, transform)| (entity, *camera, *transform)),
+        screen.as_deref(),
+        ppu.as_deref(),
+    );
     for (emitter, transform) in emitters.iter_mut() {
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
         };
         let (sin, cos) = transform.rotation.sin_cos();
+        let radius = emitter_bounding_radius(emitter.particles(), transform.position);
+        let (distance, visible) =
+            emitter_lod_inputs_2d(camera.as_ref(), transform.position, radius);
         emitter.simulate_step_with_collision(
             &effect,
             dt,
             transform.position,
             move |v: Vec2| Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos),
-            None,
-            true,
+            distance,
+            visible,
             budget.as_deref_mut(),
             // 2D emitters have no mesh-surface shape, so no mesh data is needed.
             None,

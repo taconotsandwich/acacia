@@ -86,8 +86,8 @@ where
     pub distance: Option<f32>,
     /// Whether the emitter is inside the view frustum this frame. Combined with
     /// the effect's [`culling`](ParticleEffect::culling) config to decide
-    /// whether to advance simulation while off-screen. Defaults to `true` until
-    /// a frustum-culling unit supplies real visibility (see module docs).
+    /// whether to advance simulation while off-screen. `true` means "in view or
+    /// unknown" — with no camera to test against there is nothing to cull by.
     pub visible: bool,
     /// Frame-scoped global particle budget, if present. When `Some`, spawns are
     /// clamped so the combined live count across emitters never exceeds the

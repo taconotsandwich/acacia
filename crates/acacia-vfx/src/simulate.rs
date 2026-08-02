@@ -33,6 +33,8 @@ use std::sync::Arc;
 use acacia_app::Time;
 use acacia_core::AssetId;
 #[cfg(feature = "particles2d")]
+use acacia_core::Entity;
+#[cfg(feature = "particles2d")]
 use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "particles3d")]
 use acacia_ecs::GlobalTransform3D;
@@ -46,6 +48,12 @@ use acacia_physics2d::{
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 #[cfg(feature = "physics-3d")]
 use acacia_physics3d::PhysicsWorld3D;
+#[cfg(feature = "particles2d")]
+use acacia_render2d::{
+    select_active_camera2d, viewport_rect, Camera2D, PixelsPerUnit, Rect2, ScreenSize,
+};
+#[cfg(feature = "particles3d")]
+use acacia_render3d::{Camera3D, Frustum};
 use glam::Vec2;
 // The 2D provider implements the dimension-neutral CollisionProvider trait, so
 // it names Vec3 in its own signature without particles3d being enabled.
@@ -76,5 +84,6 @@ use crate::sub_emitter::TriggerPoint;
 
 include!("simulate/collision.rs");
 include!("simulate/core.rs");
+include!("simulate/culling.rs");
 include!("simulate/systems.rs");
 include!("simulate/tests.rs");

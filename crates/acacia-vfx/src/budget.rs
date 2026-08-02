@@ -9,10 +9,8 @@
 //!   clamped so the running total never exceeds the budget. Existing particles
 //!   are **never** killed to make room — only spawns are throttled.
 //! - **Frustum culling behavior** ([`CullingConfig`]): whether a culled emitter
-//!   keeps simulating off-screen. The actual frustum test against the render
-//!   crate's visibility bitset is a later integration (see
-//!   [`should_simulate_while_culled`] and the simulate-module docs); this module
-//!   owns the *decision* logic.
+//!   keeps simulating off-screen. This module owns the *decision* logic; the
+//!   simulate systems own the frustum test that feeds it (`simulate/culling.rs`).
 
 use acacia_core::Resource;
 use serde::{Deserialize, Serialize};
@@ -140,11 +138,9 @@ impl Default for CullingConfig {
 /// - Visible emitters always simulate.
 /// - Culled emitters simulate only when `simulate_off_screen` is `true`.
 ///
-/// This is the decision the simulate systems apply once a frustum-culling unit
-/// supplies the `visible` flag (e.g. from the render crate's `VisibilityBitset`,
-/// tested against the emitter's bounding sphere). Until that wiring lands, the
-/// systems treat every emitter as visible (documented in the simulate module),
-/// so behavior is unchanged.
+/// The simulate systems supply `visible` by testing each emitter's bounding
+/// sphere against the active camera. With no camera to test against they pass
+/// `true`, so headless runs never freeze an emitter.
 #[inline]
 pub fn should_simulate_while_culled(visible: bool, cfg: &CullingConfig) -> bool {
     visible || cfg.simulate_off_screen

@@ -25,5 +25,6 @@ mod tests {
     include!("tests/basic.rs");
     include!("tests/budget_events.rs");
     include!("tests/collision.rs");
+    include!("tests/culling.rs");
     include!("tests/random_mesh.rs");
 }
