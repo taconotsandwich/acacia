@@ -299,6 +299,8 @@ fn sample_effect() -> ParticleEffect {
         }],
         soft_distance: Some(0.5),
         texture: Some(AssetId::new()),
+        #[cfg(feature = "particles3d")]
+        mesh: AssetRef::new(AssetId::new()),
         lod: Some(LodConfig {
             near: 20.0,
             far: 50.0,

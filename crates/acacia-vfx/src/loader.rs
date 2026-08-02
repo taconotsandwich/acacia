@@ -9,12 +9,14 @@
 //! `type = "acacia.particles.ParticleEffect"` envelope field that serde ignores
 //! ([`ParticleEffect`] has no `deny_unknown_fields`).
 //!
-//! The effect has two kinds of asset dependency, both registered here so the
+//! The effect has three kinds of asset dependency, all registered here so the
 //! asset system drives them to `Loaded` alongside the effect:
 //!
 //! - the optional `texture`, stored as a bare [`AssetId`] (the concrete
 //!   `Texture` lives in `acacia-gpu`, which this crate deliberately does not
 //!   depend on);
+//! - the optional `mesh` instanced by `RenderMode::Mesh`, stored as a typed
+//!   [`AssetRef<Mesh>`](acacia_core::AssetRef);
 //! - each `sub_emitters` child effect, stored as a typed
 //!   [`AssetRef<ParticleEffect>`](acacia_core::AssetRef) — a `ParticleEffect`
 //!   depending on other `ParticleEffect`s.
@@ -44,6 +46,12 @@ impl AssetLoader for ParticleEffectLoader {
         // the effect.
         if let Some(texture) = effect.texture {
             ctx.add_dependency(texture);
+        }
+        // A nil mesh reference is an authoring hole, not a dependency; the
+        // render side warns once and keeps the emitter visible.
+        #[cfg(feature = "particles3d")]
+        if !effect.mesh.is_nil() {
+            ctx.add_dependency(effect.mesh.id());
         }
         for sub in &effect.sub_emitters {
             // A nil child reference is an authoring hole, not a dependency.
@@ -187,6 +195,53 @@ texture = "{texture_id}"
 
         assert_eq!(effect.texture, Some(texture_id));
         assert_eq!(ctx.dependencies, vec![texture_id]);
+    }
+
+    #[cfg(feature = "particles3d")]
+    #[test]
+    fn registers_mesh_as_dependency() {
+        let mesh_id = AssetId::new();
+        let toml = format!(
+            r#"
+type = "acacia.particles.ParticleEffect"
+spawn_rate = 10.0
+speed_range = [1.0, 1.0]
+lifetime_range = [1.0, 1.0]
+max_particles = 32
+render_mode = "Mesh"
+mesh = "{mesh_id}"
+"#,
+        );
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let effect = ParticleEffectLoader
+            .load(&bake(toml.as_bytes()), &mut ctx)
+            .expect("effect with mesh should load");
+
+        assert_eq!(effect.render_mode, RenderMode::Mesh);
+        assert_eq!(effect.mesh.id(), mesh_id);
+        assert_eq!(ctx.dependencies, vec![mesh_id]);
+    }
+
+    #[cfg(feature = "particles3d")]
+    #[test]
+    fn omitted_mesh_is_not_a_dependency() {
+        let toml = r#"
+type = "acacia.particles.ParticleEffect"
+spawn_rate = 10.0
+speed_range = [1.0, 1.0]
+lifetime_range = [1.0, 1.0]
+max_particles = 32
+render_mode = "Mesh"
+"#;
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let effect = ParticleEffectLoader
+            .load(&bake(toml.as_bytes()), &mut ctx)
+            .expect("effect without mesh should load");
+
+        assert!(effect.mesh.is_nil());
+        assert!(ctx.dependencies.is_empty());
     }
 
     #[test]

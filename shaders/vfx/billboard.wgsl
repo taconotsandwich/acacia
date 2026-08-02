@@ -95,6 +95,52 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     return out;
 }
 
+// Geometry vertex stream shared by the two modes that build their own
+// triangles instead of expanding the unit quad:
+//   Vertex slot 0 = CPU-built VfxGeometryVertex (see src/geometry.rs).
+//   Vertex slot 1 = the same per-instance ParticleInstance3D as vs_main.
+// Trail ribbons bind ONE identity instance, because their vertices are already
+// world-space; mesh instancing binds the emitter's real instance buffer and
+// places one mesh-local copy per particle.
+struct GeometryVertexInput {
+    // Slot 0: CPU-built geometry. Location 7 keeps clear of the instance block.
+    @location(0) position: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(7) color: vec4<f32>,
+    // Slot 1: per-instance.
+    @location(2) instance_position: vec3<f32>,
+    @location(3) size: f32,
+    @location(4) instance_color: u32,
+    @location(5) rotation: f32,
+    @location(6) uv_rect: vec4<f32>,
+};
+
+@vertex
+fn vs_geometry(in: GeometryVertexInput) -> VertexOutput {
+    // Scale, yaw about world +Y, then translate. A scalar per-particle
+    // rotation has no meaning as a full orientation, and yaw is the reading
+    // that keeps scattered meshes standing upright. The identity instance
+    // (position 0, size 1, rotation 0, white) leaves world-space ribbon
+    // vertices exactly where the CPU placed them.
+    let scaled = in.position * in.size;
+    let cos_r = cos(in.rotation);
+    let sin_r = sin(in.rotation);
+    let rotated = vec3<f32>(
+        scaled.x * cos_r + scaled.z * sin_r,
+        scaled.y,
+        -scaled.x * sin_r + scaled.z * cos_r,
+    );
+    let world_pos = in.instance_position + rotated;
+
+    var out: VertexOutput;
+    out.clip_position = view.view_projection * vec4<f32>(world_pos, 1.0);
+    out.uv = mix(in.uv_rect.xy, in.uv_rect.zw, in.uv);
+    // Vertex color carries the ribbon's per-sample taper (or the mesh's own
+    // vertex color); the instance color carries the emitter's tint.
+    out.tint = unpack4x8unorm(in.instance_color) * in.color;
+    return out;
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Sample the particle texture and modulate by the instance color. The

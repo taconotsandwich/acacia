@@ -514,6 +514,17 @@ pub struct ParticleEffect {
     /// unit resolves this id into a real texture handle.
     #[serde(default)]
     pub texture: Option<AssetId>,
+    /// Mesh instanced once per particle by [`RenderMode::Mesh`]. Nil (the
+    /// default) means the effect authored none, and a `Mesh` effect without one
+    /// has nothing to instance — the render prep warns and draws billboards
+    /// rather than silently rendering nothing.
+    ///
+    /// Typed as [`AssetRef<Mesh>`] for the same reason the `MeshSurface` shape
+    /// is: `Mesh` is reachable through the `acacia-mesh` dependency the 3D
+    /// feature already pulls in. The loader registers it as a load dependency.
+    #[cfg(feature = "particles3d")]
+    #[serde(default)]
+    pub mesh: AssetRef<Mesh>,
     /// Optional distance LOD configuration. `None` (default) disables LOD: the
     /// emitter always spawns at the full rate. See [`LodConfig`] and
     /// [`crate::lod::lod_spawn_scale`].
@@ -549,6 +560,8 @@ impl Default for ParticleEffect {
             bursts: Vec::new(),
             soft_distance: None,
             texture: None,
+            #[cfg(feature = "particles3d")]
+            mesh: AssetRef::nil(),
             lod: None,
             events: EventConfig::default(),
             culling: CullingConfig::default(),

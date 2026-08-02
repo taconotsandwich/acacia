@@ -349,9 +349,108 @@ fn sheet_grid(effect: &ParticleEffect) -> Option<(u32, u32)> {
     })
 }
 
+/// The mesh an effect authored for [`RenderMode::Mesh`], `None` when it
+/// authored none. A nil id counts as none, exactly like [`effect_texture`].
+///
+/// Always `None` without the 3D feature: the authored field is typed
+/// `AssetRef<Mesh>` and `Mesh` only exists when `acacia-mesh` is in the build.
+fn effect_mesh(effect: &ParticleEffect) -> Option<AssetId> {
+    #[cfg(feature = "particles3d")]
+    {
+        (!effect.mesh.is_nil()).then(|| effect.mesh.id())
+    }
+    #[cfg(not(feature = "particles3d"))]
+    {
+        let _ = effect;
+        None
+    }
+}
+
+/// The draw an emitter issues for its effect's `mode`, given the `mesh` that
+/// effect authored (see [`effect_mesh`]).
+///
+/// The one place the authored render mode is turned into a draw shape, so the
+/// prep, the upload, and the draw loop cannot disagree about what an emitter
+/// renders as. Pure, so the mapping is unit-testable without a device.
+fn emitter_draw_for_mode(mode: RenderMode, mesh: Option<AssetId>) -> EmitterDraw {
+    match mode {
+        RenderMode::Billboard | RenderMode::StretchedBillboard => EmitterDraw::Billboard,
+        RenderMode::Trail => EmitterDraw::Trail,
+        // Nothing to instance: keep the emitter visible as billboards rather
+        // than dropping it, and let the caller warn about the authoring hole.
+        RenderMode::Mesh => mesh.map_or(EmitterDraw::Billboard, EmitterDraw::Mesh),
+    }
+}
+
+/// [`emitter_draw_for_mode`] for a resolved effect, warning **once** per effect
+/// when it renders as `Mesh` but authored no mesh to instance.
+///
+/// The warn-once set is owned by the prep scratch and never cleared, so the
+/// authoring hole is reported the first time the effect is drawn instead of
+/// every frame it is on screen.
+fn draw_for_effect(
+    effect: &ParticleEffect,
+    effect_id: AssetId,
+    warned: &mut HashSet<AssetId>,
+) -> EmitterDraw {
+    let draw = emitter_draw_for_mode(effect.render_mode, effect_mesh(effect));
+    if effect.render_mode == RenderMode::Mesh
+        && draw == EmitterDraw::Billboard
+        && warned.insert(effect_id)
+    {
+        tracing::warn!(
+            effect = %effect_id,
+            "particle effect renders as Mesh but authors no mesh to instance; drawing billboards instead"
+        );
+    }
+    draw
+}
+
+/// The view axis a trail ribbon is widened against: the camera's forward
+/// direction, so the ribbon turns its width toward the viewer instead of
+/// collapsing to a line. A ribbon is symmetric about its centerline, so the
+/// sign of the axis does not matter.
+#[cfg(feature = "particles3d")]
+fn camera_facing(transform: &GlobalTransform3D) -> Vec3 {
+    (transform.rotation * Vec3::Z).normalize_or_zero()
+}
+
+/// Resolve `mesh` through the [`AssetServer`] and build its instanced geometry.
+///
+/// Returns `false` (leaving the buffers empty) when the mesh id is unknown or
+/// still loading, so the emitter simply draws nothing this frame and the upload
+/// is retried next — the same "wait for the asset" behaviour the particle
+/// texture path has. Mirrors [`resolve_effect_texture`]'s resolution chain:
+/// prefer an existing handle, else start a load that lands on a later frame.
+#[cfg(feature = "particles3d")]
+fn resolve_mesh_geometry(
+    world: &World,
+    mesh: AssetId,
+    vertices: &mut Vec<VfxGeometryVertex>,
+    indices: &mut Vec<u32>,
+) -> bool {
+    vertices.clear();
+    indices.clear();
+    let Some(server) = world.get_resource::<AssetServer>() else {
+        return false;
+    };
+    let Some(handle) = server
+        .get_handle::<Mesh>(mesh)
+        .or_else(|| server.has_catalog_entry(mesh).then(|| server.load::<Mesh>(mesh)))
+    else {
+        return false;
+    };
+    let Some(asset) = handle.get() else {
+        return false;
+    };
+    crate::geometry::build_mesh_geometry(&asset, vertices, indices);
+    !indices.is_empty()
+}
+
 /// Stretch factor for the view uniform given an effect's render mode. Only
-/// `StretchedBillboard` enables the (uniform) stretch; everything else uses 0.0
-/// (plain billboard) — including `Mesh`/`Trail`, which fall back to billboard.
+/// `StretchedBillboard` enables the (uniform) stretch; every other mode uses
+/// 0.0 — `Billboard` because it is unstretched, and `Mesh`/`Trail` because
+/// they build their own geometry and never expand the shared unit quad.
 fn stretch_for_mode(mode: RenderMode) -> f32 {
     match mode {
         RenderMode::StretchedBillboard => 2.0,

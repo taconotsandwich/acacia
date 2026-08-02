@@ -99,6 +99,15 @@ macro_rules! define_emitter_sub_emitters {
                     };
                     let modifiers = child.$modifiers_method();
                     crate::sub_emitter::advance_sub_particles(sub, &modifiers, dt);
+                    // Released particles render with the *child* effect's
+                    // mode, so a ribbon child records its own history here —
+                    // children advance through their own loop, not through
+                    // `simulate_emitter`, which is where the parent records.
+                    if child.render_mode == crate::effect::RenderMode::Trail {
+                        let particles = sub.particles_mut();
+                        particles.enable_trail();
+                        particles.record_trail();
+                    }
                 }
             }
 

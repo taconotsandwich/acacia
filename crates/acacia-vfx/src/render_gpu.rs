@@ -33,7 +33,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use crate::effect::{EmitterShapeDesc, ParticleEffect};
+use crate::effect::{EmitterShapeDesc, ParticleEffect, RenderMode};
 use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::gpu::variant::WORKGROUP_SIZE;
 use crate::gpu::{

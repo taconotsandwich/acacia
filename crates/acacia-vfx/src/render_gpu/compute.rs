@@ -246,6 +246,20 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             fall_back_to_cpu.push(entity);
             continue;
         }
+        // The GPU draw is a vertex-pull billboard: a ribbon needs each
+        // particle's recent positions and an instanced mesh needs the authored
+        // mesh's geometry, neither of which this path builds. Hand the emitter
+        // to the CPU backend, which draws both, instead of quietly rendering
+        // the wrong thing.
+        if matches!(effect.render_mode, RenderMode::Trail | RenderMode::Mesh) {
+            tracing::warn!(
+                entity = ?entity,
+                render_mode = ?effect.render_mode,
+                "particle effect authors a render mode only the CPU backend draws; simulating this emitter on the CPU"
+            );
+            fall_back_to_cpu.push(entity);
+            continue;
+        }
         let world_pos = world
             .get_component::<GlobalTransform3D>(entity)
             .map(|t| t.position)

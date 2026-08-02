@@ -67,7 +67,7 @@ mod tests {
     fn stretch_only_for_stretched_billboard() {
         assert_eq!(stretch_for_mode(RenderMode::Billboard), 0.0);
         assert!(stretch_for_mode(RenderMode::StretchedBillboard) > 0.0);
-        // Mesh/Trail fall back to billboard => no stretch.
+        // Mesh/Trail build their own geometry, so the quad stretch is unused.
         assert_eq!(stretch_for_mode(RenderMode::Mesh), 0.0);
         assert_eq!(stretch_for_mode(RenderMode::Trail), 0.0);
     }

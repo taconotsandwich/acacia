@@ -96,6 +96,29 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
     }
 }
 
+/// Record what an emitter draws and, for a ribbon, build this frame's strip
+/// from its particles' recorded position history.
+///
+/// A mesh draw stages nothing here: its vertices come from the asset, not from
+/// per-frame particle state, so the upload phase reads them straight out of the
+/// resolved mesh instead of copying them through the scratch buffers.
+fn stage_geometry<V: ParticleVec>(
+    upload: &mut VfxInstanceUpload,
+    draw: EmitterDraw,
+    particles: &ParticleBuffer<V>,
+    facing: Vec3,
+) {
+    upload.draw = draw;
+    if draw == EmitterDraw::Trail {
+        crate::geometry::build_trail_geometry(
+            particles,
+            facing,
+            &mut upload.vertices,
+            &mut upload.indices,
+        );
+    }
+}
+
 /// `PreRender`: for every CPU 3D or 2D particle emitter that is playing/paused with
 /// live particles, build a (optionally sorted) instance list and upload it
 /// into that emitter's cached GPU buffer.
@@ -123,13 +146,17 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         .expect("GpuDevice confirmed present above")
         .clone();
     #[cfg(feature = "particles3d")]
-    let camera_pos_3d = active_camera(world)
-        .map(|(_, xf)| camera_world_position(&xf))
-        .unwrap_or(Vec3::ZERO);
+    let (camera_pos_3d, camera_facing_3d) = active_camera(world)
+        .map(|(_, xf)| (camera_world_position(&xf), camera_facing(&xf)))
+        .unwrap_or((Vec3::ZERO, Vec3::Z));
     #[cfg(feature = "particles2d")]
     let camera_pos_2d = active_camera_2d(world)
         .map(|(_, pos)| camera2d_world_position(pos))
         .unwrap_or(Vec3::ZERO);
+    // The 2D view uniform pins right = +X and up = +Y, so the 2D view axis is
+    // always +Z and ribbons widen inside the z = 0 sprite plane.
+    #[cfg(feature = "particles2d")]
+    let camera_facing_2d = Vec3::Z;
 
     let mut scratch = world
         .remove_resource::<VfxInstancePrepScratch>()
@@ -177,6 +204,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 if emitter.particle_count() > 0 {
                     let effect = resolve_effect(world, emitter);
                     let grid = sheet_grid(&effect);
+                    let draw = draw_for_effect(
+                        &effect,
+                        emitter.effect.id(),
+                        &mut scratch.warned_meshless,
+                    );
                     {
                         let upload = scratch.next_upload(key);
                         instance::build_instances_into(
@@ -187,6 +219,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
                             sort_back_to_front(&mut upload.instances, camera_pos_3d);
                         }
+                        stage_geometry(upload, draw, emitter.particles(), camera_facing_3d);
                         // The authored texture the draw loop binds for this emitter
                         // (uploaded separately by the texture prep system).
                         upload.texture = effect_texture(&effect);
@@ -211,6 +244,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                     let sub_key = EmitterKey::three_d_sub(entity, index as u32);
                     let child = resolve_effect_ref(world, sub.effect());
                     let grid = sheet_grid(&child);
+                    let draw = draw_for_effect(
+                        &child,
+                        sub.effect().id(),
+                        &mut scratch.warned_meshless,
+                    );
                     {
                         let upload = scratch.next_upload(sub_key);
                         instance::build_instances_into(
@@ -221,6 +259,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         if matches!(child.sorting, crate::effect::SortMode::PerParticle) {
                             sort_back_to_front(&mut upload.instances, camera_pos_3d);
                         }
+                        stage_geometry(upload, draw, sub.particles(), camera_facing_3d);
                         upload.texture = effect_texture(&child);
                         upload.max_particles = sub
                             .particles()
@@ -259,6 +298,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 if emitter.particle_count() > 0 {
                     let effect = resolve_effect_2d(world, emitter);
                     let grid = sheet_grid(&effect);
+                    let draw = draw_for_effect(
+                        &effect,
+                        emitter.effect.id(),
+                        &mut scratch.warned_meshless,
+                    );
                     {
                         let upload = scratch.next_upload(key);
                         instance::build_instances_into(
@@ -269,6 +313,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
                             sort_back_to_front(&mut upload.instances, camera_pos_2d);
                         }
+                        stage_geometry(upload, draw, emitter.particles(), camera_facing_2d);
                         upload.texture = effect_texture(&effect);
 
                         upload.max_particles = emitter
@@ -287,6 +332,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                     let sub_key = EmitterKey::two_d_sub(entity, index as u32);
                     let child = resolve_effect_ref(world, sub.effect());
                     let grid = sheet_grid(&child);
+                    let draw = draw_for_effect(
+                        &child,
+                        sub.effect().id(),
+                        &mut scratch.warned_meshless,
+                    );
                     {
                         let upload = scratch.next_upload(sub_key);
                         instance::build_instances_into(
@@ -297,6 +347,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         if matches!(child.sorting, crate::effect::SortMode::PerParticle) {
                             sort_back_to_front(&mut upload.instances, camera_pos_2d);
                         }
+                        stage_geometry(upload, draw, sub.particles(), camera_facing_2d);
                         upload.texture = effect_texture(&child);
                         upload.max_particles = sub
                             .particles()
@@ -323,17 +374,54 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         world.insert_resource(scratch);
         return;
     }
-    {
-        for up in scratch.active_uploads() {
-            match resources.ensure_emitter_buffer(&gpu, up.key, up.max_particles) {
-                Ok(entry) => {
-                    entry.texture = up.texture;
-                    match gpu.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances)) {
-                        Ok(_) => entry.count = up.instances.len() as u32,
-                        Err(error) => tracing::warn!(%error, "failed to upload VFX instances"),
-                    }
+    // Reused across the mesh uploads in this loop; a mesh is copied out of its
+    // asset only when the emitter's mesh id actually changes, so these stay
+    // empty on the common frame.
+    #[cfg(feature = "particles3d")]
+    let mut mesh_vertices: Vec<VfxGeometryVertex> = Vec::new();
+    #[cfg(feature = "particles3d")]
+    let mut mesh_indices: Vec<u32> = Vec::new();
+    for up in scratch.active_uploads() {
+        match resources.ensure_emitter_buffer(&gpu, up.key, up.max_particles) {
+            Ok(entry) => {
+                entry.texture = up.texture;
+                entry.draw = up.draw;
+                match gpu.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances)) {
+                    Ok(_) => entry.count = up.instances.len() as u32,
+                    Err(error) => tracing::warn!(%error, "failed to upload VFX instances"),
                 }
-                Err(error) => tracing::warn!(%error, "failed to allocate VFX instance buffer"),
+            }
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate VFX instance buffer");
+                continue;
+            }
+        }
+        match up.draw {
+            EmitterDraw::Billboard => resources.clear_geometry(up.key),
+            // Ribbons follow live particle history, so they are rebuilt and
+            // re-uploaded every frame.
+            EmitterDraw::Trail => {
+                resources.upload_geometry(&gpu, up.key, &up.vertices, &up.indices, None)
+            }
+            // A mesh is static: upload it the first time this emitter names it
+            // (and again only if it names a different one).
+            EmitterDraw::Mesh(mesh) => {
+                #[cfg(feature = "particles3d")]
+                if resources.geometry_source(up.key) != Some(mesh)
+                    && resolve_mesh_geometry(world, mesh, &mut mesh_vertices, &mut mesh_indices)
+                {
+                    resources.upload_geometry(
+                        &gpu,
+                        up.key,
+                        &mesh_vertices,
+                        &mesh_indices,
+                        Some(mesh),
+                    );
+                }
+                #[cfg(not(feature = "particles3d"))]
+                {
+                    let _ = mesh;
+                }
             }
         }
     }

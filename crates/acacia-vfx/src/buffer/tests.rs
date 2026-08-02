@@ -138,6 +138,79 @@ mod tests {
         ]
     }
 
+    #[test]
+    fn trail_history_is_off_until_enabled() {
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(2);
+        buf.push(Vec3::X, Vec3::ZERO, 1.0);
+        assert!(buf.trails().is_none());
+        buf.enable_trail();
+        assert_eq!(buf.trails().map(<[[Vec3; TRAIL_SAMPLES]]>::len), Some(1));
+    }
+
+    #[test]
+    fn enabling_trail_seeds_live_particles_at_their_position() {
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(2);
+        buf.push(Vec3::new(4.0, 5.0, 6.0), Vec3::ZERO, 1.0);
+        buf.enable_trail();
+        // Every sample is the particle's own position, so the first ribbon is a
+        // point at the particle rather than a streak from the origin.
+        for sample in buf.trails().expect("trail enabled")[0] {
+            assert_eq!(sample, Vec3::new(4.0, 5.0, 6.0));
+        }
+    }
+
+    #[test]
+    fn pushed_particle_starts_with_a_flat_history() {
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(2);
+        buf.enable_trail();
+        buf.push(Vec3::new(-1.0, 0.0, 0.0), Vec3::ZERO, 1.0);
+        assert_eq!(
+            buf.trails().expect("trail enabled")[0],
+            [Vec3::new(-1.0, 0.0, 0.0); TRAIL_SAMPLES]
+        );
+    }
+
+    #[test]
+    fn record_trail_pushes_newest_sample_to_the_front() {
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(1);
+        buf.enable_trail();
+        buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
+        for step in 1..=3 {
+            buf.positions_mut()[0] = Vec3::new(step as f32, 0.0, 0.0);
+            buf.record_trail();
+        }
+        let samples = buf.trails().expect("trail enabled")[0];
+        assert_eq!(samples[0], Vec3::new(3.0, 0.0, 0.0));
+        assert_eq!(samples[1], Vec3::new(2.0, 0.0, 0.0));
+        assert_eq!(samples[2], Vec3::new(1.0, 0.0, 0.0));
+        // Older-than-history samples still hold the spawn point.
+        assert_eq!(samples[3], Vec3::ZERO);
+    }
+
+    #[test]
+    fn record_trail_without_history_is_a_no_op() {
+        let mut buf = ParticleBuffer::<Vec2>::with_capacity(1);
+        buf.push(Vec2::ONE, Vec2::ZERO, 1.0);
+        buf.record_trail();
+        assert!(buf.trails().is_none());
+    }
+
+    #[test]
+    fn swap_remove_carries_trail_history_with_the_moved_particle() {
+        let mut buf = ParticleBuffer::<Vec3>::with_capacity(2);
+        buf.enable_trail();
+        buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
+        buf.push(Vec3::new(9.0, 0.0, 0.0), Vec3::ZERO, 1.0);
+        // Kill the first particle: the survivor's ribbon must move with it, not
+        // be inherited from the slot it landed in.
+        buf.swap_remove(0);
+        assert_eq!(buf.count(), 1);
+        assert_eq!(
+            buf.trails().expect("trail enabled")[0],
+            [Vec3::new(9.0, 0.0, 0.0); TRAIL_SAMPLES]
+        );
+    }
+
     proptest! {
         /// The phase-gate property: after any sequence of push/swap_remove ops,
         /// the buffer stays contiguous and matches a reference `Vec` model that

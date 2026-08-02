@@ -6,6 +6,7 @@ pub mod curve;
 pub mod effect;
 pub mod emitter;
 pub mod events;
+pub mod geometry;
 #[cfg(feature = "particles3d")]
 pub mod gpu;
 pub mod instance;
@@ -30,7 +31,7 @@ pub use budget::{
     should_simulate_while_culled, CullingConfig, VfxBudget, DEFAULT_CPU_BUDGET_BYTES,
     DEFAULT_GLOBAL_PARTICLE_BUDGET,
 };
-pub use buffer::{ParticleBuffer, ParticleVec};
+pub use buffer::{ParticleBuffer, ParticleVec, TRAIL_SAMPLES};
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
     Burst, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
@@ -43,6 +44,12 @@ pub use emitter::ParticleEmitter2D;
 pub use emitter::{EmitterState, GpuSpawnStep, ParticleBackend};
 pub use events::{
     CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent, ParticleDeathEvent,
+};
+#[cfg(feature = "particles3d")]
+pub use geometry::build_mesh_geometry;
+pub use geometry::{
+    build_trail_geometry, VfxGeometryVertex, TRAIL_INDICES_PER_PARTICLE,
+    TRAIL_VERTICES_PER_PARTICLE,
 };
 #[cfg(feature = "particles3d")]
 pub use gpu::{

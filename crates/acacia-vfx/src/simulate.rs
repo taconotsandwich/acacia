@@ -53,7 +53,7 @@ use glam::Vec3;
 use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::curve::Lerp;
-use crate::effect::ParticleEffect;
+use crate::effect::{ParticleEffect, RenderMode};
 #[cfg(feature = "particles3d")]
 use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]

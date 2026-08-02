@@ -11,6 +11,15 @@ pub use vector::ParticleVec;
 /// Untrusted asset data cannot request an unbounded CPU allocation.
 const MAX_PARTICLE_CAPACITY: u32 = 1 << 20; // 1_048_576
 
+/// Recent positions retained per particle for ribbon (trail) rendering.
+///
+/// A fixed constant rather than an authored knob: `RenderMode::Trail` carries no
+/// parameters on the authored surface, so the ribbon length is not something an
+/// asset can ask for. Eight samples give a visible ribbon at any frame rate and
+/// cost `8 * size_of::<V>()` bytes per particle — allocated only for emitters
+/// that actually render trails.
+pub const TRAIL_SAMPLES: usize = 8;
+
 /// Contiguous SoA storage for a single emitter's particles.
 ///
 /// Required fields (`position`, `velocity`, `age`, `lifetime`) are always
@@ -31,6 +40,11 @@ pub struct ParticleBuffer<V: ParticleVec> {
     rotation: Option<Vec<f32>>,
     angular_velocity: Option<Vec<f32>>,
     custom_data: Option<Vec<[f32; 4]>>,
+    /// Newest-first ring of the last [`TRAIL_SAMPLES`] positions per particle.
+    /// Lives here rather than in a render-side side table because
+    /// [`Self::swap_remove`] reorders slots: an index-keyed history kept
+    /// anywhere else would smear one dead particle's ribbon onto another.
+    trail: Option<Vec<[V; TRAIL_SAMPLES]>>,
 
     // Bookkeeping.
     count: u32,
@@ -60,6 +74,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             rotation: None,
             angular_velocity: None,
             custom_data: None,
+            trail: None,
             count: 0,
             capacity,
         }
@@ -126,6 +141,37 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         }
     }
 
+    /// Allocate the per-particle trail history.
+    ///
+    /// Every live particle's samples are seeded with its *current* position, so
+    /// a ribbon switched on mid-flight starts as a point at the particle rather
+    /// than a streak reaching back to the world origin. Idempotent.
+    pub fn enable_trail(&mut self) {
+        if self.trail.is_some() {
+            return;
+        }
+        let mut trail = vec![[V::zero(); TRAIL_SAMPLES]; self.capacity as usize];
+        for (samples, position) in trail.iter_mut().zip(&self.position[..self.count as usize]) {
+            *samples = [*position; TRAIL_SAMPLES];
+        }
+        self.trail = Some(trail);
+    }
+
+    /// Push every live particle's current position onto the front of its trail
+    /// history, dropping the oldest sample. A no-op when trails are disabled.
+    ///
+    /// Called once per simulation step, after integration, so sample `0` is
+    /// always the position the particle is drawn at this frame.
+    pub fn record_trail(&mut self) {
+        let Some(trail) = self.trail.as_mut() else {
+            return;
+        };
+        for (samples, position) in trail.iter_mut().zip(&self.position[..self.count as usize]) {
+            samples.copy_within(0..TRAIL_SAMPLES - 1, 1);
+            samples[0] = *position;
+        }
+    }
+
     /// Append a particle with `age = 0.0`.
     ///
     /// Any enabled optional field is reset to its default in the new slot.
@@ -154,6 +200,12 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         }
         if let Some(custom_data) = self.custom_data.as_mut() {
             custom_data[i] = [0.0; 4];
+        }
+        if let Some(trail) = self.trail.as_mut() {
+            // A new particle's whole history is its spawn point: its ribbon
+            // grows out of the spawn position instead of snapping in from
+            // whatever the recycled slot held.
+            trail[i] = [position; TRAIL_SAMPLES];
         }
 
         self.count += 1;
@@ -198,6 +250,9 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             }
             if let Some(custom_data) = self.custom_data.as_mut() {
                 custom_data[i] = custom_data[last];
+            }
+            if let Some(trail) = self.trail.as_mut() {
+                trail[i] = trail[last];
             }
         }
         self.count -= 1;
@@ -325,6 +380,12 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     pub fn custom_data_mut(&mut self) -> Option<&mut [[f32; 4]]> {
         let count = self.count as usize;
         self.custom_data.as_deref_mut().map(|d| &mut d[..count])
+    }
+
+    /// Live particles' trail history (newest sample first), if enabled.
+    #[inline]
+    pub fn trails(&self) -> Option<&[[V; TRAIL_SAMPLES]]> {
+        self.trail.as_deref().map(|t| &t[..self.count as usize])
     }
 }
 

@@ -428,6 +428,17 @@ pub fn simulate_emitter<V, S, R>(
         }
     }
 
+    // 7b. Record this step's positions for a ribbon-rendered effect. The
+    //     history lives in the particle buffer (not a render-side table) so
+    //     the kill pass's swap-remove carries each particle's own trail with
+    //     it. `enable_trail` is idempotent and seeds from the current
+    //     positions, so an effect switched to `Trail` mid-flight starts from a
+    //     point rather than a streak out of the world origin.
+    if inputs.effect.render_mode == RenderMode::Trail {
+        state.particles.enable_trail();
+        state.particles.record_trail();
+    }
+
     // 8. Kill expired particles. When death events are enabled, capture each
     //    dying particle's final state before the swap-remove; otherwise use the
     //    allocation-free fast path.

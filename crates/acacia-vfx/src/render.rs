@@ -37,9 +37,18 @@
 //!   per-particle velocity stretch needs a velocity vertex attribute and is a
 //!   documented follow-up; until then a stretched emitter still renders
 //!   (stretched billboards), it just uses a uniform factor.
-//! * [`RenderMode::Mesh`] and [`RenderMode::Trail`] — fall back to the
-//!   billboard path for this commit (documented). Mesh instancing and trail
-//!   ribbon geometry are separate units.
+//! * [`RenderMode::Trail`] — implemented as a ribbon: the simulation records
+//!   each particle's last [`TRAIL_SAMPLES`](crate::TRAIL_SAMPLES) positions and
+//!   the prep builds one connected triangle strip per particle, tapering to
+//!   nothing at the tail. The strip is world-space, so it draws through a
+//!   second pipeline entry point (`vs_geometry`) against a single identity
+//!   instance.
+//! * [`RenderMode::Mesh`] — implemented as mesh instancing: the effect's
+//!   authored `mesh` is uploaded once per emitter and drawn once per particle
+//!   through the same `vs_geometry` entry point, which applies the particle's
+//!   size, rotation, position, and color. An effect that selects `Mesh` without
+//!   authoring one warns once and keeps drawing billboards, so authored
+//!   particles are never dropped.
 //!
 //! ## Soft particles
 //!
@@ -56,12 +65,14 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::effect::{ParticleEffect, RenderMode};
 #[cfg(feature = "particles3d")]
 use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleEmitter2D;
 use crate::emitter::{EmitterState, ParticleBackend};
+use crate::geometry::VfxGeometryVertex;
 use crate::instance::{self, ParticleInstance3D};
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
@@ -72,6 +83,8 @@ use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 use acacia_image::{Image, ImageFormat};
 use acacia_loader::AssetServer;
+#[cfg(feature = "particles3d")]
+use acacia_mesh::Mesh;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
@@ -96,3 +109,4 @@ include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/feature.rs");
 include!("render/tests.rs");
+include!("render/geometry_tests.rs");

@@ -121,7 +121,7 @@ impl RenderFeature for VfxBillboardFeature {
                 );
 
                 for (key, entry) in &resources.emitter_instances {
-                    if entry.count == 0 {
+                    if entry.count == 0 || entry.draw != EmitterDraw::Billboard {
                         continue;
                     }
                     let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
@@ -139,6 +139,49 @@ impl RenderFeature for VfxBillboardFeature {
                     pass.set_bind_group(1, resources.texture_bind_group(entry.texture), &[]);
                     pass.set_vertex_buffer(1, entry.buffer.slice(..));
                     pass.draw_indexed(0..6, 0, 0..entry.count);
+                }
+
+                // Trail ribbons and instanced meshes: same view/texture
+                // bindings, same pipeline, different vertex source and instance
+                // range. A ribbon's vertices are already world-space so it
+                // draws one identity instance over the emitter's whole strip
+                // set; a mesh draws one instance per particle.
+                pass.set_pipeline(&resources.geometry_pipeline);
+                for (key, entry) in &resources.emitter_instances {
+                    let Some(geometry) = entry.geometry.as_ref() else {
+                        continue;
+                    };
+                    if entry.count == 0 || geometry.index_count == 0 {
+                        continue;
+                    }
+                    let instances = match entry.draw {
+                        EmitterDraw::Trail => {
+                            pass.set_vertex_buffer(
+                                1,
+                                resources.identity_instance_buffer.slice(..),
+                            );
+                            0..1
+                        }
+                        EmitterDraw::Mesh(_) => {
+                            pass.set_vertex_buffer(1, entry.buffer.slice(..));
+                            0..entry.count
+                        }
+                        EmitterDraw::Billboard => continue,
+                    };
+                    let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
+                        #[cfg(feature = "particles3d")]
+                        VfxEmitterView::ThreeD => view.bind_group(),
+                        #[cfg(feature = "particles2d")]
+                        VfxEmitterView::TwoD => view.bind_group_2d(),
+                    };
+                    pass.set_bind_group(0, view_bind_group, &[]);
+                    pass.set_bind_group(1, resources.texture_bind_group(entry.texture), &[]);
+                    pass.set_vertex_buffer(0, geometry.vertex_buffer.slice(..));
+                    pass.set_index_buffer(
+                        geometry.index_buffer.slice(..),
+                        acacia_gpu::api::IndexFormat::Uint32,
+                    );
+                    pass.draw_indexed(0..geometry.index_count, 0, instances);
                 }
             });
         });

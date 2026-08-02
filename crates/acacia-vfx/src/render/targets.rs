@@ -136,6 +136,20 @@ pub const UNIT_QUAD_VERTICES: [VfxQuadVertex; 4] = [
 /// Six indices for two triangles covering the unit quad.
 pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 
+/// The single instance a trail ribbon draw binds at slot 1.
+///
+/// [`build_trail_geometry`](crate::geometry::build_trail_geometry) emits ribbon
+/// vertices already in world space with the taper baked into the vertex color,
+/// so the vertex stage must place them unchanged: no offset, unit scale, no
+/// rotation, and an all-white tint that leaves the vertex color alone.
+pub const IDENTITY_INSTANCE: ParticleInstance3D = ParticleInstance3D {
+    position: [0.0, 0.0, 0.0],
+    size: 1.0,
+    color: instance::DEFAULT_PARTICLE_COLOR,
+    rotation: 0.0,
+    uv_rect: instance::FULL_UV_RECT,
+};
+
 pub(crate) fn quad_vertex_buffer_layout() -> acacia_gpu::api::VertexBufferLayout<'static> {
     const ATTRS: &[acacia_gpu::api::VertexAttribute] = &[
         acacia_gpu::api::VertexAttribute {
@@ -151,6 +165,35 @@ pub(crate) fn quad_vertex_buffer_layout() -> acacia_gpu::api::VertexBufferLayout
     ];
     acacia_gpu::api::VertexBufferLayout {
         array_stride: std::mem::size_of::<VfxQuadVertex>() as u64,
+        step_mode: acacia_gpu::api::VertexStepMode::Vertex,
+        attributes: ATTRS,
+    }
+}
+
+/// Slot-0 layout for the geometry pipeline: the CPU-built
+/// [`VfxGeometryVertex`] stream shared by trail ribbons and instanced meshes.
+/// `@location(7)` for the vertex color keeps clear of the `2..=6` block the
+/// per-instance layout occupies at slot 1.
+pub(crate) fn geometry_vertex_buffer_layout() -> acacia_gpu::api::VertexBufferLayout<'static> {
+    const ATTRS: &[acacia_gpu::api::VertexAttribute] = &[
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x3,
+            offset: 0,
+            shader_location: 0,
+        },
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x2,
+            offset: 12,
+            shader_location: 1,
+        },
+        acacia_gpu::api::VertexAttribute {
+            format: acacia_gpu::api::VertexFormat::Float32x4,
+            offset: 20,
+            shader_location: 7,
+        },
+    ];
+    acacia_gpu::api::VertexBufferLayout {
+        array_stride: std::mem::size_of::<VfxGeometryVertex>() as u64,
         step_mode: acacia_gpu::api::VertexStepMode::Vertex,
         attributes: ATTRS,
     }
@@ -246,26 +289,74 @@ fn particle_blend_state() -> acacia_gpu::api::BlendState {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn create_billboard_pipeline(
-    gpu: &GpuDevice,
-    shader: &acacia_gpu::api::ShaderModule,
-    view_bgl: &acacia_gpu::api::BindGroupLayout,
-    texture_bgl: &acacia_gpu::api::BindGroupLayout,
+/// The shared inputs both CPU particle pipelines are built against: one shader
+/// module (the billboard WGSL carries both vertex entry points), the two
+/// bind-group layouts, and the attachment formats.
+#[derive(Clone, Copy)]
+struct ParticlePipelineInputs<'a> {
+    shader: &'a acacia_gpu::api::ShaderModule,
+    view_bgl: &'a acacia_gpu::api::BindGroupLayout,
+    texture_bgl: &'a acacia_gpu::api::BindGroupLayout,
     color_format: acacia_gpu::api::TextureFormat,
     depth_format: acacia_gpu::api::TextureFormat,
     sample_count: u32,
+}
+
+/// The camera-facing billboard pipeline: unit quad at slot 0, one instance per
+/// particle at slot 1, expanded by `vs_main`.
+fn create_billboard_pipeline(
+    gpu: &GpuDevice,
+    inputs: &ParticlePipelineInputs<'_>,
 ) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
+    create_particle_pipeline(
+        gpu,
+        inputs,
+        "acacia.particles.billboard",
+        "vs_main",
+        &[quad_vertex_buffer_layout(), instance::vertex_buffer_layout()],
+    )
+}
+
+/// The CPU-built geometry pipeline: a [`VfxGeometryVertex`] stream at slot 0,
+/// the same per-instance layout at slot 1, placed by `vs_geometry`. Serves
+/// both trail ribbons (one identity instance) and mesh instancing (one instance
+/// per particle) — the two differ only in the buffers the draw binds.
+fn create_geometry_pipeline(
+    gpu: &GpuDevice,
+    inputs: &ParticlePipelineInputs<'_>,
+) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
+    create_particle_pipeline(
+        gpu,
+        inputs,
+        "acacia.particles.geometry",
+        "vs_geometry",
+        &[
+            geometry_vertex_buffer_layout(),
+            instance::vertex_buffer_layout(),
+        ],
+    )
+}
+
+fn create_particle_pipeline(
+    gpu: &GpuDevice,
+    inputs: &ParticlePipelineInputs<'_>,
+    label: &str,
+    vertex_entry: &str,
+    vertex_layouts: &[acacia_gpu::api::VertexBufferLayout<'_>],
+) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
+    let ParticlePipelineInputs {
+        shader,
+        view_bgl,
+        texture_bgl,
+        color_format,
+        depth_format,
+        sample_count,
+    } = *inputs;
     let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-        label: Some("acacia.particles.billboard.pipeline_layout"),
+        label: Some(label),
         bind_group_layouts: &[Some(view_bgl), Some(texture_bgl)],
         immediate_size: 0,
     })?;
-
-    let vertex_layouts = [
-        quad_vertex_buffer_layout(),
-        instance::vertex_buffer_layout(),
-    ];
 
     let color_target = acacia_gpu::api::ColorTargetState {
         format: color_format,
@@ -274,16 +365,18 @@ fn create_billboard_pipeline(
     };
 
     gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-        label: Some("acacia.particles.billboard.pipeline"),
+        label: Some(label),
         layout: Some(&layout),
         vertex: acacia_gpu::api::VertexState {
             module: shader,
-            entry_point: Some("vs_main"),
-            buffers: &vertex_layouts,
+            entry_point: Some(vertex_entry),
+            buffers: vertex_layouts,
             compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         },
         fragment: Some(acacia_gpu::api::FragmentState {
             module: shader,
+            // One fragment stage for both vertex entry points: every particle
+            // draw samples the emitter's texture and modulates by the tint.
             entry_point: Some("fs_main"),
             targets: &[Some(color_target)],
             compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),

@@ -57,6 +57,26 @@ impl EmitterKey {
     }
 }
 
+/// What an emitter's cached buffers are drawn as, decided per frame from its
+/// effect's [`RenderMode`] by [`emitter_draw_for_mode`].
+///
+/// The three variants are the three draw shapes the render path can issue, not
+/// a restatement of the authored enum: `StretchedBillboard` shares the
+/// billboard draw (it only changes the view uniform's stretch), and a `Mesh`
+/// effect that authored no mesh has nothing to instance so it also draws
+/// billboards.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum EmitterDraw {
+    /// The shared unit quad, one camera-facing instance per particle.
+    #[default]
+    Billboard,
+    /// A CPU-built ribbon strip through each particle's recorded positions,
+    /// drawn as a single identity instance over the emitter's whole geometry.
+    Trail,
+    /// The named authored mesh, one instance per particle.
+    Mesh(AssetId),
+}
+
 /// Per-emitter GPU instance buffer, sized to the emitter's max particles and
 /// reused across frames via `queue.write_buffer`.
 struct EmitterInstances {
@@ -70,6 +90,61 @@ struct EmitterInstances {
     /// prep so the draw loop can pick the emitter's own `@group(1)` bind group.
     /// `None` = the effect authored no texture (default 1x1 white).
     texture: Option<AssetId>,
+    /// What this emitter's buffers are drawn as, recorded during prep.
+    draw: EmitterDraw,
+    /// CPU-built geometry for the non-billboard draws. `None` for billboards
+    /// and for a mesh whose asset has not resolved yet.
+    geometry: Option<EmitterGeometry>,
+}
+
+/// Per-emitter vertex + index buffers for a [`EmitterDraw::Trail`] or
+/// [`EmitterDraw::Mesh`] draw.
+///
+/// Kept per emitter rather than in a shared per-mesh cache because a ribbon is
+/// rebuilt from live particle state every frame anyway; `source` is what keeps
+/// a *static* mesh from being re-uploaded once per frame alongside it.
+struct EmitterGeometry {
+    /// Vertex buffer holding [`VfxGeometryVertex`]s at slot 0.
+    vertex_buffer: acacia_gpu::api::Buffer,
+    /// Capacity in vertices.
+    vertex_capacity: u32,
+    /// `Uint32` index buffer.
+    index_buffer: acacia_gpu::api::Buffer,
+    /// Capacity in indices.
+    index_capacity: u32,
+    /// Indices uploaded this frame (the draw range). `0` skips the draw.
+    index_count: u32,
+    /// Mesh asset the uploaded vertices came from, so an unchanged mesh is
+    /// uploaded once instead of every frame. `None` for trail ribbons, which
+    /// are rebuilt from this frame's particle history.
+    source: Option<AssetId>,
+}
+
+impl EmitterGeometry {
+    fn new(gpu: &GpuDevice, vertices: u32, indices: u32) -> Result<Self, GpuError> {
+        let vertex_capacity = vertices.max(1);
+        let index_capacity = indices.max(1);
+        let vertex_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+            label: Some("acacia.particles.geometry_vb"),
+            size: vertex_capacity as u64 * std::mem::size_of::<VfxGeometryVertex>() as u64,
+            usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })?;
+        let index_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+            label: Some("acacia.particles.geometry_ib"),
+            size: index_capacity as u64 * std::mem::size_of::<u32>() as u64,
+            usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })?;
+        Ok(Self {
+            vertex_buffer,
+            vertex_capacity,
+            index_buffer,
+            index_capacity,
+            index_count: 0,
+            source: None,
+        })
+    }
 }
 
 /// Cached GPU resources shared across all particle draws. Created once at
@@ -85,10 +160,15 @@ pub struct VfxRenderResources {
     pub texture_bgl: acacia_gpu::api::BindGroupLayout,
     /// The billboard render pipeline.
     pub pipeline: acacia_gpu::api::RenderPipeline,
+    /// The CPU-built geometry pipeline, drawing trail ribbons and instanced
+    /// meshes from the same shader module's `vs_geometry` entry point.
+    pub geometry_pipeline: acacia_gpu::api::RenderPipeline,
     /// Unit quad vertex buffer (slot 0).
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer (6 u16).
     pub quad_index_buffer: acacia_gpu::api::Buffer,
+    /// The one [`IDENTITY_INSTANCE`] a trail ribbon draw binds at slot 1.
+    pub identity_instance_buffer: acacia_gpu::api::Buffer,
     /// Shared sampler bound at group 1 binding 1.
     pub sampler: acacia_gpu::api::Sampler,
     /// Default 1x1 white texture view used when an emitter has no resolved
@@ -133,15 +213,23 @@ impl VfxRenderResources {
         let shader = compile_billboard_shader(gpu, shaders)?;
         let view_bgl = view_bind_group_layout(gpu)?;
         let texture_bgl = texture_bind_group_layout(gpu)?;
-        let pipeline = create_billboard_pipeline(
-            gpu,
-            &shader,
-            &view_bgl,
-            &texture_bgl,
+        let inputs = ParticlePipelineInputs {
+            shader: &shader,
+            view_bgl: &view_bgl,
+            texture_bgl: &texture_bgl,
             color_format,
             depth_format,
             sample_count,
-        )?;
+        };
+        let pipeline = create_billboard_pipeline(gpu, &inputs)?;
+        let geometry_pipeline = create_geometry_pipeline(gpu, &inputs)?;
+
+        let identity_instance_buffer =
+            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                label: Some("acacia.particles.identity_instance"),
+                contents: bytemuck::bytes_of(&IDENTITY_INSTANCE),
+                usage: acacia_gpu::api::BufferUsages::VERTEX,
+            })?;
 
         let quad_vertex_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.unit_quad_vb"),
@@ -170,8 +258,10 @@ impl VfxRenderResources {
             view_bgl,
             texture_bgl,
             pipeline,
+            geometry_pipeline,
             quad_vertex_buffer,
             quad_index_buffer,
+            identity_instance_buffer,
             sampler,
             default_texture_view,
             default_texture_bind_group,
@@ -280,12 +370,91 @@ impl VfxRenderResources {
                     capacity: cap,
                     count: 0,
                     texture: None,
+                    draw: EmitterDraw::Billboard,
+                    geometry: None,
                 },
             );
         }
         Ok(self.emitter_instances
             .get_mut(&key)
             .expect("entry just inserted/confirmed"))
+    }
+
+    /// The mesh whose vertices are currently uploaded for `key`, if any. The
+    /// upload phase compares this against the mesh the effect authors so a
+    /// static mesh is written to the GPU once, not once per frame.
+    fn geometry_source(&self, key: EmitterKey) -> Option<AssetId> {
+        self.emitter_instances
+            .get(&key)
+            .and_then(|entry| entry.geometry.as_ref())
+            .and_then(|geometry| geometry.source)
+    }
+
+    /// Drop `key`'s CPU-built geometry (it went back to drawing billboards).
+    fn clear_geometry(&mut self, key: EmitterKey) {
+        if let Some(entry) = self.emitter_instances.get_mut(&key) {
+            entry.geometry = None;
+        }
+    }
+
+    /// Write `vertices` / `indices` into `key`'s geometry buffers, growing (or
+    /// first allocating) them when they no longer fit, and record `source` as
+    /// the mesh they came from.
+    ///
+    /// Empty geometry clears the entry so the draw loop skips it. Any failure
+    /// leaves the draw count at zero rather than replaying a half-written
+    /// buffer, and the next frame retries.
+    fn upload_geometry(
+        &mut self,
+        gpu: &GpuDevice,
+        key: EmitterKey,
+        vertices: &[VfxGeometryVertex],
+        indices: &[u32],
+        source: Option<AssetId>,
+    ) {
+        let Some(entry) = self.emitter_instances.get_mut(&key) else {
+            return;
+        };
+        if vertices.is_empty() || indices.is_empty() {
+            entry.geometry = None;
+            return;
+        }
+        let needs_new = match entry.geometry.as_ref() {
+            Some(geometry) => {
+                geometry.vertex_capacity < vertices.len() as u32
+                    || geometry.index_capacity < indices.len() as u32
+            }
+            None => true,
+        };
+        if needs_new {
+            match EmitterGeometry::new(gpu, vertices.len() as u32, indices.len() as u32) {
+                Ok(geometry) => entry.geometry = Some(geometry),
+                Err(error) => {
+                    tracing::warn!(%error, "failed to allocate VFX geometry buffers");
+                    entry.geometry = None;
+                    return;
+                }
+            }
+        }
+        let geometry = entry
+            .geometry
+            .as_mut()
+            .expect("geometry just allocated/confirmed");
+        geometry.index_count = 0;
+        if let Err(error) =
+            gpu.write_buffer(&geometry.vertex_buffer, 0, bytemuck::cast_slice(vertices))
+        {
+            tracing::warn!(%error, "failed to upload VFX geometry vertices");
+            return;
+        }
+        if let Err(error) =
+            gpu.write_buffer(&geometry.index_buffer, 0, bytemuck::cast_slice(indices))
+        {
+            tracing::warn!(%error, "failed to upload VFX geometry indices");
+            return;
+        }
+        geometry.index_count = indices.len() as u32;
+        geometry.source = source;
     }
 
     /// Reconcile cached per-emitter draw counts at the end of a prep frame so
@@ -361,6 +530,15 @@ struct VfxInstanceUpload {
     /// Texture asset id authored by this emitter's effect, carried through to
     /// the cached [`EmitterInstances`] so the draw loop can bind it.
     texture: Option<AssetId>,
+    /// What this emitter draws, decided from its effect's render mode.
+    draw: EmitterDraw,
+    /// This frame's ribbon vertices for an [`EmitterDraw::Trail`] emitter.
+    /// Empty for every other draw — a mesh's vertices come from the asset, not
+    /// from per-frame particle state, so they are uploaded straight from the
+    /// resolved [`Mesh`](acacia_mesh::Mesh) instead of being staged here.
+    vertices: Vec<VfxGeometryVertex>,
+    /// Index list matching [`Self::vertices`].
+    indices: Vec<u32>,
 }
 
 impl Default for VfxInstanceUpload {
@@ -377,7 +555,21 @@ impl Default for VfxInstanceUpload {
             max_particles: 0,
             instances: Vec::new(),
             texture: None,
+            draw: EmitterDraw::Billboard,
+            vertices: Vec::new(),
+            indices: Vec::new(),
         }
+    }
+}
+
+impl VfxInstanceUpload {
+    fn reset(&mut self) {
+        self.max_particles = 0;
+        self.texture = None;
+        self.draw = EmitterDraw::Billboard;
+        self.instances.clear();
+        self.vertices.clear();
+        self.indices.clear();
     }
 }
 
@@ -387,6 +579,12 @@ struct VfxInstancePrepScratch {
     upload_count: usize,
     existing: HashSet<EmitterKey>,
     live: HashSet<EmitterKey>,
+    /// Effects already warned about for authoring `Mesh` without a mesh.
+    ///
+    /// Deliberately **not** cleared per frame: the warning names an authoring
+    /// hole that will not fix itself, so it is emitted once per effect rather
+    /// than once per effect per frame.
+    warned_meshless: HashSet<AssetId>,
 }
 
 impl Resource for VfxInstancePrepScratch {}
@@ -397,9 +595,7 @@ impl VfxInstancePrepScratch {
         self.existing.clear();
         self.live.clear();
         for upload in &mut self.uploads {
-            upload.instances.clear();
-            upload.max_particles = 0;
-            upload.texture = None;
+            upload.reset();
         }
     }
 
@@ -411,9 +607,7 @@ impl VfxInstancePrepScratch {
         }
         let upload = &mut self.uploads[index];
         upload.key = key;
-        upload.max_particles = 0;
-        upload.texture = None;
-        upload.instances.clear();
+        upload.reset();
         upload
     }
 
