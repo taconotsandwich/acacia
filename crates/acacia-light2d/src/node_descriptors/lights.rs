@@ -3,8 +3,9 @@
 //! axes.
 //!
 //! All three lights share one module because they share both adapters and
-//! differ only in the leaf keys their own field lists add; the 3D lights are
-//! grouped the same way for the same reason.
+//! differ only in the leaf keys their own field lists add. The 3D lights group
+//! nothing and need no module like this one: their codec is serde's, and it
+//! authors a colour on the one `color` key rather than fanning it out.
 
 use acacia_api_desc as desc;
 use acacia_binary::Table;
