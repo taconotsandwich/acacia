@@ -7,7 +7,7 @@
 //! any inspector attribute markers.
 
 use syn::spanned::Spanned;
-use syn::{Attribute, Data, DeriveInput, Expr, Field, Fields, Ident, LitStr, Result};
+use syn::{Attribute, Data, DeriveInput, Expr, Field, Fields, Ident, LitStr, Path, Result};
 
 use super::naming;
 
@@ -34,6 +34,10 @@ pub struct FieldAttrs {
     pub default: Option<Expr>,
     pub skip: bool,
     pub attributes: Vec<LitStr>,
+    /// The `DescriptorFieldGroup` adapter for a field that occupies several
+    /// authored keys. Absent leaves the field on the single key its type's
+    /// `DescriptorField` describes.
+    pub group: Option<Path>,
 }
 
 pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
@@ -133,6 +137,7 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
     let mut default: Option<Expr> = None;
     let mut skip = false;
     let mut attributes: Vec<LitStr> = Vec::new();
+    let mut group: Option<Path> = None;
 
     for attr in attributes_named(&field.attrs) {
         attr.parse_nested_meta(|meta| {
@@ -146,10 +151,12 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
                 skip = true;
             } else if meta.path.is_ident("attribute") {
                 attributes.push(meta.value()?.parse()?);
+            } else if meta.path.is_ident("group") {
+                group = Some(meta.value()?.parse()?);
             } else {
                 return Err(meta.error(
                     "unsupported node_component field option; \
-                     expected rename, display, default, skip or attribute",
+                     expected rename, display, default, skip, attribute or group",
                 ));
             }
             Ok(())
@@ -161,6 +168,29 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
             ident.span(),
             "a skipped field is absent from the descriptor, so it cannot carry attributes",
         ));
+    }
+
+    if group.is_some() {
+        if skip {
+            return Err(syn::Error::new(
+                ident.span(),
+                "a skipped field is absent from the descriptor, so it has no group to describe it",
+            ));
+        }
+        if !attributes.is_empty() {
+            return Err(syn::Error::new(
+                ident.span(),
+                "a group describes each of its keys, attributes included, so the field \
+                 cannot spell attributes of its own",
+            ));
+        }
+        if default.is_some() {
+            return Err(syn::Error::new(
+                ident.span(),
+                "a group's authored default comes from the per-key defaults in its decoder, \
+                 so the field cannot spell one of its own",
+            ));
+        }
     }
 
     let wire_name = rename.map_or_else(|| ident.to_string(), |rename| rename.value());
@@ -175,6 +205,7 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
         default,
         skip,
         attributes,
+        group,
     })
 }
 

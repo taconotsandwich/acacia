@@ -21,8 +21,10 @@ use crate::registry::{DeserializeFn, NodeComponentDescriptor};
 #[cfg(any(feature = "authoring", test))]
 pub mod equivalence;
 mod field;
+mod group;
 
 pub use field::{expect_table, field_error, DescriptorField};
+pub use group::{encode_group_default, group_key, DescriptorFieldGroup};
 
 /// The descriptor and codecs `#[derive(NodeComponent)]` generates.
 pub trait NodeComponent: Sized + 'static {
@@ -86,6 +88,10 @@ pub mod __derive {
     pub use acacia_api_desc::{component_descriptor, field_descriptor};
     pub use acacia_binary as binary;
 }
+
+#[cfg(test)]
+#[path = "node_component/group_tests.rs"]
+mod group_tests;
 
 #[cfg(test)]
 #[path = "node_component/tests.rs"]

@@ -4,13 +4,6 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-# The 3D domain that named these two crates now lives in acacia-render3d. They
-# stay declared here because `authoring` forwards to them: downstream manifests
-# (acacia-editor-manifest, acacia-build) reach `acacia-node/authoring` and
-# `acacia-api-desc/authoring` through `acacia-render/authoring` alone.
-[package.metadata.cargo-machete]
-ignored = ["acacia-api-desc", "acacia-node"]
-
 [features]
 default = []
 authoring = [

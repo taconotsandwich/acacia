@@ -8,7 +8,9 @@
 //! Every leaf conversion goes through `acacia_node::DescriptorField`, so the
 //! generated code carries no per-type knowledge: the field's own type decides
 //! its `FieldType`, its wire encoding, its missing-key default and its decode
-//! diagnostics.
+//! diagnostics. A field that occupies several authored keys names a
+//! `DescriptorFieldGroup` adapter instead, which decides the same things for
+//! the whole key set at once.
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -23,7 +25,7 @@ pub fn emit(input: &DeriveInput, container: &ContainerAttrs, fields: &[FieldAttr
     let descriptor = emit_descriptor(container, fields);
     let decode = emit_decode(container, fields);
     let encode = emit_encode(fields);
-    let default_value = emit_default_value(fields);
+    let default_value = emit_default_value(container, fields);
 
     let key = &container.key;
     let name = &container.name;
@@ -80,6 +82,16 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
     let pushes = fields.iter().filter(|field| !field.skip).map(|field| {
         let wire_name = &field.wire_name;
         let display_name = &field.display_name;
+        if let Some(group) = &field.group {
+            return quote! {
+                descriptor.fields.extend(
+                    <#group as ::acacia_node::DescriptorFieldGroup>::group_fields(
+                        #wire_name,
+                        #display_name,
+                    ),
+                );
+            };
+        }
         let ty = &field.ty;
         let attributes = field.attributes.iter().map(|attribute| {
             quote! {
@@ -129,6 +141,15 @@ fn emit_decode(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenStream
             return quote! { #ident: #fallback };
         }
         let wire_name = &field.wire_name;
+        if let Some(group) = &field.group {
+            return quote! {
+                #ident: <#group as ::acacia_node::DescriptorFieldGroup>::decode_group(
+                    #name,
+                    #wire_name,
+                    table,
+                )?
+            };
+        }
         quote! {
             #ident: match table.get(#wire_name) {
                 ::core::option::Option::Some(value) => {
@@ -153,8 +174,17 @@ fn emit_decode(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenStream
 fn emit_encode(fields: &[FieldAttrs]) -> TokenStream {
     let inserts = fields.iter().filter(|field| !field.skip).map(|field| {
         let ident = &field.ident;
-        let ty = &field.ty;
         let wire_name = &field.wire_name;
+        if let Some(group) = &field.group {
+            return quote! {
+                <#group as ::acacia_node::DescriptorFieldGroup>::encode_group(
+                    &self.#ident,
+                    #wire_name,
+                    &mut table,
+                );
+            };
+        }
+        let ty = &field.ty;
         quote! {
             table.insert(
                 ::std::string::String::from(#wire_name),
@@ -171,10 +201,20 @@ fn emit_encode(fields: &[FieldAttrs]) -> TokenStream {
     }
 }
 
-fn emit_default_value(fields: &[FieldAttrs]) -> TokenStream {
+fn emit_default_value(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenStream {
+    let name = &container.name;
     let inserts = fields.iter().filter(|field| !field.skip).map(|field| {
-        let ty = &field.ty;
         let wire_name = &field.wire_name;
+        if let Some(group) = &field.group {
+            return quote! {
+                ::acacia_node::node_component::encode_group_default::<#group>(
+                    #name,
+                    #wire_name,
+                    &mut table,
+                );
+            };
+        }
+        let ty = &field.ty;
         let value = default_expr(field);
         let binding = format_ident!("default_{}", field.ident);
         quote! {

@@ -52,7 +52,13 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
 /// The container spells `key` (required, the UUIDv5 seed for the descriptor id
 /// and every field id), `category` (required), and optionally `name`,
 /// `display`, `classification` and `dimension`. A field spells `rename`,
-/// `display`, `default`, `skip` and `attribute`.
+/// `display`, `default`, `skip`, `attribute` and `group`.
+///
+/// A field that occupies more than one authored key — a colour flattened into
+/// scalars, a tagged enum spread over a type key and per-variant keys — names
+/// an `acacia_node::DescriptorFieldGroup` adapter with `group`, and the adapter
+/// supplies that field's keys, schema, defaults and both codecs in place of its
+/// type's `DescriptorField`.
 #[proc_macro_derive(NodeComponent, attributes(node_component))]
 pub fn derive_node_component(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);

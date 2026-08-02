@@ -1,7 +1,11 @@
 use std::collections::HashMap;
 
+use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_binary::{Table, Value};
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
+use acacia_node::node_component::{field_error, group_key};
+use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use glam::{Mat4, Quat};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -99,6 +103,136 @@ impl CameraViewport {
 impl Default for CameraViewport {
     fn default() -> Self {
         Self::FULL
+    }
+}
+
+impl DescriptorField for CameraClearMode {
+    fn descriptor_field_type() -> FieldType {
+        acacia_api_desc::enum_field_type!(vec![
+            "Skybox".to_string(),
+            "SolidColor".to_string(),
+            "DepthOnly".to_string(),
+            "DontClear".to_string(),
+        ])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::Skybox
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(
+            match self {
+                Self::Skybox => "Skybox",
+                Self::SolidColor => "SolidColor",
+                Self::DepthOnly => "DepthOnly",
+                Self::DontClear => "DontClear",
+            }
+            .to_string(),
+        )
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(text) = value.as_str() else {
+            return Err(field_error(component, field, "must be a string"));
+        };
+        match text {
+            "Skybox" => Ok(Self::Skybox),
+            "SolidColor" => Ok(Self::SolidColor),
+            "DepthOnly" => Ok(Self::DepthOnly),
+            "DontClear" => Ok(Self::DontClear),
+            other => Err(field_error(
+                component,
+                field,
+                format!("has invalid value '{other}'"),
+            )),
+        }
+    }
+}
+
+impl DescriptorField for CameraRenderType {
+    fn descriptor_field_type() -> FieldType {
+        acacia_api_desc::enum_field_type!(vec!["Base".to_string(), "Overlay".to_string()])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::Base
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(
+            match self {
+                Self::Base => "Base",
+                Self::Overlay => "Overlay",
+            }
+            .to_string(),
+        )
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(text) = value.as_str() else {
+            return Err(field_error(component, field, "must be a string"));
+        };
+        match text {
+            "Base" => Ok(Self::Base),
+            "Overlay" => Ok(Self::Overlay),
+            other => Err(field_error(
+                component,
+                field,
+                format!("has invalid value '{other}'"),
+            )),
+        }
+    }
+}
+
+/// A viewport authors as four scalars named for the field plus the rectangle's
+/// components, and the assembled rectangle goes through [`CameraViewport::sanitized`]
+/// so an authored file can never hand the render graph a viewport outside the
+/// target. That last step is why the fan-out belongs to the type rather than to
+/// four independent `f32` fields.
+impl DescriptorFieldGroup for CameraViewport {
+    type Value = Self;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<FieldDescriptor> {
+        vec![
+            acacia_api_desc::field_descriptor!(
+                format!("{field}X"),
+                format!("{_display} X"),
+                FieldType::F32,
+            ),
+            acacia_api_desc::field_descriptor!(
+                format!("{field}Y"),
+                format!("{_display} Y"),
+                FieldType::F32,
+            ),
+            acacia_api_desc::field_descriptor!(
+                format!("{field}Width"),
+                format!("{_display} Width"),
+                FieldType::F32,
+            ),
+            acacia_api_desc::field_descriptor!(
+                format!("{field}Height"),
+                format!("{_display} Height"),
+                FieldType::F32,
+            ),
+        ]
+    }
+
+    fn encode_group(value: &Self, field: &str, table: &mut Table) {
+        table.insert(format!("{field}X"), value.x.encode_field());
+        table.insert(format!("{field}Y"), value.y.encode_field());
+        table.insert(format!("{field}Width"), value.width.encode_field());
+        table.insert(format!("{field}Height"), value.height.encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
+        Ok(Self {
+            x: group_key(component, &format!("{field}X"), table, 0.0)?,
+            y: group_key(component, &format!("{field}Y"), table, 0.0)?,
+            width: group_key(component, &format!("{field}Width"), table, 1.0)?,
+            height: group_key(component, &format!("{field}Height"), table, 1.0)?,
+        }
+        .sanitized())
     }
 }
 

@@ -59,7 +59,7 @@ pub use load::{
 };
 #[cfg(any(feature = "authoring", test))]
 pub use merge::{three_way_merge, MergeResult};
-pub use node_component::{DescriptorField, NodeComponent};
+pub use node_component::{DescriptorField, DescriptorFieldGroup, NodeComponent};
 #[cfg(any(feature = "authoring", test))]
 pub use node_instance::expand_project_node_instances;
 #[cfg(all(feature = "managed-scripting", any(feature = "authoring", test)))]
