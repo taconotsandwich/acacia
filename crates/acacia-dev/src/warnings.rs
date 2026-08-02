@@ -134,6 +134,92 @@ const DIRTY_CRATES: &[&str] = &["acacia-render3d", "acacia-vfx"];
 /// moved from `acacia-render` to `acacia-render3d` with it.
 const DIRTY_CRATE_FEATURES: &[&str] = &["authoring"];
 
+/// The package-qualified features that a `required-features` Cargo target needs
+/// before `--all-targets` will build it. Cargo drops such a target from the
+/// selection in silence when its features are off, and this ratchet is the only
+/// command that compiles every target of every workspace package, so a gated
+/// target it skipped compiled nowhere at all: the sweep stayed green while the
+/// target rotted. Feature unification across a many-package selection did light
+/// most of them up by accident, but an accident is not a guarantee — it moves
+/// with any default-feature edit, and what it missed no routine check ever
+/// built. Declaring the features keeps the guarantee, and it also compiles the
+/// `#[cfg(feature)]` code those features unlock inside targets the sweep already
+/// had. The three lists are the projection of live Cargo metadata, split so each
+/// qualified package is one its own run selects; they are pinned against
+/// `cargo metadata` by
+/// `gated_target_features_project_every_required_features_target`.
+const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
+    "acacia-animation2d/render",
+    "acacia-dylib/loader",
+    "acacia-ecs/dimension-2d",
+    "acacia-ecs/dimension-3d",
+    "acacia-import/acacia-animation3d",
+    "acacia-import/acacia-graph",
+    "acacia-import/acacia-import-fbx",
+    "acacia-import/acacia-import-gltf",
+    "acacia-import/acacia-render",
+    "acacia-import/acacia-render2d",
+    "acacia-import/import-worker",
+    "acacia-import/import-worker-fixtures",
+    "acacia-input/authoring",
+    "acacia-light2d/shader-authoring",
+    "acacia-light3d/shader-authoring",
+    "acacia-line/shader-authoring",
+    "acacia-loader/authoring",
+    "acacia-material/shader-authoring",
+    "acacia-model-import/animation",
+    "acacia-model-import/mesh",
+    "acacia-net/insecure-skip-verify",
+    "acacia-net/replication",
+    "acacia-node/authoring",
+    "acacia-node/dimension-2d",
+    "acacia-node/scripting",
+    "acacia-post/post3d",
+    "acacia-post/shader-authoring",
+    "acacia-render/shader-authoring",
+    "acacia-render2d/lighting-2d",
+    "acacia-render2d/render",
+    "acacia-render2d/shader-authoring",
+    "acacia-scripting-core/dimension-2d",
+    "acacia-scripting-core/dimension-3d",
+    "acacia-scripting-core/managed",
+    "acacia-scripting-ffi/acacia-camera",
+    "acacia-scripting-ffi/dimension-3d",
+    "acacia-shader/authoring",
+    "acacia-shader/compute",
+    "acacia-shader/graph-authoring",
+    "acacia-terrain/physics-3d",
+    "acacia-terrain/runtime",
+    "acacia-terrain/runtime-render",
+    "acacia-terrain/shader-authoring",
+    "acacia-terrain/source",
+    "acacia-tilemap/physics-2d",
+    "acacia-tilemap/render",
+    "acacia-tilemap/shader-authoring",
+    "acacia-tween/dimension-3d",
+    "acacia-tween/profiler",
+    "acacia-ui-paint/shader-authoring",
+];
+
+/// Run B's half of the gated-target projection: the ratchet crates own one
+/// `required-features` target between them.
+const RATCHET_GATED_TARGET_FEATURES: &[&str] = &["acacia-render3d/shader-authoring"];
+
+/// Run C's half of the gated-target projection.
+const EDITOR_GATED_TARGET_FEATURES: &[&str] = &[
+    "acacia-editor-shell/editor-package-acacia-editor",
+    "acacia-editor-shell/editor-package-acacia-render",
+    "acacia-editor-shell/editor-package-acacia-render2d",
+    "acacia-editor-shell/editor-package-acacia-render3d",
+    "acacia-editor-shell/editor-package-acacia-ui",
+    "acacia-editor/editor-package-acacia-animation3d",
+    "acacia-editor/editor-package-acacia-navigation3d",
+    "acacia-editor/editor-package-acacia-render3d",
+    "acacia-editor/editor-package-acacia-timeline",
+    "acacia-editor/editor-package-acacia-ui",
+    "acacia-editor/import-worker-fixtures",
+];
+
 pub(crate) fn warnings(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just warnings".to_string());
@@ -182,7 +268,7 @@ pub(crate) fn runtime_clean_clippy_args() -> Vec<&'static str> {
             .iter()
             .copied()
             .filter(|package| !DIRTY_CRATES.contains(package)),
-        std::iter::empty(),
+        RUNTIME_GATED_TARGET_FEATURES.iter().copied(),
     )
 }
 
@@ -191,14 +277,20 @@ pub(crate) fn runtime_clean_clippy_args() -> Vec<&'static str> {
 pub(crate) fn runtime_dirty_clippy_args() -> Vec<&'static str> {
     clippy_args(
         DIRTY_CRATES.iter().copied(),
-        DIRTY_CRATE_FEATURES.iter().copied(),
+        DIRTY_CRATE_FEATURES
+            .iter()
+            .copied()
+            .chain(RATCHET_GATED_TARGET_FEATURES.iter().copied()),
     )
 }
 
 /// Run C: deny warnings in editor products and workspace packages whose
 /// all-targets build reaches them. The verifier gates this command to Unix.
 pub(crate) fn editor_clippy_args() -> Vec<&'static str> {
-    clippy_args(EDITOR_PACKAGES.iter().copied(), std::iter::empty())
+    clippy_args(
+        EDITOR_PACKAGES.iter().copied(),
+        EDITOR_GATED_TARGET_FEATURES.iter().copied(),
+    )
 }
 
 fn clippy_args(
@@ -337,7 +429,12 @@ mod tests {
                 "run A must not compile editor package {package}"
             );
         }
-        assert!(!args.contains(&"--features"));
+        for feature in RUNTIME_GATED_TARGET_FEATURES {
+            assert!(
+                contains_pair(&args, "--features", feature),
+                "run A is missing gated-target feature {feature}"
+            );
+        }
         assert!(args.contains(&"--all-targets"));
         assert!(args.contains(&"--locked"));
         assert!(contains_pair(&args, "-D", "warnings"));
@@ -357,7 +454,10 @@ mod tests {
                 "run B is missing -p {crate_name}"
             );
         }
-        for feature in DIRTY_CRATE_FEATURES {
+        for feature in DIRTY_CRATE_FEATURES
+            .iter()
+            .chain(RATCHET_GATED_TARGET_FEATURES)
+        {
             assert!(
                 contains_pair(&args, "--features", feature),
                 "run B is missing --features {feature}"
@@ -374,7 +474,85 @@ mod tests {
         );
         assert!(!editor_args.contains(&"--workspace"));
         assert!(!editor_args.contains(&"--exclude"));
-        assert!(!editor_args.contains(&"--features"));
+        for feature in EDITOR_GATED_TARGET_FEATURES {
+            assert!(
+                contains_pair(&editor_args, "--features", feature),
+                "run C is missing gated-target feature {feature}"
+            );
+        }
         assert!(contains_pair(&editor_args, "-D", "warnings"));
+    }
+
+    /// Every `required-features` Cargo target must be compiled by the ratchet
+    /// run that selects its package. Cargo drops a gated target from an
+    /// `--all-targets` selection without a word when its features are off, so a
+    /// new gated target joins the workspace already invisible unless its
+    /// features join the run with it — this is the pin that refuses.
+    #[test]
+    fn gated_target_features_project_every_required_features_target() {
+        let root = workspace_root().expect("workspace root should resolve");
+        let metadata = cargo_metadata::MetadataCommand::new()
+            .current_dir(root)
+            .no_deps()
+            .exec()
+            .expect("cargo metadata should describe the gated-target inventory");
+        let mut expected = BTreeSet::new();
+        for package in metadata
+            .packages
+            .iter()
+            .filter(|package| metadata.workspace_members.contains(&package.id))
+        {
+            for target in &package.targets {
+                for feature in &target.required_features {
+                    expected.insert(format!("{}/{feature}", package.name));
+                }
+            }
+        }
+
+        let runs: [(&str, &[&str], Vec<&str>); 3] = [
+            (
+                "run A",
+                RUNTIME_GATED_TARGET_FEATURES,
+                RUNTIME_PACKAGES
+                    .iter()
+                    .copied()
+                    .filter(|package| !DIRTY_CRATES.contains(package))
+                    .collect(),
+            ),
+            (
+                "run B",
+                RATCHET_GATED_TARGET_FEATURES,
+                DIRTY_CRATES.to_vec(),
+            ),
+            (
+                "run C",
+                EDITOR_GATED_TARGET_FEATURES,
+                EDITOR_PACKAGES.to_vec(),
+            ),
+        ];
+        let mut declared = BTreeSet::new();
+        for (label, features, packages) in &runs {
+            let selected = packages.iter().copied().collect::<BTreeSet<_>>();
+            for feature in *features {
+                let (package, _) = feature.split_once('/').unwrap_or_else(|| {
+                    panic!("{label} feature {feature} must be package-qualified")
+                });
+                assert!(
+                    selected.contains(package),
+                    "{label} enables {feature} but does not select {package}"
+                );
+                assert!(
+                    declared.insert((*feature).to_owned()),
+                    "{feature} is declared by more than one ratchet run"
+                );
+            }
+        }
+
+        assert_eq!(
+            declared, expected,
+            "the ratchet's gated-target features must be the exact Cargo metadata projection of \
+             every `required-features` target; a target whose features are absent here is never \
+             compiled by anything"
+        );
     }
 }

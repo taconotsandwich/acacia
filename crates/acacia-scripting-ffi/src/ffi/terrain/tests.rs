@@ -144,6 +144,74 @@ fn sample_height_value(entity: FfiEntity, world_x: f32, world_z: f32) -> Result<
     }
 }
 
+// -----------------------------------------------------------------
+// Terrain tile content API (CreateTile / UpdateTile / WriteHeights /
+// ReadHeights / ReleaseTile / GetTileState)
+// -----------------------------------------------------------------
+
+/// 1x1-grid, `resolution`x`resolution` terrain in `format` with an
+/// empty cell (no tile entity yet). Returns the parent entity.
+fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u32) -> Entity {
+    let data = TerrainData {
+        grid_size: UVec2::new(1, 1),
+        tile_world_size: 4.0,
+        height_range: (0.0, 100.0),
+        heightmap_resolution: resolution,
+        heightmap_format: format,
+        splatmap_resolution: resolution,
+        layers: Vec::new(),
+        collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_groups_membership: u32::MAX,
+        collision_groups_filter: u32::MAX,
+        tile_path_prefix: String::new(),
+    };
+    let data_handle = Handle::<TerrainData>::new(AssetId::new());
+    data_handle.set_loading();
+    data_handle.set_loaded(data);
+    let terrain_entity = world.spawn();
+    world.add_component(
+        terrain_entity,
+        Terrain {
+            terrain_data: data_handle,
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 4.0,
+            world_origin_xz: glam::Vec2::ZERO,
+            streaming_config: StreamingConfig {
+                load_distance: 1_000.0,
+                hysteresis_margin: 100.0,
+                memory_budget_mb: 0,
+                max_concurrent_loads: 0,
+                mip_streaming: true,
+                auto_save: false,
+            },
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+            collision_resolution: 0,
+        },
+    );
+    terrain_entity
+}
+
+/// A ramp of distinct world heights, `resolution^2` row-major, so
+/// round-trips that silently collapse rows/cols are caught.
+fn ramp_heights(resolution: u32, scale: f32) -> Vec<f32> {
+    let n = (resolution * resolution) as usize;
+    (0..n).map(|i| (i as f32) * scale).collect()
+}
+
+/// Look up the single child tile of `terrain_entity` (panics if
+/// absent) and return its (state, scripted, dirty_region) snapshot.
+fn tile_snapshot(world: &World, terrain_entity: Entity) -> (TileState, bool, Option<TexelRect>) {
+    let child = world
+        .get_component::<Children>(terrain_entity)
+        .and_then(|c| c.0.first().copied())
+        .expect("tile child");
+    let tile = world.get_component::<TerrainTile>(child).expect("tile");
+    (tile.state, tile.scripted, tile.dirty_region)
+}
+
 include!("tests/sampling.rs");
 #[cfg(feature = "terrain-authoring")]
 include!("tests/editor.rs");

@@ -1,3 +1,10 @@
+#[cfg(feature = "dimension-2d")]
+use acacia_loader::AssetServer;
+#[cfg(feature = "dimension-2d")]
+use acacia_node::{load_node, save_world_node, to_toml_string, NodeDimension};
+#[cfg(feature = "dimension-2d")]
+use uuid::Uuid;
+
 #[test]
 fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
     let mut app = App::new();
