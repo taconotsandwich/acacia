@@ -9,7 +9,8 @@
 
 use acacia_api_desc::FieldType;
 use acacia_binary::Value;
-use acacia_core::AssetId;
+use acacia_core::{Asset, AssetId};
+use acacia_loader::Handle;
 
 use crate::error::NodeError;
 
@@ -116,6 +117,27 @@ impl DescriptorField for AssetId {
                 format!("must be a valid asset id: {error}"),
             )
         })
+    }
+}
+
+/// A handle is an asset reference on the wire and in the schema: only the
+/// asset id is authored, and decoding mints an unloaded handle for it, which
+/// is the state the loader expects to resolve.
+impl<T: Asset> DescriptorField for Handle<T> {
+    fn descriptor_field_type() -> FieldType {
+        AssetId::descriptor_field_type()
+    }
+
+    fn descriptor_default() -> Self {
+        Handle::new(AssetId::descriptor_default())
+    }
+
+    fn encode_field(&self) -> Value {
+        self.id().encode_field()
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        AssetId::decode_field(component, field, value).map(Handle::new)
     }
 }
 

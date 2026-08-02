@@ -104,6 +104,7 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
     });
 
     quote! {
+        #[allow(unused_mut)]
         let mut descriptor = ::acacia_node::node_component::__derive::component_descriptor!(
             ::acacia_node::node_component::__derive::desc::DescriptorKey::new(#key)
                 .expect("derived descriptor key is well formed"),
@@ -143,6 +144,7 @@ fn emit_decode(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenStream
     });
 
     quote! {
+        #[allow(unused_variables)]
         let table = ::acacia_node::node_component::expect_table(value, #name)?;
         ::core::result::Result::Ok(Self { #(#bindings,)* })
     }
@@ -162,6 +164,7 @@ fn emit_encode(fields: &[FieldAttrs]) -> TokenStream {
     });
 
     quote! {
+        #[allow(unused_mut)]
         let mut table = ::acacia_node::node_component::__derive::binary::Table::new();
         #(#inserts)*
         ::acacia_node::node_component::__derive::binary::Value::Table(table)
@@ -186,6 +189,7 @@ fn emit_default_value(fields: &[FieldAttrs]) -> TokenStream {
     });
 
     quote! {
+        #[allow(unused_mut)]
         let mut table = ::acacia_node::node_component::__derive::binary::Table::new();
         #(#inserts)*
         ::acacia_node::node_component::__derive::binary::Value::Table(table)

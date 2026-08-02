@@ -1,5 +1,6 @@
 use acacia_core::AssetId;
 use acacia_ecs::Component;
+use acacia_node::DescriptorField;
 
 /// Bitmask for which GBuffer channels a decal modifies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +32,30 @@ impl Default for DecalChannels {
     }
 }
 
+/// A channel mask is a plain unsigned integer on the wire and in the schema;
+/// the newtype only masks off bits no GBuffer channel is defined for.
+impl DescriptorField for DecalChannels {
+    fn descriptor_field_type() -> acacia_api_desc::FieldType {
+        u8::descriptor_field_type()
+    }
+
+    fn descriptor_default() -> Self {
+        Self::ALL
+    }
+
+    fn encode_field(&self) -> acacia_binary::Value {
+        self.bits().encode_field()
+    }
+
+    fn decode_field(
+        component: &str,
+        field: &str,
+        value: &acacia_binary::Value,
+    ) -> Result<Self, acacia_node::NodeError> {
+        u8::decode_field(component, field, value).map(Self::from_bits)
+    }
+}
+
 impl std::ops::BitOr for DecalChannels {
     type Output = Self;
     fn bitor(self, rhs: Self) -> Self {
@@ -43,15 +68,23 @@ impl std::ops::BitOr for DecalChannels {
 /// The entity's transform defines the decal's oriented bounding box.
 /// The decal projects onto surfaces within this box, modifying
 /// the GBuffer's albedo and/or normal channels.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.render3d.Decal3D",
+    name = "Decal3D",
+    category = Rendering,
+    dimension = Requires3D
+)]
 pub struct Decal {
     /// Material asset for the decal texture(s).
     pub material: AssetId,
     /// Whether this decal participates in rendering.
+    #[node_component(default = true)]
     pub enabled: bool,
     /// Priority for sorting overlapping decals. Lower values render first.
     pub priority: i32,
     /// Layer mask that controls which scene layers this decal can affect.
+    #[node_component(default = u32::MAX)]
     pub layer_mask: u32,
     /// Which GBuffer channels this decal modifies.
     pub channels: DecalChannels,

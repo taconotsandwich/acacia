@@ -286,6 +286,59 @@ fn narrow_integer_fields_reject_out_of_range_values() {
     );
 }
 
+struct ProbeAsset;
+
+impl acacia_core::Resource for ProbeAsset {}
+
+impl acacia_core::Asset for ProbeAsset {}
+
+#[test]
+fn asset_handle_fields_are_asset_references_on_the_wire() {
+    assert_eq!(
+        <acacia_loader::Handle<ProbeAsset> as DescriptorField>::descriptor_field_type(),
+        desc::FieldType::AssetRef { asset_type: None }
+    );
+
+    let id = AssetId::new();
+    let handle = acacia_loader::Handle::<ProbeAsset>::new(id);
+    let encoded = handle.encode_field();
+    assert_eq!(encoded, acacia_binary::Value::String(id.to_string()));
+
+    let decoded = acacia_loader::Handle::<ProbeAsset>::decode_field("Probe", "Mesh", &encoded)
+        .expect("an asset id string decodes into a handle");
+    assert_eq!(decoded.id(), id);
+
+    let missing = <acacia_loader::Handle<ProbeAsset> as DescriptorField>::descriptor_default();
+    assert_eq!(missing.id(), AssetId::NIL);
+}
+
+#[test]
+fn asset_handle_fields_reject_values_that_are_not_asset_ids() {
+    let error = acacia_loader::Handle::<ProbeAsset>::decode_field(
+        "Probe",
+        "Mesh",
+        &acacia_binary::Value::Integer(1),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "component deserialization error: Probe: field 'Mesh' must be an asset id string"
+    );
+
+    let error = acacia_loader::Handle::<ProbeAsset>::decode_field(
+        "Probe",
+        "Mesh",
+        &acacia_binary::Value::String("not-a-uuid".to_string()),
+    )
+    .unwrap_err();
+    assert!(
+        error.to_string().starts_with(
+            "component deserialization error: Probe: field 'Mesh' must be a valid asset id: "
+        ),
+        "unexpected diagnostic: {error}"
+    );
+}
+
 #[test]
 fn derived_registration_resolves_through_the_registry() {
     let mut registry = NodeComponentRegistry::new();

@@ -37,11 +37,20 @@ impl DescriptorField for MaterialId {
 }
 
 /// References a Mesh asset for rendering.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.render3d.MeshFilter3D",
+    name = "MeshFilter3D",
+    category = Rendering,
+    dimension = Requires3D
+)]
 pub struct MeshFilter {
+    #[node_component(rename = "Mesh")]
     pub mesh: Handle<Mesh>,
     /// LOD mesh alternatives, ordered highest to lowest detail.
-    /// If empty, only `mesh` is used (no LOD switching).
+    /// If empty, only `mesh` is used (no LOD switching). The LOD bridge fills
+    /// this from the mesh asset, so it is derived state and never authored.
+    #[node_component(skip)]
     pub lod_meshes: Vec<Handle<Mesh>>,
 }
 

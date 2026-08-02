@@ -26,11 +26,24 @@ impl Default for SkinInfluence {
 ///
 /// Mesh asset selection still comes from `MeshFilter`; material, visibility,
 /// sorting, and shadow flags still come from the companion `MeshRenderer`.
-#[derive(Debug, Clone, Default)]
+///
+/// Every field is a per-frame skinning input the animation systems recompute,
+/// so the component authors as a bare marker: its authored table is empty.
+#[derive(Debug, Clone, Default, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.render3d.SkinnedMeshRenderer3D",
+    name = "SkinnedMeshRenderer3D",
+    category = Rendering,
+    dimension = Requires3D
+)]
 pub struct SkinnedMeshRenderer {
+    #[node_component(skip)]
     pub skin_matrices: Vec<Mat4>,
+    #[node_component(skip)]
     pub influences: Vec<SkinInfluence>,
+    #[node_component(skip)]
     pub morph_position_deltas: Vec<[f32; 3]>,
+    #[node_component(skip)]
     pub morph_normal_deltas: Vec<[f32; 3]>,
 }
 
