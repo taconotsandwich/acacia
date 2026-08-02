@@ -1,5 +1,7 @@
 //! CPU-side particle storage and effects for the acacia engine.
 
+#[cfg(test)]
+mod authored_ledger;
 pub mod budget;
 pub mod buffer;
 pub mod curve;

@@ -1,3 +1,5 @@
+#[cfg(all(test, feature = "runtime"))]
+mod authored_ledger;
 #[cfg(feature = "runtime")]
 pub mod cloth_data;
 #[cfg(feature = "runtime")]
