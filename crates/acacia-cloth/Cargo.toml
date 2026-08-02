@@ -18,9 +18,16 @@ runtime = [
     "dep:acacia-app",
     "dep:acacia-node",
 ]
+# GPU tile output plus the authored-mesh geometry source. `acacia-mesh` is what
+# forces the split: the `Mesh` asset a cloth is generated from pulls acacia-gpu
+# behind it, so resolving one cannot happen in the gpu-free `runtime` tier. The
+# authored `mesh` field, the constraint generators and the pinning rule all
+# stay in `runtime`; only the asset resolution lives up here, next to the mesh
+# output that already reads a `Mesh`.
 runtime-render = [
     "runtime",
     "dep:acacia-gpu",
+    "dep:acacia-loader",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
 ]
@@ -45,6 +52,7 @@ acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
@@ -54,6 +62,7 @@ hashbrown.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 proptest.workspace = true
 serde_json.workspace = true

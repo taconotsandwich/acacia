@@ -6,8 +6,12 @@ pub mod collision;
 pub mod constraint;
 #[cfg(feature = "ffi")]
 pub mod ffi;
+#[cfg(feature = "runtime")]
+pub mod generate;
 #[cfg(feature = "runtime-render")]
 pub mod mesh_output;
+#[cfg(feature = "runtime-render")]
+pub mod mesh_source;
 #[cfg(feature = "runtime")]
 pub mod node_descriptor;
 #[cfg(feature = "runtime-render")]
@@ -24,11 +28,15 @@ pub use cloth_data::{
 };
 #[cfg(feature = "runtime")]
 pub use constraint::{generate_bend_constraints, generate_stretch_constraints};
+#[cfg(feature = "runtime")]
+pub use generate::{apply_pinning, clear_generated_geometry, vertex_inv_mass, ClothGeometry};
 #[cfg(feature = "runtime-render")]
 pub use mesh_output::{
     cloth_mesh_output_sync_system, cloth_mesh_output_upload_system, ClothMeshGpuStore,
     ClothMeshOutput,
 };
+#[cfg(feature = "runtime-render")]
+pub use mesh_source::{cloth_geometry_system, resolve_cloth_geometry, ClothGeometryCache};
 #[cfg(feature = "runtime")]
 pub use node_descriptor::register_cloth_descriptor;
 #[cfg(feature = "runtime-render")]

@@ -20,6 +20,31 @@ fn cloth_descriptor() -> desc::ComponentDescriptor {
         desc::ComponentDimension::Requires3D,
     );
     descriptor.fields = vec![
+        // The geometry source comes first: without it the component has nothing
+        // to simulate. Declaring it as an `AssetRef` is what makes the node
+        // loader fetch the mesh as a dependency of the node -- the collector
+        // reads the descriptor's field type, not the Rust one.
+        field(
+            "mesh",
+            "Mesh",
+            desc::FieldType::AssetRef { asset_type: None },
+        ),
+        field(
+            "coefficients",
+            "Coefficients",
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::Table {
+                    fields: vec![
+                        field("max_distance", "Max Distance", desc::FieldType::F32),
+                        field(
+                            "collision_sphere_distance",
+                            "Collision Sphere Distance",
+                            desc::FieldType::F32,
+                        ),
+                    ],
+                }),
+            },
+        ),
         field(
             "stretch_stiffness",
             "Stretch Stiffness",
@@ -61,6 +86,84 @@ fn field(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_core::AssetId;
+    use acacia_ecs::World;
+
+    use crate::ClothData;
+
+    fn cloth_table() -> acacia_binary::Table {
+        acacia_binary::to_value(ClothData::default())
+            .expect("ClothData serializes")
+            .as_table()
+            .expect("ClothData serializes as a table")
+            .clone()
+    }
+
+    fn deserialize(table: acacia_binary::Table) -> ClothData {
+        let mut world = World::new();
+        world.register_component::<ClothData>("Cloth3D");
+        let mut registry = NodeComponentRegistry::new();
+        register_cloth_descriptor(&mut registry);
+        let descriptor = registry.get_by_name("Cloth3D").unwrap();
+
+        let entity = world.spawn();
+        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
+            .expect("authored Cloth3D deserializes");
+        world.get_component::<ClothData>(entity).unwrap().clone()
+    }
+
+    #[test]
+    fn mesh_is_an_asset_reference_the_node_loader_can_follow() {
+        let mut registry = NodeComponentRegistry::new();
+        register_cloth_descriptor(&mut registry);
+
+        let descriptor = registry.get_by_name("Cloth3D").unwrap();
+        let mesh = descriptor
+            .component_descriptor
+            .fields
+            .iter()
+            .find(|field| field.name == "mesh")
+            .expect("Cloth3D declares a mesh source");
+        assert_eq!(mesh.ty, desc::FieldType::AssetRef { asset_type: None });
+    }
+
+    #[test]
+    fn an_authored_mesh_id_round_trips_as_an_asset_id_string() {
+        let mesh = AssetId::new();
+        let mut table = cloth_table();
+        assert!(
+            table.get("mesh").and_then(|value| value.as_str()).is_some(),
+            "the mesh field must serialize as an asset id string"
+        );
+        table.insert(
+            "mesh".to_string(),
+            acacia_binary::Value::String(mesh.to_string()),
+        );
+
+        assert_eq!(deserialize(table).mesh, mesh);
+    }
+
+    #[test]
+    fn authored_data_without_the_mesh_field_keeps_todays_behavior() {
+        let mut table = cloth_table();
+        table.remove("mesh");
+
+        let cloth = deserialize(table);
+        assert_eq!(cloth.mesh, AssetId::NIL);
+        assert_eq!(cloth.generated_mesh, AssetId::NIL);
+        assert!(cloth.particles.is_empty());
+        assert_eq!(cloth.solver_frequency, 10);
+        assert!(cloth.use_gravity);
+    }
+
+    #[test]
+    fn generated_geometry_never_reaches_the_authored_document() {
+        let table = cloth_table();
+        assert!(
+            !table.contains_key("generated_mesh"),
+            "derived generation bookkeeping must not be serialized"
+        );
+    }
 
     #[test]
     fn registers_cloth3d_once() {

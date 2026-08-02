@@ -1,6 +1,7 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+use crate::generate::apply_pinning;
 use crate::ClothSkinningCoefficient;
 
 use super::common::{
@@ -175,6 +176,9 @@ pub unsafe extern "C" fn acacia_cloth_set_solver_frequency(
 /// Set the per-vertex skinning coefficients.
 ///
 /// Each coefficient is 2 consecutive f32 values: `(max_distance, collision_sphere_distance)`.
+/// A `max_distance` of 0 pins that vertex, so the pinned set is re-derived here
+/// rather than only at generation time: a script that pins a hanging edge sees
+/// it hold on the next tick.
 ///
 /// # Safety
 ///
@@ -223,6 +227,7 @@ pub unsafe extern "C" fn acacia_cloth_set_coefficients(
                 collision_sphere_distance: data[i * 2 + 1],
             });
         }
+        apply_pinning(cloth);
         StatusCode::Ok
     })
 }

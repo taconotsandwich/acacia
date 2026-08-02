@@ -27,6 +27,11 @@ pub fn cloth_fixed_update_system(
 
 /// Data registration and fixed-step simulation shared by clients and
 /// dedicated servers. Rendering is layered on by `ClothPlugin`.
+///
+/// Generating particles from a cloth's authored mesh is layered on there too:
+/// the `Mesh` asset pulls acacia-gpu behind it, so a build that selects only
+/// this tier keeps its cloths at whatever particles were authored or scripted
+/// onto them.
 pub struct ClothSimulationPlugin;
 
 impl Plugin for ClothSimulationPlugin {

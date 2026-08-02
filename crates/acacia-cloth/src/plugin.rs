@@ -6,6 +6,7 @@ use crate::mesh_output::{
     cloth_mesh_output_sync_system, cloth_mesh_output_upload_system, ClothMeshGpuStore,
     ClothMeshOutput,
 };
+use crate::mesh_source::{cloth_geometry_system, ClothGeometryCache};
 use crate::simulation_plugin::ClothSimulationPlugin;
 
 /// Plugin that registers the cloth simulation component with the ECS.
@@ -16,6 +17,12 @@ impl Plugin for ClothPlugin {
         app.add_plugin(ClothSimulationPlugin);
         app.world
             .register_component::<ClothMeshOutput>("ClothMeshOutput");
+        if app.world.get_resource::<ClothGeometryCache>().is_none() {
+            app.add_resource(ClothGeometryCache::new());
+        }
+        // EarlyUpdate, so a cloth whose mesh has just arrived is populated
+        // before the FixedUpdate solver reads it in the same frame.
+        app.add_system(Phase::EarlyUpdate, cloth_geometry_system);
         if app.world.get_resource::<ClothMeshGpuStore>().is_none() {
             app.add_resource(ClothMeshGpuStore::new());
         }

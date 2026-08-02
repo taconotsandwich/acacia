@@ -1,6 +1,14 @@
+use acacia_core::AssetId;
 use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
+
+/// `AssetId::default()` mints a fresh random id, so it cannot stand in for
+/// "unset": a document written before an asset field existed would deserialize
+/// to a different random id on every load.
+fn nil_asset_id() -> AssetId {
+    AssetId::NIL
+}
 
 /// Per-particle state for cloth simulation.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -46,6 +54,15 @@ pub struct BendConstraint {
 }
 
 /// Per-vertex skinning coefficient.
+///
+/// `max_distance` is how far the vertex may travel from the position it was
+/// generated at; `0` means it may not travel at all, i.e. the vertex is pinned.
+/// [`crate::generate::vertex_inv_mass`] is the single place that reads it, and
+/// [`Default`] leaves it at `0`, so an author who adds an entry gets a pinned
+/// vertex — the Unity `ClothSkinningCoefficient` convention.
+///
+/// `collision_sphere_distance` is still unread; it belongs with the
+/// self-collision work, not with pinning.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[repr(C)]
 pub struct ClothSkinningCoefficient {
@@ -73,9 +90,34 @@ pub struct SphereColliderDef {
 /// Contains all simulation state and parameters for a single cloth instance.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ClothData {
+    /// Mesh the cloth's particles and constraints are generated from.
+    /// [`AssetId::NIL`] (the default) means the cloth has no authored geometry:
+    /// it stays empty and the solver has nothing to iterate.
+    ///
+    /// Held as a bare [`AssetId`] rather than an `AssetRef<Mesh>` because
+    /// `Mesh` lives in acacia-mesh, which the gpu-free `runtime` feature does
+    /// not pull in — the same reason `ParticleEffect::texture` holds a bare id.
+    /// The two serialize identically (an asset id string) and the node loader
+    /// derives the load dependency from the descriptor's `AssetRef` field type,
+    /// not from the Rust type, so the mesh is still fetched with the node.
+    #[serde(default = "nil_asset_id")]
+    pub mesh: AssetId,
+
+    /// Mesh id [`Self::particles`] and the constraint lists were last generated
+    /// from; [`AssetId::NIL`] when nothing has been generated.
+    ///
+    /// Derived bookkeeping, never serialized: generation output must not reach
+    /// the authored document, and a loaded cloth must re-derive from whatever
+    /// [`Self::mesh`] names now.
+    #[serde(skip, default = "nil_asset_id")]
+    pub generated_mesh: AssetId,
+
     pub particles: Vec<ClothParticle>,
     pub stretch_constraints: Vec<DistanceConstraint>,
     pub bend_constraints: Vec<BendConstraint>,
+    /// Per-vertex coefficients, index-aligned with [`Self::particles`]. Shorter
+    /// than the particle list (empty, by default) leaves the remaining vertices
+    /// free.
     pub coefficients: Vec<ClothSkinningCoefficient>,
 
     // Simulation parameters
@@ -114,6 +156,8 @@ impl Component for ClothData {
 impl Default for ClothData {
     fn default() -> Self {
         Self {
+            mesh: AssetId::NIL,
+            generated_mesh: AssetId::NIL,
             particles: Vec::new(),
             stretch_constraints: Vec::new(),
             bend_constraints: Vec::new(),
