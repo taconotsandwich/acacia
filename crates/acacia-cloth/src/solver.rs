@@ -56,8 +56,8 @@ pub fn simulate(cloth: &mut ClothData, dt: f32) {
             friction: cloth.friction,
             coefficients: &cloth.coefficients,
         };
-        solve_capsule_collisions(&mut cloth.particles, &cloth.capsule_colliders, contact);
-        solve_sphere_collisions(&mut cloth.particles, &cloth.sphere_colliders, contact);
+        solve_capsule_collisions(&mut cloth.particles, &cloth.resolved_capsules, contact);
+        solve_sphere_collisions(&mut cloth.particles, &cloth.resolved_spheres, contact);
 
         // 5. Update velocities from position delta
         let inv_sub_dt = if sub_dt > 1e-7 { 1.0 / sub_dt } else { 0.0 };
@@ -403,7 +403,7 @@ mod tests {
             stretch_stiffness: 1.0,
             world_collision_distance: 0.0,
             particles: vec![ClothParticle::new(Vec3::new(0.0, 2.0, 0.0), 1.0)],
-            sphere_colliders: vec![SphereColliderDef {
+            resolved_spheres: vec![SphereColliderDef {
                 center: Vec3::ZERO,
                 radius: 1.0,
             }],

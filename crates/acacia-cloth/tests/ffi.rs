@@ -3,20 +3,29 @@
 //! The entry points validate before they reach for the world pointer, so the
 //! rejection cases run without one installed and prove exactly that: an
 //! out-of-range or non-finite argument is refused ahead of any component
-//! lookup. One further test holds the domain FFI contract: the export table
-//! names every `#[no_mangle]` item this crate declares.
+//! lookup. The collider entry points additionally take a reference to the
+//! entity that carries the shape, so two tests install a world and hold what
+//! that reference does to the list. One further test holds the domain FFI
+//! contract: the export table names every `#[no_mangle]` item this crate
+//! declares.
 
 use std::path::Path;
 
 use acacia_cloth::ffi::{
     acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
-    acacia_cloth_set_bend_stiffness, acacia_cloth_set_coefficients, acacia_cloth_set_damping,
+    acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
+    acacia_cloth_set_coefficients, acacia_cloth_set_damping,
     acacia_cloth_set_external_acceleration, acacia_cloth_set_friction,
     acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
     acacia_cloth_set_stretch_stiffness, acacia_cloth_set_world_collision_distance,
     DOMAIN_FFI_EXPORTS,
 };
+use acacia_cloth::ClothData;
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
+use acacia_scripting_core::ffi::access::{ffi_entity, read_world};
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 #[test]
@@ -65,16 +74,119 @@ fn cloth_ffi_rejects_invalid_values_before_world_access() {
         unsafe { acacia_cloth_set_coefficients(entity, invalid_coefficients.as_ptr(), 1) },
         StatusCode::InvalidArgument
     );
+    let collider = FfiEntity(2);
     assert_eq!(
         unsafe {
-            acacia_cloth_add_capsule_collider(entity, 0.0, 0.0, 0.0, f32::NAN, 0.0, 0.0, 1.0)
+            acacia_cloth_add_capsule_collider(
+                entity,
+                collider,
+                0.0,
+                0.0,
+                0.0,
+                f32::NAN,
+                0.0,
+                0.0,
+                1.0,
+            )
         },
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        unsafe { acacia_cloth_add_sphere_collider(entity, 0.0, 0.0, 0.0, 0.0) },
+        unsafe { acacia_cloth_add_sphere_collider(entity, collider, 0.0, 0.0, 0.0, 0.0) },
         StatusCode::InvalidArgument
     );
+}
+
+/// A world holding one cloth and two bodies it can be skinned against.
+fn cloth_and_two_bodies() -> (World, Entity, Entity, Entity) {
+    let mut world = World::new();
+    world.register_component::<ClothData>("Cloth3D");
+    let cloth = world.spawn();
+    world.add_component(cloth, ClothData::default());
+    let first = world.spawn();
+    let second = world.spawn();
+    (world, cloth, first, second)
+}
+
+/// The referenced entity of every collider the cloth carries, capsules first.
+fn referenced_entities(cloth: Entity) -> Vec<Entity> {
+    read_world(|world| {
+        let cloth = world
+            .get_component::<ClothData>(cloth)
+            .expect("the cloth is still alive");
+        cloth
+            .capsule_colliders
+            .iter()
+            .map(|capsule| capsule.entity)
+            .chain(cloth.sphere_colliders.iter().map(|sphere| sphere.entity))
+            .collect()
+    })
+    .expect("a world pointer is installed")
+}
+
+#[test]
+fn cloth_colliders_are_removed_by_the_entity_they_reference() {
+    let (mut world, cloth, first, second) = cloth_and_two_bodies();
+    set_world_ptr(&mut world as *mut World);
+    let cloth_ffi = ffi_entity(cloth);
+
+    assert_eq!(
+        unsafe {
+            acacia_cloth_add_sphere_collider(cloth_ffi, ffi_entity(first), 0.0, 0.0, 0.0, 1.0)
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        unsafe {
+            acacia_cloth_add_capsule_collider(
+                cloth_ffi,
+                ffi_entity(second),
+                0.0,
+                -1.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.5,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(referenced_entities(cloth), vec![second, first]);
+
+    assert_eq!(
+        unsafe { acacia_cloth_remove_collider(cloth_ffi, ffi_entity(first)) },
+        StatusCode::Ok
+    );
+    assert_eq!(referenced_entities(cloth), vec![second]);
+
+    assert_eq!(
+        unsafe { acacia_cloth_clear_colliders(cloth_ffi) },
+        StatusCode::Ok
+    );
+    assert!(referenced_entities(cloth).is_empty());
+
+    clear_world_ptr();
+}
+
+/// A reference to an entity that is not there resolves to nothing on every
+/// tick, so the add is refused rather than parked in the list forever.
+#[test]
+fn cloth_refuses_a_collider_reference_to_a_dead_entity() {
+    let (mut world, cloth, first, _second) = cloth_and_two_bodies();
+    world.despawn(first);
+    set_world_ptr(&mut world as *mut World);
+    let cloth_ffi = ffi_entity(cloth);
+
+    assert_eq!(
+        unsafe {
+            acacia_cloth_add_sphere_collider(cloth_ffi, ffi_entity(first), 0.0, 0.0, 0.0, 1.0)
+        },
+        StatusCode::EntityDead
+    );
+    assert!(referenced_entities(cloth).is_empty());
+
+    clear_world_ptr();
 }
 
 /// The domain FFI contract: the export table is complete by construction, so

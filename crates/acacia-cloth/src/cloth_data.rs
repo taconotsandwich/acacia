@@ -1,4 +1,4 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -76,18 +76,55 @@ pub struct ClothSkinningCoefficient {
     pub collision_sphere_distance: f32,
 }
 
-/// Simplified capsule collider definition for cloth-body collision.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// World-space capsule the contact stage resolves a particle against.
+///
+/// Derived every tick from a [`ClothCapsuleCollider`] and the world transform
+/// of the entity it references; nothing authors one directly.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CapsuleColliderDef {
     pub start: Vec3,
     pub end: Vec3,
     pub radius: f32,
 }
 
-/// Simplified sphere collider definition for cloth-body collision.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// World-space sphere the contact stage resolves a particle against.
+///
+/// Derived every tick from a [`ClothSphereCollider`], the same way
+/// [`CapsuleColliderDef`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SphereColliderDef {
     pub center: Vec3,
+    pub radius: f32,
+}
+
+/// A capsule the cloth is skinned against, held as the entity that carries it
+/// plus the shape in that entity's local space.
+///
+/// Unity's `Cloth.capsuleColliders` references live `CapsuleCollider`
+/// components and follows their transforms, and the reference is the whole
+/// point: a walking character's capsule has to arrive at the solver where the
+/// character is this tick, not where it was when the script first named it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClothCapsuleCollider {
+    /// Entity whose world transform places the shape.
+    pub entity: Entity,
+    /// Segment start, in the referenced entity's local space.
+    pub start: Vec3,
+    /// Segment end, in the referenced entity's local space.
+    pub end: Vec3,
+    /// Radius, in the referenced entity's local space.
+    pub radius: f32,
+}
+
+/// A sphere the cloth is skinned against, referenced the same way a
+/// [`ClothCapsuleCollider`] is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClothSphereCollider {
+    /// Entity whose world transform places the shape.
+    pub entity: Entity,
+    /// Center, in the referenced entity's local space.
+    pub center: Vec3,
+    /// Radius, in the referenced entity's local space.
     pub radius: f32,
 }
 
@@ -152,8 +189,33 @@ pub struct ClothData {
     pub solver_frequency: u32,
 
     // Body colliders
-    pub capsule_colliders: Vec<CapsuleColliderDef>,
-    pub sphere_colliders: Vec<SphereColliderDef>,
+    /// Capsules the cloth is skinned against, each naming the entity that
+    /// carries it.
+    ///
+    /// Script-populated runtime state, never authored, so it is skipped for
+    /// the same reason [`Self::generated_mesh`] is: an entity handle is a
+    /// generational index into one running world and means nothing in a
+    /// document.
+    #[serde(skip)]
+    pub capsule_colliders: Vec<ClothCapsuleCollider>,
+    /// Spheres the cloth is skinned against, referenced the same way
+    /// [`Self::capsule_colliders`] are.
+    #[serde(skip)]
+    pub sphere_colliders: Vec<ClothSphereCollider>,
+
+    /// World-space capsules the contact stage reads, rebuilt from
+    /// [`Self::capsule_colliders`] before every solver tick by
+    /// [`crate::collider_sync::cloth_collider_sync_system`].
+    ///
+    /// Derived bookkeeping: a collider whose entity has gone away is simply
+    /// absent from the next rebuild, so the solver never has to know that an
+    /// entity can die.
+    #[serde(skip)]
+    pub resolved_capsules: Vec<CapsuleColliderDef>,
+    /// World-space spheres the contact stage reads, derived from
+    /// [`Self::sphere_colliders`] the same way [`Self::resolved_capsules`] is.
+    #[serde(skip)]
+    pub resolved_spheres: Vec<SphereColliderDef>,
 }
 
 impl Component for ClothData {
@@ -183,6 +245,8 @@ impl Default for ClothData {
             solver_frequency: 10,
             capsule_colliders: Vec::new(),
             sphere_colliders: Vec::new(),
+            resolved_capsules: Vec::new(),
+            resolved_spheres: Vec::new(),
         }
     }
 }

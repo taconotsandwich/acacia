@@ -970,8 +970,10 @@ acacia_status_code acacia_cloth_set_self_collision_distance(acacia_entity entity
 acacia_status_code acacia_cloth_set_world_collision_distance(acacia_entity entity, float value);
 acacia_status_code acacia_cloth_set_solver_frequency(acacia_entity entity, uint32_t freq);
 acacia_status_code acacia_cloth_set_coefficients(acacia_entity entity, const float* data_ptr, int32_t count);
-acacia_status_code acacia_cloth_add_capsule_collider(acacia_entity entity, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius);
-acacia_status_code acacia_cloth_add_sphere_collider(acacia_entity entity, float x, float y, float z, float radius);
+acacia_status_code acacia_cloth_add_capsule_collider(acacia_entity entity, acacia_entity collider, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius);
+acacia_status_code acacia_cloth_add_sphere_collider(acacia_entity entity, acacia_entity collider, float x, float y, float z, float radius);
+acacia_status_code acacia_cloth_remove_collider(acacia_entity entity, acacia_entity collider);
+acacia_status_code acacia_cloth_clear_colliders(acacia_entity entity);
 void* acacia_collections_spatial_map_new(acacia_aabb bounds, uint32_t max_leaf_elements, uint32_t max_depth);
 void acacia_collections_spatial_map_dispose(void* map);
 uint8_t acacia_collections_spatial_map_insert(void* map, acacia_aabb aabb, uint64_t value, acacia_spatial_handle* out_handle);

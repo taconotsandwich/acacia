@@ -162,8 +162,13 @@ public sealed class Cloth3D : Component3D
         }
     }
 
-    /// <summary>Add a capsule collider for cloth-body collision.</summary>
+    /// <summary>
+    /// Skin the cloth against a capsule carried by <paramref name="collider"/>.
+    /// The segment and radius are given in that entity's local space, and the
+    /// capsule follows the entity's transform for as long as it lives.
+    /// </summary>
     public void AddCapsuleCollider(
+        EntityRef collider,
         Vector3 start,
         Vector3 end,
         float radius)
@@ -174,21 +179,70 @@ public sealed class Cloth3D : Component3D
         ThrowIfFailed(
             NativeMethods.acacia_cloth_add_capsule_collider(
                 Entity.Inner,
+                collider.Inner,
                 start.X, start.Y, start.Z,
                 end.X, end.Y, end.Z,
                 radius));
     }
 
-    /// <summary>Add a sphere collider for cloth-body collision.</summary>
-    public void AddSphereCollider(Vector3 center, float radius)
+    /// <summary>
+    /// Skin the cloth against a capsule carried by another component's entity.
+    /// </summary>
+    public void AddCapsuleCollider(Component3D collider, Vector3 start, Vector3 end, float radius)
+    {
+        ArgumentNullException.ThrowIfNull(collider);
+        AddCapsuleCollider(collider.Entity, start, end, radius);
+    }
+
+    /// <summary>
+    /// Skin the cloth against a sphere carried by <paramref name="collider"/>.
+    /// The center and radius are given in that entity's local space, and the
+    /// sphere follows the entity's transform for as long as it lives.
+    /// </summary>
+    public void AddSphereCollider(EntityRef collider, Vector3 center, float radius)
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         radius = RuntimeReferenceGuards.RequirePositive(radius, nameof(radius));
         ThrowIfFailed(
             NativeMethods.acacia_cloth_add_sphere_collider(
                 Entity.Inner,
+                collider.Inner,
                 center.X, center.Y, center.Z,
                 radius));
+    }
+
+    /// <summary>
+    /// Skin the cloth against a sphere carried by another component's entity.
+    /// </summary>
+    public void AddSphereCollider(Component3D collider, Vector3 center, float radius)
+    {
+        ArgumentNullException.ThrowIfNull(collider);
+        AddSphereCollider(collider.Entity, center, radius);
+    }
+
+    /// <summary>
+    /// Stop skinning the cloth against every shape that references
+    /// <paramref name="collider"/>. Works after the entity has been despawned.
+    /// </summary>
+    public void RemoveCollider(EntityRef collider)
+    {
+        ThrowIfFailed(NativeMethods.acacia_cloth_remove_collider(Entity.Inner, collider.Inner));
+    }
+
+    /// <summary>
+    /// Stop skinning the cloth against every shape that references another
+    /// component's entity.
+    /// </summary>
+    public void RemoveCollider(Component3D collider)
+    {
+        ArgumentNullException.ThrowIfNull(collider);
+        RemoveCollider(collider.Entity);
+    }
+
+    /// <summary>Stop skinning the cloth against every body collider.</summary>
+    public void ClearColliders()
+    {
+        ThrowIfFailed(NativeMethods.acacia_cloth_clear_colliders(Entity.Inner));
     }
 
     private static void ThrowIfFailed(StatusCode status)

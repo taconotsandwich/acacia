@@ -1,6 +1,8 @@
 #[cfg(feature = "runtime")]
 pub mod cloth_data;
 #[cfg(feature = "runtime")]
+pub mod collider_sync;
+#[cfg(feature = "runtime")]
 pub mod collision;
 #[cfg(feature = "runtime")]
 pub mod constraint;
@@ -25,9 +27,11 @@ pub mod solver;
 
 #[cfg(feature = "runtime")]
 pub use cloth_data::{
-    BendConstraint, CapsuleColliderDef, ClothData, ClothParticle, ClothSkinningCoefficient,
-    DistanceConstraint, SphereColliderDef,
+    BendConstraint, CapsuleColliderDef, ClothCapsuleCollider, ClothData, ClothParticle,
+    ClothSkinningCoefficient, ClothSphereCollider, DistanceConstraint, SphereColliderDef,
 };
+#[cfg(feature = "runtime")]
+pub use collider_sync::{cloth_collider_sync_system, resolve_capsule, resolve_sphere};
 #[cfg(feature = "runtime")]
 pub use constraint::{generate_bend_constraints, generate_stretch_constraints};
 #[cfg(feature = "runtime")]

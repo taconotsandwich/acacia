@@ -159,7 +159,7 @@ mod tests {
                 velocity: Vec3::new(2.0, 0.0, 0.0),
                 inv_mass: 1.0,
             }],
-            capsule_colliders: vec![CapsuleColliderDef {
+            resolved_capsules: vec![CapsuleColliderDef {
                 start: Vec3::new(-8.0, 0.0, 0.0),
                 end: Vec3::new(8.0, 0.0, 0.0),
                 radius: 1.0,
@@ -203,7 +203,7 @@ mod tests {
             gravity: Vec3::new(0.0, -9.81, 0.0),
             coefficients,
             particles: vec![ClothParticle::new(Vec3::new(0.0, 3.0, 0.0), 1.0)],
-            sphere_colliders: vec![SphereColliderDef {
+            resolved_spheres: vec![SphereColliderDef {
                 center: Vec3::ZERO,
                 radius: 1.0,
             }],

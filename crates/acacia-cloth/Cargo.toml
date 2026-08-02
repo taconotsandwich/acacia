@@ -15,6 +15,12 @@ runtime = [
     "dep:acacia-api-desc",
     "dep:acacia-core",
     "dep:acacia-ecs",
+    # `GlobalTransform3D`, which the collider sync reads to place a referenced
+    # body collider in world space, is gated behind it. A code gate on a crate
+    # already in this tier: it pulls no new dependency, which is why it can sit
+    # in `runtime` rather than up in `runtime-render`. Same forward as
+    # acacia-terrain and acacia-animation3d, the crates this split follows.
+    "acacia-ecs/dimension-3d",
     "dep:acacia-app",
     "dep:acacia-node",
 ]

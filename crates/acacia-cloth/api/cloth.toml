@@ -107,6 +107,7 @@ name = "acacia_cloth_add_capsule_collider"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
+    { name = "collider", type = "Entity" },
     { name = "start_x", type = "f32" },
     { name = "start_y", type = "f32" },
     { name = "start_z", type = "f32" },
@@ -115,16 +116,34 @@ params = [
     { name = "end_z", type = "f32" },
     { name = "radius", type = "f32" },
 ]
-doc = "Add a capsule collider to the cloth for body collision."
+doc = "Skin the cloth against a capsule carried by another entity, given in that entity's local space."
 
 [[functions]]
 name = "acacia_cloth_add_sphere_collider"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
+    { name = "collider", type = "Entity" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
     { name = "z", type = "f32" },
     { name = "radius", type = "f32" },
 ]
-doc = "Add a sphere collider to the cloth for body collision."
+doc = "Skin the cloth against a sphere carried by another entity, given in that entity's local space."
+
+[[functions]]
+name = "acacia_cloth_remove_collider"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "collider", type = "Entity" },
+]
+doc = "Stop skinning the cloth against every shape that references the given entity."
+
+[[functions]]
+name = "acacia_cloth_clear_colliders"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Stop skinning the cloth against every body collider."

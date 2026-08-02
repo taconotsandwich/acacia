@@ -4167,21 +4167,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-    /// <summary>Add a capsule collider to the cloth for body collision.</summary>
+    /// <summary>Skin the cloth against a capsule carried by another entity, given in that entity's local space.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_add_capsule_collider")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cloth_add_capsule_collider_native(Entity entity, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius);
+    private static partial StatusCode acacia_cloth_add_capsule_collider_native(Entity entity, Entity collider, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius);
 
-    internal static StatusCode acacia_cloth_add_capsule_collider(Entity entity, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius)
+    internal static StatusCode acacia_cloth_add_capsule_collider(Entity entity, Entity collider, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_cloth_add_capsule_collider_native(entity, start_x, start_y, start_z, end_x, end_y, end_z, radius);
+            return acacia_cloth_add_capsule_collider_native(entity, collider, start_x, start_y, start_z, end_x, end_y, end_z, radius);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_cloth_add_capsule_collider_native(entity, start_x, start_y, start_z, end_x, end_y, end_z, radius);
+            return acacia_cloth_add_capsule_collider_native(entity, collider, start_x, start_y, start_z, end_x, end_y, end_z, radius);
         }
         finally
         {
@@ -4191,25 +4191,73 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-    /// <summary>Add a sphere collider to the cloth for body collision.</summary>
+    /// <summary>Skin the cloth against a sphere carried by another entity, given in that entity's local space.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_add_sphere_collider")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cloth_add_sphere_collider_native(Entity entity, float x, float y, float z, float radius);
+    private static partial StatusCode acacia_cloth_add_sphere_collider_native(Entity entity, Entity collider, float x, float y, float z, float radius);
 
-    internal static StatusCode acacia_cloth_add_sphere_collider(Entity entity, float x, float y, float z, float radius)
+    internal static StatusCode acacia_cloth_add_sphere_collider(Entity entity, Entity collider, float x, float y, float z, float radius)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_cloth_add_sphere_collider_native(entity, x, y, z, radius);
+            return acacia_cloth_add_sphere_collider_native(entity, collider, x, y, z, radius);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_cloth_add_sphere_collider_native(entity, x, y, z, radius);
+            return acacia_cloth_add_sphere_collider_native(entity, collider, x, y, z, radius);
         }
         finally
         {
             FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cloth_add_sphere_collider", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Stop skinning the cloth against every shape that references the given entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_remove_collider")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_remove_collider_native(Entity entity, Entity collider);
+
+    internal static StatusCode acacia_cloth_remove_collider(Entity entity, Entity collider)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_remove_collider_native(entity, collider);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_remove_collider_native(entity, collider);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cloth_remove_collider", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Stop skinning the cloth against every body collider.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_clear_colliders")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_clear_colliders_native(Entity entity);
+
+    internal static StatusCode acacia_cloth_clear_colliders(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_clear_colliders_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_clear_colliders_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cloth_clear_colliders", __ffiStart);
         }
     }
 
