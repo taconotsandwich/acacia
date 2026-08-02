@@ -84,8 +84,6 @@ pub mod rigidbody_2d;
 pub mod script;
 #[cfg(feature = "acacia-render2d")]
 pub mod sprite;
-#[cfg(feature = "acacia-render2d")]
-pub mod sprite_renderer;
 #[cfg(feature = "acacia-render")]
 pub mod texture;
 #[cfg(feature = "acacia-ui")]

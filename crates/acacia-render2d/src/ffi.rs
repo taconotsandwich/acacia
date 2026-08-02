@@ -1,17 +1,32 @@
 //! FFI exports for the `SpriteRenderer2D` 2D component.
 //!
-//! Scripts use `acacia_render2d_sprite_renderer2d_set_sprite` to swap the displayed
-//! sprite each frame (the typical animation-driven path). The setter routes
-//! through the world's [`AssetServer`] so the component's
-//! `Handle<Sprite>` is tracked by the asset server's reference graph, the
-//! same way other handle-resolving FFIs work.
+//! Scripts use `acacia_render2d_sprite_renderer2d_set_sprite` to swap the
+//! displayed sprite each frame (the typical animation-driven path), and the
+//! flag entry points to drive flip, visibility and sort order. The sprite
+//! setter routes through the world's [`AssetServer`] so the component's
+//! `Handle<Sprite>` is tracked by the asset server's reference graph, the same
+//! way other handle-resolving FFIs work. Every setter defers during script
+//! dispatch through
+//! [`push_world_command`](acacia_scripting_core::script_commands::push_world_command),
+//! recording the pending value in the sprite-renderer overlay so a script reads
+//! back its own writes before they land.
+//!
+//! This crate owns the sprite renderer domain's `#[no_mangle] extern "C"`
+//! exports. The descriptors for the two handle entry points live beside them in
+//! `api/sprite_renderer.toml`, registered with acacia-bindgen through
+//! `API_SOURCE_DIRS`; the eight flag entry points are declared in the central
+//! `manual_web.toml`, the cross-domain catalog of `skip_csharp` declarations,
+//! and stay there. The table below is the crate's side of the
+//! [`acacia_scripting_core::domain_ffi`] contract: `tests/ffi.rs` asserts it
+//! names every export this crate declares.
 
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
-use acacia_render2d::sprite_asset::Sprite;
-use acacia_render2d::SpriteRenderer2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, StatusCode};
+
+use crate::sprite_asset::Sprite;
+use crate::SpriteRenderer2D;
 
 pub(super) const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
@@ -51,7 +66,7 @@ fn sprite_handle(world: &acacia_ecs::World, id: AssetId) -> acacia_loader::Handl
     }
 }
 
-pub(crate) fn write_sprite_renderer_sprite(
+pub(super) fn write_sprite_renderer_sprite(
     world: &mut acacia_ecs::World,
     entity: acacia_core::Entity,
     sprite: AssetId,
@@ -77,5 +92,18 @@ pub use sprite::{
     acacia_render2d_sprite_renderer2d_get_sprite, acacia_render2d_sprite_renderer2d_set_sprite,
 };
 
-#[cfg(test)]
-mod tests;
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "render2d",
+    exports: [
+        acacia_render2d_sprite_renderer2d_get_flip_x,
+        acacia_render2d_sprite_renderer2d_get_flip_y,
+        acacia_render2d_sprite_renderer2d_get_sorting_order,
+        acacia_render2d_sprite_renderer2d_get_sprite,
+        acacia_render2d_sprite_renderer2d_get_visible,
+        acacia_render2d_sprite_renderer2d_set_flip_x,
+        acacia_render2d_sprite_renderer2d_set_flip_y,
+        acacia_render2d_sprite_renderer2d_set_sorting_order,
+        acacia_render2d_sprite_renderer2d_set_sprite,
+        acacia_render2d_sprite_renderer2d_set_visible,
+    ],
+}

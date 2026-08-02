@@ -1577,6 +1577,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
+ "acacia-scripting-core",
  "acacia-shader",
  "acacia-ui",
  "acacia-wgsl-minify",
@@ -1587,6 +1588,7 @@ dependencies = [
  "serde",
  "toml 0.8.23",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

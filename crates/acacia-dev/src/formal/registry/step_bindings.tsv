@@ -140,6 +140,7 @@ breadth.e10.acacia-post.shader	formal.breadth.e10.acacia-post.shader
 breadth.e10.acacia-render	formal.breadth.e10.acacia-render
 breadth.e10.acacia-render.shader	formal.breadth.e10.acacia-render.shader
 breadth.e10.acacia-render2d	formal.breadth.e10.acacia-render2d
+breadth.e10.acacia-render2d.ffi	formal.breadth.e10.acacia-render2d.ffi
 breadth.e10.acacia-render2d.lighting	formal.breadth.e10.acacia-render2d.lighting
 breadth.e10.acacia-render2d.shader	formal.breadth.e10.acacia-render2d.shader
 breadth.e10.acacia-render3d	formal.breadth.e10.acacia-render3d

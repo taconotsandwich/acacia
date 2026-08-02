@@ -32,6 +32,19 @@ render = [
 shader-authoring = ["render", "acacia-shader/authoring"]
 lighting-2d = ["render", "dep:acacia-light2d"]
 ui-integration = ["render", "dep:acacia-ui"]
+# The sprite renderer domain's C ABI for the managed bridge. Off for the plain
+# rlib consumers; acacia-runtime turns it on with the acacia-render2d package so
+# the exports reach the program image the managed side resolves `acacia_ffi`
+# against. Requires `render`, which is where `SpriteRenderer2D` and its flag
+# constants live, and `acacia-scripting-core/dimension-2d`, which is the gate on
+# the sprite-renderer overlay the deferred setters record into.
+ffi = [
+    "render",
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+    "acacia-scripting-core/dimension-2d",
+    "dep:uuid",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -46,11 +59,13 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 glam.workspace = true
 serde.workspace = true
 tracing = { workspace = true, optional = true }
 bytemuck = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
@@ -60,6 +75,11 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true
 half.workspace = true
+
+[[test]]
+name = "ffi"
+path = "tests/ffi.rs"
+required-features = ["ffi"]
 
 [[test]]
 name = "pipeline_registration"

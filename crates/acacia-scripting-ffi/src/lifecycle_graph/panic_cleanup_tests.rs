@@ -63,10 +63,7 @@ fn enqueue_stale_work(world: &mut acacia_ecs::World) {
     });
     #[cfg(feature = "acacia-render2d")]
     crate::domain_commands::push_domain_command(
-        crate::domain_commands::Render2dCommand::SetSpriteRendererSortingOrder {
-            entity: target,
-            order: 99,
-        },
+        crate::domain_commands::Animation2dCommand::Pause { entity: target },
     );
 }
 

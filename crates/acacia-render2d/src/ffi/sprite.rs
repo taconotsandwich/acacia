@@ -1,13 +1,16 @@
-use acacia_render2d::SpriteRenderer2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands::push_world_command;
 use acacia_scripting_core::{FfiEntity, StatusCode};
+
+use crate::SpriteRenderer2D;
 
 use super::{asset_id_from_ptr, copy_uuid_bytes, write_sprite_renderer_sprite};
 
 /// Replace the `Sprite` handle on an entity's `SpriteRenderer2D` component.
 ///
-/// The sprite id is resolved through the world's [`AssetServer`] so the new
+/// The sprite id is resolved through the world's
+/// [`AssetServer`](acacia_loader::AssetServer) so the new
 /// handle is tracked by the same reference graph as everything else loaded
 /// through the catalog.
 ///
@@ -26,12 +29,11 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer2d_set_sprite(
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_sprite(e, id);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetSpriteRendererSprite {
-                entity: e,
-                sprite: id,
-            },
-        );
+        push_world_command(move |world| {
+            if world.is_alive(e) {
+                write_sprite_renderer_sprite(world, e, id);
+            }
+        });
         return StatusCode::Ok;
     }
 

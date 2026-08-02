@@ -1,6 +1,7 @@
 use super::Render2dCommand;
 
 pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render2dCommand) {
+    let _ = world;
     match cmd {
         Render2dCommand::SetLight2D { entity, data } => {
             #[cfg(feature = "acacia-light2d")]
@@ -20,47 +21,6 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render2dCommand) {
             }
             #[cfg(not(feature = "acacia-light2d"))]
             let _ = (entity, shape);
-        }
-        Render2dCommand::SetSpriteRendererSprite { entity, sprite } => {
-            if world.is_alive(entity) {
-                crate::ffi::sprite_renderer::write_sprite_renderer_sprite(world, entity, sprite);
-            }
-        }
-        Render2dCommand::SetSpriteRendererFlipX { entity, flip } => {
-            if world.is_alive(entity) {
-                if let Some(renderer) =
-                    world.get_component_mut::<acacia_render2d::SpriteRenderer2D>(entity)
-                {
-                    renderer.flags.set(acacia_render2d::FLAG_FLIP_X, flip);
-                }
-            }
-        }
-        Render2dCommand::SetSpriteRendererFlipY { entity, flip } => {
-            if world.is_alive(entity) {
-                if let Some(renderer) =
-                    world.get_component_mut::<acacia_render2d::SpriteRenderer2D>(entity)
-                {
-                    renderer.flags.set(acacia_render2d::FLAG_FLIP_Y, flip);
-                }
-            }
-        }
-        Render2dCommand::SetSpriteRendererVisible { entity, visible } => {
-            if world.is_alive(entity) {
-                if let Some(renderer) =
-                    world.get_component_mut::<acacia_render2d::SpriteRenderer2D>(entity)
-                {
-                    renderer.flags.set(acacia_render2d::FLAG_VISIBLE, visible);
-                }
-            }
-        }
-        Render2dCommand::SetSpriteRendererSortingOrder { entity, order } => {
-            if world.is_alive(entity) {
-                if let Some(renderer) =
-                    world.get_component_mut::<acacia_render2d::SpriteRenderer2D>(entity)
-                {
-                    renderer.order_in_layer = order;
-                }
-            }
         }
     }
 }

@@ -186,6 +186,7 @@ acacia-render = [
 acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
+    "acacia-render2d/ffi",
     "dep:acacia-animation2d",
     "dimension-2d",
     "acacia-script-cs?/acacia-render2d",

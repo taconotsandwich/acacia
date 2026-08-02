@@ -1,13 +1,56 @@
-use super::*;
+//! FFI-surface tests for the sprite renderer component.
+//!
+//! Each test sets the thread-local World pointer, exercises the `extern "C"`
+//! entry points exposed by `acacia_render2d::ffi`, and clears the pointer on the
+//! way out so other tests start clean. One further test holds the domain FFI
+//! contract: the export table names every `#[no_mangle]` item this crate
+//! declares.
+
+use std::path::Path;
+
+use acacia_core::AssetId;
 use acacia_ecs::World;
+use acacia_render2d::ffi::{
+    acacia_render2d_sprite_renderer2d_get_flip_x, acacia_render2d_sprite_renderer2d_get_flip_y,
+    acacia_render2d_sprite_renderer2d_get_sorting_order,
+    acacia_render2d_sprite_renderer2d_get_sprite, acacia_render2d_sprite_renderer2d_get_visible,
+    acacia_render2d_sprite_renderer2d_set_flip_x, acacia_render2d_sprite_renderer2d_set_flip_y,
+    acacia_render2d_sprite_renderer2d_set_sorting_order,
+    acacia_render2d_sprite_renderer2d_set_sprite, acacia_render2d_sprite_renderer2d_set_visible,
+    DOMAIN_FFI_EXPORTS,
+};
 use acacia_render2d::sprite_asset::Sprite;
 use acacia_render2d::SpriteRenderer2D;
+use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_world_commands,
+    take_world_commands,
 };
+use acacia_scripting_core::{FfiBool, StatusCode};
+
+/// The bool sentinel every reader returns when the entity is dead, missing the
+/// component, or no world pointer is installed.
+const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
+/// The `i32` sentinel the sorting-order reader returns in the same cases.
+const FFI_ERROR_I32: i32 = i32::MIN;
+
+/// The domain FFI contract: the export table is complete by construction, so
+/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// silently leaving the symbol outside the domain's retention story.
+#[test]
+fn domain_table_registers_every_no_mangle_export() {
+    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+        .expect("the acacia-render2d sources are readable");
+    assert!(
+        unregistered.is_empty(),
+        "unregistered render2d FFI exports: {unregistered:?}"
+    );
+    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "render2d");
+}
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -18,7 +61,7 @@ fn setup_world() -> World {
 fn reset_dispatch_state() {
     exit_deferred();
     end_script_overlay();
-    let _ = crate::domain_commands::take_domain_commands();
+    let _ = take_world_commands();
 }
 
 #[test]
@@ -355,7 +398,7 @@ fn deferred_sprite_renderer_read_through_and_flush() {
     );
 
     exit_deferred();
-    crate::domain_commands::flush_domain_commands(&mut world);
+    flush_world_commands(&mut world);
 
     let live = world
         .get_component::<SpriteRenderer2D>(e)

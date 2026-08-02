@@ -1,7 +1,9 @@
-use acacia_render2d::{SpriteRenderer2D, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::script_commands::push_world_command;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
+
+use crate::{SpriteRenderer2D, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 
 use super::{bool_from_ffi, FFI_ERROR_BOOL, FFI_ERROR_I32};
 
@@ -23,9 +25,13 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_x(
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_flip_x(e, flip);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetSpriteRendererFlipX { entity: e, flip },
-        );
+        push_world_command(move |world| {
+            if world.is_alive(e) {
+                if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) {
+                    renderer.flags.set(FLAG_FLIP_X, flip);
+                }
+            }
+        });
         return StatusCode::Ok;
     }
 
@@ -101,9 +107,13 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_y(
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_flip_y(e, flip);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetSpriteRendererFlipY { entity: e, flip },
-        );
+        push_world_command(move |world| {
+            if world.is_alive(e) {
+                if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) {
+                    renderer.flags.set(FLAG_FLIP_Y, flip);
+                }
+            }
+        });
         return StatusCode::Ok;
     }
 
@@ -179,12 +189,13 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_visible(
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_visible(e, visible);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetSpriteRendererVisible {
-                entity: e,
-                visible,
-            },
-        );
+        push_world_command(move |world| {
+            if world.is_alive(e) {
+                if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) {
+                    renderer.flags.set(FLAG_VISIBLE, visible);
+                }
+            }
+        });
         return StatusCode::Ok;
     }
 
@@ -257,12 +268,13 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_sorting_order(
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_order(e, order);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetSpriteRendererSortingOrder {
-                entity: e,
-                order,
-            },
-        );
+        push_world_command(move |world| {
+            if world.is_alive(e) {
+                if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) {
+                    renderer.order_in_layer = order;
+                }
+            }
+        });
         return StatusCode::Ok;
     }
 
