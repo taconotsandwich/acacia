@@ -297,6 +297,12 @@ const CORE_VERIFIER_SOURCES: &[(&str, &str)] = &[
         ),
     ),
     (
+        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/partition.rs",
+        include_str!(
+            "evidence/configuration/selection/target_inventory/coverage_batches/partition.rs"
+        ),
+    ),
+    (
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/progress.rs",
         include_str!(
             "evidence/configuration/selection/target_inventory/coverage_batches/progress.rs"

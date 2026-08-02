@@ -7,6 +7,9 @@ const COVERAGE_BATCHES: &str = include_str!("coverage_batches.tsv");
 const DEFERRED_TARGETS: &str = include_str!("deferred_targets.tsv");
 const INCOMPLETE_TARGETS: &str = include_str!("incomplete_targets.tsv");
 
+#[path = "coverage_batches/partition.rs"]
+mod partition;
+
 #[path = "coverage_batches/progress.rs"]
 mod progress;
 
@@ -55,6 +58,7 @@ pub(crate) fn validate_coverage_batch_registry(
     let (assignments, targets) = validated_registry(COVERAGE_BATCHES, DEFERRED_TARGETS)?;
     let incomplete = parse_deferred_targets(INCOMPLETE_TARGETS)?;
     validate_assignment_policy(inventory, &assignments)?;
+    partition::validate(inventory, &assignments, steps)?;
     progress::validate(
         &assignments,
         &targets,
