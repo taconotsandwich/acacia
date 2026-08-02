@@ -208,6 +208,7 @@ formal.breadth.e12.acacia-acceptance	breadth	macos-aarch64
 formal.breadth.e12.acacia-benchmark-support	breadth	macos-aarch64
 formal.breadth.e12.acacia-bindgen	breadth	macos-aarch64
 formal.breadth.e12.acacia-build	breadth	macos-aarch64
+formal.breadth.e12.acacia-build.nativeaot	breadth	macos-aarch64
 formal.breadth.e12.acacia-cli	breadth	macos-aarch64
 formal.breadth.e12.acacia-dev-bundle	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-cli	breadth	macos-aarch64

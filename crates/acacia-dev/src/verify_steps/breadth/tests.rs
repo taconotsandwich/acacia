@@ -228,6 +228,114 @@ fn parser_rejects_import_worker_for_unrelated_owner() {
 }
 
 #[test]
+fn parser_scopes_the_sibling_import_worker_to_its_resolving_package() {
+    let accepted = row(
+        "breadth.e9.build",
+        "acacia-build",
+        [
+            "wide",
+            "test|-p|acacia-build",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            DIGEST,
+            "sibling-import-worker",
+        ],
+    );
+    let rows = parse_shard("e9", source(&accepted)).unwrap();
+    assert_eq!(rows[0].fixture, Fixture::SiblingImportWorker);
+
+    let rejected = row(
+        "breadth.e9.import",
+        "acacia-import",
+        [
+            "wide",
+            "test|-p|acacia-import",
+            "lib",
+            "1",
+            "sentinel",
+            "-",
+            DIGEST,
+            "sibling-import-worker",
+        ],
+    );
+    let error = parse_shard("e9", source(&rejected)).unwrap_err();
+    assert!(error.contains("sibling import worker"), "{error}");
+    assert!(error.contains("acacia-import"), "{error}");
+}
+
+#[test]
+fn builder_orders_the_sibling_import_worker_behind_its_staging_step() {
+    let rows = parse_shard(
+        "e9",
+        source(&row(
+            "breadth.e9.build",
+            "acacia-build",
+            [
+                "explicit",
+                "test|-p|acacia-build|--lib|sentinel|--|--ignored|--exact|--test-threads=1",
+                "lib",
+                "1",
+                "sentinel",
+                "-",
+                DIGEST,
+                "sibling-import-worker",
+            ],
+        )),
+    )
+    .unwrap();
+    let steps = build_steps(rows).unwrap();
+
+    assert_eq!(
+        steps[0].required_artifacts[0].path,
+        crate::verify::verify_steps::IMPORT_FIXTURE_WORKER
+    );
+    assert_eq!(
+        steps[0].dependencies,
+        vec![crate::verify::verify_steps::BUILD_IMPORT_WORKER_FIXTURE]
+    );
+    // The staged sibling, not an environment variable, is what this suite reads.
+    assert!(steps[0].workspace_env.is_empty());
+    assert!(steps[0].configuration_error().is_none());
+}
+
+#[test]
+fn the_sibling_staging_step_leads_the_catalog_and_consumes_the_built_worker() {
+    let steps = crate::verify::verify_steps::breadth_steps();
+    let staging = &steps[0];
+    assert_eq!(
+        staging.id.as_str(),
+        crate::verify::verify_steps::BUILD_IMPORT_WORKER_FIXTURE
+    );
+    assert_eq!(
+        staging.args,
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--",
+            "build-import-fixture",
+            crate::verify::verify_steps::IMPORT_FIXTURE_WORKER,
+        ]
+    );
+    assert_eq!(staging.required_artifacts.len(), 1);
+    assert_eq!(
+        staging.required_artifacts[0].path,
+        crate::verify::verify_steps::IMPORT_FIXTURE_WORKER
+    );
+    assert!(staging.produced_artifacts.is_empty());
+    assert!(staging.no_cache, "the staged sibling cannot be cache-proven");
+    assert_eq!(
+        staging.kind,
+        StepKind::HostRequired(HostPlatform::MacOsAarch64)
+    );
+    assert!(steps[1..]
+        .iter()
+        .all(|step| step.id.as_str().starts_with("breadth.")));
+}
+
+#[test]
 fn parser_scopes_acceptance_executables_to_the_acceptance_package() {
     let accepted = row(
         "breadth.e9.acceptance",

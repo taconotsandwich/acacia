@@ -17,6 +17,9 @@ const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-editor-shell",
     "acacia-import",
 ];
+/// Packages whose tests resolve the import worker as a sibling of the running
+/// libtest host instead of through `ACACIA_IMPORT_FIXTURE_WORKER_PATH`.
+const SIBLING_IMPORT_WORKER_OWNERS: &[&str] = &["acacia-build"];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum SelectionMode {
@@ -28,6 +31,7 @@ enum SelectionMode {
 enum Fixture {
     None,
     ImportWorker,
+    SiblingImportWorker,
     AcceptanceExecutables,
 }
 
@@ -210,6 +214,14 @@ fn parse_row(
         "import-worker" => {
             return Err(format!(
                 "breadth {batch} line {line_number} assigns the import worker to `{package}`"
+            ))
+        }
+        "sibling-import-worker" if SIBLING_IMPORT_WORKER_OWNERS.contains(&package) => {
+            Fixture::SiblingImportWorker
+        }
+        "sibling-import-worker" => {
+            return Err(format!(
+                "breadth {batch} line {line_number} assigns the sibling import worker to `{package}`"
             ))
         }
         "acceptance-executables" if package == "acacia-acceptance" => {
@@ -412,6 +424,11 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
             Fixture::ImportWorker => step
                 .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", super::IMPORT_FIXTURE_WORKER)
                 .requiring_workspace_executable(super::IMPORT_FIXTURE_WORKER),
+            // The staged sibling has no declarable path, so the worker artifact
+            // plus the staging step's own order edge carry the dependency.
+            Fixture::SiblingImportWorker => step
+                .requiring_workspace_executable(super::IMPORT_FIXTURE_WORKER)
+                .after(super::BUILD_IMPORT_WORKER_FIXTURE),
             Fixture::AcceptanceExecutables => super::with_acceptance_executables(step),
         };
         steps.push(step);

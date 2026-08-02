@@ -98,7 +98,12 @@ pub(super) fn step_compile_runtime(
         // is unchanged; opting the package out drops the scripting host.
         .arg("--no-default-features")
         .args(runtime_cargo_target_args(ctx.target));
-    if !is_host {
+    if is_host {
+        // The host artifact path above assumes Cargo's host-default layout, so
+        // an inherited CARGO_BUILD_TARGET must not fork the build into
+        // `target/<triple>/<profile>` behind its back.
+        command.env_remove("CARGO_BUILD_TARGET");
+    } else {
         command.arg("--target").arg(target_triple);
     }
     command

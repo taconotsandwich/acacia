@@ -15,7 +15,8 @@ pub(crate) const IMPORT_FIXTURE_WORKER: &str =
 pub(crate) const IMPORT_FIXTURE_WORKER: &str =
     "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker";
 
-const FIXTURE_LABEL: &str = "CoreCLR import fixture worker";
+const CORECLR_FIXTURE_LABEL: &str = "CoreCLR import fixture worker";
+const BUILD_FIXTURE_LABEL: &str = "acacia-build import fixture worker";
 
 // The product resolves the worker only as a sibling of the running host
 // executable, so every CoreCLR libtest host needs its own staged copy.
@@ -28,35 +29,70 @@ const CORECLR_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArti
     test_profile: true,
 };
 
+// The same sibling rule binds the acacia-build library test host, whose
+// end-to-end product builds shell out to the import worker.
+const BUILD_LIBTEST_HOSTS: &[&str] = &["acacia_build"];
+
+const BUILD_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArtifactSelector {
+    label: "acacia-build libtest host",
+    target_names: BUILD_LIBTEST_HOSTS,
+    target_kind: "lib",
+    test_profile: true,
+};
+
 pub(crate) fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String> {
-    if args.iter().map(String::as_str).collect::<Vec<_>>() != [IMPORT_FIXTURE_WORKER] {
-        return Err(format!(
-            "coreclr-import-fixture requires exactly the staged source {IMPORT_FIXTURE_WORKER}; received {args:?}"
-        ));
-    }
+    require_staged_source("coreclr-import-fixture", &args)?;
     let root = super::workspace_root()?;
-    let directories = coreclr_libtest_host_directories(&root)?;
-    publish_worker_siblings(&root.join(IMPORT_FIXTURE_WORKER), &directories)
+    let mut command = locate_coreclr_libtest_hosts(&root)?;
+    let directories = libtest_host_directories(&CORECLR_LIBTEST_HOST_ARTIFACTS, &mut command)?;
+    publish_worker_siblings(
+        CORECLR_FIXTURE_LABEL,
+        &root.join(IMPORT_FIXTURE_WORKER),
+        &directories,
+    )
 }
 
-fn coreclr_libtest_host_directories(root: &Path) -> Result<BTreeSet<PathBuf>, String> {
-    let mut command = locate_coreclr_libtest_hosts(root)?;
-    let hosts = capture_cargo_artifacts(
-        "CoreCLR libtest host",
-        &CORECLR_LIBTEST_HOST_ARTIFACTS,
-        &mut command,
-    )?;
-    if hosts.len() != CORECLR_LIBTEST_HOSTS.len() {
+pub(crate) fn provision_build_import_fixture(args: Vec<String>) -> Result<(), String> {
+    require_staged_source("build-import-fixture", &args)?;
+    let root = super::workspace_root()?;
+    let mut command = locate_build_libtest_hosts(&root)?;
+    let directories = libtest_host_directories(&BUILD_LIBTEST_HOST_ARTIFACTS, &mut command)?;
+    publish_worker_siblings(
+        BUILD_FIXTURE_LABEL,
+        &root.join(IMPORT_FIXTURE_WORKER),
+        &directories,
+    )
+}
+
+fn require_staged_source(command: &str, args: &[String]) -> Result<(), String> {
+    if args.iter().map(String::as_str).collect::<Vec<_>>() == [IMPORT_FIXTURE_WORKER] {
+        Ok(())
+    } else {
+        Err(format!(
+            "{command} requires exactly the staged source {IMPORT_FIXTURE_WORKER}; received {args:?}"
+        ))
+    }
+}
+
+fn libtest_host_directories(
+    selector: &CargoArtifactSelector<'_>,
+    command: &mut Command,
+) -> Result<BTreeSet<PathBuf>, String> {
+    let hosts = capture_cargo_artifacts(selector.label, selector, command)?;
+    if hosts.len() != selector.target_names.len() {
         return Err(format!(
-            "CoreCLR libtest host build reported {} executables for {CORECLR_LIBTEST_HOSTS:?}",
-            hosts.len()
+            "{} build reported {} executables for {:?}",
+            selector.label,
+            hosts.len(),
+            selector.target_names
         ));
     }
     let mut directories = BTreeSet::new();
     for host in hosts {
         let directory = host.parent().ok_or_else(|| {
             format!(
-                "CoreCLR libtest host {} has no directory to stage beside",
+                "{} {} has no directory to stage beside",
+                selector.label,
                 host.display()
             )
         })?;
@@ -68,10 +104,10 @@ fn coreclr_libtest_host_directories(root: &Path) -> Result<BTreeSet<PathBuf>, St
 // Cargo, not this harness, decides where a libtest host lands; the same host
 // pin `verify::step` puts on the executing steps makes it answer for the exact
 // directory those steps will run from.
-fn locate_coreclr_libtest_hosts(root: &Path) -> Result<Command, String> {
+fn host_pinned_cargo_test(label: &str, root: &Path) -> Result<Command, String> {
     let target = current_host_triple().ok_or_else(|| {
         format!(
-            "CoreCLR fixture provisioning is unsupported on {} {}",
+            "{label} fixture provisioning is unsupported on {} {}",
             std::env::consts::OS,
             std::env::consts::ARCH
         )
@@ -80,7 +116,13 @@ fn locate_coreclr_libtest_hosts(root: &Path) -> Result<Command, String> {
     command
         .current_dir(root)
         .env("CARGO_BUILD_TARGET", target)
-        .args(["test", "-p", "acacia-editor-runtime"]);
+        .arg("test");
+    Ok(command)
+}
+
+fn locate_coreclr_libtest_hosts(root: &Path) -> Result<Command, String> {
+    let mut command = host_pinned_cargo_test("CoreCLR", root)?;
+    command.args(["-p", "acacia-editor-runtime"]);
     for &host in CORECLR_LIBTEST_HOSTS {
         command.args(["--test", host]);
     }
@@ -88,16 +130,32 @@ fn locate_coreclr_libtest_hosts(root: &Path) -> Result<Command, String> {
     Ok(command)
 }
 
-fn publish_worker_siblings(source: &Path, directories: &BTreeSet<PathBuf>) -> Result<(), String> {
+fn locate_build_libtest_hosts(root: &Path) -> Result<Command, String> {
+    let mut command = host_pinned_cargo_test("acacia-build", root)?;
+    command.args([
+        "-p",
+        "acacia-build",
+        "--lib",
+        "--no-run",
+        "--message-format=json-render-diagnostics",
+    ]);
+    Ok(command)
+}
+
+fn publish_worker_siblings(
+    label: &str,
+    source: &Path,
+    directories: &BTreeSet<PathBuf>,
+) -> Result<(), String> {
     if directories.is_empty() {
-        return Err(
-            "CoreCLR libtest hosts named no directory to stage the import worker into".to_owned(),
-        );
+        return Err(format!(
+            "{label} has no libtest host directory to stage into"
+        ));
     }
     for directory in directories {
         let destination = worker_sibling(directory);
-        publish_executable(FIXTURE_LABEL, source, &destination)?;
-        confirm_staged_worker(&destination)?;
+        publish_executable(label, source, &destination)?;
+        confirm_staged_worker(label, &destination)?;
     }
     Ok(())
 }
@@ -109,16 +167,16 @@ fn worker_sibling(directory: &Path) -> PathBuf {
     ))
 }
 
-fn confirm_staged_worker(destination: &Path) -> Result<(), String> {
+fn confirm_staged_worker(label: &str, destination: &Path) -> Result<(), String> {
     let metadata = fs::metadata(destination).map_err(|error| {
         format!(
-            "{FIXTURE_LABEL} is missing beside its libtest host at {}: {error}",
+            "{label} is missing beside its libtest host at {}: {error}",
             destination.display()
         )
     })?;
     if !metadata.is_file() || metadata.len() == 0 {
         return Err(format!(
-            "{FIXTURE_LABEL} {} is not a nonempty regular file",
+            "{label} {} is not a nonempty regular file",
             destination.display()
         ));
     }
@@ -128,7 +186,7 @@ fn confirm_staged_worker(destination: &Path) -> Result<(), String> {
 
         if metadata.permissions().mode() & 0o111 == 0 {
             return Err(format!(
-                "{FIXTURE_LABEL} {} is not executable",
+                "{label} {} is not executable",
                 destination.display()
             ));
         }
@@ -156,15 +214,13 @@ mod tests {
         source
     }
 
-    #[test]
-    fn the_locate_command_pins_the_libtest_host_target() {
-        let command = locate_coreclr_libtest_hosts(Path::new("/workspace"));
+    fn pinned_command_arguments(command: Result<Command, String>) -> Option<Vec<String>> {
         let Some(target) = current_host_triple() else {
             assert!(
                 command.is_err(),
                 "an unmodeled host must refuse to stage instead of guessing a directory"
             );
-            return;
+            return None;
         };
         let command = command.unwrap();
         let environment = command
@@ -181,10 +237,21 @@ mod tests {
             [("CARGO_BUILD_TARGET".to_owned(), Some(target.to_owned()))]
         );
         assert_eq!(command.get_current_dir(), Some(Path::new("/workspace")));
-        let args = command
-            .get_args()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect::<Vec<_>>();
+        Some(
+            command
+                .get_args()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>(),
+        )
+    }
+
+    #[test]
+    fn the_locate_command_pins_the_libtest_host_target() {
+        let Some(args) =
+            pinned_command_arguments(locate_coreclr_libtest_hosts(Path::new("/workspace")))
+        else {
+            return;
+        };
         assert_eq!(
             args,
             [
@@ -201,6 +268,30 @@ mod tests {
                 "--message-format=json-render-diagnostics",
             ]
         );
+
+        let Some(args) =
+            pinned_command_arguments(locate_build_libtest_hosts(Path::new("/workspace")))
+        else {
+            return;
+        };
+        assert_eq!(
+            args,
+            [
+                "test",
+                "-p",
+                "acacia-build",
+                "--lib",
+                "--no-run",
+                "--message-format=json-render-diagnostics",
+            ]
+        );
+        assert_eq!(
+            (
+                BUILD_LIBTEST_HOST_ARTIFACTS.target_kind,
+                BUILD_LIBTEST_HOST_ARTIFACTS.test_profile,
+            ),
+            ("lib", true)
+        );
     }
 
     #[test]
@@ -212,7 +303,7 @@ mod tests {
             directory.path().join("other"),
         ]);
 
-        publish_worker_siblings(&source, &hosts).unwrap();
+        publish_worker_siblings(CORECLR_FIXTURE_LABEL, &source, &hosts).unwrap();
 
         for host in &hosts {
             assert_eq!(fs::read(worker_sibling(host)).unwrap(), b"import worker");
@@ -223,16 +314,19 @@ mod tests {
     fn publication_fails_when_the_worker_cannot_reach_its_sibling() {
         let directory = tempfile::tempdir().unwrap();
         let source = staged_source(directory.path());
-        assert!(publish_worker_siblings(&source, &BTreeSet::new()).is_err());
+        assert!(publish_worker_siblings(CORECLR_FIXTURE_LABEL, &source, &BTreeSet::new()).is_err());
         assert!(publish_worker_siblings(
+            CORECLR_FIXTURE_LABEL,
             &directory.path().join("absent"),
             &BTreeSet::from([directory.path().join("deps")])
         )
         .is_err());
-        assert!(confirm_staged_worker(&directory.path().join("absent")).is_err());
+        assert!(
+            confirm_staged_worker(CORECLR_FIXTURE_LABEL, &directory.path().join("absent")).is_err()
+        );
         let empty = directory.path().join("empty");
         fs::write(&empty, []).unwrap();
-        assert!(confirm_staged_worker(&empty).is_err());
+        assert!(confirm_staged_worker(CORECLR_FIXTURE_LABEL, &empty).is_err());
     }
 
     #[test]
@@ -244,6 +338,22 @@ mod tests {
             "target/guessed/deps/acacia-import-worker".to_owned(),
         ])
         .is_err());
+    }
+
+    #[test]
+    fn build_fixture_command_requires_its_exact_source() {
+        let rejected = provision_build_import_fixture(Vec::new()).unwrap_err();
+        assert!(rejected.contains("build-import-fixture"), "{rejected}");
+        assert!(provision_build_import_fixture(vec!["unexpected".to_owned()]).is_err());
+        assert!(provision_build_import_fixture(vec![
+            IMPORT_FIXTURE_WORKER.to_owned(),
+            "target/guessed/deps/acacia-import-worker".to_owned(),
+        ])
+        .is_err());
+        assert!(
+            require_staged_source("build-import-fixture", &[IMPORT_FIXTURE_WORKER.to_owned()])
+                .is_ok()
+        );
     }
 
     #[test]

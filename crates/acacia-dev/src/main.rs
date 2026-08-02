@@ -79,6 +79,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "acceptance-test-worker" => acceptance_artifacts::stage_test_worker(args),
         "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
         "acceptance-catalog" => acceptance_catalog::qualify(args),
+        "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
         "bundle" => acacia_dev_bundle::cmd_bundle(args),
         "bench" => bench::bench(args),
         "bench-check" => bench::check(args),

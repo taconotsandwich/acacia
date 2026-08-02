@@ -208,6 +208,7 @@ breadth.e12.acacia-acceptance	formal.breadth.e12.acacia-acceptance
 breadth.e12.acacia-benchmark-support	formal.breadth.e12.acacia-benchmark-support
 breadth.e12.acacia-bindgen	formal.breadth.e12.acacia-bindgen
 breadth.e12.acacia-build	formal.breadth.e12.acacia-build
+breadth.e12.acacia-build.nativeaot	formal.breadth.e12.acacia-build.nativeaot
 breadth.e12.acacia-cli	formal.breadth.e12.acacia-cli
 breadth.e12.acacia-dev-bundle	formal.breadth.e12.acacia-dev-bundle
 breadth.e12.acacia-editor-cli	formal.breadth.e12.acacia-editor-cli
