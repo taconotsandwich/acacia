@@ -18,6 +18,11 @@ hashbrown.workspace = true
 
 [dev-dependencies]
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+# The rigidbody FFI cases that need a live body live in `tests/ffi_rigidbody.rs`
+# because this crate already depends on the API crate normally; the reverse edge
+# would put a backend back under an API crate.
+acacia-physics3d = { path = "../acacia-physics3d", features = ["ffi"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed", "dimension-3d"] }
 serde_json.workspace = true
 insta.workspace = true
 uuid.workspace = true

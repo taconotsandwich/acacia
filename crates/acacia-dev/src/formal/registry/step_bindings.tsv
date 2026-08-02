@@ -32,6 +32,7 @@ tilemap.collision-integration	formal.tilemap.collision-integration
 tilemap.collision-invalidation	formal.tilemap.collision-invalidation
 tilemap.shader-parse	formal.tilemap.shader-parse
 physics.3d-api	formal.physics.3d-api
+physics.3d-ffi	formal.physics.3d-ffi
 physics.2d-api	formal.physics.2d-api
 physics.3d-rapier	formal.physics.3d-rapier
 physics.2d-rapier	formal.physics.2d-rapier

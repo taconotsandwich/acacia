@@ -1,6 +1,8 @@
 pub mod backend;
 pub mod components;
 pub mod events;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 pub mod layers;
 pub mod node_descriptors;
 pub mod queries;

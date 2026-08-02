@@ -6,15 +6,9 @@ mod animation;
 #[cfg(feature = "acacia-render2d")]
 #[path = "domain_commands/animation2d.rs"]
 mod animation2d;
-#[cfg(feature = "acacia-physics3d")]
-#[path = "domain_commands/joints.rs"]
-mod joints;
 #[cfg(feature = "acacia-physics2d")]
 #[path = "domain_commands/physics2d.rs"]
 mod physics2d;
-#[cfg(feature = "acacia-physics3d")]
-#[path = "domain_commands/physics3d.rs"]
-mod physics3d;
 #[cfg(feature = "acacia-render2d")]
 #[path = "domain_commands/render2d.rs"]
 mod render2d;
@@ -31,12 +25,8 @@ pub use types::Animation2dCommand;
 #[cfg(feature = "acacia-animation3d")]
 pub use types::AnimationCommand;
 pub use types::DomainCommand;
-#[cfg(feature = "acacia-physics3d")]
-pub use types::JointCommand;
 #[cfg(feature = "acacia-physics2d")]
 pub use types::Physics2dCommand;
-#[cfg(feature = "acacia-physics3d")]
-pub use types::Physics3dCommand;
 #[cfg(feature = "acacia-render2d")]
 pub use types::Render2dCommand;
 #[cfg(feature = "acacia-render3d")]
@@ -117,9 +107,7 @@ mod source_tests {
         assert!(
             !domain_src.contains(&format!("{}{}", "DomainCommand::", "Render3d(cmd)"))
                 && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Render2d(cmd)"))
-                && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Physics3d(cmd)"))
                 && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Physics2d(cmd)"))
-                && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Joint(cmd)"))
                 && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Animation(cmd)"))
                 && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Animation2d(cmd)")),
             "domain command queue API must not own package-specific dispatch arms"
@@ -127,9 +115,7 @@ mod source_tests {
         for token in [
             format!("{}{}", "DomainCommand::", "Render3d(cmd)"),
             format!("{}{}", "DomainCommand::", "Render2d(cmd)"),
-            format!("{}{}", "DomainCommand::", "Physics3d(cmd)"),
             format!("{}{}", "DomainCommand::", "Physics2d(cmd)"),
-            format!("{}{}", "DomainCommand::", "Joint(cmd)"),
             format!("{}{}", "DomainCommand::", "Animation(cmd)"),
             format!("{}{}", "DomainCommand::", "Animation2d(cmd)"),
         ] {

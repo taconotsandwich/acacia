@@ -224,6 +224,7 @@ acacia-physics2d = [
 acacia-physics3d = [
     "acacia-core",
     "dep:acacia-physics3d",
+    "acacia-physics3d/ffi",
     "dep:acacia-physics3d-rapier",
     "internal-physics",
     "dimension-3d",

@@ -2,8 +2,6 @@
 mod animation;
 #[cfg(feature = "acacia-input")]
 mod input;
-#[cfg(feature = "acacia-physics3d")]
-mod physics3d;
 
 #[cfg(feature = "acacia-animation3d")]
 pub use animation::{root_motion_delta_to_ffi, root_motion_mode_from_ffi, root_motion_mode_to_ffi};
@@ -14,10 +12,6 @@ pub use input::{
     action_phase_from_ffi, action_phase_to_ffi, gamepad_model_from_ffi, gamepad_model_to_ffi,
     intent_to_ffi_entry, intent_to_ffi_event,
 };
-#[cfg(feature = "acacia-physics3d")]
-pub use physics3d::{body_type_from_ffi, body_type_to_ffi};
-#[cfg(feature = "acacia-physics3d")]
-pub use physics3d::{rigidbody_from_ffi, rigidbody_to_ffi};
 
 #[cfg(test)]
 mod tests {
@@ -26,10 +20,9 @@ mod tests {
         let facade = include_str!("conversions.rs");
         let facade_exports = facade.split("#[cfg(test)]").next().unwrap();
         let input = include_str!("conversions/input.rs");
-        let physics3d = include_str!("conversions/physics3d.rs");
         let animation = include_str!("conversions/animation.rs");
 
-        for module in ["mod input;", "mod physics3d;", "mod animation;"] {
+        for module in ["mod input;", "mod animation;"] {
             assert!(
                 facade.contains(module),
                 "conversions facade must declare `{module}`"
@@ -37,7 +30,6 @@ mod tests {
         }
         for token in [
             "pub fn intent_to_ffi_event",
-            "pub fn rigidbody_from_ffi",
             "pub fn root_motion_mode_to_ffi",
         ] {
             assert!(
@@ -46,7 +38,6 @@ mod tests {
             );
         }
         assert!(input.contains("pub fn intent_to_ffi_event"));
-        assert!(physics3d.contains("pub fn rigidbody_from_ffi"));
         assert!(animation.contains("pub fn root_motion_mode_to_ffi"));
     }
 }

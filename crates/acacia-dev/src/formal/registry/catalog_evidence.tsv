@@ -32,6 +32,7 @@ formal.tilemap.collision-integration	tilemap	headless
 formal.tilemap.collision-invalidation	tilemap	headless
 formal.tilemap.shader-parse	tilemap	headless
 formal.physics.3d-api	physics	headless
+formal.physics.3d-ffi	physics	headless
 formal.physics.2d-api	physics	headless
 formal.physics.3d-rapier	physics	headless
 formal.physics.2d-rapier	physics	headless

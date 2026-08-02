@@ -284,6 +284,15 @@ fn physics_3d_rapier_test_step() -> Step {
             ),
             LibtestSuite::new(
                 "acacia-physics3d-rapier",
+                CargoTestTarget::IntegrationTest("ffi_rigidbody"),
+                vec!["center_of_mass_reads_live_physics_body"],
+                7,
+            )
+            .with_passed_inventory_digest(
+                "90a0f6df17595b2acf8ff21f3b3559209d17f0aac8d156c6808bf90b227c44fc",
+            ),
+            LibtestSuite::new(
+                "acacia-physics3d-rapier",
                 CargoTestTarget::IntegrationTest("physics_phase_gate"),
                 vec!["app_queries::compound_collider_via_app"],
                 19,

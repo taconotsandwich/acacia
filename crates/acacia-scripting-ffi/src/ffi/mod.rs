@@ -19,14 +19,10 @@ pub mod audio_voice;
 pub mod behavior;
 #[cfg(feature = "acacia-render3d")]
 pub mod camera;
-#[cfg(feature = "acacia-physics3d")]
-pub mod character;
 #[cfg(feature = "acacia-cloth")]
 pub mod cloth;
 #[cfg(feature = "acacia-collections")]
 pub mod collections;
-#[cfg(feature = "acacia-physics3d")]
-pub mod collider;
 #[cfg(feature = "internal-physics")]
 pub mod collision_events;
 pub mod component_probe;
@@ -39,8 +35,6 @@ pub mod entity_ext;
 pub mod graphics;
 #[cfg(feature = "acacia-input")]
 pub mod input;
-#[cfg(feature = "acacia-physics3d")]
-pub mod joints;
 pub mod layer;
 #[cfg(feature = "acacia-render3d")]
 pub mod light;
@@ -70,15 +64,9 @@ pub mod particle_events;
 pub mod persistence;
 #[cfg(feature = "acacia-physics2d")]
 pub mod physics2d;
-#[cfg(feature = "acacia-physics3d")]
-pub mod physics_debug;
-#[cfg(feature = "acacia-physics3d")]
-pub mod physics_query;
 pub mod profiler;
 #[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
 pub mod render_pipeline;
-#[cfg(feature = "acacia-physics3d")]
-pub mod rigidbody;
 #[cfg(feature = "acacia-physics2d")]
 pub mod rigidbody_2d;
 pub mod script;

@@ -12,6 +12,11 @@ authoring = [
     "acacia-binary/authoring",
     "acacia-node/authoring",
 ]
+ffi = [
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+    "acacia-scripting-core/dimension-3d",
+]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -20,6 +25,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-3d"] }
 acacia-app = { path = "../acacia-app", features = ["dimension-3d"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-3d"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 glam.workspace = true
 smallvec.workspace = true
 serde.workspace = true
@@ -31,3 +37,8 @@ acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-3d"] 
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 serde_json.workspace = true
 uuid.workspace = true
+
+[[test]]
+name = "ffi"
+path = "tests/ffi.rs"
+required-features = ["ffi"]

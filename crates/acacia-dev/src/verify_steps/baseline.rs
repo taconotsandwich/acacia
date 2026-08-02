@@ -555,6 +555,31 @@ pub(crate) fn physics_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
+            "physics.3d-ffi",
+            "physics 3D FFI domain tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-physics3d",
+                "--no-default-features",
+                "--features",
+                "ffi",
+                "--test",
+                "ffi",
+            ],
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-physics3d",
+                CargoTestTarget::IntegrationTest("ffi"),
+                vec!["character::character_move_dead_entity_returns_entity_dead"],
+                105,
+            )
+            .with_passed_inventory_digest(
+                "6f969511eb0a433e6b0caf8042964d3bd57ca269e7af2de28e6d3986210ae169",
+            )],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        libtest_step(
             "physics.2d-api",
             "physics 2D API tests",
             vec!["test", "-p", "acacia-physics2d"],
