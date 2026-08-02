@@ -1,7 +1,8 @@
 use glam::Vec3;
 
 use crate::cloth_data::{BendConstraint, ClothData, ClothParticle, DistanceConstraint};
-use crate::collision::{solve_capsule_collisions, solve_sphere_collisions};
+use crate::collision::{solve_capsule_collisions, solve_sphere_collisions, ContactParams};
+use crate::self_collision::solve_self_collisions;
 
 /// Run one simulation step with the given substep count.
 ///
@@ -9,7 +10,7 @@ use crate::collision::{solve_capsule_collisions, solve_sphere_collisions};
 /// 1. Apply external forces (gravity + external_acceleration)
 /// 2. Solve stretch constraints (Gauss-Seidel)
 /// 3. Solve bend constraints
-/// 4. Solve collisions (capsule + sphere)
+/// 4. Solve contacts (cloth against itself, then capsule + sphere)
 /// 5. Update velocities from position delta
 pub fn simulate(cloth: &mut ClothData, dt: f32) {
     let substeps = cloth.solver_frequency.max(1);
@@ -47,17 +48,16 @@ pub fn simulate(cloth: &mut ClothData, dt: f32) {
             cloth.bend_stiffness,
         );
 
-        // 4. Solve collisions
-        solve_capsule_collisions(
-            &mut cloth.particles,
-            &cloth.capsule_colliders,
-            cloth.world_collision_distance,
-        );
-        solve_sphere_collisions(
-            &mut cloth.particles,
-            &cloth.sphere_colliders,
-            cloth.world_collision_distance,
-        );
+        // 4. Solve contacts. The cloth meets itself first, so a body collider
+        //    gets the last word on being penetrated.
+        solve_self_collisions(&mut cloth.particles, cloth.self_collision_distance);
+        let contact = ContactParams {
+            skin_thickness: cloth.world_collision_distance,
+            friction: cloth.friction,
+            coefficients: &cloth.coefficients,
+        };
+        solve_capsule_collisions(&mut cloth.particles, &cloth.capsule_colliders, contact);
+        solve_sphere_collisions(&mut cloth.particles, &cloth.sphere_colliders, contact);
 
         // 5. Update velocities from position delta
         let inv_sub_dt = if sub_dt > 1e-7 { 1.0 / sub_dt } else { 0.0 };

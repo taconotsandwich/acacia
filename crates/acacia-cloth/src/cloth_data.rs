@@ -61,8 +61,14 @@ pub struct BendConstraint {
 /// [`Default`] leaves it at `0`, so an author who adds an entry gets a pinned
 /// vertex — the Unity `ClothSkinningCoefficient` convention.
 ///
-/// `collision_sphere_distance` is still unread; it belongs with the
-/// self-collision work, not with pinning.
+/// `collision_sphere_distance` is the radius of the collision sphere the vertex
+/// carries into a contact with a body collider, read by
+/// [`crate::collision::vertex_collision_radius`]. It inflates the particle where
+/// `world_collision_distance` inflates the collider, so a vertex that authors
+/// one is held that much further off every capsule and sphere. The engine has no
+/// skinned pose to hang the PhysX backstop reading off — a cloth's particles are
+/// generated from the mesh and simulated from there — and this crate has
+/// documented the field as a radius since it was declared.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[repr(C)]
 pub struct ClothSkinningCoefficient {
@@ -133,9 +139,12 @@ pub struct ClothData {
     pub use_gravity: bool,
     /// Gravity vector (only used when `use_gravity` is true).
     pub gravity: Vec3,
-    /// Surface friction coefficient, 0..1.
+    /// Surface friction coefficient, 0..1. The share of a contacting particle's
+    /// motion along the collider surface that the contact rubs off; 0 (the
+    /// default) leaves a contact frictionless.
     pub friction: f32,
-    /// Self-collision distance. 0 = disabled.
+    /// Self-collision distance. 0 = disabled. Belongs below the mesh's shortest
+    /// edge, or the pass and the stretch constraints disagree forever.
     pub self_collision_distance: f32,
     /// World collision skin thickness.
     pub world_collision_distance: f32,

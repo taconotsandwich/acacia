@@ -17,6 +17,8 @@ pub mod node_descriptor;
 #[cfg(feature = "runtime-render")]
 pub mod plugin;
 #[cfg(feature = "runtime")]
+pub mod self_collision;
+#[cfg(feature = "runtime")]
 pub mod simulation_plugin;
 #[cfg(feature = "runtime")]
 pub mod solver;

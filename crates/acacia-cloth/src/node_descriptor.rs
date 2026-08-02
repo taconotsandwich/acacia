@@ -156,6 +156,18 @@ mod tests {
         assert!(cloth.use_gravity);
     }
 
+    /// A document written before the contact fields were read carries exactly
+    /// the values this asserts, so it must simulate as it always did: both
+    /// passes off and no vertex carrying a collision sphere.
+    #[test]
+    fn authored_data_defaults_every_contact_field_to_off() {
+        let cloth = deserialize(cloth_table());
+
+        assert_eq!(cloth.friction, 0.0);
+        assert_eq!(cloth.self_collision_distance, 0.0);
+        assert!(cloth.coefficients.is_empty());
+    }
+
     #[test]
     fn generated_geometry_never_reaches_the_authored_document() {
         let table = cloth_table();
