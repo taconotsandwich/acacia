@@ -13,15 +13,33 @@ fn default_enabled() -> bool {
 }
 
 /// Emits light in all directions from a single 2D point.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    serde::Serialize,
+    serde::Deserialize,
+    Component,
+    acacia_node::NodeComponent,
+)]
+#[node_component(
+    key = "acacia.render2d.PointLight2D",
+    category = Rendering,
+    dimension = Requires2D
+)]
 pub struct PointLight2D {
     #[serde(default = "default_enabled")]
+    #[node_component(rename = "Enabled", default = true)]
     pub enabled: bool,
+    #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
     pub color: Vec3,
+    #[node_component(rename = "Intensity", default = 1.0)]
     pub intensity: f32,
     /// Attenuation cutoff distance in world units.
+    #[node_component(rename = "Radius", default = 5.0)]
     pub radius: f32,
     /// Falloff exponent: 1.0 = linear, 2.0 = quadratic.
+    #[node_component(rename = "Falloff", default = 1.0)]
     pub falloff: f32,
 }
 
@@ -38,13 +56,33 @@ impl Default for PointLight2D {
 }
 
 /// Emits light along a fixed direction across the whole scene.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    serde::Serialize,
+    serde::Deserialize,
+    Component,
+    acacia_node::NodeComponent,
+)]
+#[node_component(
+    key = "acacia.render2d.DirectionalLight2D",
+    category = Rendering,
+    dimension = Requires2D
+)]
 pub struct DirectionalLight2D {
     #[serde(default = "default_enabled")]
+    #[node_component(rename = "Enabled", default = true)]
     pub enabled: bool,
+    #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
     pub color: Vec3,
+    #[node_component(rename = "Intensity", default = 1.0)]
     pub intensity: f32,
     /// Normalized direction the light travels (not the direction it faces).
+    #[node_component(
+        rename = "Direction",
+        group = crate::node_descriptors::lights::LightDirectionKeys
+    )]
     pub direction: Vec2,
 }
 
@@ -65,11 +103,27 @@ impl Default for DirectionalLight2D {
 /// can have ambient light authored via the node editor alongside other entities.
 /// The renderer picks up all live `AmbientLight2D` components each frame and
 /// accumulates them.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    serde::Serialize,
+    serde::Deserialize,
+    Component,
+    acacia_node::NodeComponent,
+)]
+#[node_component(
+    key = "acacia.render2d.AmbientLight2D",
+    category = Rendering,
+    dimension = Requires2D
+)]
 pub struct AmbientLight2D {
     #[serde(default = "default_enabled")]
+    #[node_component(rename = "Enabled", default = true)]
     pub enabled: bool,
+    #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
     pub color: Vec3,
+    #[node_component(rename = "Intensity", default = 1.0)]
     pub intensity: f32,
 }
 

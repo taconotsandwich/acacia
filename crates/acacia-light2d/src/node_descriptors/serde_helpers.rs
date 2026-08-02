@@ -1,8 +1,8 @@
-//! Shared field-accessor helpers for 2D light component descriptors.
+//! The decode-error shape the shadow caster's hand-written codec reports.
 //!
-//! Mirrors `crates/acacia-render2d/src/serde_helpers.rs` — duplicated here
-//! because `acacia-render2d` depends on this crate, so the edge cannot run the
-//! other way.
+//! The lights build the same shape from `acacia_node`'s shared field
+//! conversions instead; only the shadow caster, whose shape is an array of
+//! points, is still decoded by hand.
 
 use acacia_node::NodeError;
 
@@ -11,34 +11,4 @@ pub fn field_error(component: &str, name: &str, message: impl Into<String>) -> N
         component: component.to_string(),
         message: format!("field '{name}' {}", message.into()),
     }
-}
-
-pub fn float_field(
-    component: &str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: f32,
-) -> Result<f32, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    value
-        .as_float()
-        .map(|v| v as f32)
-        .or_else(|| value.as_integer().map(|i| i as f32))
-        .ok_or_else(|| field_error(component, name, "must be a float"))
-}
-
-pub fn bool_field(
-    component: &str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: bool,
-) -> Result<bool, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    value
-        .as_bool()
-        .ok_or_else(|| field_error(component, name, "must be a bool"))
 }
