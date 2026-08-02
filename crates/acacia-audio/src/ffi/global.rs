@@ -1,4 +1,4 @@
-use acacia_audio::{AudioCommand, AudioConfig, AudioMixerState, AudioState, DspClock};
+use crate::{AudioCommand, AudioConfig, AudioMixerState, AudioState, DspClock};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;

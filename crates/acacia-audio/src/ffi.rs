@@ -1,0 +1,162 @@
+//! The audio domain's C ABI surface.
+//!
+//! Every `#[no_mangle]` entry point the managed side calls to drive playback,
+//! voices, buses, listeners and audio sources lives here, next to the types it
+//! operates on. The table at the bottom of this module is what keeps the
+//! symbols alive through a link that would otherwise garbage-collect them.
+
+/// The value bool-returning entry points return when they cannot answer.
+///
+/// `0` and `1` are the honest answers, so failures need a third value; the
+/// managed side reads anything else as "the call failed, read the error
+/// buffer".
+pub const FFI_ERROR_BOOL: u8 = 255;
+
+mod options;
+pub use options::FfiAudioPlayOptions;
+pub(crate) use options::{resolve_play_options, ResolvedAudioPlayOptions};
+
+mod clip;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) use clip::resolve_audio_clip_asset;
+pub(crate) use clip::{resolve_audio_clip_handle, ResolvedAudioClip};
+pub use clip::{StreamingDecodeMode, STREAMING_DECODE_MODE};
+
+mod voice_alloc;
+pub(crate) use voice_alloc::play_resolved_voice;
+
+mod playback;
+pub use playback::acacia_audio_play;
+#[cfg(feature = "dimension-3d")]
+pub use playback::acacia_audio_play_at;
+#[cfg(feature = "dimension-2d")]
+pub use playback::acacia_audio_play_at_2d;
+
+mod global;
+pub use global::{
+    acacia_audio_get_dsp_time, acacia_audio_get_master_volume, acacia_audio_get_paused,
+    acacia_audio_get_speed_of_sound, acacia_audio_set_master_volume, acacia_audio_set_paused,
+    acacia_audio_set_speed_of_sound,
+};
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod listener;
+#[cfg(feature = "dimension-2d")]
+pub use listener::{acacia_audio_listener2d_get_volume, acacia_audio_listener2d_set_volume};
+#[cfg(feature = "dimension-3d")]
+pub use listener::{acacia_audio_listener3d_get_volume, acacia_audio_listener3d_set_volume};
+
+mod mixer;
+pub use mixer::{
+    acacia_audio_mixer_get_bus_muted, acacia_audio_mixer_get_bus_paused,
+    acacia_audio_mixer_get_bus_volume, acacia_audio_mixer_set_bus_muted,
+    acacia_audio_mixer_set_bus_paused, acacia_audio_mixer_set_bus_volume,
+};
+
+mod voice;
+pub use voice::{
+    acacia_audio_voice_get_pan, acacia_audio_voice_get_pitch, acacia_audio_voice_get_state,
+    acacia_audio_voice_get_volume, acacia_audio_voice_is_finished, acacia_audio_voice_pause,
+    acacia_audio_voice_resume, acacia_audio_voice_set_pan, acacia_audio_voice_set_pitch,
+    acacia_audio_voice_set_volume, acacia_audio_voice_stop,
+};
+
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod source;
+#[cfg(feature = "dimension-2d")]
+pub use source::{
+    acacia_audio_source2d_add, acacia_audio_source2d_clear_sound, acacia_audio_source2d_get,
+    acacia_audio_source2d_has_sound, acacia_audio_source2d_pause_all, acacia_audio_source2d_play,
+    acacia_audio_source2d_resume_all, acacia_audio_source2d_set, acacia_audio_source2d_set_sound,
+    acacia_audio_source2d_stop_all,
+};
+#[cfg(feature = "dimension-3d")]
+pub use source::{
+    acacia_audio_source3d_add, acacia_audio_source3d_clear_sound, acacia_audio_source3d_get,
+    acacia_audio_source3d_has_sound, acacia_audio_source3d_pause_all, acacia_audio_source3d_play,
+    acacia_audio_source3d_resume_all, acacia_audio_source3d_set, acacia_audio_source3d_set_sound,
+    acacia_audio_source3d_stop_all,
+};
+
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "audio",
+    exports: [
+        acacia_audio_get_dsp_time,
+        acacia_audio_get_master_volume,
+        acacia_audio_get_paused,
+        acacia_audio_get_speed_of_sound,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_listener2d_get_volume,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_listener2d_set_volume,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_listener3d_get_volume,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_listener3d_set_volume,
+        acacia_audio_mixer_get_bus_muted,
+        acacia_audio_mixer_get_bus_paused,
+        acacia_audio_mixer_get_bus_volume,
+        acacia_audio_mixer_set_bus_muted,
+        acacia_audio_mixer_set_bus_paused,
+        acacia_audio_mixer_set_bus_volume,
+        acacia_audio_play,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_play_at,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_play_at_2d,
+        acacia_audio_set_master_volume,
+        acacia_audio_set_paused,
+        acacia_audio_set_speed_of_sound,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_add,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_clear_sound,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_get,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_has_sound,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_pause_all,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_play,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_resume_all,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_set,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_set_sound,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_source2d_stop_all,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_add,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_clear_sound,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_get,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_has_sound,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_pause_all,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_play,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_resume_all,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_set,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_set_sound,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_source3d_stop_all,
+        acacia_audio_voice_get_pan,
+        acacia_audio_voice_get_pitch,
+        acacia_audio_voice_get_state,
+        acacia_audio_voice_get_volume,
+        acacia_audio_voice_is_finished,
+        acacia_audio_voice_pause,
+        acacia_audio_voice_resume,
+        acacia_audio_voice_set_pan,
+        acacia_audio_voice_set_pitch,
+        acacia_audio_voice_set_volume,
+        acacia_audio_voice_stop,
+    ],
+}

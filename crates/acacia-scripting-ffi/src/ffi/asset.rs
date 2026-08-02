@@ -6,13 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 // acacia-scripting-core, so that FFI domains hosted in the crates that define
 // their assets can reach it without depending on this one. Re-exported under
 // the names the domains here already use.
-#[cfg(any(
-    feature = "acacia-video",
-    all(
-        feature = "acacia-audio",
-        any(feature = "dimension-2d", feature = "dimension-3d")
-    )
-))]
+#[cfg(feature = "acacia-video")]
 pub(crate) use acacia_scripting_core::ffi::asset_registry::typed_asset_handle;
 pub(crate) use acacia_scripting_core::ffi::asset_registry::{
     alloc_asset_handle, asset_handles, loaded_asset, release_asset_handle,

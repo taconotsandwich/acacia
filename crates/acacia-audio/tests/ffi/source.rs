@@ -1,59 +1,25 @@
-use std::collections::HashMap;
-use std::sync::Arc;
+//! Audio sources: the 2D and 3D halves stay independent, and the deferred
+//! writes read through before they flush.
 
+use acacia_audio::ffi::{
+    acacia_audio_source2d_add, acacia_audio_source2d_get, acacia_audio_source2d_play,
+    acacia_audio_source2d_set, acacia_audio_source2d_stop_all, acacia_audio_source3d_add,
+    acacia_audio_source3d_get, acacia_audio_source3d_play, acacia_audio_source3d_set,
+};
 use acacia_audio::{
-    AttenuationModel, AudioClip, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain,
+    AttenuationModel, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain,
     AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
 };
-use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
-use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_world_commands, take_commands,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_world_commands,
 };
 use acacia_scripting_core::{FfiAudioSource, StatusCode};
 use glam::{Vec2, Vec3};
 
-use super::*;
-
-fn setup_world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
-    let mut world = World::new();
-    world.register_component::<AudioSource3D>("AudioSource3D");
-    world.register_component::<AudioSource2D>("AudioSource2D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-
-    let (tx, rx) = crossbeam_channel::unbounded();
-    world.insert_resource(AudioState {
-        command_tx: tx,
-        voice_pool: acacia_audio::VoicePool::new(64),
-        tracked_audio_sources: HashMap::new(),
-    });
-    (world, rx)
-}
-
-fn reset_dispatch_state() {
-    exit_deferred();
-    end_script_overlay();
-    let _ = take_commands();
-    clear_world_commands();
-}
-
-fn make_audio_handle() -> u64 {
-    let handle = Handle::<AudioClip>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(AudioClip::buffered(
-        Arc::from([0.0f32, 0.0, 0.0, 0.0].as_slice()),
-        48_000,
-        2,
-        2,
-        2.0 / 48_000.0,
-    )));
-    crate::ffi::asset::alloc_asset_handle(UntypedHandle::from_typed(&handle))
-}
+use super::support::{make_audio_handle, reset_dispatch_state, source_world};
 
 fn ffi_source_data() -> FfiAudioSource {
     FfiAudioSource {
@@ -89,7 +55,7 @@ fn key(entity: acacia_core::Entity, domain: AudioSourceDomain) -> AudioSourceKey
 
 #[test]
 fn source_add_creates_only_requested_domain() {
-    let (mut world, _rx) = setup_world();
+    let (mut world, _rx) = source_world();
     set_world_ptr(&mut world as *mut World);
 
     let source2d_entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
@@ -109,7 +75,7 @@ fn source_add_creates_only_requested_domain() {
 
 #[test]
 fn source_set_missing_component_returns_not_found_for_both_domains() {
-    let (mut world, _rx) = setup_world();
+    let (mut world, _rx) = source_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
@@ -130,7 +96,7 @@ fn source_set_missing_component_returns_not_found_for_both_domains() {
 #[test]
 fn deferred_source3d_set_reads_through_and_flushes() {
     reset_dispatch_state();
-    let (mut world, _rx) = setup_world();
+    let (mut world, _rx) = source_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
@@ -176,7 +142,7 @@ fn deferred_source3d_set_reads_through_and_flushes() {
 #[test]
 fn deferred_source2d_set_reads_through_and_flushes() {
     reset_dispatch_state();
-    let (mut world, _rx) = setup_world();
+    let (mut world, _rx) = source_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
@@ -224,7 +190,7 @@ fn deferred_source2d_set_reads_through_and_flushes() {
 
 #[test]
 fn source3d_play_tracks_domain_and_world_position() {
-    let (mut world, rx) = setup_world();
+    let (mut world, rx) = source_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
@@ -302,7 +268,7 @@ fn source3d_play_tracks_domain_and_world_position() {
 
 #[test]
 fn source2d_play_tracks_domain_and_projects_world_position() {
-    let (mut world, rx) = setup_world();
+    let (mut world, rx) = source_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
@@ -377,7 +343,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
 
 #[test]
 fn source_stop_all_only_clears_matching_domain() {
-    let (mut world, rx) = setup_world();
+    let (mut world, rx) = source_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();

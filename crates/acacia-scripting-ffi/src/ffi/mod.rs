@@ -4,17 +4,6 @@ pub mod animation;
 pub mod animator2d;
 pub mod application;
 pub mod asset;
-#[cfg(feature = "acacia-audio")]
-pub mod audio;
-#[cfg(feature = "acacia-audio")]
-pub mod audio_mixer;
-#[cfg(all(
-    feature = "acacia-audio",
-    any(feature = "dimension-2d", feature = "dimension-3d")
-))]
-pub mod audio_source;
-#[cfg(feature = "acacia-audio")]
-pub mod audio_voice;
 #[cfg(feature = "acacia-behavior")]
 pub mod behavior;
 #[cfg(feature = "acacia-render3d")]

@@ -26,6 +26,19 @@ dimension-3d = [
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
 ]
+# The audio domain's C ABI for the managed bridge. Off for the plain rlib
+# consumers; acacia-runtime turns it on with the acacia-audio package so the
+# exports reach the program image the managed side resolves `acacia_ffi`
+# against. It needs nothing from this crate beyond the default build: the entry
+# points read and write `AudioState`, `AudioMixerState`, `AudioConfig`,
+# `DspClock` and the source and listener components, all of which are
+# unconditional here. The listener and source halves are layered on
+# `dimension-2d` and `dimension-3d` per export rather than forwarded from here,
+# so a 3D-only game carries the 3D ABI and none of the 2D one.
+ffi = [
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+]
 server = []
 
 [dependencies]
@@ -36,6 +49,7 @@ acacia-ecs    = { path = "../acacia-ecs", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
 acacia-app    = { path = "../acacia-app" }
 acacia-node   = { path = "../acacia-node", default-features = false, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 glam.workspace              = true
 thiserror.workspace         = true
 serde.workspace             = true
@@ -61,3 +75,8 @@ insta.workspace    = true
 hound.workspace    = true
 toml = { workspace = true, features = ["parse"] }
 uuid.workspace     = true
+
+[[test]]
+name = "ffi"
+path = "tests/ffi/main.rs"
+required-features = ["ffi", "dimension-2d", "dimension-3d"]

@@ -1,0 +1,32 @@
+//! FFI-surface tests for the audio domain.
+//!
+//! Each module here names the source module it covers. One further test holds
+//! the domain FFI contract: the export table names every `#[no_mangle]` item
+//! this crate declares. The scan is cfg-blind, so this target requires both
+//! dimensions -- with either one off, half the listener and source entry points
+//! would not compile and the table rows guarding them would look unregistered.
+
+use std::path::Path;
+
+use acacia_audio::ffi::DOMAIN_FFI_EXPORTS;
+use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
+
+mod global;
+mod listener;
+mod mixer;
+mod playback;
+mod source;
+mod support;
+mod voice;
+
+#[test]
+fn domain_table_registers_every_no_mangle_export() {
+    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+        .expect("the acacia-audio sources are readable");
+    assert!(
+        unregistered.is_empty(),
+        "unregistered audio FFI exports: {unregistered:?}"
+    );
+    assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "audio");
+}

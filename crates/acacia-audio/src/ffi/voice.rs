@@ -1,4 +1,4 @@
-use acacia_audio::{AudioCommand, AudioState, VoiceId, VoiceState};
+use crate::{AudioCommand, AudioState, VoiceId, VoiceState};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
@@ -360,6 +360,3 @@ pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
     })
     .unwrap_or(0)
 }
-
-#[cfg(test)]
-mod tests;

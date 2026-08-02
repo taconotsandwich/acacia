@@ -1,0 +1,203 @@
+//! One-shot playback: the `acacia_audio_play*` entry points and the clip
+//! resolution behind them.
+
+use std::sync::Arc;
+
+use acacia_audio::ffi::{
+    acacia_audio_play, acacia_audio_play_at, acacia_audio_play_at_2d, StreamingDecodeMode,
+    STREAMING_DECODE_MODE,
+};
+use acacia_audio::{
+    AudioClip, AudioClipData, AudioClipLoadType, AudioCodec, AudioCommand, VoiceSource,
+};
+use acacia_core::AssetId;
+use acacia_ecs::world::World;
+use acacia_loader::handle::{Handle, UntypedHandle};
+use acacia_scripting_core::ffi::asset_registry::alloc_asset_handle;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
+use glam::Vec3;
+
+use super::support::{
+    audio_world, generate_pcm16_wav_bytes, make_audio_handle, make_streaming_audio_handle,
+};
+
+#[test]
+fn play_returns_voice_id_and_command_uses_clip_data() {
+    let (mut world, rx) = audio_world();
+    set_world_ptr(&mut world as *mut World);
+    let handle = make_audio_handle();
+    let mut voice_id: u32 = 0;
+    let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
+    assert_eq!(status, StatusCode::Ok);
+    let command = rx.try_recv().unwrap();
+    match command {
+        AudioCommand::PlayVoice {
+            clip_data,
+            clip_sample_rate,
+            clip_channels,
+            ..
+        } => {
+            assert_eq!(clip_data.len(), 4);
+            assert_eq!(clip_sample_rate, 48_000);
+            assert_eq!(clip_channels, 2);
+        }
+        other => panic!("expected PlayVoice, got {other:?}"),
+    }
+    clear_world_ptr();
+}
+
+#[test]
+fn play_null_out_returns_invalid() {
+    let (mut world, _rx) = audio_world();
+    set_world_ptr(&mut world as *mut World);
+    let handle = make_audio_handle();
+    let status = unsafe { acacia_audio_play(handle, std::ptr::null(), std::ptr::null_mut()) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    clear_world_ptr();
+}
+
+#[test]
+fn play_invalid_handle_returns_invalid() {
+    let (mut world, _rx) = audio_world();
+    set_world_ptr(&mut world as *mut World);
+    let mut voice_id: u32 = 0;
+    let status = unsafe { acacia_audio_play(0, std::ptr::null(), &mut voice_id) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    clear_world_ptr();
+}
+
+#[test]
+fn play_rejects_clip_with_mismatched_load_type() {
+    let (mut world, _rx) = audio_world();
+    set_world_ptr(&mut world as *mut World);
+    let handle = Handle::<AudioClip>::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(AudioClip {
+        load_type: AudioClipLoadType::Streaming,
+        data: AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
+        sample_rate: 48_000,
+        channels: 1,
+        frames: 2,
+        duration: 2.0 / 48_000.0,
+    }));
+    let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
+    let mut voice_id = 0u32;
+    let status = unsafe { acacia_audio_play(raw, std::ptr::null(), &mut voice_id) };
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    clear_world_ptr();
+}
+
+#[test]
+fn play_streaming_clip_decodes_and_uses_streaming_source() {
+    let (mut world, rx) = audio_world();
+    set_world_ptr(&mut world as *mut World);
+    let path = std::env::temp_dir().join(format!("acacia-streaming-{}.wav", AssetId::new()));
+    std::fs::write(&path, generate_pcm16_wav_bytes(48_000, 2, 4)).unwrap();
+    let handle = make_streaming_audio_handle(path.clone());
+    let mut voice_id: u32 = 0;
+    let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
+
+    assert_eq!(status, StatusCode::Ok);
+    let command = rx.try_recv().unwrap();
+    match command {
+        AudioCommand::PlayVoice {
+            source,
+            clip_data,
+            clip_sample_rate,
+            clip_channels,
+            ..
+        } => {
+            assert_eq!(source, VoiceSource::Streaming);
+            assert_eq!(clip_data.len(), 8);
+            assert_eq!(clip_sample_rate, 48_000);
+            assert_eq!(clip_channels, 2);
+        }
+        other => panic!("expected streaming PlayVoice, got {other:?}"),
+    }
+    let _ = std::fs::remove_file(path);
+    clear_world_ptr();
+}
+
+#[test]
+fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
+    let (mut world, rx) = audio_world();
+    set_world_ptr(&mut world as *mut World);
+    let handle = Handle::<AudioClip>::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(AudioClip::streaming_encoded(
+        std::path::PathBuf::from("missing-source.wav"),
+        AudioCodec::Wav,
+        Arc::from(generate_pcm16_wav_bytes(48_000, 2, 4).into_boxed_slice()),
+        48_000,
+        2,
+        4,
+        4.0 / 48_000.0,
+    )));
+    let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
+    let mut voice_id: u32 = 0;
+    let status = unsafe { acacia_audio_play(raw, std::ptr::null(), &mut voice_id) };
+
+    assert_eq!(status, StatusCode::Ok);
+    let command = rx.try_recv().unwrap();
+    match command {
+        AudioCommand::PlayVoice {
+            source, clip_data, ..
+        } => {
+            assert_eq!(source, VoiceSource::Streaming);
+            assert_eq!(clip_data.len(), 8);
+        }
+        other => panic!("expected streaming PlayVoice, got {other:?}"),
+    }
+    clear_world_ptr();
+}
+
+#[test]
+fn streaming_decode_mode_is_explicit() {
+    assert_eq!(STREAMING_DECODE_MODE, StreamingDecodeMode::DecodeOnPlay);
+}
+
+#[test]
+fn play_at_sends_spatial_command() {
+    let (mut world, rx) = audio_world();
+    set_world_ptr(&mut world as *mut World);
+    let handle = make_audio_handle();
+    let pos = FfiVec3 {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let mut voice_id: u32 = 0;
+    let status = unsafe { acacia_audio_play_at(handle, pos, std::ptr::null(), &mut voice_id) };
+    assert_eq!(status, StatusCode::Ok);
+    let command = rx.try_recv().unwrap();
+    match command {
+        AudioCommand::PlayVoice {
+            spatial: Some(spatial),
+            ..
+        } => assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0)),
+        other => panic!("expected spatial PlayVoice, got {other:?}"),
+    }
+    clear_world_ptr();
+}
+
+#[test]
+fn play_at_2d_sends_spatial_command_on_xy_plane() {
+    let (mut world, rx) = audio_world();
+    set_world_ptr(&mut world as *mut World);
+    let handle = make_audio_handle();
+    let pos = FfiVec2 { x: -4.0, y: 5.5 };
+    let mut voice_id: u32 = 0;
+    let status = unsafe { acacia_audio_play_at_2d(handle, pos, std::ptr::null(), &mut voice_id) };
+    assert_eq!(status, StatusCode::Ok);
+    let command = rx.try_recv().unwrap();
+    match command {
+        AudioCommand::PlayVoice {
+            spatial: Some(spatial),
+            ..
+        } => assert_eq!(spatial.position, Vec3::new(-4.0, 5.5, 0.0)),
+        other => panic!("expected 2D spatial PlayVoice, got {other:?}"),
+    }
+    clear_world_ptr();
+}

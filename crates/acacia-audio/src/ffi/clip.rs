@@ -1,18 +1,18 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioClipData, AudioCodec, AudioDecoder, VoiceSource};
+use crate::{AudioClip, AudioClipData, AudioCodec, AudioDecoder, VoiceSource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
-use crate::ffi::asset::loaded_asset;
+use acacia_scripting_core::ffi::asset_registry::loaded_asset;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StreamingDecodeMode {
+pub enum StreamingDecodeMode {
     DecodeOnPlay,
 }
 
-pub(crate) const STREAMING_DECODE_MODE: StreamingDecodeMode = StreamingDecodeMode::DecodeOnPlay;
+pub const STREAMING_DECODE_MODE: StreamingDecodeMode = StreamingDecodeMode::DecodeOnPlay;
 
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedAudioClip {
@@ -90,17 +90,16 @@ fn resolve_decode_on_play_streaming_audio_clip(
 
     match codec {
         AudioCodec::Wav => {
-            decode_streaming_audio_decoder(acacia_audio::stream::wav::WavDecoder::new(bytes), path)
+            decode_streaming_audio_decoder(crate::stream::wav::WavDecoder::new(bytes), path)
         }
-        AudioCodec::Vorbis => decode_streaming_audio_decoder(
-            acacia_audio::stream::vorbis::VorbisDecoder::new(bytes),
-            path,
-        ),
+        AudioCodec::Vorbis => {
+            decode_streaming_audio_decoder(crate::stream::vorbis::VorbisDecoder::new(bytes), path)
+        }
     }
 }
 
 fn decode_streaming_audio_decoder<D>(
-    decoder: Result<D, acacia_audio::AudioError>,
+    decoder: Result<D, crate::AudioError>,
     path: &Path,
 ) -> Result<ResolvedAudioClip, StatusCode>
 where

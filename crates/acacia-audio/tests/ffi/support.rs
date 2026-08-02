@@ -1,0 +1,128 @@
+//! Shared fixtures for the audio FFI tests.
+//!
+//! The entry points read their inputs out of world resources, so almost every
+//! test starts from a world carrying some subset of them. The four constructors
+//! here name that subset, which keeps each test honest about what it actually
+//! depends on: a voice command needs nothing but `AudioState`, a bus edit also
+//! needs `AudioMixerState`, and only the global and playback surface reaches for
+//! the config and the DSP clock.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use acacia_audio::{
+    AudioClip, AudioCodec, AudioCommand, AudioConfig, AudioMixerState, AudioSource2D,
+    AudioSource3D, AudioState, DspClock, VoicePool,
+};
+use acacia_core::AssetId;
+use acacia_ecs::world::World;
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_loader::handle::{Handle, UntypedHandle};
+use acacia_scripting_core::ffi::asset_registry::alloc_asset_handle;
+use acacia_scripting_core::script_commands::{
+    clear_world_commands, end_script_overlay, exit_deferred, take_commands,
+};
+use crossbeam_channel::Receiver;
+
+fn world_with_audio_state() -> (World, Receiver<AudioCommand>) {
+    let mut world = World::new();
+    let (tx, rx) = crossbeam_channel::unbounded();
+    world.insert_resource(AudioState {
+        command_tx: tx,
+        voice_pool: VoicePool::new(64),
+        tracked_audio_sources: HashMap::new(),
+    });
+    (world, rx)
+}
+
+/// A world carrying `AudioState` alone, which is all the voice entry points
+/// read.
+pub fn voice_world() -> (World, Receiver<AudioCommand>) {
+    world_with_audio_state()
+}
+
+/// A world that also carries the bus table the mixer entry points edit.
+pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
+    let (mut world, rx) = world_with_audio_state();
+    world.insert_resource(AudioMixerState::new_from_config(&AudioConfig::default()));
+    (world, rx)
+}
+
+/// A world carrying every resource the global, playback and listener entry
+/// points reach for.
+pub fn audio_world() -> (World, Receiver<AudioCommand>) {
+    let (mut world, rx) = mixer_world();
+    world.insert_resource(AudioConfig::default());
+    world.insert_resource(DspClock::new(48_000));
+    (world, rx)
+}
+
+/// A world with the source and transform components registered, so the source
+/// entry points can attach and position them.
+pub fn source_world() -> (World, Receiver<AudioCommand>) {
+    let (mut world, rx) = world_with_audio_state();
+    world.register_component::<AudioSource3D>("AudioSource3D");
+    world.register_component::<AudioSource2D>("AudioSource2D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    (world, rx)
+}
+
+/// Drop any deferred-dispatch state a previous test left behind.
+pub fn reset_dispatch_state() {
+    exit_deferred();
+    end_script_overlay();
+    let _ = take_commands();
+    clear_world_commands();
+}
+
+/// Publish a tiny loaded buffer clip and return the raw handle the C ABI takes.
+pub fn make_audio_handle() -> u64 {
+    let handle = Handle::<AudioClip>::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(AudioClip::buffered(
+        Arc::from([0.0f32, 0.0, 0.0, 0.0].as_slice()),
+        48_000,
+        2,
+        2,
+        2.0 / 48_000.0,
+    )));
+    alloc_asset_handle(UntypedHandle::from_typed(&handle))
+}
+
+/// Publish a loaded streaming clip pointing at `path`.
+pub fn make_streaming_audio_handle(path: PathBuf) -> u64 {
+    let handle = Handle::<AudioClip>::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(AudioClip::streaming(
+        path,
+        AudioCodec::Wav,
+        48_000,
+        2,
+        4,
+        4.0 / 48_000.0,
+    )));
+    alloc_asset_handle(UntypedHandle::from_typed(&handle))
+}
+
+/// Build a silent PCM16 WAV image the streaming decoder can read.
+pub fn generate_pcm16_wav_bytes(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
+    let data_len = frames * channels as usize * 2;
+    let mut bytes = Vec::with_capacity(44 + data_len);
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data_len as u32).to_le_bytes());
+    bytes.extend_from_slice(b"WAVE");
+    bytes.extend_from_slice(b"fmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&channels.to_le_bytes());
+    bytes.extend_from_slice(&sample_rate.to_le_bytes());
+    bytes.extend_from_slice(&(sample_rate * channels as u32 * 2).to_le_bytes());
+    bytes.extend_from_slice(&(channels * 2).to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&(data_len as u32).to_le_bytes());
+    bytes.resize(44 + data_len, 0);
+    bytes
+}

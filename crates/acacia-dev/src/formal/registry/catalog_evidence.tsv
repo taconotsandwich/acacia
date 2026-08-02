@@ -106,6 +106,7 @@ formal.breadth.e10.acacia-aseprite	breadth	macos-aarch64
 formal.breadth.e10.acacia-asset	breadth	macos-aarch64
 formal.breadth.e10.acacia-audio	breadth	macos-aarch64
 formal.breadth.e10.acacia-audio.device	breadth	macos-aarch64
+formal.breadth.e10.acacia-audio.ffi	breadth	macos-aarch64
 formal.breadth.e10.acacia-behavior	breadth	macos-aarch64
 formal.breadth.e10.acacia-cloth	breadth	macos-aarch64
 formal.breadth.e10.acacia-cloth.ffi	breadth	macos-aarch64

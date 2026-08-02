@@ -1,7 +1,7 @@
 #[cfg(feature = "dimension-2d")]
-use acacia_audio::AudioListener2D;
+use crate::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio::AudioListener3D;
+use crate::AudioListener3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;

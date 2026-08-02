@@ -27,6 +27,7 @@ mod tests;
 /// registers its `api` directory here, and nowhere else: this list is the only
 /// enumeration of descriptor locations in the workspace.
 pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
+    ("audio", "crates/acacia-audio/api"),
     ("cloth", "crates/acacia-cloth/api"),
     ("core", "crates/acacia-bindgen/api"),
     ("line", "crates/acacia-line/api"),

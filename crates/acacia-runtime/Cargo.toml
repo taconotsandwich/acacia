@@ -237,6 +237,7 @@ acacia-physics3d = [
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
+    "acacia-audio/ffi",
     "acacia-script-cs?/acacia-audio",
 ]
 acacia-animation3d = [

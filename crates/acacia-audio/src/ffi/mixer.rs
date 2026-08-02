@@ -1,9 +1,9 @@
-use acacia_audio::{AudioCommand, AudioMixerState, AudioState, BusId};
+use crate::{AudioCommand, AudioMixerState, AudioState, BusId};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 
-const FFI_ERROR_BOOL: u8 = 255;
+use super::FFI_ERROR_BOOL;
 
 /// Set the volume of a bus.
 #[no_mangle]
@@ -227,78 +227,5 @@ pub extern "C" fn acacia_audio_mixer_get_bus_paused(bus_id: u32) -> u8 {
             set_last_error("no world pointer set");
             FFI_ERROR_BOOL
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use acacia_audio::AudioConfig;
-    use acacia_ecs::world::World;
-
-    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-
-    use super::*;
-
-    fn setup_world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
-        let mut world = World::new();
-        let (tx, rx) = crossbeam_channel::unbounded();
-        world.insert_resource(AudioState {
-            command_tx: tx,
-            voice_pool: acacia_audio::VoicePool::new(64),
-            tracked_audio_sources: std::collections::HashMap::new(),
-        });
-        world.insert_resource(AudioMixerState::new_from_config(&AudioConfig::default()));
-        (world, rx)
-    }
-
-    #[test]
-    fn bus_volume_set_and_get() {
-        let (mut world, _rx) = setup_world();
-        set_world_ptr(&mut world as *mut World);
-        let status = acacia_audio_mixer_set_bus_volume(1, 0.5);
-        assert_eq!(status, StatusCode::Ok);
-        assert!((acacia_audio_mixer_get_bus_volume(1) - 0.5).abs() < 1e-6);
-        clear_world_ptr();
-    }
-
-    #[test]
-    fn bus_mute_set_and_get() {
-        let (mut world, _rx) = setup_world();
-        set_world_ptr(&mut world as *mut World);
-        assert_eq!(acacia_audio_mixer_get_bus_muted(1), 0);
-        let status = acacia_audio_mixer_set_bus_muted(1, 1);
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_audio_mixer_get_bus_muted(1), 1);
-        clear_world_ptr();
-    }
-
-    #[test]
-    fn no_world_bus_getters_return_error_sentinels() {
-        clear_world_ptr();
-        assert!(acacia_audio_mixer_get_bus_volume(0).is_nan());
-        assert_eq!(acacia_audio_mixer_get_bus_muted(0), FFI_ERROR_BOOL);
-    }
-
-    #[test]
-    fn send_error_returns_internal_error() {
-        let mut world = World::new();
-        let (tx, rx) = crossbeam_channel::unbounded();
-        world.insert_resource(AudioState {
-            command_tx: tx,
-            voice_pool: acacia_audio::VoicePool::new(64),
-            tracked_audio_sources: std::collections::HashMap::new(),
-        });
-        world.insert_resource(AudioMixerState::new_from_config(&AudioConfig::default()));
-        drop(rx);
-
-        set_world_ptr(&mut world as *mut World);
-
-        let status = acacia_audio_mixer_set_bus_volume(1, 0.5);
-        assert_eq!(status, StatusCode::InternalError);
-
-        let status = acacia_audio_mixer_set_bus_muted(1, 1);
-        assert_eq!(status, StatusCode::InternalError);
-
-        clear_world_ptr();
     }
 }

@@ -1,8 +1,8 @@
 #[cfg(feature = "dimension-2d")]
-use acacia_audio::AudioSource2D;
+use crate::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio::AudioSource3D;
-use acacia_audio::{
+use crate::AudioSource3D;
+use crate::{
     AttenuationModel, AudioClip, AudioCommand, AudioSourceComponent, AudioSourceDomain,
     AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
 };
@@ -15,11 +15,11 @@ use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use glam::Vec3;
 
-use crate::ffi::asset::typed_asset_handle;
-use crate::ffi::audio::{
+use crate::ffi::{
     play_resolved_voice, resolve_audio_clip_asset, resolve_audio_clip_handle, resolve_play_options,
     FfiAudioPlayOptions,
 };
+use acacia_scripting_core::ffi::asset_registry::typed_asset_handle;
 
 #[cfg(feature = "dimension-3d")]
 const AUDIO_SOURCE3D_KEY: &str = "acacia.audio_source3d.value";
@@ -389,7 +389,7 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
 
 fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource) {
     source.volume = data.volume;
-    source.bus = acacia_audio::BusId(data.bus_id);
+    source.bus = crate::BusId(data.bus_id);
     source.pitch = data.pitch;
     source.pan = data.pan;
     source.min_distance = data.min_distance;

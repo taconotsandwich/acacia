@@ -24,6 +24,3 @@ pub use exports::{
     acacia_audio_source3d_resume_all, acacia_audio_source3d_set, acacia_audio_source3d_set_sound,
     acacia_audio_source3d_stop_all,
 };
-
-#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
-mod tests;

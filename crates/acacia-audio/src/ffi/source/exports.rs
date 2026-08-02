@@ -1,7 +1,7 @@
-use acacia_audio::AudioCommand;
+use crate::AudioCommand;
 use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode};
 
-use crate::ffi::audio::FfiAudioPlayOptions;
+use crate::ffi::FfiAudioPlayOptions;
 
 #[cfg(feature = "dimension-2d")]
 use super::AudioSource2DDomain;
