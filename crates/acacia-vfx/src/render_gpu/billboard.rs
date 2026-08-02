@@ -83,6 +83,11 @@ pub struct VfxGpuBillboardPipeline {
     /// `@group(1)` storage layout (particles + alive_indices, both read in the
     /// vertex stage). Used to build each emitter's bind group at draw time.
     pub storage_layout: acacia_gpu::api::BindGroupLayout,
+    /// `@group(2)` texture + sampler layout. Built by the CPU billboard's own
+    /// [`texture_bind_group_layout`](crate::render), so the per-texture bind
+    /// groups cached in [`VfxRenderResources`](crate::render::VfxRenderResources)
+    /// bind here unchanged and the two backends share one texture cache.
+    pub texture_layout: acacia_gpu::api::BindGroupLayout,
     /// Unit quad vertex buffer (slot 0): the same corner+uv mesh the CPU
     /// billboard uses; only the instance data moved to a storage pull.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
@@ -119,11 +124,13 @@ impl VfxGpuBillboardPipeline {
         let shader = compile_billboard_gpu_shader(gpu, shaders)?;
         let view_layout = gpu_billboard_view_layout(gpu)?;
         let storage_layout = gpu_billboard_storage_layout(gpu)?;
+        let texture_layout = texture_bind_group_layout(gpu)?;
         let pipeline = create_gpu_billboard_pipeline(
             gpu,
             &shader,
             &view_layout,
             &storage_layout,
+            &texture_layout,
             color_format,
             depth_format,
             sample_count,
@@ -144,6 +151,7 @@ impl VfxGpuBillboardPipeline {
             pipeline,
             view_layout,
             storage_layout,
+            texture_layout,
             quad_vertex_buffer,
             quad_index_buffer,
             color_format,
@@ -199,20 +207,23 @@ fn gpu_billboard_blend_state() -> acacia_gpu::api::BlendState {
 
 /// Create the GPU billboard render pipeline. The vertex stage binds the unit
 /// quad at slot 0 (no slot-1 instance buffer — instance data is pulled from the
-/// `@group(1)` storage buffers); depth is tested but not written (transparent
-/// pass), matching the CPU billboard exactly.
+/// `@group(1)` storage buffers); the fragment stage samples the emitter's
+/// particle texture from `@group(2)`; depth is tested but not written
+/// (transparent pass), matching the CPU billboard exactly.
+#[allow(clippy::too_many_arguments)]
 fn create_gpu_billboard_pipeline(
     gpu: &GpuDevice,
     shader: &acacia_gpu::api::ShaderModule,
     view_layout: &acacia_gpu::api::BindGroupLayout,
     storage_layout: &acacia_gpu::api::BindGroupLayout,
+    texture_layout: &acacia_gpu::api::BindGroupLayout,
     color_format: acacia_gpu::api::TextureFormat,
     depth_format: acacia_gpu::api::TextureFormat,
     sample_count: u32,
 ) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
     let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
         label: Some("acacia.particles.gpu.billboard.pipeline_layout"),
-        bind_group_layouts: &[Some(view_layout), Some(storage_layout)],
+        bind_group_layouts: &[Some(view_layout), Some(storage_layout), Some(texture_layout)],
         immediate_size: 0,
     })?;
 

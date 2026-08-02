@@ -293,6 +293,131 @@ mod tests {
         let mut app = App::new();
         register_vfx_render_systems(&mut app);
         assert!(app.world.get_resource::<VfxInstancePrepScratch>().is_some());
+        assert!(app.world.get_resource::<VfxParticleTextures>().is_some());
+    }
+
+    #[test]
+    fn effect_texture_reads_the_authored_asset_id() {
+        // The miss this fixes: the loader parses `ParticleEffect::texture` and
+        // registers it as an asset dependency, but nothing under `render/` ever
+        // read the field back, so no particle texture was ever uploaded or
+        // bound and every emitter drew the default 1x1 white. The renderer must
+        // now read the id an effect authored — the same shape `sheet_grid`
+        // reads the texture-sheet grid the instance builder needs.
+        let texture_id = AssetId::new();
+        let effect = ParticleEffect {
+            texture: Some(texture_id),
+            ..Default::default()
+        };
+        assert_eq!(
+            effect_texture(&effect),
+            Some(texture_id),
+            "an authored particle texture must reach the renderer"
+        );
+        assert_eq!(effect_texture(&ParticleEffect::default()), None);
+    }
+
+    #[test]
+    fn effect_texture_treats_a_nil_id_as_no_texture() {
+        // A nil id is not an asset to chase through the server; it means the
+        // emitter keeps the default white.
+        let effect = ParticleEffect {
+            texture: Some(AssetId::NIL),
+            ..Default::default()
+        };
+        assert_eq!(effect_texture(&effect), None);
+    }
+
+    #[test]
+    fn resolve_effect_texture_needs_a_resolved_effect() {
+        // A nil effect reference is never chased, and an unresolvable one (no
+        // asset server / not loaded) yields no texture rather than panicking:
+        // the emitter simply draws the default white this frame.
+        let world = World::new();
+        assert_eq!(
+            resolve_effect_texture(&world, AssetRef::<ParticleEffect>::new(AssetId::NIL)),
+            None
+        );
+        assert_eq!(
+            resolve_effect_texture(&world, AssetRef::<ParticleEffect>::new(AssetId::new())),
+            None
+        );
+    }
+
+    #[cfg(feature = "particles3d")]
+    #[test]
+    fn texture_collection_skips_emitters_with_unresolved_effects() {
+        // The upload walk must tolerate an emitter whose effect has not loaded
+        // yet (or has no asset server at all) and simply ask for nothing.
+        let mut world = World::new();
+        world.register_component::<ParticleEmitter>("ParticleEmitter");
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            ParticleEmitter::from_ref(AssetRef::new(AssetId::new())),
+        );
+        let mut wanted = vec![AssetId::new()];
+        collect_authored_texture_ids(&world, &mut wanted);
+        assert!(wanted.is_empty(), "collection clears and finds nothing");
+    }
+
+    #[test]
+    fn authored_texture_selects_its_own_bind_group_over_the_default() {
+        // The draw-side half of the miss: the CPU pass bound the default white
+        // ONCE for the whole pass, outside the per-emitter loop, so an emitter
+        // could never sample its own texture. The per-emitter selection must
+        // pick the authored texture's bind group when it is uploaded.
+        let authored = AssetId::new();
+        let mut built = HashMap::new();
+        built.insert(authored, "authored");
+        assert_eq!(
+            *select_texture_bind_group(Some(authored), &built, &"default"),
+            "authored",
+            "an emitter with an uploaded texture must bind that texture"
+        );
+        assert_eq!(
+            *select_texture_bind_group(None, &built, &"default"),
+            "default",
+            "an emitter with no authored texture keeps the 1x1 white"
+        );
+        assert_eq!(
+            *select_texture_bind_group(Some(AssetId::new()), &built, &"default"),
+            "default",
+            "an authored texture that is still loading falls back to white, \
+             so the emitter still draws"
+        );
+    }
+
+    #[test]
+    fn particle_textures_upload_as_srgb() {
+        // Particle art is color content: the sample must decode to linear before
+        // the shader multiplies it by the (linear) instance tint, exactly like
+        // the default white texture does.
+        assert_eq!(
+            particle_texture_format(ImageFormat::Rgba8),
+            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
+        );
+        assert_eq!(
+            particle_texture_format(ImageFormat::Bc7),
+            acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb
+        );
+    }
+
+    #[test]
+    fn compressed_particle_texture_mips_round_up_to_block_size() {
+        // write_texture rejects a copy that is not a whole number of blocks; the
+        // small mips of a BC7 chain are logically smaller than one 4x4 block.
+        let extent = block_aligned_extent(ImageFormat::Bc7, 3, 1);
+        assert_eq!((extent.width, extent.height), (4, 4));
+        let uncompressed = block_aligned_extent(ImageFormat::Rgba8, 3, 1);
+        assert_eq!((uncompressed.width, uncompressed.height), (3, 1));
+    }
+
+    #[test]
+    fn texture_upload_no_op_without_gpu() {
+        let mut world = World::new();
+        prepare_vfx_particle_textures_system(&mut world);
+        assert!(world.get_resource::<VfxParticleTextures>().is_none());
     }
 
     #[test]

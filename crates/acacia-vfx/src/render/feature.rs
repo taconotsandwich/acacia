@@ -119,11 +119,6 @@ impl RenderFeature for VfxBillboardFeature {
                     resources.quad_index_buffer.slice(..),
                     acacia_gpu::api::IndexFormat::Uint16,
                 );
-                // Default white texture for every emitter (texture resolution
-                // from `ParticleEffect::texture` is a documented follow-up; the
-                // shader multiplies white * instance color so colored
-                // billboards render correctly today).
-                pass.set_bind_group(1, &resources.default_texture_bind_group, &[]);
 
                 for (key, entry) in &resources.emitter_instances {
                     if entry.count == 0 {
@@ -136,6 +131,12 @@ impl RenderFeature for VfxBillboardFeature {
                         VfxEmitterView::TwoD => view.bind_group_2d(),
                     };
                     pass.set_bind_group(0, view_bind_group, &[]);
+                    // Per emitter, not once per pass: each effect's authored
+                    // texture has its own group-1 bind group. Emitters with no
+                    // authored texture (or one still loading) get the default
+                    // 1x1 white, which the shader multiplies by the instance
+                    // color for a plain colored billboard.
+                    pass.set_bind_group(1, resources.texture_bind_group(entry.texture), &[]);
                     pass.set_vertex_buffer(1, entry.buffer.slice(..));
                     pass.draw_indexed(0..6, 0, 0..entry.count);
                 }
@@ -149,9 +150,10 @@ impl RenderFeature for VfxBillboardFeature {
 // ---------------------------------------------------------------------------
 
 /// Register the lazy-init + per-frame prep systems in `PreRender`. Insertion
-/// order matters: resources first, then the view uniform (needs the bgl), then
-/// the instance uploads (need the resources + camera). Exclusive systems run in
-/// registration order within a phase, so this ordering holds.
+/// order matters: resources first, then the authored-texture uploads and the
+/// view uniform (both need the resources' layouts), then the instance uploads
+/// (need the resources + camera). Exclusive systems run in registration order
+/// within a phase, so this ordering holds.
 ///
 /// `PreRender` (not `EarlyUpdate`) is essential: the particle simulation runs
 /// in `Update`, and phases execute in order `EarlyUpdate < Update < ... <
@@ -166,7 +168,11 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
     if app.world.get_resource::<VfxInstancePrepScratch>().is_none() {
         app.add_resource(VfxInstancePrepScratch::default());
     }
+    if app.world.get_resource::<VfxParticleTextures>().is_none() {
+        app.add_resource(VfxParticleTextures::new());
+    }
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
+    app.add_exclusive_system(Phase::PreRender, prepare_vfx_particle_textures_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_view_uniform_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_instances_system);
 }

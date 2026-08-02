@@ -21,12 +21,14 @@
 // The slot-0 unit quad (corner in [0, 1], uv in [0, 1]) is still bound as the
 // mesh; only the *instance* data moved from a vertex buffer to a storage pull.
 //
-// Texturing: like `billboard.wgsl`'s default path, there is no texture sheet
-// bound here yet — the fragment stage emits the (solid) particle color, matching
-// the CPU `white * tint` result for an emitter with no resolved texture. The GPU
-// spawn kernel initializes `color = vec4(1, 1, 1, 1)`, so GPU particles render as
-// solid white billboards today; per-particle color authoring + a texture sheet
-// are a documented follow-up shared with the CPU path.
+// Texturing matches `billboard.wgsl`: the fragment stage samples the emitter's
+// authored particle texture and multiplies it by the particle color. The bind
+// group at `@group(2)` is the SAME per-texture bind group the CPU billboard
+// binds at its `@group(1)` (the pipeline reuses the CPU texture bind-group
+// layout), and an emitter whose effect authored no texture gets the shared 1x1
+// white, leaving the color unchanged. Per-particle color authoring on the GPU
+// backend is a separate follow-up: the spawn kernel still initializes
+// `color = vec4(1, 1, 1, 1)`.
 
 #import "particle_common.wgsl"
 
@@ -47,6 +49,11 @@ struct ViewUniform {
 // Both are read-only in the vertex stage (the compute pipeline owns writes).
 @group(1) @binding(0) var<storage, read> particles: array<Particle>;
 @group(1) @binding(1) var<storage, read> alive_indices: array<u32>;
+// Group 2: the emitter's authored particle texture + the shared sampler. Layout
+// is byte-identical to the CPU billboard's `@group(1)`, so both backends bind the
+// same cached per-texture bind groups.
+@group(2) @binding(0) var particle_texture: texture_2d<f32>;
+@group(2) @binding(1) var particle_sampler: sampler;
 
 struct VertexInput {
     // Slot 0: unit quad (the only vertex buffer; instance data is pulled).
@@ -109,8 +116,8 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    // No texture bound (matches billboard.wgsl's default 1x1-white path, where
-    // the sampled white leaves the color unchanged): emit the particle color
-    // directly, alpha-blended by the pipeline's straight-alpha blend state.
-    return in.tint;
+    // Sample the authored particle texture (the shared 1x1 white when the effect
+    // authored none, which leaves the color unchanged) and modulate by the
+    // particle color, alpha-blended by the pipeline's straight-alpha blend state.
+    return textureSample(particle_texture, particle_sampler, in.uv) * in.tint;
 }

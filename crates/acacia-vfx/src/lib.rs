@@ -64,8 +64,8 @@ pub use node_descriptors::register_particle_emitter_2d_descriptor;
 pub use node_descriptors::register_particle_emitter_descriptor;
 pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
 pub use render::{
-    VfxBillboardFeature, VfxBillboardTarget, VfxRenderResources, VFX_COLOR_TARGET,
-    VFX_HDR_COLOR_TARGET,
+    VfxBillboardFeature, VfxBillboardTarget, VfxParticleTextures, VfxRenderResources,
+    VFX_COLOR_TARGET, VFX_HDR_COLOR_TARGET,
 };
 #[cfg(feature = "particles3d")]
 pub use render_gpu::{VfxGpuBillboardPipeline, VfxGpuPipelines, VfxGpuRenderFeature};

@@ -196,7 +196,11 @@ fn view_bind_group_layout(
     })
 }
 
-fn texture_bind_group_layout(
+/// The particle texture + sampler bind-group layout: `@group(1)` for the CPU
+/// billboard pipeline and `@group(2)` for the GPU indirect one, which builds it
+/// from this same function so a bind group cached in [`VfxRenderResources`]
+/// binds to either pipeline.
+pub(crate) fn texture_bind_group_layout(
     gpu: &GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {

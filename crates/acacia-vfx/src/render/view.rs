@@ -297,6 +297,39 @@ fn resolve_effect_ref(world: &World, effect_ref: AssetRef<ParticleEffect>) -> Pa
     ParticleEffect::default()
 }
 
+/// The particle texture an effect authored, `None` when it authored none. A nil
+/// id counts as none: the authoring field is an `Option<AssetId>`, but a nil id
+/// survives a hand-edited or partially-migrated asset and must not be chased
+/// through the asset server.
+///
+/// The pure counterpart of [`sheet_grid`] — both read a render input straight
+/// off a resolved effect, so both are testable without an asset server.
+fn effect_texture(effect: &ParticleEffect) -> Option<AssetId> {
+    effect.texture.filter(|texture| *texture != AssetId::NIL)
+}
+
+/// The particle texture an effect *reference* authored, resolved through the
+/// same canonical asset handle as [`resolve_effect_ref`] but without cloning the
+/// whole effect. `None` when the reference is nil, the effect has not resolved
+/// yet, or it authored no texture — all of which mean "draw the default white".
+/// Used by the texture upload prep and by the GPU indirect draw, which has no
+/// per-emitter CPU prep to piggyback on.
+pub(crate) fn resolve_effect_texture(
+    world: &World,
+    effect_ref: AssetRef<ParticleEffect>,
+) -> Option<AssetId> {
+    if effect_ref.is_nil() {
+        return None;
+    }
+    let server = world.get_resource::<AssetServer>()?;
+    let id = effect_ref.id();
+    let handle = server
+        .get_handle::<ParticleEffect>(id)
+        .or_else(|| server.has_catalog_entry(id).then(|| server.load(id)))?;
+    let effect = handle.get()?;
+    effect_texture(&effect)
+}
+
 #[cfg(feature = "particles3d")]
 fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
     resolve_effect_ref(world, emitter.effect)

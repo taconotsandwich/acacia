@@ -47,6 +47,31 @@ mod tests {
         }
     }
 
+    /// The GPU indirect draw bound no texture at all: its pipeline declared only
+    /// the view + storage groups and the shader emitted the raw particle color.
+    /// It now resolves each emitter's effect to pick the `@group(2)` binding, so
+    /// the resolution must run per emitter and degrade to the default white for
+    /// an entity that carries no emitter or no resolvable effect. The
+    /// `set_bind_group(2, ..)` itself stays compile-verified only, like the rest
+    /// of this module's draw.
+    #[test]
+    fn gpu_emitter_draw_resolves_a_texture_per_emitter() {
+        use acacia_core::AssetRef;
+
+        let mut world = World::new();
+        world.register_component::<ParticleEmitter>("ParticleEmitter");
+        let bare = world.spawn();
+        let emitting = world.spawn();
+        let mut emitter = ParticleEmitter::from_ref(AssetRef::new(AssetId::new()));
+        emitter.backend = ParticleBackend::Gpu;
+        world.add_component(emitting, emitter);
+
+        // No emitter component at all -> default 1x1 white, never a panic.
+        assert_eq!(gpu_emitter_texture(&world, bare), None);
+        // An emitter whose effect has not resolved -> default white this frame.
+        assert_eq!(gpu_emitter_texture(&world, emitting), None);
+    }
+
     #[test]
     fn tiny_gpu_budget_forces_fallback_decision() {
         // The prepare system gates the spawn-step on the admission decision: an

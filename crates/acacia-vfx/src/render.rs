@@ -9,6 +9,9 @@
 //!   layouts, the shared unit quad VBO/IBO, a default 1x1 white texture, and a
 //!   per-emitter instance-buffer cache — built once per device and reused
 //!   every frame (`queue.write_buffer`).
+//! * A texture bridge ([`VfxParticleTextures`]) that uploads each effect's
+//!   authored `texture` image and caches the group-1 bind group the emitter's
+//!   draw selects, exactly as `acacia-render2d` bridges sprite atlases.
 //! * A per-frame view uniform ([`VfxViewBuffer`]) holding the active 3D
 //!   camera's view-projection plus its world-space `right`/`up` basis (for the
 //!   billboard expansion in the shader).
@@ -61,12 +64,13 @@ use crate::emitter::ParticleEmitter2D;
 use crate::emitter::{EmitterState, ParticleBackend};
 use crate::instance::{self, ParticleInstance3D};
 use acacia_app::App;
-use acacia_core::{AssetRef, ComponentTypeId, Entity, Resource};
+use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
 #[cfg(feature = "particles3d")]
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Phase;
-use acacia_gpu::{GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
+use acacia_image::{Image, ImageFormat};
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
@@ -87,6 +91,7 @@ use glam::Vec3;
 
 include!("render/targets.rs");
 include!("render/resources.rs");
+include!("render/textures.rs");
 include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/feature.rs");

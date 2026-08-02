@@ -40,7 +40,8 @@ use crate::gpu::{
     dispatch_size, GpuParticleState, OverLifetimeLuts, ParticleVariantKey, SimParams,
 };
 use crate::render::{
-    billboard_color_format, quad_vertex_buffer_layout, VfxBillboardTarget, VfxViewBuffer,
+    billboard_color_format, quad_vertex_buffer_layout, resolve_effect_texture,
+    texture_bind_group_layout, VfxBillboardTarget, VfxRenderResources, VfxViewBuffer,
     UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, VFX_COLOR_TARGET, VFX_DEPTH_TARGET,
 };
 use crate::shape::MeshSampleData;

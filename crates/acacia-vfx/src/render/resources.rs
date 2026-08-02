@@ -43,6 +43,10 @@ struct EmitterInstances {
     capacity: u32,
     /// Live instance count uploaded this frame (the draw range).
     count: u32,
+    /// Asset id of the texture this emitter's effect authored, recorded during
+    /// prep so the draw loop can pick the emitter's own `@group(1)` bind group.
+    /// `None` = the effect authored no texture (default 1x1 white).
+    texture: Option<AssetId>,
 }
 
 /// Cached GPU resources shared across all particle draws. Created once at
@@ -52,8 +56,9 @@ pub struct VfxRenderResources {
     pub shader: acacia_gpu::api::ShaderModule,
     /// Group-0 (view uniform) bind group layout. Reused by [`VfxViewBuffer`].
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
-    /// Group-1 (texture + sampler) bind group layout. Reused when per-emitter
-    /// texture bind groups land (texture resolution is a follow-up).
+    /// Group-1 (texture + sampler) bind group layout. Shared with the GPU
+    /// indirect billboard pipeline, which binds the same per-emitter texture
+    /// bind groups at its own `@group(2)`.
     pub texture_bgl: acacia_gpu::api::BindGroupLayout,
     /// The billboard render pipeline.
     pub pipeline: acacia_gpu::api::RenderPipeline,
@@ -70,6 +75,12 @@ pub struct VfxRenderResources {
     pub default_texture_view: acacia_gpu::api::TextureView,
     /// Bind group for the default white texture + sampler (group 1).
     pub default_texture_bind_group: acacia_gpu::api::BindGroup,
+    /// Group-1 bind groups over the authored particle textures uploaded by
+    /// [`prepare_vfx_particle_textures_system`], keyed by the effect's texture
+    /// asset id. Lives here (not in [`VfxParticleTextures`]) because each bind
+    /// group references *this* build's `texture_bgl` + `sampler`, so a format
+    /// rebuild must discard them; the uploaded textures themselves survive.
+    texture_bind_groups: HashMap<AssetId, acacia_gpu::api::BindGroup>,
     /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
     emitter_instances: HashMap<EmitterKey, EmitterInstances>,
     /// Color format the pipeline was built against.
@@ -141,6 +152,7 @@ impl VfxRenderResources {
             sampler,
             default_texture_view,
             default_texture_bind_group,
+            texture_bind_groups: HashMap::new(),
             emitter_instances: HashMap::new(),
             color_format,
             depth_format,
@@ -159,6 +171,62 @@ impl VfxRenderResources {
         self.color_format == color_format
             && self.depth_format == depth_format
             && self.sample_count == sample_count
+    }
+
+    /// The `@group(1)` bind group an emitter's draw must bind, given the
+    /// `texture` its effect authored: that texture's own bind group once its
+    /// image has been uploaded, otherwise the shared default 1x1 white.
+    ///
+    /// An effect whose texture is still loading keeps drawing (white) rather
+    /// than dropping out of the frame. Shared with the GPU indirect path, whose
+    /// pipeline reuses this crate's texture bind-group layout.
+    pub(crate) fn texture_bind_group(
+        &self,
+        texture: Option<AssetId>,
+    ) -> &acacia_gpu::api::BindGroup {
+        select_texture_bind_group(
+            texture,
+            &self.texture_bind_groups,
+            &self.default_texture_bind_group,
+        )
+    }
+
+    /// True iff a bind group over `texture` has already been built against this
+    /// build's layout + sampler.
+    fn has_texture_bind_group(&self, texture: AssetId) -> bool {
+        self.texture_bind_groups.contains_key(&texture)
+    }
+
+    /// Build and cache the `@group(1)` bind group over an uploaded particle
+    /// texture `view`, so emitters authoring `texture` sample it from the next
+    /// draw on. A failure leaves the id uncached, so the emitter keeps the
+    /// default white and the build is retried next frame.
+    fn insert_texture_bind_group(
+        &mut self,
+        gpu: &GpuDevice,
+        texture: AssetId,
+        view: &acacia_gpu::api::TextureView,
+    ) {
+        let built = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("acacia.particles.texture_bg"),
+            layout: &self.texture_bgl,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::TextureView(view),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: acacia_gpu::api::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        match built {
+            Ok(bind_group) => {
+                self.texture_bind_groups.insert(texture, bind_group);
+            }
+            Err(error) => tracing::warn!(%error, "failed to bind a particle texture"),
+        }
     }
 
     /// Ensure a per-emitter instance buffer of at least `capacity` exists for
@@ -188,6 +256,7 @@ impl VfxRenderResources {
                     buffer,
                     capacity: cap,
                     count: 0,
+                    texture: None,
                 },
             );
         }
@@ -245,10 +314,30 @@ fn reconciled_draw_count(key: EmitterKey, current: u32, live: &HashSet<EmitterKe
     }
 }
 
+/// The cached texture binding a draw selects for an emitter: the entry built for
+/// the texture its effect `authored` once that texture is on the GPU, otherwise
+/// the shared `default` (1x1 white). An authored-but-not-yet-uploaded texture
+/// falls back to the default rather than skipping the emitter.
+///
+/// Generic over the binding type and free of any GPU handle, so the selection
+/// both draw loops depend on is unit-testable without a device.
+fn select_texture_bind_group<'a, T>(
+    authored: Option<AssetId>,
+    built: &'a HashMap<AssetId, T>,
+    default: &'a T,
+) -> &'a T {
+    authored
+        .and_then(|texture| built.get(&texture))
+        .unwrap_or(default)
+}
+
 struct VfxInstanceUpload {
     key: EmitterKey,
     max_particles: u32,
     instances: Vec<ParticleInstance3D>,
+    /// Texture asset id authored by this emitter's effect, carried through to
+    /// the cached [`EmitterInstances`] so the draw loop can bind it.
+    texture: Option<AssetId>,
 }
 
 impl Default for VfxInstanceUpload {
@@ -264,6 +353,7 @@ impl Default for VfxInstanceUpload {
             key,
             max_particles: 0,
             instances: Vec::new(),
+            texture: None,
         }
     }
 }
@@ -286,6 +376,7 @@ impl VfxInstancePrepScratch {
         for upload in &mut self.uploads {
             upload.instances.clear();
             upload.max_particles = 0;
+            upload.texture = None;
         }
     }
 
@@ -298,6 +389,7 @@ impl VfxInstancePrepScratch {
         let upload = &mut self.uploads[index];
         upload.key = key;
         upload.max_particles = 0;
+        upload.texture = None;
         upload.instances.clear();
         upload
     }

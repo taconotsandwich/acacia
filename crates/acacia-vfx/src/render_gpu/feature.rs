@@ -7,18 +7,31 @@
 ///
 /// The pass binds the cached [`VfxGpuBillboardPipeline`] (vertex-pull
 /// `billboard_gpu.wgsl`), the shared [`VfxViewBuffer`] camera bind group at
-/// `@group(0)` (so CPU + GPU billboards share one camera basis), and a per-emitter
+/// `@group(0)` (so CPU + GPU billboards share one camera basis), a per-emitter
 /// `@group(1)` bind group over that emitter's in-place particle buffer +
-/// compacted `alive_indices`, then issues one `draw_indexed_indirect` per emitter
-/// from its GPU-written `indirect_args` (the CPU never reads the alive count).
+/// compacted `alive_indices`, and the emitter effect's authored particle texture
+/// at `@group(2)` (the same cached bind group the CPU billboard binds at its
+/// `@group(1)`), then issues one `draw_indexed_indirect` per emitter from its
+/// GPU-written `indirect_args` (the CPU never reads the alive count).
 ///
-/// COMPILE-VERIFIED ONLY in production (the draw cannot run headless);
-/// HARDWARE-VERIFIED by `tests/gpu_render.rs` on a real adapter. Per-particle
-/// color/texture authoring is a documented follow-up shared with the CPU path:
-/// the GPU spawn kernel initializes `color = vec4(1, 1, 1, 1)`, so GPU particles
-/// render as solid-white billboards today.
+/// COMPILE-VERIFIED ONLY (the draw cannot run headless). Per-particle color
+/// authoring on this backend is a documented follow-up: the GPU spawn kernel
+/// initializes `color = vec4(1, 1, 1, 1)`, so an untextured GPU emitter still
+/// renders as solid-white billboards.
 #[derive(Default)]
 pub struct VfxGpuRenderFeature;
+
+/// The authored particle texture a GPU emitter's draw binds at `@group(2)`.
+///
+/// The GPU backend deliberately has no per-emitter CPU prep to carry the id
+/// through (the CPU never touches its particles), so the draw resolves the
+/// emitter's effect the same way the CPU instance prep does. `None` — the shared
+/// default 1x1 white — when the entity has no emitter component, its effect has
+/// not resolved, or the effect authored no texture.
+fn gpu_emitter_texture(world: &World, entity: Entity) -> Option<AssetId> {
+    let emitter = world.get_component::<ParticleEmitter>(entity)?;
+    resolve_effect_texture(world, emitter.effect)
+}
 
 impl VfxGpuRenderFeature {
     /// Construct the feature.
@@ -78,6 +91,12 @@ impl RenderFeature for VfxGpuRenderFeature {
                 let Some(view) = world.get_resource::<VfxViewBuffer>() else {
                     return;
                 };
+                // The CPU billboard's cached resources own the particle texture
+                // bind groups (and the default 1x1 white) this pipeline's
+                // `@group(2)` needs; both are registered by the same plugin.
+                let Some(resources) = world.get_resource::<VfxRenderResources>() else {
+                    return;
+                };
                 if state.emitter_count() == 0 {
                     return;
                 }
@@ -89,8 +108,12 @@ impl RenderFeature for VfxGpuRenderFeature {
                 // IN-PLACE write buffer (`read_write().1`) — the exact buffer
                 // sim/compact wrote this frame (no ping-pong; see
                 // `record_emitter_frame`), NOT a stale ping buffer.
-                let mut draws: Vec<(acacia_gpu::api::BindGroup, &acacia_gpu::api::Buffer)> = Vec::new();
-                for (_entity, buffers) in state.iter_emitters() {
+                let mut draws: Vec<(
+                    acacia_gpu::api::BindGroup,
+                    &acacia_gpu::api::BindGroup,
+                    &acacia_gpu::api::Buffer,
+                )> = Vec::new();
+                for (entity, buffers) in state.iter_emitters() {
                     let particle_buffer = buffers.read_write().1;
                     let bind_group = match res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                         label: Some("acacia.particles.gpu.billboard_storage_bg"),
@@ -115,7 +138,11 @@ impl RenderFeature for VfxGpuRenderFeature {
                     // `indirect_args` is the GPU-written DrawIndexedIndirect
                     // buffer; its `instance_count` is the compacted alive count
                     // (the CPU never reads it back).
-                    draws.push((bind_group, &buffers.indirect_args));
+                    draws.push((
+                        bind_group,
+                        resources.texture_bind_group(gpu_emitter_texture(world, entity)),
+                        &buffers.indirect_args,
+                    ));
                 }
 
                 let pass = ctx.pass();
@@ -129,8 +156,11 @@ impl RenderFeature for VfxGpuRenderFeature {
                 // billboard uses, so both backends face the camera identically.
                 pass.set_bind_group(0, view.bind_group(), &[]);
 
-                for (bind_group, indirect_args) in &draws {
-                    pass.set_bind_group(1, bind_group, &[]);
+                for (storage_bind_group, texture_bind_group, indirect_args) in &draws {
+                    pass.set_bind_group(1, storage_bind_group, &[]);
+                    // The emitter effect's authored particle texture (default
+                    // 1x1 white when it authored none, or while it loads).
+                    pass.set_bind_group(2, *texture_bind_group, &[]);
                     // One indirect draw: 6 quad indices, `instance_count` (alive)
                     // instances pulled from the storage buffers via instance_index.
                     pass.draw_indexed_indirect(indirect_args, 0);

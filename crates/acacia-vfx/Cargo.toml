@@ -36,6 +36,7 @@ acacia-render = { path = "../acacia-render" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-image = { path = "../acacia-image", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }
 serde = { workspace = true }

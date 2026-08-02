@@ -183,6 +183,9 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                     if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
                         sort_back_to_front(&mut upload.instances, camera_pos_3d);
                     }
+                    // The authored texture the draw loop binds for this emitter
+                    // (uploaded separately by the texture prep system).
+                    upload.texture = effect_texture(&effect);
 
                     // Buffer capacity tracks the emitter's max_particles (its buffer
                     // capacity), so a single allocation serves the emitter's lifetime.
@@ -232,6 +235,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                     if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
                         sort_back_to_front(&mut upload.instances, camera_pos_2d);
                     }
+                    upload.texture = effect_texture(&effect);
 
                     upload.max_particles = emitter
                         .particles()
@@ -261,14 +265,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     {
         for up in scratch.active_uploads() {
             match resources.ensure_emitter_buffer(&gpu, up.key, up.max_particles) {
-                Ok(entry) => match gpu.write_buffer(
-                    &entry.buffer,
-                    0,
-                    bytemuck::cast_slice(&up.instances),
-                ) {
-                    Ok(_) => entry.count = up.instances.len() as u32,
-                    Err(error) => tracing::warn!(%error, "failed to upload VFX instances"),
-                },
+                Ok(entry) => {
+                    entry.texture = up.texture;
+                    match gpu.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances)) {
+                        Ok(_) => entry.count = up.instances.len() as u32,
+                        Err(error) => tracing::warn!(%error, "failed to upload VFX instances"),
+                    }
+                }
                 Err(error) => tracing::warn!(%error, "failed to allocate VFX instance buffer"),
             }
         }
