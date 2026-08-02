@@ -108,6 +108,7 @@ formal.breadth.e10.acacia-audio	breadth	macos-aarch64
 formal.breadth.e10.acacia-audio.device	breadth	macos-aarch64
 formal.breadth.e10.acacia-behavior	breadth	macos-aarch64
 formal.breadth.e10.acacia-cloth	breadth	macos-aarch64
+formal.breadth.e10.acacia-cloth.ffi	breadth	macos-aarch64
 formal.breadth.e10.acacia-fbx.base	breadth	macos-aarch64
 formal.breadth.e10.acacia-fbx.full	breadth	macos-aarch64
 formal.breadth.e10.acacia-gizmos	breadth	macos-aarch64

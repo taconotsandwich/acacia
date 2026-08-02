@@ -4,6 +4,8 @@ pub mod cloth_data;
 pub mod collision;
 #[cfg(feature = "runtime")]
 pub mod constraint;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 #[cfg(feature = "runtime-render")]
 pub mod mesh_output;
 #[cfg(feature = "runtime")]

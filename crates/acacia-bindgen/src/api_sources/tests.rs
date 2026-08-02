@@ -67,6 +67,7 @@ fn registry_lists_the_core_catalog() {
     assert_eq!(
         API_SOURCE_DIRS,
         &[
+            ("cloth", "crates/acacia-cloth/api"),
             ("core", "crates/acacia-bindgen/api"),
             ("line", "crates/acacia-line/api"),
             ("physics2d", "crates/acacia-physics2d/api"),

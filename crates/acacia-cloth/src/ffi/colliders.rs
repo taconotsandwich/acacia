@@ -1,5 +1,7 @@
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+use crate::{CapsuleColliderDef, SphereColliderDef};
+
 use super::common::{require_finite_vec3, require_positive, with_cloth_mut};
 
 /// Add a capsule collider to the cloth.
@@ -28,13 +30,11 @@ pub unsafe extern "C" fn acacia_cloth_add_capsule_collider(
         return StatusCode::InvalidArgument;
     }
     with_cloth_mut(entity, |cloth| {
-        cloth
-            .capsule_colliders
-            .push(acacia_cloth::CapsuleColliderDef {
-                start: glam::Vec3::new(start_x, start_y, start_z),
-                end: glam::Vec3::new(end_x, end_y, end_z),
-                radius,
-            });
+        cloth.capsule_colliders.push(CapsuleColliderDef {
+            start: glam::Vec3::new(start_x, start_y, start_z),
+            end: glam::Vec3::new(end_x, end_y, end_z),
+            radius,
+        });
         StatusCode::Ok
     })
 }
@@ -59,12 +59,10 @@ pub unsafe extern "C" fn acacia_cloth_add_sphere_collider(
         return StatusCode::InvalidArgument;
     }
     with_cloth_mut(entity, |cloth| {
-        cloth
-            .sphere_colliders
-            .push(acacia_cloth::SphereColliderDef {
-                center: glam::Vec3::new(x, y, z),
-                radius,
-            });
+        cloth.sphere_colliders.push(SphereColliderDef {
+            center: glam::Vec3::new(x, y, z),
+            radius,
+        });
         StatusCode::Ok
     })
 }

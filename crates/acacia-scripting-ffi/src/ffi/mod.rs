@@ -19,8 +19,6 @@ pub mod audio_voice;
 pub mod behavior;
 #[cfg(feature = "acacia-render3d")]
 pub mod camera;
-#[cfg(feature = "acacia-cloth")]
-pub mod cloth;
 #[cfg(feature = "acacia-collections")]
 pub mod collections;
 #[cfg(feature = "internal-physics")]

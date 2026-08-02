@@ -2,9 +2,11 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+use crate::ClothData;
+
 pub(super) fn with_cloth_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
-    F: FnOnce(&mut acacia_cloth::ClothData) -> StatusCode,
+    F: FnOnce(&mut ClothData) -> StatusCode,
 {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -12,7 +14,7 @@ where
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component_mut::<acacia_cloth::ClothData>(e) {
+        match world.get_component_mut::<ClothData>(e) {
             Some(cloth) => f(cloth),
             None => {
                 set_last_error("entity has no Cloth component");

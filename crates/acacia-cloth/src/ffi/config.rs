@@ -1,6 +1,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+use crate::ClothSkinningCoefficient;
+
 use super::common::{
     require_finite_vec3, require_non_negative, require_unit_interval, with_cloth_mut,
 };
@@ -216,12 +218,10 @@ pub unsafe extern "C" fn acacia_cloth_set_coefficients(
         cloth.coefficients.clear();
         cloth.coefficients.reserve(count);
         for i in 0..count {
-            cloth
-                .coefficients
-                .push(acacia_cloth::ClothSkinningCoefficient {
-                    max_distance: data[i * 2],
-                    collision_sphere_distance: data[i * 2 + 1],
-                });
+            cloth.coefficients.push(ClothSkinningCoefficient {
+                max_distance: data[i * 2],
+                collision_sphere_distance: data[i * 2 + 1],
+            });
         }
         StatusCode::Ok
     })

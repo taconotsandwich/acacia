@@ -329,6 +329,7 @@ acacia-cloth = [
     "acacia-physics3d",
     "dep:acacia-cloth-runtime",
     "acacia-cloth-runtime/runtime-render",
+    "acacia-cloth-runtime/ffi",
     "acacia-script-cs?/acacia-cloth",
 ]
 acacia-light2d = [

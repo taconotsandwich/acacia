@@ -377,6 +377,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-render3d",
+ "acacia-scripting-core",
  "glam 0.30.10",
  "hashbrown 0.17.1",
  "proptest",
