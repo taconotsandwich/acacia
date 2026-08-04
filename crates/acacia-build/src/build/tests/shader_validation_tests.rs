@@ -48,6 +48,25 @@ type = "LinearDrag"
 drag = 0.1
 "#;
 
+fn bake_acaciadata(source: &str) -> Vec<u8> {
+    let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
+    acacia_binary::binary_value::encode(&value)
+}
+
+fn particle_effect_source(type_name: &str, modifiers: &str) -> String {
+    format!(
+        r#"
+type = "{type_name}"
+spawn_rate = 5.0
+speed_range = [1.0, 2.0]
+lifetime_range = [0.5, 1.0]
+max_particles = 128
+
+{modifiers}
+"#
+    )
+}
+
 fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
     let bytes = std::fs::read(path).unwrap();
     let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
@@ -330,18 +349,21 @@ fn pack_fails_on_unresolved_wgsl_import() {
 /// A packed particle-effect document inserts its exact modifier-derived
 /// `particle_sim` variant into the runtime library.
 #[test]
-fn pack_bakes_exact_particle_effect_variant() {
+fn pack_bakes_binary_particle_effect_variant() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
+    let imported = bake_acaciadata(EFFECT_TOML);
+    assert_eq!(&imported[..4], b"AVAL");
+    assert!(std::str::from_utf8(&imported).is_err());
     write_import_output(
         project_dir,
         &test_target(),
         id,
         "sparks.particle-source",
-        EFFECT_TOML.as_bytes(),
+        &imported,
     );
     let registry_toml = format!(
         "schema = 2\n\n{}",
@@ -368,21 +390,137 @@ fn pack_bakes_exact_particle_effect_variant() {
     assert!(library.package(&key).is_ok());
 }
 
-/// An unparseable particle-effect document fails the pack step with a
+#[test]
+fn particle_effect_filter_matches_runtime_type_names() {
+    for type_name in [
+        "acacia.particles.ParticleEffect",
+        "ParticleEffect",
+        std::any::type_name::<acacia_vfx::ParticleEffect>(),
+    ] {
+        assert!(
+            shader_validation::is_particle_effect_type_name(type_name),
+            "runtime particle type must reach shader validation: {type_name}"
+        );
+    }
+    for type_name in ["acacia.vfx.ParticleEffect", "example.ParticleEffect"] {
+        assert!(
+            !shader_validation::is_particle_effect_type_name(type_name),
+            "unregistered particle type must not be classified: {type_name}"
+        );
+    }
+}
+
+#[test]
+fn pack_bakes_particle_effect_runtime_type_aliases() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_shader_test_manifest(project_dir);
+
+    let short_id = AssetId::new();
+    let short_type_name = "ParticleEffect";
+    let short_source = particle_effect_source(
+        short_type_name,
+        r#"[[modifiers]]
+type = "Gravity"
+acceleration = [0.0, -9.8, 0.0]
+
+[[modifiers]]
+type = "Noise"
+frequency = 2.0
+amplitude = 5.0
+octaves = 4
+scroll_speed = 0.5"#,
+    );
+    let short_imported = bake_acaciadata(&short_source);
+    let _ = publish_import_output(
+        project_dir,
+        &test_target(),
+        PublishedOutput {
+            primary_asset_id: short_id,
+            asset_id: short_id,
+            subasset: None,
+            type_name: short_type_name,
+        },
+        "short-name.particle-source",
+        &short_imported,
+    );
+
+    let full_id = AssetId::new();
+    let full_type_name = std::any::type_name::<acacia_vfx::ParticleEffect>();
+    let full_source = particle_effect_source(
+        full_type_name,
+        r#"[[modifiers]]
+type = "LinearDrag"
+drag = 0.1
+
+[[modifiers]]
+type = "Noise"
+frequency = 2.0
+amplitude = 5.0
+octaves = 4
+scroll_speed = 0.5"#,
+    );
+    let full_imported = bake_acaciadata(&full_source);
+    let _ = publish_import_output(
+        project_dir,
+        &test_target(),
+        PublishedOutput {
+            primary_asset_id: full_id,
+            asset_id: full_id,
+            subasset: None,
+            type_name: full_type_name,
+        },
+        "full-name.particle-source",
+        &full_imported,
+    );
+    let registry_toml = format!(
+        "schema = 2\n\n{}{}",
+        registry_entry_with_type(
+            short_id,
+            "assets/effects/short-name.acaciadata",
+            short_type_name,
+        ),
+        registry_entry_with_type(
+            full_id,
+            "assets/effects/full-name.acaciadata",
+            full_type_name,
+        ),
+    );
+    write_project_registry(project_dir, &registry_toml);
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = build_and_pack_content_groups(&ctx).unwrap();
+    let library = acacia_shader::ShaderLibrary::decode(
+        &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
+    )
+    .unwrap();
+    for defines in [
+        ["MOD_GRAVITY".to_string(), "MOD_NOISE".to_string()],
+        ["MOD_DRAG".to_string(), "MOD_NOISE".to_string()],
+    ] {
+        let key = acacia_shader::VariantKey::new("vfx_particle_sim", defines.into_iter().collect());
+        assert!(library.package(&key).is_ok(), "missing variant {key:?}");
+    }
+}
+
+/// An invalid binary particle-effect output fails the pack step with a
 /// diagnostic naming the asset file.
 #[test]
-fn pack_fails_on_unparseable_particle_effect() {
+fn pack_fails_on_invalid_particle_effect_import_output() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
+    let imported = bake_acaciadata(
+        "type = \"acacia.particles.ParticleEffect\"\nspawn_rate = \"not a number\"\n",
+    );
     write_import_output(
         project_dir,
         &test_target(),
         id,
         "bad.particle-source",
-        b"spawn_rate = \"not a number\"\n",
+        &imported,
     );
     let registry_toml = format!(
         "schema = 2\n\n{}",
@@ -404,8 +542,7 @@ fn pack_fails_on_unparseable_particle_effect() {
         "error must name the asset file:\n{err}"
     );
     assert!(
-        err.contains("failed build-time shader composition"),
+        err.contains("failed to decode imported binary output"),
         "{err}"
     );
-    assert!(err.contains("failed to parse particle effect"), "{err}");
 }

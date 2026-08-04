@@ -95,14 +95,11 @@ pub fn compose_particle_sim_variant(defines: &BTreeSet<String>) -> Result<Compos
         .map_err(|error| error.to_string())
 }
 
-/// Parse a particle-effect document and compose the exact build-time shader
-/// variant derived from its modifiers.
-///
-/// The `type = "..."` envelope line is ignored by serde, matching the
-/// runtime `ParticleEffectLoader`.
-pub fn compose_particle_effect_variant(text: &str) -> Result<ComposedVariant, String> {
-    let effect: acacia_vfx::ParticleEffect =
-        toml::from_str(text).map_err(|e| format!("failed to parse particle effect: {e}"))?;
+/// Compose the exact build-time shader variant derived from a particle effect's
+/// modifiers.
+pub fn compose_particle_effect_variant(
+    effect: &acacia_vfx::ParticleEffect,
+) -> Result<ComposedVariant, String> {
     let key = acacia_vfx::ParticleVariantKey::from_modifiers(&effect.modifiers);
     compose_particle_sim_variant(key.defines())
 }
@@ -231,32 +228,16 @@ fn fs_main() -> @location(0) vec4<f32> {
         assert!(err.contains("known defines"), "{err}");
     }
 
-    const EFFECT_TOML: &str = r#"
-type = "acacia.particles.ParticleEffect"
-spawn_rate = 5.0
-speed_range = [1.0, 2.0]
-lifetime_range = [0.5, 1.0]
-max_particles = 128
-
-[[modifiers]]
-type = "Gravity"
-acceleration = [0.0, -9.8, 0.0]
-"#;
-
     #[test]
-    fn particle_effect_toml_derives_and_validates_defines() {
-        let variant =
-            compose_particle_effect_variant(EFFECT_TOML).expect("gravity effect should validate");
+    fn particle_effect_derives_and_validates_defines() {
+        let effect = acacia_vfx::ParticleEffect {
+            modifiers: vec![acacia_vfx::ModifierDesc::LinearDrag { drag: 0.1 }],
+            ..Default::default()
+        };
+        let variant = compose_particle_effect_variant(&effect).expect("effect should validate");
         assert_eq!(
             variant.defines,
-            std::iter::once("MOD_GRAVITY".to_string()).collect::<BTreeSet<_>>()
+            std::iter::once("MOD_DRAG".to_string()).collect::<BTreeSet<_>>()
         );
-    }
-
-    #[test]
-    fn particle_effect_toml_parse_failure_is_reported() {
-        let err = compose_particle_effect_variant("spawn_rate = \"not a number\"")
-            .expect_err("bad document must fail");
-        assert!(err.contains("failed to parse particle effect"), "{err}");
     }
 }

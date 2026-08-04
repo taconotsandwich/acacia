@@ -371,10 +371,12 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-loader",
  "acacia-mesh",
  "acacia-node",
  "acacia-render3d",
@@ -1919,7 +1921,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
- "toml 0.8.23",
 ]
 
 [[package]]
