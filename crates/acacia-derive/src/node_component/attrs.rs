@@ -19,7 +19,11 @@ pub struct ContainerAttrs {
     pub key: LitStr,
     pub name: String,
     pub display_name: String,
-    pub category: Ident,
+    /// The `ComponentCategory` variant, spelled as the expression that follows
+    /// `ComponentCategory::`. A payload-free variant is a bare name such as
+    /// `Rendering`; a domain that files its components under its own heading
+    /// spells the payload it carries, as in `Custom("terrain".to_string())`.
+    pub category: Expr,
     pub classification: Ident,
     pub dimension: Ident,
 }
@@ -44,7 +48,7 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
     let mut key: Option<LitStr> = None;
     let mut name: Option<LitStr> = None;
     let mut display_name: Option<LitStr> = None;
-    let mut category: Option<Ident> = None;
+    let mut category: Option<Expr> = None;
     let mut classification: Option<Ident> = None;
     let mut dimension: Option<Ident> = None;
 
@@ -83,8 +87,8 @@ pub fn parse_container(input: &DeriveInput) -> Result<ContainerAttrs> {
     let Some(category) = category else {
         return Err(syn::Error::new(
             input.ident.span(),
-            "NodeComponent requires #[node_component(category = ...)]: a payload-free \
-             ComponentCategory variant such as Rendering or Physics",
+            "NodeComponent requires #[node_component(category = ...)]: a ComponentCategory \
+             variant such as Rendering, Physics or Custom(\"terrain\".to_string())",
         ));
     };
 

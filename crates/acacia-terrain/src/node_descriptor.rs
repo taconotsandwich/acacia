@@ -1,4 +1,6 @@
-//! `NodeComponentDescriptor` registration for [`Terrain`].
+//! `NodeComponentDescriptor` registration for [`Terrain`], and the hand-off
+//! that hands the registry the one `#[derive(NodeComponent)]` builds for
+//! [`TerrainStreamingSource`].
 //!
 //! value representation (mirrors the spec's the design notes §10 node-file
 //! example):
@@ -50,8 +52,6 @@ use crate::data::TerrainData;
 
 const SCHEMA_NAME: &str = "Terrain";
 const DESCRIPTOR_KEY: &str = "acacia.terrain.Terrain";
-const SOURCE_SCHEMA_NAME: &str = "TerrainStreamingSource";
-const SOURCE_DESCRIPTOR_KEY: &str = "acacia.terrain.TerrainStreamingSource";
 
 /// Register the [`Terrain`] component with the given
 /// [`NodeComponentRegistry`] so it can be authored in `.node` TOML
@@ -329,75 +329,14 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(descriptor);
 }
 
+/// Register the node descriptor and codecs for [`TerrainStreamingSource`].
+///
+/// `#[derive(NodeComponent)]` on the component builds the registration from its
+/// field list; this only hands it to the registry. Registering twice overwrites
+/// with a value built from the same type, so the call stays idempotent without
+/// an early return of its own.
 fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name(SOURCE_SCHEMA_NAME).is_some() {
-        return;
-    }
-
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(source) = world.get_component::<TerrainStreamingSource>(entity) else {
-            return Ok(None);
-        };
-        let mut table = acacia_binary::Table::new();
-        table.insert(
-            "Enabled".into(),
-            acacia_binary::Value::Boolean(source.enabled),
-        );
-        Ok(Some(acacia_binary::Value::Table(table)))
-    });
-
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let table = value
-            .as_table()
-            .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: SOURCE_SCHEMA_NAME.to_string(),
-                message: "expected value table".to_string(),
-            })?;
-        let enabled = match table.get("Enabled") {
-            Some(value) => value
-                .as_bool()
-                .ok_or_else(|| NodeError::ComponentDeserialize {
-                    component: SOURCE_SCHEMA_NAME.to_string(),
-                    message: "field 'Enabled' must be a boolean".to_string(),
-                })?,
-            None => true,
-        };
-        world.add_component(entity, TerrainStreamingSource { enabled });
-        Ok(())
-    });
-
-    #[cfg(any(feature = "authoring", test))]
-    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut table = acacia_binary::Table::new();
-        table.insert("Enabled".into(), acacia_binary::Value::Boolean(true));
-        Ok(acacia_binary::Value::Table(table))
-    }));
-
-    let mut cd = desc::component_descriptor!(
-        desc::DescriptorKey::new(SOURCE_DESCRIPTOR_KEY).unwrap(),
-        SOURCE_SCHEMA_NAME,
-        "Terrain Streaming Source",
-        desc::ComponentCategory::Custom("terrain".to_string()),
-        desc::ComponentClassification::authoring(),
-        desc::ComponentDimension::Requires3D,
-    );
-    cd.fields.push(desc::field_descriptor!(
-        "Enabled",
-        "Enabled",
-        desc::FieldType::Bool,
-    ));
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        SOURCE_SCHEMA_NAME,
-        cd,
-        ComponentTypeId::of::<TerrainStreamingSource>(),
-        deserialize_fn,
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", test))]
-    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
-    registry.register_custom(descriptor);
+    registry.register_custom(TerrainStreamingSource::node_component_registration());
 }
 
 // ---------------------------------------------------------------------------
