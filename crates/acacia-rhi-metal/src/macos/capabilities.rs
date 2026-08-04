@@ -132,7 +132,12 @@ fn capabilities(device: &ProtocolObject<dyn MTLDevice>) -> GraphicsCapabilities 
             max_texture_dimension_2d: 16_384,
             max_texture_dimension_3d: 2_048,
             max_texture_array_layers: 2_048,
-            max_bind_groups: 4,
+            // Metal has no bind-group object: the baked ABI flattens every
+            // (group, binding) pair onto a per-stage buffer/texture/sampler
+            // slot, and those real budgets are advertised below and enforced
+            // per pipeline. The group count is therefore a software bound, and
+            // the material stack requires at least seven.
+            max_bind_groups: 8,
             max_bindings_per_bind_group: 96,
             max_binding_array_elements_per_shader_stage: 0,
             max_binding_array_sampler_elements_per_shader_stage: 0,
