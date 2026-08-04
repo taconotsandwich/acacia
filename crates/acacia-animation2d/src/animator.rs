@@ -18,12 +18,33 @@ use acacia_render2d::sprite_asset::Sprite;
 use crate::clip::AnimationClip2D;
 
 /// Frame-based sprite-animation playback component.
-#[derive(Debug, Clone)]
+///
+/// The two keys it authors are what `#[derive(NodeComponent)]` describes, so
+/// the descriptor, the encoder and the decoder all come from the field list
+/// below. This module only compiles on the `render` feature, and `acacia-node`
+/// is an unconditional dependency, so the derive needs no condition of its own.
+#[derive(Debug, Clone, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.Animator2D",
+    category = Rendering,
+    dimension = Requires2D
+)]
 pub struct Animator2D {
+    #[node_component(rename = "Clip")]
     animation: Handle<AnimationClip2D>,
+    /// Part of the runtime cursor, not of the authored intent: an editor saves
+    /// which clip to play, not where the playhead had got to. Loading a node
+    /// file starts the cursor where [`Animator2D::new`] starts it.
+    #[node_component(skip)]
     time: f32,
+    /// A node file carrying no `Speed` key describes an animation that runs at
+    /// its authored rate, not one frozen on a single frame, so the missing-key
+    /// default is spelled rather than left to the leaf type's own zero.
+    #[node_component(rename = "Speed", default = 1.0)]
     speed: f32,
+    #[node_component(skip)]
     playing: bool,
+    #[node_component(skip)]
     finished_pulse: bool,
 }
 
