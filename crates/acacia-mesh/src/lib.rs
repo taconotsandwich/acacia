@@ -62,72 +62,14 @@ impl Mesh {
         self.indices.len()
     }
 
-    /// Interleave vertex data into a contiguous byte buffer for GPU upload.
-    /// Layout depends on `vertex_format`:
-    /// - Position:         [f32;3] per vertex (12 bytes stride)
-    /// - PositionNormal:   [f32;3]+[f32;3] per vertex (24 bytes stride)
-    /// - PositionNormalUv: canonical `SurfaceVertex` data (64 bytes stride)
+    /// Interleave vertex data into canonical `SurfaceVertex` bytes for GPU upload.
     pub fn interleaved_vertex_data(&self) -> Vec<u8> {
-        if self.vertex_format == VertexFormat::PositionNormalUv {
-            return self
-                .surface_vertices()
-                .map(|vertices| SurfaceVertex::encode(&vertices))
-                .unwrap_or_default();
-        }
-
-        let stride = self.vertex_buffer_stride();
-        let count = self.positions.len();
-        let mut buf = Vec::with_capacity(count * stride);
-        for i in 0..count {
-            buf.extend_from_slice(bytemuck::bytes_of(&self.positions[i]));
-            if matches!(
-                self.vertex_format,
-                VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-            ) {
-                buf.extend_from_slice(bytemuck::bytes_of(&self.normals[i]));
-            }
-        }
-        buf
+        SurfaceVertex::encode(&self.surface_vertices())
     }
 
-    /// Return the GPU vertex buffer layout matching this mesh's vertex format.
+    /// Return the canonical GPU vertex buffer layout used for every mesh format.
     pub fn vertex_buffer_layout(&self) -> acacia_gpu::api::VertexBufferLayout<'static> {
-        match self.vertex_format {
-            VertexFormat::Position => acacia_gpu::api::VertexBufferLayout {
-                array_stride: 12,
-                step_mode: acacia_gpu::api::VertexStepMode::Vertex,
-                attributes: &[acacia_gpu::api::VertexAttribute {
-                    format: acacia_gpu::api::VertexFormat::Float32x3,
-                    offset: 0,
-                    shader_location: 0,
-                }],
-            },
-            VertexFormat::PositionNormal => acacia_gpu::api::VertexBufferLayout {
-                array_stride: 24,
-                step_mode: acacia_gpu::api::VertexStepMode::Vertex,
-                attributes: &[
-                    acacia_gpu::api::VertexAttribute {
-                        format: acacia_gpu::api::VertexFormat::Float32x3,
-                        offset: 0,
-                        shader_location: 0,
-                    },
-                    acacia_gpu::api::VertexAttribute {
-                        format: acacia_gpu::api::VertexFormat::Float32x3,
-                        offset: 12,
-                        shader_location: 1,
-                    },
-                ],
-            },
-            VertexFormat::PositionNormalUv => SurfaceVertex::layout(),
-        }
-    }
-
-    fn vertex_buffer_stride(&self) -> usize {
-        match self.vertex_format {
-            VertexFormat::Position => 12,
-            VertexFormat::PositionNormal => 24,
-            VertexFormat::PositionNormalUv => SURFACE_VERTEX_STRIDE as usize,
-        }
+        SurfaceVertex::layout()
     }
 }
 
