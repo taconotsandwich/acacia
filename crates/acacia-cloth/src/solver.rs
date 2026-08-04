@@ -1,15 +1,17 @@
 use glam::Vec3;
 
 use crate::cloth_data::{
-    BendConstraint, CapsuleColliderDef, ClothData, ClothParticle, DistanceConstraint,
-    SphereColliderDef,
+    CapsuleColliderDef, ClothData, ClothParticle, DistanceConstraint, SphereColliderDef,
 };
 use crate::collision::{
     solve_capsule_collisions_recording, solve_sphere_collisions_recording, ContactParams,
     ContactProjection,
 };
-use crate::constraint::measure_dihedral;
 use crate::self_collision::solve_self_collisions;
+
+use self::bend::solve_bend_constraints;
+
+mod bend;
 
 /// Run one simulation step with the given substep count.
 ///
@@ -191,50 +193,6 @@ fn solve_distance_constraints(
     }
 }
 
-/// Solve bend constraints using dihedral angle correction.
-///
-/// Adjusts positions of the opposite vertices (p3 and p4) to maintain the
-/// rest dihedral angle along the shared edge (p1, p2).
-fn solve_bend_constraints(
-    particles: &mut [ClothParticle],
-    constraints: &[BendConstraint],
-    stiffness: f32,
-) {
-    if stiffness < 1e-7 {
-        return;
-    }
-
-    for c in constraints {
-        let e1 = particles[c.p1].position;
-        let e2 = particles[c.p2].position;
-        let p3 = particles[c.p3].position;
-        let p4 = particles[c.p4].position;
-
-        let Some(dihedral) = measure_dihedral(e1, e2, p3, p4) else {
-            continue;
-        };
-
-        let angle_diff = shortest_signed_angle_difference(dihedral.angle, c.rest_angle);
-        if angle_diff.abs() < 1e-6 {
-            continue;
-        }
-
-        // Apply correction to the two opposite vertices (p3 and p4)
-        // Move them along the triangle normals to reduce the angle difference
-        let correction_magnitude = angle_diff * stiffness * 0.5;
-
-        let w3 = particles[c.p3].inv_mass;
-        let w4 = particles[c.p4].inv_mass;
-        let total_w = w3 + w4;
-        if total_w < 1e-7 {
-            continue;
-        }
-
-        particles[c.p3].position -= dihedral.normal1 * correction_magnitude * (w3 / total_w);
-        particles[c.p4].position += dihedral.normal2 * correction_magnitude * (w4 / total_w);
-    }
-}
-
 fn shortest_signed_angle_difference(current_angle: f32, rest_angle: f32) -> f32 {
     let difference = (current_angle - rest_angle).rem_euclid(std::f32::consts::TAU);
     if difference > std::f32::consts::PI {
@@ -245,12 +203,15 @@ fn shortest_signed_angle_difference(current_angle: f32, rest_angle: f32) -> f32 
 }
 
 #[cfg(test)]
+mod bend_tests;
+
+#[cfg(test)]
 mod contact_velocity_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cloth_data::{ClothData, ClothParticle, DistanceConstraint};
+    use crate::cloth_data::{BendConstraint, ClothData, ClothParticle, DistanceConstraint};
     use crate::constraint::compute_dihedral_angle;
     use glam::{Quat, Vec3};
 

@@ -14,8 +14,9 @@ const FIXED_DT: f32 = 1.0 / 60.0;
 const PIN_HEIGHT: f32 = 3.0;
 const SPEED_CAP: f32 = 5.0;
 const SPHERE_RADIUS: f32 = 0.6;
-const SWEEP_CENTER_Y: f32 = 0.5;
-const SWEEP_AMPLITUDE: f32 = 1.19;
+const SWEEP_CENTER_Y: f32 = 2.25;
+const SWEEP_CENTER_Z: f32 = -0.5;
+const SWEEP_AMPLITUDE: f32 = 0.9;
 const SWEEP_PEAK_SPEED: f32 = 0.9;
 const SWEEP_ANGULAR_SPEED: f32 = SWEEP_PEAK_SPEED / SWEEP_AMPLITUDE;
 
@@ -85,12 +86,12 @@ fn place_sphere(app: &mut App, body: Entity, center: Vec3) {
 fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
     let mut app = simulation_app();
     let body = app.world.spawn();
-    // The curtain's bottom edge is y = 1.0, while the sphere reaches y = 1.1.
-    // Its in-plane sinusoid has peak speed amplitude * angular speed = 0.9.
+    // The sphere intersects the curtain plane by 0.1 at mid-curtain height.
+    // Its sinusoid has peak speed amplitude * angular speed = 0.9.
     place_sphere(
         &mut app,
         body,
-        Vec3::new(-SWEEP_AMPLITUDE, SWEEP_CENTER_Y, 0.0),
+        Vec3::new(-SWEEP_AMPLITUDE, SWEEP_CENTER_Y, SWEEP_CENTER_Z),
     );
 
     let mut cloth = ClothData {
@@ -119,7 +120,7 @@ fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
         peak_velocity: Vec3::ZERO,
         peak_position: Vec3::ZERO,
     };
-    for step in 0..480 {
+    for step in 0..600 {
         let time = step as f32 * FIXED_DT;
         place_sphere(
             &mut app,
@@ -127,7 +128,7 @@ fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
             Vec3::new(
                 SWEEP_AMPLITUDE * (SWEEP_ANGULAR_SPEED * time - std::f32::consts::FRAC_PI_2).sin(),
                 SWEEP_CENTER_Y,
-                0.0,
+                SWEEP_CENTER_Z,
             ),
         );
         app.update();
@@ -148,13 +149,15 @@ fn sweep_metrics(solver_frequency: u32) -> SweepMetrics {
     metrics
 }
 
-#[test]
-fn sphere_sweep_does_not_eject_a_pinned_curtain() {
-    let metrics = sweep_metrics(4);
-
+fn assert_sweep_stays_bounded(solver_frequency: u32) {
+    let metrics = sweep_metrics(solver_frequency);
+    eprintln!(
+        "sphere sweep frequency {solver_frequency}: peak speed {}, max y {}",
+        metrics.peak_speed, metrics.max_height
+    );
     assert!(
         metrics.peak_speed < SPEED_CAP,
-        "sphere sweep peak speed must stay below {SPEED_CAP}, got {} at step {} particle {} with velocity {} at {}",
+        "frequency {solver_frequency} peak speed must stay below {SPEED_CAP}, got {} at step {} particle {} with velocity {} at {}",
         metrics.peak_speed,
         metrics.peak_step,
         metrics.peak_particle,
@@ -163,24 +166,20 @@ fn sphere_sweep_does_not_eject_a_pinned_curtain() {
     );
     assert!(
         metrics.max_height <= PIN_HEIGHT + 0.05,
-        "the curtain must stay below its pin rail, max y = {}",
+        "frequency {solver_frequency} curtain must stay below its pin rail, max y = {}",
         metrics.max_height
     );
 }
 
 #[test]
+fn sphere_sweep_does_not_eject_a_pinned_curtain() {
+    assert_sweep_stays_bounded(4);
+}
+
+#[test]
 fn sphere_sweep_speed_does_not_scale_with_substeps() {
     for solver_frequency in [1, 8] {
-        let metrics = sweep_metrics(solver_frequency);
-        assert!(
-            metrics.peak_speed < SPEED_CAP,
-            "frequency {solver_frequency} peak speed must stay below {SPEED_CAP}, got {} at step {} particle {} with velocity {} at {}",
-            metrics.peak_speed,
-            metrics.peak_step,
-            metrics.peak_particle,
-            metrics.peak_velocity,
-            metrics.peak_position
-        );
+        assert_sweep_stays_bounded(solver_frequency);
     }
 }
 
