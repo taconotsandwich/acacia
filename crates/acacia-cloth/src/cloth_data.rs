@@ -155,8 +155,11 @@ pub struct ClothData {
     #[serde(skip, default = "nil_asset_id")]
     pub generated_mesh: AssetId,
 
+    #[serde(default)]
     pub particles: Vec<ClothParticle>,
+    #[serde(default)]
     pub stretch_constraints: Vec<DistanceConstraint>,
+    #[serde(default)]
     pub bend_constraints: Vec<BendConstraint>,
     /// Per-vertex coefficients, index-aligned with [`Self::particles`]. Shorter
     /// than the particle list (empty, by default) leaves the remaining vertices

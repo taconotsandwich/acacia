@@ -99,6 +99,22 @@ mod tests {
             .clone()
     }
 
+    fn authored_cloth_table() -> acacia_binary::Table {
+        let mut registry = NodeComponentRegistry::new();
+        register_cloth_descriptor(&mut registry);
+        let descriptor = registry.get_by_name("Cloth3D").unwrap();
+
+        let mut table = cloth_table();
+        table.retain(|name, _| {
+            descriptor
+                .component_descriptor
+                .fields
+                .iter()
+                .any(|field| field.name == name.as_str())
+        });
+        table
+    }
+
     fn deserialize(table: acacia_binary::Table) -> ClothData {
         let mut world = World::new();
         world.register_component::<ClothData>("Cloth3D");
@@ -154,6 +170,19 @@ mod tests {
         assert!(cloth.particles.is_empty());
         assert_eq!(cloth.solver_frequency, 10);
         assert!(cloth.use_gravity);
+    }
+
+    #[test]
+    fn authored_data_without_generated_geometry_deserializes() {
+        let table = authored_cloth_table();
+        assert!(!table.contains_key("particles"));
+        assert!(!table.contains_key("stretch_constraints"));
+        assert!(!table.contains_key("bend_constraints"));
+
+        let cloth = deserialize(table);
+        assert!(cloth.particles.is_empty());
+        assert!(cloth.stretch_constraints.is_empty());
+        assert!(cloth.bend_constraints.is_empty());
     }
 
     /// A document written before the contact fields were read carries exactly
