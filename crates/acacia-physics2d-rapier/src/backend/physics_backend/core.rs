@@ -34,6 +34,9 @@ macro_rules! physics_backend_core {
             }
             apply_mass_override(rb.mass_override, body_handle, self);
         } else {
+            if self.lookup_collider(entity).is_some() {
+                self.remove_collider(entity);
+            }
             let rapier_body = build_rapier_body(rb, pose);
             let body_handle = self.rigid_body_set.insert(rapier_body);
             self.entity_to_body.insert(entity, body_handle);
@@ -94,8 +97,16 @@ macro_rules! physics_backend_core {
         };
 
         if let Some(ch) = self.lookup_collider(child_entity) {
-            // Re-sync the live, cheap fields. Shape stays put.
-            if let Some(col) = self.collider_set.get_mut(ch) {
+            let current_parent = self
+                .collider_set
+                .get(ch)
+                .and_then(|collider| collider.parent());
+            if current_parent == Some(body_handle) {
+                // Re-sync the live, cheap fields. Shape stays put.
+                let col = self
+                    .collider_set
+                    .get_mut(ch)
+                    .expect("looked-up collider handle should remain valid");
                 let base_offset = props.map(|p| p.offset).unwrap_or(Vec2::ZERO);
                 col.set_position_wrt_parent(pose_from_pos_angle(
                     base_offset + local_pos,
@@ -107,8 +118,9 @@ macro_rules! physics_backend_core {
                     col.set_friction(props.material.friction);
                     col.set_restitution(props.material.restitution);
                 }
+                return;
             }
-            return;
+            self.remove_collider(child_entity);
         }
 
         let Some(mut rapier_col) = build_rapier_collider(collider, props, layers, matrix) else {
@@ -178,6 +190,8 @@ macro_rules! physics_backend_core {
                     true
                 }
             });
+        } else {
+            self.remove_collider(entity);
         }
     }
 

@@ -1,0 +1,68 @@
+use super::*;
+use glam::Vec2;
+
+#[test]
+fn sync_scratch_collectors_reuse_capacity() {
+    let mut world = World::new();
+    world.register_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<Collider2D>("Collider2D");
+    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<acacia_ecs::hierarchy::Children>("Children");
+    let body = world.spawn();
+    world.add_component(body, Rigidbody2D::default());
+    world.add_component(body, GlobalTransform2D::identity());
+
+    let child = world.spawn();
+    world.add_component(child, Collider2D::circle(0.5));
+    world.add_component(child, LocalTransform2D::identity());
+    world.set_parent(child, body);
+
+    let mut scratch = PhysicsSyncScratch2D::default();
+    scratch.routing.reserve(4);
+    scratch.child_colliders.reserve(4);
+    scratch.parent_map.reserve(4);
+    scratch.body_world_map.reserve(4);
+    scratch.interpolation_changes.reserve(4);
+    let capacities = (
+        scratch.routing.capacity(),
+        scratch.child_colliders.capacity(),
+        scratch.parent_map.capacity(),
+        scratch.body_world_map.capacity(),
+        scratch.interpolation_changes.capacity(),
+    );
+
+    collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
+    collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
+    collect_parent_map_into(&world, &mut scratch.parent_map);
+    scratch.rebuild_body_world_map();
+    collect_interpolation_toggles_into(&world, &mut scratch.interpolation_changes);
+
+    assert_eq!(scratch.routing.len(), 1);
+    assert_eq!(scratch.child_colliders.len(), 1);
+    assert_eq!(scratch.parent_map.get(&child), Some(&body));
+    assert_eq!(scratch.body_world_map.get(&body), Some(&World2DId(0)));
+    assert_eq!(scratch.interpolation_changes.len(), 1);
+    assert_eq!(scratch.routing.capacity(), capacities.0);
+    assert_eq!(scratch.child_colliders.capacity(), capacities.1);
+    assert_eq!(scratch.parent_map.capacity(), capacities.2);
+    assert_eq!(scratch.body_world_map.capacity(), capacities.3);
+    assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
+
+    world
+        .get_component_mut::<GlobalTransform2D>(body)
+        .unwrap()
+        .position = Vec2::new(2.0, 3.0);
+    collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
+    collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
+    collect_parent_map_into(&world, &mut scratch.parent_map);
+    scratch.rebuild_body_world_map();
+    collect_interpolation_toggles_into(&world, &mut scratch.interpolation_changes);
+
+    assert_eq!(scratch.routing.capacity(), capacities.0);
+    assert_eq!(scratch.child_colliders.capacity(), capacities.1);
+    assert_eq!(scratch.parent_map.capacity(), capacities.2);
+    assert_eq!(scratch.body_world_map.capacity(), capacities.3);
+    assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
+}

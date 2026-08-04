@@ -36,6 +36,9 @@ impl PhysicsBackend3D for RapierBackend3D {
                 apply_mass_override(rb.mass_override, body_handle, self);
             }
         } else {
+            if self.lookup_collider(entity).is_some() {
+                self.remove_collider(entity);
+            }
             let rapier_body = build_rapier_body(rb, global, config);
             let body_handle = self.insert_body(entity, rapier_body);
 
@@ -152,6 +155,21 @@ impl PhysicsBackend3D for RapierBackend3D {
         } else {
             props
         };
+
+        if let Some(collider_handle) = self.lookup_collider(child_entity) {
+            let current_parent = self
+                .collider_set
+                .get(collider_handle)
+                .and_then(|collider| collider.parent());
+            if current_parent == Some(body_handle) {
+                if let Some(collider) = self.collider_set.get_mut(collider_handle) {
+                    let position = effective_props.map_or(Vec3::ZERO, |props| props.offset);
+                    collider.set_position_wrt_parent(isometry_to_rapier(position, Quat::IDENTITY));
+                }
+                return;
+            }
+            self.remove_collider(child_entity);
+        }
 
         let rapier_collider = build_rapier_collider_inner(
             collider,

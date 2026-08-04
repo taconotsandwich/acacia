@@ -7,6 +7,7 @@
 mod character;
 mod cleanup;
 mod joints;
+mod static_colliders;
 mod step;
 mod sync;
 mod writeback;

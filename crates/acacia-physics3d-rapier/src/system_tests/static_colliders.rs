@@ -1,0 +1,248 @@
+use acacia_app::App;
+use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+use acacia_physics3d::{BodyType, Collider3D, PhysicsWorld3D, Rigidbody3D};
+use glam::{Quat, Vec3};
+
+use crate::{Physics3DPlugin, RapierBackend3D};
+
+fn make_app() -> App {
+    let mut app = App::new();
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(Physics3DPlugin);
+    app
+}
+
+fn local_transform(position: Vec3) -> LocalTransform3D {
+    LocalTransform3D {
+        position,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    }
+}
+
+fn global_transform(position: Vec3) -> GlobalTransform3D {
+    GlobalTransform3D {
+        position,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    }
+}
+
+#[test]
+fn bare_static_box_remains_raycastable_across_cleanup_ticks() {
+    let mut app = make_app();
+    let floor = app.world.spawn();
+    app.world
+        .insert(floor, Collider3D::cuboid(Vec3::new(4.0, 0.1, 4.0)));
+    app.world
+        .insert(floor, global_transform(Vec3::new(0.0, -0.1, 0.0)));
+
+    app.update();
+
+    let first_hit = app
+        .world
+        .resource::<PhysicsWorld3D>()
+        .raycast(Vec3::new(2.5, 1.0, 0.0), Vec3::NEG_Y, 2.0, u32::MAX)
+        .expect("bare static floor should be raycastable after one fixed tick");
+    assert_eq!(first_hit.entity, floor);
+    assert!(
+        first_hit.point.y.abs() < 1e-4,
+        "floor surface should be at y=0, got {}",
+        first_hit.point.y
+    );
+
+    let first_body_handle = {
+        let physics_world = app.world.resource::<PhysicsWorld3D>();
+        physics_world
+            .backend_as_any()
+            .downcast_ref::<RapierBackend3D>()
+            .expect("rapier backend")
+            .lookup_body(floor)
+            .expect("bare collider should own a fixed body")
+    };
+
+    for _ in 0..5 {
+        app.update();
+    }
+
+    let persistent_hit = app
+        .world
+        .resource::<PhysicsWorld3D>()
+        .raycast(Vec3::new(2.5, 1.0, 0.0), Vec3::NEG_Y, 2.0, u32::MAX)
+        .expect("cleanup must not reap the bare collider body");
+    assert_eq!(persistent_hit.entity, floor);
+    assert!(persistent_hit.point.y.abs() < 1e-4);
+
+    let persistent_body_handle = {
+        let physics_world = app.world.resource::<PhysicsWorld3D>();
+        physics_world
+            .backend_as_any()
+            .downcast_ref::<RapierBackend3D>()
+            .expect("rapier backend")
+            .lookup_body(floor)
+            .expect("bare collider body should remain tracked")
+    };
+    assert_eq!(
+        persistent_body_handle, first_body_handle,
+        "cleanup should preserve the original fixed body rather than recreate it"
+    );
+}
+
+#[test]
+fn grandchild_collider_attaches_at_its_body_relative_world_position() {
+    let mut app = make_app();
+
+    let body = app.world.spawn();
+    app.world.insert(
+        body,
+        Rigidbody3D {
+            body_type: BodyType::Static,
+            ..Rigidbody3D::default()
+        },
+    );
+    app.world
+        .insert(body, local_transform(Vec3::new(10.0, 0.0, 0.0)));
+    app.world
+        .insert(body, global_transform(Vec3::new(10.0, 0.0, 0.0)));
+
+    let middle = app.world.spawn();
+    app.world
+        .insert(middle, local_transform(Vec3::new(2.0, 0.0, 0.0)));
+    app.world.set_parent(middle, body);
+
+    let grandchild = app.world.spawn();
+    app.world
+        .insert(grandchild, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world
+        .insert(grandchild, local_transform(Vec3::new(3.0, 0.0, 0.0)));
+    app.world
+        .insert(grandchild, global_transform(Vec3::new(15.0, 0.0, 0.0)));
+    app.world.set_parent(grandchild, middle);
+
+    app.update();
+
+    {
+        let physics_world = app.world.resource::<PhysicsWorld3D>();
+        let backend = physics_world
+            .backend_as_any()
+            .downcast_ref::<RapierBackend3D>()
+            .expect("rapier backend");
+        assert!(
+            backend.lookup_body(grandchild).is_none(),
+            "grandchild collider should not receive a standalone body"
+        );
+        let collider_handle = backend
+            .lookup_collider(grandchild)
+            .expect("grandchild collider");
+        assert!(
+            backend
+                .get_body(body)
+                .expect("root body")
+                .colliders()
+                .contains(&collider_handle),
+            "grandchild collider should be attached to the root body"
+        );
+    }
+
+    let correct_position_hit = app
+        .world
+        .resource::<PhysicsWorld3D>()
+        .raycast(Vec3::new(15.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .expect("grandchild collider should be placed at its world position");
+    assert_eq!(correct_position_hit.entity, grandchild);
+    assert!(
+        (correct_position_hit.point.y - 0.5).abs() < 1e-4,
+        "expected the box top at y=0.5, got {}",
+        correct_position_hit.point.y
+    );
+
+    let immediate_local_position_hit = app.world.resource::<PhysicsWorld3D>().raycast(
+        Vec3::new(13.0, 2.0, 0.0),
+        Vec3::NEG_Y,
+        4.0,
+        u32::MAX,
+    );
+    assert!(
+        immediate_local_position_hit.is_none(),
+        "grandchild local position must not be treated as root-body-relative"
+    );
+
+    app.world.insert(grandchild, Collider3D::sphere(0.75));
+    app.update();
+
+    let rebuilt_hit = app
+        .world
+        .resource::<PhysicsWorld3D>()
+        .raycast(Vec3::new(15.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .expect("rebuilt grandchild collider should retain its body-relative position");
+    assert_eq!(rebuilt_hit.entity, grandchild);
+    assert!(
+        (rebuilt_hit.point.y - 0.75).abs() < 1e-4,
+        "expected rebuilt sphere top at y=0.75, got {}",
+        rebuilt_hit.point.y
+    );
+}
+
+#[test]
+fn moved_bare_static_collider_updates_its_fixed_body_pose() {
+    let mut app = make_app();
+    let collider = app.world.spawn();
+    app.world
+        .insert(collider, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world.insert(collider, global_transform(Vec3::ZERO));
+
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let old_position_hit = app
+        .world
+        .resource::<PhysicsWorld3D>()
+        .raycast(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .expect("bare collider should initially be raycastable");
+    assert_eq!(old_position_hit.entity, collider);
+
+    let moved_rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_4);
+    app.world.insert(
+        collider,
+        GlobalTransform3D {
+            position: Vec3::new(3.0, 0.0, 0.0),
+            rotation: moved_rotation,
+            scale: Vec3::ONE,
+        },
+    );
+    app.update();
+
+    let new_position_hit = app
+        .world
+        .resource::<PhysicsWorld3D>()
+        .raycast(Vec3::new(3.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .expect("moved bare collider should be raycastable at its new position");
+    assert_eq!(new_position_hit.entity, collider);
+    assert!(
+        (new_position_hit.point.y - 0.5).abs() < 1e-4,
+        "expected the moved box top at y=0.5, got {}",
+        new_position_hit.point.y
+    );
+
+    let stale_position_hit = app.world.resource::<PhysicsWorld3D>().raycast(
+        Vec3::new(0.0, 2.0, 0.0),
+        Vec3::NEG_Y,
+        4.0,
+        u32::MAX,
+    );
+    assert!(
+        stale_position_hit.is_none(),
+        "moved bare collider should no longer be raycastable at its old position"
+    );
+
+    let (_, body_rotation) = app
+        .world
+        .resource::<PhysicsWorld3D>()
+        .body_pose(collider)
+        .expect("bare collider should retain its fixed body");
+    assert!(
+        body_rotation.dot(moved_rotation).abs() > 1.0 - 1e-5,
+        "fixed body should follow the bare collider rotation"
+    );
+}
