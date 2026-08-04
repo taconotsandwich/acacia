@@ -221,7 +221,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-launcher/src/tests/launch_and_lifecycle.rs", "tests::launch_and_lifecycle::app_window_is_resizable"),
     ("crates/acacia-node/src/plugin/tests/ownership.rs", "plugin::tests::ownership::plugin_concerns_are_split_into_focused_submodules"),
     ("crates/acacia-node/src/registry/tests.rs", "registry::tests::animator_descriptor_keys_match_the_shared_managed_fixture"),
-    ("crates/acacia-node/src/schema/tests.rs", "schema::tests::generated_reference_field_type_fixture_parses_in_rust"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::runtime_plugin_composition_is_split_from_plugins_root"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::runtime_render_package_plugins_are_split_from_render_pipeline"),
     ("crates/acacia-runtime/src/tests/render_2d.rs", "tests::render_2d::supplemental_ffi_export_retention_is_split_from_runtime_entrypoint"),

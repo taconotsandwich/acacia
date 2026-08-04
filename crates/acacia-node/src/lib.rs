@@ -24,8 +24,6 @@ mod reference_persistence;
 pub mod registry;
 #[cfg(any(feature = "authoring", test))]
 pub mod save;
-#[cfg(any(feature = "authoring", test))]
-pub mod schema;
 
 pub use acacia_derive::NodeComponent;
 #[cfg(any(feature = "authoring", test))]
@@ -97,8 +95,3 @@ pub use registry::{
 pub use registry::{DefaultFn, SerializeFn};
 #[cfg(any(feature = "authoring", test))]
 pub use save::{save_node, to_toml_string, write_node_file};
-#[cfg(any(feature = "authoring", test))]
-pub use schema::{
-    component_type_id_from_name, register_schema_components, ComponentSchema, FieldAttribute,
-    FieldSchema, FieldType,
-};
