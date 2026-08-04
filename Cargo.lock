@@ -107,7 +107,6 @@ dependencies = [
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
  "acacia-app",
  "acacia-binary",
  "acacia-core",
