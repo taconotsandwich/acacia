@@ -1,7 +1,13 @@
 use glam::Vec3;
 
-use crate::cloth_data::{BendConstraint, ClothData, ClothParticle, DistanceConstraint};
-use crate::collision::{solve_capsule_collisions, solve_sphere_collisions, ContactParams};
+use crate::cloth_data::{
+    BendConstraint, CapsuleColliderDef, ClothData, ClothParticle, DistanceConstraint,
+    SphereColliderDef,
+};
+use crate::collision::{
+    solve_capsule_collisions_recording, solve_sphere_collisions_recording, ContactParams,
+    ContactProjection,
+};
 use crate::constraint::measure_dihedral;
 use crate::self_collision::solve_self_collisions;
 
@@ -16,6 +22,18 @@ use crate::self_collision::solve_self_collisions;
 pub fn simulate(cloth: &mut ClothData, dt: f32) {
     let substeps = cloth.solver_frequency.max(1);
     let sub_dt = dt / substeps as f32;
+    let capsule_velocities = capsule_collider_velocities(
+        &cloth.resolved_capsules,
+        &cloth.previous_resolved_capsules,
+        dt,
+    );
+    let sphere_velocities = sphere_collider_velocities(
+        &cloth.resolved_spheres,
+        &cloth.previous_resolved_spheres,
+        dt,
+    );
+    let mut capsule_contacts = Vec::new();
+    let mut sphere_contacts = Vec::new();
 
     for _ in 0..substeps {
         // 1. Apply external forces
@@ -57,8 +75,20 @@ pub fn simulate(cloth: &mut ClothData, dt: f32) {
             friction: cloth.friction,
             coefficients: &cloth.coefficients,
         };
-        solve_capsule_collisions(&mut cloth.particles, &cloth.resolved_capsules, contact);
-        solve_sphere_collisions(&mut cloth.particles, &cloth.resolved_spheres, contact);
+        capsule_contacts.clear();
+        sphere_contacts.clear();
+        solve_capsule_collisions_recording(
+            &mut cloth.particles,
+            &cloth.resolved_capsules,
+            contact,
+            &mut capsule_contacts,
+        );
+        solve_sphere_collisions_recording(
+            &mut cloth.particles,
+            &cloth.resolved_spheres,
+            contact,
+            &mut sphere_contacts,
+        );
 
         // 5. Update velocities from position delta
         let inv_sub_dt = if sub_dt > 1e-7 { 1.0 / sub_dt } else { 0.0 };
@@ -67,6 +97,57 @@ pub fn simulate(cloth: &mut ClothData, dt: f32) {
                 continue;
             }
             p.velocity = (p.position - p.prev_position) * inv_sub_dt;
+        }
+        clamp_contact_velocities(&mut cloth.particles, &capsule_contacts, &capsule_velocities);
+        clamp_contact_velocities(&mut cloth.particles, &sphere_contacts, &sphere_velocities);
+    }
+}
+
+fn capsule_collider_velocities(
+    current: &[CapsuleColliderDef],
+    previous: &[CapsuleColliderDef],
+    dt: f32,
+) -> Vec<Vec3> {
+    if dt <= 1e-7 || current.len() != previous.len() {
+        return vec![Vec3::ZERO; current.len()];
+    }
+    let scale = 0.5 / dt;
+    current
+        .iter()
+        .zip(previous)
+        .map(|(current, previous)| {
+            ((current.start - previous.start) + (current.end - previous.end)) * scale
+        })
+        .collect()
+}
+
+fn sphere_collider_velocities(
+    current: &[SphereColliderDef],
+    previous: &[SphereColliderDef],
+    dt: f32,
+) -> Vec<Vec3> {
+    if dt <= 1e-7 || current.len() != previous.len() {
+        return vec![Vec3::ZERO; current.len()];
+    }
+    let inv_dt = 1.0 / dt;
+    current
+        .iter()
+        .zip(previous)
+        .map(|(current, previous)| (current.center - previous.center) * inv_dt)
+        .collect()
+}
+
+fn clamp_contact_velocities(
+    particles: &mut [ClothParticle],
+    contacts: &[ContactProjection],
+    collider_velocities: &[Vec3],
+) {
+    for contact in contacts {
+        let particle = &mut particles[contact.particle_index];
+        let collider_velocity = collider_velocities[contact.collider_index];
+        let excess = (particle.velocity - collider_velocity).dot(contact.normal);
+        if excess > 0.0 {
+            particle.velocity -= contact.normal * excess;
         }
     }
 }
@@ -162,6 +243,9 @@ fn shortest_signed_angle_difference(current_angle: f32, rest_angle: f32) -> f32 
         difference
     }
 }
+
+#[cfg(test)]
+mod contact_velocity_tests;
 
 #[cfg(test)]
 mod tests {
