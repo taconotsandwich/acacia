@@ -2,6 +2,7 @@ use glam::Vec3;
 
 use crate::cloth_data::{BendConstraint, ClothData, ClothParticle, DistanceConstraint};
 use crate::collision::{solve_capsule_collisions, solve_sphere_collisions, ContactParams};
+use crate::constraint::measure_dihedral;
 use crate::self_collision::solve_self_collisions;
 
 /// Run one simulation step with the given substep count.
@@ -128,24 +129,11 @@ fn solve_bend_constraints(
         let p3 = particles[c.p3].position;
         let p4 = particles[c.p4].position;
 
-        let edge = e2 - e1;
-        let n1 = (p3 - e1).cross(edge);
-        let n2 = (p4 - e1).cross(edge);
-
-        let n1_len = n1.length();
-        let n2_len = n2.length();
-
-        if n1_len < 1e-7 || n2_len < 1e-7 {
+        let Some(dihedral) = measure_dihedral(e1, e2, p3, p4) else {
             continue;
-        }
+        };
 
-        let n1_norm = n1 / n1_len;
-        let n2_norm = n2 / n2_len;
-
-        let cos_angle = n1_norm.dot(n2_norm).clamp(-1.0, 1.0);
-        let current_angle = cos_angle.acos();
-
-        let angle_diff = current_angle - c.rest_angle;
+        let angle_diff = shortest_signed_angle_difference(dihedral.angle, c.rest_angle);
         if angle_diff.abs() < 1e-6 {
             continue;
         }
@@ -161,10 +149,17 @@ fn solve_bend_constraints(
             continue;
         }
 
-        // Push p3 along n2's direction and p4 along n1's direction
-        // to close/open the dihedral angle
-        particles[c.p3].position -= n1_norm * correction_magnitude * (w3 / total_w);
-        particles[c.p4].position -= n2_norm * correction_magnitude * (w4 / total_w);
+        particles[c.p3].position -= dihedral.normal1 * correction_magnitude * (w3 / total_w);
+        particles[c.p4].position += dihedral.normal2 * correction_magnitude * (w4 / total_w);
+    }
+}
+
+fn shortest_signed_angle_difference(current_angle: f32, rest_angle: f32) -> f32 {
+    let difference = (current_angle - rest_angle).rem_euclid(std::f32::consts::TAU);
+    if difference > std::f32::consts::PI {
+        difference - std::f32::consts::TAU
+    } else {
+        difference
     }
 }
 
@@ -172,7 +167,8 @@ fn solve_bend_constraints(
 mod tests {
     use super::*;
     use crate::cloth_data::{ClothData, ClothParticle, DistanceConstraint};
-    use glam::Vec3;
+    use crate::constraint::compute_dihedral_angle;
+    use glam::{Quat, Vec3};
 
     fn make_two_particle_cloth(distance: f32, rest_length: f32) -> ClothData {
         ClothData {
@@ -286,6 +282,100 @@ mod tests {
 
         // Should not panic, solver_frequency.max(1) ensures at least 1 substep
         simulate(&mut cloth, 1.0 / 60.0);
+    }
+
+    #[test]
+    fn bend_angle_difference_wraps_across_signed_pi() {
+        let epsilon = 0.001;
+        let pi = std::f32::consts::PI;
+
+        let positive_crossing = shortest_signed_angle_difference(-pi + epsilon, pi);
+        let negative_crossing = shortest_signed_angle_difference(pi - epsilon, -pi);
+
+        assert!((positive_crossing - epsilon).abs() < 1e-6);
+        assert!((negative_crossing + epsilon).abs() < 1e-6);
+        assert_eq!(shortest_signed_angle_difference(0.0, pi), pi);
+    }
+
+    #[test]
+    fn folded_bend_constraint_flattens_toward_rest() {
+        let rest_positions = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(0.0, -1.0, 0.0),
+            Vec3::new(1.0, -1.0, 0.0),
+        ];
+        let pi = std::f32::consts::PI;
+        let measured_rest = compute_dihedral_angle(
+            rest_positions[1],
+            rest_positions[2],
+            rest_positions[0],
+            rest_positions[3],
+        );
+        assert!((measured_rest.abs() - pi).abs() < 1e-6);
+
+        let shared_edge = (rest_positions[2] - rest_positions[1]).normalize();
+        let folded_position = rest_positions[1]
+            + Quat::from_axis_angle(shared_edge, std::f32::consts::FRAC_PI_4)
+                * (rest_positions[3] - rest_positions[1]);
+        let mut particles = rest_positions
+            .iter()
+            .enumerate()
+            .map(|(index, position)| {
+                ClothParticle::new(*position, if index == 3 { 1.0 } else { 0.0 })
+            })
+            .collect::<Vec<_>>();
+        particles[3].position = folded_position;
+        particles[3].prev_position = folded_position;
+
+        let mut cloth = ClothData {
+            use_gravity: false,
+            solver_frequency: 1,
+            stretch_stiffness: 0.0,
+            bend_stiffness: 0.2,
+            particles,
+            bend_constraints: vec![BendConstraint {
+                p1: 1,
+                p2: 2,
+                p3: 0,
+                p4: 3,
+                rest_angle: pi,
+            }],
+            ..Default::default()
+        };
+
+        let current_angle = |particles: &[ClothParticle]| {
+            compute_dihedral_angle(
+                particles[1].position,
+                particles[2].position,
+                particles[0].position,
+                particles[3].position,
+            )
+        };
+        let initial_angle = current_angle(&cloth.particles);
+        let initial_error = (pi - initial_angle.abs()).abs();
+        let initial_distance = folded_position.distance(rest_positions[3]);
+        assert!(
+            initial_angle < 0.0,
+            "the folded current angle must cross the -pi branch, got {initial_angle}"
+        );
+
+        for _ in 0..60 {
+            simulate(&mut cloth, 0.0);
+        }
+
+        let final_error = (pi - current_angle(&cloth.particles).abs()).abs();
+        assert!(
+            final_error < initial_error * 0.1,
+            "bend error should shrink from {initial_error}, got {final_error}"
+        );
+        assert!(
+            cloth.particles[3].position.distance(rest_positions[3]) < initial_distance,
+            "the folded vertex should move toward its flat rest position"
+        );
+        for index in 0..3 {
+            assert_eq!(cloth.particles[index].position, rest_positions[index]);
+        }
     }
 
     #[test]
