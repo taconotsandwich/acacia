@@ -88,8 +88,7 @@ pub fn register_nav_mesh_agent_descriptor(registry: &mut NodeComponentRegistry) 
     // Inspector ranges follow Unity's default NavMeshAgent inspector. The
     // editor (when wired up) reads these via the `FieldAttribute { name:
     // "Range", arguments: {min, max} }` shape used by the rest of the
-    // codebase; see `acacia_node::schema::FieldAttribute::Range` for the
-    // canonical name.
+    // codebase.
     registry.register_with_default_component_descriptor::<NavMeshAgent>(
         "NavMeshAgent",
         navigation_descriptor(

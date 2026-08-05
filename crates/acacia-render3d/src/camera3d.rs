@@ -27,16 +27,36 @@ pub enum Projection {
     },
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
+/// The field order is the descriptor's field order, which is the order the
+/// inspector lays a camera out: framing, then whether it draws and when, then
+/// what it clears to, then where it draws and what it sees.
+#[derive(
+    Debug, Clone, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
+)]
+#[node_component(
+    key = "acacia.render3d.Camera3D",
+    name = "Camera3D",
+    category = Rendering,
+    dimension = Requires3D
+)]
 pub struct Camera3D {
+    #[node_component(rename = "Projection", group = Projection)]
     pub projection: Projection,
-    pub priority: i32,
+    #[node_component(rename = "Enabled", default = true)]
     pub enabled: bool,
+    #[node_component(rename = "Priority")]
+    pub priority: i32,
+    #[node_component(rename = "ClearMode")]
     pub clear_mode: CameraClearMode,
-    pub clear_color: [f32; 4],
+    #[node_component(rename = "RenderType")]
     pub render_type: CameraRenderType,
+    #[node_component(rename = "ClearColor", group = acacia_render::camera::ClearColorKeys)]
+    pub clear_color: [f32; 4],
+    #[node_component(rename = "Viewport", group = CameraViewport)]
     pub viewport: CameraViewport,
+    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "Flags")]
     pub culling_mask: u32,
+    #[node_component(rename = "TargetTexture")]
     pub target_texture: u64,
 }
 
@@ -119,11 +139,11 @@ impl Default for Camera3D {
                 near: 0.1,
                 far: 1000.0,
             },
-            priority: 0,
             enabled: true,
+            priority: 0,
             clear_mode: CameraClearMode::Skybox,
-            clear_color: [0.0, 0.0, 0.0, 1.0],
             render_type: CameraRenderType::Base,
+            clear_color: [0.0, 0.0, 0.0, 1.0],
             viewport: CameraViewport::FULL,
             culling_mask: u32::MAX,
             target_texture: 0,

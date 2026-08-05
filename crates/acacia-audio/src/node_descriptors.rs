@@ -1,3 +1,17 @@
+//! Node descriptors and codecs for the audio components.
+//!
+//! The listeners author their own field list, so `#[derive(NodeComponent)]` on
+//! the component describes them, and only the one key whose accepted input the
+//! leaf conversion does not reproduce stays written out, in [`listener`].
+//!
+//! The sources still hand-write their descriptor, encoder and decoder, because
+//! what they author is not their field list. `AudioSource3D` and
+//! `AudioSource2D` each hold one `AudioSourceSettings`, and it is that struct's
+//! fields the wire keys name; three of them are not authored at all — the
+//! playing voices, the play-on-start clip, and the clip handle, which the
+//! decoder mints from the authored asset id rather than reading from a key of
+//! its own.
+
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -6,12 +20,19 @@ use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 #[cfg(feature = "dimension-2d")]
-use crate::components::{AudioListener2D, AudioSource2D};
+use crate::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
-use crate::components::{AudioListener3D, AudioSource3D};
+use crate::components::AudioSource3D;
 use crate::components::{AudioSourceComponent, AudioSourceSettings};
 use crate::spatial::attenuation::AttenuationModel;
 use crate::{AudioClip, BusId};
+
+pub mod listener;
+
+#[cfg(feature = "dimension-2d")]
+pub use listener::register_audio_listener2d_descriptor;
+#[cfg(feature = "dimension-3d")]
+pub use listener::register_audio_listener3d_descriptor;
 
 #[cfg(feature = "dimension-3d")]
 pub fn register_audio_source3d_descriptor(registry: &mut NodeComponentRegistry) {
@@ -188,88 +209,6 @@ where
                 field("LoopEnabled", "Loop Enabled", desc::FieldType::Bool),
                 field("PlayOnStart", "Play On Start", desc::FieldType::Bool),
             ],
-        ),
-        ComponentTypeId::of::<T>(),
-        deserialize_fn,
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", test))]
-    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
-    registry.register_custom(descriptor);
-}
-
-#[cfg(feature = "dimension-3d")]
-pub fn register_audio_listener3d_descriptor(registry: &mut NodeComponentRegistry) {
-    register_audio_listener_descriptor::<AudioListener3D>(
-        registry,
-        "AudioListener3D",
-        "Audio Listener 3D",
-        |volume| AudioListener3D { volume },
-        |listener| listener.volume,
-    );
-}
-
-#[cfg(feature = "dimension-2d")]
-pub fn register_audio_listener2d_descriptor(registry: &mut NodeComponentRegistry) {
-    register_audio_listener_descriptor::<AudioListener2D>(
-        registry,
-        "AudioListener2D",
-        "Audio Listener 2D",
-        |volume| AudioListener2D { volume },
-        |listener| listener.volume,
-    );
-}
-
-fn register_audio_listener_descriptor<T>(
-    registry: &mut NodeComponentRegistry,
-    component_name: &'static str,
-    display_name: &'static str,
-    create: fn(f32) -> T,
-    _volume: fn(&T) -> f32,
-) where
-    T: acacia_ecs::Component + Default + 'static,
-{
-    if registry.get_by_name(component_name).is_some() {
-        return;
-    }
-
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(move |world, entity| {
-        let Some(listener) = world.get_component::<T>(entity) else {
-            return Ok(None);
-        };
-        let mut table = acacia_binary::Table::new();
-        table.insert(
-            "Volume".to_string(),
-            acacia_binary::Value::Float(_volume(listener) as f64),
-        );
-        Ok(Some(acacia_binary::Value::Table(table)))
-    });
-
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
-        let table = value
-            .as_table()
-            .ok_or_else(|| component_error(component_name, "expected value table"))?;
-        world.add_component(
-            entity,
-            create(f32_field(component_name, table, "Volume", 1.0)?),
-        );
-        Ok(())
-    });
-
-    #[cfg(any(feature = "authoring", test))]
-    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut table = acacia_binary::Table::new();
-        table.insert("Volume".to_string(), acacia_binary::Value::Float(1.0));
-        Ok(acacia_binary::Value::Table(table))
-    }));
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        component_name,
-        audio_descriptor(
-            component_name,
-            display_name,
-            vec![field("Volume", "Volume", desc::FieldType::F32)],
         ),
         ComponentTypeId::of::<T>(),
         deserialize_fn,

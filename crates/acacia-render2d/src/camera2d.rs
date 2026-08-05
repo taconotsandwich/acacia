@@ -35,15 +35,37 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 /// get/set bridge. Without a stable layout, Rust would be free to reorder
 /// fields and the cast would scramble RGBA channels.
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    serde::Serialize,
+    serde::Deserialize,
+    Component,
+    acacia_node::NodeComponent,
+)]
+#[node_component(
+    key = "acacia.render2d.Camera2D",
+    category = Rendering,
+    dimension = Requires2D
+)]
 pub struct Camera2D {
+    #[node_component(rename = "Zoom", default = DEFAULT_ZOOM)]
     pub zoom: f32,
+    #[node_component(rename = "Background", group = acacia_render::camera::ClearColorKeys)]
     pub background_color: [f32; 4],
+    #[node_component(rename = "Viewport", group = crate::camera2d_serde::ViewportRectKeys)]
     pub viewport: [f32; 4],
+    #[node_component(rename = "TargetTexture")]
     pub target_texture: u64,
+    #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "Flags")]
     pub culling_mask: u32,
+    #[node_component(rename = "Priority")]
     pub priority: i32,
+    #[node_component(rename = "Enabled", default = true)]
     pub enabled: bool,
+    #[node_component(rename = "ClearMode", group = crate::camera2d_serde::ClearModeKey)]
     pub clear_mode: u8,
 }
 
@@ -74,7 +96,7 @@ impl Default for Camera2D {
             culling_mask: u32::MAX,
             priority: 0,
             enabled: true,
-            clear_mode: CameraClearMode::SolidColor as u8,
+            clear_mode: clear_mode_to_raw(CameraClearMode::SolidColor),
         }
     }
 }
@@ -90,13 +112,35 @@ impl Camera2D {
     }
 
     pub fn clear_mode(&self) -> CameraClearMode {
-        match self.clear_mode {
-            0 => CameraClearMode::Skybox,
-            1 => CameraClearMode::SolidColor,
-            2 => CameraClearMode::DepthOnly,
-            3 => CameraClearMode::DontClear,
-            _ => CameraClearMode::SolidColor,
-        }
+        clear_mode_from_raw(self.clear_mode)
+    }
+}
+
+/// The clear mode a raw [`Camera2D::clear_mode`] byte names. The component
+/// stores the mode as a byte rather than as [`CameraClearMode`] because
+/// `acacia-scripting-core` reinterprets the struct through a `#[repr(C)]`
+/// mirror, so a byte outside the enum's range is representable and reads as
+/// `SolidColor` — the byte `Default` uses.
+pub(crate) fn clear_mode_from_raw(raw: u8) -> CameraClearMode {
+    match raw {
+        0 => CameraClearMode::Skybox,
+        1 => CameraClearMode::SolidColor,
+        2 => CameraClearMode::DepthOnly,
+        3 => CameraClearMode::DontClear,
+        _ => CameraClearMode::SolidColor,
+    }
+}
+
+/// The byte that names a clear mode in [`Camera2D::clear_mode`]. Spelled as a
+/// match rather than an `as` cast so a new [`CameraClearMode`] variant fails to
+/// compile here instead of taking a byte [`clear_mode_from_raw`] cannot read
+/// back.
+pub(crate) fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
+    match mode {
+        CameraClearMode::Skybox => 0,
+        CameraClearMode::SolidColor => 1,
+        CameraClearMode::DepthOnly => 2,
+        CameraClearMode::DontClear => 3,
     }
 }
 

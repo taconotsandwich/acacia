@@ -62,10 +62,6 @@ dependencies = [
 [[package]]
 name = "acacia-reflect"
 version = "0.1.0"
-dependencies = [
- "glam",
- "serde",
-]
 
 [[package]]
 name = "bitflags"
@@ -186,15 +182,6 @@ dependencies = [
  "cfg-if",
  "libc",
  "r-efi",
-]
-
-[[package]]
-name = "glam"
-version = "0.30.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19fc433e8437a212d1b6f1e68c7824af3aed907da60afa994e7f542d18d12aa9"
-dependencies = [
- "serde_core",
 ]
 
 [[package]]

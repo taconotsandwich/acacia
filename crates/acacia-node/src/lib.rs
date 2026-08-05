@@ -1,3 +1,8 @@
+// `#[derive(NodeComponent)]` expands to `::acacia_node::` paths so component
+// crates resolve them uniformly; this makes those paths resolve inside the
+// crate that owns the trait as well.
+extern crate self as acacia_node;
+
 pub mod binary;
 #[cfg(any(feature = "authoring", test))]
 pub mod canonicalize;
@@ -9,6 +14,7 @@ pub mod lazy;
 pub mod load;
 #[cfg(any(feature = "authoring", test))]
 pub mod merge;
+pub mod node_component;
 pub mod node_instance;
 pub mod operation;
 pub mod plugin;
@@ -18,9 +24,8 @@ mod reference_persistence;
 pub mod registry;
 #[cfg(any(feature = "authoring", test))]
 pub mod save;
-#[cfg(any(feature = "authoring", test))]
-pub mod schema;
 
+pub use acacia_derive::NodeComponent;
 #[cfg(any(feature = "authoring", test))]
 pub use canonicalize::canonicalize_node_components;
 pub use error::NodeError;
@@ -52,6 +57,7 @@ pub use load::{
 };
 #[cfg(any(feature = "authoring", test))]
 pub use merge::{three_way_merge, MergeResult};
+pub use node_component::{DescriptorField, DescriptorFieldGroup, NodeComponent};
 #[cfg(any(feature = "authoring", test))]
 pub use node_instance::expand_project_node_instances;
 #[cfg(all(feature = "managed-scripting", any(feature = "authoring", test)))]
@@ -89,8 +95,3 @@ pub use registry::{
 pub use registry::{DefaultFn, SerializeFn};
 #[cfg(any(feature = "authoring", test))]
 pub use save::{save_node, to_toml_string, write_node_file};
-#[cfg(any(feature = "authoring", test))]
-pub use schema::{
-    component_type_id_from_name, register_schema_components, ComponentSchema, FieldAttribute,
-    FieldSchema, FieldType,
-};

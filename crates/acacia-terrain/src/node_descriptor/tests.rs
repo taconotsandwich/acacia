@@ -1,5 +1,44 @@
 use super::*;
 use acacia_ecs::World;
+use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::NodeComponent;
+
+/// The registry name for the streaming source now lives on the derive.
+const SOURCE_SCHEMA_NAME: &str = TerrainStreamingSource::COMPONENT_NAME;
+
+/// The `DescriptorId` and the `FieldId` of `TerrainStreamingSource`, spelled
+/// out.
+///
+/// These UUIDs are a cross-process contract: baked node files and the managed
+/// side address this component and its field by them. They are the values the
+/// hand-written descriptor produced before the derive replaced it, so a change
+/// to the descriptor key or the field name that would silently re-seed them
+/// fails here instead of in the field.
+const SOURCE_DESCRIPTOR_PIN: &str = "\
+component TerrainStreamingSource
+key acacia.terrain.TerrainStreamingSource
+id 1f330052-746b-5fde-a4cd-639cea87a58d
+display Terrain Streaming Source
+category Custom(\"terrain\")
+classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
+dimension Requires3D
+required 0
+layout_hash None
+field 0 Enabled
+  id c3124ef7-6693-565a-9aa9-ea211142c63b
+  type Bool
+  display Enabled
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+";
+
+/// The authored table a freshly added streaming source starts from: enabled,
+/// which is also what a node file carrying no `Enabled` key decodes to.
+const SOURCE_DEFAULT_VALUE_PIN: &str = "\
+table
+  Enabled = bool true
+";
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
@@ -141,4 +180,88 @@ fn streaming_source_descriptor_round_trips_enabled_state() {
             .copied(),
         Some(TerrainStreamingSource { enabled: false })
     );
+}
+
+#[test]
+fn streaming_source_descriptor_ids_are_unchanged() {
+    assert_eq!(
+        descriptor_report(&TerrainStreamingSource::component_descriptor()),
+        SOURCE_DESCRIPTOR_PIN
+    );
+}
+
+#[test]
+fn streaming_source_authored_default_is_unchanged() {
+    assert_eq!(
+        value_report(&TerrainStreamingSource::default_component_value()),
+        SOURCE_DEFAULT_VALUE_PIN
+    );
+}
+
+/// A table carrying no `Enabled` key decodes to an enabled source, not to the
+/// leaf type's own `false`: a source authored without the key still streams.
+#[test]
+fn absent_enabled_key_decodes_to_an_enabled_source() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let descriptor = registry.get_by_name(SOURCE_SCHEMA_NAME).unwrap();
+    let entity = world.spawn();
+
+    (descriptor.deserialize_fn)(
+        &mut world,
+        entity,
+        &acacia_binary::Value::Table(acacia_binary::Table::new()),
+    )
+    .expect("a source authored with no keys decodes");
+
+    assert_eq!(
+        world
+            .get_component::<TerrainStreamingSource>(entity)
+            .copied(),
+        Some(TerrainStreamingSource { enabled: true })
+    );
+}
+
+/// The key is read strictly: an integer, a float or a string spelling of a
+/// boolean is refused, with the wording the hand-written decoder used.
+#[test]
+fn enabled_key_refuses_anything_but_a_boolean() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let descriptor = registry.get_by_name(SOURCE_SCHEMA_NAME).unwrap();
+
+    for authored in [
+        acacia_binary::Value::Integer(1),
+        acacia_binary::Value::Integer(0),
+        acacia_binary::Value::Float(1.0),
+        acacia_binary::Value::String("true".to_string()),
+    ] {
+        let mut table = acacia_binary::Table::new();
+        table.insert("Enabled".into(), authored.clone());
+        let entity = world.spawn();
+
+        let error =
+            (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
+                .expect_err("only a boolean enables a source");
+
+        assert!(
+            error
+                .to_string()
+                .contains("field 'Enabled' must be a boolean"),
+            "{authored:?} reported {error}"
+        );
+        assert!(world
+            .get_component::<TerrainStreamingSource>(entity)
+            .is_none());
+    }
+}
+
+#[test]
+fn streaming_source_rejects_non_table_value() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let descriptor = registry.get_by_name(SOURCE_SCHEMA_NAME).unwrap();
+    let entity = world.spawn();
+
+    let error = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Integer(42))
+        .expect_err("a streaming source is authored as a table");
+
+    assert!(error.to_string().contains("expected value table"));
 }

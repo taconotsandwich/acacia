@@ -1,15 +1,62 @@
-//! `NodeComponentDescriptor` registrations for the sort marker components
-//! and `ParallaxLayer`.
+//! `NodeComponentDescriptor` registrations for the sort marker components and
+//! `ParallaxLayer`, plus the authored shape the parallax layer's scroll factor
+//! needs that no single wire key carries.
+//!
+//! The two markers keep a hand-written registration: they are field-less unit
+//! structs, so there is no field list for `#[derive(NodeComponent)]` to read,
+//! and their decoder admits any value rather than requiring a table.
 
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
+use acacia_binary::Table;
 use acacia_core::ComponentTypeId;
-use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+use acacia_node::node_component::group_key;
+use acacia_node::{
+    DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeComponentRegistry,
+    NodeError,
+};
 use glam::Vec2;
 
-use crate::serde_helpers::float_field;
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
+
+/// A parallax scroll factor authors as two scalars suffixed `X` and `Y`, each
+/// defaulting to one — the factor that moves a layer with the camera, so a
+/// layer authored without either key simply does not parallax.
+///
+/// It stays separate from the directional light's two-axis adapter, whose
+/// default is the down vector rather than a neutral one.
+pub struct ParallaxScrollKeys;
+
+impl DescriptorFieldGroup for ParallaxScrollKeys {
+    type Value = Vec2;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        ["X", "Y"]
+            .into_iter()
+            .map(|axis| {
+                desc::field_descriptor!(
+                    format!("{field}{axis}"),
+                    format!("{_display} {axis}"),
+                    desc::FieldType::F32,
+                )
+            })
+            .collect()
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        for (axis, component) in ["X", "Y"].into_iter().zip(value.to_array()) {
+            table.insert(format!("{field}{axis}"), component.encode_field());
+        }
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        Ok(Vec2::new(
+            group_key(component, &format!("{field}X"), table, 1.0)?,
+            group_key(component, &format!("{field}Y"), table, 1.0)?,
+        ))
+    }
+}
 
 pub fn register_ysort_descriptor(registry: &mut NodeComponentRegistry) {
     register_marker(registry, "YSort", "acacia.render2d.YSort", |w, e| {
@@ -30,88 +77,12 @@ pub fn register_isometric_sort_descriptor(registry: &mut NodeComponentRegistry) 
     );
 }
 
+/// Register the node descriptor and codecs for `ParallaxLayer`.
+///
+/// `#[derive(NodeComponent)]` on the component builds the registration from its
+/// field list; this only hands it to the registry.
 pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name = "ParallaxLayer";
-    if registry.get_by_name(schema_name).is_some() {
-        return;
-    }
-    let type_id = ComponentTypeId::of::<ParallaxLayer>();
-
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(p) = world.get_component::<ParallaxLayer>(entity) else {
-            return Ok(None);
-        };
-        let mut t = acacia_binary::Table::new();
-        t.insert(
-            "ScrollX".into(),
-            acacia_binary::Value::Float(p.scroll_factor.x as f64),
-        );
-        t.insert(
-            "ScrollY".into(),
-            acacia_binary::Value::Float(p.scroll_factor.y as f64),
-        );
-        Ok(Some(acacia_binary::Value::Table(t)))
-    });
-
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let t = value
-            .as_table()
-            .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: schema_name.to_string(),
-                message: "expected value table".to_string(),
-            })?;
-        let scroll_x = float_field(schema_name, t, "ScrollX", 1.0)?;
-        let scroll_y = float_field(schema_name, t, "ScrollY", 1.0)?;
-        world.add_component(
-            entity,
-            ParallaxLayer {
-                scroll_factor: Vec2::new(scroll_x, scroll_y),
-            },
-        );
-        Ok(())
-    });
-
-    #[cfg(any(feature = "authoring", test))]
-    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut t = acacia_binary::Table::new();
-        t.insert("ScrollX".into(), acacia_binary::Value::Float(1.0));
-        t.insert("ScrollY".into(), acacia_binary::Value::Float(1.0));
-        Ok(acacia_binary::Value::Table(t))
-    }));
-
-    let cd = {
-        let mut cd = desc::component_descriptor!(
-            desc::DescriptorKey::new("acacia.render2d.ParallaxLayer").unwrap(),
-            schema_name,
-            "Parallax Layer",
-            desc::ComponentCategory::Rendering,
-            desc::ComponentClassification::authoring(),
-            desc::ComponentDimension::Requires2D,
-        );
-        cd.fields.push(desc::field_descriptor!(
-            "ScrollX",
-            "Scroll X",
-            desc::FieldType::F32,
-        ));
-        cd.fields.push(desc::field_descriptor!(
-            "ScrollY",
-            "Scroll Y",
-            desc::FieldType::F32,
-        ));
-        cd
-    };
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        schema_name,
-        cd,
-        type_id,
-        deserialize_fn,
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", test))]
-    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
-    registry.register_custom(descriptor);
+    registry.register_custom(ParallaxLayer::node_component_registration());
 }
 
 fn register_marker(
@@ -181,7 +152,83 @@ fn register_marker(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_binary::Value;
     use acacia_ecs::World;
+    use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+    use acacia_node::NodeComponent;
+
+    /// The `DescriptorId` and both `FieldId`s of `ParallaxLayer`, spelled out.
+    ///
+    /// These UUIDs are a cross-process contract: baked node files and the
+    /// managed side address this component and its fields by them. They are the
+    /// values the hand-written descriptor produced before the derive replaced
+    /// it, so any change to the descriptor key, the field names or the field
+    /// order that would silently re-seed them fails here instead.
+    const PARALLAX_DESCRIPTOR_PIN: &str = "\
+component ParallaxLayer
+key acacia.render2d.ParallaxLayer
+id 69967e89-7414-5160-923c-7a66d23ce5ff
+display Parallax Layer
+category Rendering
+classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
+dimension Requires2D
+required 0
+layout_hash None
+field 0 ScrollX
+  id 3b92cf7a-305c-5001-968d-2b1d41e9e760
+  type F32
+  display Scroll X
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 1 ScrollY
+  id 11aa0e7a-c91a-50a6-ac09-b2580b4ad6f0
+  type F32
+  display Scroll Y
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+";
+
+    /// The authored table a freshly added `ParallaxLayer` starts from.
+    const PARALLAX_DEFAULT_VALUE_PIN: &str = "\
+table
+  ScrollX = float 1.0
+  ScrollY = float 1.0
+";
+
+    #[test]
+    fn parallax_descriptor_ids_are_unchanged() {
+        assert_eq!(
+            descriptor_report(&ParallaxLayer::component_descriptor()),
+            PARALLAX_DESCRIPTOR_PIN
+        );
+    }
+
+    #[test]
+    fn parallax_authored_default_is_unchanged() {
+        assert_eq!(
+            value_report(&ParallaxLayer::default_component_value()),
+            PARALLAX_DEFAULT_VALUE_PIN
+        );
+    }
+
+    /// A table carrying neither key decodes to the factor that moves a layer
+    /// with the camera, not to the vector type's own zero.
+    #[test]
+    fn absent_scroll_keys_decode_to_their_own_defaults() {
+        let mut world = World::new();
+        world.register_component::<ParallaxLayer>("ParallaxLayer");
+        let mut registry = NodeComponentRegistry::new();
+        register_parallax_layer_descriptor(&mut registry);
+
+        let entity = world.spawn();
+        let descriptor = registry.get_by_name("ParallaxLayer").unwrap();
+        (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
+
+        let layer = world.get_component::<ParallaxLayer>(entity).unwrap();
+        assert_eq!(layer.scroll_factor, Vec2::ONE);
+    }
 
     #[test]
     fn ysort_descriptor_round_trips_marker() {

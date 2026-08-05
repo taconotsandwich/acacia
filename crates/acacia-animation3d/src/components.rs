@@ -20,14 +20,26 @@ use crate::tags::ActiveTagTracker;
 // ---------------------------------------------------------------------------
 
 /// References a shared [`Skeleton`] asset for this entity.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.SkeletonRef",
+    category = Animation,
+    dimension = Requires3D
+)]
 pub struct SkeletonRef {
+    #[node_component(rename = "Skeleton")]
     pub skeleton: Handle<Skeleton>,
 }
 
 /// References a shared [`Skin`] asset for the mesh on this entity.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.SkinRef",
+    category = Animation,
+    dimension = Requires3D
+)]
 pub struct SkinRef {
+    #[node_component(rename = "Skin")]
     pub skin: Handle<Skin>,
 }
 
@@ -60,9 +72,21 @@ impl PoseOutput {
 /// Controller lookup is intentionally hierarchy-relative instead of storing a
 /// runtime entity id. Instantiating the same imported model more than once
 /// therefore binds every target to the controller in its own instance.
-#[derive(Debug, Clone, Copy, PartialEq, Component)]
+#[derive(Debug, Clone, Copy, PartialEq, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.TransformAnimationTarget3D",
+    display = "Transform Animation Target 3D",
+    category = Animation,
+    classification = hidden_serializable,
+    dimension = Requires3D
+)]
 pub struct TransformAnimationTarget3D {
+    #[node_component(rename = "BoneIndex")]
     pub bone_index: u16,
+    #[node_component(
+        rename = "ImportScale",
+        group = crate::node_descriptors::ImportScaleKey
+    )]
     pub import_scale: f32,
 }
 

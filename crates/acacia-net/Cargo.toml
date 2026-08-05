@@ -16,8 +16,9 @@ crate-type = ["rlib", "cdylib"]
 
 [features]
 # Game-layer modules.
-default = ["replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
-replication = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+default = ["replication", "managed-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
+replication = []
+managed-replication = ["replication", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
@@ -40,7 +41,7 @@ compress = ["dep:lz4_flex"]
 
 # C ABI for the C# bridge (W4b). The browser uses this core surface for its
 # ECS-IR bridge while its wire transport remains managed WebSocket.
-ffi = ["replication"]
+ffi = ["managed-replication"]
 # Native managed hosts additionally expose the authenticated QUIC entrypoints.
 ffi-quic = ["ffi", "quic"]
 

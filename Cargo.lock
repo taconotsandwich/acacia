@@ -107,7 +107,6 @@ dependencies = [
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
  "acacia-app",
  "acacia-binary",
  "acacia-core",
@@ -432,6 +431,7 @@ dependencies = [
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "quote",
  "syn 2.0.118",
 ]
@@ -1332,6 +1332,7 @@ dependencies = [
  "acacia-binary",
  "acacia-console",
  "acacia-core",
+ "acacia-derive",
  "acacia-ecs",
  "acacia-loader",
  "acacia-scripting-core",
@@ -1537,12 +1538,6 @@ dependencies = [
 [[package]]
 name = "acacia-reflect"
 version = "0.1.0"
-dependencies = [
- "acacia-derive",
- "glam 0.30.10",
- "serde",
- "serde_json",
-]
 
 [[package]]
 name = "acacia-render"

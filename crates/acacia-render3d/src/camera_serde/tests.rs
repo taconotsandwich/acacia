@@ -1,5 +1,209 @@
 use super::*;
 use acacia_ecs::World;
+use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::NodeComponent;
+use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
+
+/// The `DescriptorId` and every `FieldId` of `Camera3D`, spelled out.
+///
+/// These UUIDs are a cross-process contract: baked node files and the managed
+/// side address this component and its fields by them. They are the values the
+/// hand-written descriptor produced before the derive replaced it, so any
+/// change to the descriptor key, the field names or the field order that would
+/// silently re-seed them fails here instead.
+const DESCRIPTOR_PIN: &str = "\
+component Camera3D
+key acacia.render3d.Camera3D
+id 01bfae27-0bc1-51a8-9272-286fbf041589
+display Camera3D
+category Rendering
+classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
+dimension Requires3D
+required 0
+layout_hash None
+field 0 ProjectionType
+  id 4f342a36-2572-5b50-b032-161793492a18
+  type Enum { variants: [\"Perspective\", \"Orthographic\"] }
+  display Projection
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 1 Fov
+  id a1daf0f8-afe3-5aae-89ec-6e231097a943
+  type F32
+  display FOV
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 2 Aspect
+  id 651ebf50-f350-5b01-96b6-7f3b4ab59c07
+  type F32
+  display Aspect
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 3 OrthographicSize
+  id 1c555e49-e421-5b64-9093-07c710fc5ae1
+  type F32
+  display Orthographic Size
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 4 Near
+  id 0abd6bd8-066f-51af-82ac-b91c22554582
+  type F32
+  display Near
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 5 Far
+  id 338774ce-9fef-54f3-a6ab-dc17061abe4e
+  type F32
+  display Far
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 6 Enabled
+  id e2c61b16-a9c1-5ac3-9412-b51fb64e23dd
+  type Bool
+  display Enabled
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 7 Priority
+  id ca3c32ec-5814-5632-b517-1d8316052893
+  type I32
+  display Priority
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 8 ClearMode
+  id 694a1169-a890-55e7-8f7b-667a78216b1a
+  type Enum { variants: [\"Skybox\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
+  display Clear Mode
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 9 RenderType
+  id e550819a-c6c8-5245-98ec-c702f5f1c60c
+  type Enum { variants: [\"Base\", \"Overlay\"] }
+  display Render Type
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 10 ClearColorR
+  id a53aa5dd-eb94-590c-8ed2-22da80909d0e
+  type F32
+  display Clear Color R
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 11 ClearColorG
+  id 4c6325a1-ff48-5f9d-a60f-7e9924d36cb5
+  type F32
+  display Clear Color G
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 12 ClearColorB
+  id 0d7b7a29-05e8-5052-9f20-e0eeb6e03f89
+  type F32
+  display Clear Color B
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 13 ClearColorA
+  id 8040d2c5-ee7d-50ec-94a9-4c9149685e53
+  type F32
+  display Clear Color A
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 14 ViewportX
+  id 202c78c3-fdfa-5afa-8f04-9ce527616f77
+  type F32
+  display Viewport X
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 15 ViewportY
+  id 5ce1e91e-4e5e-567c-8b68-f4f9b4820663
+  type F32
+  display Viewport Y
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 16 ViewportWidth
+  id 5e43cc99-d033-5225-bd67-2bf703e9bdf6
+  type F32
+  display Viewport Width
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 17 ViewportHeight
+  id 017bdd01-87c5-5942-aa7f-ff9c1e2ee70c
+  type F32
+  display Viewport Height
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 18 CullingMask
+  id 8bd19d4b-e437-58a2-bb04-64fc0cebe8d4
+  type U32
+  display Culling Mask
+  default None
+  attributes [FieldAttribute { name: \"Flags\", arguments: Null }]
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 19 TargetTexture
+  id 8986dae4-f53b-51e9-8267-7a99050fe510
+  type U64
+  display Target Texture
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+";
+
+/// The authored table a freshly added `Camera3D` starts from. It is not
+/// `Camera3D::default()` re-encoded: a default camera is perspective, so the
+/// orthographic-only key is absent.
+const DEFAULT_VALUE_PIN: &str = "\
+table
+  Aspect = float 1.7777777910232544
+  ClearColorA = float 1.0
+  ClearColorB = float 0.0
+  ClearColorG = float 0.0
+  ClearColorR = float 0.0
+  ClearMode = string \"Skybox\"
+  CullingMask = int 4294967295
+  Enabled = bool true
+  Far = float 1000.0
+  Fov = float 60.000003814697266
+  Near = float 0.10000000149011612
+  Priority = int 0
+  ProjectionType = string \"Perspective\"
+  RenderType = string \"Base\"
+  TargetTexture = int 0
+  ViewportHeight = float 1.0
+  ViewportWidth = float 1.0
+  ViewportX = float 0.0
+  ViewportY = float 0.0
+";
+
+#[test]
+fn camera_descriptor_ids_are_unchanged() {
+    assert_eq!(
+        descriptor_report(&Camera3D::component_descriptor()),
+        DESCRIPTOR_PIN
+    );
+}
+
+#[test]
+fn camera_authored_default_is_unchanged() {
+    assert_eq!(
+        value_report(&Camera3D::default_component_value()),
+        DEFAULT_VALUE_PIN
+    );
+}
 
 #[test]
 fn camera_enabled_serializes_as_bool() {

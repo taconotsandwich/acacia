@@ -15,59 +15,6 @@ namespace Acacia.SourceGenerator
 {
     public partial class BehaviourRegistrationGenerator
     {
-        private static string GetComponentSchemaFieldTypeJson(SerializableFieldInfo field)
-        {
-            switch (field.Category)
-            {
-                case "float":
-                case "double":
-                    return "\"Float\"";
-                case "int":
-                case "long":
-                case "short":
-                case "ushort":
-                case "uint":
-                case "sbyte":
-                    return "\"Int\"";
-                case "bool":
-                    return "\"Bool\"";
-                case "byte":
-                    return "\"U8\"";
-                case "ulong":
-                    return "\"U64\"";
-                case "string":
-                    return "\"String\"";
-                case "Vector2":
-                    return "\"Vec2\"";
-                case "Vector3":
-                    return "\"Vec3\"";
-                case "Vector4":
-                    return "\"Vec4\"";
-                case "Quaternion":
-                    return "\"Quat\"";
-                case "Color":
-                case "Color32":
-                    return "\"Color\"";
-                case "enum":
-                    return "{\"Enum\":" + JsonStringArray(field.EnumVariants) + "}";
-                case "data":
-                    return "{\"AssetRef\":\"AcaciaData\"}";
-                case "assetRef":
-                    return "{\"AssetRef\":" + JsonString(field.AssetTypeDisplayName ?? field.AssetTypeName ?? "Asset") + "}";
-                case "assetRefBare":
-                    return "{\"AssetRef\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
-                case "nodeRef":
-                    return "\"EntityRef\"";
-                case "componentRef":
-                    return "{\"ComponentRef\":" + DescriptorRefJson(
-                        field.ComponentTypeDescriptorKey
-                            ?? throw new InvalidOperationException(
-                                "Component reference is missing its descriptor key: " + field.TypeName)) + "}";
-                default:
-                    return "\"String\"";
-            }
-        }
-
         private static string GetDescriptorFieldTypeJson(SerializableFieldInfo field)
         {
             switch (field.Category)
@@ -276,28 +223,6 @@ namespace Acacia.SourceGenerator
                 default:
                     return "null";
             }
-        }
-
-        private static void AppendSchemaAttributesJson(StringBuilder sb, List<FieldAttributeData> attributes)
-        {
-            sb.Append('[');
-            for (int i = 0; i < attributes.Count; i++)
-            {
-                if (i > 0)
-                    sb.Append(',');
-
-                FieldAttributeData attribute = attributes[i];
-                sb.Append('{');
-                AppendJsonProperty(sb, "kind", SchemaAttributeKind(attribute.Kind));
-                foreach (var kvp in attribute.Params)
-                {
-                    sb.Append(',');
-                    AppendJsonPropertyName(sb, SchemaAttributeParameterName(kvp.Key));
-                    sb.Append(CSharpLiteralToJson(kvp.Value));
-                }
-                sb.Append('}');
-            }
-            sb.Append(']');
         }
 
         private static void AppendDescriptorAttributesJson(StringBuilder sb, List<FieldAttributeData> attributes)

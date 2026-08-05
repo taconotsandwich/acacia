@@ -5,17 +5,17 @@
 //! never renames them. `acacia-light3d` keeps its `acacia.render3d.*` keys for
 //! the same reason.
 //!
-//! One module per component, matching the `acacia-render2d` descriptor shape
-//! these registrars grew up next to; `acacia-light3d` groups its three lights
-//! into a single module because the 3D descriptors share one helper.
+//! The three lights share one module, as `acacia-light3d` groups its own three
+//! for the same reason: they are described by one field-group pair rather than
+//! by three hand-written registrations. The shadow caster keeps its own module
+//! and its own codec, because its shape is an array of points.
 
-mod ambientlight2d;
-mod directionallight2d;
-mod pointlight2d;
+pub mod lights;
 mod serde_helpers;
 mod shadowcaster2d;
 
-pub use ambientlight2d::register_ambientlight2d_descriptor;
-pub use directionallight2d::register_directionallight2d_descriptor;
-pub use pointlight2d::register_pointlight2d_descriptor;
+pub use lights::{
+    register_ambientlight2d_descriptor, register_directionallight2d_descriptor,
+    register_pointlight2d_descriptor,
+};
 pub use shadowcaster2d::register_shadowcaster2d_descriptor;

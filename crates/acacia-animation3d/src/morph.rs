@@ -49,8 +49,14 @@ impl AssetLoader for MorphTargetLoader {
 }
 
 /// References a shared morph target asset for the mesh on this entity.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.MorphTargetRef",
+    category = Animation,
+    dimension = Requires3D
+)]
 pub struct MorphTargetRef {
+    #[node_component(rename = "Morphs")]
     pub morphs: Handle<MorphTargetData>,
 }
 
