@@ -166,7 +166,18 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(two_d.packages.contains("acacia-render2d"));
     assert!(two_d.packages.contains("acacia-render"));
     assert!(two_d.packages.contains("acacia-import-aseprite"));
+    assert!(!two_d.packages.contains("acacia-timeline"));
     assert!(!two_d.packages.contains("acacia-render3d"));
+    let three_d_leaks = two_d
+        .packages
+        .enabled()
+        .iter()
+        .filter(|package| package.ends_with("3d"))
+        .collect::<Vec<_>>();
+    assert!(
+        three_d_leaks.is_empty(),
+        "2D editor profile resolved opposite-dimension packages: {three_d_leaks:?}"
+    );
 
     let three_d = resolve_editor_build_profile(&root, "3d").unwrap();
     assert!(three_d.packages.contains(EDITOR_CORE_PACKAGE));
@@ -176,6 +187,16 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(!three_d.packages.contains("acacia-import-obj"));
     assert!(three_d.packages.contains("acacia-terrain"));
     assert!(!three_d.packages.contains("acacia-render2d"));
+    let two_d_leaks = three_d
+        .packages
+        .enabled()
+        .iter()
+        .filter(|package| package.ends_with("2d"))
+        .collect::<Vec<_>>();
+    assert!(
+        two_d_leaks.is_empty(),
+        "3D editor profile resolved opposite-dimension packages: {two_d_leaks:?}"
+    );
 }
 
 #[test]

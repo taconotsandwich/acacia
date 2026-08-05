@@ -10,8 +10,6 @@ packages = [
   "acacia-import-aseprite",
   "acacia-ui",
   "acacia-camera",
-  "acacia-animation3d",
-  "acacia-timeline",
   "acacia-audio",
   "acacia-physics2d",
   "acacia-navigation2d",
