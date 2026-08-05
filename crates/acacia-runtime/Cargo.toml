@@ -36,6 +36,17 @@ scripting = [
     "dep:acacia-scripting-core",
     "acacia-script-cs/dotnet",
     "acacia-node/managed-scripting",
+    "acacia-audio?/ffi",
+    "acacia-cloth-runtime?/ffi",
+    "acacia-http?/ffi",
+    "acacia-line?/ffi",
+    "acacia-navigation?/ffi",
+    "acacia-physics2d?/ffi",
+    "acacia-physics3d?/ffi",
+    "acacia-render2d?/ffi",
+    "acacia-terrain-runtime?/ffi",
+    "acacia-tilemap?/ffi",
+    "acacia-tween?/ffi",
 ]
 editor-host = [
     "acacia-api-desc/authoring",
@@ -173,7 +184,6 @@ internal-server-cloth = [
 internal-server-http = [
     "acacia-http",
     "dep:acacia-http",
-    "acacia-http/ffi",
 ]
 acacia-render = [
     "acacia-core",
@@ -186,7 +196,6 @@ acacia-render = [
 acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
-    "acacia-render2d/ffi",
     "dep:acacia-animation2d",
     "dimension-2d",
     "acacia-script-cs?/acacia-render2d",
@@ -195,7 +204,6 @@ acacia-render3d = [
     "acacia-render",
     "acacia-post",
     "dep:acacia-line",
-    "acacia-line/ffi",
     "dep:acacia-material",
     "dep:acacia-mesh",
     "acacia-post/post3d",
@@ -214,7 +222,6 @@ internal-physics = ["acacia-script-cs?/internal-physics"]
 acacia-physics2d = [
     "acacia-core",
     "dep:acacia-physics2d",
-    "acacia-physics2d/ffi",
     "dep:acacia-physics2d-rapier",
     "internal-physics",
     "dimension-2d",
@@ -225,7 +232,6 @@ acacia-physics2d = [
 acacia-physics3d = [
     "acacia-core",
     "dep:acacia-physics3d",
-    "acacia-physics3d/ffi",
     "dep:acacia-physics3d-rapier",
     "internal-physics",
     "dimension-3d",
@@ -237,7 +243,6 @@ acacia-physics3d = [
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
-    "acacia-audio/ffi",
     "acacia-script-cs?/acacia-audio",
 ]
 acacia-animation3d = [
@@ -249,7 +254,6 @@ acacia-animation3d = [
 acacia-camera = [
     "acacia-core",
     "dep:acacia-tween",
-    "acacia-tween/ffi",
     "acacia-script-cs?/acacia-camera",
 ]
 acacia-timeline = [
@@ -259,7 +263,6 @@ acacia-timeline = [
 ]
 internal-navigation = [
     "dep:acacia-navigation",
-    "acacia-navigation/ffi",
     "acacia-script-cs?/internal-navigation",
 ]
 acacia-navigation2d = [
@@ -278,7 +281,6 @@ acacia-terrain = [
     "acacia-render3d",
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/runtime-render",
-    "acacia-terrain-runtime/ffi",
     "acacia-script-cs?/acacia-terrain",
 ]
 internal-terrain-authoring = [
@@ -334,7 +336,6 @@ acacia-cloth = [
     "acacia-physics3d",
     "dep:acacia-cloth-runtime",
     "acacia-cloth-runtime/runtime-render",
-    "acacia-cloth-runtime/ffi",
     "acacia-script-cs?/acacia-cloth",
 ]
 acacia-light2d = [
@@ -364,7 +365,6 @@ acacia-tilemap = [
     "acacia-render2d",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
-    "acacia-tilemap/ffi",
     "acacia-script-cs?/acacia-tilemap",
 ]
 acacia-compute = [
