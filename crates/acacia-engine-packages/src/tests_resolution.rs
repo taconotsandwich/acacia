@@ -62,6 +62,27 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
 }
 
 #[test]
+fn navigation_runtime_features_select_only_their_own_dimension() {
+    for (package, expected_dimension) in [
+        ("acacia-navigation2d", "dimension-2d"),
+        ("acacia-navigation3d", "dimension-3d"),
+    ] {
+        assert_eq!(runtime_cargo_features_for_package(package), [package]);
+        assert_eq!(server_runtime_cargo_features_for_package(package), [package]);
+
+        let dimensions = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, package)
+            .into_iter()
+            .filter(|entry| matches!(entry.as_str(), "dimension-2d" | "dimension-3d"))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            dimensions,
+            [expected_dimension],
+            "{package} must activate only {expected_dimension}"
+        );
+    }
+}
+
+#[test]
 fn resolved_csharp_scripting_package_enables_server_scripting() {
     let packages = resolve_engine_packages(["acacia-script-cs"]).unwrap();
     let server_features = packages

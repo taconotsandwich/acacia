@@ -554,6 +554,33 @@ fn only_designated_hubs_enable_both_dimensions() {
 }
 
 #[test]
+fn shared_navigation_crate_does_not_select_a_world_dimension() {
+    let metadata = metadata();
+    let packages: BTreeMap<&str, &Package> = workspace_packages(metadata)
+        .into_iter()
+        .map(|package| (package.name.as_ref(), package))
+        .collect();
+    let navigation = packages["acacia-navigation"];
+    assert!(
+        dimension_activations(navigation).is_empty(),
+        "acacia-navigation must leave dimension selection to its 2D/3D runtime gates"
+    );
+
+    let leaked_defaults = navigation
+        .dependencies
+        .iter()
+        .filter(|dependency| dependency.kind != DependencyKind::Development)
+        .filter(|dependency| dependency.uses_default_features)
+        .filter_map(|dependency| packages.get(dependency.name.as_str()))
+        .flat_map(|dependency| default_dimensions(dependency))
+        .collect::<BTreeSet<_>>();
+    assert!(
+        leaked_defaults.is_empty(),
+        "acacia-navigation dependencies enabled dimensions by default: {leaked_defaults:?}"
+    );
+}
+
+#[test]
 fn dimension_owned_crates_exclude_the_other_dimension() {
     let metadata = metadata();
     let commitments = dimension_commitments(metadata);

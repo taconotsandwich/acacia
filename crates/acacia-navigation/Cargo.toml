@@ -29,7 +29,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 glam.workspace = true
 hashbrown.workspace = true
