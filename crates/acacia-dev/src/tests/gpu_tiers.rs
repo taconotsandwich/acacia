@@ -188,6 +188,14 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         ],
     },
     GpuGateExpectation {
+        id: "gpu.material-unlit-vertex-override",
+        target: CargoTestTarget::Lib,
+        expected_executed: 1,
+        required_tests: &[
+            "gpu_driven_unlit::live::tests::vertex_overridden_entity_stays_on_legacy_unlit_path",
+        ],
+    },
+    GpuGateExpectation {
         id: "gpu.light2d-plugin",
         target: CargoTestTarget::IntegrationTest("plugin"),
         expected_executed: 1,
@@ -278,6 +286,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.acacia-gpu-library",
             "gpu.animation-morph-target",
             "gpu.material-lod-mesh",
+            "gpu.material-unlit-vertex-override",
             "gpu.light2d-plugin",
             "gpu.shell-model-thumbnails",
             "gpu.scripting-ffi-readback",

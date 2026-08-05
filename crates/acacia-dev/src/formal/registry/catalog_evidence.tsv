@@ -69,6 +69,7 @@ formal.gpu.ordered-backend-recording	gpu	headless
 formal.gpu.acacia-gpu-library	gpu	headless
 formal.gpu.animation-morph-target	gpu	headless
 formal.gpu.material-lod-mesh	gpu	headless
+formal.gpu.material-unlit-vertex-override	gpu	headless
 formal.gpu.light2d-plugin	gpu	headless
 formal.gpu.shell-model-thumbnails	gpu	unix-desktop
 formal.gpu.scripting-ffi-readback	gpu	headless

@@ -10,6 +10,8 @@ const SHADER_VARIANT_CACHE_PASSED_INVENTORY: &str =
     "d94d888667bdaf47293056ca6d606e57826dfd2b9528cbc644fe914e4d7423b0";
 const TILEMAP_FRAME_UPLOAD_PASSED_INVENTORY: &str =
     "214ebaa5f51c8555658288bc26390143a2f8d1d4f3a9238e7a25106876ae11b1";
+const UNLIT_VERTEX_OVERRIDE_PROBE: &str =
+    "gpu_driven_unlit::live::tests::vertex_overridden_entity_stays_on_legacy_unlit_path";
 
 fn required_gpu_step(
     id: &'static str,
@@ -463,6 +465,32 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 vec![
                     "systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks",
                 ],
+                1,
+            ),
+            300,
+        ),
+        required_gpu_step(
+            "gpu.material-unlit-vertex-override",
+            "batched unlit vertex-override exclusion contract",
+            vec![
+                "test",
+                "-p",
+                "acacia-material",
+                "--lib",
+                UNLIT_VERTEX_OVERRIDE_PROBE,
+                "--",
+                "--exact",
+                "--test-threads=1",
+            ],
+            LibtestSelection::new(
+                Some(UNLIT_VERTEX_OVERRIDE_PROBE),
+                true,
+                false,
+            ),
+            LibtestSuite::new(
+                "acacia-material",
+                CargoTestTarget::Lib,
+                vec![UNLIT_VERTEX_OVERRIDE_PROBE],
                 1,
             ),
             300,
