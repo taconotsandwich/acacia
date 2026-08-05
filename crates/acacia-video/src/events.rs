@@ -2,8 +2,8 @@
 //!
 //! For the foundational slice these are collected into a simple queue on
 //! [`crate::instance::VideoState`] (mirroring `UiEventQueue`), rather than
-//! routed through the ECS event system. A consumer (game code, or a future C#
-//! bridge) can drain them each frame.
+//! routed through the ECS event system. Native and managed consumers drain
+//! them each frame.
 
 use acacia_core::Entity;
 
