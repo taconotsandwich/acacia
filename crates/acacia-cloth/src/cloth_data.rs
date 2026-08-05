@@ -155,8 +155,11 @@ pub struct ClothData {
     #[serde(skip, default = "nil_asset_id")]
     pub generated_mesh: AssetId,
 
+    #[serde(default)]
     pub particles: Vec<ClothParticle>,
+    #[serde(default)]
     pub stretch_constraints: Vec<DistanceConstraint>,
+    #[serde(default)]
     pub bend_constraints: Vec<BendConstraint>,
     /// Per-vertex coefficients, index-aligned with [`Self::particles`]. Shorter
     /// than the particle list (empty, by default) leaves the remaining vertices
@@ -216,6 +219,18 @@ pub struct ClothData {
     /// [`Self::sphere_colliders`] the same way [`Self::resolved_capsules`] is.
     #[serde(skip)]
     pub resolved_spheres: Vec<SphereColliderDef>,
+    /// Last tick's resolved capsules, retained only to derive collider velocity.
+    #[serde(skip)]
+    pub previous_resolved_capsules: Vec<CapsuleColliderDef>,
+    /// Last tick's resolved spheres, retained only to derive collider velocity.
+    #[serde(skip)]
+    pub previous_resolved_spheres: Vec<SphereColliderDef>,
+    /// Active capsule references aligned with [`Self::resolved_capsules`].
+    #[serde(skip)]
+    pub resolved_capsule_sources: Vec<ClothCapsuleCollider>,
+    /// Active sphere references aligned with [`Self::resolved_spheres`].
+    #[serde(skip)]
+    pub resolved_sphere_sources: Vec<ClothSphereCollider>,
 }
 
 impl Component for ClothData {
@@ -247,6 +262,10 @@ impl Default for ClothData {
             sphere_colliders: Vec::new(),
             resolved_capsules: Vec::new(),
             resolved_spheres: Vec::new(),
+            previous_resolved_capsules: Vec::new(),
+            previous_resolved_spheres: Vec::new(),
+            resolved_capsule_sources: Vec::new(),
+            resolved_sphere_sources: Vec::new(),
         }
     }
 }

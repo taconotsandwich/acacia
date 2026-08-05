@@ -1,4 +1,4 @@
-use acacia_mesh::{orthonormalize_tangent, Mesh, VertexFormat};
+use acacia_mesh::{Mesh, SurfaceVertex, VertexFormat};
 
 pub(super) fn build_morphed_vertex_bytes(
     mesh: &Mesh,
@@ -12,78 +12,35 @@ pub(super) fn build_morphed_vertex_bytes(
     if matches!(
         mesh.vertex_format,
         VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-    ) && (mesh.normals.len() != vertex_count || normal_deltas.len() != vertex_count)
+    ) && normal_deltas.len() != vertex_count
     {
         return None;
     }
-    if mesh.vertex_format == VertexFormat::PositionNormalUv && mesh.uvs.len() != vertex_count {
-        return None;
-    }
-    let tangents = if mesh.vertex_format == VertexFormat::PositionNormalUv {
-        let tangents = mesh.resolved_tangents();
-        if tangents.len() != vertex_count {
-            return None;
-        }
-        tangents
+
+    let positions = (0..vertex_count)
+        .map(|index| add_vec3(mesh.positions[index], position_deltas[index]))
+        .collect::<Vec<_>>();
+    let normals = if matches!(
+        mesh.vertex_format,
+        VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
+    ) {
+        (0..vertex_count)
+            .map(|index| {
+                add_vec3(
+                    mesh.normals.get(index).copied().unwrap_or([0.0, 1.0, 0.0]),
+                    normal_deltas[index],
+                )
+            })
+            .collect::<Vec<_>>()
     } else {
         Vec::new()
     };
-
-    let mut bytes = Vec::with_capacity(mesh.interleaved_vertex_data().len());
-    for index in 0..vertex_count {
-        push_f32x3(
-            &mut bytes,
-            add_vec3(mesh.positions[index], position_deltas[index]),
-        );
-        let mut morphed_normal = None;
-        if matches!(
-            mesh.vertex_format,
-            VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-        ) {
-            let normal =
-                glam::Vec3::from_array(add_vec3(mesh.normals[index], normal_deltas[index]));
-            let normal = normal.try_normalize().unwrap_or(glam::Vec3::Y);
-            push_f32x3(&mut bytes, normal.to_array());
-            morphed_normal = Some(normal);
-        }
-        if mesh.vertex_format == VertexFormat::PositionNormalUv {
-            push_f32x2(&mut bytes, mesh.uvs[index]);
-            push_f32x4(
-                &mut bytes,
-                mesh.colors
-                    .get(index)
-                    .copied()
-                    .unwrap_or([1.0, 1.0, 1.0, 1.0]),
-            );
-            push_f32x4(
-                &mut bytes,
-                orthonormalize_tangent(morphed_normal?.to_array(), tangents[index]),
-            );
-        }
-    }
-    Some(bytes)
+    let vertices = mesh.surface_vertices_for_geometry(&positions, &normals);
+    Some(SurfaceVertex::encode(&vertices))
 }
 
 fn add_vec3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn push_f32x3(bytes: &mut Vec<u8>, values: [f32; 3]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-}
-
-fn push_f32x2(bytes: &mut Vec<u8>, values: [f32; 2]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-}
-
-fn push_f32x4(bytes: &mut Vec<u8>, values: [f32; 4]) {
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
 }
 
 #[cfg(test)]
@@ -116,6 +73,39 @@ mod tests {
         assert_eq!(read_f32(&bytes, 32), 0.25);
         assert_eq!(read_f32(&bytes, 48), 1.0);
         assert_eq!(read_f32(&bytes, 60), -1.0);
+    }
+
+    #[test]
+    fn position_normal_morph_output_uses_canonical_stride() {
+        let mesh = Mesh {
+            positions: vec![[1.0, 2.0, 3.0]],
+            normals: vec![[0.0, 1.0, 0.0]],
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: vec![0],
+            bounds: BoundingBox {
+                min: [1.0, 2.0, 3.0],
+                max: [1.0, 2.0, 3.0],
+            },
+            vertex_format: VertexFormat::PositionNormal,
+            lods: Vec::new(),
+        };
+
+        let bytes =
+            build_morphed_vertex_bytes(&mesh, &[[2.0, -1.0, 0.5]], &[[0.0, 0.0, 1.0]]).unwrap();
+
+        assert_eq!(bytes.len(), 64);
+        assert_eq!(read_f32(&bytes, 0), 3.0);
+        assert_eq!(read_f32(&bytes, 4), 1.0);
+        assert_eq!(read_f32(&bytes, 8), 3.5);
+        let expected_normal_component = std::f32::consts::FRAC_1_SQRT_2;
+        assert_eq!(read_f32(&bytes, 12), 0.0);
+        assert!((read_f32(&bytes, 16) - expected_normal_component).abs() < 1e-6);
+        assert!((read_f32(&bytes, 20) - expected_normal_component).abs() < 1e-6);
+        assert_eq!(read_f32(&bytes, 24), 0.0);
+        assert_eq!(read_f32(&bytes, 28), 0.0);
     }
 
     fn read_f32(bytes: &[u8], offset: usize) -> f32 {

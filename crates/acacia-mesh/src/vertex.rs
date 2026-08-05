@@ -83,36 +83,59 @@ impl SurfaceVertex {
 }
 
 impl Mesh {
-    pub fn surface_vertices(&self) -> Option<Vec<SurfaceVertex>> {
-        if self.vertex_format != VertexFormat::PositionNormalUv {
-            return None;
-        }
+    pub fn surface_vertices(&self) -> Vec<SurfaceVertex> {
+        self.surface_vertices_for_geometry(&self.positions, &self.normals)
+    }
 
-        let vertex_count = self.positions.len();
-        if self.normals.len() != vertex_count || self.uvs.len() != vertex_count {
-            return None;
-        }
+    pub fn surface_vertices_for_geometry(
+        &self,
+        positions: &[[f32; 3]],
+        authored_normals: &[[f32; 3]],
+    ) -> Vec<SurfaceVertex> {
+        let vertex_count = positions.len();
+        let normals = match self.vertex_format {
+            VertexFormat::Position => generate_normals(positions, &self.indices),
+            VertexFormat::PositionNormal | VertexFormat::PositionNormalUv => (0..vertex_count)
+                .map(|index| {
+                    authored_normals
+                        .get(index)
+                        .copied()
+                        .and_then(normalize3)
+                        .unwrap_or([0.0, 1.0, 0.0])
+                })
+                .collect(),
+        };
+        let uvs = match self.vertex_format {
+            VertexFormat::Position | VertexFormat::PositionNormal => {
+                vec![[0.0, 0.0]; vertex_count]
+            }
+            VertexFormat::PositionNormalUv => (0..vertex_count)
+                .map(|index| self.uvs.get(index).copied().unwrap_or([0.0, 0.0]))
+                .collect(),
+        };
+        let generated_tangents = generate_tangents(positions, &normals, &uvs, &self.indices);
 
-        let tangents = self.resolved_tangents();
-        if tangents.len() != vertex_count {
-            return None;
-        }
-
-        Some(
-            (0..vertex_count)
-                .map(|index| SurfaceVertex {
-                    position: self.positions[index],
-                    normal: normalize3(self.normals[index]).unwrap_or([0.0, 1.0, 0.0]),
-                    uv: self.uvs[index],
+        (0..vertex_count)
+            .map(|index| {
+                let tangent = self
+                    .tangents
+                    .get(index)
+                    .copied()
+                    .or_else(|| generated_tangents.get(index).copied())
+                    .unwrap_or([0.0, 0.0, 0.0, 1.0]);
+                SurfaceVertex {
+                    position: positions[index],
+                    normal: normals[index],
+                    uv: uvs[index],
                     color: self
                         .colors
                         .get(index)
                         .copied()
                         .unwrap_or([1.0, 1.0, 1.0, 1.0]),
-                    tangent: orthonormalize_tangent(self.normals[index], tangents[index]),
-                })
-                .collect(),
-        )
+                    tangent: orthonormalize_tangent(normals[index], tangent),
+                }
+            })
+            .collect()
     }
 
     pub fn resolved_tangents(&self) -> Vec<[f32; 4]> {

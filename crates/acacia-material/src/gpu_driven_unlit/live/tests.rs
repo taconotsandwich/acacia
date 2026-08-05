@@ -47,3 +47,64 @@ fn runtime_texture_is_not_bindless_compatible() {
 
     assert!(!is_bindless_material_compatible(&material));
 }
+
+#[test]
+fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
+    use acacia_core::AssetId;
+    use acacia_loader::Handle;
+    use acacia_mesh::{primitives::plane_mesh, Mesh};
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mesh_handle = Handle::<Mesh>::new(AssetId::new());
+    mesh_handle.set_loading();
+    mesh_handle.set_loaded(plane_mesh());
+
+    let mut buffers = BufferStore::new();
+    let mut mesh_gpu_store = MeshGpuStore::new();
+    mesh_gpu_store
+        .get_or_upload(&mesh_handle, gpu, &mut buffers)
+        .expect("plane mesh uploads");
+
+    let mut world = World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshFilter>("MeshFilter3D");
+    world.register_component::<MeshRenderer>("MeshRenderer3D");
+
+    let renderer = MeshRenderer::default();
+    let material_id = renderer.material;
+    let entity = world.spawn();
+    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(
+        entity,
+        MeshFilter {
+            mesh: mesh_handle,
+            lod_meshes: Vec::new(),
+        },
+    );
+    world.add_component(entity, renderer);
+
+    let mut visibility = VisibilityBitset::new();
+    visibility.set(entity.index(), true);
+    let mut materials = MaterialStore::new();
+    materials.insert(material_id, UnlitMaterial::default());
+    world.insert_resource(visibility);
+    world.insert_resource(materials);
+    world.insert_resource(mesh_gpu_store);
+    world.insert_resource(MaterialBindGroupStore::new());
+
+    let (inputs, entity_indices, any_unlit) = gather_live_unlit_draws(&world);
+    assert!(any_unlit);
+    assert_eq!(inputs.len(), 1);
+    assert_eq!(entity_indices, vec![entity.index()]);
+
+    let mut overrides = MeshVertexOverrideStore::new();
+    overrides.insert(entity, BufferHandle::PLACEHOLDER);
+    world.insert_resource(overrides);
+
+    let (inputs, entity_indices, any_unlit) = gather_live_unlit_draws(&world);
+    assert!(any_unlit);
+    assert!(inputs.is_empty());
+    assert!(entity_indices.is_empty());
+}

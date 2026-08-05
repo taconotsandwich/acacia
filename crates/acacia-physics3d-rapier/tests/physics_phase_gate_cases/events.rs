@@ -230,7 +230,7 @@ fn collision_event_sequence_snapshot() {
 }
 
 #[test]
-fn collider_without_rigidbody_no_crash() {
+fn collider_without_rigidbody_creates_fixed_body() {
     let mut app = new_app();
 
     let entity = app.world.spawn();
@@ -244,9 +244,16 @@ fn collider_without_rigidbody_no_crash() {
     let pw = app.world.resource::<PhysicsWorld3D>();
     assert_eq!(
         pw.body_count(),
-        0,
-        "collider-only entity should not register a rigid body in PhysicsWorld"
+        1,
+        "collider-only entity should register an implicit fixed body"
     );
+    let body = pw
+        .backend_as_any()
+        .downcast_ref::<RapierBackend3D>()
+        .expect("rapier backend")
+        .get_body(entity)
+        .expect("collider-only entity body");
+    assert!(body.is_fixed(), "implicit collider body should be fixed");
 }
 
 #[test]

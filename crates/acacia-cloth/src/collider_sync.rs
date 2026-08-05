@@ -73,26 +73,32 @@ pub fn resolve_sphere(collider: &ClothSphereCollider, placement: &Affine3A) -> S
     }
 }
 
+#[derive(Default)]
+struct ResolvedColliders {
+    capsule_sources: Vec<ClothCapsuleCollider>,
+    capsules: Vec<CapsuleColliderDef>,
+    sphere_sources: Vec<ClothSphereCollider>,
+    spheres: Vec<SphereColliderDef>,
+}
+
 /// The world-space set one cloth's references resolve to this tick.
-fn resolve_cloth(
-    world: &World,
-    cloth: &ClothData,
-) -> (Vec<CapsuleColliderDef>, Vec<SphereColliderDef>) {
-    let capsules = cloth
-        .capsule_colliders
-        .iter()
-        .filter_map(|collider| {
-            placement(world, collider.entity).map(|place| resolve_capsule(collider, &place))
-        })
-        .collect();
-    let spheres = cloth
-        .sphere_colliders
-        .iter()
-        .filter_map(|collider| {
-            placement(world, collider.entity).map(|place| resolve_sphere(collider, &place))
-        })
-        .collect();
-    (capsules, spheres)
+fn resolve_cloth(world: &World, cloth: &ClothData) -> ResolvedColliders {
+    let mut resolved = ResolvedColliders::default();
+    for collider in &cloth.capsule_colliders {
+        let Some(place) = placement(world, collider.entity) else {
+            continue;
+        };
+        resolved.capsule_sources.push(*collider);
+        resolved.capsules.push(resolve_capsule(collider, &place));
+    }
+    for collider in &cloth.sphere_colliders {
+        let Some(place) = placement(world, collider.entity) else {
+            continue;
+        };
+        resolved.sphere_sources.push(*collider);
+        resolved.spheres.push(resolve_sphere(collider, &place));
+    }
+    resolved
 }
 
 /// Cloths whose resolved set has to be written this tick, with the set.
@@ -100,7 +106,7 @@ fn resolve_cloth(
 /// A cloth that references nothing and resolved nothing last tick is skipped
 /// entirely, so a cloth that never names a collider pays nothing for the pass
 /// existing.
-fn collect(world: &World) -> Vec<(Entity, Vec<CapsuleColliderDef>, Vec<SphereColliderDef>)> {
+fn collect(world: &World) -> Vec<(Entity, ResolvedColliders)> {
     let cloth_tid = ComponentTypeId::of::<ClothData>();
     let mut work = Vec::new();
     for table in world.archetypes().tables_iter() {
@@ -118,8 +124,7 @@ fn collect(world: &World) -> Vec<(Entity, Vec<CapsuleColliderDef>, Vec<SphereCol
             {
                 continue;
             }
-            let (capsules, spheres) = resolve_cloth(world, cloth);
-            work.push((*entity, capsules, spheres));
+            work.push((*entity, resolve_cloth(world, cloth)));
         }
     }
     work
@@ -132,12 +137,25 @@ fn collect(world: &World) -> Vec<(Entity, Vec<CapsuleColliderDef>, Vec<SphereCol
 /// reference that has been removed, or whose entity has been despawned, is
 /// absent from the set the solver sees on the very next tick.
 pub fn cloth_collider_sync_system(world: &mut World) {
-    for (entity, capsules, spheres) in collect(world) {
+    for (entity, resolved) in collect(world) {
         let Some(cloth) = world.get_component_mut::<ClothData>(entity) else {
             continue;
         };
-        cloth.resolved_capsules = capsules;
-        cloth.resolved_spheres = spheres;
+        let previous_capsules = std::mem::replace(&mut cloth.resolved_capsules, resolved.capsules);
+        if cloth.resolved_capsule_sources == resolved.capsule_sources {
+            cloth.previous_resolved_capsules = previous_capsules;
+        } else {
+            cloth.previous_resolved_capsules.clear();
+        }
+        cloth.resolved_capsule_sources = resolved.capsule_sources;
+
+        let previous_spheres = std::mem::replace(&mut cloth.resolved_spheres, resolved.spheres);
+        if cloth.resolved_sphere_sources == resolved.sphere_sources {
+            cloth.previous_resolved_spheres = previous_spheres;
+        } else {
+            cloth.previous_resolved_spheres.clear();
+        }
+        cloth.resolved_sphere_sources = resolved.sphere_sources;
     }
 }
 
@@ -263,6 +281,44 @@ mod tests {
             resolved_spheres(&world, cloth)[0].center,
             Vec3::new(0.0, 3.0, 0.0)
         );
+    }
+
+    #[test]
+    fn replacing_a_collider_resets_its_resolved_history() {
+        let mut world = cloth_world();
+        let first_body = world.spawn();
+        world.add_component(first_body, at(Vec3::ZERO));
+        let replacement_body = world.spawn();
+        world.add_component(replacement_body, at(Vec3::new(10.0, 0.0, 0.0)));
+        let cloth = spawn_cloth(
+            &mut world,
+            ClothData {
+                sphere_colliders: vec![sphere_of(first_body, Vec3::ZERO, 1.0)],
+                ..Default::default()
+            },
+        );
+
+        cloth_collider_sync_system(&mut world);
+        world.add_component(first_body, at(Vec3::new(1.0, 0.0, 0.0)));
+        cloth_collider_sync_system(&mut world);
+        assert_eq!(
+            world
+                .get_component::<ClothData>(cloth)
+                .unwrap()
+                .previous_resolved_spheres[0]
+                .center,
+            Vec3::ZERO
+        );
+
+        world
+            .get_component_mut::<ClothData>(cloth)
+            .unwrap()
+            .sphere_colliders[0] = sphere_of(replacement_body, Vec3::ZERO, 1.0);
+        cloth_collider_sync_system(&mut world);
+
+        let cloth = world.get_component::<ClothData>(cloth).unwrap();
+        assert!(cloth.previous_resolved_spheres.is_empty());
+        assert_eq!(cloth.resolved_spheres[0].center, Vec3::new(10.0, 0.0, 0.0));
     }
 
     /// A quarter turn about Y sends the body's local +Z down its own +X, and

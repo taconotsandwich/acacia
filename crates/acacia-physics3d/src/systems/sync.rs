@@ -1,12 +1,14 @@
+use std::collections::HashMap;
+
 use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Changed, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::tags::CollisionMatrices;
-use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{Active, GlobalTransform3D};
 
 use crate::components::Collider3D as EcsCollider;
-use crate::components::{ColliderProps3D, Rigidbody3D};
+use crate::components::{BodyType, ColliderProps3D, Rigidbody3D};
 use crate::layers::{CollisionMatrix3D, Layers3D};
 use crate::resources::{Physics3DConfig, PhysicsWorld3D};
 
@@ -50,14 +52,16 @@ type ChildColliderQuery<'w> = Query<
     'w,
     (
         Entity,
-        &'static EcsCollider,
+        Option<&'static EcsCollider>,
         Option<&'static ColliderProps3D>,
         Option<&'static Layers3D>,
-        &'static Parent,
-        Option<&'static LocalTransform3D>,
+        Option<&'static GlobalTransform3D>,
+        Option<&'static Parent>,
     ),
     (Without<Rigidbody3D>, Active),
 >;
+
+const MAX_PARENT_CHAIN_DEPTH: usize = 32;
 
 /// Query for entities whose `Collider3D` component has been mutated since last
 /// sync. This lets us detect runtime shape changes and rebuild the Rapier
@@ -96,6 +100,17 @@ pub fn physics_sync(
     collision_matrix: Res<CollisionMatrix3D>,
     config: Res<Physics3DConfig>,
 ) {
+    let body_transforms: HashMap<_, _> = query
+        .iter()
+        .map(|(entity, _rb, transform, _collider, _props, _layers)| (entity, *transform))
+        .collect();
+    let parent_map: HashMap<_, _> = child_collider_query
+        .iter()
+        .filter_map(|(entity, _collider, _props, _layers, _transform, parent)| {
+            parent.map(|parent| (entity, parent.0))
+        })
+        .collect();
+
     // -----------------------------------------------------------------------
     // Detect runtime collider shape changes and rebuild the Rapier collider.
     // -----------------------------------------------------------------------
@@ -159,27 +174,77 @@ pub fn physics_sync(
         );
     }
 
-    for (entity, collider_shape, collider_props, layers, parent, local_transform) in
+    let static_rigidbody = Rigidbody3D {
+        body_type: BodyType::Static,
+        ..Rigidbody3D::default()
+    };
+
+    for (entity, collider_shape, collider_props, layers, transform, parent) in
         child_collider_query.iter()
     {
-        let parent_entity = parent.0;
-        if !physics_world.has_body(parent_entity) {
+        let Some(collider_shape) = collider_shape else {
             continue;
-        }
-
-        if physics_world.has_collider(entity) || rebuilt_collider_entities.contains(&entity) {
+        };
+        let Some(transform) = transform else {
             continue;
-        }
+        };
+        let owning_body =
+            parent.and_then(|parent| resolve_owning_body(parent.0, &parent_map, &body_transforms));
 
-        let local_position = local_transform.map(|lt| lt.position);
-        physics_world.sync_child_collider(
-            entity,
-            parent_entity,
-            collider_shape,
-            collider_props,
-            layers,
-            local_position,
-            &collision_matrix,
-        );
+        if let Some(body_entity) = owning_body {
+            let Some(body_transform) = body_transforms.get(&body_entity).copied() else {
+                continue;
+            };
+            if !physics_world.has_body(body_entity) {
+                continue;
+            }
+            if physics_world.has_body(entity) {
+                physics_world.remove_body(entity);
+            }
+            if rebuilt_collider_entities.contains(&entity) {
+                physics_world.remove_collider(entity);
+            }
+
+            let local_position =
+                body_transform.rotation.inverse() * (transform.position - body_transform.position);
+            physics_world.sync_child_collider(
+                entity,
+                body_entity,
+                collider_shape,
+                collider_props,
+                layers,
+                Some(local_position),
+                &collision_matrix,
+            );
+        } else {
+            let collider = (!rebuilt_collider_entities.contains(&entity)
+                || !physics_world.has_body(entity))
+            .then_some(collider_shape);
+            physics_world.sync_entity(
+                entity,
+                &static_rigidbody,
+                transform,
+                collider,
+                collider_props,
+                layers,
+                &collision_matrix,
+                &config,
+            );
+        }
     }
+}
+
+fn resolve_owning_body(
+    start: Entity,
+    parent_map: &HashMap<Entity, Entity>,
+    body_transforms: &HashMap<Entity, GlobalTransform3D>,
+) -> Option<Entity> {
+    let mut current = start;
+    for _ in 0..MAX_PARENT_CHAIN_DEPTH {
+        if body_transforms.contains_key(&current) {
+            return Some(current);
+        }
+        current = *parent_map.get(&current)?;
+    }
+    None
 }

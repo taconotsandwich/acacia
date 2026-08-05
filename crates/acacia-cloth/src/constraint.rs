@@ -86,6 +86,21 @@ pub fn generate_bend_constraints(indices: &[u32], positions: &[Vec3]) -> Vec<Ben
 /// axis. The sign encodes concavity direction, which bend constraints need to
 /// know which way to push.
 pub fn compute_dihedral_angle(e1: Vec3, e2: Vec3, p3: Vec3, p4: Vec3) -> f32 {
+    measure_dihedral(e1, e2, p3, p4).map_or(0.0, |measurement| measurement.angle)
+}
+
+pub(crate) struct DihedralMeasurement {
+    pub(crate) angle: f32,
+    pub(crate) normal1: Vec3,
+    pub(crate) normal2: Vec3,
+}
+
+pub(crate) fn measure_dihedral(
+    e1: Vec3,
+    e2: Vec3,
+    p3: Vec3,
+    p4: Vec3,
+) -> Option<DihedralMeasurement> {
     let edge = e2 - e1;
     let n1 = (p3 - e1).cross(edge);
     let n2 = (p4 - e1).cross(edge);
@@ -94,16 +109,20 @@ pub fn compute_dihedral_angle(e1: Vec3, e2: Vec3, p3: Vec3, p4: Vec3) -> f32 {
     let n2_len = n2.length();
 
     if n1_len < 1e-7 || n2_len < 1e-7 {
-        return 0.0;
+        return None;
     }
 
-    let n1 = n1 / n1_len;
-    let n2 = n2 / n2_len;
+    let normal1 = n1 / n1_len;
+    let normal2 = n2 / n2_len;
 
     let edge_dir = edge.normalize_or_zero();
-    let cos_angle = n1.dot(n2).clamp(-1.0, 1.0);
-    let sin_angle = n1.cross(n2).dot(edge_dir);
-    sin_angle.atan2(cos_angle)
+    let cos_angle = normal1.dot(normal2).clamp(-1.0, 1.0);
+    let sin_angle = normal1.cross(normal2).dot(edge_dir);
+    Some(DihedralMeasurement {
+        angle: sin_angle.atan2(cos_angle),
+        normal1,
+        normal2,
+    })
 }
 
 #[cfg(test)]
@@ -187,8 +206,7 @@ mod tests {
     }
 
     #[test]
-    fn bend_constraint_rest_angle_coplanar_is_zero() {
-        // Two coplanar triangles: rest angle should be 0 (or pi, depends on normal directions)
+    fn bend_constraint_rest_angle_for_coplanar_triangles_is_signed_pi() {
         let positions = vec![
             Vec3::new(0.0, 0.0, 0.0),
             Vec3::new(1.0, 0.0, 0.0),
@@ -199,13 +217,10 @@ mod tests {
 
         let constraints = generate_bend_constraints(&indices, &positions);
         assert_eq!(constraints.len(), 1);
-        // For coplanar triangles with consistent winding, the dihedral angle
-        // can be 0, pi, or -pi depending on normal orientation
-        let angle = constraints[0].rest_angle;
         assert!(
-            angle.abs() < 0.1 || (angle.abs() - std::f32::consts::PI).abs() < 0.1,
-            "coplanar dihedral angle should be near 0 or ±pi, got {}",
-            angle
+            (constraints[0].rest_angle.abs() - std::f32::consts::PI).abs() < 1e-6,
+            "expected the signed coplanar angle to be +pi or -pi, got {}",
+            constraints[0].rest_angle
         );
     }
 

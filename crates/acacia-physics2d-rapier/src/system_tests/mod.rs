@@ -6,4 +6,5 @@
 
 mod character;
 mod joints;
+mod static_colliders;
 mod writeback;

@@ -69,7 +69,8 @@ use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::lod::LodIndex;
 use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_render3d::{
-    DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MultiBatchArgs,
+    DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MeshVertexOverrideStore,
+    MultiBatchArgs,
 };
 use glam::Mat4;
 use std::collections::{HashMap, HashSet};

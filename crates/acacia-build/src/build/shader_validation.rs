@@ -22,6 +22,14 @@ use acacia_core::AssetId;
 const SHADER_TYPE_NAME: &str = "Shader";
 /// Catalog type name of authored particle-effect `.acaciadata` documents.
 const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.particles.ParticleEffect";
+/// Short runtime type name accepted by the asset loader.
+const PARTICLE_EFFECT_SHORT_TYPE_NAME: &str = "ParticleEffect";
+
+pub(super) fn is_particle_effect_type_name(type_name: &str) -> bool {
+    type_name == PARTICLE_EFFECT_TYPE_NAME
+        || type_name == PARTICLE_EFFECT_SHORT_TYPE_NAME
+        || type_name == std::any::type_name::<acacia_vfx::ParticleEffect>()
+}
 
 /// Validate the engine shader corpus once per build. Cheap (CPU-only
 /// compose + naga validate) and gated hard: a corpus failure fails the
@@ -169,22 +177,22 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
         if excluded.contains(&entry.id()) {
             continue;
         }
-        let Some(source) = output_index.read(entry.id())? else {
-            continue;
-        };
         let type_name = entry.type_name();
-        if type_name != SHADER_TYPE_NAME && type_name != PARTICLE_EFFECT_TYPE_NAME {
+        if type_name != SHADER_TYPE_NAME && !is_particle_effect_type_name(type_name) {
             continue;
         }
+        let Some(imported) = output_index.read(entry.id())? else {
+            continue;
+        };
         let key = entry.key();
-        let source = String::from_utf8(source).map_err(|error| {
-            CliError::Other(format!(
-                "shader-relevant asset '{}' ({}) is not valid UTF-8: {error}",
-                key,
-                entry.id()
-            ))
-        })?;
         if type_name == SHADER_TYPE_NAME {
+            let source = String::from_utf8(imported).map_err(|error| {
+                CliError::Other(format!(
+                    "shader asset '{}' ({}) is not valid UTF-8: {error}",
+                    key,
+                    entry.id()
+                ))
+            })?;
             let library_key = format!("project://{}", entry.id());
             source_ids.insert(library_key.clone(), entry.id());
             sources.push(acacia_shader_aot::ProjectShaderSource {
@@ -193,8 +201,23 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
                 source,
             });
         } else {
+            let value = acacia_binary::binary_value::decode(&imported).map_err(|error| {
+                CliError::Other(format!(
+                    "particle effect '{}' ({}) failed to decode imported binary output: {error}",
+                    virtual_path(key.as_str()),
+                    entry.id()
+                ))
+            })?;
+            let effect: acacia_vfx::ParticleEffect =
+                acacia_binary::from_value(value).map_err(|error| {
+                    CliError::Other(format!(
+                        "particle effect '{}' ({}) failed to decode imported binary output: {error}",
+                        virtual_path(key.as_str()),
+                        entry.id()
+                    ))
+                })?;
             let variant =
-                acacia_shader_aot::compose_particle_effect_variant(&source).map_err(|error| {
+                acacia_shader_aot::compose_particle_effect_variant(&effect).map_err(|error| {
                     CliError::Other(format!(
                         "particle effect '{}' ({}) failed build-time shader composition: {error}",
                         virtual_path(key.as_str()),

@@ -4,6 +4,13 @@ use crate::cloth_data::{
     CapsuleColliderDef, ClothParticle, ClothSkinningCoefficient, SphereColliderDef,
 };
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ContactProjection {
+    pub particle_index: usize,
+    pub collider_index: usize,
+    pub normal: Vec3,
+}
+
 /// What resolving a contact takes beyond the collider being touched.
 ///
 /// The three parts are one contact and not three: the skin thickness inflates
@@ -75,12 +82,30 @@ pub fn solve_sphere_collisions(
     colliders: &[SphereColliderDef],
     params: ContactParams<'_>,
 ) {
+    solve_sphere_collisions_inner(particles, colliders, params, None);
+}
+
+pub(crate) fn solve_sphere_collisions_recording(
+    particles: &mut [ClothParticle],
+    colliders: &[SphereColliderDef],
+    params: ContactParams<'_>,
+    contacts: &mut Vec<ContactProjection>,
+) {
+    solve_sphere_collisions_inner(particles, colliders, params, Some(contacts));
+}
+
+fn solve_sphere_collisions_inner(
+    particles: &mut [ClothParticle],
+    colliders: &[SphereColliderDef],
+    params: ContactParams<'_>,
+    mut contacts: Option<&mut Vec<ContactProjection>>,
+) {
     for (index, p) in particles.iter_mut().enumerate() {
         if p.inv_mass == 0.0 {
             continue;
         }
         let vertex_radius = vertex_collision_radius(params.coefficients, index);
-        for sphere in colliders {
+        for (collider_index, sphere) in colliders.iter().enumerate() {
             let to_particle = p.position - sphere.center;
             let dist = to_particle.length();
             let min_dist = sphere.radius + params.skin_thickness + vertex_radius;
@@ -89,6 +114,13 @@ pub fn solve_sphere_collisions(
                 let normal = to_particle / dist;
                 p.position = sphere.center + normal * min_dist;
                 apply_contact_friction(p, normal, params.friction);
+                if let Some(contacts) = contacts.as_deref_mut() {
+                    contacts.push(ContactProjection {
+                        particle_index: index,
+                        collider_index,
+                        normal,
+                    });
+                }
             }
         }
     }
@@ -104,12 +136,30 @@ pub fn solve_capsule_collisions(
     colliders: &[CapsuleColliderDef],
     params: ContactParams<'_>,
 ) {
+    solve_capsule_collisions_inner(particles, colliders, params, None);
+}
+
+pub(crate) fn solve_capsule_collisions_recording(
+    particles: &mut [ClothParticle],
+    colliders: &[CapsuleColliderDef],
+    params: ContactParams<'_>,
+    contacts: &mut Vec<ContactProjection>,
+) {
+    solve_capsule_collisions_inner(particles, colliders, params, Some(contacts));
+}
+
+fn solve_capsule_collisions_inner(
+    particles: &mut [ClothParticle],
+    colliders: &[CapsuleColliderDef],
+    params: ContactParams<'_>,
+    mut contacts: Option<&mut Vec<ContactProjection>>,
+) {
     for (index, p) in particles.iter_mut().enumerate() {
         if p.inv_mass == 0.0 {
             continue;
         }
         let vertex_radius = vertex_collision_radius(params.coefficients, index);
-        for capsule in colliders {
+        for (collider_index, capsule) in colliders.iter().enumerate() {
             let seg = capsule.end - capsule.start;
             let seg_len_sq = seg.length_squared();
 
@@ -130,6 +180,13 @@ pub fn solve_capsule_collisions(
                 let normal = to_particle / dist;
                 p.position = closest + normal * min_dist;
                 apply_contact_friction(p, normal, params.friction);
+                if let Some(contacts) = contacts.as_deref_mut() {
+                    contacts.push(ContactProjection {
+                        particle_index: index,
+                        collider_index,
+                        normal,
+                    });
+                }
             }
         }
     }

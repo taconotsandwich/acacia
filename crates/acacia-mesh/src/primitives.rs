@@ -154,14 +154,14 @@ pub fn sphere_mesh(sectors: u32, rings: u32) -> Mesh {
 
             if i != 0 {
                 indices.push(first);
-                indices.push(second);
                 indices.push(first + 1);
+                indices.push(second);
             }
 
             if i != rings - 1 {
                 indices.push(first + 1);
-                indices.push(second);
                 indices.push(second + 1);
+                indices.push(second);
             }
         }
     }
@@ -308,13 +308,13 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
 
             if i != 0 {
                 indices.push(first);
-                indices.push(second);
                 indices.push(first + 1);
+                indices.push(second);
             }
 
             indices.push(first + 1);
-            indices.push(second);
             indices.push(second + 1);
+            indices.push(second);
         }
     }
 
@@ -326,12 +326,12 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
         let b = cyl_bottom_start + j;
 
         indices.push(a);
-        indices.push(b);
         indices.push(a + 1);
+        indices.push(b);
 
         indices.push(a + 1);
-        indices.push(b);
         indices.push(b + 1);
+        indices.push(b);
     }
 
     // Cylinder bottom -> bottom hemisphere first ring
@@ -341,12 +341,12 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
         let b = bot_hemi_start + j;
 
         indices.push(a);
-        indices.push(b);
         indices.push(a + 1);
+        indices.push(b);
 
         indices.push(a + 1);
-        indices.push(b);
         indices.push(b + 1);
+        indices.push(b);
     }
 
     // Bottom hemisphere indices
@@ -356,13 +356,13 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
             let second = first + ring_width;
 
             indices.push(first);
-            indices.push(second);
             indices.push(first + 1);
+            indices.push(second);
 
             if i != half_stacks - 1 {
                 indices.push(first + 1);
-                indices.push(second);
                 indices.push(second + 1);
+                indices.push(second);
             }
         }
     }
@@ -425,6 +425,37 @@ pub fn interleave_position_normal(mesh: &Mesh) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    }
+
+    fn signed_volume(mesh: &Mesh) -> f32 {
+        mesh.indices
+            .chunks_exact(3)
+            .map(|triangle| {
+                let a = mesh.positions[triangle[0] as usize];
+                let b = mesh.positions[triangle[1] as usize];
+                let c = mesh.positions[triangle[2] as usize];
+                let b_cross_c = cross(b, c);
+                (a[0] * b_cross_c[0] + a[1] * b_cross_c[1] + a[2] * b_cross_c[2]) / 6.0
+            })
+            .sum()
+    }
+
+    fn triangle_normal(mesh: &Mesh, triangle: &[u32]) -> [f32; 3] {
+        let a = mesh.positions[triangle[0] as usize];
+        let b = mesh.positions[triangle[1] as usize];
+        let c = mesh.positions[triangle[2] as usize];
+        cross(
+            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+            [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+        )
+    }
 
     fn validate_mesh(mesh: &Mesh) {
         assert!(!mesh.positions.is_empty(), "positions must not be empty");
@@ -490,6 +521,34 @@ mod tests {
         validate_mesh(&mesh);
         assert_eq!(mesh.bounds.min, [-0.25, -0.75, -0.25]);
         assert_eq!(mesh.bounds.max, [0.25, 0.75, 0.25]);
+    }
+
+    #[test]
+    fn primitive_winding_is_outward() {
+        let cube = cube_mesh();
+        let sphere = sphere_mesh(32, 16);
+        let capsule = capsule_mesh(32, 8);
+
+        let cube_volume = signed_volume(&cube);
+        let sphere_volume = signed_volume(&sphere);
+        let capsule_volume = signed_volume(&capsule);
+
+        assert!(cube_volume > 0.0, "cube signed volume was {cube_volume}");
+        assert!(
+            sphere_volume > 0.0,
+            "sphere signed volume was {sphere_volume}"
+        );
+        assert!(
+            capsule_volume > 0.0,
+            "capsule signed volume was {capsule_volume}"
+        );
+
+        let plane = plane_mesh();
+        let plane_triangles = plane.indices.chunks_exact(3);
+        assert_eq!(plane_triangles.len(), 2);
+        for triangle in plane_triangles {
+            assert_eq!(triangle_normal(&plane, triangle), [0.0, 1.0, 0.0]);
+        }
     }
 
     #[test]

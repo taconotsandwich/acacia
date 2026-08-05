@@ -187,8 +187,8 @@ fn cached_lod_gpu_mesh(
 /// must remain at their defaults. Visible unlit draws that fail this test (e.g.
 /// a blend material, an authored sampler or rotation, a runtime texture, a
 /// double-sided material, a non-`PositionNormalUv` mesh, an unloaded albedo, or
-/// a skinned override) are reported back in [`UnlitBatches::ineligible`] and
-/// stay on the legacy path.
+/// a skinned, cloth, or morph vertex override) are reported back in
+/// [`UnlitBatches::ineligible`] and stay on the legacy path.
 ///
 /// Runs after `collect_draw_lists` / `extract_instance_buffer` (it is exclusive,
 /// so it observes their output) and before the render graph is built. It
@@ -375,10 +375,11 @@ fn clear_gpu_driven_unlit_resources(world: &mut World) {
 /// Considered draws are opaque OR alpha-cutoff unlit (both render on the
 /// GPU-driven pipeline; see [`is_gpu_driven_alpha_mode`]). Blend draws are not
 /// considered here -- they go through the transparent pass. Ineligible
-/// considered draws (skinned, unloaded albedo, authored non-default sampling,
-/// or a non-`PositionNormalUv` mesh) are simply not pushed; they keep their
-/// command in `draw_lists.unlit` and render via the legacy loop, so eligible
-/// (GPU-driven) and ineligible (legacy) unlit draws coexist this frame.
+/// considered draws (vertex-overridden, unloaded albedo, authored non-default
+/// sampling, or a non-`PositionNormalUv` mesh) are simply not pushed; they keep
+/// their command in `draw_lists.unlit` and render via the legacy loop, so
+/// eligible (GPU-driven) and ineligible (legacy) unlit draws coexist this
+/// frame.
 /// Per-material colour / tiling / offset / cutoff are captured into
 /// [`UnlitBatchInput::params`] and reproduced exactly by the bindless fragment,
 /// so they no longer gate eligibility.
@@ -387,6 +388,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
     let material_store = world.resource::<MaterialStore>();
     let mesh_gpu_store = world.resource::<MeshGpuStore>();
     let material_bind_groups = world.resource::<MaterialBindGroupStore>();
+    let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
 
     let mut inputs: Vec<UnlitBatchInput> = Vec::new();
     let mut entity_indices: Vec<u32> = Vec::new();
@@ -400,8 +402,6 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
         if !renderer.enabled || !visibility.test(entity.index()) {
             continue;
         }
-        // Skinned draws use an overridden vertex buffer the unified buffer can't
-        // represent; treat them as opaque to the unlit batcher by skipping.
         let Some(material) = material_store.material(renderer.material) else {
             continue;
         };
@@ -429,6 +429,12 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
             // batch them.
             if world
                 .get_component::<acacia_render3d::SkinnedMeshRenderer>(entity)
+                .is_some()
+            {
+                return None;
+            }
+            if vertex_overrides
+                .and_then(|overrides| overrides.get(entity))
                 .is_some()
             {
                 return None;

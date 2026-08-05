@@ -38,10 +38,6 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, feature
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["shader-authoring"] }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"] }
 
-# Parses authored particle-effect documents at pack time so their derived
-# particle_sim define sets can be validated.
-toml = { workspace = true, features = ["parse"] }
-
 # Bind-layout reflection records serialized next to the emitted artifacts.
 serde.workspace = true
 serde_json.workspace = true

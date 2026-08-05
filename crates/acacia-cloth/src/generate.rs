@@ -147,6 +147,35 @@ mod tests {
         )
     }
 
+    fn grid_5x5() -> (Vec<[f32; 3]>, Vec<u32>) {
+        let mut positions = Vec::with_capacity(25);
+        for row in 0..5 {
+            for column in 0..5 {
+                positions.push([column as f32, -(row as f32), 0.0]);
+            }
+        }
+
+        let mut indices = Vec::with_capacity(96);
+        for row in 0..4 {
+            for column in 0..4 {
+                let top_left = (row * 5 + column) as u32;
+                let top_right = top_left + 1;
+                let bottom_left = top_left + 5;
+                let bottom_right = bottom_left + 1;
+                indices.extend_from_slice(&[
+                    top_left,
+                    top_right,
+                    bottom_left,
+                    top_right,
+                    bottom_right,
+                    bottom_left,
+                ]);
+            }
+        }
+
+        (positions, indices)
+    }
+
     #[test]
     fn quad_topology_yields_the_expected_counts() {
         let (positions, indices) = quad();
@@ -219,6 +248,49 @@ mod tests {
     }
 
     #[test]
+    fn flat_grid_at_rest_stays_at_rest_with_bending() {
+        let (positions, indices) = grid_5x5();
+        let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();
+        let pi = std::f32::consts::PI;
+        let positive_pi = geometry
+            .bend_constraints()
+            .iter()
+            .filter(|constraint| (constraint.rest_angle - pi).abs() < 1e-6)
+            .count();
+        let negative_pi = geometry
+            .bend_constraints()
+            .iter()
+            .filter(|constraint| (constraint.rest_angle + pi).abs() < 1e-6)
+            .count();
+
+        assert_eq!(geometry.bend_constraints().len(), 40);
+        assert!(positive_pi > 0, "the grid must contain +pi rest angles");
+        assert!(negative_pi > 0, "the grid must contain -pi rest angles");
+        assert_eq!(positive_pi + negative_pi, 40);
+
+        let mut cloth = ClothData {
+            use_gravity: false,
+            bend_stiffness: 0.2,
+            ..Default::default()
+        };
+        geometry.apply_to(&mut cloth);
+
+        for _ in 0..60 {
+            crate::solver::simulate(&mut cloth, 1.0 / 60.0);
+        }
+
+        for (index, (particle, rest_position)) in
+            cloth.particles.iter().zip(geometry.positions()).enumerate()
+        {
+            let drift = particle.position.distance(*rest_position);
+            assert!(
+                drift < 1e-4,
+                "particle {index} drifted {drift} from its rest position"
+            );
+        }
+    }
+
+    #[test]
     fn pinning_the_top_edge_holds_the_cloth_up() {
         let (positions, indices) = quad();
         let geometry = ClothGeometry::from_topology(&positions, &indices).unwrap();
@@ -228,6 +300,7 @@ mod tests {
                 solver_frequency: 4,
                 use_gravity: true,
                 gravity: Vec3::new(0.0, -9.81, 0.0),
+                bend_stiffness: 0.2,
                 coefficients,
                 ..Default::default()
             };
@@ -250,11 +323,11 @@ mod tests {
         // The unpinned bottom edge hangs from them at roughly the rest length
         // rather than falling away.
         assert!(
-            pinned.particles[2].position.y > -1.5,
+            pinned.particles[2].position.y > -1.1 && pinned.particles[2].position.y < -0.9,
             "the bottom edge must hang from the pins, y = {}",
             pinned.particles[2].position.y
         );
-        assert!(pinned.particles[3].position.y > -1.5);
+        assert!(pinned.particles[3].position.y > -1.1 && pinned.particles[3].position.y < -0.9);
 
         // Same cloth with nothing pinned: the whole thing falls off the world,
         // which is what the pins are there to prevent.

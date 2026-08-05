@@ -327,47 +327,54 @@ fn mesh_loader_extensions() {
 #[test]
 fn interleaved_data_position_only() {
     let mesh = Mesh {
-        positions: vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
         normals: vec![],
+        uvs: vec![],
+        uv_sets: Vec::new(),
+        colors: Vec::new(),
+        tangents: Vec::new(),
+        indices: vec![0, 1, 2],
+        bounds: BoundingBox {
+            min: [0.0, 0.0, 0.0],
+            max: [1.0, 0.0, 1.0],
+        },
+        vertex_format: VertexFormat::Position,
+        lods: Vec::new(),
+    };
+    let data = mesh.interleaved_vertex_data();
+    assert_eq!(data.len(), 3 * 64);
+    let floats: &[f32] = bytemuck::cast_slice(&data);
+    assert_eq!(&floats[0..3], &[0.0, 0.0, 0.0]);
+    assert_eq!(&floats[3..6], &[0.0, -1.0, 0.0]);
+    assert_eq!(&floats[6..8], &[0.0, 0.0]);
+    assert_eq!(&floats[8..12], &[1.0, 1.0, 1.0, 1.0]);
+}
+
+#[test]
+fn interleaved_data_position_normal() {
+    let mesh = Mesh {
+        positions: vec![[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
+        normals: vec![[0.0, 0.0, 1.0]],
         uvs: vec![],
         uv_sets: Vec::new(),
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1],
         bounds: BoundingBox {
-            min: [1.0, 2.0, 3.0],
-            max: [4.0, 5.0, 6.0],
-        },
-        vertex_format: VertexFormat::Position,
-        lods: Vec::new(),
-    };
-    let data = mesh.interleaved_vertex_data();
-    assert_eq!(data.len(), 2 * 12);
-    let floats: &[f32] = bytemuck::cast_slice(&data);
-    assert_eq!(floats, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
-}
-
-#[test]
-fn interleaved_data_position_normal() {
-    let mesh = Mesh {
-        positions: vec![[1.0, 0.0, 0.0]],
-        normals: vec![[0.0, 1.0, 0.0]],
-        uvs: vec![],
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: vec![0],
-        bounds: BoundingBox {
             min: [0.0; 3],
-            max: [1.0; 3],
+            max: [2.0, 0.0, 0.0],
         },
         vertex_format: VertexFormat::PositionNormal,
         lods: Vec::new(),
     };
     let data = mesh.interleaved_vertex_data();
-    assert_eq!(data.len(), 24);
+    assert_eq!(data.len(), 2 * 64);
     let floats: &[f32] = bytemuck::cast_slice(&data);
-    assert_eq!(floats, &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+    assert_eq!(&floats[0..3], &[1.0, 0.0, 0.0]);
+    assert_eq!(&floats[3..6], &[0.0, 0.0, 1.0]);
+    assert_eq!(&floats[6..8], &[0.0, 0.0]);
+    assert_eq!(&floats[8..12], &[1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(&floats[19..22], &[0.0, 1.0, 0.0]);
 }
 
 #[test]
@@ -393,65 +400,25 @@ fn interleaved_data_position_normal_uv_defaults_missing_color_to_white() {
 }
 
 #[test]
-fn vertex_buffer_layout_position_stride() {
-    let mesh = Mesh {
-        positions: vec![[0.0; 3]],
-        normals: vec![],
-        uvs: vec![],
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: vec![0],
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
-        },
-        vertex_format: VertexFormat::Position,
-        lods: Vec::new(),
-    };
-    let layout = mesh.vertex_buffer_layout();
-    assert_eq!(layout.array_stride, 12);
-    assert_eq!(layout.attributes.len(), 1);
-    assert_eq!(layout.attributes[0].offset, 0);
-}
-
-#[test]
-fn vertex_buffer_layout_position_normal_stride() {
-    let mesh = Mesh {
-        positions: vec![[0.0; 3]],
-        normals: vec![[0.0; 3]],
-        uvs: vec![],
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: vec![0],
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
-        },
-        vertex_format: VertexFormat::PositionNormal,
-        lods: Vec::new(),
-    };
-    let layout = mesh.vertex_buffer_layout();
-    assert_eq!(layout.array_stride, 24);
-    assert_eq!(layout.attributes.len(), 2);
-    assert_eq!(layout.attributes[0].offset, 0);
-    assert_eq!(layout.attributes[1].offset, 12);
-}
-
-#[test]
-fn vertex_buffer_layout_position_normal_uv_stride() {
-    let mesh = sample_mesh();
-    let layout = mesh.vertex_buffer_layout();
-    assert_eq!(layout.array_stride, 64);
-    assert_eq!(layout.attributes.len(), 5);
-    assert_eq!(layout.attributes[0].offset, 0);
-    assert_eq!(layout.attributes[1].offset, 12);
-    assert_eq!(layout.attributes[2].offset, 24);
-    assert_eq!(layout.attributes[3].offset, 32);
-    assert_eq!(layout.attributes[3].shader_location, 3);
-    assert_eq!(layout.attributes[4].offset, 48);
-    assert_eq!(layout.attributes[4].shader_location, 4);
+fn vertex_buffer_layout_is_canonical_for_every_authored_format() {
+    let mut mesh = sample_mesh();
+    for format in [
+        VertexFormat::Position,
+        VertexFormat::PositionNormal,
+        VertexFormat::PositionNormalUv,
+    ] {
+        mesh.vertex_format = format;
+        let layout = mesh.vertex_buffer_layout();
+        assert_eq!(layout.array_stride, 64);
+        assert_eq!(layout.attributes.len(), 5);
+        assert_eq!(layout.attributes[0].offset, 0);
+        assert_eq!(layout.attributes[1].offset, 12);
+        assert_eq!(layout.attributes[2].offset, 24);
+        assert_eq!(layout.attributes[3].offset, 32);
+        assert_eq!(layout.attributes[3].shader_location, 3);
+        assert_eq!(layout.attributes[4].offset, 48);
+        assert_eq!(layout.attributes[4].shader_location, 4);
+    }
 }
 
 #[test]
