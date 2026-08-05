@@ -757,24 +757,6 @@ typedef struct acacia_ffi_ui_action_event {
     uint8_t button;
 } acacia_ffi_ui_action_event;
 
-typedef struct acacia_video_player {
-    double time;
-    double length;
-    uint64_t texture;
-    float speed;
-    float frame_rate;
-    uint32_t frame;
-    uint32_t frame_count;
-    uint32_t width;
-    uint32_t height;
-    uint8_t looping;
-    uint8_t render_mode;
-    uint8_t desired_state;
-    uint8_t state;
-    uint8_t has_clip;
-    uint8_t is_prepared;
-} acacia_video_player;
-
 typedef struct acacia_video_event {
     uint64_t entity;
     uint32_t dom_index;
@@ -1664,12 +1646,6 @@ acacia_status_code acacia_ui_presentation_set_style(acacia_entity canvas_entity,
 acacia_status_code acacia_ui_presentation_set_class(acacia_entity canvas_entity, const uint8_t* element_id_ptr, int32_t element_id_len, const uint8_t* class_ptr, int32_t class_len, uint8_t enabled);
 int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, acacia_ffi_ui_action_event* out_events, int32_t out_capacity);
 acacia_status_code acacia_ui_presentation_hit_test_window(acacia_entity canvas_entity, float x, float y, uint8_t* out_hit, uint64_t* out_action_id);
-acacia_status_code acacia_video_player_get(acacia_entity entity, acacia_video_player* out);
-acacia_status_code acacia_video_player_set(acacia_entity entity, const acacia_video_player* data);
-acacia_status_code acacia_video_player_set_clip(acacia_entity entity, uint64_t asset_handle);
-acacia_status_code acacia_video_player_clear_clip(acacia_entity entity);
-acacia_status_code acacia_video_player_seek(acacia_entity entity, double seconds);
-acacia_status_code acacia_video_player_seek_frame(acacia_entity entity, uint32_t frame);
 int32_t acacia_video_events_read(acacia_video_event* out_events, int32_t out_capacity);
 uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);

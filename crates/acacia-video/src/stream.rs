@@ -1,4 +1,4 @@
-//! Per-surface streaming decode state (features `world` / `ui`).
+//! Per-surface streaming decode state (feature `ui`).
 //!
 //! A [`VideoSource::Compressed`](crate::clip::VideoSource::Compressed) clip keeps
 //! only its raw container bytes; its frames are decoded on demand. A

@@ -251,8 +251,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))">
     <Compile Remove="VideoEvents.cs" />
-    <Compile Remove="VideoNativeMethods.cs" />
-    <Compile Remove="VideoPlayer.cs" />
+    <Compile Remove="VideoEventNativeMethods.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NET'))">
     <Compile Remove="AcaciaNet*.cs" />

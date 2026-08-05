@@ -56,8 +56,6 @@ use acacia_ui::UiPlugin;
     feature = "editor-package-acacia-particles3d"
 ))]
 use acacia_vfx::VfxPlugin;
-#[cfg(feature = "editor-package-acacia-video")]
-use acacia_video::VideoPlugin;
 
 /// Assemble the manifest of built-in authoring components by harvesting the
 /// descriptors registered by the engine plugins during their headless `build`
@@ -102,12 +100,6 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
         feature = "editor-package-acacia-navigation3d"
     ))]
     app.add_plugin(NavigationPlugin);
-    // In-world video surface (VideoPlayer). Data-only: `VideoPlugin` registers
-    // the authoring descriptor without touching the render graph, so this
-    // harvest stays headless and warning-free.
-    #[cfg(feature = "editor-package-acacia-video")]
-    app.add_plugin(VideoPlugin);
-
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
     // audio): descriptors register through the `NodeComponentRegistry` and the
     // GPU render paths live in separate *RenderPlugin types we don't add here
@@ -254,8 +246,6 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "UICanvas" => "acacia-ui",
         "GraphView" => "acacia-graph",
-        "VideoPlayer" => "acacia-video",
-
         // `Layers` (`acacia.core.Layers`) and `Disabled` (`acacia.core.Disabled`)
         // are the authoring components owned by the always-enabled core package
         // (`NodePlugin` registers them). Naming them explicitly keeps them out of

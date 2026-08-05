@@ -151,7 +151,7 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "viewport_world::app::tests::editor_viewport_registers_imported_animation_components",
                 "viewport_world::app::tests::editor_viewport_app_registers_ui_preview_path",
                 "viewport_world::app::tests::editor_viewport_renders_ui_after_2d_world_before_composite",
-                "viewport_world::app::tests::editor_viewport_registers_video_player_and_orders_overlays",
+                "viewport_world::app::tests::editor_viewport_installs_video_ui_and_orders_overlays",
                 "viewport_world::app::tests::hydrates_ui_document_assets_from_html_bytes",
                 "viewport_world::app::tests::source_ui_document_replaces_loaded_catalog_handle",
                 "viewport_world::app::tests::styled_ui_canvas_produces_overlay_draw_entries",
@@ -162,7 +162,7 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
             152,
         )
         .with_passed_inventory_digest(
-            "1a90775f5e4f6ef094b1f62fe35027899cf2fbef5ecc181aae6e62b8367e3f5e",
+            "11030a9ef493a26e3e07ca3e9053098a6c4c3b5ca2de4496cc60664db090a097",
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)

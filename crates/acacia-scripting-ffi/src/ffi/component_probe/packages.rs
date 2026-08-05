@@ -16,12 +16,6 @@ pub(super) fn exists(
             feature = "acacia-ui",
             world.get_component::<acacia_ui::UICanvas>(entity).is_some()
         ),
-        65 => gated_component_exists!(
-            feature = "acacia-video",
-            world
-                .get_component::<acacia_video::VideoPlayer>(entity)
-                .is_some()
-        ),
         _ => None,
     }
 }

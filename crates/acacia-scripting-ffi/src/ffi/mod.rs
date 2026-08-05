@@ -58,6 +58,6 @@ pub mod texture;
 #[cfg(feature = "acacia-ui")]
 pub mod ui;
 #[cfg(feature = "acacia-video")]
-pub mod video_player;
+pub mod video_events;
 #[cfg(feature = "internal-window")]
 pub mod window;

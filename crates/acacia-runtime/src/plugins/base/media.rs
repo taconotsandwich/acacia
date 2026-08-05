@@ -17,11 +17,8 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_particles() {
         app.add_plugin(acacia_vfx::VfxPlugin);
     }
-    // `VideoPlugin` is data-only (registers the `VideoClip` loader and the
-    // `VideoPlayer` node descriptor). It MUST run before the startup scene
-    // loads: `canonicalize`/`deserialize_node_components` drops any component
-    // with no registered descriptor, so without this a built game would fail to
-    // load a scene authored with a `VideoPlayer`.
+    // `VideoPlugin` registers the `VideoClip` loader, playback state, and UI
+    // video systems before the startup scene begins updating.
     #[cfg(all(feature = "acacia-video", not(feature = "server")))]
     if config.has_package("acacia-video") {
         app.add_plugin(acacia_video::VideoPlugin);

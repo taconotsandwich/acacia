@@ -115,8 +115,6 @@ acacia-particles3d = [
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
-    "acacia-render3d",
-    "dep:acacia-material",
     "dep:acacia-video",
 ]
 acacia-storage = [
@@ -205,8 +203,8 @@ acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
-# Only the in-world VideoPlayer component is needed here (no UI/audio surfaces).
-acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
+# Video lifecycle events are shared with managed scripts without enabling UI or audio here.
+acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 dashmap.workspace = true
 glam.workspace = true
 uuid.workspace = true

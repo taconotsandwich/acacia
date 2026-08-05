@@ -12,15 +12,10 @@
 //!   GPU texture (the UI image pipeline binds per-node texture keys).
 //! * **Full transport:** play / pause / stop / **loop** / **playback speed** /
 //!   **seek**, plus time / length / progress / frame / dimension / state
-//!   read-back — driven by `<Video>` element attributes (feature `ui`) or a
-//!   `VideoPlayer` ECS component (feature `world`).
-//! * **Explicit presentation modes:** the UI `<Video>` element (feature `ui`)
-//!   and an in-world [`components::VideoPlayer`] component (feature `world`)
-//!   share one codec/clip/transport path. World players present via
-//!   [`components::VideoRenderMode`] as material override or API-only texture.
+//!   read-back, driven by `<Video>` element attributes (feature `ui`).
 //! * **Audio + A/V sync** (feature `audio`, default on): a clip's PCM is routed
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
-//!   sample clock so it can never drift ([`av_sync`]). Shared by both surfaces.
+//!   sample clock so it can never drift ([`av_sync`]).
 //!
 //! * **Compressed containers** (feature `codec-ffmpeg`, off by default): **AV1**
 //!   and **H.264** video plus **Opus**/**AAC** audio in **WebM**/**MP4**,
@@ -39,20 +34,14 @@ pub(crate) mod audio_route;
 pub mod av_sync;
 pub mod baked;
 pub mod clip;
-#[cfg(feature = "world")]
-pub mod components;
 pub mod decode;
 pub mod events;
 pub mod instance;
-#[cfg(feature = "world")]
-pub mod node_descriptors;
 pub mod plugin;
-#[cfg(any(feature = "world", feature = "ui"))]
+#[cfg(feature = "ui")]
 pub mod stream;
 #[cfg(feature = "ui")]
 pub mod ui;
-#[cfg(feature = "world")]
-pub mod world;
 
 pub use av_sync::{decide, target_index, SyncAction};
 pub use baked::{parse_baked, write_baked, BAKED_MAGIC, BAKED_VIDEO_V1};
@@ -62,18 +51,11 @@ pub use events::{VideoEvent, VideoEventKind};
 pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
 pub use plugin::VideoPlugin;
 
-#[cfg(any(feature = "world", feature = "ui"))]
+#[cfg(feature = "ui")]
 pub use stream::StreamState;
 
 #[cfg(feature = "ui")]
 pub use ui::{ui_video_system, video_ui_bind_system, UiVideoStreams};
-
-#[cfg(feature = "world")]
-pub use components::{VideoPlayer, VideoRenderMode};
-#[cfg(feature = "world")]
-pub use node_descriptors::register_video_descriptors;
-#[cfg(feature = "world")]
-pub use world::{video_world_system, WorldVideoStreams, WorldVideoTextures};
 
 #[cfg(feature = "codec-ffmpeg")]
 pub use decode::ffmpeg::FfmpegDecoder;

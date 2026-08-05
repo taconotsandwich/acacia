@@ -304,9 +304,7 @@ acacia-particles3d = [
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
-    "acacia-render3d",
     "dep:acacia-video",
-    "acacia-render",
     "acacia-script-cs?/acacia-video",
 ]
 acacia-storage = [
@@ -432,11 +430,8 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optiona
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
-# Video, all three authoring surfaces a shipped game can use (default features
-# = ui + world + audio; the codec-* features stay off — they link external
-# system libs). `world` registers the `VideoPlayer` node descriptor and its
-# in-world surface system; `ui` wires the `<Video>` UI element into
-# the paint pipeline; `audio` routes decoded PCM to the mixer. All transitive
+# Video UI and audio playback (default features = ui + audio; the codec-*
+# features stay off because they link external system libraries). All transitive
 # deps (acacia-ui-paint/-layout, acacia-gpu, acacia-audio) are already in the
 # runtime graph, so this adds no new crates.
 acacia-video = { path = "../acacia-video", optional = true }

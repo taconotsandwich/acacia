@@ -82,8 +82,8 @@ fn read_texture_rgba8_strips_row_padding() {
     );
 }
 
-/// The `RGBA8Srgb` runtime-texture format (used by in-world video surfaces so a
-/// decoded sRGB frame samples correctly as a material base color) must allocate
+/// The `RGBA8Srgb` runtime-texture format (used by UI video surfaces so a
+/// decoded sRGB frame samples correctly in the UI paint path) must allocate
 /// an sRGB GPU texture, and its bytes must survive the CPU->GPU->CPU round trip
 /// (sRGB-unorm stores bytes verbatim; the encoding only affects sampling).
 #[test]

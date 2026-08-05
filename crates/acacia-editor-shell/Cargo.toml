@@ -81,9 +81,8 @@ acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
-# `world`-only: the World View renders in-world VideoPlayer surfaces. The
-# `<Video>` UI element and audio routing are not driven here.
-acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
+# The editor uses UI video playback and the decoder for asset thumbnails.
+acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 glam = { workspace = true }
 slint = { version = "=1.17.1", features = [
@@ -246,7 +245,6 @@ editor-package-acacia-audio = [
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
-    "editor-package-acacia-render3d",
     "dep:acacia-video",
     "acacia-editor?/editor-package-acacia-video",
     "acacia-editor-manifest/editor-package-acacia-video",

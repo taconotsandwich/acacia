@@ -7,72 +7,12 @@ namespace Acacia.Engine.Tests;
 public class VideoApiTests
 {
     [Fact]
-    public void FfiVideoPlayer_LayoutIsStable()
-    {
-        Assert.Equal(56, Marshal.SizeOf<FfiVideoPlayer>());
-        Assert.Equal(0, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.Time)).ToInt32());
-        Assert.Equal(8, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.Length)).ToInt32());
-        Assert.Equal(16, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.Texture)).ToInt32());
-        Assert.Equal(24, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.Speed)).ToInt32());
-        Assert.Equal(28, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.FrameRate)).ToInt32());
-        Assert.Equal(32, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.Frame)).ToInt32());
-        Assert.Equal(36, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.FrameCount)).ToInt32());
-        Assert.Equal(40, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.Width)).ToInt32());
-        Assert.Equal(44, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.Height)).ToInt32());
-        Assert.Equal(48, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.Looping)).ToInt32());
-        Assert.Equal(49, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.RenderMode)).ToInt32());
-        Assert.Equal(50, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.DesiredState)).ToInt32());
-        Assert.Equal(51, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.State)).ToInt32());
-        Assert.Equal(52, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.HasClip)).ToInt32());
-        Assert.Equal(53, Marshal.OffsetOf<FfiVideoPlayer>(nameof(FfiVideoPlayer.IsPrepared)).ToInt32());
-    }
-
-    [Fact]
     public void FfiVideoEvent_LayoutIsStable()
     {
         Assert.Equal(16, Marshal.SizeOf<FfiVideoEvent>());
         Assert.Equal(0, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Entity)).ToInt32());
         Assert.Equal(8, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.DomIndex)).ToInt32());
         Assert.Equal(12, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.EventType)).ToInt32());
-    }
-
-    [Fact]
-    public void ManagedComponentKind_VideoPlayer_Is65()
-    {
-        Assert.Equal(65u, (uint)ManagedComponentKind.VideoPlayer);
-    }
-
-    [Fact]
-    public void VideoPlayer_ExposesTransportSurface()
-    {
-        var type = typeof(VideoPlayer);
-        Assert.True(typeof(Component3D).IsAssignableFrom(type), "VideoPlayer is a 3D component");
-
-        foreach (var method in new[] { "Play", "Pause", "Stop", "Seek", "SeekFrame", "StepForward", "SetClip", "ClearClip" })
-        {
-            Assert.NotNull(type.GetMethod(method));
-        }
-        foreach (var property in new[]
-                 {
-                     "HasClip", "IsPrepared", "IsLooping", "PlaybackSpeed", "Texture",
-                     "State", "IsPlaying", "IsPaused", "IsStopped", "Time", "Length", "Progress",
-                     "RenderMode", "Frame", "FrameCount", "FrameRate", "Width", "Height",
-                 })
-        {
-            Assert.NotNull(type.GetProperty(property));
-        }
-        Assert.Null(type.GetProperty("Target"));
-        Assert.Null(type.GetProperty("Loop"));
-        Assert.Null(type.GetProperty("RuntimeTexture"));
-        Assert.Null(type.GetProperty("Position"));
-        Assert.Null(type.GetProperty("Duration"));
-    }
-
-    [Fact]
-    public void VideoRenderMode_HasStableDiscriminants()
-    {
-        Assert.Equal((byte)0, (byte)VideoRenderMode.MaterialOverride);
-        Assert.Equal((byte)1, (byte)VideoRenderMode.ApiOnly);
     }
 
     [Fact]

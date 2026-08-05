@@ -66,11 +66,7 @@ fn present_payload_without_constructor_registry_is_an_error() {
 
 #[cfg(all(feature = "acacia-video", not(feature = "server")))]
 #[test]
-fn platform_plugins_register_video_player_descriptor() {
-    // The data-only plugin assembly every boot path runs before loading the
-    // startup scene must register the `VideoPlayer` descriptor, or a built
-    // game silently drops a `VideoPlayer` node at canonicalization and the
-    // whole startup-scene load aborts with `UnknownComponent`.
+fn platform_plugins_install_video_ui_runtime() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     let config = runtime_config_with_packages(&[
@@ -82,24 +78,19 @@ fn platform_plugins_register_video_player_descriptor() {
     ]);
     plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
 
-    let registry = app
-        .world
-        .get_resource::<acacia_node::NodeComponentRegistry>()
-        .expect("NodePlugin installs the component registry");
     assert!(
-        registry.get_by_name("VideoPlayer").is_some(),
-        "a shipped runtime must register the VideoPlayer descriptor so a \
-             scene authored with one loads instead of failing"
+        app.world
+            .get_resource::<acacia_video::VideoState>()
+            .is_some(),
+        "a shipped runtime must install video playback state"
     );
+    assert!(app
+        .world
+        .get_resource::<acacia_video::UiVideoStreams>()
+        .is_some());
 
-    // Compile-time guard that the runtime enables acacia-video's `ui`
-    // feature, not just `world`. The `ui` module -- and these systems that
-    // drive the `<Video>` element -- only exist when `ui` is compiled in,
-    // so if the dep ever regresses to `default-features = false, features =
-    // ["world"]`, this reference stops compiling and the regression is
-    // caught here. (acacia-video's own tests cover that the systems
-    // actually register on `App`; this only pins the feature on for the
-    // shipped runtime.)
+    // Compile-time guard that the shipped runtime enables acacia-video's UI
+    // surface. The crate's own tests cover system registration.
     let _ui_systems = (
         acacia_video::ui::ui_video_system,
         acacia_video::ui::video_ui_bind_system,

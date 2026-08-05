@@ -1602,18 +1602,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_presentation_set_text();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_events_read();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_player_clear_clip();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_player_get();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_player_seek();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_player_seek_frame();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_player_set();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_player_set_clip();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_create();
         #[cfg(feature = "acacia-window")]
@@ -3266,18 +3254,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_presentation_set_text as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_events_read as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_player_clear_clip as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_player_get as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_player_seek as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_player_seek_frame as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_player_set as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_player_set_clip as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_create as *const () as usize);
     #[cfg(feature = "acacia-window")]

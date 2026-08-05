@@ -192,10 +192,6 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
-    register_owned(&mut registry, &mut owners, &["acacia-video"], |registry| {
-        acacia_video::register_video_descriptors(registry);
-    });
-
     AuthoringComponents { registry, owners }
 }
 
@@ -300,7 +296,6 @@ mod tests {
             "PointLight2D",
             "ParticleEmitter",
             "ParticleEmitter2D",
-            "VideoPlayer",
         ] {
             let descriptor = registry
                 .get_by_name(name)

@@ -375,20 +375,20 @@ editor_shell_feature_entries = ["dep:acacia-graph", "dep:acacia-graph-view", "ac
 [[packages]]
 id = "acacia-video"
 display_name = "Video"
-description = "Video assets, playback components, video textures, UI output, world output, and audio routing."
+description = "Video assets, UI playback, lifecycle events, and audio routing."
 kind = "optional"
 domain = "feature"
 server_runtime_features = []
-requires = ["acacia-ui", "acacia-audio", "acacia-render3d"]
+requires = ["acacia-ui", "acacia-audio"]
 crates = ["acacia-video"]
 runtime_features = ["acacia-video"]
 editor_features = ["editor-package-acacia-video"]
-runtime_feature_entries = ["dep:acacia-video", "acacia-render", "acacia-script-cs?/acacia-video"]
+runtime_feature_entries = ["dep:acacia-video", "acacia-script-cs?/acacia-video"]
 import_feature_entries = ["dep:acacia-video"]
 scripting_feature_entries = ["acacia-scripting-ffi/acacia-video"]
-scripting_ffi_feature_entries = ["dep:acacia-material", "dep:acacia-video"]
+scripting_ffi_feature_entries = ["dep:acacia-video"]
 editor_feature_entries = ["dep:acacia-video", "acacia-import/acacia-video"]
-editor_manifest_feature_entries = ["dep:acacia-video", "acacia-video/authoring"]
+editor_manifest_feature_entries = []
 editor_runtime_feature_entries = ["dep:acacia-video", "acacia-runtime/acacia-video"]
 editor_shell_feature_entries = ["dep:acacia-video", "acacia-editor?/editor-package-acacia-video", "acacia-editor-manifest/editor-package-acacia-video", "acacia-editor-runtime/editor-package-acacia-video"]
 

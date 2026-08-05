@@ -88,9 +88,6 @@ editor-package-acacia-audio = [
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
-    "editor-package-acacia-render3d",
-    "dep:acacia-video",
-    "acacia-video/authoring",
 ]
 editor-package-acacia-physics2d = [
     "dep:acacia-physics2d",
@@ -190,8 +187,4 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
-# `world`-only: we harvest the VideoPlayer authoring descriptor, not the UI /
-# audio paths (those features pull device/window/codec deps the headless
-# manifest build neither needs nor exercises).
-acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 serde_json.workspace = true

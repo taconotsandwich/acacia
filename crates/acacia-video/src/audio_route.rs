@@ -1,10 +1,7 @@
-//! Shared audio routing for video surfaces (feature `audio`).
+//! Audio routing for UI video playback (feature `audio`).
 //!
-//! Both the UI `<Video>` element and the in-world `VideoPlayer` component route
-//! a clip's PCM to the [`acacia_audio`] mixer and let the audio sample clock be
-//! the A/V-sync master. The logic is identical across surfaces; only the mixer
-//! voice id differs (a UI surface key vs. an entity-derived key), so it is
-//! passed in explicitly.
+//! The UI `<Video>` element routes a clip's PCM to the [`acacia_audio`] mixer
+//! and lets the audio sample clock be the A/V-sync master.
 
 use acacia_audio::{AudioClock, AudioState};
 

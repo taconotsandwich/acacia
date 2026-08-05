@@ -911,28 +911,6 @@ internal struct FfiUiActionEvent
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiVideoPlayer
-{
-    public double Time;
-    public double Length;
-    public ulong Texture;
-    public float Speed;
-    public float FrameRate;
-    public uint Frame;
-    public uint FrameCount;
-    public uint Width;
-    public uint Height;
-    public byte Looping;
-    public byte RenderMode;
-    public byte DesiredState;
-    public byte State;
-    public byte HasClip;
-    public byte IsPrepared;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-[StructLayout(LayoutKind.Sequential)]
 internal struct FfiVideoEvent
 {
     public ulong Entity;

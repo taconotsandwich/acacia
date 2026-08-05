@@ -10,23 +10,18 @@ use std::collections::HashMap;
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use serde::{Deserialize, Serialize};
 
 use crate::clip::VideoClip;
 use crate::decode::frame_index_at;
 use crate::events::VideoEventKind;
 
 /// Playback transport state.
-// `repr(u8)` pins the discriminants (0/1/2) since they cross the C# FFI boundary
-// as a `u8`. `serde` round-trips it (as the variant name) because it is an
-// authored field of `VideoPlayer` (`desired_state`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PlaybackState {
     #[default]
-    Stopped = 0,
-    Playing = 1,
-    Paused = 2,
+    Stopped,
+    Playing,
+    Paused,
 }
 
 /// Identifies the UI `<Video>` node a playback is bound to: the canvas entity

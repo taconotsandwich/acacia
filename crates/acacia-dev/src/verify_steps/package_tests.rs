@@ -210,10 +210,10 @@ fn editor_runtime_package_test_step() -> Step {
                     "full::tests::stepping::controlled_timestep_changes_the_observed_physics_trajectory",
                     "full::tests::stepping::controlled_timestep_rejects_non_physical_values_exactly",
                 ],
-                65,
+                64,
             )
             .with_passed_inventory_digest(
-                "1e688e60657633f716f69581256a714fb023eaf4323dc488d0548cd860e16806",
+                "0766379d23841de2d75febba54ba9f9f5b6a805a764ee723efb7dce0401e4a81",
             ),
             LibtestSuite::new(
                 "acacia-editor-runtime",

@@ -260,9 +260,7 @@ public sealed class AudioClipAsset : AudioAsset
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-/// <summary>Decoded video clip loaded through the AssetServer, assignable to a
-/// <c>VideoPlayer</c> component. Clip metadata (duration, dimensions)
-/// is read from the player after the clip is assigned.</summary>
+/// <summary>Decoded video clip loaded through the AssetServer for UI video playback.</summary>
 [AssetCatalogType("VideoClip")]
 public sealed class VideoClipAsset : Asset
 {

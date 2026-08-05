@@ -208,10 +208,6 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.audio.AudioListener3D",
     },
     PresentationComponent {
-        name: "VideoPlayer",
-        descriptor_key: "acacia.video.VideoPlayer",
-    },
-    PresentationComponent {
         name: "ParticleEmitter",
         descriptor_key: "acacia.particles3d.ParticleSystem3D",
     },

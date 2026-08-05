@@ -100,7 +100,6 @@ editor-package-acacia-audio = ["acacia-import/acacia-audio"]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
-    "editor-package-acacia-render3d",
     "dep:acacia-video",
     "acacia-import/acacia-video",
 ]

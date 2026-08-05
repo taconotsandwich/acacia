@@ -21,7 +21,7 @@ fn shell_viewport_model_link_has_the_editor_shell_timeout() {
     assert_eq!(outcome.expected_executed, 152);
     assert_eq!(
         outcome.passed_inventory_digest,
-        Some("1a90775f5e4f6ef094b1f62fe35027899cf2fbef5ecc181aae6e62b8367e3f5e")
+        Some("11030a9ef493a26e3e07ca3e9053098a6c4c3b5ca2de4496cc60664db090a097")
     );
     assert!(!outcome
         .required_tests

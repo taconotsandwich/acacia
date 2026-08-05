@@ -74,9 +74,9 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     super::navigation::add_plugin(&mut app);
     #[cfg(feature = "editor-package-acacia-tilemap")]
     tilemap::add_plugins(&mut app);
-    // In-world video registers the authoring component and data systems.
+    // Video playback for UI documents rendered in the World View.
     #[cfg(feature = "editor-package-acacia-video")]
-    video::add_world_plugin(&mut app);
+    video::add_ui_plugin(&mut app);
     pipeline::route_editor_viewport_features_through_composite(&mut app);
     #[cfg(feature = "editor-package-acacia-ui")]
     ui::add_plugins(&mut app);
@@ -236,13 +236,20 @@ mod tests {
     }
 
     #[test]
-    fn editor_viewport_registers_video_player_and_orders_overlays() {
+    fn editor_viewport_installs_video_ui_and_orders_overlays() {
         let app = build_editor_viewport_app();
 
-        let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
         assert!(
-            registry.get_by_name("VideoPlayer").is_some(),
-            "World View must register VideoPlayer so video scenes round-trip"
+            app.world
+                .get_resource::<acacia_video::VideoState>()
+                .is_some(),
+            "World View must install video playback state"
+        );
+        assert!(
+            app.world
+                .get_resource::<acacia_video::UiVideoStreams>()
+                .is_some(),
+            "World View must install UI video stream state"
         );
 
         let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();

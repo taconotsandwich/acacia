@@ -97,13 +97,6 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     if packages.contains("acacia-ui") {
         _app.add_plugin(acacia_ui::UiPlugin);
     }
-    #[cfg(feature = "editor-package-acacia-video")]
-    if packages.contains("acacia-video") {
-        // Register the VideoPlayer component so scripts can resolve/drive it via
-        // the FFI (Play/Pause/seek/SetClip). This backend has no render stack, so
-        // `video_world_system` early-returns.
-        _app.add_plugin(acacia_video::VideoPlugin);
-    }
     #[cfg(feature = "editor-package-acacia-render2d")]
     if packages.contains("acacia-render2d") {
         let rendering_2d = load_rendering_2d_settings(project_root).map_err(|err| {

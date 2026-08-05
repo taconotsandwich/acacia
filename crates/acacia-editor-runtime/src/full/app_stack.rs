@@ -42,13 +42,6 @@ pub(super) fn build_physics_app() -> App {
     app.add_plugin(Physics2DPlugin);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
-    // Register the VideoPlayer component/descriptor so a non-scripted world
-    // carrying one is not dropped during canonicalization. This physics-only
-    // backend has no render stack, so `video_world_system` early-returns (no
-    // TextureStore/MaterialStore) -- the component round-trips but does not
-    // decode here.
-    #[cfg(feature = "editor-package-acacia-video")]
-    app.add_plugin(acacia_video::VideoPlugin);
     // Register the layers provider so a later `load_all_settings` applies the
     // project's authored layer names and collision matrices to this world.
     app.register_settings::<LayerSettings>();

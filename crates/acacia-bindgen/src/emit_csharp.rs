@@ -311,7 +311,6 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         "UICanvas" => Some("acacia-ui"),
         "NavMeshAgent" | "NavMeshSurface" | "NavMeshObstacle" => Some("acacia-navigation3d"),
         "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
-        "VideoPlayer" => Some("acacia-video"),
         "Transform2D" | "Transform3D" => Some("acacia-core"),
         _ => None,
     }
@@ -391,7 +390,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         "FfiRenderMode" | "FfiCanvasScaleMode" | "FfiCanvasScreenMatchMode" | "FfiUiCanvas" => {
             Some("acacia-ui")
         }
-        "FfiVideoPlayer" | "FfiVideoEvent" => Some("acacia-video"),
+        "FfiVideoEvent" => Some("acacia-video"),
         "HandleState"
         | "Entity"
         | "Vec2"

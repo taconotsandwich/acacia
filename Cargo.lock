@@ -333,7 +333,6 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-core",
  "acacia-vfx",
- "acacia-video",
  "libloading 0.9.0",
  "semver",
  "serde",
@@ -597,7 +596,6 @@ dependencies = [
  "acacia-tilemap",
  "acacia-ui",
  "acacia-vfx",
- "acacia-video",
  "serde_json",
 ]
 
@@ -2197,25 +2195,19 @@ dependencies = [
 name = "acacia-video"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-loader",
- "acacia-material",
- "acacia-node",
- "acacia-render3d",
  "acacia-ui",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-window",
  "ffmpeg-next",
  "image",
- "serde",
  "thiserror 2.0.18",
- "toml 0.8.23",
  "tracing",
  "uuid",
 ]

@@ -146,7 +146,6 @@ acacia-graph = [
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
-    "acacia-render3d",
     "dep:acacia-video",
 ]
 acacia-physics2d = ["acacia-core"]
