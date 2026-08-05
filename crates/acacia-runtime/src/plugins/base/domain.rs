@@ -11,6 +11,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
         #[cfg(target_arch = "wasm32")]
         let plugin = plugin.same_thread();
         app.add_plugin(plugin);
+        #[cfg(feature = "scripting")]
         app.add_plugin(acacia_net::EcsIrReplicationPlugin);
     }
     #[cfg(feature = "internal-server-http")]
@@ -57,7 +58,9 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
 
 #[cfg(all(test, feature = "acacia-net"))]
 mod tests {
-    use acacia_net::{EcsIrReplicationStatus, NetworkSession};
+    #[cfg(feature = "scripting")]
+    use acacia_net::EcsIrReplicationStatus;
+    use acacia_net::NetworkSession;
 
     use super::*;
 
@@ -73,6 +76,7 @@ mod tests {
 
         let session = app.world.resource::<NetworkSession>();
         assert_eq!(session.status(), acacia_net::SessionStatus::default());
+        #[cfg(feature = "scripting")]
         assert!(app.world.get_resource::<EcsIrReplicationStatus>().is_some());
         app.shutdown().expect("network package shutdown");
     }

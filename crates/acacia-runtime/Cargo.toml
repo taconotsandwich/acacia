@@ -41,6 +41,7 @@ scripting = [
     "acacia-http?/ffi",
     "acacia-line?/ffi",
     "acacia-navigation?/ffi",
+    "acacia-net?/ffi",
     "acacia-physics2d?/ffi",
     "acacia-physics3d?/ffi",
     "acacia-render2d?/ffi",
@@ -446,7 +447,7 @@ acacia-winit = { path = "../acacia-winit", optional = true }
 # default-features = false keeps the hot-reload (notify watcher) choice with
 # the crate-level `hot-reload` forward above.
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
-acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi-quic"], optional = true }
+acacia-net = { path = "../acacia-net", default-features = false, features = ["quic"], optional = true }
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
 # `acacia-script-rs` engine package). Native-only: it wires scripts that ride the
 # native plugin vehicle, so it lives with the other native-target dependencies.
@@ -456,7 +457,7 @@ acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-feat
 ctrlc = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi"], optional = true }
+acacia-net = { path = "../acacia-net", default-features = false, optional = true }
 raw-window-handle.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
