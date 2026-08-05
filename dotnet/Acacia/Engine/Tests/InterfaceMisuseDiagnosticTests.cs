@@ -529,9 +529,9 @@ partial class AssetSpawner : AcaciaScript
 ";
         string? generated = RunGeneratorAndGetSource(source, "GeneratedDescriptorManifest.g.cs");
         Assert.NotNull(generated);
-        Assert.Contains("AssetRef", generated);
-        Assert.Contains("Node", generated);
         Assert.Contains("assetRef", generated);
+        Assert.Contains("asset_type", generated);
+        Assert.Contains("Node", generated);
     }
 
 }
