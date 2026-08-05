@@ -63,12 +63,6 @@ public static class ComponentDiscovery
     internal static List<ComponentTypeInfo> DiscoverComponentTypes()
     {
         var result = new List<ComponentTypeInfo>();
-        var generatedTypeKeys = new HashSet<string>();
-        foreach (var generated in DiscoverGeneratedComponentTypes())
-        {
-            result.Add(generated);
-            generatedTypeKeys.Add(TypeKey(generated.Namespace, generated.Name));
-        }
 
         var componentType = typeof(Component);
         var dataType = typeof(AcaciaData);
@@ -89,8 +83,6 @@ public static class ComponentDiscovery
                 if (type.IsAbstract || type.IsGenericType)
                     continue;
                 if (!componentType.IsAssignableFrom(type) || type == componentType)
-                    continue;
-                if (generatedTypeKeys.Contains(TypeKey(type.Namespace ?? "", type.Name)))
                     continue;
 
                 var info = BuildTypeInfo(type);
@@ -252,25 +244,6 @@ public static class ComponentDiscovery
         catch { /* non-fatal: discovery continues without user types */ }
     }
 
-    private static List<ComponentTypeInfo> DiscoverGeneratedComponentTypes()
-    {
-        var result = new List<ComponentTypeInfo>();
-        foreach (var json in DiscoverGeneratedStringProperty("ComponentSchemasJson"))
-        {
-            try
-            {
-                var schemas = JsonSerializer.Deserialize<List<ComponentTypeInfo>>(json, SerializerOptions);
-                if (schemas != null)
-                    result.AddRange(schemas);
-            }
-            catch
-            {
-                // Reflection discovery below still handles tooling assemblies without valid generated data.
-            }
-        }
-        return result;
-    }
-
     private static List<string> DiscoverGeneratedDescriptorManifestJsons()
     {
         var result = new List<string>();
@@ -304,37 +277,6 @@ public static class ComponentDiscovery
                 "nonempty string DescriptorManifestJson property.");
         }
         return json;
-    }
-
-    private static List<string> DiscoverGeneratedStringProperty(string propertyName)
-    {
-        var result = new List<string>();
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            Type[] types;
-            try { types = assembly.GetTypes(); }
-            catch { continue; }
-
-            foreach (var type in types)
-            {
-                if (type.FullName != "Acacia.Engine.GeneratedDescriptorManifest")
-                    continue;
-
-                var property = type.GetProperty(
-                    propertyName,
-                    System.Reflection.BindingFlags.Static |
-                    System.Reflection.BindingFlags.Public |
-                    System.Reflection.BindingFlags.NonPublic);
-                if (property?.GetValue(null) is string json && !string.IsNullOrWhiteSpace(json))
-                    result.Add(json);
-            }
-        }
-        return result;
-    }
-
-    private static string TypeKey(string ns, string name)
-    {
-        return string.IsNullOrEmpty(ns) ? name : ns + "." + name;
     }
 
     /// <summary>
