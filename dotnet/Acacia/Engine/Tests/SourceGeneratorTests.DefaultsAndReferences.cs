@@ -178,14 +178,6 @@ public partial class SourceGeneratorTests
             new[] { "A", "z" },
             descriptorFields["Letters"].GetProperty("defaultValue")
                 .EnumerateArray().Select(value => value.GetString()));
-
-        using var schemaDocument = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "ComponentSchemasJson"));
-        var schemaFields = schemaDocument.RootElement[0].GetProperty("fields").EnumerateArray()
-            .ToDictionary(field => field.GetProperty("name").GetString()!);
-        Assert.Equal(3.5, schemaFields["Speed"].GetProperty("default_value").GetDouble());
-        Assert.True(schemaFields["OptionalLabel"].GetProperty("native_default").GetBoolean());
-        Assert.Equal(JsonValueKind.Null, schemaFields["OptionalLabel"].GetProperty("default_value").ValueKind);
     }
 
     [Fact]
@@ -251,18 +243,6 @@ public partial class SourceGeneratorTests
                 field => field.GetProperty("name").GetString()!,
                 field => field.GetProperty("ty"));
 
-        using var schemaDocument = JsonDocument.Parse(
-            ExtractGeneratedVerbatimString(descriptorSource, "ComponentSchemasJson"));
-        JsonElement componentSchema = Assert.Single(
-            schemaDocument.RootElement.EnumerateArray(),
-            component => component.GetProperty("name").GetString() == "ReferenceHolder");
-        Dictionary<string, JsonElement> componentSchemaTypes = componentSchema
-            .GetProperty("fields")
-            .EnumerateArray()
-            .ToDictionary(
-                field => field.GetProperty("name").GetString()!,
-                field => field.GetProperty("field_type"));
-
         string fixturePath = Path.Combine(
             AppContext.BaseDirectory,
             "Fixtures",
@@ -271,9 +251,6 @@ public partial class SourceGeneratorTests
         AssertGeneratedTypesMatchFixture(
             fixtureDocument.RootElement.GetProperty("descriptorTypes"),
             descriptorTypes);
-        AssertGeneratedTypesMatchFixture(
-            fixtureDocument.RootElement.GetProperty("componentSchemaTypes"),
-            componentSchemaTypes);
 
         static void AssertGeneratedTypesMatchFixture(
             JsonElement expectedTypes,

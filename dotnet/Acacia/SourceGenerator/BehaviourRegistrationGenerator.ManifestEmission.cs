@@ -17,7 +17,6 @@ namespace Acacia.SourceGenerator
     {
         private static string BuildGeneratedDescriptorManifest(List<BehaviourInfo> behaviours)
         {
-            string componentSchemasJson = BuildComponentSchemasJson(behaviours);
             string descriptorManifestJson = BuildDescriptorManifestJson(behaviours);
 
             StringBuilder sb = new StringBuilder();
@@ -28,7 +27,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("{");
             sb.AppendLine("    internal static class GeneratedDescriptorManifest");
             sb.AppendLine("    {");
-            sb.AppendLine($"        internal static string ComponentSchemasJson => {ToCSharpStringLiteral(componentSchemasJson)};");
             sb.AppendLine($"        internal const string DescriptorManifestJsonLiteral = {ToCSharpStringLiteral(descriptorManifestJson)};");
             sb.AppendLine($"        internal static string DescriptorManifestJson => {ToCSharpStringLiteral(descriptorManifestJson)};");
             sb.AppendLine("    }");
@@ -329,32 +327,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string BuildComponentSchemasJson(List<BehaviourInfo> behaviours)
-        {
-            StringBuilder sb = new StringBuilder();
-            sb.Append('[');
-            for (int i = 0; i < behaviours.Count; i++)
-            {
-                if (i > 0)
-                    sb.Append(',');
-
-                BehaviourInfo behaviour = behaviours[i];
-                sb.Append('{');
-                AppendJsonProperty(sb, "name", GetSimpleName(behaviour.FullyQualifiedName));
-                sb.Append(',');
-                AppendJsonProperty(sb, "namespace", GetNamespaceName(behaviour.FullyQualifiedName));
-                sb.Append(',');
-                AppendJsonProperty(sb, "base_class", "AcaciaScript");
-                sb.Append(",\"fields\":");
-                AppendComponentSchemaFieldsJson(sb, behaviour.SerializableFields);
-                sb.Append(",\"requires\":");
-                AppendStringArrayJson(sb, behaviour.RequiredComponentNames);
-                sb.Append('}');
-            }
-            sb.Append(']');
-            return sb.ToString();
-        }
-
         private static string BuildDescriptorManifestJson(List<BehaviourInfo> behaviours)
         {
             StringBuilder sb = new StringBuilder();
@@ -386,34 +358,6 @@ namespace Acacia.SourceGenerator
             }
             sb.Append("]}");
             return sb.ToString();
-        }
-
-        private static void AppendComponentSchemaFieldsJson(StringBuilder sb, List<SerializableFieldInfo> fields)
-        {
-            List<SerializableFieldInfo> inlineFields = GetInlineSerializableFields(fields);
-            sb.Append('[');
-            for (int i = 0; i < inlineFields.Count; i++)
-            {
-                if (i > 0)
-                    sb.Append(',');
-
-                SerializableFieldInfo field = inlineFields[i];
-                string? descriptorDefault = field.IsNativeBacked
-                    ? field.DescriptorDefaultValueJson
-                    : GetDefaultValueJson(field);
-                sb.Append('{');
-                AppendJsonProperty(sb, "name", field.Name);
-                sb.Append(",\"field_type\":");
-                sb.Append(GetComponentSchemaFieldTypeJson(field));
-                sb.Append(",\"default_value\":");
-                sb.Append(descriptorDefault ?? "null");
-                sb.Append(",\"native_default\":");
-                sb.Append(field.IsNativeBacked ? "true" : "false");
-                sb.Append(",\"attributes\":");
-                AppendSchemaAttributesJson(sb, field.Attributes);
-                sb.Append('}');
-            }
-            sb.Append(']');
         }
 
         private static void AppendDescriptorFieldsJson(StringBuilder sb, List<SerializableFieldInfo> fields)

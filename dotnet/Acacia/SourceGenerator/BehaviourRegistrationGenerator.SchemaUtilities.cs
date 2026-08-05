@@ -60,25 +60,6 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        private static string SchemaAttributeKind(string kind)
-        {
-            return kind == "AssetReference" ? "FilePath" : kind;
-        }
-
-        private static string SchemaAttributeParameterName(string name)
-        {
-            switch (name)
-            {
-                case "displayName": return "display_name";
-                case "minLines": return "min_lines";
-                case "maxLines": return "max_lines";
-                case "showAlpha": return "show_alpha";
-                case "conditionField": return "field";
-                case "assetType": return "filter";
-                default: return name;
-            }
-        }
-
         private static string DescriptorAttributeParameterName(string name)
         {
             switch (name)
