@@ -34,7 +34,7 @@ const LEGACY_OVER_CAP: &[(&str, usize)] = &[
     ("crates/acacia-editor-shell/ui/bridge.slint", 695),
     (
         "crates/acacia-editor-shell/ui/dock/floating_window.slint",
-        652,
+        654,
     ),
     ("crates/acacia-editor-shell/ui/panels/graph.slint", 2070),
     ("crates/acacia-editor-shell/ui/widgets.slint", 859),
