@@ -79,10 +79,9 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
         "old split Node/UI hierarchy panels must not remain as hidden compatibility surfaces"
     );
     assert!(
-        acacia_editor::panels::PANELS
-            .iter()
-            .all(|descriptor| descriptor.title != "UI Node")
-            && !hierarchy_src.contains("UI Node"),
+        acacia_editor::panels::PANELS.iter().all(|descriptor| {
+            !descriptor.title.contains("UI Node") && !descriptor.short_title.contains("UI Node")
+        }) && !hierarchy_src.contains("UI Node"),
         "UI must remain General-node authoring, not a fourth node dimension"
     );
     for src in [main_ui_src, region_src, hierarchy_src] {
