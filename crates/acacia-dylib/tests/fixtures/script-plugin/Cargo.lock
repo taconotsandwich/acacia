@@ -25,6 +25,7 @@ dependencies = [
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "quote",
  "syn",
 ]
@@ -51,10 +52,6 @@ dependencies = [
 [[package]]
 name = "acacia-reflect"
 version = "0.1.0"
-dependencies = [
- "glam",
- "serde",
-]
 
 [[package]]
 name = "acacia-script-rs"
