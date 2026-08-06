@@ -32,11 +32,10 @@ pub mod ffi {
 }
 
 // --- Unified conversions module ---
-#[cfg(any(
-    feature = "acacia-input",
-    feature = "acacia-physics3d",
-    feature = "acacia-animation3d",
-))]
+// Gated to the packages that actually export conversions: under any other
+// feature set `acacia_scripting_ffi::conversions` is empty and the glob
+// re-export would itself be an unused import.
+#[cfg(any(feature = "acacia-input", feature = "acacia-animation3d"))]
 pub mod conversions {
     pub use acacia_scripting_ffi::conversions::*;
 }

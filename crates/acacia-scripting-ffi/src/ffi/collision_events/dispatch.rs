@@ -4,9 +4,12 @@ use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::managed_dispatch::{
     dispatch_controls, DispatchCollisionBatchEntry, DispatchControlBatch,
 };
-use acacia_scripting_core::script_packet::{
-    DispatchContactPoint2D, DispatchContactPoint3D, DispatchTriggerEntry,
-};
+#[cfg(feature = "acacia-physics2d")]
+use acacia_scripting_core::script_packet::DispatchContactPoint2D;
+#[cfg(feature = "acacia-physics3d")]
+use acacia_scripting_core::script_packet::DispatchContactPoint3D;
+#[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
+use acacia_scripting_core::script_packet::DispatchTriggerEntry;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::ManagedScriptStore;
 
