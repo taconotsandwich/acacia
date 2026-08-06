@@ -232,6 +232,7 @@ fn an_int_property_is_declared_as_a_signed_uniform() {
     with_count.properties = vec![PropertyIR {
         name: "Count".into(),
         port_type: PortType::Int,
+        default_value: None,
     }];
     assert_eq!(
         material_member(&emitted_module(&with_count), "Count"),

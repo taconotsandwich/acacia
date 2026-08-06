@@ -42,8 +42,6 @@ mod shell;
 mod host;
 #[cfg(feature = "routes")]
 pub mod routes;
-#[cfg(feature = "host")]
-mod shader_compile;
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "routes")]

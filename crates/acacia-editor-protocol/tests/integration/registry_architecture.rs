@@ -17,7 +17,6 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-graph-editor/src/session",
     "crates/acacia-graph-editor/src/snapshot.rs",
     "crates/acacia-graph-editor/src/extension_hooks.rs",
-    "crates/acacia-graph-editor/src/shader_compile.rs",
     "crates/acacia-graph-editor/src/routes.rs",
     "crates/acacia-graph-editor/src/graph_projection.rs",
     "crates/acacia-graph-editor/src/graph_projection",

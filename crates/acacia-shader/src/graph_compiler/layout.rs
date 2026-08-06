@@ -14,9 +14,10 @@
 
 use std::collections::HashSet;
 
+use acacia_core::AssetId;
 use acacia_rhi::TextureViewDimension;
 
-use crate::graph_compiler::ir::{GraphIR, MasterType, PortType};
+use crate::graph_compiler::ir::{GraphIR, MasterType, PortType, PropertyDefault};
 
 /// A scalar/vector property packed into the material uniform buffer.
 #[derive(Clone, Debug, PartialEq)]
@@ -40,6 +41,7 @@ pub struct TextureSlot {
     pub texture_binding: u32,
     pub sampler_binding: u32,
     pub dimension: TextureViewDimension,
+    pub default_asset: Option<AssetId>,
 }
 
 /// The full bind-group-3 layout derived from a graph's exposed properties.
@@ -49,6 +51,8 @@ pub struct GraphMaterialLayout {
     /// Total uniform buffer size in bytes (0 if there are no uniform fields),
     /// rounded up to a multiple of 16.
     pub uniform_size: u32,
+    /// Packed little-endian defaults, including layout padding.
+    pub uniform_defaults: Vec<u8>,
     pub uniforms: Vec<UniformField>,
     pub textures: Vec<TextureSlot>,
 }
@@ -114,12 +118,16 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
     use PortType::*;
 
     let mut uniforms = Vec::new();
+    let mut authored_uniform_defaults = Vec::new();
     let mut textures = Vec::new();
     let mut cursor = 0u32;
     let mut next_binding = 1u32; // binding 0 is reserved for the uniform buffer.
     let mut seen = HashSet::new();
 
     for prop in &graph.properties {
+        if let Some(default) = &prop.default_value {
+            debug_assert_eq!(default.port_type(), prop.port_type);
+        }
         match prop.port_type {
             Texture2D | TextureCube | Texture2DArray => {
                 let dimension = match prop.port_type {
@@ -131,12 +139,18 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
                 let texture_binding = next_binding;
                 let sampler_binding = next_binding + 1;
                 next_binding += 2;
+                let default_asset = match &prop.default_value {
+                    Some(PropertyDefault::Texture2D(asset)) => Some(*asset),
+                    None => None,
+                    Some(_) => unreachable!("property default type was validated"),
+                };
                 textures.push(TextureSlot {
                     name: prop.name.clone(),
                     wgsl_name,
                     texture_binding,
                     sampler_binding,
                     dimension,
+                    default_asset,
                 });
             }
             Sampler | SamplerComparison => {
@@ -147,6 +161,9 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
                 let offset = round_up(cursor, align);
                 cursor = offset + size;
                 let wgsl_name = unique_name(&sanitize(&prop.name), &mut seen);
+                if let Some(default) = &prop.default_value {
+                    authored_uniform_defaults.push((offset, default.clone()));
+                }
                 uniforms.push(UniformField {
                     name: prop.name.clone(),
                     wgsl_name,
@@ -159,12 +176,37 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
     }
 
     let uniform_size = if uniforms.is_empty() { 0 } else { round_up(cursor, 16) };
+    let mut uniform_defaults = vec![0; uniform_size as usize];
+    for (offset, default) in authored_uniform_defaults {
+        let bytes = uniform_default_bytes(&default);
+        let offset = offset as usize;
+        uniform_defaults[offset..offset + bytes.len()].copy_from_slice(&bytes);
+    }
 
     GraphMaterialLayout {
         master: graph.master_type,
         uniform_size,
+        uniform_defaults,
         uniforms,
         textures,
+    }
+}
+
+fn uniform_default_bytes(default: &PropertyDefault) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    match default {
+        PropertyDefault::Float(value) => bytes.extend_from_slice(&value.to_le_bytes()),
+        PropertyDefault::Vec2(values) => push_f32s(&mut bytes, values),
+        PropertyDefault::Vec3(values) => push_f32s(&mut bytes, values),
+        PropertyDefault::Vec4(values) | PropertyDefault::Color(values) => push_f32s(&mut bytes, values),
+        PropertyDefault::Texture2D(_) => unreachable!("textures are not uniform defaults"),
+    }
+    bytes
+}
+
+fn push_f32s<const N: usize>(bytes: &mut Vec<u8>, values: &[f32; N]) {
+    for value in values {
+        bytes.extend_from_slice(&value.to_le_bytes());
     }
 }
 

@@ -3147,7 +3147,6 @@ dependencies = [
  "acacia-paths",
  "acacia-runtime",
  "acacia-script-fields",
- "acacia-shader",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",

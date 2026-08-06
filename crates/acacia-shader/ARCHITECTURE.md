@@ -33,7 +33,6 @@ Package: `acacia-rendering`. Zone: runtime.
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
 | `registry` | `ShaderVariantSet`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
-| `graph` | `ShaderGraph`, a small node graph `compile_wgsl` turns into a fragment shader (`graph-authoring`) |
 | `graph_authoring` | `ShaderGraphCompiler` for the `acacia.shader` graph domain (`graph-authoring`) |
 | `graph_compiler` | Private lowering: `validate`, `sort`, `dce`, `emit`, then `preprocess` and naga validation; `GraphMaterialLayout` for bind group 3 |
 
@@ -127,7 +126,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `compute`: compute metadata on `Shader` (`acacia-gpu/compute`). On in
   `acacia-shader-aot`, `acacia-compute`, `acacia-compute-ffi` and the
   `acacia-compute` feature of `acacia-runtime`.
-- `graph-authoring`: `authoring` plus `graph`, `graph_authoring` and
+- `graph-authoring`: `authoring` plus `graph_authoring` and
   `graph_compiler`. On in `acacia-graph-import` and
   `acacia-graph-editor`.
 

@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 288,
-  "registeredRouteCount": 288,
+  "describedRouteCount": 287,
+  "registeredRouteCount": 287,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -507,28 +507,6 @@ expression: value
         }
       ],
       "result": "object { polygonCount, vertexCount, boundsMin, boundsMax }",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.ShaderGraph.Compile",
-      "arguments": [
-        {
-          "name": "nodes",
-          "required": true,
-          "type": "list<object>"
-        },
-        {
-          "name": "output",
-          "required": true,
-          "type": "u32"
-        }
-      ],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [
-        "acacia-rendering"
-      ],
-      "result": "string: the generated WGSL fragment shader",
       "scope": "session"
     },
     {

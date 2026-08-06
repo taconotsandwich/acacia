@@ -390,7 +390,7 @@ crates/acacia-environment/src/tests/gpu/cloud_temporal/lifecycle.rs	-	1
 crates/acacia-gltf/src/tests/importer/mod.rs	-	1
 crates/acacia-gltf/tests/integration/main.rs	-	3
 crates/acacia-gpu/src/test_helpers.rs	-	1
-crates/acacia-graph-editor/src/routes.rs	-	19
+crates/acacia-graph-editor/src/routes.rs	-	17
 crates/acacia-graph-editor/tests/integration/shell/graph/editing.rs	-	1
 crates/acacia-graph-import/src/acaciadata_graph.rs	-	1
 crates/acacia-import-cli/src/tests/import_model/mod.rs	-	1
@@ -556,7 +556,6 @@ crates/acacia-shader-aot/src/package/metadata.rs	-	2
 crates/acacia-shader-aot/src/tests/package/metal_control.rs	-	1
 crates/acacia-shader-aot/src/tests/project/mod.rs	-	1
 crates/acacia-shader/src/error.rs	-	1
-crates/acacia-shader/src/graph.rs	-	1
 crates/acacia-shader/src/graph_compiler/emit/nodes.rs	-	1
 crates/acacia-shader/src/graph_compiler/helpers.rs	-	1
 crates/acacia-terrain/src/tile_loader/payload.rs	-	1

@@ -5,8 +5,6 @@ mod asset;
 mod byte_codec;
 pub mod engine;
 pub mod error;
-#[cfg(feature = "graph-authoring")]
-pub mod graph;
 mod library_codec;
 // Build-time adapter and private lowering IR. Both stay behind the explicit
 // authoring feature so runtime/default users do not depend on graph sources.
@@ -34,8 +32,6 @@ pub const SHADER_ASSET_VERSION: u32 = 0;
 pub use asset::ComputePackageError;
 pub use asset::{Shader, ShaderCodecError, ShaderLoader};
 pub use error::ShaderError;
-#[cfg(feature = "graph-authoring")]
-pub use graph::{NodeId, ShaderGraph, ShaderGraphError, ShaderNode};
 #[cfg(feature = "graph-authoring")]
 pub use graph_authoring::{
     SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler,

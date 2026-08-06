@@ -108,7 +108,6 @@ fn query(
 ) -> Option<EditorHostResponse> {
     match GraphRoute::from_operation(route.operation)? {
         GraphRoute::Snapshot => Some(graph_snapshot(snapshot, request)),
-        GraphRoute::ShaderGraphCompile => Some(crate::shader_compile::shader_graph_compile(request)),
         _ => None,
     }
 }
@@ -121,7 +120,6 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
         );
     };
     match route {
-        GraphRoute::ShaderGraphCompile => crate::shader_compile::shader_graph_compile(request),
         GraphRoute::CreateFromTemplate => session.graph_create_from_template_route(request),
         GraphRoute::Open => session.graph_open_route(request),
         GraphRoute::OpenNew => session.graph_open_new_route(request),

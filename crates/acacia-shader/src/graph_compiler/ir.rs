@@ -4,6 +4,8 @@
 //! that terminates in a single `Master` node. The compiler lowers it to WGSL.
 //! This module is pure data — no GPU, no `acacia-material` dependency.
 
+use acacia_core::AssetId;
+
 /// Node identifier.
 pub type NodeId = u32;
 
@@ -277,6 +279,30 @@ pub struct EdgeIR {
     pub target_port: u32,
 }
 
+/// A validated authored default for an exposed material property.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PropertyDefault {
+    Float(f32),
+    Vec2([f32; 2]),
+    Vec3([f32; 3]),
+    Vec4([f32; 4]),
+    Color([f32; 4]),
+    Texture2D(AssetId),
+}
+
+impl PropertyDefault {
+    pub fn port_type(&self) -> PortType {
+        match self {
+            Self::Float(_) => PortType::Float,
+            Self::Vec2(_) => PortType::Vec2,
+            Self::Vec3(_) => PortType::Vec3,
+            Self::Vec4(_) => PortType::Vec4,
+            Self::Color(_) => PortType::Color,
+            Self::Texture2D(_) => PortType::Texture2D,
+        }
+    }
+}
+
 /// An exposed material property (becomes a uniform field or texture binding).
 /// Layout computation consumes it to produce uniform-field or texture-binding
 /// metadata.
@@ -284,6 +310,7 @@ pub struct EdgeIR {
 pub struct PropertyIR {
     pub name: String,
     pub port_type: PortType,
+    pub default_value: Option<PropertyDefault>,
 }
 
 /// The complete shader graph.

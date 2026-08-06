@@ -31,7 +31,7 @@ Package: `acacia-graph`. Zone: tooling.
 | `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled` |
 | `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows, `apply_live_state` live overlay attachment, and `apply_node_preview_errors` failed-preview attachment |
 | `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle` (evaluating panel previews outside the session borrow only on initial show, revision change, or provider replacement, deferred while dragging); `GraphPanelSnapshot` |
-| `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) and live route handler releasing the session borrow across `NodePreviews` provider calls |
+| `routes`, `host` | `ROUTES` (`GraphRoute`); the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) and live route handler releasing the session borrow across `NodePreviews` provider calls |
 | `extension_hooks` | Installs graph schemas, live adapters, and node preview providers declared by running editor extensions after validating each schema with `acacia-graph`, reporting unreadable project packages once without compiler refusals, and refusing domains without a compiler from `acacia_import::compiled_graph_domains`, with hooks for connections, validation, property choices, subgraphs, context actions, search entries, live snapshot mapping, and inline previews |
 | `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) and `editor-assets/inspector.css` |
 | `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS`; `shell::live` drives the toolbar debug-target picker and per-frame live overlay capture |
@@ -99,7 +99,7 @@ Package: `acacia-graph`. Zone: tooling.
 - Always `acacia-graph`, `acacia-core`, `acacia-inspection`,
   `acacia-editor-protocol`, `linkme`, `serde`, `uuid`.
 - `host`: `acacia-editor`, `acacia-editor-host`, `acacia-import`,
-  `acacia-asset`, `acacia-api-desc`, `acacia-shader`, `serde_json`,
+  `acacia-asset`, `acacia-api-desc`, `serde_json`,
   `thiserror`, `toml`.
 - `inspector`: `acacia-editor-rs`, `serde_json`, `thiserror`.
   `shell`: `acacia-editor-ui`, the `acacia-ui-*` crates, `acacia-window`.

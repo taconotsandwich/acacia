@@ -28,7 +28,7 @@ use std::collections::BTreeSet;
 use crate::preprocessor::preprocess;
 use crate::source_provider::InMemorySourceProvider;
 
-pub(crate) use ir::{EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyIR};
+pub(crate) use ir::{EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyDefault, PropertyIR};
 use layout::GraphMaterialLayout;
 
 /// Canonical path for the generated root module. Chosen so that

@@ -28,9 +28,6 @@ internal static class RouteIds
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     internal const string EDITOR_SESSION_NAVIGATION_BAKE = "Acacia.Editor.Session.Navigation.Bake";
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
-    internal const string EDITOR_SESSION_SHADER_GRAPH_COMPILE = "Acacia.Editor.Session.ShaderGraph.Compile";
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
     internal const string EDITOR_SESSION_TERRAIN2D_COMPUTE_OUTLINE = "Acacia.Editor.Session.Terrain2D.ComputeOutline";
     internal const string EDITOR_SESSION_TERRAIN2D_SPLIT_STYLE = "Acacia.Editor.Session.Terrain2D.SplitStyle";

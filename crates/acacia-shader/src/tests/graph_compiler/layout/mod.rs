@@ -12,6 +12,7 @@ fn graph_with(props: Vec<(&str, PortType)>) -> GraphIR {
             .map(|(n, ty)| PropertyIR {
                 name: n.to_string(),
                 port_type: ty,
+                default_value: None,
             })
             .collect(),
     }
@@ -57,4 +58,19 @@ fn duplicate_sanitized_names_are_disambiguated() {
     use PortType::*;
     let layout = compute_layout(&graph_with(vec![("a b", Float), ("a_b", Float)]));
     assert_ne!(layout.uniforms[0].wgsl_name, layout.uniforms[1].wgsl_name);
+}
+
+#[test]
+fn packs_uniform_defaults_and_carries_texture_default() {
+    use PortType::*;
+
+    let texture = acacia_core::AssetId::new();
+    let mut graph = graph_with(vec![("Roughness", Float), ("Albedo", Texture2D)]);
+    graph.properties[0].default_value = Some(PropertyDefault::Float(0.65));
+    graph.properties[1].default_value = Some(PropertyDefault::Texture2D(texture));
+
+    let layout = compute_layout(&graph);
+    assert_eq!(&layout.uniform_defaults[..4], &0.65f32.to_le_bytes());
+    assert_eq!(layout.uniform_defaults.len(), layout.uniform_size as usize);
+    assert_eq!(layout.textures[0].default_asset, Some(texture));
 }
