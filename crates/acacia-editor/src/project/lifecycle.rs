@@ -9,10 +9,9 @@ use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 use super::{
     canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
     load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
-    merge_native_behaviors, project_import_service_for_project,
-    recover_interrupted_package_refresh, refresh_data_asset_type_names,
-    report_descriptor_manifest_status, resolve_engine_paths, script_manifest_console_level,
-    writable_project_relative_file, EditorProjectError,
+    project_import_service_for_project, recover_interrupted_package_refresh,
+    refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
+    script_manifest_console_level, writable_project_relative_file, EditorProjectError,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -70,10 +69,11 @@ pub fn open_project_into_state(
             Vec::new()
         }
     };
+    let has_native_behaviors = !native_behaviors.is_empty();
+    state.set_native_script_behaviors(native_behaviors);
     match script_behaviors {
-        Ok((mut behaviors, descriptor_status, reference_metadata)) => {
-            merge_native_behaviors(&mut behaviors, native_behaviors);
-            let has_behaviors = !behaviors.is_empty();
+        Ok((behaviors, descriptor_status, reference_metadata)) => {
+            let has_behaviors = !behaviors.is_empty() || has_native_behaviors;
             state.set_reference_editor_metadata(reference_metadata);
             state.set_script_behavior_manifest(behaviors, None);
             state.validate_and_sweep_reference_graphs()?;
@@ -96,10 +96,10 @@ pub fn open_project_into_state(
                     &acacia_scripting_core::field_map::FieldMapResource::new(),
                 ),
             );
-            if native_behaviors.is_empty() {
-                state.set_script_behavior_manifest(Vec::new(), Some(message.clone()));
+            if has_native_behaviors {
+                state.set_script_behavior_manifest(Vec::new(), None);
             } else {
-                state.set_script_behavior_manifest(native_behaviors, None);
+                state.set_script_behavior_manifest(Vec::new(), Some(message.clone()));
             }
             match script_manifest_console_level(project_has_scripts, &err) {
                 ConsoleLevel::Info => state.report_info(

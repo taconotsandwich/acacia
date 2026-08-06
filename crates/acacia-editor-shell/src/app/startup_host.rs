@@ -4,6 +4,7 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_manifest::{build_builtin_manifest, build_builtin_manifest_for_packages};
+use acacia_editor_runtime::NativeScriptManifestRefresh;
 
 use super::project_settings::project_settings_categories;
 
@@ -34,6 +35,14 @@ pub(super) fn build_startup_editor(
 fn build_editor(
     project_root: &Path,
 ) -> Result<(EditorHost, EditorSession), Box<dyn std::error::Error>> {
+    // A project's Rust scripts reach the inspector through the native behaviour
+    // manifest, so rewrite it from the plugin dylibs on disk before the open reads
+    // it. This loads project code into the editor process - the same trust level as
+    // entering play - which is why it is a host decision and never part of opening
+    // a project (a recent-projects scan opens projects too, and must not run their
+    // code). Nothing is compiled here: an unbuilt plugin simply keeps the manifest
+    // it already had.
+    let refresh = acacia_editor_runtime::refresh_native_script_manifest(project_root);
     let (session, _info) = EditorSession::open_project(project_root).map_err(|err| {
         std::io::Error::other(format!(
             "could not open editor project at {}: {err}",
@@ -41,9 +50,38 @@ fn build_editor(
         ))
     })?;
     let mut session = session.with_settings_categories(project_settings_categories());
+    report_native_script_refresh(&mut session, refresh);
     session.set_component_manifest_resolver(resolve_component_manifest_for_project);
     session.set_component_manifest(resolve_component_manifest_for_project(project_root)?);
     Ok((EditorHost::new(), session))
+}
+
+/// Console the outcome of the pre-open manifest refresh. Only a hard failure is a
+/// warning: a project with no plugins, or with plugins nobody has built yet, is a
+/// normal state the play flow already prompts about.
+fn report_native_script_refresh(
+    session: &mut EditorSession,
+    refresh: Result<NativeScriptManifestRefresh, String>,
+) {
+    match refresh {
+        Ok(NativeScriptManifestRefresh::NoPlugins)
+        | Ok(NativeScriptManifestRefresh::Written { .. }) => {}
+        Ok(NativeScriptManifestRefresh::NotBuilt { plugin }) => {
+            session.push_console_entry(ConsoleEntry::info(
+                format!(
+                    "Rust plugin '{plugin}' is not built; its scripts stay out of the attach \
+                     list until it is built."
+                ),
+                "scripting",
+            ));
+        }
+        Err(error) => {
+            session.push_console_entry(ConsoleEntry::warn(
+                format!("Rust script manifest refresh failed: {error}"),
+                "scripting",
+            ));
+        }
+    }
 }
 
 fn resolve_component_manifest_for_project(

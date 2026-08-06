@@ -5,6 +5,97 @@ fn script_fixture_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Where the editor reads a project's Rust behaviours from.
+fn native_manifest_path(project: &Path) -> std::path::PathBuf {
+    project.join("build/editor/debug/scripts-native/native_behavior_manifest.json")
+}
+
+fn read_native_manifest(project: &Path) -> serde_json::Value {
+    let text = std::fs::read_to_string(native_manifest_path(project))
+        .expect("the native behavior manifest should exist");
+    serde_json::from_str(&text).expect("the native behavior manifest should be JSON")
+}
+
+fn write_stale_manifest(project: &Path, contents: &str) -> std::path::PathBuf {
+    let path = native_manifest_path(project);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, contents).unwrap();
+    path
+}
+
+/// Everything the `script-plugin` fixture must put in the manifest, whichever
+/// path wrote it.
+fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
+    let behavior = &manifest["behaviors"][0];
+    assert_eq!(behavior["fullName"], "script_plugin::Ticker");
+    let fields = behavior["fields"].as_array().unwrap();
+    assert_eq!(
+        fields
+            .iter()
+            .map(|field| field["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["speed", "label", "target", "texture"]
+    );
+    assert_eq!(fields[0]["ty"]["kind"], "u32");
+    assert_eq!(fields[1]["ty"]["kind"], "string");
+    assert_eq!(fields[2]["ty"]["kind"], "entityRef");
+    assert_eq!(fields[3]["ty"]["kind"], "assetRef");
+    // The plugin's own `Default` reaches the editor: a reference field's unset
+    // spelling is the empty string, not a nil UUID or a missing key.
+    assert_eq!(fields[0]["defaultValue"], serde_json::json!(0));
+    assert_eq!(fields[1]["defaultValue"], serde_json::json!(""));
+    assert_eq!(fields[2]["defaultValue"], serde_json::json!(""));
+    assert_eq!(fields[3]["defaultValue"], serde_json::json!(""));
+
+    // The second fixture script carries list fields. Their element kind travels
+    // across the ABI on its own, so the manifest has to rebuild the array
+    // wrapper - and a list default has to survive as a real array, including a
+    // non-empty one.
+    let listy = &manifest["behaviors"][1];
+    assert_eq!(listy["fullName"], "script_plugin::Trail");
+    let list_fields = listy["fields"].as_array().unwrap();
+    assert_eq!(
+        list_fields
+            .iter()
+            .map(|field| field["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["weights", "tags", "targets"]
+    );
+    assert_eq!(list_fields[0]["ty"]["kind"], "array");
+    assert_eq!(list_fields[0]["ty"]["element"]["kind"], "f32");
+    assert_eq!(list_fields[1]["ty"]["kind"], "array");
+    assert_eq!(list_fields[1]["ty"]["element"]["kind"], "string");
+    assert_eq!(list_fields[2]["ty"]["kind"], "array");
+    assert_eq!(list_fields[2]["ty"]["element"]["kind"], "entityRef");
+    assert_eq!(list_fields[0]["defaultValue"], serde_json::json!([]));
+    assert_eq!(
+        list_fields[1]["defaultValue"],
+        serde_json::json!(["unauthored"])
+    );
+    assert_eq!(list_fields[2]["defaultValue"], serde_json::json!([]));
+}
+
+/// Copy a built fixture plugin into `project` as a crate-shaped directory of its
+/// own.
+///
+/// A script-bearing dylib is retained for the life of the process once it is
+/// loaded, and the shared fixture staging directory is rewritten by every fixture
+/// build - overwriting a file that is still mapped corrupts the running image. A
+/// private copy is the seam that keeps the two apart.
+fn stage_private_plugin_copy(fixture_dir: &Path, project: &Path, name: &str) -> std::path::PathBuf {
+    let crate_dir = project.join("plugins").join(name);
+    let dylib = acacia_dylib::dylib_output_path(&crate_dir, name, "debug");
+    std::fs::create_dir_all(dylib.parent().expect("a staged dylib has a parent")).unwrap();
+    std::fs::copy(fixture_dir.join("Cargo.toml"), crate_dir.join("Cargo.toml"))
+        .expect("copy the fixture manifest");
+    std::fs::copy(
+        acacia_dylib::dylib_output_path(fixture_dir, name, "debug"),
+        &dylib,
+    )
+    .expect("copy the fixture dylib");
+    crate_dir
+}
+
 fn fixture_counter(app: &App, symbol: &[u8]) -> usize {
     let registry = app
         .world
@@ -192,59 +283,108 @@ fn rust_script_plugin_attaches_and_ticks_in_editor_play() {
     backend.enter(&world, project.path()).unwrap();
     backend.step(1).unwrap();
     assert_eq!(fixture_counter(&probe, b"script_plugin_update_count\0"), 1);
-    let manifest = std::fs::read_to_string(
-        project
-            .path()
-            .join("build/editor/debug/scripts-native/native_behavior_manifest.json"),
+    assert_script_plugin_manifest(&read_native_manifest(project.path()));
+    backend.exit().unwrap();
+}
+
+/// A project with no native plugins must end up with no native manifest: a
+/// leftover from plugins that have since been dropped would keep offering scripts
+/// nothing can attach.
+#[test]
+fn refreshing_without_native_plugins_removes_a_stale_manifest() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &[], "");
+    let manifest_path = write_stale_manifest(
+        project.path(),
+        r#"{"schemaVersion":1,"behaviors":[{"fullName":"gone::Ghost","name":"Ghost","typeId":1,"callbackMask":0,"dimension":"general"}]}"#,
+    );
+
+    let outcome = refresh_native_script_manifest(project.path()).unwrap();
+
+    assert_eq!(outcome, NativeScriptManifestRefresh::NoPlugins);
+    assert!(
+        !manifest_path.exists(),
+        "a project without native plugins must not keep a native manifest"
+    );
+}
+
+/// A declared but unbuilt plugin is an ordinary state, not a fault: report it and
+/// leave whatever the project already had alone. Nothing is compiled here, so an
+/// unbuilt plugin cannot be read.
+#[test]
+fn refreshing_an_unbuilt_plugin_keeps_the_manifest_on_disk() {
+    let project = tempfile::tempdir().unwrap();
+    let plugin_dir = project.path().join("plugins/ghost");
+    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::write(
+        plugin_dir.join("Cargo.toml"),
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
     )
     .unwrap();
-    let manifest: serde_json::Value = serde_json::from_str(&manifest).unwrap();
-    let behavior = &manifest["behaviors"][0];
-    assert_eq!(behavior["fullName"], "script_plugin::Ticker");
-    let fields = behavior["fields"].as_array().unwrap();
-    assert_eq!(
-        fields
-            .iter()
-            .map(|field| field["name"].as_str().unwrap())
-            .collect::<Vec<_>>(),
-        ["speed", "label", "target", "texture"]
+    write_test_manifest(
+        project.path(),
+        &[],
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
     );
-    assert_eq!(fields[0]["ty"]["kind"], "u32");
-    assert_eq!(fields[1]["ty"]["kind"], "string");
-    assert_eq!(fields[2]["ty"]["kind"], "entityRef");
-    assert_eq!(fields[3]["ty"]["kind"], "assetRef");
-    // The plugin's own `Default` reaches the editor: a reference field's unset
-    // spelling is the empty string, not a nil UUID or a missing key.
-    assert_eq!(fields[0]["defaultValue"], serde_json::json!(0));
-    assert_eq!(fields[1]["defaultValue"], serde_json::json!(""));
-    assert_eq!(fields[2]["defaultValue"], serde_json::json!(""));
-    assert_eq!(fields[3]["defaultValue"], serde_json::json!(""));
+    let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
+    let manifest_path = write_stale_manifest(project.path(), previous);
 
-    // The second fixture script carries list fields. Their element kind travels
-    // across the ABI on its own, so the manifest has to rebuild the array
-    // wrapper - and a list default has to survive as a real array, including a
-    // non-empty one.
-    let listy = &manifest["behaviors"][1];
-    assert_eq!(listy["fullName"], "script_plugin::Trail");
-    let list_fields = listy["fields"].as_array().unwrap();
+    let outcome = refresh_native_script_manifest(project.path()).unwrap();
+
     assert_eq!(
-        list_fields
-            .iter()
-            .map(|field| field["name"].as_str().unwrap())
-            .collect::<Vec<_>>(),
-        ["weights", "tags", "targets"]
+        outcome,
+        NativeScriptManifestRefresh::NotBuilt {
+            plugin: "ghost".to_string()
+        }
     );
-    assert_eq!(list_fields[0]["ty"]["kind"], "array");
-    assert_eq!(list_fields[0]["ty"]["element"]["kind"], "f32");
-    assert_eq!(list_fields[1]["ty"]["kind"], "array");
-    assert_eq!(list_fields[1]["ty"]["element"]["kind"], "string");
-    assert_eq!(list_fields[2]["ty"]["kind"], "array");
-    assert_eq!(list_fields[2]["ty"]["element"]["kind"], "entityRef");
-    assert_eq!(list_fields[0]["defaultValue"], serde_json::json!([]));
-    assert_eq!(
-        list_fields[1]["defaultValue"],
-        serde_json::json!(["unauthored"])
+    assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);
+}
+
+/// A project whose manifest cannot be resolved at all is a hard failure the host
+/// surfaces; the manifest on disk is still left untouched.
+#[test]
+fn refreshing_reports_an_unresolvable_project() {
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(
+        project.path(),
+        &[],
+        "\n[native_plugins]\nghost = { path = \"plugins/missing\", importers = false }\n",
     );
-    assert_eq!(list_fields[2]["defaultValue"], serde_json::json!([]));
-    backend.exit().unwrap();
+    let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
+    let manifest_path = write_stale_manifest(project.path(), previous);
+
+    let error = refresh_native_script_manifest(project.path())
+        .expect_err("an unresolvable native plugin must fail the refresh");
+
+    assert!(
+        error.contains("ghost") || error.contains("missing"),
+        "the error must point at the offending plugin: {error}"
+    );
+    assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);
+}
+
+/// The refresh is what puts a project's Rust scripts in the editor's attach list
+/// before any play session: it loads the built dylibs and writes the same
+/// manifest, at the same path, that entering play writes.
+#[test]
+fn refreshing_writes_the_manifest_from_a_built_plugin() {
+    let _guard = script_fixture_lock();
+    let fixture_dir = build_dylib_fixture("script-plugin");
+    let project = tempfile::tempdir().unwrap();
+    let plugin_dir = stage_private_plugin_copy(&fixture_dir, project.path(), "script-plugin");
+    write_test_manifest(
+        project.path(),
+        &[],
+        &format!(
+            "\n[native_plugins]\nscript = {{ path = {:?}, importers = false }}\n",
+            plugin_dir.to_str().unwrap()
+        ),
+    );
+
+    let outcome = refresh_native_script_manifest(project.path()).unwrap();
+
+    assert_eq!(outcome, NativeScriptManifestRefresh::Written { plugins: 1 });
+    let manifest = read_native_manifest(project.path());
+    assert_eq!(manifest["schemaVersion"], 1);
+    assert_script_plugin_manifest(&manifest);
 }

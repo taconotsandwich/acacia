@@ -9,7 +9,7 @@
 //! deferred play on to it rather than entering play half-built.
 
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use acacia_editor::project::BuildCancelHandle;
@@ -106,6 +106,7 @@ impl BuildWork {
             }
             let cancelled = job_status(tick.session, job_id) == Some(EditorJobStatus::Cancelled);
             let mut succeeded = false;
+            let mut built_project: Option<PathBuf> = None;
             match completion {
                 NativePluginBuildCompletion::Cancelled { .. } => {
                     if !cancelled {
@@ -121,6 +122,7 @@ impl BuildWork {
                         "build",
                     ));
                     session.complete_job(job_id, "Build Plugins complete.");
+                    built_project = Some(PathBuf::from(session.project_path()));
                 }
                 NativePluginBuildCompletion::Failure { error, .. } => {
                     let mut session = tick.session.borrow_mut();
@@ -139,12 +141,20 @@ impl BuildWork {
             // to take the lease this one just gave up.
             self.finish(job_id);
             set_is_building_surfaces(tick.window, tick.floating_windows, false);
+            let mut hints = vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
+            if let Some(project_dir) = built_project {
+                for hint in refresh_native_scripts(tick, &project_dir) {
+                    if !hints.contains(&hint) {
+                        hints.push(hint);
+                    }
+                }
+            }
             sync_hints(
                 tick.window,
                 tick.session,
                 tick.floating_windows,
                 tick.thumbnails,
-                &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+                &hints,
             );
             if chain_scripts {
                 self.chain_script_build(tick, enter_play);
@@ -188,4 +198,28 @@ impl BuildWork {
             "build",
         );
     }
+}
+
+/// Bring the inspector's Rust script list in line with the plugins that were just
+/// compiled, returning the refresh hints the reload asks for.
+///
+/// The manifest the editor reads is rewritten from the freshly built dylibs, which
+/// loads project code into the editor process - the same trust level as entering
+/// play, and the reason this is a host step rather than part of the job. A failure
+/// is reported and leaves the previous list in place; the build itself still
+/// succeeded.
+fn refresh_native_scripts(tick: &BuildTick<'_>, project_dir: &Path) -> Vec<EditorRefreshHint> {
+    if let Err(error) = acacia_editor_runtime::refresh_native_script_manifest(project_dir) {
+        tick.session
+            .borrow_mut()
+            .push_console_entry(ConsoleEntry::warn(
+                format!("Rust script manifest refresh failed: {error}"),
+                "scripting",
+            ));
+        return Vec::new();
+    }
+    tick.session
+        .borrow_mut()
+        .reload_native_script_behaviors()
+        .refresh_hints
 }

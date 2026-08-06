@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_app::{app::DylibRegistry, App};
 use acacia_project::native_plugins::ResolvedNativePlugin;
@@ -9,6 +9,23 @@ pub(super) fn setup(
     plugins: &[ResolvedNativePlugin],
     scripts_dir: &Path,
 ) -> Result<(), String> {
+    load_and_wire(app, plugins)?;
+    NativeScriptHost::attach_authored(app)?;
+    write_manifest(app, scripts_dir)
+}
+
+/// The dev dylib a resolved plugin's compiled artifact lives at.
+pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
+    acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
+}
+
+/// Load every plugin's prebuilt dev dylib into `app` and wire the Rust scripts
+/// they register.
+///
+/// The script-bearing libraries are retained for the life of the process: the
+/// wired registry holds pointers into their code, so unloading one would leave
+/// those pointers dangling.
+pub(super) fn load_and_wire(app: &mut App, plugins: &[ResolvedNativePlugin]) -> Result<(), String> {
     let mut loaded = Vec::with_capacity(plugins.len());
     for plugin in plugins {
         // Messages name the package (what the user typed into Cargo.toml), but
@@ -16,7 +33,7 @@ pub(super) fn setup(
         // only defaults to the dash-replaced package name.
         let name = &plugin.package_name;
         let crate_dir = plugin.crate_dir.as_path();
-        let dylib = acacia_dylib::dylib_output_path(crate_dir, &plugin.library_name, "debug");
+        let dylib = dylib_path(plugin);
         if !dylib.exists() {
             return Err(format!(
                 "native plugin '{name}' has no compiled dylib at {}; build it with `cargo build` in {} before entering play",
@@ -35,11 +52,17 @@ pub(super) fn setup(
 
     NativeScriptHost::wire(app, &[])?;
     retain_script_libraries(app, &loaded);
-    NativeScriptHost::attach_authored(app)?;
-    if let Some(registry) = NativeScriptHost::registry(app) {
-        super::native_manifest::write(&registry, scripts_dir)?;
-    }
     Ok(())
+}
+
+/// Emit the native behaviour manifest for whatever `app` has wired. A world with
+/// no native script registry at all writes nothing rather than an empty manifest,
+/// so a project that carries only non-script plugins keeps its manifest state.
+pub(super) fn write_manifest(app: &App, scripts_dir: &Path) -> Result<(), String> {
+    let Some(registry) = NativeScriptHost::registry(app) else {
+        return Ok(());
+    };
+    super::native_manifest::write(&registry, scripts_dir)
 }
 
 fn retain_script_libraries(app: &mut App, loaded: &[String]) {

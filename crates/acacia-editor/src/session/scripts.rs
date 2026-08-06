@@ -190,6 +190,46 @@ impl EditorSession {
         }
     }
 
+    /// Re-read the project's native (Rust) behaviour manifest and install it,
+    /// leaving the C# half of the attach list alone.
+    ///
+    /// Hosts call this once the manifest on disk has been refreshed from freshly
+    /// built plugin dylibs. A load failure degrades to a console warning and an
+    /// empty native list, exactly as opening the project does - a broken native
+    /// manifest must not take the C# scripts down with it.
+    pub fn reload_native_script_behaviors(&mut self) -> EditorCommandResult {
+        let project_dir = std::path::PathBuf::from(self.workspace.state.project_path());
+        let behaviors = match project::load_native_script_behaviors(&project_dir) {
+            Ok(behaviors) => behaviors,
+            Err(err) => {
+                self.workspace
+                    .state
+                    .report_warn(err.to_string(), "scripting");
+                Vec::new()
+            }
+        };
+        self.workspace.state.set_native_script_behaviors(behaviors);
+        if let Err(error) = self.workspace.state.validate_and_sweep_reference_graphs() {
+            let message = format!("Script metadata refresh blocked: {error}");
+            self.workspace.state.report_error(&message, "scripting");
+            return EditorCommandResult::failed(
+                message,
+                "scripting",
+                EditorCommandErrorKind::State,
+                vec![EditorRefreshHint::Console, EditorRefreshHint::World],
+            );
+        }
+        EditorCommandResult::succeeded(
+            "Rust script behaviors refreshed.",
+            "scripting",
+            vec![
+                EditorRefreshHint::Console,
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+            ],
+        )
+    }
+
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
         let result = self
             .workspace

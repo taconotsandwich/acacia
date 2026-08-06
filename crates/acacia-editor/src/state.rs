@@ -189,7 +189,14 @@ pub struct EditorState {
     saved_nodes: Vec<Node>,
     assets: Vec<AssetEntry>,
     saved_assets: Vec<AssetEntry>,
+    /// The attach list every consumer reads: the two halves below merged and
+    /// sorted, recomputed whenever either half is replaced.
     script_behaviors: Vec<ScriptBehaviorEntry>,
+    /// C# behaviours, from the Build Scripts output manifest.
+    managed_script_behaviors: Vec<ScriptBehaviorEntry>,
+    /// Rust behaviours, from the native behaviour manifest. Kept apart from the
+    /// managed half so rebuilding one language never drops the other.
+    native_script_behaviors: Vec<ScriptBehaviorEntry>,
     script_behavior_discovery_error: Option<String>,
     project_settings_dirty: bool,
     scripts_dirty: bool,
@@ -245,6 +252,8 @@ impl Default for EditorState {
             assets: Vec::new(),
             saved_assets: Vec::new(),
             script_behaviors: Vec::new(),
+            managed_script_behaviors: Vec::new(),
+            native_script_behaviors: Vec::new(),
             script_behavior_discovery_error: None,
             project_settings_dirty: false,
             scripts_dirty: false,

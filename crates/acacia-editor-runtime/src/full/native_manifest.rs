@@ -6,7 +6,7 @@ use acacia_scripting_core::field_tlv::AuthoredValue;
 use serde::Serialize;
 
 const SCHEMA_VERSION: u32 = 1;
-const FILE_NAME: &str = "native_behavior_manifest.json";
+pub(super) const FILE_NAME: &str = "native_behavior_manifest.json";
 
 #[derive(Serialize)]
 #[serde(deny_unknown_fields)]

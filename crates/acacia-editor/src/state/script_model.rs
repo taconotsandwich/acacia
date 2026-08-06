@@ -12,6 +12,32 @@ pub fn script_attaches_to(rule: ScriptAttachRule, node_dim: NodeDimension) -> bo
     }
 }
 
+/// Merge the managed (C#) and native (Rust) halves into the one attach list the
+/// editor renders, sorted by full name and de-duplicated.
+///
+/// Rust names (`crate::Type`) and C# names (`Ns.Type`) occupy disjoint spaces, so
+/// no genuine collision occurs; the dedup only guards a malformed double entry. A
+/// project with no Rust scripts keeps the managed list verbatim - it arrives
+/// already ordered from its own loader.
+pub(crate) fn merged_script_behaviors(
+    managed: &[ScriptBehaviorEntry],
+    native: &[ScriptBehaviorEntry],
+) -> Vec<ScriptBehaviorEntry> {
+    if native.is_empty() {
+        return managed.to_vec();
+    }
+    let mut merged = Vec::with_capacity(managed.len() + native.len());
+    merged.extend_from_slice(managed);
+    merged.extend_from_slice(native);
+    merged.sort_by(|a, b| {
+        a.full_name
+            .cmp(&b.full_name)
+            .then_with(|| a.type_id.cmp(&b.type_id))
+    });
+    merged.dedup_by(|a, b| a.full_name == b.full_name);
+    merged
+}
+
 /// The node dimension a script requires, derived by the source generator from
 /// the script's C# base class: `AcaciaScript` is general (binds no transform),
 /// `AcaciaScript2D`/`AcaciaScript3D` require a node of the matching dimension.

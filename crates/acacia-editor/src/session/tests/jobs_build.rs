@@ -147,6 +147,128 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
 }
 
 #[test]
+fn apply_script_build_result_keeps_native_behaviors() {
+    // A C# build reports C# behaviours only. Installing its manifest must leave the
+    // project's Rust scripts in the attach list - before, they vanished until the
+    // project was reopened.
+    let mut state = EditorState::default();
+    state.set_native_script_behaviors(vec![native_behavior_entry()]);
+    let mut session = EditorSession::from_state(state);
+
+    let result = session.apply_script_build_result(Ok(managed_build_outcome()));
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert_eq!(
+        behavior_names(&session),
+        vec!["Game.Player", "my_game::Spinner"]
+    );
+}
+
+#[test]
+fn reload_native_script_behaviors_installs_the_manifest_on_disk() {
+    let temp = tempfile::tempdir().unwrap();
+    write_native_manifest(
+        temp.path(),
+        r#"{
+            "schemaVersion": 1,
+            "behaviors": [
+                {
+                    "fullName": "my_game::Spinner",
+                    "name": "Spinner",
+                    "typeId": 7,
+                    "callbackMask": 1,
+                    "dimension": "general"
+                }
+            ]
+        }"#,
+    );
+    let mut state = EditorState::default();
+    state.set_project("demo", temp.path().display().to_string(), "ready");
+    state.set_script_behavior_manifest(vec![managed_behavior_entry()], None);
+    let mut session = EditorSession::from_state(state);
+
+    let result = session.reload_native_script_behaviors();
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+    assert_eq!(
+        behavior_names(&session),
+        vec!["Game.Player", "my_game::Spinner"]
+    );
+}
+
+#[test]
+fn reload_native_script_behaviors_warns_on_a_broken_manifest() {
+    // A malformed native manifest must not take the C# half of the attach list
+    // down with it, and must not fail the command that triggered the reload.
+    let temp = tempfile::tempdir().unwrap();
+    write_native_manifest(temp.path(), "{ not json");
+    let mut state = EditorState::default();
+    state.set_project("demo", temp.path().display().to_string(), "ready");
+    state.set_script_behavior_manifest(vec![managed_behavior_entry()], None);
+    let mut session = EditorSession::from_state(state);
+
+    let result = session.reload_native_script_behaviors();
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert_eq!(behavior_names(&session), vec!["Game.Player"]);
+    assert!(session.snapshot().console_entries.iter().any(
+        |entry| entry.source == "scripting" && entry.level == crate::state::ConsoleLevel::Warn
+    ));
+}
+
+fn behavior_names(session: &EditorSession) -> Vec<String> {
+    session
+        .snapshot()
+        .script_behaviors
+        .into_iter()
+        .map(|behavior| behavior.full_name)
+        .collect()
+}
+
+fn native_behavior_entry() -> crate::state::ScriptBehaviorEntry {
+    crate::state::ScriptBehaviorEntry {
+        full_name: "my_game::Spinner".to_string(),
+        simple_name: "Spinner".to_string(),
+        type_id: 9,
+        callback_mask: 1,
+        dimension: crate::state::ScriptDimension::General,
+        fields: Vec::new(),
+    }
+}
+
+fn managed_behavior_entry() -> crate::state::ScriptBehaviorEntry {
+    crate::state::ScriptBehaviorEntry {
+        full_name: "Game.Player".to_string(),
+        simple_name: "Player".to_string(),
+        type_id: 7,
+        callback_mask: 0,
+        dimension: crate::state::ScriptDimension::General,
+        fields: Vec::new(),
+    }
+}
+
+fn managed_build_outcome() -> project::BuildOutcome {
+    project::BuildOutcome {
+        output_dir: std::path::PathBuf::from("/tmp/out"),
+        behaviors: vec![managed_behavior_entry()],
+        reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
+            &acacia_scripting_core::field_map::FieldMapResource::new(),
+        ),
+        info_message: "C# scripts built to /tmp/out.".to_string(),
+        descriptor_warning: None,
+        script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
+    }
+}
+
+/// Write the native behaviour manifest where the editor reads it from.
+fn write_native_manifest(project_dir: &std::path::Path, json: &str) {
+    let scripts_dir = project_dir.join("build/editor/debug/scripts-native");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::write(scripts_dir.join("native_behavior_manifest.json"), json).unwrap();
+}
+
+#[test]
 fn apply_script_build_result_failure_reports_error() {
     let mut session = EditorSession::new();
     let result = session.apply_script_build_result(Err(EditorProjectError::DotnetBuildFailed(
