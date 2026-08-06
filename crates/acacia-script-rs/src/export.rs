@@ -54,7 +54,7 @@ use crate::mask::Callback;
 pub use crate::abi::{
     AccessList, AccessName, CallbackThunk, CloneThunk, ConstructThunk, DeserializeStatus,
     DeserializeThunk, DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest,
-    ScriptRecord, SCRIPT_ABI_REVISION,
+    ScriptRecord, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
 
@@ -65,7 +65,7 @@ pub use ::linkme;
 // default-field payload builder the derive fills from a `Default` instance.
 pub use crate::fields::{
     field_deserialize_thunk, AuthoredFieldError, AuthoredScriptFields, DeserializeFields,
-    FieldValue,
+    FieldElement, FieldValue,
 };
 
 // The reference `#[field]` type, re-exported so the derive names it (and any
@@ -179,13 +179,16 @@ pub fn make_record<T: Default + Clone>(
     }
 }
 
-/// Wrap a `'static` field key and its [`FieldKind`] as a [`FieldMeta`] (a `const`
-/// the generated per-script `static [FieldMeta; N]` array is built from).
-pub const fn field_meta(name: &'static str, kind: FieldKind) -> FieldMeta {
+/// Wrap a `'static` field key, its [`FieldKind`] and its list-ness as a
+/// [`FieldMeta`] (a `const` the generated per-script `static [FieldMeta; N]`
+/// array is built from). For a `Vec<T>` field, `kind` is `T`'s kind and `list`
+/// is `true`.
+pub const fn field_meta(name: &'static str, kind: FieldKind, list: bool) -> FieldMeta {
     FieldMeta {
         name_ptr: name.as_ptr(),
         name_len: name.len(),
         kind: kind as u32,
+        flags: if list { FIELD_FLAG_LIST } else { 0 },
     }
 }
 

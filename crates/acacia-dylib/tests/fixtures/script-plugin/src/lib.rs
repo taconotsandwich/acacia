@@ -14,8 +14,14 @@
 //! plugin: this crate is compiled as its own cargo graph, so every `TypeId` it
 //! mints differs from the host's, and an in-process test - which shares one graph
 //! with the host - cannot tell a working lookup from a broken one.
+//!
+//! A second script, `Trail`, carries `Vec` `#[field]`s. Its collections are built
+//! by this library's allocator inside its own deserialize thunk and freed by its
+//! own drop thunk, so the host can only observe them through a byte copy - which
+//! is exactly what `script_plugin_trail_summary` provides.
 
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 use acacia_core::{AssetRef, Resource};
 use acacia_dylib::export_lib;
@@ -36,6 +42,11 @@ static LAST_DELTA_BITS: AtomicU32 = AtomicU32::new(MISSING_DELTA_BITS);
 /// Not a valid `f32` bit pattern this test would ever see: it marks "the script
 /// asked for `TimeResource` and the host handed back nothing".
 const MISSING_DELTA_BITS: u32 = u32::MAX;
+
+/// What `Trail::update` last saw in its own `Vec` fields, rendered as text so the
+/// host can read it back with a plain byte copy. Built and owned entirely inside
+/// this library; the host never sees the plugin's own collections.
+static TRAIL_SUMMARY: Mutex<String> = Mutex::new(String::new());
 
 /// A marker asset type, so the `#[field] texture: AssetRef<Texture>` below has a
 /// concrete `Resource` to reference. A `Resource` needs no methods.
@@ -94,6 +105,55 @@ impl OnDestroy for Ticker {
     }
 }
 
+/// A native script whose `#[field]`s are collections: a fixed-width element
+/// list, a heap-owning `String` list, and a reference list. Sorted after
+/// `Ticker`, so the editor's behaviour manifest keeps `Ticker` first.
+///
+/// `tags` starts non-empty on purpose. `Default` runs before authored values are
+/// overlaid, so a host that authors `tags = []` and reads back an empty list has
+/// proved an authored empty array is a value in its own right rather than a
+/// missing field.
+///
+/// Every allocation these fields own - the `Vec` buffers and the `String`s inside
+/// `tags` - is made by *this* library's allocator inside its own deserialize
+/// thunk, and freed by its own drop thunk. The host only ever hands over borrowed
+/// payload bytes and reads back a byte copy, so nothing crosses allocators.
+#[script]
+#[derive(Clone)]
+struct Trail {
+    #[field]
+    weights: Vec<f32>,
+    #[field]
+    tags: Vec<String>,
+    #[field]
+    targets: Vec<NodeRef>,
+}
+
+impl Default for Trail {
+    fn default() -> Self {
+        Self {
+            weights: Vec::new(),
+            tags: vec!["unauthored".to_owned()],
+            targets: Vec::new(),
+        }
+    }
+}
+
+impl Update for Trail {
+    fn update(&mut self, _cx: &mut ScriptCtx) {
+        let targets = self
+            .targets
+            .iter()
+            .map(|target| target.uuid().to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let summary = format!("{:?}|{:?}|{targets}", self.weights, self.tags);
+        if let Ok(mut slot) = TRAIL_SUMMARY.lock() {
+            *slot = summary;
+        }
+    }
+}
+
 // Emit the `_acacia_scripts` script payload symbol for the host to probe.
 export_scripts!();
 
@@ -116,12 +176,40 @@ pub extern "C" fn script_plugin_last_delta_bits() -> u32 {
     LAST_DELTA_BITS.load(Ordering::SeqCst)
 }
 
+/// Copy what `Trail::update` last saw in its list fields into `out`, and return
+/// the summary's full byte length (so a short buffer is detectable rather than
+/// silently truncating). Nothing is handed out by pointer: the plugin's own
+/// `String` stays plugin-side and the host owns the destination buffer.
+///
+/// # Safety
+///
+/// When `cap > 0`, `out` must point to `cap` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn script_plugin_trail_summary(out: *mut u8, cap: usize) -> usize {
+    let summary = match TRAIL_SUMMARY.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    let bytes = summary.as_bytes();
+    let copied = bytes.len().min(cap);
+    if copied > 0 && !out.is_null() {
+        // SAFETY: the caller guarantees `out` is writable for `cap` bytes, and
+        // `copied <= cap`; the source is this library's own buffer, so the two
+        // regions cannot overlap.
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, copied) };
+    }
+    bytes.len()
+}
+
 /// Reset the observations so a test starts from a known baseline.
 #[no_mangle]
 pub extern "C" fn script_plugin_reset() {
     UPDATE_COUNT.store(0, Ordering::SeqCst);
     DESTROY_COUNT.store(0, Ordering::SeqCst);
     LAST_DELTA_BITS.store(MISSING_DELTA_BITS, Ordering::SeqCst);
+    if let Ok(mut slot) = TRAIL_SUMMARY.lock() {
+        slot.clear();
+    }
 }
 
 // The ordinary plugin manifest, so the acacia-dylib loader accepts this as a
@@ -134,6 +222,7 @@ export_lib! {
         script_plugin_update_count,
         script_plugin_destroy_count,
         script_plugin_last_delta_bits,
+        script_plugin_trail_summary,
         script_plugin_reset,
     ],
 }

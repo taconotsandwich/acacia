@@ -62,7 +62,7 @@ use crate::ctx::ScriptCtx;
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x4D3A_9E17;
+pub const SCRIPT_ABI_REVISION: u32 = 0xB7C1_5E42;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -270,10 +270,24 @@ impl FieldKind {
     }
 }
 
+/// [`FieldMeta::flags`] bit: the field holds a `Vec` of [`FieldMeta::kind`]
+/// rather than a single value.
+///
+/// List-ness is a *flag* and not nineteen more [`FieldKind`] variants because
+/// the two axes really are independent - element type and arity - and keeping
+/// them independent means every consumer that already maps a kind to an editor
+/// type keeps working, gaining one orthogonal question to ask instead of a
+/// doubled match.
+pub const FIELD_FLAG_LIST: u32 = 1 << 0;
+
+/// Every [`FieldMeta::flags`] bit this ABI revision defines. The host rejects a
+/// manifest that sets any other bit rather than silently ignoring it.
+pub const FIELD_FLAGS_KNOWN: u32 = FIELD_FLAG_LIST;
+
 /// One authored `#[field]`'s metadata: its authored key (a UTF-8 byte span, like
-/// [`AccessName`]) and its [`FieldKind`]. The derive emits a `static [FieldMeta;
-/// N]` per script in `#[field]` declaration order; [`ScriptRecord::fields`]
-/// points at it.
+/// [`AccessName`]), its element [`FieldKind`], and its flags. The derive emits a
+/// `static [FieldMeta; N]` per script in `#[field]` declaration order;
+/// [`ScriptRecord::fields`] points at it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FieldMeta {
@@ -281,9 +295,13 @@ pub struct FieldMeta {
     pub name_ptr: *const u8,
     /// Number of bytes in the key.
     pub name_len: usize,
-    /// The field's [`FieldKind`] as its raw `u32` discriminant. The host
-    /// validates it with [`FieldKind::from_u32`].
+    /// The field's [`FieldKind`] as its raw `u32` discriminant - the *element*
+    /// kind when [`FIELD_FLAG_LIST`] is set. The host validates it with
+    /// [`FieldKind::from_u32`].
     pub kind: u32,
+    /// Field flags: [`FIELD_FLAG_LIST`], or `0`. Occupies the padding `kind`
+    /// left behind, so carrying it costs nothing on a 64-bit target.
+    pub flags: u32,
 }
 
 // SAFETY: FieldMeta is a (pointer, length) pair into immutable plugin
@@ -399,10 +417,10 @@ const PTR: usize = size_of::<usize>();
 const _: () = {
     assert!(size_of::<AccessName>() == 2 * PTR);
     assert!(size_of::<AccessList>() == 2 * PTR);
-    // FieldMeta is (ptr, len, u32) = 2 pointers plus a `u32` that pads out to a
-    // third pointer slot on every target (align == PTR), so 3 * PTR both on
-    // 64-bit hosts and 32-bit wasm.
-    assert!(size_of::<FieldMeta>() == 3 * PTR);
+    // FieldMeta is (ptr, len, u32, u32) = 2 pointers plus two `u32`s. The flags
+    // word occupies the tail padding the kind used to leave, so this is 3 * PTR
+    // on a 64-bit host and 4 * PTR on 32-bit wasm - `2 * PTR + 8` on both.
+    assert!(size_of::<FieldMeta>() == 2 * PTR + 8);
     // ScriptRecord occupies 29 pointer-sized slots in the current layout.
     assert!(size_of::<ScriptRecord>() == 29 * PTR);
     assert!(size_of::<ScriptManifest>() == 3 * PTR);
@@ -431,7 +449,7 @@ mod tests {
 
     #[test]
     fn abi_revision_is_pinned() {
-        assert_eq!(SCRIPT_ABI_REVISION, 0x4D3A_9E17);
+        assert_eq!(SCRIPT_ABI_REVISION, 0xB7C1_5E42);
     }
 
     #[test]
@@ -450,9 +468,19 @@ mod tests {
 
     #[test]
     fn field_meta_size_and_align_pinned() {
-        // (ptr, len, u32) padded to three pointer slots on the 64-bit host.
+        // (ptr, len, u32, u32): the flags word fills what used to be tail
+        // padding, so the 64-bit host size is unchanged at three pointer slots.
         assert_eq!(size_of::<FieldMeta>(), 24);
         assert_eq!(align_of::<FieldMeta>(), 8);
+    }
+
+    #[test]
+    fn field_flags_are_a_disjoint_known_set() {
+        assert_eq!(FIELD_FLAG_LIST, 1);
+        assert_eq!(FIELD_FLAGS_KNOWN, FIELD_FLAG_LIST);
+        // Anything outside the known set must be visible as unknown, which is
+        // what the registry rejects a manifest on.
+        assert_ne!(0b10 & !FIELD_FLAGS_KNOWN, 0);
     }
 
     #[test]

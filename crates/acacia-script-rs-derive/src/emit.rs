@@ -102,15 +102,18 @@ pub fn script(input: &ScriptInput) -> TokenStream {
 
             // The authored-field metadata table: one
             // `FieldMeta` per `#[field]`, in declaration order, pairing the
-            // authored key with the type's `FieldValue::KIND`. Const-evaluable
-            // (both `field_meta` and `KIND` are const), so it is a plain static
-            // the record points at. Empty (`[_; 0]`) for a field-less script.
+            // authored key with the type's `FieldValue::KIND` and `IS_LIST` (for
+            // a `Vec<T>` field the kind is `T`'s and the list flag is set).
+            // Const-evaluable (`field_meta` and both consts are const), so it is
+            // a plain static the record points at. Empty (`[_; 0]`) for a
+            // field-less script.
             static __ACACIA_FIELDS:
                 [::acacia_script_rs::__private::FieldMeta; #field_count] = [
                 #(
                     ::acacia_script_rs::__private::field_meta(
                         #field_keys,
                         <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
+                        <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
                     )
                 ),*
             ];

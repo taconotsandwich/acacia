@@ -142,18 +142,28 @@ fn clone_thunk_deep_copies_and_is_independent() {
 
 #[test]
 fn field_metadata_round_trips_through_the_registry() {
-    // A record advertising two authored fields exactly as the derive emits
-    // them. The registry mirrors runtime schema without materializing defaults.
-    static FIELDS: [FieldMeta; 2] = [
+    // A record advertising three authored fields exactly as the derive emits
+    // them - including a `Vec<Vec3>`, which rides as the element kind plus the
+    // list flag. The registry mirrors runtime schema without materializing
+    // defaults.
+    static FIELDS: [FieldMeta; 3] = [
         FieldMeta {
             name_ptr: b"speed".as_ptr(),
             name_len: 5,
             kind: FieldKind::F32 as u32,
+            flags: 0,
         },
         FieldMeta {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
             kind: FieldKind::NodeRef as u32,
+            flags: 0,
+        },
+        FieldMeta {
+            name_ptr: b"waypoints".as_ptr(),
+            name_len: 9,
+            kind: FieldKind::Vec3 as u32,
+            flags: FIELD_FLAG_LIST,
         },
     ];
     let record = ScriptRecord {
@@ -170,11 +180,43 @@ fn field_metadata_round_trips_through_the_registry() {
         .get(ScriptTypeId::from_name("test_game::Mover"))
         .unwrap();
     let fields = entry.fields();
-    assert_eq!(fields.len(), 2);
+    assert_eq!(fields.len(), 3);
     assert_eq!(fields[0].name, "speed");
     assert_eq!(fields[0].kind, FieldKind::F32);
+    assert!(!fields[0].list);
     assert_eq!(fields[1].name, "target");
     assert_eq!(fields[1].kind, FieldKind::NodeRef);
+    assert!(!fields[1].list);
+    // The list field keeps its element kind and adds the arity, so a consumer
+    // that only understands kinds still reads `Vec3` here.
+    assert_eq!(fields[2].name, "waypoints");
+    assert_eq!(fields[2].kind, FieldKind::Vec3);
+    assert!(fields[2].list);
+}
+
+#[test]
+fn an_unknown_field_flag_is_rejected() {
+    // A flag bit this revision does not define must be refused rather than
+    // dropped: the plugin meant something by it that the host cannot honour.
+    static BAD_FIELDS: [FieldMeta; 1] = [FieldMeta {
+        name_ptr: b"mystery".as_ptr(),
+        name_len: 7,
+        kind: FieldKind::Bool as u32,
+        flags: 0b1010,
+    }];
+    let record = ScriptRecord {
+        fields: BAD_FIELDS.as_ptr(),
+        field_count: BAD_FIELDS.len(),
+        ..bare_record("test_game::Mover")
+    };
+    let m = manifest(std::slice::from_ref(&record));
+    let mut registry = NativeScriptRegistry::new();
+    // SAFETY: valid manifest for the call.
+    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    assert!(
+        matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("unknown field flags 0xa")),
+        "expected an unknown-field-flags error, got {err:?}"
+    );
 }
 
 #[test]
@@ -197,6 +239,7 @@ fn an_unknown_field_kind_is_rejected() {
         name_ptr: b"mystery".as_ptr(),
         name_len: 7,
         kind: 9999,
+        flags: 0,
     }];
     let record = ScriptRecord {
         fields: BAD_FIELDS.as_ptr(),
@@ -219,6 +262,7 @@ fn empty_field_name_is_rejected() {
         name_ptr: b"".as_ptr(),
         name_len: 0,
         kind: FieldKind::Bool as u32,
+        flags: 0,
     }];
     let record = ScriptRecord {
         fields: fields.as_ptr(),
@@ -240,6 +284,7 @@ fn reserved_metadata_field_name_is_rejected() {
         name_ptr: b"__acacia".as_ptr(),
         name_len: 8,
         kind: FieldKind::Bool as u32,
+        flags: 0,
     }];
     let record = ScriptRecord {
         fields: fields.as_ptr(),
@@ -262,11 +307,13 @@ fn duplicate_field_names_are_rejected() {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
             kind: FieldKind::NodeRef as u32,
+            flags: 0,
         },
         FieldMeta {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
             kind: FieldKind::NodeRef as u32,
+            flags: 0,
         },
     ];
     let record = ScriptRecord {

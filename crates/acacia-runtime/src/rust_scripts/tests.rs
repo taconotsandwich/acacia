@@ -33,6 +33,8 @@ use acacia_app::App;
 #[cfg(feature = "native-plugin-dylib")]
 use acacia_app::{MinimalPlugins, Time};
 #[cfg(feature = "native-plugin-dylib")]
+use acacia_scripting_core::field_tlv::AuthoredValue;
+#[cfg(feature = "native-plugin-dylib")]
 use acacia_scripting_core::time::TimeResource;
 #[cfg(feature = "native-plugin-dylib")]
 use acacia_scripting_core::PendingScriptFields;
@@ -50,6 +52,10 @@ use super::{plugin_bears_scripts, run_native_boot_attach};
 // hyphens normalized to underscores by the `#[script]` derive.
 #[cfg(feature = "native-plugin-dylib")]
 const TICKER: &str = "script_plugin::Ticker";
+
+/// The fixture's list-field script.
+#[cfg(feature = "native-plugin-dylib")]
+const TRAIL: &str = "script_plugin::Trail";
 
 #[cfg(feature = "acacia-render")]
 #[test]
@@ -382,6 +388,89 @@ fn a_rust_only_script_host_drives_the_script_clock() {
         "elapsed must advance across frames"
     );
     assert_eq!(time.frame_count, 2);
+}
+
+/// Read the fixture's `Trail` summary back across the FFI boundary.
+///
+/// The plugin copies its bytes into a host-owned buffer and returns the full
+/// length, so the host never takes ownership of anything the plugin allocated.
+#[cfg(feature = "native-plugin-dylib")]
+fn read_trail_summary(app: &App) -> String {
+    let registry = app
+        .world
+        .get_resource::<DylibRegistry>()
+        .expect("DylibRegistry is present after a plugin load");
+    // SAFETY: the fixture exports this as `unsafe extern "C" fn(*mut u8, usize) -> usize`.
+    let copy_out = unsafe {
+        registry.symbol_value::<unsafe extern "C" fn(*mut u8, usize) -> usize>(
+            "script_plugin",
+            b"script_plugin_trail_summary\0",
+        )
+    }
+    .expect("summary symbol lookup should not error")
+    .expect("summary symbol should be present");
+
+    let mut buffer = vec![0u8; 512];
+    // SAFETY: `buffer` is writable for its full length.
+    let len = unsafe { copy_out(buffer.as_mut_ptr(), buffer.len()) };
+    assert!(len <= buffer.len(), "the summary buffer was too small");
+    buffer.truncate(len);
+    String::from_utf8(buffer).expect("the fixture writes UTF-8")
+}
+
+/// Authored `Vec` fields survive the crossing into a real plugin dylib.
+///
+/// The lists are decoded by the plugin's own deserialize thunk, so their
+/// buffers (and the `String`s inside them) belong to the plugin's allocator; the
+/// host only ever passes borrowed payload bytes in and copies text out. Nothing
+/// here can pass unless the whole path works: TLV arrays in the staged payload,
+/// the element readers inside the plugin, and the plugin's own drop on despawn.
+///
+/// The authored empty `tags` array is load-bearing: `Trail::default()` puts one
+/// entry there, so reading back an empty list proves an authored `[]` is a value
+/// rather than an absent field.
+#[cfg(feature = "native-plugin-dylib")]
+#[test]
+fn authored_list_fields_reach_a_script_in_a_plugin_dylib() {
+    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
+    let dylib = build_fixture("script-plugin");
+    let mut app = App::new();
+    app.load_dylib_plugin(&dylib)
+        .expect("the script plugin should load through the native vehicle");
+    reset_counters(&app, "script_plugin", b"script_plugin_reset\0");
+
+    wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
+
+    const TARGET: &str = "6f1d2e3c-4b5a-4c7d-8e9f-0a1b2c3d4e5f";
+    let payload = acacia_scripting_core::field_tlv::encode_fields(&[
+        (
+            "weights".to_owned(),
+            AuthoredValue::Array(vec![AuthoredValue::Float(1.5), AuthoredValue::Integer(-2)]),
+        ),
+        ("tags".to_owned(), AuthoredValue::Array(Vec::new())),
+        (
+            "targets".to_owned(),
+            AuthoredValue::Array(vec![AuthoredValue::Str(TARGET.to_owned())]),
+        ),
+    ]);
+
+    PendingScriptFields::register(&mut app.world);
+    let entity = app.world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields_with_enabled(TRAIL.to_owned(), payload, true);
+    app.world.add_component(entity, pending);
+    run_native_boot_attach(&mut app).expect("boot attach should succeed");
+
+    app.run_once();
+    assert_eq!(
+        read_trail_summary(&app),
+        format!("[1.5, -2.0]|[]|{TARGET}"),
+        "the plugin must see the authored lists it was staged, element for element"
+    );
+
+    // Despawn drops the instance through the plugin's own drop thunk, freeing the
+    // list buffers with the allocator that made them.
+    assert!(app.world.despawn(entity), "the entity should despawn");
 }
 
 /// A plain native plugin (no script payload) is not treated as script-bearing,

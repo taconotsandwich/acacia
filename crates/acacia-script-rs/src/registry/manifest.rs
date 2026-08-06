@@ -4,7 +4,10 @@ use std::collections::HashSet;
 
 use acacia_scripting_core::CallbackMask;
 
-use crate::abi::{AccessList, CallbackThunk, FieldKind, FieldMeta, ScriptRecord};
+use crate::abi::{
+    AccessList, CallbackThunk, FieldKind, FieldMeta, ScriptRecord, FIELD_FLAGS_KNOWN,
+    FIELD_FLAG_LIST,
+};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 
@@ -169,7 +172,19 @@ unsafe fn read_field_metas(
                     meta.kind
                 ),
             })?;
-        out.push(ScriptFieldInfo { name, kind });
+        // Refuse a flag this revision does not define rather than ignoring it: a
+        // plugin that sets one means something by it, and quietly dropping the
+        // meaning is how a field silently loses its arity.
+        let unknown = meta.flags & !FIELD_FLAGS_KNOWN;
+        if unknown != 0 {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` field `{name}` has unknown field flags {unknown:#x}"
+                ),
+            });
+        }
+        let list = meta.flags & FIELD_FLAG_LIST != 0;
+        out.push(ScriptFieldInfo { name, kind, list });
     }
     Ok(out)
 }

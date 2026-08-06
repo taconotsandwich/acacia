@@ -56,8 +56,11 @@ pub struct ScriptFieldInfo {
     /// The field's authored key (the struct member name).
     pub name: String,
     /// The field's editor kind, recovered and validated via
-    /// [`FieldKind::from_u32`].
+    /// [`FieldKind::from_u32`]. For a list field this is the *element* kind.
     pub kind: FieldKind,
+    /// Whether the field holds a `Vec` of [`Self::kind`] rather than a single
+    /// value (the [`FIELD_FLAG_LIST`](crate::abi::FIELD_FLAG_LIST) flag).
+    pub list: bool,
 }
 
 /// A claim on a [`ScriptTypeId`] by a *foreign* (non-Rust) scripting language,

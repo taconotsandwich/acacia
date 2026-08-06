@@ -14,7 +14,7 @@ use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 use super::*;
 use crate::abi::{
     AccessList, AccessName, DeserializeStatus, FieldKind, FieldMeta, ScriptManifest, ScriptRecord,
-    SCRIPT_ABI_REVISION,
+    FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
 };
 use crate::callbacks::Update;
 use crate::ctx::{ScriptCtx, ScriptSeams};

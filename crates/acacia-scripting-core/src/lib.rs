@@ -58,7 +58,7 @@ pub mod time;
 #[cfg(feature = "managed")]
 pub mod types;
 
-pub use authored_fields::{AuthoredFieldError, AuthoredScriptFields};
+pub use authored_fields::{AuthoredElement, AuthoredFieldError, AuthoredScriptFields};
 #[cfg(feature = "managed")]
 pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
 #[cfg(feature = "managed")]

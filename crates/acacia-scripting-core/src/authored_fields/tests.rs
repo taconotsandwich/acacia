@@ -195,3 +195,111 @@ fn display_names_the_field_and_type() {
     assert!(text.contains("hp"), "{text}");
     assert!(text.contains("i32"), "{text}");
 }
+
+// ---- Lists -----------------------------------------------------------------
+
+#[test]
+fn lists_read_every_supported_element_kind() {
+    let f = fields(concat!(
+        "flags = [true, false]\n",
+        "counts = [1, 2, 3]\n",
+        "speeds = [1.5, 2, -0.25]\n",
+        "names = [\"alpha\", \"beta\"]\n",
+        "initials = [\"a\", \"b\"]\n",
+        "big = [\"18446744073709551615\", 7]\n",
+        "waypoints = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]\n",
+        "spins = [[0.0, 0.0, 0.0, 1.0]]\n",
+    ));
+    assert_eq!(f.read_list::<bool>("flags").unwrap(), Some(vec![true, false]));
+    assert_eq!(f.read_list::<i32>("counts").unwrap(), Some(vec![1, 2, 3]));
+    assert_eq!(f.read_list::<u8>("counts").unwrap(), Some(vec![1, 2, 3]));
+    assert_eq!(
+        f.read_list::<f32>("speeds").unwrap(),
+        Some(vec![1.5, 2.0, -0.25])
+    );
+    assert_eq!(
+        f.read_list::<f64>("speeds").unwrap(),
+        Some(vec![1.5, 2.0, -0.25])
+    );
+    assert_eq!(
+        f.read_list::<String>("names").unwrap(),
+        Some(vec!["alpha".to_owned(), "beta".to_owned()])
+    );
+    assert_eq!(f.read_list::<char>("initials").unwrap(), Some(vec!['a', 'b']));
+    // The large-`u64` decimal-string escape hatch works per element too.
+    assert_eq!(f.read_list::<u64>("big").unwrap(), Some(vec![u64::MAX, 7]));
+    assert_eq!(
+        f.read_list::<Vec3>("waypoints").unwrap(),
+        Some(vec![Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0)])
+    );
+    assert_eq!(
+        f.read_list::<Quat>("spins").unwrap(),
+        Some(vec![Quat::from_xyzw(0.0, 0.0, 0.0, 1.0)])
+    );
+}
+
+#[test]
+fn an_empty_list_is_a_value_and_an_absent_list_is_not() {
+    // TOML's `[]` carries no element type, and it does not need to: the reader
+    // knows what it is filling. Empty reads as an empty Vec; absent stays None
+    // so the member keeps its `Default`.
+    let f = fields("empty = []\n");
+    assert_eq!(f.read_list::<f32>("empty").unwrap(), Some(Vec::new()));
+    assert_eq!(f.read_list::<String>("empty").unwrap(), Some(Vec::new()));
+    assert_eq!(f.read_list::<Vec3>("empty").unwrap(), Some(Vec::new()));
+    assert_eq!(f.read_list::<f32>("absent").unwrap(), None);
+}
+
+#[test]
+fn a_non_array_list_field_names_the_list_type() {
+    let f = fields("speeds = 2.5\n");
+    let err = f.read_list::<f32>("speeds").unwrap_err();
+    assert!(
+        matches!(&err, AuthoredFieldError::TypeMismatch { field, expected, .. }
+            if field == "speeds" && *expected == "Vec<f32>"),
+        "{err:?}"
+    );
+    assert!(err.to_string().contains("found a float"), "{err}");
+}
+
+#[test]
+fn a_bad_element_is_reported_against_its_index() {
+    let f = fields("speeds = [1.0, \"nope\", 3.0]\n");
+    let err = f.read_list::<f32>("speeds").unwrap_err();
+    assert!(
+        matches!(&err, AuthoredFieldError::TypeMismatch { field, expected, .. }
+            if field == "speeds[1]" && *expected == "f32"),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn element_rules_are_the_scalar_rules() {
+    // Out of range, non-finite, and wrong arity all fail as elements exactly as
+    // they fail as whole fields.
+    let out_of_range = fields("counts = [1, 999]\n");
+    assert!(out_of_range.read_list::<u8>("counts").is_err());
+    assert!(out_of_range.read_list::<i32>("counts").is_ok());
+
+    let non_finite = fields("speeds = [1.0, nan]\n");
+    assert!(non_finite.read_list::<f32>("speeds").is_err());
+
+    let short_vector = fields("waypoints = [[1.0, 2.0]]\n");
+    assert!(short_vector.read_list::<Vec3>("waypoints").is_err());
+    assert!(short_vector.read_list::<Vec2>("waypoints").is_ok());
+}
+
+#[test]
+fn a_list_of_arrays_is_never_a_nested_list() {
+    // `[[1.0, 2.0, 3.0]]` is a one-element `Vec<Vec3>`, and there is no reading
+    // of it as a list of lists: no `Vec<T>` implements `AuthoredElement`, so
+    // `read_list::<Vec<f32>>` does not compile. Reading the inner array as a
+    // scalar element of a flat list is the mismatch that proves the same thing
+    // at run time.
+    let f = fields("waypoints = [[1.0, 2.0, 3.0]]\n");
+    let err = f.read_list::<f32>("waypoints").unwrap_err();
+    assert!(
+        matches!(&err, AuthoredFieldError::TypeMismatch { field, .. } if field == "waypoints[0]"),
+        "{err:?}"
+    );
+}

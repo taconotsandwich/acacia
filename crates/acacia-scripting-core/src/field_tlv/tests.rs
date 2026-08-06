@@ -119,3 +119,62 @@ fn toml_bridge_empty_table_keeps_v1_header() {
     assert_eq!(bytes, [FIELD_TLV_FORMAT, 0, 0, 0, 0]);
     assert!(decode_value_table(&bytes).unwrap().is_empty());
 }
+
+// ---- Lists -----------------------------------------------------------------
+
+#[test]
+fn list_values_round_trip_including_the_empty_list() {
+    // The three shapes a `Vec<T>` field arrives in: fixed-width elements, heap
+    // elements, and nothing at all. An empty list is a complete value - tag plus
+    // a zero count - so no element type has to be recovered from elsewhere.
+    let input = entries(vec![
+        (
+            "speeds",
+            AuthoredValue::Array(vec![
+                AuthoredValue::Float(1.5),
+                AuthoredValue::Float(-0.25),
+            ]),
+        ),
+        (
+            "names",
+            AuthoredValue::Array(vec![
+                AuthoredValue::Str("alpha".to_owned()),
+                AuthoredValue::Str(String::new()),
+            ]),
+        ),
+        ("empty", AuthoredValue::Array(Vec::new())),
+    ]);
+    let bytes = encode_fields(&input);
+    assert_eq!(decode_fields(&bytes).unwrap(), input);
+}
+
+#[test]
+fn an_empty_list_is_a_tag_and_a_zero_count() {
+    let bytes = encode_fields(&entries(vec![(
+        "e",
+        AuthoredValue::Array(Vec::new()),
+    )]));
+    assert_eq!(
+        bytes,
+        [
+            FIELD_TLV_FORMAT, //
+            1, 0, 0, 0, // one entry
+            1, 0, 0, 0, b'e', // key
+            TAG_ARRAY, 0, 0, 0, 0, // an array of nothing
+        ]
+    );
+}
+
+#[test]
+fn a_list_of_vectors_round_trips_as_an_array_of_arrays() {
+    // `Vec<Vec3>` and friends: the outer array is the list, each inner array is
+    // one element's components. Nothing in the codec distinguishes the two, and
+    // nothing needs to - the reader knows which level is which.
+    let text = r#"
+        waypoints = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
+        empty = []
+    "#;
+    let table: acacia_binary::Table = toml::from_str(text).expect("valid TOML");
+    let bytes = encode_value_table(&table);
+    assert_eq!(decode_value_table(&bytes).expect("valid TLV"), table);
+}

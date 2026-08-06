@@ -18,6 +18,7 @@ use acacia_script_rs::{
     NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName,
     ScriptSeams, Start, Update,
 };
+use acacia_scripting_core::glam::Vec3;
 use acacia_scripting_core::{encode_fields, AuthoredValue};
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
@@ -108,6 +109,27 @@ struct Holder {
     _internal: bool,
 }
 
+/// A zero-callback holder of `Vec<T>` `#[field]`s, one per element flavour the
+/// collection rule admits: a fixed-width scalar, a heap-owning `String`, an
+/// array-shaped glam vector, and a reference. Every one of these must be
+/// accepted by the derive and stamped into the manifest as its *element* kind
+/// plus the list flag.
+#[script]
+#[derive(Default, Clone)]
+struct Collector {
+    #[field]
+    weights: Vec<f32>,
+    #[field]
+    tags: Vec<String>,
+    #[field]
+    waypoints: Vec<Vec3>,
+    #[field]
+    targets: Vec<NodeRef>,
+    // A scalar alongside the lists, so the manifest has to keep the two apart.
+    #[field]
+    label: String,
+}
+
 /// Declares access on every axis (and no callbacks).
 #[script(access(
     read(Position, Velocity),
@@ -156,7 +178,7 @@ export_scripts!();
 // --- Harness ---------------------------------------------------------------
 
 /// The number of `#[script]` types declared above.
-const SCRIPT_COUNT: usize = 6;
+const SCRIPT_COUNT: usize = 7;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")
@@ -198,7 +220,15 @@ fn ctx() -> ScriptCtx {
 fn manifest_registers_every_script() {
     let registry = load();
     assert_eq!(registry.len(), SCRIPT_COUNT);
-    for ty in ["Full", "Mover", "Holder", "Accessor", "Listener", "Spy"] {
+    for ty in [
+        "Full",
+        "Mover",
+        "Holder",
+        "Collector",
+        "Accessor",
+        "Listener",
+        "Spy",
+    ] {
         assert!(
             registry.contains(id_of(&derived(ty))),
             "{ty} should be registered under its derived name"
@@ -371,13 +401,16 @@ fn the_derive_emits_runtime_field_metadata() {
     // including the reference field's `NodeRef` kind. The non-`#[field]` member
     // (`_internal`) is absent.
     let fields = holder.fields();
-    let named: Vec<(&str, FieldKind)> = fields.iter().map(|f| (f.name.as_str(), f.kind)).collect();
+    let named: Vec<(&str, FieldKind, bool)> = fields
+        .iter()
+        .map(|f| (f.name.as_str(), f.kind, f.list))
+        .collect();
     assert_eq!(
         named,
         [
-            ("label", FieldKind::U32),
-            ("name", FieldKind::String),
-            ("target", FieldKind::NodeRef),
+            ("label", FieldKind::U32, false),
+            ("name", FieldKind::String, false),
+            ("target", FieldKind::NodeRef, false),
         ]
     );
 
@@ -385,6 +418,113 @@ fn the_derive_emits_runtime_field_metadata() {
     // absent so construction applies the script's real `Default` at runtime.
     let mover = registry.get(id_of(&derived("Mover"))).unwrap();
     assert!(mover.fields().is_empty());
+}
+
+#[test]
+fn the_derive_stamps_list_fields_as_element_kind_plus_arity() {
+    let registry = load();
+    let collector = registry.get(id_of(&derived("Collector"))).unwrap();
+
+    // Each `Vec<T>` carries `T`'s kind and the list flag; the scalar alongside
+    // them carries the same kind with the flag clear, which is the whole point
+    // of keeping element type and arity on separate axes.
+    let named: Vec<(&str, FieldKind, bool)> = collector
+        .fields()
+        .iter()
+        .map(|f| (f.name.as_str(), f.kind, f.list))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("weights", FieldKind::F32, true),
+            ("tags", FieldKind::String, true),
+            ("waypoints", FieldKind::Vec3, true),
+            ("targets", FieldKind::NodeRef, true),
+            ("label", FieldKind::String, false),
+        ]
+    );
+}
+
+#[test]
+fn the_derive_deserializes_authored_lists() {
+    let registry = load();
+    let collector = registry.get(id_of(&derived("Collector"))).unwrap();
+
+    let id = "0f7a1d64-5f0e-4c1f-9a3b-2b7c9f1d4e55";
+    let payload = encode_fields(&[
+        (
+            "weights".to_string(),
+            AuthoredValue::Array(vec![AuthoredValue::Float(1.5), AuthoredValue::Integer(2)]),
+        ),
+        (
+            "tags".to_string(),
+            AuthoredValue::Array(vec![
+                AuthoredValue::Str("alpha".to_string()),
+                AuthoredValue::Str("beta".to_string()),
+            ]),
+        ),
+        (
+            "waypoints".to_string(),
+            AuthoredValue::Array(vec![AuthoredValue::Array(vec![
+                AuthoredValue::Float(1.0),
+                AuthoredValue::Float(2.0),
+                AuthoredValue::Float(3.0),
+            ])]),
+        ),
+        (
+            "targets".to_string(),
+            AuthoredValue::Array(vec![AuthoredValue::Str(id.to_string())]),
+        ),
+    ]);
+    let mut c = Collector::default();
+    // SAFETY: live instance; `payload` is valid for its length.
+    let status = unsafe {
+        (collector.deserialize())(
+            (&mut c as *mut Collector).cast(),
+            payload.as_ptr(),
+            payload.len(),
+        )
+    };
+    assert!(status.is_ok());
+    assert_eq!(c.weights, [1.5, 2.0]);
+    assert_eq!(c.tags, ["alpha", "beta"]);
+    assert_eq!(c.waypoints, [Vec3::new(1.0, 2.0, 3.0)]);
+    assert_eq!(c.targets.len(), 1);
+    assert_eq!(c.targets[0].uuid().to_string(), id);
+    // The scalar alongside the lists was not authored, so it stays at Default.
+    assert!(c.label.is_empty());
+
+    // An authored empty array is a value in its own right, and a bad element is
+    // a hard mismatch reported against its index.
+    let empty = encode_fields(&[("tags".to_string(), AuthoredValue::Array(Vec::new()))]);
+    let mut c2 = Collector::default();
+    // SAFETY: live instance; `empty` is valid for its length.
+    let status = unsafe {
+        (collector.deserialize())(
+            (&mut c2 as *mut Collector).cast(),
+            empty.as_ptr(),
+            empty.len(),
+        )
+    };
+    assert!(status.is_ok());
+    assert!(c2.tags.is_empty());
+
+    let bad = encode_fields(&[(
+        "weights".to_string(),
+        AuthoredValue::Array(vec![
+            AuthoredValue::Float(1.0),
+            AuthoredValue::Str("nope".to_string()),
+        ]),
+    )]);
+    let mut c3 = Collector::default();
+    // SAFETY: live instance; `bad` is valid for its length.
+    let status = unsafe {
+        (collector.deserialize())((&mut c3 as *mut Collector).cast(), bad.as_ptr(), bad.len())
+    };
+    assert_eq!(
+        status,
+        acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH
+    );
 }
 
 #[test]
