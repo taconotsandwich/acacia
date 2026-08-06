@@ -26,8 +26,29 @@ fn write_stale_manifest(project: &Path, contents: &str) -> std::path::PathBuf {
 /// Everything the `script-plugin` fixture must put in the manifest, whichever
 /// path wrote it.
 fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
-    let behavior = &manifest["behaviors"][0];
-    assert_eq!(behavior["fullName"], "script_plugin::Ticker");
+    // The writer sorts by full name, so this is also the fixture's script set.
+    assert_eq!(
+        manifest["behaviors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|behavior| behavior["fullName"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            "script_plugin::InputCounter",
+            "script_plugin::Ticker",
+            "script_plugin::Trail",
+        ]
+    );
+
+    // The input-reading script carries no authored fields at all: a script whose
+    // whole state comes from an engine resource still reaches the editor.
+    assert_eq!(
+        manifest["behaviors"][0]["fields"].as_array().unwrap(),
+        &Vec::<serde_json::Value>::new()
+    );
+
+    let behavior = &manifest["behaviors"][1];
     let fields = behavior["fields"].as_array().unwrap();
     assert_eq!(
         fields
@@ -47,12 +68,10 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     assert_eq!(fields[2]["defaultValue"], serde_json::json!(""));
     assert_eq!(fields[3]["defaultValue"], serde_json::json!(""));
 
-    // The second fixture script carries list fields. Their element kind travels
-    // across the ABI on its own, so the manifest has to rebuild the array
-    // wrapper - and a list default has to survive as a real array, including a
-    // non-empty one.
-    let listy = &manifest["behaviors"][1];
-    assert_eq!(listy["fullName"], "script_plugin::Trail");
+    // One fixture script carries list fields. Their element kind travels across
+    // the ABI on its own, so the manifest has to rebuild the array wrapper - and
+    // a list default has to survive as a real array, including a non-empty one.
+    let listy = &manifest["behaviors"][2];
     let list_fields = listy["fields"].as_array().unwrap();
     assert_eq!(
         list_fields

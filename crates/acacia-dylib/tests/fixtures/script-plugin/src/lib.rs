@@ -19,12 +19,17 @@
 //! by this library's allocator inside its own deserialize thunk and freed by its
 //! own drop thunk, so the host can only observe them through a byte copy - which
 //! is exactly what `script_plugin_trail_summary` provides.
+//!
+//! A third script, `InputCounter`, reads the host's `InputResource` the same way
+//! and reports how many of its updates saw the Space key held, so a host test can
+//! drive keyboard state into a play session and watch a real plugin script react.
 
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use acacia_core::{AssetRef, Resource};
 use acacia_dylib::export_lib;
+use acacia_input::{ControlId, InputResource};
 use acacia_script_rs::{
     export_scripts, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update,
 };
@@ -34,6 +39,12 @@ use acacia_script_rs::{
 // a known baseline.
 static UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
 static DESTROY_COUNT: AtomicUsize = AtomicUsize::new(0);
+/// How many `InputCounter::update` calls resolved the host's `InputResource`.
+/// A host test reads this to tell "the script never ran" apart from "the script
+/// ran and read nothing held".
+static INPUT_UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
+/// Of those, how many saw [`SPACE_CONTROL`] held.
+static INPUT_HELD_COUNT: AtomicUsize = AtomicUsize::new(0);
 /// The `delta_time` this library last read out of the host's `TimeResource`,
 /// stored as raw `f32` bits so it can cross the FFI boundary as one integer.
 /// Sentinel `MISSING_DELTA_BITS` means the lookup returned `None`.
@@ -161,6 +172,38 @@ impl Update for Trail {
     }
 }
 
+/// The control path the host mints for an injected Space key press. It is only
+/// interned once the host applies a first keyboard event, so a missing entry is
+/// the ordinary "nothing has been pressed yet" state, not a fault.
+const SPACE_CONTROL: &str = "Keyboard/Space";
+
+/// A native script that reads live keyboard state out of the host's
+/// `InputResource` and counts the updates that saw Space held.
+///
+/// Same `resource_read` shape as `Ticker`, against a resource the host only has
+/// when the input package is in the graph - so this covers the second entry in
+/// the host's resource allowlist across a real plugin boundary, and lets a play
+/// session drive input into a Rust script the same way it drives a C# one.
+#[script(access(resource_read(InputResource)))]
+#[derive(Default, Clone)]
+struct InputCounter;
+
+impl Update for InputCounter {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        let Some(input) = cx.resource::<InputResource>() else {
+            return;
+        };
+        INPUT_UPDATE_COUNT.fetch_add(1, Ordering::SeqCst);
+        let held = input
+            .interner
+            .lookup(SPACE_CONTROL)
+            .is_some_and(|id| input.raw_state.keyboard.is_held(ControlId(id)));
+        if held {
+            INPUT_HELD_COUNT.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+}
+
 // Emit the `_acacia_scripts` script payload symbol for the host to probe.
 export_scripts!();
 
@@ -181,6 +224,19 @@ pub extern "C" fn script_plugin_destroy_count() -> usize {
 #[no_mangle]
 pub extern "C" fn script_plugin_last_delta_bits() -> u32 {
     LAST_DELTA_BITS.load(Ordering::SeqCst)
+}
+
+/// Number of `InputCounter::update` calls that resolved the host's
+/// `InputResource`.
+#[no_mangle]
+pub extern "C" fn script_plugin_input_update_count() -> usize {
+    INPUT_UPDATE_COUNT.load(Ordering::SeqCst)
+}
+
+/// Of those, the number that saw Space held.
+#[no_mangle]
+pub extern "C" fn script_plugin_input_held_count() -> usize {
+    INPUT_HELD_COUNT.load(Ordering::SeqCst)
 }
 
 /// Copy what `Trail::update` last saw in its list fields into `out`, and return
@@ -213,6 +269,8 @@ pub unsafe extern "C" fn script_plugin_trail_summary(out: *mut u8, cap: usize) -
 pub extern "C" fn script_plugin_reset() {
     UPDATE_COUNT.store(0, Ordering::SeqCst);
     DESTROY_COUNT.store(0, Ordering::SeqCst);
+    INPUT_UPDATE_COUNT.store(0, Ordering::SeqCst);
+    INPUT_HELD_COUNT.store(0, Ordering::SeqCst);
     LAST_DELTA_BITS.store(MISSING_DELTA_BITS, Ordering::SeqCst);
     if let Ok(mut slot) = TRAIL_SUMMARY.lock() {
         slot.clear();
@@ -229,6 +287,8 @@ export_lib! {
         script_plugin_update_count,
         script_plugin_destroy_count,
         script_plugin_last_delta_bits,
+        script_plugin_input_update_count,
+        script_plugin_input_held_count,
         script_plugin_trail_summary,
         script_plugin_reset,
     ],
