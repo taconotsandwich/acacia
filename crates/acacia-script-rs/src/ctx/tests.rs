@@ -24,6 +24,7 @@ use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 use crate::ScriptTypeId;
 
+mod drift;
 mod events;
 mod resources;
 

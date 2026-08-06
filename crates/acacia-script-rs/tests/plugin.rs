@@ -10,13 +10,14 @@
 //! scripts.
 
 use std::alloc::{alloc, dealloc, Layout};
+use std::mem::{align_of, size_of};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World};
 use acacia_script_rs::{
-    combine, export_scripts, script, Awake, Callback, FieldKind, FixedUpdate, LateUpdate,
-    NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName,
-    ScriptSeams, Start, Update,
+    combine, export_scripts, script, AccessAxis, Awake, Callback, FieldKind, FixedUpdate,
+    LateUpdate, NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx,
+    ScriptName, ScriptSeams, Start, Update,
 };
 use acacia_scripting_core::glam::Vec3;
 use acacia_scripting_core::{encode_fields, AuthoredValue};
@@ -73,8 +74,9 @@ impl OnDestroy for Full {
     }
 }
 
-/// A partial script: only `Update` + `OnDestroy`.
-#[script]
+/// A partial script: only `Update` + `OnDestroy`, with an authored
+/// `execution_order` the manifest must carry.
+#[script(execution_order(-3))]
 #[derive(Default, Clone)]
 struct Mover {
     ticks: u32,
@@ -128,6 +130,23 @@ struct Collector {
     // A scalar alongside the lists, so the manifest has to keep the two apart.
     #[field]
     label: String,
+}
+
+/// The resource and event types the access-declaring scripts below name. The
+/// derive bakes a layout claim per resource/event access entry, so those axes'
+/// names must be real in-scope types (the component axes stay name-only:
+/// `Position` and friends below have no type here).
+struct Time {
+    _elapsed: f64,
+}
+struct Score {
+    _points: u64,
+}
+struct Bumped {
+    _by: u32,
+}
+struct Scored {
+    _amount: u32,
 }
 
 /// Declares access on every axis (and no callbacks).
@@ -549,4 +568,104 @@ fn an_event_read_alone_makes_a_script_declared() {
     assert!(listener.component_reads().is_empty());
     assert!(listener.resource_reads().is_empty());
     assert!(!listener.is_exclusive());
+}
+
+#[test]
+fn execution_order_rides_the_manifest() {
+    let registry = load();
+    let mover = registry.get(id_of(&derived("Mover"))).unwrap();
+    assert_eq!(mover.execution_order(), -3);
+    // Unannotated scripts default to 0.
+    let full = registry.get(id_of(&derived("Full"))).unwrap();
+    assert_eq!(full.execution_order(), 0);
+}
+
+#[test]
+fn the_derive_bakes_default_values_into_the_manifest() {
+    let registry = load();
+
+    // Scalar and reference fields: the `Default` values, rendered through the
+    // same encoding authored values use (a nil reference renders as "").
+    let holder = registry.get(id_of(&derived("Holder"))).unwrap();
+    let defaults: Vec<(&str, Option<&AuthoredValue>)> = holder
+        .fields()
+        .iter()
+        .map(|f| (f.name.as_str(), f.default.as_ref()))
+        .collect();
+    assert_eq!(
+        defaults,
+        [
+            ("label", Some(&AuthoredValue::Integer(0))),
+            ("name", Some(&AuthoredValue::Str(String::new()))),
+            ("target", Some(&AuthoredValue::Str(String::new()))),
+        ]
+    );
+
+    // List fields default to empty arrays - a value in its own right, distinct
+    // from an absent default.
+    let collector = registry.get(id_of(&derived("Collector"))).unwrap();
+    for field in collector.fields() {
+        let expected = if field.list {
+            AuthoredValue::Array(Vec::new())
+        } else {
+            AuthoredValue::Str(String::new())
+        };
+        assert_eq!(
+            field.default.as_ref(),
+            Some(&expected),
+            "unexpected default for `{}`",
+            field.name
+        );
+    }
+
+    // A field-less script ships no defaults blob at all.
+    let mover = registry.get(id_of(&derived("Mover"))).unwrap();
+    assert!(mover.fields().is_empty());
+}
+
+#[test]
+fn resource_and_event_access_bakes_layout_claims() {
+    let registry = load();
+    let accessor = registry.get(id_of(&derived("Accessor"))).unwrap();
+    let claims: Vec<(&str, AccessAxis, usize, usize)> = accessor
+        .layout_claims()
+        .iter()
+        .map(|c| (c.name.as_str(), c.axis, c.size, c.align))
+        .collect();
+    // One claim per resource/event entry, carrying this compilation graph's
+    // layout for the named type; the component axes carry none (a component
+    // name may be a sibling script's name, which is not a resolvable path).
+    assert_eq!(
+        claims,
+        [
+            (
+                "Time",
+                AccessAxis::ResourceRead,
+                size_of::<Time>(),
+                align_of::<Time>()
+            ),
+            (
+                "Score",
+                AccessAxis::ResourceWrite,
+                size_of::<Score>(),
+                align_of::<Score>()
+            ),
+            (
+                "Bumped",
+                AccessAxis::EventRead,
+                size_of::<Bumped>(),
+                align_of::<Bumped>()
+            ),
+            (
+                "Scored",
+                AccessAxis::EventRead,
+                size_of::<Scored>(),
+                align_of::<Scored>()
+            ),
+        ]
+    );
+
+    // A claim-less script's table is empty, not absent-with-garbage.
+    let full = registry.get(id_of(&derived("Full"))).unwrap();
+    assert!(full.layout_claims().is_empty());
 }

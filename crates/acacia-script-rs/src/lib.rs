@@ -112,9 +112,10 @@ pub use acacia_script_rs_derive::{export_scripts, script};
 
 pub use abi::{
     AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
-    DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest, ScriptRecord,
-    ScriptsManifestFn, FIELD_FLAGS_KNOWN, FIELD_FLAG_LIST, SCRIPTS_MANIFEST_SYMBOL,
-    SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
+    DropThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk, ScriptManifest, ScriptRecord,
+    ScriptsManifestFn, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
+    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAGS_KNOWN,
+    FIELD_FLAG_LIST, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
 };
 pub use access::{
     event_name, resolve_script_access, resource_name, AccessAxis, AccessResolveError,
@@ -134,8 +135,8 @@ pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
 pub use registry::{
-    ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry, RegistryError,
-    ScriptFieldInfo, ScriptTypeEntry,
+    DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry,
+    RegistryError, ScriptFieldInfo, ScriptTypeEntry,
 };
 pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,

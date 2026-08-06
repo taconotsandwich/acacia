@@ -62,8 +62,15 @@ impl Resource for Texture {}
 ///
 /// `Update` + `OnDestroy` still bump the process globals the host reads back
 /// through the exported getters below, so the lifecycle-wiring assertions are
-/// unchanged; the callbacks deliberately ignore `cx`.
-#[script]
+/// unchanged.
+///
+/// The declared `resource_read(TimeResource)` makes `Ticker` a *declared* script
+/// (host ticks it through a schedule node instead of the exclusive runner) and
+/// bakes a layout claim for `TimeResource` into the manifest - so loading this
+/// dylib exercises the registration-time claim validation and the resolve-time
+/// layout handshake against the real host across a real plugin boundary. The
+/// `execution_order` is likewise read back host-side from the loaded manifest.
+#[script(execution_order(-8), access(resource_read(TimeResource)))]
 #[derive(Default, Clone)]
 struct Ticker {
     /// A plain scalar field.

@@ -39,9 +39,10 @@
 //! schedule-thread flush barrier cannot read another thread's queue). At the
 //! barrier the executor calls each declared node's
 //! [`flush_commands`](System::flush_commands) **in registration order**, and the
-//! nodes are installed in ascending script-type-id order, so:
+//! nodes are installed in ascending `(execution_order, script type id)` order, so:
 //!
-//! - declared commands apply in ascending `script-type-id` order;
+//! - declared commands apply in ascending `(execution_order, script type id)`
+//!   order;
 //! - within a type, in the order the callbacks ran - all `Start`-pass commands
 //!   before the `Update`-pass commands, each in ascending entity index;
 //! - the exclusive tail runner (undeclared scripts) then runs and applies its own
@@ -511,9 +512,10 @@ mod tests;
 /// stage, keyed by the script's globally-unique type id), so a re-install upserts
 /// rather than duplicates.
 ///
-/// Nodes are installed in ascending script-type-id order, which fixes their
-/// registration order and hence the deterministic order the flush barrier applies
-/// their buffered commands (see the module docs).
+/// Nodes are installed in ascending `(execution_order, script type id)` order -
+/// the same key the exclusive runners sort by - which fixes their registration
+/// order and hence the deterministic order the flush barrier applies their
+/// buffered commands (see the module docs).
 pub fn install_declared_script_nodes(
     schedule: &mut Schedule,
     registry: &NativeScriptRegistry,
@@ -526,7 +528,7 @@ pub fn install_declared_script_nodes(
         .iter()
         .filter(|e| e.resolved_access().is_some() && e.component_type_id().is_some())
         .collect();
-    declared.sort_by_key(|e| e.type_id().0);
+    declared.sort_by_key(|e| (e.execution_order(), e.type_id().0));
 
     let mut installed = 0;
     for entry in declared {

@@ -29,6 +29,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_ecs::{Access, ComponentTypeId};
+use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::{
     CallbackMask, ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptTypeId,
 };
@@ -37,7 +38,7 @@ use crate::abi::{
     CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
     ScriptManifest, SCRIPT_ABI_REVISION,
 };
-use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
+use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 
@@ -51,7 +52,7 @@ use manifest::{build_entry, callback_index};
 /// [`crate::abi::FieldMeta`]. The editor's native behaviour manifest is built
 /// from these so each carries the field's authored key and its validated
 /// [`FieldKind`].
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct ScriptFieldInfo {
     /// The field's authored key (the struct member name).
     pub name: String,
@@ -61,6 +62,33 @@ pub struct ScriptFieldInfo {
     /// Whether the field holds a `Vec` of [`Self::kind`] rather than a single
     /// value (the [`FIELD_FLAG_LIST`](crate::abi::FIELD_FLAG_LIST) flag).
     pub list: bool,
+    /// The field's `Default`-rendered authored value, decoded from the record's
+    /// defaults blob and validated against [`Self::kind`] at registration.
+    /// `None` when the record shipped no defaults blob. Drives the editor's
+    /// native behaviour manifest so a freshly-added script shows its real
+    /// defaults instead of zeroes.
+    pub default: Option<AuthoredValue>,
+}
+
+/// A registered script's layout claim on one declared access name: the
+/// host-side mirror of a [`crate::abi::LayoutClaim`], validated at
+/// registration (known axis, name present in that axis's access list, no
+/// duplicates). Access resolution compares each claim against the host's own
+/// layout for the resolved type and rejects the script on mismatch, turning a
+/// plugin built against different engine sources into a loud wiring error
+/// instead of silent memory corruption.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DeclaredLayoutClaim {
+    /// The declared access name the claim attaches to (component name for the
+    /// component axes, `base_type_name` for the resource/event axes).
+    pub name: String,
+    /// Which access axis the claim covers - a resource and an event may share
+    /// a base name with different layouts, so a bare name is ambiguous.
+    pub axis: AccessAxis,
+    /// The plugin's `size_of` for the type behind [`Self::name`].
+    pub size: usize,
+    /// The plugin's `align_of` for the type behind [`Self::name`].
+    pub align: usize,
 }
 
 /// A claim on a [`ScriptTypeId`] by a *foreign* (non-Rust) scripting language,
@@ -147,6 +175,7 @@ pub struct ScriptTypeEntry {
     name: ScriptName,
     type_id: ScriptTypeId,
     callback_mask: CallbackMask,
+    execution_order: i32,
     size: usize,
     align: usize,
     construct: ConstructThunk,
@@ -160,6 +189,7 @@ pub struct ScriptTypeEntry {
     resource_writes: Vec<String>,
     event_reads: Vec<String>,
     fields: Vec<ScriptFieldInfo>,
+    layout_claims: Vec<DeclaredLayoutClaim>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
 }
@@ -178,6 +208,14 @@ impl ScriptTypeEntry {
     /// The callbacks this script implements.
     pub fn callback_mask(&self) -> CallbackMask {
         self.callback_mask
+    }
+
+    /// The script's authored execution order: lower runs earlier within a
+    /// callback phase, `0` is the default, negative values are allowed. Scripts
+    /// with equal order fall back to ascending [`Self::type_id`], so dispatch
+    /// stays deterministic either way.
+    pub fn execution_order(&self) -> i32 {
+        self.execution_order
     }
 
     /// `size_of` the script type (blob-column stride).
@@ -246,6 +284,13 @@ impl ScriptTypeEntry {
     /// script has no `#[field]`s). Drives the editor's native behaviour manifest.
     pub fn fields(&self) -> &[ScriptFieldInfo] {
         &self.fields
+    }
+
+    /// The script's validated layout claims (empty => the record shipped
+    /// none). Consumed by [`crate::access::resolve_script_access`], which
+    /// compares each claim against the host's layout for the resolved type.
+    pub fn layout_claims(&self) -> &[DeclaredLayoutClaim] {
+        &self.layout_claims
     }
 
     /// Whether the script declares no access on any axis (an *exclusive*
@@ -386,10 +431,14 @@ impl NativeScriptRegistry {
     /// `manifest` must use the current ABI revision for the duration of the
     /// call: `records` points to `record_count` initialized
     /// [`crate::abi::ScriptRecord`]s;
-    /// each `name_ptr`/access-name pointer references `len` valid UTF-8 bytes
-    /// that outlive the call; and the recorded thunks are the real ABI thunks.
-    /// This function only *reads* the manifest - it never invokes a thunk - so
-    /// the thunks need only be valid pointers here.
+    /// each `name_ptr`/access-name/layout-claim-name pointer references `len`
+    /// valid UTF-8 bytes that outlive the call; each record's `field_defaults`
+    /// span references `field_defaults_len` readable bytes and its
+    /// `layout_claims` pointer `layout_claim_count` initialized
+    /// [`crate::abi::LayoutClaim`]s, both outliving the call; and the recorded
+    /// thunks are the real ABI thunks. This function only *reads* the
+    /// manifest - it never invokes a thunk - so the thunks need only be
+    /// valid pointers here.
     pub unsafe fn register_manifest(
         &mut self,
         manifest: &ScriptManifest,

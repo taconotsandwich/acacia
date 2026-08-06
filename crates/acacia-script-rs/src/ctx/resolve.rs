@@ -49,6 +49,7 @@
 use std::any::TypeId;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::mem::{align_of, size_of};
 use std::sync::Arc;
 
 use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource};
@@ -111,10 +112,24 @@ impl ComponentIds {
         // it so tests can assert the seam is touched at most once per type.
         self.scans.set(self.scans.get().saturating_add(1));
         let name = T::name();
-        let id = registry
-            .iter()
-            .find(|info| info.name == name)
-            .map(|info| info.type_id)?;
+        let info = registry.iter().find(|info| info.name == name)?;
+        // The name matched, so the host will hand back a column this side casts
+        // to `&mut T`. A layout disagreement here means this compilation graph
+        // was built from different engine sources than the host - going on
+        // would be memory corruption, so fail loudly instead (the dispatcher's
+        // unwind boundary catches this, logs it, and skips the script).
+        let (size, align) = (size_of::<T>(), align_of::<T>());
+        assert!(
+            info.layout.size() == size && info.layout.align() == align,
+            "component `{name}` resolves with layout size {}/align {} on this side but the \
+             host registered it with size {}/align {}: the plugin was built against different \
+             engine sources; rebuild it against the running engine",
+            size,
+            align,
+            info.layout.size(),
+            info.layout.align(),
+        );
+        let id = info.type_id;
         self.cache.borrow_mut().insert(key, id);
         Some(id)
     }
@@ -179,7 +194,24 @@ impl ResourceIds {
         }
 
         self.lookups.set(self.lookups.get().saturating_add(1));
-        let accessor = self.registry.resolve(resource_name::<R>())?;
+        let name = resource_name::<R>();
+        let accessor = self.registry.resolve(name)?;
+        // The name matched, so the accessor's erased address is about to be
+        // cast to `&R`/`&mut R` on this side. A layout disagreement means this
+        // compilation graph was built from different engine sources than the
+        // host - fail loudly instead of corrupting memory (the dispatcher's
+        // unwind boundary catches this, logs it, and skips the script).
+        let (size, align) = (size_of::<R>(), align_of::<R>());
+        assert!(
+            accessor.size() == size && accessor.align() == align,
+            "resource `{name}` resolves with layout size {}/align {} on this side but the \
+             host exposed it with size {}/align {}: the plugin was built against different \
+             engine sources; rebuild it against the running engine",
+            size,
+            align,
+            accessor.size(),
+            accessor.align(),
+        );
         self.cache.borrow_mut().insert(key, accessor);
         Some(accessor)
     }
@@ -238,7 +270,23 @@ impl EventIds {
         }
 
         self.lookups.set(self.lookups.get().saturating_add(1));
-        let accessor = self.registry.resolve(event_name::<E>())?;
+        let name = event_name::<E>();
+        let accessor = self.registry.resolve(name)?;
+        // Same handshake as the component and resource seams: the reader's
+        // erased slice is about to be cast to `&[E]`, so a layout disagreement
+        // is memory corruption waiting - fail loudly (caught, logged, and the
+        // script skipped at the dispatcher's unwind boundary).
+        let (size, align) = (size_of::<E>(), align_of::<E>());
+        assert!(
+            accessor.size() == size && accessor.align() == align,
+            "event `{name}` resolves with layout size {}/align {} on this side but the \
+             host exposed it with size {}/align {}: the plugin was built against different \
+             engine sources; rebuild it against the running engine",
+            size,
+            align,
+            accessor.size(),
+            accessor.align(),
+        );
         self.cache.borrow_mut().insert(key, accessor);
         Some(accessor)
     }

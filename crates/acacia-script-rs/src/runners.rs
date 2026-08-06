@@ -31,10 +31,12 @@
 //!   *active in the hierarchy* ([`World::is_active_in_hierarchy`]). This is the
 //!   native analogue of the managed `phase_active_in_hierarchy` gate. See the
 //!   note on the managed per-script `enabled` flag below.
-//! - **Deterministic order.** Instances run in ascending
-//!   `(script type id, entity index)` order. The managed runner additionally
-//!   honors a per-type `execution_order`; native carries no such metadata yet,
-//!   so it uses the script type id as the stable, deterministic proxy.
+//! - **Deterministic order.** Script types run in ascending
+//!   `(execution_order, script type id)` order - the authored per-type
+//!   [`execution_order`](ScriptTypeEntry::execution_order) first (lower runs
+//!   earlier, `0` default, mirroring the managed runner's per-type
+//!   `execution_order`), the script type id as the stable tiebreak - and
+//!   instances within a type run in ascending entity-index order.
 //! - **Panic isolation.** Every callback goes through [`invoke_callback`], which
 //!   catches a script `panic!`, logs it, and continues - one bad script never
 //!   poisons the others in the pass (the C# "Tier 1" policy).
@@ -238,7 +240,8 @@ struct TickTypePlan<'a> {
 
 /// Build the update-runner plan: every script type with *any* tick callback
 /// (`Start`/`Update`/`FixedUpdate`/`LateUpdate`) that has a registered column,
-/// sorted by script type id, each with its active instances resolved.
+/// sorted by `(execution_order, script type id)`, each with its active
+/// instances resolved.
 fn collect_update_plan<'a>(
     world: &World,
     registry: &'a NativeScriptRegistry,
@@ -252,7 +255,7 @@ fn collect_update_plan<'a>(
             has_tick_callback(e) && e.component_type_id().is_some() && e.resolved_access().is_none()
         })
         .collect();
-    types.sort_by_key(|e| e.type_id().0);
+    types.sort_by_key(|e| (e.execution_order(), e.type_id().0));
 
     let states = world.get_resource::<NativeScriptStates>();
     types
@@ -278,8 +281,8 @@ fn collect_update_plan<'a>(
 }
 
 /// Build a tick-runner plan for `cb`: every script type implementing `cb` with a
-/// registered column, sorted by script type id, each with its active *and
-/// started* instances.
+/// registered column, sorted by `(execution_order, script type id)`, each with
+/// its active *and started* instances.
 fn collect_tick_plan<'a>(
     world: &World,
     registry: &'a NativeScriptRegistry,
@@ -292,7 +295,7 @@ fn collect_tick_plan<'a>(
         .filter(|e| e.resolved_access().is_none())
         .filter_map(|e| Some((e, e.callback(cb)?, e.component_type_id()?)))
         .collect();
-    types.sort_by_key(|(e, _, _)| e.type_id().0);
+    types.sort_by_key(|(e, _, _)| (e.execution_order(), e.type_id().0));
 
     let states = world.get_resource::<NativeScriptStates>();
     types

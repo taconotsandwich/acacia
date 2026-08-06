@@ -24,6 +24,7 @@ use crate::abi::{AccessList, AccessName, ScriptManifest, ScriptRecord, SCRIPT_AB
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 
+mod claims;
 mod events;
 
 // ---- Test scripts and engine-component / resource markers ------------------
@@ -90,6 +91,7 @@ fn record_ev<T: Default + Clone>(
         name_ptr: name.as_ptr(),
         name_len: name.len(),
         callback_mask: 0,
+        execution_order: 0,
         size: size_of::<T>(),
         align: align_of::<T>(),
         construct: construct_thunk::<T>,
@@ -126,6 +128,10 @@ fn record_ev<T: Default + Clone>(
         },
         fields: std::ptr::null(),
         field_count: 0,
+        field_defaults: std::ptr::null(),
+        field_defaults_len: 0,
+        layout_claims: std::ptr::null(),
+        layout_claim_count: 0,
     }
 }
 

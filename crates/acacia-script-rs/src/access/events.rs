@@ -55,20 +55,26 @@ use super::base_type_name;
 pub type EventReadFn =
     unsafe extern "C" fn(world: *mut c_void, out_len: *mut usize) -> Option<NonNull<u8>>;
 
-/// One exposed event stream's host-side identity: the real host [`TypeId`] plus
-/// the host-instantiated reader a script reaches the stream through.
+/// One exposed event stream's host-side identity: the real host [`TypeId`], the
+/// host's layout for the element type, and the host-instantiated reader a
+/// script reaches the stream through.
 ///
 /// # Layout trust
 ///
 /// The reader hands back an **erased** address the caller casts to its own
 /// `&[E]`. That is sound only because the host and a script plugin compile the
 /// *same* `E` from the same source tree with the same toolchain, so the element
-/// layouts are identical - the standing assumption the component and resource
-/// seams already make (see
-/// [`ResourceAccessor`](super::ResourceAccessor)); nothing here widens it.
+/// layouts are identical. The registry carries the host's
+/// [`size`](Self::size)/[`align`](Self::align) so that assumption is *checked*
+/// where a declaration carries a layout claim (access resolution) and at first
+/// runtime touch ([`EventIds::resolve`](crate::ctx::EventIds)), instead of
+/// being silently trusted - the same handshake the resource seam makes (see
+/// [`ResourceAccessor`](super::ResourceAccessor)).
 #[derive(Clone, Copy, Debug)]
 pub struct EventAccessor {
     type_id: TypeId,
+    size: usize,
+    align: usize,
     read: EventReadFn,
 }
 
@@ -77,6 +83,16 @@ impl EventAccessor {
     /// every resolved [`Access`](acacia_ecs::Access) event read are keyed by.
     pub fn type_id(&self) -> TypeId {
         self.type_id
+    }
+
+    /// The host's `size_of` for the event element type.
+    pub fn size(&self) -> usize {
+        self.size
+    }
+
+    /// The host's `align_of` for the event element type.
+    pub fn align(&self) -> usize {
+        self.align
     }
 
     /// The host-instantiated stream reader.
@@ -147,13 +163,16 @@ impl EventAccessRegistry {
     ///
     /// Everything stored is computed *here*, on the host: the id is
     /// `TypeId::of::<E>()`, so it matches the id the world keys `E`'s queue by,
-    /// and the reader is monomorphized in this crate's host copy, so it carries
-    /// that same host id inside.
+    /// the layout is the host's `size_of`/`align_of`, and the reader is
+    /// monomorphized in this crate's host copy, so it carries that same host id
+    /// inside.
     pub fn register<E: Event>(&mut self) {
         self.by_name.insert(
             event_name::<E>().to_owned(),
             EventAccessor {
                 type_id: TypeId::of::<E>(),
+                size: core::mem::size_of::<E>(),
+                align: core::mem::align_of::<E>(),
                 read: read_event_stream::<E>,
             },
         );

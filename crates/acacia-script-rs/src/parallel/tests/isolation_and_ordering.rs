@@ -219,6 +219,78 @@ fn deferred_commands_from_concurrent_scripts_apply_in_type_id_order() {
     *DEF_TARGET_B.lock().unwrap() = None;
 }
 
+// ---- execution_order re-orders the command flush -----------------------------
+
+static ORD_VICTIM: Mutex<Option<Entity>> = Mutex::new(None);
+static ORD_TARGET_A: Mutex<Option<Entity>> = Mutex::new(None);
+static ORD_TARGET_B: Mutex<Option<Entity>> = Mutex::new(None);
+
+#[derive(Default, Clone)]
+struct OrderedDeferA;
+impl Update for OrderedDeferA {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        let victim = ORD_VICTIM.lock().unwrap().expect("victim set");
+        let parent = ORD_TARGET_A.lock().unwrap().expect("target set");
+        cx.set_parent(victim, parent);
+    }
+}
+#[derive(Default, Clone)]
+struct OrderedDeferB;
+impl Update for OrderedDeferB {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        let victim = ORD_VICTIM.lock().unwrap().expect("victim set");
+        let parent = ORD_TARGET_B.lock().unwrap().expect("target set");
+        cx.set_parent(victim, parent);
+    }
+}
+
+#[test]
+fn execution_order_re_orders_the_command_flush() {
+    // Give the *larger*-id type the lower execution_order: it registers and so
+    // flushes first, meaning the smaller-id type's command lands last and wins
+    // - the opposite winner the bare type-id tiebreak would pick.
+    let id_a = ScriptTypeId::from_name("pt::OrderedDeferA").0;
+    let id_b = ScriptTypeId::from_name("pt::OrderedDeferB").0;
+    let (order_a, order_b) = if id_a > id_b { (-1, 0) } else { (0, -1) };
+    let records = [
+        ScriptRecord {
+            execution_order: order_a,
+            ..record_decl!(OrderedDeferA, "pt::OrderedDeferA", RP, E, E, E)
+        },
+        ScriptRecord {
+            execution_order: order_b,
+            ..record_decl!(OrderedDeferB, "pt::OrderedDeferB", RP, E, E, E)
+        },
+    ];
+    let (registry, mut world) = setup(&records);
+    spawn_scripted(&mut world, "pt::OrderedDeferA");
+    spawn_scripted(&mut world, "pt::OrderedDeferB");
+    let victim = world.spawn();
+    let pa = world.spawn();
+    let pb = world.spawn();
+    *ORD_VICTIM.lock().unwrap() = Some(victim);
+    *ORD_TARGET_A.lock().unwrap() = Some(pa);
+    *ORD_TARGET_B.lock().unwrap() = Some(pb);
+    attach_all(&mut world, &registry, 2);
+
+    let expected = if id_a > id_b { pb } else { pa };
+
+    let mut schedule = Schedule::new();
+    install_declared_script_nodes(&mut schedule, &registry);
+    for _ in 0..3 {
+        schedule.run_once(&mut world);
+        assert_eq!(
+            world.get_component::<Parent>(victim).map(|p| p.0),
+            Some(expected),
+            "flush order must follow (execution_order, type id) every frame"
+        );
+    }
+
+    *ORD_VICTIM.lock().unwrap() = None;
+    *ORD_TARGET_A.lock().unwrap() = None;
+    *ORD_TARGET_B.lock().unwrap() = None;
+}
+
 // ---- Start-once, stage ordering, enabled gating -------------------------------
 
 const EV_START: u8 = b'S';

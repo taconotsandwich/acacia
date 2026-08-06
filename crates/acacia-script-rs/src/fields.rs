@@ -38,6 +38,7 @@
 use core::ffi::c_void;
 
 use acacia_core::{AssetRef, Resource};
+use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
@@ -82,6 +83,16 @@ pub trait FieldValue: Sized {
         fields: &AuthoredScriptFields,
         key: &str,
     ) -> Result<Option<Self>, AuthoredFieldError>;
+
+    /// Render this value as its authored form - the exact inverse of
+    /// [`read_authored`](Self::read_authored): encoding the result and reading
+    /// it back yields the original value. The derive uses this to publish a
+    /// script's `#[field]` defaults (rendered from its `Default`) into the
+    /// manifest. A value the strict reader would reject - a non-finite float, a
+    /// NaN vector component - encodes as-is here and is rejected by the host's
+    /// registration-time validation instead, so an unauthorable default is a
+    /// loud manifest error rather than a silent drop.
+    fn to_authored(&self) -> AuthoredValue;
 }
 
 /// A [`FieldValue`] that may also appear as the element of a `Vec` field.
@@ -120,12 +131,17 @@ impl<T: FieldElement> FieldValue for Vec<T> {
     ) -> Result<Option<Self>, AuthoredFieldError> {
         T::read_authored_list(fields, key)
     }
+
+    fn to_authored(&self) -> AuthoredValue {
+        AuthoredValue::Array(self.iter().map(T::to_authored).collect())
+    }
 }
 
 /// Implement [`FieldValue`] and [`FieldElement`] for a scalar/vector type: a
-/// strict reader, the matching list reader, and its [`FieldKind`].
+/// strict reader, the matching list reader, its [`FieldKind`], and the encoder
+/// inverse (`|$this| $encode` is the `to_authored` body).
 macro_rules! field_value {
-    ($ty:ty, $reader:ident, $kind:ident) => {
+    ($ty:ty, $reader:ident, $kind:ident, |$this:ident| $encode:expr) => {
         impl FieldValue for $ty {
             const KIND: FieldKind = FieldKind::$kind;
 
@@ -134,6 +150,11 @@ macro_rules! field_value {
                 key: &str,
             ) -> Result<Option<Self>, AuthoredFieldError> {
                 fields.$reader(key)
+            }
+
+            fn to_authored(&self) -> AuthoredValue {
+                let $this = self;
+                $encode
             }
         }
 
@@ -148,23 +169,66 @@ macro_rules! field_value {
     };
 }
 
-field_value!(bool, read_bool, Bool);
-field_value!(i8, read_i8, I8);
-field_value!(i16, read_i16, I16);
-field_value!(i32, read_i32, I32);
-field_value!(i64, read_i64, I64);
-field_value!(u8, read_u8, U8);
-field_value!(u16, read_u16, U16);
-field_value!(u32, read_u32, U32);
-field_value!(u64, read_u64, U64);
-field_value!(f32, read_f32, F32);
-field_value!(f64, read_f64, F64);
-field_value!(char, read_char, Char);
-field_value!(String, read_string, String);
-field_value!(Vec2, read_vec2, Vec2);
-field_value!(Vec3, read_vec3, Vec3);
-field_value!(Vec4, read_vec4, Vec4);
-field_value!(Quat, read_quat, Quat);
+field_value!(bool, read_bool, Bool, |v| AuthoredValue::Bool(*v));
+field_value!(i8, read_i8, I8, |v| AuthoredValue::Integer(i64::from(*v)));
+field_value!(i16, read_i16, I16, |v| AuthoredValue::Integer(i64::from(
+    *v
+)));
+field_value!(i32, read_i32, I32, |v| AuthoredValue::Integer(i64::from(
+    *v
+)));
+field_value!(i64, read_i64, I64, |v| AuthoredValue::Integer(*v));
+field_value!(u8, read_u8, U8, |v| AuthoredValue::Integer(i64::from(*v)));
+field_value!(u16, read_u16, U16, |v| AuthoredValue::Integer(i64::from(
+    *v
+)));
+field_value!(u32, read_u32, U32, |v| AuthoredValue::Integer(i64::from(
+    *v
+)));
+// A u64 above i64::MAX cannot ride the Integer variant; its reader accepts a
+// decimal string for exactly that range, so the encoder emits one there.
+field_value!(u64, read_u64, U64, |v| match i64::try_from(*v) {
+    Ok(n) => AuthoredValue::Integer(n),
+    Err(_) => AuthoredValue::Str(v.to_string()),
+});
+field_value!(f32, read_f32, F32, |v| AuthoredValue::Float(f64::from(*v)));
+field_value!(f64, read_f64, F64, |v| AuthoredValue::Float(*v));
+field_value!(char, read_char, Char, |v| AuthoredValue::Str(v.to_string()));
+field_value!(String, read_string, String, |v| AuthoredValue::Str(
+    v.clone()
+));
+field_value!(Vec2, read_vec2, Vec2, |v| authored_components(&[v.x, v.y]));
+field_value!(Vec3, read_vec3, Vec3, |v| authored_components(&[
+    v.x, v.y, v.z
+]));
+field_value!(Vec4, read_vec4, Vec4, |v| authored_components(&[
+    v.x, v.y, v.z, v.w
+]));
+field_value!(Quat, read_quat, Quat, |v| authored_components(&[
+    v.x, v.y, v.z, v.w
+]));
+
+/// A vector/quaternion's authored form: an array of its components as floats
+/// (`[x, y, z]` / `[x, y, z, w]`), matching what the strict readers accept.
+fn authored_components(components: &[f32]) -> AuthoredValue {
+    AuthoredValue::Array(
+        components
+            .iter()
+            .map(|&c| AuthoredValue::Float(f64::from(c)))
+            .collect(),
+    )
+}
+
+/// A reference's authored form: its UUID as a hyphenated string, with the nil
+/// UUID rendered as the empty string - the same "unset" spelling
+/// [`parse_ref_uuid`] maps back to nil, so the round-trip is exact.
+fn authored_ref_uuid(id: Uuid) -> AuthoredValue {
+    AuthoredValue::Str(if id.is_nil() {
+        String::new()
+    } else {
+        id.to_string()
+    })
+}
 
 /// A node reference: authored as the target node's UUID string, resolved to a
 /// live entity at play time via
@@ -177,6 +241,10 @@ impl FieldValue for NodeRef {
         key: &str,
     ) -> Result<Option<Self>, AuthoredFieldError> {
         Ok(read_ref_uuid(fields, key, "NodeRef")?.map(NodeRef::from_uuid))
+    }
+
+    fn to_authored(&self) -> AuthoredValue {
+        authored_ref_uuid(self.uuid())
     }
 }
 
@@ -201,6 +269,10 @@ impl<T: Resource> FieldValue for AssetRef<T> {
         key: &str,
     ) -> Result<Option<Self>, AuthoredFieldError> {
         Ok(read_ref_uuid(fields, key, "AssetRef")?.map(AssetRef::from_uuid))
+    }
+
+    fn to_authored(&self) -> AuthoredValue {
+        authored_ref_uuid(self.uuid())
     }
 }
 
