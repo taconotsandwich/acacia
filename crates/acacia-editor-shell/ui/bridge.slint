@@ -1,4 +1,4 @@
-import { AssetRow, FolderRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow, TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
+import { AssetRow, FolderRow, LogRow, DebuggerRow, TaskRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow, TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
 import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, SplitterSlot, TabSlot, TemplatePresetRow, ToastEntry, WindowMenuEntry } from "bridge/models.slint";
 
 // The single bridge between the Rust editor and every panel/dock widget. Panel
@@ -31,31 +31,6 @@ export global EditorBridge {
     // Background editor jobs (imports / builds / saves) shown in the Tasks panel,
     // fed from the snapshot's job queue by the sink layer's Jobs hint arm.
     in property <[TaskRow]> task-rows;
-    in property <[InspectorRow]> inspector-rows;
-    in property <[ComponentOptionRow]> component-options;
-    in property <string> component-picker-message;
-    // True when `component-picker-message` is the real script-discovery error
-    // (no compiled scripts yet) rather than the generic "no components"
-    // fallback; drives the Add Component empty state's Build Scripts CTA.
-    in property <bool> component-picker-needs-build;
-    // Searchable asset/node reference picker. `reference-kind` is "asset" or
-    // "node"; an open picker writes it from the row's editor-kind. The filter is
-    // applied Rust-side (Slint strings have no substring search), so the option
-    // list is re-pushed whenever `reference-filter-changed` fires.
-    in property <[ReferenceOptionRow]> reference-options;
-    in-out property <string> reference-filter;
-    in-out property <string> reference-kind;
-    // The expected asset descriptor key for the field whose picker is open (e.g.
-    // "Texture"); the asset picker lists only assets of this kind. Empty means
-    // "any asset" (a bare AssetRef / material slot / script reference), which
-    // falls back to listing every asset.
-    in-out property <string> reference-asset-kind;
-    // Stored folder paths currently COLLAPSED in the asset reference picker.
-    // Empty (the default, and the state each time a picker opens) means every
-    // folder is expanded, so the tree is immediately browsable; toggling a folder
-    // adds/removes its path here. Storing the collapsed set (rather than the
-    // expanded set) means "freshly opened" needs no seeding.
-    in-out property <[string]> reference-collapsed-folders;
 
     // --- Profiler panel data (live engine telemetry, NOT snapshot-driven) ---
     // Pushed each tick by dock::sinks::sync_profiler from the live engine ring
@@ -438,16 +413,6 @@ export global EditorBridge {
     // The selected asset's labels, joined with ", "; empty when none/no selection.
     in property <string> selected-asset-labels;
     in property <string> inspector-target-name;
-    in property <string> inspector-target-kind;
-    // For a `.acaciadata` data asset, the complete type display label (its
-    // ScriptableObject class line, e.g. `WeaponStatsData (Data)`, composed sink-side);
-    // empty for every other target. The asset header shows it verbatim as the prominent
-    // Type, while `inspector-target-kind` keeps the registry kind for gating/meta.
-    in property <string> inspector-target-data-type;
-    // Heroicon token for the asset header glyph (the same `asset_kind_icon` token the
-    // browser rows use); empty for non-asset targets. Resolved via `Icons.kind-icon`.
-    in property <string> inspector-target-icon;
-    in property <string> inspector-target-source;
     in property <string> inspector-target-id;
     in property <int> inspector-selection-count;
     // "node", "asset", or "none"; drives Unity-style type-specific inspector
@@ -455,10 +420,6 @@ export global EditorBridge {
     in property <string> inspector-target-type: "none";
     in property <bool> has-inspector-selection;
     in property <bool> inspector-can-rename;
-    in property <bool> inspector-has-enabled-toggle;
-    in property <bool> inspector-target-enabled;
-    in property <bool> inspector-locked;
-    in property <bool> inspector-debug;
     // Row-stamp (see FieldEditorRow's `row-stamp`) of the inspector field whose
     // last commit failed validation; "" when no field is in an error state. Set
     // directly by inspector_actions::fields (not part of the snapshot) after a
@@ -490,17 +451,15 @@ export global EditorBridge {
     // directly, so the flag never goes stale on a non-emitting window's menu bar.
     callback set-text-focus(bool);
 
-    // --- Inspector view-state (snapshot-driven) ---
-    // Whether the selected node is a node instance, and the node-asset name shown
-    // in the Inspector header's Overrides menu. Section fold state
-    // is owned by the editor core (toggle-section-fold), so it lives in the rows,
-    // not here.
-    in property <bool> is-node-instance;
-    in property <string> node-asset-name;
-    in-out property <string> component-filter;
-    // Inspector-local UI document hierarchy state. UI elements stay out of the
-    // world hierarchy; these ids select a row inside the Inspector's UIDocument
+    // --- Inspector view-state the Asset Structure panel also drives ---
+    // The Inspector's rows, target description, picker state and actions live on
+    // InspectorContract (ui/panels/inspector_contract.slint). What stays here is
+    // the UI document hierarchy state: UI elements stay out of the world
+    // hierarchy, and these ids select a row inside the Inspector's UIDocument
     // section for either a selected UIDocument asset or a node with UICanvas.
+    // The asset-structure sink publishes the same ids from its element outline
+    // and its actions write them back, so this is a shared selection, not the
+    // Inspector's alone.
     in-out property <string> ui-document-selected-asset-id;
     in-out property <string> ui-document-selected-element-id;
     in-out property <bool> ui-document-section-collapsed;

@@ -18,18 +18,19 @@ pub(super) fn set_inspector_target(
     focused_ui_element: Option<&UiElementInspectorTarget>,
 ) {
     let bridge = surfaces.bridge();
+    let inspector = surfaces.inspector();
     #[cfg(feature = "editor-package-acacia-ui")]
     if let Some(target) = focused_ui_element {
         bridge.set_has_inspector_selection(true);
         bridge.set_inspector_target_name(SharedString::from(target.name.as_str()));
-        bridge.set_inspector_target_kind(SharedString::from("UI Element"));
-        bridge.set_inspector_target_data_type(SharedString::new());
-        bridge.set_inspector_target_icon(SharedString::from("ui-document"));
-        bridge.set_inspector_target_source(SharedString::from(target.source.as_str()));
+        inspector.set_inspector_target_kind(SharedString::from("UI Element"));
+        inspector.set_inspector_target_data_type(SharedString::new());
+        inspector.set_inspector_target_icon(SharedString::from("ui-document"));
+        inspector.set_inspector_target_source(SharedString::from(target.source.as_str()));
         bridge.set_inspector_target_type(SharedString::from("ui-element"));
         bridge.set_inspector_can_rename(false);
-        bridge.set_inspector_has_enabled_toggle(false);
-        bridge.set_inspector_target_enabled(true);
+        inspector.set_inspector_has_enabled_toggle(false);
+        inspector.set_inspector_target_enabled(true);
         return;
     }
     #[cfg(not(feature = "editor-package-acacia-ui"))]
@@ -43,14 +44,14 @@ pub(super) fn set_inspector_target(
     if snapshot.inspector_target_type == "project-settings" {
         bridge.set_has_inspector_selection(true);
         bridge.set_inspector_target_name(SharedString::from("Project Settings"));
-        bridge.set_inspector_target_kind(SharedString::new());
-        bridge.set_inspector_target_data_type(SharedString::new());
-        bridge.set_inspector_target_icon(SharedString::new());
-        bridge.set_inspector_target_source(SharedString::from("Project"));
+        inspector.set_inspector_target_kind(SharedString::new());
+        inspector.set_inspector_target_data_type(SharedString::new());
+        inspector.set_inspector_target_icon(SharedString::new());
+        inspector.set_inspector_target_source(SharedString::from("Project"));
         bridge.set_inspector_target_type(SharedString::from("project-settings"));
         bridge.set_inspector_can_rename(false);
-        bridge.set_inspector_has_enabled_toggle(false);
-        bridge.set_inspector_target_enabled(true);
+        inspector.set_inspector_has_enabled_toggle(false);
+        inspector.set_inspector_target_enabled(true);
         return;
     }
 
@@ -61,14 +62,14 @@ pub(super) fn set_inspector_target(
     {
         bridge.set_has_inspector_selection(true);
         bridge.set_inspector_target_name(SharedString::from(node.name.as_str()));
-        bridge.set_inspector_target_kind(SharedString::new());
-        bridge.set_inspector_target_data_type(SharedString::new());
-        bridge.set_inspector_target_icon(SharedString::new());
-        bridge.set_inspector_target_source(SharedString::from("World Node"));
+        inspector.set_inspector_target_kind(SharedString::new());
+        inspector.set_inspector_target_data_type(SharedString::new());
+        inspector.set_inspector_target_icon(SharedString::new());
+        inspector.set_inspector_target_source(SharedString::from("World Node"));
         bridge.set_inspector_target_type(SharedString::from("node"));
         bridge.set_inspector_can_rename(true);
-        bridge.set_inspector_has_enabled_toggle(true);
-        bridge.set_inspector_target_enabled(node.active);
+        inspector.set_inspector_has_enabled_toggle(true);
+        inspector.set_inspector_target_enabled(node.active);
         return;
     }
 
@@ -90,19 +91,19 @@ pub(super) fn set_inspector_target(
                 bridge.set_has_inspector_selection(true);
                 bridge.set_inspector_target_id(SharedString::from(node.id.as_str()));
                 bridge.set_inspector_target_name(SharedString::from(node.name.as_str()));
-                bridge.set_inspector_target_kind(SharedString::from(
+                inspector.set_inspector_target_kind(SharedString::from(
                     node.dimension.as_serialized_key(),
                 ));
-                bridge.set_inspector_target_data_type(SharedString::new());
-                bridge.set_inspector_target_icon(SharedString::from("node"));
-                bridge.set_inspector_target_source(SharedString::from(format!(
+                inspector.set_inspector_target_data_type(SharedString::new());
+                inspector.set_inspector_target_icon(SharedString::from("node"));
+                inspector.set_inspector_target_source(SharedString::from(format!(
                     "Node Asset: {}",
                     asset.name
                 )));
                 bridge.set_inspector_target_type(SharedString::from("node-asset"));
                 bridge.set_inspector_can_rename(false);
-                bridge.set_inspector_has_enabled_toggle(false);
-                bridge.set_inspector_target_enabled(node.active);
+                inspector.set_inspector_has_enabled_toggle(false);
+                inspector.set_inspector_target_enabled(node.active);
                 return;
             }
         }
@@ -115,29 +116,29 @@ pub(super) fn set_inspector_target(
     {
         bridge.set_has_inspector_selection(true);
         bridge.set_inspector_target_name(SharedString::from(asset.name.as_str()));
-        bridge.set_inspector_target_kind(SharedString::from(asset.kind.as_str()));
-        bridge.set_inspector_target_data_type(SharedString::from(asset_data_type_label(asset)));
-        bridge.set_inspector_target_icon(SharedString::from(asset_icon(asset)));
-        bridge.set_inspector_target_source(SharedString::from("Asset"));
+        inspector.set_inspector_target_kind(SharedString::from(asset.kind.as_str()));
+        inspector.set_inspector_target_data_type(SharedString::from(asset_data_type_label(asset)));
+        inspector.set_inspector_target_icon(SharedString::from(asset_icon(asset)));
+        inspector.set_inspector_target_source(SharedString::from("Asset"));
         bridge.set_inspector_target_type(SharedString::from("asset"));
         // The inspector name field renames assets (via rename-asset) as well as
         // nodes now that the asset browser's own rename strip is gone; the asset
         // still exposes no enable toggle.
         bridge.set_inspector_can_rename(true);
-        bridge.set_inspector_has_enabled_toggle(false);
-        bridge.set_inspector_target_enabled(true);
+        inspector.set_inspector_has_enabled_toggle(false);
+        inspector.set_inspector_target_enabled(true);
         return;
     }
 
     bridge.set_has_inspector_selection(false);
     bridge.set_inspector_target_id(SharedString::new());
     bridge.set_inspector_target_name(SharedString::new());
-    bridge.set_inspector_target_kind(SharedString::new());
-    bridge.set_inspector_target_data_type(SharedString::new());
-    bridge.set_inspector_target_icon(SharedString::new());
-    bridge.set_inspector_target_source(SharedString::new());
+    inspector.set_inspector_target_kind(SharedString::new());
+    inspector.set_inspector_target_data_type(SharedString::new());
+    inspector.set_inspector_target_icon(SharedString::new());
+    inspector.set_inspector_target_source(SharedString::new());
     bridge.set_inspector_target_type(SharedString::from("none"));
     bridge.set_inspector_can_rename(false);
-    bridge.set_inspector_has_enabled_toggle(false);
-    bridge.set_inspector_target_enabled(false);
+    inspector.set_inspector_has_enabled_toggle(false);
+    inspector.set_inspector_target_enabled(false);
 }

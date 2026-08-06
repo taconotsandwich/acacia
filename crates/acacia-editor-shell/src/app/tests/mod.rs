@@ -113,6 +113,7 @@ fn inspector_ui_source() -> &'static str {
         &SOURCE,
         &[
             include_str!("../../../ui/panels/inspector.slint"),
+            include_str!("../../../ui/panels/inspector_contract.slint"),
             include_str!("../../../ui/panels/inspector/primitives.slint"),
             include_str!("../../../ui/panels/inspector/references.slint"),
             include_str!("../../../ui/panels/inspector/headers.slint"),

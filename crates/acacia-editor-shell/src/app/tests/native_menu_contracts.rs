@@ -290,7 +290,7 @@ fn hierarchy_row_actions_use_native_context_menu() {
 /// `reference-picker-opened` makes the picker-open kind/asset-kind main-owned
 /// (so a floating picker is not clobbered by the view-state mirror). Like every
 /// panel action it must be installed on every window, or opening a reference
-/// picker in a floated Inspector window would leave the floating bridge's
+/// picker in a floated Inspector window would leave that window's own contract
 /// callback unconnected and never reach the main-owned state the sink reads.
 #[test]
 fn reference_picker_opened_is_forwarded() {

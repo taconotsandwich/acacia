@@ -174,8 +174,18 @@ fn component_picker_button_requires_an_attachable_action() {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    let attachable_gate =
-        "EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build";
+    let attachable_gate = "InspectorContract.component-options.length > 0 \
+         || InspectorContract.component-picker-needs-build";
+    // The gate's two halves are the Inspector's own state: they must be read
+    // off the panel's contract global, not off the shell-wide EditorBridge that
+    // every other panel also binds to.
+    let bridge_src = super::bridge_ui_source();
+    for member in ["component-options", "component-picker-needs-build"] {
+        assert!(
+            !bridge_src.contains(member),
+            "`{member}` belongs to InspectorContract, not to the shared EditorBridge"
+        );
+    }
     assert!(
         inspector.contains(&format!(
             "enabled: EditorBridge.has-selection && ({attachable_gate});"

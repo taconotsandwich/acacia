@@ -1,6 +1,6 @@
 use slint::ComponentHandle;
 
-use crate::EditorBridge;
+use crate::InspectorContract;
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
@@ -9,9 +9,9 @@ use super::super::ActionContext;
 
 pub(super) fn wire_inspector_view_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
-    let bridge = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::InspectorContract>();
 
-    bridge.on_set_inspector_locked({
+    panel.on_set_inspector_locked({
         let context = context.clone();
         let weak = window.as_weak();
         move |locked| {
@@ -24,7 +24,7 @@ pub(super) fn wire_inspector_view_actions(surface: ActionSurface<'_>, context: &
         }
     });
 
-    bridge.on_set_inspector_debug({
+    panel.on_set_inspector_debug({
         let context = context.clone();
         let weak = window.as_weak();
         move |debug| {
@@ -37,20 +37,22 @@ pub(super) fn wire_inspector_view_actions(surface: ActionSurface<'_>, context: &
         }
     });
 
-    bridge.on_component_filter_changed({
+    panel.on_component_filter_changed({
         let context = context.clone();
         let weak = window.as_weak();
         move |value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window.global::<EditorBridge>().set_component_filter(value);
+            window
+                .global::<InspectorContract>()
+                .set_component_filter(value);
             let snapshot = context.session().borrow().snapshot();
             sync_inspector_surfaces(&window, context.ui().floating_windows(), &snapshot);
         }
     });
 
-    bridge.on_toggle_section_fold({
+    panel.on_toggle_section_fold({
         let context = context.clone();
         let weak = window.as_weak();
         move |fold_key| {
@@ -64,7 +66,7 @@ pub(super) fn wire_inspector_view_actions(surface: ActionSurface<'_>, context: &
         }
     });
 
-    bridge.on_set_all_sections_folded({
+    panel.on_set_all_sections_folded({
         let context = context.clone();
         let weak = window.as_weak();
         move |collapsed| {

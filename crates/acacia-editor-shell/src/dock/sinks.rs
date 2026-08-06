@@ -73,7 +73,8 @@ use crate::thumbnails::ThumbnailCache;
 #[cfg(test)]
 use crate::InspectorRow;
 use crate::{
-    AssetStructureContract, EditorBridge, FloatingPanelWindow, MainWindow, WorldHierarchyContract,
+    AssetStructureContract, EditorBridge, FloatingPanelWindow, InspectorContract, MainWindow,
+    WorldHierarchyContract,
 };
 
 #[cfg(test)]
@@ -154,6 +155,7 @@ pub struct PanelSurfaces<'a> {
     bridge: EditorBridge<'a>,
     world_hierarchy: WorldHierarchyContract<'a>,
     asset_structure: AssetStructureContract<'a>,
+    inspector: InspectorContract<'a>,
 }
 
 impl<'a> PanelSurfaces<'a> {
@@ -171,6 +173,11 @@ impl<'a> PanelSurfaces<'a> {
     pub(super) fn asset_structure(&self) -> &AssetStructureContract<'a> {
         &self.asset_structure
     }
+
+    /// The Inspector panel's own rows, target description, view-state and actions.
+    pub(super) fn inspector(&self) -> &InspectorContract<'a> {
+        &self.inspector
+    }
 }
 
 pub trait BridgeSurface: ComponentHandle {
@@ -183,6 +190,7 @@ impl BridgeSurface for MainWindow {
             bridge: self.global::<EditorBridge>(),
             world_hierarchy: self.global::<WorldHierarchyContract>(),
             asset_structure: self.global::<AssetStructureContract>(),
+            inspector: self.global::<InspectorContract>(),
         }
     }
 }
@@ -193,6 +201,7 @@ impl BridgeSurface for FloatingPanelWindow {
             bridge: self.global::<EditorBridge>(),
             world_hierarchy: self.global::<WorldHierarchyContract>(),
             asset_structure: self.global::<AssetStructureContract>(),
+            inspector: self.global::<InspectorContract>(),
         }
     }
 }

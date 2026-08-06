@@ -1,4 +1,6 @@
-use super::fixture::seed_editor_bridge;
+use super::fixture::{
+    seed_editor_bridge, seed_material_asset_target, seed_project_settings_target,
+};
 use super::*;
 
 #[test]
@@ -18,6 +20,7 @@ fn render_editor_screenshot() {
     seed_editor_bridge(&ui);
     let bridge = ui.global::<EditorBridge>();
     let hierarchy = ui.global::<WorldHierarchyContract>();
+    let inspector = ui.global::<InspectorContract>();
     let actions = ui.global::<crate::EditorActions>();
 
     // The dock layout is driven by the real DockState solver below (so the
@@ -107,7 +110,7 @@ fn render_editor_screenshot() {
         row.array_index = index;
         row
     };
-    bridge.set_inspector_rows(model(vec![
+    inspector.set_inspector_rows(model(vec![
         header("Transform", "transform"),
         vec_field(
             "Transform",
@@ -486,15 +489,7 @@ fn render_editor_screenshot() {
     bridge.set_is_playing(false);
     bridge.set_is_paused(false);
     dock.select_tab(1, 0);
-    bridge.set_inspector_target_id(s("mat-marble"));
-    bridge.set_inspector_target_name(s("Marble"));
-    bridge.set_inspector_target_kind(s("material"));
-    bridge.set_inspector_target_icon(s(crate::dock::sinks::asset_kind_icon("material")));
-    bridge.set_inspector_target_source(s("Asset"));
-    bridge.set_inspector_target_type(s("asset"));
-    bridge.set_inspector_selection_count(1);
-    bridge.set_inspector_can_rename(true);
-    bridge.set_inspector_has_enabled_toggle(false);
+    seed_material_asset_target(&ui);
     let mat_field = |name: &str, key: &str, value: &str, kind: &str| InspectorRow {
         group: s("Material"),
         name: s(name),
@@ -527,7 +522,7 @@ fn render_editor_screenshot() {
     let mut tiling = mat_field("Tiling", "tiling", "1, 1", "vec2");
     tiling.value_x = s("1");
     tiling.value_y = s("1");
-    bridge.set_inspector_rows(model(vec![
+    inspector.set_inspector_rows(model(vec![
         header("Material", "material"),
         mat_color("Base Color", "base_color", [0.8, 0.2, 0.2, 1.0]),
         mat_field("Metallic", "metallic", "0.5", "text"),
@@ -552,14 +547,7 @@ fn render_editor_screenshot() {
     // enum). Field keys are category-qualified, component empty, editable, so
     // the rows route their commits to `edit-project-setting` because
     // `inspector-target-type == "project-settings"`.
-    bridge.set_inspector_target_id(s(""));
-    bridge.set_inspector_target_name(s("Project Settings"));
-    bridge.set_inspector_target_kind(s(""));
-    bridge.set_inspector_target_source(s("Project"));
-    bridge.set_inspector_target_type(s("project-settings"));
-    bridge.set_inspector_selection_count(0);
-    bridge.set_inspector_can_rename(false);
-    bridge.set_inspector_has_enabled_toggle(false);
+    seed_project_settings_target(&ui);
     let set_field = |group: &str, name: &str, key: &str, value: &str, kind: &str| InspectorRow {
         group: s(group),
         name: s(name),
@@ -587,7 +575,7 @@ fn render_editor_screenshot() {
     gravity.value_x = s("0");
     gravity.value_y = s("-9.81");
     gravity.value_z = s("0");
-    bridge.set_inspector_rows(model(vec![
+    inspector.set_inspector_rows(model(vec![
         header("Player", "player"),
         set_field(
             "Player",

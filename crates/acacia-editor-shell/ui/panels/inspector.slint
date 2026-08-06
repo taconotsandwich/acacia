@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Tooltips } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
+import { InspectorContract } from "inspector_contract.slint";
 import { ListView } from "std-widgets.slint";
 import { InspectorHeader } from "inspector/headers.slint";
 import { InspectorDataRow } from "inspector/rows.slint";
@@ -41,7 +42,7 @@ export component InspectorPanel inherits Rectangle {
             Tooltips.tooltip-text = "";
         }
 
-        for row in EditorBridge.inspector-rows: InspectorDataRow {
+        for row in InspectorContract.inspector-rows: InspectorDataRow {
             width: parent.width;
             item: row;
             target-type: EditorBridge.inspector-target-type;

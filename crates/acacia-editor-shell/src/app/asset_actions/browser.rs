@@ -12,6 +12,7 @@ use super::super::ActionContext;
 pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
+    let inspector = surface.global::<crate::InspectorContract>();
 
     bridge.on_select_asset({
         let context = context.clone();
@@ -25,7 +26,7 @@ pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &A
         }
     });
 
-    bridge.on_open_reference_asset({
+    inspector.on_open_reference_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move |id| {

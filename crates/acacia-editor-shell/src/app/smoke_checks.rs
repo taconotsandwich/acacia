@@ -10,7 +10,7 @@ use super::floating_windows::FloatingWindows;
 use super::surface_sync::sync_hints_surfaces;
 use crate::dock::bind::DockState;
 use crate::thumbnails::ThumbnailCache;
-use crate::{EditorBridge, MainWindow};
+use crate::{EditorBridge, InspectorContract, MainWindow};
 
 fn smoke_error(message: impl Into<String>) -> std::io::Error {
     std::io::Error::other(format!("acacia-editor-shell smoke: {}", message.into()))
@@ -127,7 +127,8 @@ pub(super) fn smoke_assert_inspector_paths(
 
     let node_snapshot = session.borrow().snapshot();
     let bridge = window.global::<EditorBridge>();
-    let node_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let inspector = window.global::<InspectorContract>();
+    let node_bridge_rows = slint::Model::row_count(&inspector.get_inspector_rows());
     let node_field_rows: usize = node_snapshot
         .inspector_sections
         .iter()
@@ -163,7 +164,7 @@ pub(super) fn smoke_assert_inspector_paths(
             "Inspector target name did not match selected node",
         ));
     }
-    if bridge.get_inspector_target_source().as_str() != "World Node" {
+    if inspector.get_inspector_target_source().as_str() != "World Node" {
         return Err(smoke_error(
             "Inspector target source did not identify a world node",
         ));
@@ -182,7 +183,7 @@ pub(super) fn smoke_assert_inspector_paths(
     }
     if !bridge.get_has_inspector_selection()
         || !bridge.get_inspector_can_rename()
-        || !bridge.get_inspector_has_enabled_toggle()
+        || !inspector.get_inspector_has_enabled_toggle()
     {
         return Err(smoke_error(
             "node Inspector target affordances should be enabled",
@@ -216,7 +217,7 @@ pub(super) fn smoke_assert_inspector_paths(
     }
 
     let asset_snapshot = session.borrow().snapshot();
-    let asset_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let asset_bridge_rows = slint::Model::row_count(&inspector.get_inspector_rows());
     let asset_field_rows: usize = asset_snapshot
         .inspector_sections
         .iter()
@@ -239,11 +240,11 @@ pub(super) fn smoke_assert_inspector_paths(
         ));
     }
     if bridge.get_inspector_target_name().as_str() != asset_name
-        || bridge.get_inspector_target_kind().as_str() != asset_kind
+        || inspector.get_inspector_target_kind().as_str() != asset_kind
     {
         return Err(smoke_error("Inspector target did not match selected asset"));
     }
-    if bridge.get_inspector_target_source().as_str() != "Asset"
+    if inspector.get_inspector_target_source().as_str() != "Asset"
         || bridge.get_selected_asset_name().as_str() != asset_name
         || bridge.get_selected_asset_kind().as_str() != asset_kind
         || bridge.get_selected_asset_path().is_empty()
@@ -260,7 +261,7 @@ pub(super) fn smoke_assert_inspector_paths(
     }
     if !bridge.get_has_inspector_selection()
         || !bridge.get_inspector_can_rename()
-        || bridge.get_inspector_has_enabled_toggle()
+        || inspector.get_inspector_has_enabled_toggle()
     {
         return Err(smoke_error(
             "asset Inspector target should be renameable with no enable toggle",
@@ -282,7 +283,7 @@ pub(super) fn smoke_assert_inspector_paths(
     }
 
     let settings_snapshot = session.borrow().snapshot();
-    let settings_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let settings_bridge_rows = slint::Model::row_count(&inspector.get_inspector_rows());
     let settings_field_rows: usize = settings_snapshot
         .inspector_sections
         .iter()
@@ -318,7 +319,7 @@ pub(super) fn smoke_assert_inspector_paths(
     }
     if !bridge.get_has_inspector_selection()
         || bridge.get_inspector_can_rename()
-        || bridge.get_inspector_has_enabled_toggle()
+        || inspector.get_inspector_has_enabled_toggle()
     {
         return Err(smoke_error(
             "project-settings Inspector target affordances should be read-only",

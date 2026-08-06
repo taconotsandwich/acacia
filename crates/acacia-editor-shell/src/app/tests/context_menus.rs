@@ -64,9 +64,9 @@ fn component_actions_use_native_context_menu() {
 
     // Each item fires the same callback the popup row fired.
     for call in [
-        "EditorActions.reset-component(root.item.component);",
-        "EditorActions.remove-component(root.item.component);",
-        "EditorActions.detach-script(root.item.component);",
+        "InspectorContract.reset-component(root.item.component);",
+        "InspectorContract.remove-component(root.item.component);",
+        "InspectorContract.detach-script(root.item.component);",
     ] {
         assert!(
             inspector_src.contains(call),
@@ -91,7 +91,7 @@ fn component_actions_use_native_context_menu() {
     // condition the old button used (node-target, is-removable, not
     // multi-node-selection).
     assert!(
-        inspector_src.contains("EditorActions.toggle-section-fold(root.item.field-key);"),
+        inspector_src.contains("InspectorContract.toggle-section-fold(root.item.field-key);"),
         "the section title TouchArea must toggle inspector section fold state"
     );
     for token in [
@@ -116,7 +116,7 @@ fn component_actions_use_native_context_menu() {
     for token in [
         "event.button == PointerEventButton.left",
         "event.kind == PointerEventKind.up",
-        "EditorActions.toggle-section-fold(root.item.field-key);",
+        "InspectorContract.toggle-section-fold(root.item.field-key);",
     ] {
         assert!(
             title_left_branch.contains(token),

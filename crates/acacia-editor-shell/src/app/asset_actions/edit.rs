@@ -10,8 +10,9 @@ use super::super::ActionContext;
 pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
+    let inspector = surface.global::<crate::InspectorContract>();
 
-    bridge.on_rename_asset({
+    inspector.on_rename_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move |new_name| {
@@ -29,7 +30,7 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
         }
     });
 
-    bridge.on_set_asset_labels({
+    inspector.on_set_asset_labels({
         let context = context.clone();
         let weak = window.as_weak();
         move |labels| {

@@ -3,7 +3,7 @@ use slint::ComponentHandle;
 
 use crate::thumbnails::ThumbnailCache;
 use crate::{
-    dock, AssetStructureContract, EditorBridge, FloatingPanelWindow, MainWindow,
+    dock, AssetStructureContract, EditorBridge, FloatingPanelWindow, InspectorContract, MainWindow,
     WorldHierarchyContract,
 };
 
@@ -26,6 +26,10 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
     copy_asset_structure_view_state(
         &source.global::<AssetStructureContract>(),
         &target.global::<AssetStructureContract>(),
+    );
+    copy_inspector_view_state(
+        &source.global::<InspectorContract>(),
+        &target.global::<InspectorContract>(),
     );
 }
 
@@ -53,6 +57,14 @@ fn copy_asset_structure_view_state(
     target.set_asset_structure_selected_asset_id(source.get_asset_structure_selected_asset_id());
     target.set_asset_structure_selected_id(source.get_asset_structure_selected_id());
     target.set_asset_structure_authorable(source.get_asset_structure_authorable());
+}
+
+fn copy_inspector_view_state(source: &InspectorContract<'_>, target: &InspectorContract<'_>) {
+    target.set_component_filter(source.get_component_filter());
+    target.set_reference_filter(source.get_reference_filter());
+    target.set_reference_kind(source.get_reference_kind());
+    target.set_reference_asset_kind(source.get_reference_asset_kind());
+    target.set_reference_collapsed_folders(source.get_reference_collapsed_folders());
 }
 
 fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
@@ -105,11 +117,6 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_panel_drag_title(source.get_panel_drag_title());
     target.set_assets_list_view(source.get_assets_list_view());
     target.set_asset_thumb_zoom(source.get_asset_thumb_zoom());
-    target.set_component_filter(source.get_component_filter());
-    target.set_reference_filter(source.get_reference_filter());
-    target.set_reference_kind(source.get_reference_kind());
-    target.set_reference_asset_kind(source.get_reference_asset_kind());
-    target.set_reference_collapsed_folders(source.get_reference_collapsed_folders());
     target.set_ui_document_selected_asset_id(source.get_ui_document_selected_asset_id());
     target.set_ui_document_selected_element_id(source.get_ui_document_selected_element_id());
     target.set_ui_document_section_collapsed(source.get_ui_document_section_collapsed());

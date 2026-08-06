@@ -13,10 +13,10 @@ pub(super) fn wire_ui_document_inspector_actions(
     context: &ActionContext,
 ) {
     let window = surface.main_window();
-    let actions = surface.global::<crate::EditorActions>();
+    let inspector = surface.global::<crate::InspectorContract>();
     let panel = surface.global::<AssetStructureContract>();
 
-    actions.on_select_ui_element({
+    inspector.on_select_ui_element({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, element| {
@@ -38,7 +38,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    actions.on_edit_ui_element_field({
+    inspector.on_edit_ui_element_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, element, field, value| {
@@ -61,7 +61,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    actions.on_edit_ui_stylesheet_field({
+    inspector.on_edit_ui_stylesheet_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, href, field, value| {
@@ -82,7 +82,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    actions.on_edit_ui_style_property({
+    inspector.on_edit_ui_style_property({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, element, property, value| {
@@ -105,7 +105,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    actions.on_edit_css_stylesheet_field({
+    inspector.on_edit_css_stylesheet_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, field, value| {
@@ -258,7 +258,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    actions.on_prepare_ui_document_authoring({
+    inspector.on_prepare_ui_document_authoring({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset| {
@@ -272,7 +272,7 @@ pub(super) fn wire_ui_document_inspector_actions(
         }
     });
 
-    actions.on_toggle_ui_document_section({
+    inspector.on_toggle_ui_document_section({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

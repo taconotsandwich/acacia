@@ -8,9 +8,9 @@ use super::super::ActionContext;
 
 pub(super) fn wire_instance_override_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
-    let bridge = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::InspectorContract>();
 
-    bridge.on_revert_field({
+    panel.on_revert_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |component, field| {
@@ -32,7 +32,7 @@ pub(super) fn wire_instance_override_actions(surface: ActionSurface<'_>, context
         }
     });
 
-    bridge.on_revert_all({
+    panel.on_revert_all({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

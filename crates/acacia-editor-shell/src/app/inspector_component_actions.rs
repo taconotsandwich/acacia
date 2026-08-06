@@ -1,6 +1,6 @@
 use slint::{ComponentHandle, SharedString};
 
-use crate::EditorBridge;
+use crate::{EditorBridge, InspectorContract};
 
 use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
@@ -11,9 +11,9 @@ pub(super) fn wire_component_inspector_actions(
     context: &ActionContext,
 ) {
     let window = surface.main_window();
-    let actions = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::InspectorContract>();
 
-    actions.on_attach_component({
+    panel.on_attach_component({
         let context = context.clone();
         let weak = window.as_weak();
         move |kind, value| {
@@ -22,12 +22,16 @@ pub(super) fn wire_component_inspector_actions(
             };
             let kind = kind.to_string();
             let value = value.to_string();
-            let bridge = window.global::<EditorBridge>();
-            let node_id = bridge.get_inspector_target_id().to_string();
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
             if node_id.is_empty() {
                 return;
             }
-            bridge.set_component_filter(SharedString::new());
+            window
+                .global::<InspectorContract>()
+                .set_component_filter(SharedString::new());
             if kind == "Script" {
                 run_command(&context, &window, move |session| {
                     session.attach_script_to_node(&node_id, &value)
@@ -40,7 +44,7 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    actions.on_detach_script({
+    panel.on_detach_script({
         let context = context.clone();
         let weak = window.as_weak();
         move |script| {
@@ -61,7 +65,7 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    actions.on_remove_component({
+    panel.on_remove_component({
         let context = context.clone();
         let weak = window.as_weak();
         move |component| {
@@ -82,7 +86,7 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    actions.on_reset_component({
+    panel.on_reset_component({
         let context = context.clone();
         let weak = window.as_weak();
         move |component| {
@@ -103,7 +107,7 @@ pub(super) fn wire_component_inspector_actions(
         }
     });
 
-    actions.on_set_script_enabled({
+    panel.on_set_script_enabled({
         let context = context.clone();
         let weak = window.as_weak();
         move |script, enabled| {

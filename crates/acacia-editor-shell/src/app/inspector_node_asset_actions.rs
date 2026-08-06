@@ -11,9 +11,9 @@ pub(super) fn wire_node_asset_inspector_actions(
     context: &ActionContext,
 ) {
     let window = surface.main_window();
-    let actions = surface.global::<crate::EditorActions>();
+    let inspector = surface.global::<crate::InspectorContract>();
 
-    actions.on_edit_node_asset_field({
+    inspector.on_edit_node_asset_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, node, field, value| {

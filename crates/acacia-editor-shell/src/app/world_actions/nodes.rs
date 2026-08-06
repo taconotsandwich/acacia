@@ -15,6 +15,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
     let panel = surface.global::<crate::WorldHierarchyContract>();
+    let inspector = surface.global::<crate::InspectorContract>();
 
     bridge.on_create_node_preset({
         let context = context.clone();
@@ -167,7 +168,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
         }
     });
 
-    bridge.on_apply_node_asset({
+    inspector.on_apply_node_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -187,7 +188,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
         }
     });
 
-    bridge.on_unpack_node_instance({
+    inspector.on_unpack_node_instance({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -232,7 +233,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
         }
     });
 
-    bridge.on_set_node_active({
+    inspector.on_set_node_active({
         let context = context.clone();
         let weak = window.as_weak();
         move |id, active| {
