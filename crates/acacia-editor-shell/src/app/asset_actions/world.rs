@@ -86,6 +86,7 @@ pub(super) fn classify_world_asset_drop(assets: &[AssetEntry], asset_id: &str) -
 pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::WorldHierarchyContract>();
 
     bridge.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
     bridge.on_asset_drag_id(|data| asset_drag_id(&data));
@@ -128,7 +129,7 @@ pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &Act
         }
     });
 
-    bridge.on_drop_asset_onto_node({
+    panel.on_drop_asset_onto_node({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset_id, target_node_id| {

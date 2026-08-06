@@ -95,7 +95,9 @@ fn asset_structure_publishes_before_the_sinks_that_read_it() {
     // `set_asset_preview_context` read the `asset-structure-*` and
     // `ui-document-selected-*` properties `set_asset_structure` publishes, so
     // the asset-structure panel has to stay ahead of both in the table. The
-    // deleted arms had the same order.
+    // deleted arms had the same order. Publisher and readers cross the one
+    // `PanelSurfaces` the pass resolved, so they share a window's instance of
+    // `AssetStructureContract` and `EditorBridge` and the read-back is live.
     for hint in every_hint() {
         let names = dispatched(&hint);
         let Some(structure) = names.iter().position(|name| *name == "set_asset_structure") else {

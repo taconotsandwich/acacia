@@ -22,7 +22,7 @@ use crate::{
 };
 
 use super::floating_windows::FloatingWindows;
-use super::surface_projection::copy_bridge_view_state;
+use super::surface_projection::copy_panel_view_state;
 
 pub(super) mod state;
 
@@ -96,7 +96,7 @@ pub(super) fn sync_graph_surface(
     // the floating mirror so floated windows inherit the same value.
     source.set_graph_clipboard_has_fragment(clipboard_has_fragment);
     floating_windows.for_each(|floating| {
-        copy_bridge_view_state(&source, &floating.global::<EditorBridge>());
+        copy_panel_view_state(window, floating);
     });
 }
 

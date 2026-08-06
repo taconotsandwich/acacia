@@ -14,9 +14,9 @@ use super::super::ActionContext;
 /// split into one copy per window and lose the mark between them.
 pub(super) fn wire_inspector_reparent_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
-    let actions = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::WorldHierarchyContract>();
 
-    actions.on_mark_reparent_source({
+    panel.on_mark_reparent_source({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -40,7 +40,7 @@ pub(super) fn wire_inspector_reparent_actions(surface: ActionSurface<'_>, contex
         }
     });
 
-    actions.on_move_into_selected({
+    panel.on_move_into_selected({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

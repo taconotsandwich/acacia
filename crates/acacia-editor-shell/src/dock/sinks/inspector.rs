@@ -21,7 +21,7 @@ use super::options::{
 use super::target::{set_inspector_target, UiElementInspectorTarget};
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui_document::ui_document_inspector_rows;
-use super::vec_model;
+use super::{vec_model, PanelSurfaces};
 
 #[path = "inspector/rgba.rs"]
 mod rgba;
@@ -34,7 +34,8 @@ fn id_set(model: &ModelRc<SharedString>) -> HashSet<String> {
     model.iter().map(|value| value.to_string()).collect()
 }
 
-pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_inspector(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     // Build the asset/node option models once per sync; every "asset"/"node"
     // row shares the same picker model via cheap ref-count clones.
     let options = InspectorOptions::from_snapshot(snapshot);
@@ -55,9 +56,15 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
     #[cfg(feature = "editor-package-acacia-ui")]
     let ui_element_focused = ui_rows.as_ref().is_some_and(|ui_rows| {
         ui_rows.focused_element
-            && bridge.get_asset_structure_selected_asset_id().as_str()
+            && surfaces
+                .asset_structure()
+                .get_asset_structure_selected_asset_id()
+                .as_str()
                 == ui_rows.selected_asset_id.as_str()
-            && bridge.get_asset_structure_selected_id().as_str()
+            && surfaces
+                .asset_structure()
+                .get_asset_structure_selected_id()
+                .as_str()
                 == ui_rows.selected_element_id.as_str()
     });
     #[cfg(not(feature = "editor-package-acacia-ui"))]
@@ -81,16 +88,23 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
                 snapshot.inspector_debug,
             ));
         }
-        if let Some(node_rows) =
-            node_asset_inspector_rows(snapshot, bridge.get_asset_structure_selected_id().as_str())
-        {
+        if let Some(node_rows) = node_asset_inspector_rows(
+            snapshot,
+            surfaces
+                .asset_structure()
+                .get_asset_structure_selected_id()
+                .as_str(),
+        ) {
             rows.extend(node_rows);
         }
         #[cfg(feature = "editor-package-acacia-ui")]
         {
             if let Some(css_rows) = css_asset_inspector_rows(
                 snapshot,
-                bridge.get_asset_structure_selected_id().as_str(),
+                surfaces
+                    .asset_structure()
+                    .get_asset_structure_selected_id()
+                    .as_str(),
             ) {
                 rows.extend(css_rows);
             }
@@ -127,7 +141,7 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
     bridge.set_inspector_selection_count(snapshot.inspector_selection_count as i32);
     bridge.set_inspector_locked(snapshot.inspector_locked);
     bridge.set_inspector_debug(snapshot.inspector_debug);
-    set_inspector_target(bridge, snapshot, focused_ui_element_target.as_ref());
+    set_inspector_target(surfaces, snapshot, focused_ui_element_target.as_ref());
     bridge.set_is_node_instance(snapshot.selected_is_node_instance);
     bridge.set_node_asset_name(SharedString::from(
         snapshot.selected_node_asset_path.as_deref().unwrap_or(""),

@@ -2,6 +2,8 @@ import { Theme, HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorR
 import { Icons, Icon } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
 import { EditorActions } from "editor_actions.slint";
+import { WorldHierarchyContract } from "panels/world_hierarchy_contract.slint";
+import { AssetStructureContract } from "panels/asset_structure_contract.slint";
 import { ControlLogic } from "logic.slint";
 import { LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow } from "bridge/models.slint";
 import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
@@ -12,7 +14,7 @@ import { EditorWorkspace } from "editor_workspace.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
-export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, EditorActions, ControlLogic, Tooltips, FloatingPanelWindow }
+export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, EditorActions, WorldHierarchyContract, AssetStructureContract, ControlLogic, Tooltips, FloatingPanelWindow }
 
 export component MainWindow inherits Window {
     // `project-name` already carries a trailing " *" while the project is

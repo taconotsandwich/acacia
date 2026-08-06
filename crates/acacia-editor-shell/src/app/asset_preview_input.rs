@@ -29,7 +29,7 @@ pub(super) fn wire_asset_preview_input(surface: ActionSurface<'_>, actions: &Act
         let picked = actions.render().pick_asset_preview_element([nx, ny]);
         if let Some(id) = picked {
             window
-                .global::<crate::EditorActions>()
+                .global::<crate::AssetStructureContract>()
                 .invoke_select_asset_structure_row(slint::SharedString::from(id.as_str()));
         }
     });

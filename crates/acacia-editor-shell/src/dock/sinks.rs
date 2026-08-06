@@ -1,13 +1,14 @@
 //! Snapshot-to-Slint sink layer.
 //!
 //! Converts the editor's read-only [`EditorPanelSnapshot`] into the row structs
-//! generated from `ui/` and pushes them into the [`EditorBridge`] global, from
-//! which every panel — wherever it is docked — reads its data. [`sync_all`]
-//! refreshes everything; [`sync_hints`] refreshes only the groups a command
-//! touched, resolving each [`EditorRefreshHint`] against the panel registry in
+//! generated from `ui/` and pushes them into one window's [`PanelSurfaces`] —
+//! the shared [`EditorBridge`] plus the per-panel contract globals — from which
+//! every panel, wherever it is docked, reads its data. [`sync_all`] refreshes
+//! everything; [`sync_hints`] refreshes only the groups a command touched,
+//! resolving each [`EditorRefreshHint`] against the panel registry in
 //! [`acacia_editor::panels`] and the shared-surface table below.
 //!
-//! Sinks only read the snapshot and write bridge properties. They never borrow
+//! Sinks only read the snapshot and write surface properties. They never borrow
 //! the editor host or mutate the dock tree, so they are reentrancy-safe against
 //! the `run_command` / dock-mutation borrow patterns in `main.rs`.
 
@@ -71,7 +72,9 @@ use crate::dock::projection::replace_model_rows;
 use crate::thumbnails::ThumbnailCache;
 #[cfg(test)]
 use crate::InspectorRow;
-use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
+use crate::{
+    AssetStructureContract, EditorBridge, FloatingPanelWindow, MainWindow, WorldHierarchyContract,
+};
 
 #[cfg(test)]
 use activity::{
@@ -138,19 +141,59 @@ use ui_document::{
     ui_document_prepare_authoring_row, ui_document_target_asset,
 };
 
+/// Every Slint global one window's sinks publish into, resolved together.
+///
+/// Slint globals are per-component-instance, so a panel's contract global on a
+/// floating window is a different property set from MAIN's. Resolving them as
+/// one bundle keeps a whole sync pass on a single window's copies: the
+/// asset-structure sink publishes into the same instance that `set_inspector`
+/// and `set_asset_preview_context` read back later in the pass. Moving a panel
+/// group off `EditorBridge` adds its contract global here and changes no sink
+/// signature.
+pub struct PanelSurfaces<'a> {
+    bridge: EditorBridge<'a>,
+    world_hierarchy: WorldHierarchyContract<'a>,
+    asset_structure: AssetStructureContract<'a>,
+}
+
+impl<'a> PanelSurfaces<'a> {
+    /// State several panels and the window chrome share.
+    pub(super) fn bridge(&self) -> &EditorBridge<'a> {
+        &self.bridge
+    }
+
+    /// The World Hierarchy panel's own rows, view-state and actions.
+    pub(super) fn world_hierarchy(&self) -> &WorldHierarchyContract<'a> {
+        &self.world_hierarchy
+    }
+
+    /// The Asset Structure panel's own rows, view-state and actions.
+    pub(super) fn asset_structure(&self) -> &AssetStructureContract<'a> {
+        &self.asset_structure
+    }
+}
+
 pub trait BridgeSurface: ComponentHandle {
-    fn editor_bridge(&self) -> EditorBridge<'_>;
+    fn panel_surfaces(&self) -> PanelSurfaces<'_>;
 }
 
 impl BridgeSurface for MainWindow {
-    fn editor_bridge(&self) -> EditorBridge<'_> {
-        self.global::<EditorBridge>()
+    fn panel_surfaces(&self) -> PanelSurfaces<'_> {
+        PanelSurfaces {
+            bridge: self.global::<EditorBridge>(),
+            world_hierarchy: self.global::<WorldHierarchyContract>(),
+            asset_structure: self.global::<AssetStructureContract>(),
+        }
     }
 }
 
 impl BridgeSurface for FloatingPanelWindow {
-    fn editor_bridge(&self) -> EditorBridge<'_> {
-        self.global::<EditorBridge>()
+    fn panel_surfaces(&self) -> PanelSurfaces<'_> {
+        PanelSurfaces {
+            bridge: self.global::<EditorBridge>(),
+            world_hierarchy: self.global::<WorldHierarchyContract>(),
+            asset_structure: self.global::<AssetStructureContract>(),
+        }
     }
 }
 
@@ -163,26 +206,26 @@ pub fn sync_all(
     snapshot: &EditorPanelSnapshot,
     thumbs: &ThumbnailCache,
 ) {
-    let bridge = window.editor_bridge();
-    set_world_hierarchy(&bridge, snapshot);
-    set_asset_structure(&bridge, snapshot);
-    set_inspector(&bridge, snapshot);
-    set_folders(&bridge, snapshot);
-    set_asset_child_folders(&bridge, snapshot);
-    set_assets(&bridge, snapshot, thumbs);
-    set_asset_browser_folder(&bridge, snapshot);
-    set_log(&bridge, snapshot);
-    set_debugger(&bridge, snapshot);
-    set_tasks(&bridge, snapshot);
-    set_timeline(&bridge, snapshot);
-    set_animation(&bridge, snapshot);
-    set_project(&bridge, snapshot);
-    set_history(&bridge, snapshot);
-    set_viewport_status(&bridge, snapshot);
-    set_viewport_context(&bridge, snapshot);
-    set_asset_preview_context(&bridge, snapshot);
-    set_selection(&bridge, snapshot);
-    set_asset_selection(&bridge, snapshot);
+    let surfaces = window.panel_surfaces();
+    set_world_hierarchy(&surfaces, snapshot);
+    set_asset_structure(&surfaces, snapshot);
+    set_inspector(&surfaces, snapshot);
+    set_folders(&surfaces, snapshot);
+    set_asset_child_folders(&surfaces, snapshot);
+    set_assets(&surfaces, snapshot, thumbs);
+    set_asset_browser_folder(&surfaces, snapshot);
+    set_log(&surfaces, snapshot);
+    set_debugger(&surfaces, snapshot);
+    set_tasks(&surfaces, snapshot);
+    set_timeline(&surfaces, snapshot);
+    set_animation(&surfaces, snapshot);
+    set_project(&surfaces, snapshot);
+    set_history(&surfaces, snapshot);
+    set_viewport_status(&surfaces, snapshot);
+    set_viewport_context(&surfaces, snapshot);
+    set_asset_preview_context(&surfaces, snapshot);
+    set_selection(&surfaces, snapshot);
+    set_asset_selection(&surfaces, snapshot);
 }
 
 /// Refresh only the panel groups implied by `hints`, reusing the same setters as
@@ -192,27 +235,29 @@ pub fn sync_all(
 /// [`acacia_editor::panels`]) followed by the shared surfaces that list it. The
 /// setter ORDER inside one hint pass is not the order the deleted seven-arm
 /// match used: same-pass membership, not sequence, is the observable contract.
-/// Every sink projects the same immutable snapshot onto its own bridge
+/// Every sink projects the same immutable snapshot onto its own surface
 /// properties, and Slint defers `changed` callbacks to the event loop, so no
 /// panel can observe an intermediate state of the pass. The one exception is
 /// ordered by construction: `set_asset_structure` publishes the
 /// `asset-structure-*` and `ui-document-selected-*` properties that
 /// `set_inspector` and `set_asset_preview_context` read back, and the table
 /// below keeps the asset-structure panel ahead of both, exactly as the arms did.
+/// The whole pass runs against one window's [`PanelSurfaces`], so those readers
+/// read the very instance the asset-structure sink just wrote.
 pub fn sync_hints(
     window: &impl BridgeSurface,
     snapshot: &EditorPanelSnapshot,
     hints: &[EditorRefreshHint],
     thumbs: &ThumbnailCache,
 ) {
-    let bridge = window.editor_bridge();
+    let surfaces = window.panel_surfaces();
     for hint in hints {
         for setter in hint_setters(hint) {
-            setter.run(&bridge, snapshot, thumbs);
+            setter.run(&surfaces, snapshot, thumbs);
         }
     }
-    set_viewport_context(&bridge, snapshot);
-    set_asset_preview_context(&bridge, snapshot);
+    set_viewport_context(&surfaces, snapshot);
+    set_asset_preview_context(&surfaces, snapshot);
 }
 
 // --- Hint participation -----------------------------------------------------
@@ -224,7 +269,7 @@ pub fn sync_hints(
 // the kernel decides participation and the shell only says which setter
 // publishes which panel.
 
-/// One bridge setter, carried with the setter's own name so the tables can be
+/// One surface setter, carried with the setter's own name so the tables can be
 /// verified against the registry and reported by name when they drift.
 #[derive(Clone, Copy)]
 struct SinkSetter {
@@ -239,15 +284,20 @@ struct SinkSetter {
 /// also consults the UI-thread thumbnail cache.
 #[derive(Clone, Copy)]
 enum SinkApply {
-    Snapshot(fn(&EditorBridge, &EditorPanelSnapshot)),
-    Thumbnails(fn(&EditorBridge, &EditorPanelSnapshot, &ThumbnailCache)),
+    Snapshot(fn(&PanelSurfaces, &EditorPanelSnapshot)),
+    Thumbnails(fn(&PanelSurfaces, &EditorPanelSnapshot, &ThumbnailCache)),
 }
 
 impl SinkSetter {
-    fn run(self, bridge: &EditorBridge, snapshot: &EditorPanelSnapshot, thumbs: &ThumbnailCache) {
+    fn run(
+        self,
+        surfaces: &PanelSurfaces,
+        snapshot: &EditorPanelSnapshot,
+        thumbs: &ThumbnailCache,
+    ) {
         match self.apply {
-            SinkApply::Snapshot(setter) => setter(bridge, snapshot),
-            SinkApply::Thumbnails(setter) => setter(bridge, snapshot, thumbs),
+            SinkApply::Snapshot(setter) => setter(surfaces, snapshot),
+            SinkApply::Thumbnails(setter) => setter(surfaces, snapshot, thumbs),
         }
     }
 }
@@ -354,7 +404,7 @@ struct SharedSinkBinding {
     refresh: &'static [EditorRefreshHint],
 }
 
-/// Bridge state that several panels and the window chrome read at once, so no
+/// Shared state that several panels and the window chrome read at once, so no
 /// panel descriptor can carry its participation.
 static SHARED_SURFACES: &[SharedSinkBinding] = &[
     // Undo/redo affordances: the Edit menu and the title bar's dirty state.
@@ -418,26 +468,26 @@ pub fn verify_panel_sink_bindings() -> Result<(), PanelRegistrationError> {
     panels::verify_panel_bindings(PANEL_SINKS.iter().map(|binding| binding.id))
 }
 
-/// Rebuild only the hierarchy rows from the bridge's current view-state. Used by
+/// Rebuild only the hierarchy rows from the panels' current view-state. Used by
 /// the view-state callbacks (expand/collapse, filter, selection-set edits) that
 /// change nothing in the editor model but still need the rows recomputed.
 pub fn sync_hierarchies(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot) {
-    let bridge = window.editor_bridge();
-    set_world_hierarchy(&bridge, snapshot);
-    set_asset_structure(&bridge, snapshot);
-    set_viewport_context(&bridge, snapshot);
-    set_asset_preview_context(&bridge, snapshot);
+    let surfaces = window.panel_surfaces();
+    set_world_hierarchy(&surfaces, snapshot);
+    set_asset_structure(&surfaces, snapshot);
+    set_viewport_context(&surfaces, snapshot);
+    set_asset_preview_context(&surfaces, snapshot);
 }
 
 pub fn sync_inspector(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot) {
-    let bridge = window.editor_bridge();
-    set_inspector(&bridge, snapshot);
+    let surfaces = window.panel_surfaces();
+    set_inspector(&surfaces, snapshot);
 }
 
 pub fn sync_console(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot) {
-    let bridge = window.editor_bridge();
-    set_log(&bridge, snapshot);
-    set_debugger(&bridge, snapshot);
+    let surfaces = window.panel_surfaces();
+    set_log(&surfaces, snapshot);
+    set_debugger(&surfaces, snapshot);
 }
 
 /// Collect a Slint `[string]` model into a set of owned ids.

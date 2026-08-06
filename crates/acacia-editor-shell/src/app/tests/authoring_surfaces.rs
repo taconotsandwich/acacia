@@ -16,18 +16,22 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
     let css_stylesheet_asset_sink_src =
         include_str!("../../dock/sinks/asset_structure/css_stylesheet.rs");
 
-    for (id, title, component, rows) in [
+    for (id, title, component, rows, contract, contract_src) in [
         (
             "world-hierarchy",
             "World Hierarchy",
             "WorldHierarchyPanel",
             "world-hierarchy-rows",
+            "WorldHierarchyContract",
+            include_str!("../../../ui/panels/world_hierarchy_contract.slint"),
         ),
         (
             "asset-structure",
             "Asset Structure",
             "AssetStructurePanel",
             "asset-structure-rows",
+            "AssetStructureContract",
+            include_str!("../../../ui/panels/asset_structure_contract.slint"),
         ),
     ] {
         assert_eq!(
@@ -40,8 +44,13 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
             "PanelBody must dispatch `{id}` to `{component}`"
         );
         assert!(
-            bridge_src.contains(rows),
-            "EditorBridge must keep separate `{rows}` state"
+            contract_src.contains(&format!("export global {contract}"))
+                && contract_src.contains(rows),
+            "`{contract}` must keep separate `{rows}` state"
+        );
+        assert!(
+            !bridge_src.contains(rows),
+            "`{rows}` belongs to `{contract}`, not to the shared EditorBridge"
         );
     }
 
@@ -52,7 +61,7 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
     assert!(
         hierarchy_src.contains("title: \"World\";")
             && hierarchy_src.contains("title: \"Asset Structure\";")
-            && hierarchy_src.contains("EditorBridge.asset-structure-kind + \" | \""),
+            && hierarchy_src.contains("AssetStructureContract.asset-structure-kind + \" | \""),
         "hierarchy scope headers must visibly distinguish live world nodes from opened asset structure"
     );
     assert!(
@@ -60,8 +69,8 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
         "Asset Structure filter must use the exact panel name"
     );
     assert!(
-        sinks_src.contains("set_world_hierarchy(&bridge, snapshot);")
-            && sinks_src.contains("set_asset_structure(&bridge, snapshot);")
+        sinks_src.contains("set_world_hierarchy(&surfaces, snapshot);")
+            && sinks_src.contains("set_asset_structure(&surfaces, snapshot);")
             && hierarchy_sink_src.contains("fn set_world_hierarchy")
             && asset_structure_sink_src.contains("fn set_asset_structure")
             && node_asset_sink_src.contains("fn set_node_asset_structure")

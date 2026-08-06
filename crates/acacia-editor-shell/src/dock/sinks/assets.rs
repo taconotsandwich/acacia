@@ -4,9 +4,9 @@ use acacia_editor::asset_tree::{self, FolderNode};
 use acacia_editor::state::{AssetEntry, AssetLifecycleState, EditorPanelSnapshot};
 use slint::SharedString;
 
-use super::vec_model;
+use super::{vec_model, PanelSurfaces};
 use crate::thumbnails::{is_image_path, is_video_asset, ThumbnailCache};
-use crate::{AssetRow, EditorBridge, FolderRow, ReferenceOptionRow};
+use crate::{AssetRow, FolderRow, ReferenceOptionRow};
 
 /// Map an asset `kind` (the registry type name, or a path-inferred kind like
 /// "Data") to a Heroicon token. The token names a vendored icon the
@@ -298,10 +298,11 @@ pub(super) fn filtered_assets_in_folder<'a>(
 /// Build the grid model for the assets in the current browser folder, honoring
 /// the active search text, sorted by name, with a thumbnail per asset.
 pub(super) fn set_assets(
-    bridge: &EditorBridge,
+    surfaces: &PanelSurfaces,
     snapshot: &EditorPanelSnapshot,
     thumbs: &ThumbnailCache,
 ) {
+    let bridge = surfaces.bridge();
     let filter = bridge.get_asset_filter();
     let mut assets = filtered_assets_in_folder(
         &snapshot.assets,
@@ -323,7 +324,8 @@ pub(super) fn set_assets(
     bridge.set_asset_rows(vec_model(rows));
 }
 
-pub(super) fn set_folders(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_folders(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     let rows = asset_tree::folder_tree(&snapshot.assets)
         .iter()
         .map(|node| folder_row(node, &snapshot.asset_browser_folder))
@@ -345,7 +347,8 @@ pub(super) fn child_folder_nodes(assets: &[AssetEntry], folder: &str) -> Vec<Fol
         .collect()
 }
 
-pub(super) fn set_asset_child_folders(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_asset_child_folders(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     if !bridge.get_asset_filter().trim().is_empty() {
         bridge.set_asset_child_folder_rows(vec_model(Vec::<FolderRow>::new()));
         return;
@@ -357,7 +360,8 @@ pub(super) fn set_asset_child_folders(bridge: &EditorBridge, snapshot: &EditorPa
     bridge.set_asset_child_folder_rows(vec_model(rows));
 }
 
-pub(super) fn set_asset_browser_folder(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_asset_browser_folder(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_asset_browser_folder(SharedString::from(snapshot.asset_browser_folder.as_str()));
 }
 

@@ -13,7 +13,7 @@ fn sync_hierarchy_callback_surfaces(ui: &MainWindow, session: &Rc<RefCell<Editor
 }
 
 fn hierarchy_rows(ui: &MainWindow) -> Vec<(String, i32, bool)> {
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .get_world_hierarchy_rows()
         .iter()
         .map(|row| (row.id.to_string(), row.depth, row.selected))
@@ -21,7 +21,7 @@ fn hierarchy_rows(ui: &MainWindow) -> Vec<(String, i32, bool)> {
 }
 
 fn hierarchy_row_index(ui: &MainWindow, id: &str) -> i32 {
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .get_world_hierarchy_rows()
         .iter()
         .find(|row| row.id.as_str() == id)
@@ -31,15 +31,15 @@ fn hierarchy_row_index(ui: &MainWindow, id: &str) -> i32 {
 
 fn invoke_hierarchy_drop(ui: &MainWindow, source_id: &str, target_id: &str, zone: i32) {
     let target_index = hierarchy_row_index(ui, target_id);
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .set_world_hierarchy_drag_active(true);
-    ui.global::<crate::EditorActions>().invoke_drop_node(
+    ui.global::<WorldHierarchyContract>().invoke_drop_node(
         SharedString::from(source_id),
         target_index,
         zone,
     );
     assert!(
-        !ui.global::<EditorBridge>()
+        !ui.global::<WorldHierarchyContract>()
             .get_world_hierarchy_drag_active(),
         "the generated drop callback must clear the visible drag state"
     );

@@ -2,7 +2,8 @@ use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
 use crate::thumbnails::is_image_path;
-use crate::EditorBridge;
+
+use super::PanelSurfaces;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_structure::{is_css_stylesheet_asset, read_css_asset_source};
@@ -11,7 +12,8 @@ use super::hierarchy::{hierarchy_row_name, preorder_indices};
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui_document::is_ui_document_asset;
 
-pub(super) fn set_viewport_context(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_viewport_context(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_viewport_context_kind(SharedString::from("world"));
     let (label, detail, message, has_preview) = world_viewport_context(snapshot);
     bridge.set_viewport_context_label(SharedString::from(label.as_str()));
@@ -20,8 +22,9 @@ pub(super) fn set_viewport_context(bridge: &EditorBridge, snapshot: &EditorPanel
     bridge.set_viewport_context_has_preview(has_preview);
 }
 
-pub(super) fn set_asset_preview_context(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
-    let (label, detail, message, has_preview) = asset_preview_context(bridge, snapshot);
+pub(super) fn set_asset_preview_context(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
+    let (label, detail, message, has_preview) = asset_preview_context(surfaces, snapshot);
     bridge.set_asset_preview_label(SharedString::from(label.as_str()));
     bridge.set_asset_preview_detail(SharedString::from(detail.as_str()));
     bridge.set_asset_preview_message(SharedString::from(message.as_str()));
@@ -74,9 +77,11 @@ pub(super) fn world_viewport_context(
 }
 
 fn asset_preview_context(
-    bridge: &EditorBridge,
+    surfaces: &PanelSurfaces,
     snapshot: &EditorPanelSnapshot,
 ) -> (String, String, String, bool) {
+    let bridge = surfaces.bridge();
+    let structure = surfaces.asset_structure();
     let Some(asset) = selected_asset(snapshot) else {
         return (
             "Asset Preview".to_string(),
@@ -86,11 +91,11 @@ fn asset_preview_context(
         );
     };
 
-    let selected_id = bridge.get_asset_structure_selected_id().to_string();
+    let selected_id = structure.get_asset_structure_selected_id().to_string();
     let selected_name =
-        hierarchy_row_name(&bridge.get_asset_structure_rows(), selected_id.as_str());
-    let status = bridge.get_asset_structure_status().to_string();
-    let structure_kind = bridge.get_asset_structure_kind().to_string();
+        hierarchy_row_name(&structure.get_asset_structure_rows(), selected_id.as_str());
+    let status = structure.get_asset_structure_status().to_string();
+    let structure_kind = structure.get_asset_structure_kind().to_string();
     let kind = if structure_kind.is_empty() {
         asset.kind.clone()
     } else {

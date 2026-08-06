@@ -6,7 +6,7 @@ use crate::thumbnails::ThumbnailCache;
 use crate::{dock, EditorBridge, MainWindow, Tooltips};
 
 use super::floating_windows::FloatingWindows;
-use super::surface_projection::copy_bridge_view_state;
+use super::surface_projection::copy_panel_view_state;
 use super::viewport_input::active_tool_index;
 use super::viewport_surfaces::sync_active_tool_surfaces;
 use super::window_lifecycle::set_main_window_document_edited;
@@ -150,10 +150,8 @@ pub(super) fn sync_profiler_surfaces(
 }
 
 fn sync_floating_view_state(window: &MainWindow, floating_windows: &FloatingWindows) {
-    let source = window.global::<EditorBridge>();
     floating_windows.for_each(|floating| {
-        let target = floating.global::<EditorBridge>();
-        copy_bridge_view_state(&source, &target);
+        copy_panel_view_state(window, floating);
     });
 }
 

@@ -45,6 +45,19 @@ fn floating_menubar_block(region_src: &str) -> &str {
     &tail[..end]
 }
 
+/// Every global a panel's UI fires callbacks through. `EditorActions` and
+/// `EditorBridge` are the shell-wide surfaces; the rest are per-panel contract
+/// globals owning the callbacks of exactly one panel. A panel that moves its
+/// callbacks onto a contract global of its own adds that global to this list,
+/// and the discovery below keeps covering them -- omitting it would let the
+/// moved callbacks vanish from this test instead of being checked.
+const PANEL_CALLBACK_GLOBALS: [&str; 4] = [
+    "EditorActions",
+    "EditorBridge",
+    "WorldHierarchyContract",
+    "AssetStructureContract",
+];
+
 fn slint_sources(root: &std::path::Path, sources: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(root).expect("read UI source directory") {
         let path = entry.expect("read UI source entry").path();
@@ -298,7 +311,7 @@ fn every_panel_action_is_installed_through_the_shared_action_surface() {
                 file.display()
             )
         });
-        for global in ["EditorActions", "EditorBridge"] {
+        for global in PANEL_CALLBACK_GLOBALS {
             for name in global_callbacks(&source, global) {
                 fired.entry(name).or_default().insert(panel.id);
             }
@@ -312,7 +325,7 @@ fn every_panel_action_is_installed_through_the_shared_action_surface() {
     slint_sources(&ui_root.join("panels"), &mut panel_sources);
     for file in panel_sources {
         let source = std::fs::read_to_string(&file).expect("read panel UI source");
-        for global in ["EditorActions", "EditorBridge"] {
+        for global in PANEL_CALLBACK_GLOBALS {
             for name in global_callbacks(&source, global) {
                 fired.entry(name).or_default().insert("panel ui subtree");
             }
@@ -322,7 +335,7 @@ fn every_panel_action_is_installed_through_the_shared_action_surface() {
     let floating_window = std::fs::read_to_string(ui_root.join("dock/floating_window.slint"))
         .expect("read floating_window.slint");
     let menubar = floating_menubar_block(&floating_window);
-    for global in ["EditorActions", "EditorBridge"] {
+    for global in PANEL_CALLBACK_GLOBALS {
         for name in global_callbacks(menubar, global) {
             fired.entry(name).or_default().insert("floating menu bar");
         }

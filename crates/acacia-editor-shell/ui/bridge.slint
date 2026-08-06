@@ -1,4 +1,4 @@
-import { HierarchyRow, AssetRow, FolderRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow, TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
+import { AssetRow, FolderRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow, TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
 import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, SplitterSlot, TabSlot, TemplatePresetRow, ToastEntry, WindowMenuEntry } from "bridge/models.slint";
 
 // The single bridge between the Rust editor and every panel/dock widget. Panel
@@ -8,13 +8,6 @@ import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, Spli
 // moving or re-tabbing a panel needs no per-instance re-sync.
 export global EditorBridge {
     // --- Panel data (snapshot-driven) ---
-    in property <[HierarchyRow]> world-hierarchy-rows;
-    // Asset Structure renders the selected asset's local structure without
-    // mixing it into the live world-node hierarchy.
-    in property <[HierarchyRow]> asset-structure-rows;
-    in property <string> asset-structure-target-name;
-    in property <string> asset-structure-status;
-    in property <string> asset-structure-kind;
     // Assets in the currently selected browser folder (already folder-scoped and
     // thumbnail-populated by the sink layer); rendered as a wrapping icon grid.
     in property <[AssetRow]> asset-rows;
@@ -512,17 +505,11 @@ export global EditorBridge {
     in-out property <string> ui-document-selected-element-id;
     in-out property <bool> ui-document-section-collapsed;
 
-    // --- World Hierarchy view-state (owned by the UI, read back by the sink layer) ---
-    // Lives on the bridge (not a panel instance) so it survives every command
-    // refresh and a re-tabbed/moved World Hierarchy panel keeps its filter/collapse
-    // state. The sink's set_world_hierarchy reads these back when rebuilding the
-    // rows. The multi-selection set itself is NOT here: it is session-authoritative
-    // (snapshot.selected-node-ids), so a Selection command's undo/redo shows through.
-    in-out property <string> world-hierarchy-filter;
-    in-out property <[string]> world-hierarchy-collapsed;
-    // Fixed anchor for shift-range selection (survives plain/ctrl clicks). Pure
-    // view state: the range origin is not part of what a selection command records.
-    in-out property <string> world-hierarchy-anchor-id;
+    // --- Hierarchy view-state that outlives the World Hierarchy panel ---
+    // The panel's own rows, filter, collapse set and drag state live on
+    // WorldHierarchyContract (ui/panels/world_hierarchy_contract.slint); what
+    // stays here is the state the window chrome and the Inspector also drive.
+    //
     // The hierarchy node whose row is currently in inline-rename mode (F2 or the
     // row menu's Rename entry), or "" when no row is being renamed. The row
     // delegate swaps its name Text for a focused FlatField while its id matches.
@@ -535,35 +522,7 @@ export global EditorBridge {
     // cannot factor/recurse a shared popup component across files). The
     // Inspector watches this and clears it back to false once handled.
     in-out property <bool> request-open-component-picker;
-    // Live drag-and-drop reorder state.
-    in-out property <bool> world-hierarchy-drag-active;
-    in-out property <string> world-hierarchy-drag-source-id;
-    in-out property <int> world-hierarchy-drag-source-index;
-    in-out property <int> world-hierarchy-drag-target-index;
-    in-out property <int> world-hierarchy-drag-zone;
 
-    // Asset Structure view-state. This is deliberately separate from the world
-    // hierarchy: a row selected here is an asset-local authoring target, not the
-    // live world selection.
-    in-out property <string> asset-structure-filter;
-    in-out property <[string]> asset-structure-collapsed;
-    in-out property <string> asset-structure-selected-asset-id;
-    in-out property <string> asset-structure-selected-id;
-    in-out property <bool> asset-structure-authorable;
-    // The selected element's current HTML `id` attribute value, recomputed by
-    // the asset-structure sink; seeds the outline's inline id-rename field.
-    in-out property <string> asset-structure-selected-html-id;
-    // The element-outline row currently in inline-rename mode (editing its HTML
-    // `id`), or "" when none. Sibling of `renaming-node-id` for the world tree.
-    in-out property <string> renaming-ui-element-id;
-    // Element-outline drag reorder/reparent state, mirroring the world
-    // hierarchy's drag model (`world-hierarchy-drag-*`) but targeting UIDocument
-    // elements. The zone is 0/1/2 for before/inside/after.
-    in-out property <bool> ui-element-drag-active;
-    in-out property <string> ui-element-drag-source-id;
-    in-out property <int> ui-element-drag-source-index;
-    in-out property <int> ui-element-drag-target-index;
-    in-out property <int> ui-element-drag-zone;
     // --- Assets view-state ---
     // False = Unity-style thumbnail grid; true = dense list.
     in-out property <bool> assets-list-view;

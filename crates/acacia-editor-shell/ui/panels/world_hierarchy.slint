@@ -4,6 +4,7 @@ import { Icons, Icon } from "../icons.slint";
 import { FlatField, DisclosureChevron } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
+import { WorldHierarchyContract } from "world_hierarchy_contract.slint";
 import { ListView } from "std-widgets.slint";
 
 // Pure helpers that translate a hierarchy drag grab into a target row index and a
@@ -86,7 +87,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                 title: "Save as Node Asset";
                 enabled: EditorBridge.inspector-selection-count == 1;
                 activated => {
-                    EditorActions.save-node-asset();
+                    WorldHierarchyContract.save-node-asset();
                 }
             }
             MenuItem {
@@ -97,7 +98,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                 // title says so rather than leaving drag undiscoverable.
                 title: "Mark for Reparent (or drag a row to move it directly)";
                 activated => {
-                    EditorActions.mark-reparent-source();
+                    WorldHierarchyContract.mark-reparent-source();
                 }
             }
             // The title itself carries the enable-state explanation (finding N14:
@@ -111,7 +112,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                     : "Move Marked Here (nothing marked)";
                 enabled: EditorBridge.reparent-mark-status != "";
                 activated => {
-                    EditorActions.move-into-selected();
+                    WorldHierarchyContract.move-into-selected();
                 }
             }
             MenuSeparator { }
@@ -187,7 +188,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                         commit-on-blur: false;
                         edited(value) => {
                             EditorBridge.set-viewport-context("world");
-                            EditorActions.world-hierarchy-filter-changed(value);
+                            WorldHierarchyContract.world-hierarchy-filter-changed(value);
                         }
                     }
                 }
@@ -195,7 +196,7 @@ export component WorldHierarchyPanel inherits Rectangle {
 
             world-list := ListView {
                 vertical-stretch: 1;
-                property <int> item-count: EditorBridge.world-hierarchy-rows.length;
+                property <int> item-count: WorldHierarchyContract.world-hierarchy-rows.length;
                 // A delegate destroyed mid-hover (ListView recycling) never fires its
                 // tooltip's shown->false handler, so its bubble would stick. Clearing the
                 // shared tooltip on scroll or row replacement covers that.
@@ -205,7 +206,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                 changed item-count => {
                     Tooltips.tooltip-text = "";
                 }
-                for row in EditorBridge.world-hierarchy-rows: Rectangle {
+                for row in WorldHierarchyContract.world-hierarchy-rows: Rectangle {
                     property <string> script-tooltip: row.script-count > 0
                         ? (row.script-count == 1 ? "1 script" : "" + row.script-count + " scripts")
                         : "";
@@ -217,9 +218,9 @@ export component WorldHierarchyPanel inherits Rectangle {
                     // During an intra-hierarchy reparent drag OR an asset drop hover,
                     // the accent "inside" tint takes precedence so a selected/active
                     // target still shows the cue; otherwise selection wins.
-                    background: ((EditorBridge.world-hierarchy-drag-active
-                        && EditorBridge.world-hierarchy-drag-target-index == row.index
-                        && EditorBridge.world-hierarchy-drag-zone == 1)
+                    background: ((WorldHierarchyContract.world-hierarchy-drag-active
+                        && WorldHierarchyContract.world-hierarchy-drag-target-index == row.index
+                        && WorldHierarchyContract.world-hierarchy-drag-zone == 1)
                         || asset-drop.has-drag)
                         ? Theme.accent
                         : (row.selected
@@ -232,29 +233,29 @@ export component WorldHierarchyPanel inherits Rectangle {
                         // cue, so it went undiscovered). Reads as a plain pointer
                         // while the filter is active, since `moved` refuses to
                         // start a drag then.
-                        mouse-cursor: EditorBridge.world-hierarchy-filter != ""
+                        mouse-cursor: WorldHierarchyContract.world-hierarchy-filter != ""
                             ? MouseCursor.default
-                            : (EditorBridge.world-hierarchy-drag-active
-                                && EditorBridge.world-hierarchy-drag-source-id == row.id
+                            : (WorldHierarchyContract.world-hierarchy-drag-active
+                                && WorldHierarchyContract.world-hierarchy-drag-source-id == row.id
                                 ? MouseCursor.grabbing
                                 : MouseCursor.grab);
                         // Select on release so a drag does not also select. Modifiers
                         // come straight off the pointer event.
                         pointer-event(event) => {
                             if (event.kind == PointerEventKind.cancel) {
-                                EditorBridge.world-hierarchy-drag-active = false;
+                                WorldHierarchyContract.world-hierarchy-drag-active = false;
                             } else if (event.button == PointerEventButton.left
                                 && event.kind == PointerEventKind.up) {
-                                if (EditorBridge.world-hierarchy-drag-active
-                                    && EditorBridge.world-hierarchy-drag-source-id == row.id) {
-                                    EditorActions.drop-node(
-                                        EditorBridge.world-hierarchy-drag-source-id,
-                                        EditorBridge.world-hierarchy-drag-target-index,
-                                        EditorBridge.world-hierarchy-drag-zone);
-                                    EditorBridge.world-hierarchy-drag-active = false;
+                                if (WorldHierarchyContract.world-hierarchy-drag-active
+                                    && WorldHierarchyContract.world-hierarchy-drag-source-id == row.id) {
+                                    WorldHierarchyContract.drop-node(
+                                        WorldHierarchyContract.world-hierarchy-drag-source-id,
+                                        WorldHierarchyContract.world-hierarchy-drag-target-index,
+                                        WorldHierarchyContract.world-hierarchy-drag-zone);
+                                    WorldHierarchyContract.world-hierarchy-drag-active = false;
                                 } else {
                                     EditorBridge.set-viewport-context("world");
-                                    EditorActions.select-node-at(
+                                    WorldHierarchyContract.select-node-at(
                                         row.id,
                                         event.modifiers.control,
                                         event.modifiers.shift);
@@ -276,7 +277,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                                 // also reads).
                                 Tooltips.tooltip-text = "";
                                 EditorBridge.set-viewport-context("world");
-                                EditorActions.select-node-for-context(row.id);
+                                WorldHierarchyContract.select-node-for-context(row.id);
                                 node-ctx.show({
                                     x: self.absolute-position.x - node-ctx.absolute-position.x + self.mouse-x,
                                     y: self.absolute-position.y - node-ctx.absolute-position.y + self.mouse-y,
@@ -289,26 +290,26 @@ export component WorldHierarchyPanel inherits Rectangle {
                             // Reorder is a tree-only gesture; while a filter is active
                             // the rows are a flat match list, so do not start a drag (the
                             // insertion line would lie about where the node lands).
-                            if (self.pressed && EditorBridge.world-hierarchy-filter == "") {
-                                if (!EditorBridge.world-hierarchy-drag-active
+                            if (self.pressed && WorldHierarchyContract.world-hierarchy-filter == "") {
+                                if (!WorldHierarchyContract.world-hierarchy-drag-active
                                     && (self.mouse-y - self.pressed-y > 4px
                                         || self.pressed-y - self.mouse-y > 4px)) {
-                                    EditorBridge.world-hierarchy-drag-active = true;
-                                    EditorBridge.world-hierarchy-drag-source-id = row.id;
-                                    EditorBridge.world-hierarchy-drag-source-index = row.index;
+                                    WorldHierarchyContract.world-hierarchy-drag-active = true;
+                                    WorldHierarchyContract.world-hierarchy-drag-source-id = row.id;
+                                    WorldHierarchyContract.world-hierarchy-drag-source-index = row.index;
                                 }
-                                if (EditorBridge.world-hierarchy-drag-active
-                                    && EditorBridge.world-hierarchy-drag-source-id == row.id) {
-                                    EditorBridge.world-hierarchy-drag-target-index =
+                                if (WorldHierarchyContract.world-hierarchy-drag-active
+                                    && WorldHierarchyContract.world-hierarchy-drag-source-id == row.id) {
+                                    WorldHierarchyContract.world-hierarchy-drag-target-index =
                                         HierarchyDragMath.target-index(
                                             HierarchyDragMath.rows-from-top(
                                                 row.index, self.mouse-y, Theme.row-height),
-                                            EditorBridge.world-hierarchy-rows.length);
-                                    EditorBridge.world-hierarchy-drag-zone =
+                                            WorldHierarchyContract.world-hierarchy-rows.length);
+                                    WorldHierarchyContract.world-hierarchy-drag-zone =
                                         HierarchyDragMath.zone(
                                             HierarchyDragMath.rows-from-top(
                                                 row.index, self.mouse-y, Theme.row-height),
-                                            EditorBridge.world-hierarchy-rows.length);
+                                            WorldHierarchyContract.world-hierarchy-rows.length);
                                 }
                             }
                         }
@@ -328,7 +329,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                                     height: 100%;
                                     expanded: row.expanded;
                                     toggled => {
-                                        EditorActions.toggle-expand(row.id);
+                                        WorldHierarchyContract.toggle-expand(row.id);
                                     }
                                 }
                             }
@@ -402,18 +403,18 @@ export component WorldHierarchyPanel inherits Rectangle {
 
                     // Drop insertion lines, drawn over the row content when this row is
                     // the before/after drag target.
-                    if EditorBridge.world-hierarchy-drag-active
-                        && EditorBridge.world-hierarchy-drag-target-index == row.index
-                        && EditorBridge.world-hierarchy-drag-zone == 0: Rectangle {
+                    if WorldHierarchyContract.world-hierarchy-drag-active
+                        && WorldHierarchyContract.world-hierarchy-drag-target-index == row.index
+                        && WorldHierarchyContract.world-hierarchy-drag-zone == 0: Rectangle {
                         x: 0;
                         y: 0;
                         width: parent.width;
                         height: 2px;
                         background: Theme.accent;
                     }
-                    if EditorBridge.world-hierarchy-drag-active
-                        && EditorBridge.world-hierarchy-drag-target-index == row.index
-                        && EditorBridge.world-hierarchy-drag-zone == 2: Rectangle {
+                    if WorldHierarchyContract.world-hierarchy-drag-active
+                        && WorldHierarchyContract.world-hierarchy-drag-target-index == row.index
+                        && WorldHierarchyContract.world-hierarchy-drag-zone == 2: Rectangle {
                         x: 0;
                         y: parent.height - 2px;
                         width: parent.width;
@@ -442,7 +443,7 @@ export component WorldHierarchyPanel inherits Rectangle {
                                 ? DragAction.copy : DragAction.none
                         }
                         dropped(event) => {
-                            EditorActions.drop-asset-onto-node(
+                            WorldHierarchyContract.drop-asset-onto-node(
                                 EditorActions.asset-drag-id(event.data), row.id);
                             DragAction.copy
                         }

@@ -1,7 +1,7 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::SharedString;
 
-use crate::EditorBridge;
+use super::PanelSurfaces;
 
 use super::asset_inspector::node_asset_target_asset;
 use super::asset_structure::read_node_asset_nodes;
@@ -13,10 +13,11 @@ pub(super) use super::ui_document::UiElementInspectorTarget;
 pub(super) struct UiElementInspectorTarget;
 
 pub(super) fn set_inspector_target(
-    bridge: &EditorBridge,
+    surfaces: &PanelSurfaces,
     snapshot: &EditorPanelSnapshot,
     focused_ui_element: Option<&UiElementInspectorTarget>,
 ) {
+    let bridge = surfaces.bridge();
     #[cfg(feature = "editor-package-acacia-ui")]
     if let Some(target) = focused_ui_element {
         bridge.set_has_inspector_selection(true);
@@ -73,7 +74,10 @@ pub(super) fn set_inspector_target(
 
     if let Some(asset) = node_asset_target_asset(snapshot) {
         if let Ok(nodes) = read_node_asset_nodes(snapshot, asset) {
-            let requested_node_id = bridge.get_asset_structure_selected_id().to_string();
+            let requested_node_id = surfaces
+                .asset_structure()
+                .get_asset_structure_selected_id()
+                .to_string();
             let selected_id = if nodes.iter().any(|node| node.id == requested_node_id) {
                 requested_node_id
             } else {

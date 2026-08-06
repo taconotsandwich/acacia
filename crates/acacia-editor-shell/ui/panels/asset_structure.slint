@@ -1,9 +1,8 @@
-import { EditorActions } from "../editor_actions.slint";
 import { Theme, HierarchyRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
 import { FlatField, DisclosureChevron } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
-import { EditorBridge } from "../bridge.slint";
+import { AssetStructureContract } from "asset_structure_contract.slint";
 import { ListView } from "std-widgets.slint";
 
 // Pure helpers that translate a hierarchy drag grab into a target row index and a
@@ -24,81 +23,81 @@ export component AssetStructurePanel inherits Rectangle {
                 title: "Add Element";
                 MenuItem {
                     title: "Panel";
-                    enabled: EditorBridge.asset-structure-authorable;
+                    enabled: AssetStructureContract.asset-structure-authorable;
                     activated => {
-                        EditorActions.insert-ui-template(
-                            EditorBridge.asset-structure-selected-asset-id,
-                            EditorBridge.asset-structure-selected-id,
+                        AssetStructureContract.insert-ui-template(
+                            AssetStructureContract.asset-structure-selected-asset-id,
+                            AssetStructureContract.asset-structure-selected-id,
                             "panel");
                     }
                 }
                 MenuItem {
                     title: "Label";
-                    enabled: EditorBridge.asset-structure-authorable;
+                    enabled: AssetStructureContract.asset-structure-authorable;
                     activated => {
-                        EditorActions.insert-ui-template(
-                            EditorBridge.asset-structure-selected-asset-id,
-                            EditorBridge.asset-structure-selected-id,
+                        AssetStructureContract.insert-ui-template(
+                            AssetStructureContract.asset-structure-selected-asset-id,
+                            AssetStructureContract.asset-structure-selected-id,
                             "label");
                     }
                 }
                 MenuItem {
                     title: "Button";
-                    enabled: EditorBridge.asset-structure-authorable;
+                    enabled: AssetStructureContract.asset-structure-authorable;
                     activated => {
-                        EditorActions.insert-ui-template(
-                            EditorBridge.asset-structure-selected-asset-id,
-                            EditorBridge.asset-structure-selected-id,
+                        AssetStructureContract.insert-ui-template(
+                            AssetStructureContract.asset-structure-selected-asset-id,
+                            AssetStructureContract.asset-structure-selected-id,
                             "button");
                     }
                 }
                 MenuItem {
                     title: "Image";
-                    enabled: EditorBridge.asset-structure-authorable;
+                    enabled: AssetStructureContract.asset-structure-authorable;
                     activated => {
-                        EditorActions.insert-ui-template(
-                            EditorBridge.asset-structure-selected-asset-id,
-                            EditorBridge.asset-structure-selected-id,
+                        AssetStructureContract.insert-ui-template(
+                            AssetStructureContract.asset-structure-selected-asset-id,
+                            AssetStructureContract.asset-structure-selected-id,
                             "image");
                     }
                 }
                 MenuItem {
                     title: "Input";
-                    enabled: EditorBridge.asset-structure-authorable;
+                    enabled: AssetStructureContract.asset-structure-authorable;
                     activated => {
-                        EditorActions.insert-ui-template(
-                            EditorBridge.asset-structure-selected-asset-id,
-                            EditorBridge.asset-structure-selected-id,
+                        AssetStructureContract.insert-ui-template(
+                            AssetStructureContract.asset-structure-selected-asset-id,
+                            AssetStructureContract.asset-structure-selected-id,
                             "input");
                     }
                 }
                 MenuItem {
                     title: "Toggle";
-                    enabled: EditorBridge.asset-structure-authorable;
+                    enabled: AssetStructureContract.asset-structure-authorable;
                     activated => {
-                        EditorActions.insert-ui-template(
-                            EditorBridge.asset-structure-selected-asset-id,
-                            EditorBridge.asset-structure-selected-id,
+                        AssetStructureContract.insert-ui-template(
+                            AssetStructureContract.asset-structure-selected-asset-id,
+                            AssetStructureContract.asset-structure-selected-id,
                             "toggle");
                     }
                 }
                 MenuItem {
                     title: "Slider";
-                    enabled: EditorBridge.asset-structure-authorable;
+                    enabled: AssetStructureContract.asset-structure-authorable;
                     activated => {
-                        EditorActions.insert-ui-template(
-                            EditorBridge.asset-structure-selected-asset-id,
-                            EditorBridge.asset-structure-selected-id,
+                        AssetStructureContract.insert-ui-template(
+                            AssetStructureContract.asset-structure-selected-asset-id,
+                            AssetStructureContract.asset-structure-selected-id,
                             "slider");
                     }
                 }
                 MenuItem {
                     title: "Video";
-                    enabled: EditorBridge.asset-structure-authorable;
+                    enabled: AssetStructureContract.asset-structure-authorable;
                     activated => {
-                        EditorActions.insert-ui-template(
-                            EditorBridge.asset-structure-selected-asset-id,
-                            EditorBridge.asset-structure-selected-id,
+                        AssetStructureContract.insert-ui-template(
+                            AssetStructureContract.asset-structure-selected-asset-id,
+                            AssetStructureContract.asset-structure-selected-id,
                             "video");
                     }
                 }
@@ -109,31 +108,31 @@ export component AssetStructurePanel inherits Rectangle {
             // empty selection means the click landed on empty space.
             MenuItem {
                 title: "Rename";
-                enabled: EditorBridge.asset-structure-authorable
-                    && EditorBridge.asset-structure-selected-id != "";
+                enabled: AssetStructureContract.asset-structure-authorable
+                    && AssetStructureContract.asset-structure-selected-id != "";
                 activated => {
-                    EditorBridge.renaming-ui-element-id = EditorBridge.asset-structure-selected-id;
+                    AssetStructureContract.renaming-ui-element-id = AssetStructureContract.asset-structure-selected-id;
                 }
             }
             MenuItem {
                 title: "Duplicate";
-                enabled: EditorBridge.asset-structure-authorable
-                    && EditorBridge.asset-structure-selected-id != "";
+                enabled: AssetStructureContract.asset-structure-authorable
+                    && AssetStructureContract.asset-structure-selected-id != "";
                 activated => {
-                    EditorActions.duplicate-ui-element(
-                        EditorBridge.asset-structure-selected-asset-id,
-                        EditorBridge.asset-structure-selected-id);
+                    AssetStructureContract.duplicate-ui-element(
+                        AssetStructureContract.asset-structure-selected-asset-id,
+                        AssetStructureContract.asset-structure-selected-id);
                 }
             }
             MenuSeparator { }
             MenuItem {
                 title: "Delete";
-                enabled: EditorBridge.asset-structure-authorable
-                    && EditorBridge.asset-structure-selected-id != "";
+                enabled: AssetStructureContract.asset-structure-authorable
+                    && AssetStructureContract.asset-structure-selected-id != "";
                 activated => {
-                    EditorActions.delete-ui-element(
-                        EditorBridge.asset-structure-selected-asset-id,
-                        EditorBridge.asset-structure-selected-id);
+                    AssetStructureContract.delete-ui-element(
+                        AssetStructureContract.asset-structure-selected-asset-id,
+                        AssetStructureContract.asset-structure-selected-id);
                 }
             }
         }
@@ -151,13 +150,13 @@ export component AssetStructurePanel inherits Rectangle {
                 pointer-event(event) => {
                     if (event.button == PointerEventButton.right
                         && event.kind == PointerEventKind.down
-                        && EditorBridge.asset-structure-authorable) {
+                        && AssetStructureContract.asset-structure-authorable) {
                         Tooltips.tooltip-text = "";
                         // Empty space means insertion into <body>, not into the
                         // element that happened to be selected before the click.
                         // The native menu blocks in show(), so settle the target
                         // before opening it.
-                        EditorActions.select-asset-structure-row("");
+                        AssetStructureContract.select-asset-structure-row("");
                         ui-template-ctx.show({
                             x: self.absolute-position.x - ui-template-ctx.absolute-position.x + self.mouse-x,
                             y: self.absolute-position.y - ui-template-ctx.absolute-position.y + self.mouse-y,
@@ -172,9 +171,9 @@ export component AssetStructurePanel inherits Rectangle {
 
                 HierarchyScopeHeader {
                     title: "Asset Structure";
-                    detail: EditorBridge.asset-structure-target-name != ""
-                        ? EditorBridge.asset-structure-kind + " | " + EditorBridge.asset-structure-target-name
-                        : EditorBridge.asset-structure-status;
+                    detail: AssetStructureContract.asset-structure-target-name != ""
+                        ? AssetStructureContract.asset-structure-kind + " | " + AssetStructureContract.asset-structure-target-name
+                        : AssetStructureContract.asset-structure-status;
                 }
 
                 Rectangle {
@@ -200,11 +199,11 @@ export component AssetStructurePanel inherits Rectangle {
                         }
                         FlatField {
                             placeholder: "Filter Asset Structure";
-                            text: EditorBridge.asset-structure-filter;
+                            text: AssetStructureContract.asset-structure-filter;
                             horizontal-stretch: 1;
                             commit-on-blur: false;
                             edited(value) => {
-                                EditorActions.asset-structure-filter-changed(value);
+                                AssetStructureContract.asset-structure-filter-changed(value);
                             }
                         }
                     }
@@ -212,14 +211,14 @@ export component AssetStructurePanel inherits Rectangle {
 
                 asset-structure-list := ListView {
                     vertical-stretch: 1;
-                    property <int> item-count: EditorBridge.asset-structure-rows.length;
+                    property <int> item-count: AssetStructureContract.asset-structure-rows.length;
                     changed viewport-y => {
                         Tooltips.tooltip-text = "";
                     }
                     changed item-count => {
                         Tooltips.tooltip-text = "";
                     }
-                    for row in EditorBridge.asset-structure-rows: Rectangle {
+                    for row in AssetStructureContract.asset-structure-rows: Rectangle {
                         property <string> script-tooltip: row.script-count > 0
                             ? (row.script-count == 1 ? "1 script" : "" + row.script-count + " scripts")
                             : "";
@@ -231,9 +230,9 @@ export component AssetStructurePanel inherits Rectangle {
                         // During an element-outline reparent drag the accent "inside"
                         // tint takes precedence so a selected target still shows the
                         // drop cue; otherwise selection wins.
-                        background: (EditorBridge.ui-element-drag-active
-                            && EditorBridge.ui-element-drag-target-index == row.index
-                            && EditorBridge.ui-element-drag-zone == 1)
+                        background: (AssetStructureContract.ui-element-drag-active
+                            && AssetStructureContract.ui-element-drag-target-index == row.index
+                            && AssetStructureContract.ui-element-drag-zone == 1)
                             ? Theme.accent
                             : (row.selected
                                 ? Theme.selection-bg
@@ -244,33 +243,33 @@ export component AssetStructurePanel inherits Rectangle {
                             // mirroring the world hierarchy. Plain pointer unless the
                             // asset is authorable and unfiltered (drag refuses to
                             // start otherwise).
-                            mouse-cursor: (EditorBridge.asset-structure-authorable
-                                && EditorBridge.asset-structure-filter == "")
-                                ? (EditorBridge.ui-element-drag-active
-                                    && EditorBridge.ui-element-drag-source-id == row.id
+                            mouse-cursor: (AssetStructureContract.asset-structure-authorable
+                                && AssetStructureContract.asset-structure-filter == "")
+                                ? (AssetStructureContract.ui-element-drag-active
+                                    && AssetStructureContract.ui-element-drag-source-id == row.id
                                     ? MouseCursor.grabbing
                                     : MouseCursor.grab)
                                 : MouseCursor.default;
                             pointer-event(event) => {
                                 if (event.kind == PointerEventKind.cancel) {
-                                    EditorBridge.ui-element-drag-active = false;
+                                    AssetStructureContract.ui-element-drag-active = false;
                                 } else if (event.button == PointerEventButton.left
                                     && event.kind == PointerEventKind.up) {
-                                    if (EditorBridge.ui-element-drag-active
-                                        && EditorBridge.ui-element-drag-source-id == row.id) {
-                                        EditorActions.drop-ui-element(
-                                            EditorBridge.ui-element-drag-source-id,
-                                            EditorBridge.ui-element-drag-target-index,
-                                            EditorBridge.ui-element-drag-zone);
-                                        EditorBridge.ui-element-drag-active = false;
+                                    if (AssetStructureContract.ui-element-drag-active
+                                        && AssetStructureContract.ui-element-drag-source-id == row.id) {
+                                        AssetStructureContract.drop-ui-element(
+                                            AssetStructureContract.ui-element-drag-source-id,
+                                            AssetStructureContract.ui-element-drag-target-index,
+                                            AssetStructureContract.ui-element-drag-zone);
+                                        AssetStructureContract.ui-element-drag-active = false;
                                     } else {
-                                        EditorActions.select-asset-structure-row(row.id);
+                                        AssetStructureContract.select-asset-structure-row(row.id);
                                     }
                                 } else if (event.button == PointerEventButton.right
                                     && event.kind == PointerEventKind.down
-                                    && EditorBridge.asset-structure-authorable) {
+                                    && AssetStructureContract.asset-structure-authorable) {
                                     Tooltips.tooltip-text = "";
-                                    EditorActions.select-asset-structure-row(row.id);
+                                    AssetStructureContract.select-asset-structure-row(row.id);
                                     ui-template-ctx.show({
                                         x: self.absolute-position.x - ui-template-ctx.absolute-position.x + self.mouse-x,
                                         y: self.absolute-position.y - ui-template-ctx.absolute-position.y + self.mouse-y,
@@ -283,27 +282,27 @@ export component AssetStructurePanel inherits Rectangle {
                             // the rows a flat match list (the insertion line would
                             // then lie about where the element lands).
                             moved => {
-                                if (self.pressed && EditorBridge.asset-structure-authorable
-                                    && EditorBridge.asset-structure-filter == "") {
-                                    if (!EditorBridge.ui-element-drag-active
+                                if (self.pressed && AssetStructureContract.asset-structure-authorable
+                                    && AssetStructureContract.asset-structure-filter == "") {
+                                    if (!AssetStructureContract.ui-element-drag-active
                                         && (self.mouse-y - self.pressed-y > 4px
                                             || self.pressed-y - self.mouse-y > 4px)) {
-                                        EditorBridge.ui-element-drag-active = true;
-                                        EditorBridge.ui-element-drag-source-id = row.id;
-                                        EditorBridge.ui-element-drag-source-index = row.index;
+                                        AssetStructureContract.ui-element-drag-active = true;
+                                        AssetStructureContract.ui-element-drag-source-id = row.id;
+                                        AssetStructureContract.ui-element-drag-source-index = row.index;
                                     }
-                                    if (EditorBridge.ui-element-drag-active
-                                        && EditorBridge.ui-element-drag-source-id == row.id) {
-                                        EditorBridge.ui-element-drag-target-index =
+                                    if (AssetStructureContract.ui-element-drag-active
+                                        && AssetStructureContract.ui-element-drag-source-id == row.id) {
+                                        AssetStructureContract.ui-element-drag-target-index =
                                             HierarchyDragMath.target-index(
                                                 HierarchyDragMath.rows-from-top(
                                                     row.index, self.mouse-y, Theme.row-height),
-                                                EditorBridge.asset-structure-rows.length);
-                                        EditorBridge.ui-element-drag-zone =
+                                                AssetStructureContract.asset-structure-rows.length);
+                                        AssetStructureContract.ui-element-drag-zone =
                                             HierarchyDragMath.zone(
                                                 HierarchyDragMath.rows-from-top(
                                                     row.index, self.mouse-y, Theme.row-height),
-                                                EditorBridge.asset-structure-rows.length);
+                                                AssetStructureContract.asset-structure-rows.length);
                                     }
                                 }
                             }
@@ -320,7 +319,7 @@ export component AssetStructurePanel inherits Rectangle {
                                         height: 100%;
                                         expanded: row.expanded;
                                         toggled => {
-                                            EditorActions.toggle-asset-structure-expand(row.id);
+                                            AssetStructureContract.toggle-asset-structure-expand(row.id);
                                         }
                                     }
                                 }
@@ -330,7 +329,7 @@ export component AssetStructurePanel inherits Rectangle {
                                 // only instantiates the field when the condition
                                 // flips, so its `init` fires then and forward-focus
                                 // lands the caret.
-                                if row.id != EditorBridge.renaming-ui-element-id: Text {
+                                if row.id != AssetStructureContract.renaming-ui-element-id: Text {
                                     text: row.name;
                                     color: row.active ? Theme.text : Theme.dim-text;
                                     font-size: Theme.font-label;
@@ -339,38 +338,38 @@ export component AssetStructurePanel inherits Rectangle {
                                     horizontal-stretch: 1;
                                     overflow: elide;
                                 }
-                                if row.id == EditorBridge.renaming-ui-element-id: FlatField {
+                                if row.id == AssetStructureContract.renaming-ui-element-id: FlatField {
                                     horizontal-stretch: 1;
                                     control-height: Theme.row-height;
                                     text-size: Theme.font-label;
                                     // Seeded with the element's current HTML `id`
                                     // (empty when it has none); editing sets the id,
                                     // committing empty removes it.
-                                    text: EditorBridge.asset-structure-selected-html-id;
+                                    text: AssetStructureContract.asset-structure-selected-html-id;
                                     placeholder: "id";
                                     // rename-ui-element resolves the target from the
                                     // asset-structure selection at commit time, so a
                                     // blur commit must be dropped when the selection
                                     // swapped away mid-rename.
-                                    commit-stamp: EditorBridge.asset-structure-selected-asset-id
-                                        + "\n" + EditorBridge.asset-structure-selected-id;
+                                    commit-stamp: AssetStructureContract.asset-structure-selected-asset-id
+                                        + "\n" + AssetStructureContract.asset-structure-selected-id;
                                     init => {
                                         self.focus();
                                     }
                                     // Enter commits the new id through the undoable
                                     // session path, then leaves rename mode.
                                     accepted(value) => {
-                                        EditorActions.rename-ui-element(value);
-                                        EditorBridge.renaming-ui-element-id = "";
+                                        AssetStructureContract.rename-ui-element(value);
+                                        AssetStructureContract.renaming-ui-element-id = "";
                                     }
                                     // Escape abandons the edit (FlatField restores).
                                     cancelled => {
-                                        EditorBridge.renaming-ui-element-id = "";
+                                        AssetStructureContract.renaming-ui-element-id = "";
                                     }
                                     // Click-away: FlatField commits or restores per
                                     // its blur semantics; either way leave mode.
                                     edit-finished => {
-                                        EditorBridge.renaming-ui-element-id = "";
+                                        AssetStructureContract.renaming-ui-element-id = "";
                                     }
                                 }
                                 if row.issue-count > 0: Icon {
@@ -390,18 +389,18 @@ export component AssetStructurePanel inherits Rectangle {
 
                         // Drop insertion lines, drawn over the row content when this
                         // row is the before/after drag target.
-                        if EditorBridge.ui-element-drag-active
-                            && EditorBridge.ui-element-drag-target-index == row.index
-                            && EditorBridge.ui-element-drag-zone == 0: Rectangle {
+                        if AssetStructureContract.ui-element-drag-active
+                            && AssetStructureContract.ui-element-drag-target-index == row.index
+                            && AssetStructureContract.ui-element-drag-zone == 0: Rectangle {
                             x: 0;
                             y: 0;
                             width: parent.width;
                             height: 2px;
                             background: Theme.accent;
                         }
-                        if EditorBridge.ui-element-drag-active
-                            && EditorBridge.ui-element-drag-target-index == row.index
-                            && EditorBridge.ui-element-drag-zone == 2: Rectangle {
+                        if AssetStructureContract.ui-element-drag-active
+                            && AssetStructureContract.ui-element-drag-target-index == row.index
+                            && AssetStructureContract.ui-element-drag-zone == 2: Rectangle {
                             x: 0;
                             y: parent.height - 2px;
                             width: parent.width;

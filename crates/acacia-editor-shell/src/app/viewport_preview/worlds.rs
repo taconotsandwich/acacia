@@ -2,9 +2,10 @@ use super::*;
 
 pub(super) fn asset_preview_world(
     bridge: &EditorBridge,
+    structure: &AssetStructureContract,
     snapshot: &EditorPanelSnapshot,
 ) -> Result<ViewportPreviewWorld, String> {
-    let Some(asset) = asset_preview_target_asset(bridge, snapshot) else {
+    let Some(asset) = asset_preview_target_asset(structure, snapshot) else {
         return Ok(empty_viewport_preview_world("asset"));
     };
 
@@ -12,7 +13,7 @@ pub(super) fn asset_preview_world(
         node_asset_preview_world(
             asset,
             snapshot,
-            bridge.get_asset_structure_selected_id().as_str(),
+            structure.get_asset_structure_selected_id().as_str(),
         )
     } else {
         #[cfg(feature = "editor-package-acacia-ui")]
@@ -20,7 +21,7 @@ pub(super) fn asset_preview_world(
             return ui_document_preview_surface_world(
                 asset,
                 snapshot,
-                bridge.get_asset_structure_selected_id().as_str(),
+                structure.get_asset_structure_selected_id().as_str(),
                 UiDocumentPreviewMode::from_bridge_value(bridge.get_asset_preview_ui_mode()),
             );
         }

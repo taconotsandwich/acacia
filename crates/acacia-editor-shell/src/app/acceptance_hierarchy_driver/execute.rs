@@ -17,7 +17,7 @@ use slint::{
     ComponentHandle, Model, SharedString,
 };
 
-use crate::{EditorBridge, MainWindow};
+use crate::{EditorBridge, MainWindow, WorldHierarchyContract};
 
 use super::{
     projection::{project_command, project_state, WorldMetadata},
@@ -118,9 +118,9 @@ pub(super) fn execute(
         },
     );
 
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .set_world_hierarchy_drag_active(true);
-    ui.global::<crate::EditorActions>().invoke_drop_node(
+    ui.global::<WorldHierarchyContract>().invoke_drop_node(
         SharedString::from(request.source_id.as_str()),
         target_index,
         zone_code(request.drop_zone),
@@ -129,13 +129,13 @@ pub(super) fn execute(
     let invocation = invocation.borrow_mut().take().ok_or_else(|| {
         fault(
             DriverErrorCode::CallbackNotDispatched,
-            "EditorActions.drop-node did not dispatch",
+            "WorldHierarchyContract.drop-node did not dispatch",
         )
     })?;
     let command = command.borrow_mut().take().ok_or_else(|| {
         fault(
             DriverErrorCode::CallbackNotDispatched,
-            "EditorActions.drop-node dispatched without a command result",
+            "WorldHierarchyContract.drop-node dispatched without a command result",
         )
     })?;
     let after_snapshot = session.borrow().snapshot();
@@ -155,7 +155,7 @@ pub(super) fn execute(
         appended_diagnostics,
         command: project_command(command),
         drag_active_after: ui
-            .global::<EditorBridge>()
+            .global::<WorldHierarchyContract>()
             .get_world_hierarchy_drag_active(),
     })
 }
@@ -300,7 +300,7 @@ fn sync_callback_surfaces(ui: &MainWindow, session: &Rc<RefCell<EditorSession>>)
 }
 
 fn hierarchy_row_index(ui: &MainWindow, target_id: &str) -> Result<i32, DriverErrorProjection> {
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .get_world_hierarchy_rows()
         .iter()
         .find(|row| row.id.as_str() == target_id)
@@ -314,7 +314,7 @@ fn hierarchy_row_index(ui: &MainWindow, target_id: &str) -> Result<i32, DriverEr
 }
 
 fn hierarchy_rows(ui: &MainWindow) -> Vec<UiHierarchyRowProjection> {
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .get_world_hierarchy_rows()
         .iter()
         .map(|row| UiHierarchyRowProjection {

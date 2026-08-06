@@ -17,6 +17,7 @@ fn render_editor_screenshot() {
     let ui = MainWindow::new().expect("construct MainWindow");
     seed_editor_bridge(&ui);
     let bridge = ui.global::<EditorBridge>();
+    let hierarchy = ui.global::<WorldHierarchyContract>();
     let actions = ui.global::<crate::EditorActions>();
 
     // The dock layout is driven by the real DockState solver below (so the
@@ -25,10 +26,8 @@ fn render_editor_screenshot() {
     // initial estimate (window minus menu/toolbar/status chrome) is already
     // close.
     let dock_area = Rc::new(std::cell::Cell::new((W as f32, H as f32 - 94.0)));
-    {
-        let dock_area = dock_area.clone();
-        actions.on_dock_area_resized(move |w, h| dock_area.set((w, h)));
-    }
+    let resized_area = dock_area.clone();
+    actions.on_dock_area_resized(move |w, h| resized_area.set((w, h)));
 
     let hrow = |id: &str, name: &str, depth: i32, sel: bool, idx: i32, kids: bool| HierarchyRow {
         id: s(id),
@@ -44,7 +43,7 @@ fn render_editor_screenshot() {
         issue_tooltip: slint::SharedString::new(),
         icon_token: slint::SharedString::new(),
     };
-    bridge.set_world_hierarchy_rows(model(vec![
+    hierarchy.set_world_hierarchy_rows(model(vec![
         hrow("0", "Chessboard", 0, false, 0, true),
         hrow("1", "Board", 1, false, 1, false),
         hrow("2", "Pieces", 1, false, 2, true),

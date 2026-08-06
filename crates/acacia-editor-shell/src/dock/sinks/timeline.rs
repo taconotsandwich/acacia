@@ -1,14 +1,15 @@
 use acacia_editor::state::{AnimationPanelView, EditorPanelSnapshot};
 use slint::SharedString;
 
-use super::{vec_model, EditorBridge};
+use super::{vec_model, EditorBridge, PanelSurfaces};
 use crate::{AnimationKeyRow, AnimationLaneRow, TimelineClipRow, TimelineTrackRow};
 
 /// Mirror the selected timeline into the Timeline panel models. `timeline_panel`
 /// is `Some` only when the active asset selection is a timeline `.acaciadata`;
 /// otherwise the panel shows its empty state. Refreshed on selection/asset
 /// changes (the Inspector and Assets hints) so the panel tracks the selection.
-pub(super) fn set_timeline(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_timeline(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     let Some(view) = snapshot.timeline_panel.as_ref() else {
         bridge.set_timeline_has_selection(false);
         bridge.set_timeline_asset_name(SharedString::new());
@@ -65,7 +66,8 @@ pub(super) fn set_timeline(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot
 /// Mirror the selected animation clip into the Animation panel models. Animation
 /// clips are not Timeline assets and must never be represented as empty Timeline
 /// sequences.
-pub(super) fn set_animation(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_animation(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     let Some(view) = snapshot.animation_panel.as_ref() else {
         bridge.set_animation_has_selection(false);
         bridge.set_animation_asset_name(SharedString::new());

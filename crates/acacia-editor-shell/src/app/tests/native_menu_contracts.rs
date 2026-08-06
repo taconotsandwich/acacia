@@ -20,7 +20,7 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
     assert!(
             !inspector_src.contains("UiTemplateRow")
                 && !inspector_src.contains("ui-template-row")
-                && !inspector_src.contains("EditorActions.insert-ui-template("),
+                && !inspector_src.contains("AssetStructureContract.insert-ui-template("),
             "Inspector must not expose visible UI template buttons; creation belongs on the Asset Structure context menu"
         );
     assert_eq!(
@@ -44,7 +44,7 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
             "UI template context menu auto-trigger must stay disabled and be shown by right-click handlers"
         );
     assert_eq!(
-        menu.matches("enabled: EditorBridge.asset-structure-authorable;")
+        menu.matches("enabled: AssetStructureContract.asset-structure-authorable;")
             .count(),
         8,
         "each UI template item must be gated on an authorable UIDocument asset"
@@ -74,9 +74,9 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
     // Element operations act on the right-clicked (now selected) element and
     // dispatch through the session via their own bridge callbacks.
     for (title, call) in [
-        ("Rename", "EditorBridge.renaming-ui-element-id ="),
-        ("Duplicate", "EditorActions.duplicate-ui-element("),
-        ("Delete", "EditorActions.delete-ui-element("),
+        ("Rename", "AssetStructureContract.renaming-ui-element-id ="),
+        ("Duplicate", "AssetStructureContract.duplicate-ui-element("),
+        ("Delete", "AssetStructureContract.delete-ui-element("),
     ] {
         assert!(
             menu.contains(&format!("title: \"{title}\";")),
@@ -86,14 +86,15 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
     }
 
     let row_right_click_pos = panel
-        .find("EditorActions.select-asset-structure-row(row.id);")
+        .find("AssetStructureContract.select-asset-structure-row(row.id);")
         .expect("row right-click must select the target element");
     let row_branch = &panel[row_right_click_pos..];
     let row_show_pos = row_branch
         .find("ui-template-ctx.show(")
         .expect("row right-click must show the UI template menu");
     assert!(
-        row_branch[..row_show_pos].contains("EditorActions.select-asset-structure-row(row.id);"),
+        row_branch[..row_show_pos]
+            .contains("AssetStructureContract.select-asset-structure-row(row.id);"),
         "row right-click must select the element before showing template actions"
     );
     assert!(
@@ -102,7 +103,7 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
     );
     assert!(
             panel.contains("bg-context-touch := TouchArea {")
-                && panel.matches("EditorBridge.asset-structure-authorable").count() >= 5
+                && panel.matches("AssetStructureContract.asset-structure-authorable").count() >= 5
                 && panel.contains("ui-template-ctx.show({"),
             "empty-space and row right-clicks must expose the same template menu only for authorable documents"
         );
@@ -116,7 +117,7 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
         + bg_start;
     let bg_context = &panel[bg_start..bg_end];
     let clear_pos = bg_context
-        .find("EditorActions.select-asset-structure-row(\"\");")
+        .find("AssetStructureContract.select-asset-structure-row(\"\");")
         .expect("empty-space right-click must clear the selected element target");
     let show_pos = bg_context
         .find("ui-template-ctx.show(")
@@ -250,9 +251,9 @@ fn hierarchy_row_actions_use_native_context_menu() {
         "EditorActions.create-node-preset(entry.id);",
         "EditorBridge.renaming-node-id = EditorBridge.selected-node-id;",
         "EditorActions.duplicate-node();",
-        "EditorActions.save-node-asset();",
-        "EditorActions.mark-reparent-source();",
-        "EditorActions.move-into-selected();",
+        "WorldHierarchyContract.save-node-asset();",
+        "WorldHierarchyContract.mark-reparent-source();",
+        "WorldHierarchyContract.move-into-selected();",
         "EditorActions.delete-node();",
     ] {
         assert!(
@@ -269,7 +270,7 @@ fn hierarchy_row_actions_use_native_context_menu() {
         .expect("the row TouchArea must add a right-button branch");
     let branch = &hierarchy_src[down_pos..];
     let select_pos = branch
-        .find("EditorActions.select-node-for-context(row.id);")
+        .find("WorldHierarchyContract.select-node-for-context(row.id);")
         .expect("the right-click branch must resolve the row's selection for the context menu");
     let show_pos = branch
         .find("node-ctx.show(")

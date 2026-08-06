@@ -4,22 +4,25 @@ use std::path::Path;
 use acacia_editor::state::{editor_diagnostics_for_nodes, AssetEntry, EditorPanelSnapshot, Node};
 use slint::SharedString;
 
-use crate::{EditorBridge, HierarchyRow};
+use crate::HierarchyRow;
 
 use super::super::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
-use super::super::{id_set, vec_model};
+use super::super::{id_set, vec_model, PanelSurfaces};
 use super::project_source_file;
 
 pub fn set_node_asset_structure(
-    bridge: &EditorBridge,
+    surfaces: &PanelSurfaces,
     snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,
 ) {
-    let requested_asset_id = bridge.get_asset_structure_selected_asset_id().to_string();
-    bridge.set_asset_structure_selected_asset_id(SharedString::from(asset.id.as_str()));
-    bridge.set_asset_structure_target_name(SharedString::from(asset.name.as_str()));
-    bridge.set_asset_structure_kind(SharedString::from("Node Asset"));
-    bridge.set_asset_structure_authorable(false);
+    let structure = surfaces.asset_structure();
+    let requested_asset_id = structure
+        .get_asset_structure_selected_asset_id()
+        .to_string();
+    structure.set_asset_structure_selected_asset_id(SharedString::from(asset.id.as_str()));
+    structure.set_asset_structure_target_name(SharedString::from(asset.name.as_str()));
+    structure.set_asset_structure_kind(SharedString::from("Node Asset"));
+    structure.set_asset_structure_authorable(false);
 
     match read_node_asset_nodes(snapshot, asset) {
         Ok(nodes) => {
@@ -27,9 +30,9 @@ pub fn set_node_asset_structure(
                 &nodes,
                 requested_asset_id.as_str(),
                 asset.id.as_str(),
-                bridge.get_asset_structure_selected_id().as_str(),
+                structure.get_asset_structure_selected_id().as_str(),
             );
-            bridge.set_asset_structure_selected_id(SharedString::from(selected.as_str()));
+            structure.set_asset_structure_selected_id(SharedString::from(selected.as_str()));
             let mut selected_ids = HashSet::new();
             if !selected.is_empty() {
                 selected_ids.insert(selected.clone());
@@ -46,22 +49,22 @@ pub fn set_node_asset_structure(
             let rows = flatten_hierarchy(
                 &nodes,
                 selected.as_str(),
-                &id_set(&bridge.get_asset_structure_collapsed()),
+                &id_set(&structure.get_asset_structure_collapsed()),
                 &selected_ids,
-                bridge.get_asset_structure_filter().as_str(),
+                structure.get_asset_structure_filter().as_str(),
                 &issue_summaries,
             );
-            bridge.set_asset_structure_rows(vec_model(rows));
-            bridge.set_asset_structure_status(SharedString::from(if nodes.is_empty() {
+            structure.set_asset_structure_rows(vec_model(rows));
+            structure.set_asset_structure_status(SharedString::from(if nodes.is_empty() {
                 "Node asset contains no local nodes."
             } else {
                 ""
             }));
         }
         Err(message) => {
-            bridge.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
-            bridge.set_asset_structure_selected_id(SharedString::new());
-            bridge.set_asset_structure_status(SharedString::from(message.as_str()));
+            structure.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
+            structure.set_asset_structure_selected_id(SharedString::new());
+            structure.set_asset_structure_status(SharedString::from(message.as_str()));
         }
     }
 }

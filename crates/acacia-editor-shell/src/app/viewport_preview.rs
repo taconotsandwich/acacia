@@ -13,7 +13,7 @@ use slint::ComponentHandle;
 
 use crate::thumbnails::is_image_path;
 use crate::viewport_contract::ViewportRenderer;
-use crate::{EditorBridge, MainWindow};
+use crate::{AssetStructureContract, EditorBridge, MainWindow};
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::{UiDocumentPreviewMode, UI_PREVIEW_REFERENCE_HEIGHT, UI_PREVIEW_REFERENCE_WIDTH};
@@ -140,7 +140,8 @@ pub(super) fn sync_asset_preview(
 ) -> Result<bool, String> {
     let snapshot = session.borrow().snapshot();
     let bridge = window.global::<EditorBridge>();
-    let preview = asset_preview_world(&bridge, &snapshot)?;
+    let structure = window.global::<AssetStructureContract>();
+    let preview = asset_preview_world(&bridge, &structure, &snapshot)?;
     renderer.set_selection(preview.selection.clone());
     // Mirror the Asset Structure element selection into the UI-document preview
     // highlight, independent of the node-gizmo selection above. Kept in sync on
@@ -211,10 +212,12 @@ pub(super) fn static_image_preview_key(asset: &AssetEntry) -> ViewportPreviewKey
 }
 
 fn asset_preview_target_asset<'a>(
-    bridge: &EditorBridge,
+    structure: &AssetStructureContract,
     snapshot: &'a EditorPanelSnapshot,
 ) -> Option<&'a AssetEntry> {
-    let structure_asset_id = bridge.get_asset_structure_selected_asset_id().to_string();
+    let structure_asset_id = structure
+        .get_asset_structure_selected_asset_id()
+        .to_string();
     if !structure_asset_id.is_empty() {
         if let Some(asset) = snapshot
             .assets

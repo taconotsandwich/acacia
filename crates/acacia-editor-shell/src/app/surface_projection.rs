@@ -2,9 +2,37 @@ use acacia_editor::state::EditorPanelSnapshot;
 use slint::ComponentHandle;
 
 use crate::thumbnails::ThumbnailCache;
-use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow};
+use crate::{
+    dock, AssetStructureContract, EditorBridge, FloatingPanelWindow, MainWindow,
+    WorldHierarchyContract,
+};
 
-pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
+/// Mirror MAIN's UI-owned view state onto one floating panel window.
+///
+/// Every Slint global is per-component-instance, so a floating window carries
+/// its own copy of the bridge AND of each panel contract global. This is the one
+/// fan-out point: a panel group that moves its view state onto a contract global
+/// adds its own `copy_*_view_state` here, and the floating copies keep tracking
+/// MAIN exactly as they did while the state lived on the bridge.
+pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelWindow) {
+    copy_bridge_view_state(
+        &source.global::<EditorBridge>(),
+        &target.global::<EditorBridge>(),
+    );
+    copy_world_hierarchy_view_state(
+        &source.global::<WorldHierarchyContract>(),
+        &target.global::<WorldHierarchyContract>(),
+    );
+    copy_asset_structure_view_state(
+        &source.global::<AssetStructureContract>(),
+        &target.global::<AssetStructureContract>(),
+    );
+}
+
+fn copy_world_hierarchy_view_state(
+    source: &WorldHierarchyContract<'_>,
+    target: &WorldHierarchyContract<'_>,
+) {
     target.set_world_hierarchy_filter(source.get_world_hierarchy_filter());
     target.set_world_hierarchy_collapsed(source.get_world_hierarchy_collapsed());
     // Multi-selection is session-authoritative and arrives through the sinks.
@@ -14,11 +42,20 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_world_hierarchy_drag_source_index(source.get_world_hierarchy_drag_source_index());
     target.set_world_hierarchy_drag_target_index(source.get_world_hierarchy_drag_target_index());
     target.set_world_hierarchy_drag_zone(source.get_world_hierarchy_drag_zone());
+}
+
+fn copy_asset_structure_view_state(
+    source: &AssetStructureContract<'_>,
+    target: &AssetStructureContract<'_>,
+) {
     target.set_asset_structure_filter(source.get_asset_structure_filter());
     target.set_asset_structure_collapsed(source.get_asset_structure_collapsed());
     target.set_asset_structure_selected_asset_id(source.get_asset_structure_selected_asset_id());
     target.set_asset_structure_selected_id(source.get_asset_structure_selected_id());
     target.set_asset_structure_authorable(source.get_asset_structure_authorable());
+}
+
+fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
     target.set_viewport_context_kind(source.get_viewport_context_kind());
     target.set_viewport_context_label(source.get_viewport_context_label());
     target.set_viewport_context_detail(source.get_viewport_context_detail());
@@ -115,7 +152,7 @@ pub(super) fn sync_all_surfaces_to_floating(
 ) {
     let source = window.global::<EditorBridge>();
     let target = floating.global::<EditorBridge>();
-    copy_bridge_view_state(&source, &target);
+    copy_panel_view_state(window, floating);
     dock::sinks::sync_all(floating, snapshot, thumbnails);
     target.set_viewport_frame(source.get_viewport_frame());
     target.set_viewport_overlay_frame(source.get_viewport_overlay_frame());

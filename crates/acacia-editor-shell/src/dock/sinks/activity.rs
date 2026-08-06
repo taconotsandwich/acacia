@@ -8,7 +8,7 @@ use acacia_editor::state::{
 };
 use slint::SharedString;
 
-use super::{vec_model, EditorBridge};
+use super::{vec_model, EditorBridge, PanelSurfaces};
 use crate::{DebuggerRow, LogRow, TaskRow};
 
 #[derive(Clone, Copy)]
@@ -30,7 +30,8 @@ impl LogOptions {
     }
 }
 
-pub(super) fn set_log(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_log(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     let options = LogOptions::from_bridge(bridge);
     let visible = visible_log_entries(snapshot, options);
     let requested = bridge.get_selected_log_index();
@@ -99,11 +100,13 @@ fn log_level_visible(level: &ConsoleLevel, options: LogOptions) -> bool {
     }
 }
 
-pub(super) fn set_debugger(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_debugger(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_debugger_rows(vec_model(debugger_rows(snapshot)));
 }
 
-pub(super) fn set_tasks(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_tasks(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_task_rows(vec_model(task_rows(snapshot)));
 }
 

@@ -1,18 +1,19 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::SharedString;
 
-use super::{asset_state_label, vec_model};
-use crate::EditorBridge;
+use super::{asset_state_label, vec_model, PanelSurfaces};
 
-pub(super) fn set_project(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_project(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_project_name(project_label(snapshot));
-    set_data_asset_types(bridge, snapshot);
+    set_data_asset_types(surfaces, snapshot);
 }
 
 /// Mirror the harvested data-asset type names into the bridge model that drives
 /// the "New Data Asset" menu. Refreshed on every Project/Assets sync so a
 /// freshly built schema populates the picker without a manual reload.
-pub(super) fn set_data_asset_types(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_data_asset_types(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     let rows: Vec<SharedString> = snapshot
         .data_asset_types
         .iter()
@@ -21,7 +22,8 @@ pub(super) fn set_data_asset_types(bridge: &EditorBridge, snapshot: &EditorPanel
     bridge.set_data_asset_types(vec_model(rows));
 }
 
-pub(super) fn set_history(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_history(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_can_save(snapshot.can_save_world);
     bridge.set_can_undo(snapshot.can_undo);
     bridge.set_can_redo(snapshot.can_redo);
@@ -29,13 +31,15 @@ pub(super) fn set_history(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot)
     bridge.set_redo_label(SharedString::from(snapshot.redo_label.as_str()));
 }
 
-pub(super) fn set_viewport_status(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_viewport_status(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_viewport_status(SharedString::from(snapshot.viewport_status.as_str()));
 }
 
 /// Mirror whether a world node is currently selected. Drives the enabled state
 /// of the selection-dependent hierarchy/inspector actions in the UI.
-pub(super) fn set_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_selection(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_has_selection(!snapshot.selected_node_id.is_empty());
     let create_target_dimension = snapshot
         .nodes
@@ -50,7 +54,8 @@ pub(super) fn set_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
 /// enabled state of the selection-dependent asset actions and seeds the inspector
 /// header's Labels/State fields. The snapshot has no `selected_asset_name`, so it
 /// is derived here by matching the selected id against the asset list.
-pub(super) fn set_asset_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_asset_selection(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_has_asset_selection(!snapshot.selected_asset_id.is_empty());
     let fields = selected_asset_fields(snapshot);
     bridge.set_selected_asset_name(SharedString::from(fields.name.as_str()));

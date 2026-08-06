@@ -14,6 +14,7 @@ use super::super::ActionContext;
 pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::WorldHierarchyContract>();
 
     bridge.on_create_node_preset({
         let context = context.clone();
@@ -137,7 +138,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
         }
     });
 
-    bridge.on_save_node_asset({
+    panel.on_save_node_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

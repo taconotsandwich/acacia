@@ -7,7 +7,7 @@ use super::action_registry::wire_actions;
 use super::action_surface::ActionSurface;
 use super::floating_windows::FloatingWindows;
 use super::surface_projection::{
-    bind_menu_models, copy_bridge_view_state, sync_all_surfaces_to_floating,
+    bind_menu_models, copy_panel_view_state, sync_all_surfaces_to_floating,
 };
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::ActionContext;
@@ -94,7 +94,7 @@ impl FloatingWindows {
         {
             let source = window.global::<EditorBridge>();
             let target = floating.global::<EditorBridge>();
-            copy_bridge_view_state(&source, &target);
+            copy_panel_view_state(window, &floating);
             bind_menu_models(&source, &target);
         }
         let snapshot = actions.session().borrow().snapshot();

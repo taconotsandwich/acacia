@@ -4,21 +4,24 @@ use std::path::{Path, PathBuf};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
-use crate::{EditorBridge, HierarchyRow};
+use crate::HierarchyRow;
 
-use super::super::{id_set, vec_model};
+use super::super::{id_set, vec_model, PanelSurfaces};
 use super::project_source_file;
 
 pub fn set_css_stylesheet_structure(
-    bridge: &EditorBridge,
+    surfaces: &PanelSurfaces,
     snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,
 ) {
-    let requested_asset_id = bridge.get_asset_structure_selected_asset_id().to_string();
-    bridge.set_asset_structure_selected_asset_id(SharedString::from(asset.id.as_str()));
-    bridge.set_asset_structure_target_name(SharedString::from(asset.name.as_str()));
-    bridge.set_asset_structure_kind(SharedString::from("CSS Stylesheet"));
-    bridge.set_asset_structure_authorable(false);
+    let structure = surfaces.asset_structure();
+    let requested_asset_id = structure
+        .get_asset_structure_selected_asset_id()
+        .to_string();
+    structure.set_asset_structure_selected_asset_id(SharedString::from(asset.id.as_str()));
+    structure.set_asset_structure_target_name(SharedString::from(asset.name.as_str()));
+    structure.set_asset_structure_kind(SharedString::from("CSS Stylesheet"));
+    structure.set_asset_structure_authorable(false);
 
     match read_css_asset_source(snapshot, asset) {
         Ok((_source_file, css)) => {
@@ -27,26 +30,26 @@ pub fn set_css_stylesheet_structure(
                 &rules,
                 requested_asset_id.as_str(),
                 asset.id.as_str(),
-                bridge.get_asset_structure_selected_id().as_str(),
+                structure.get_asset_structure_selected_id().as_str(),
             );
-            bridge.set_asset_structure_selected_id(SharedString::from(selected.as_str()));
+            structure.set_asset_structure_selected_id(SharedString::from(selected.as_str()));
             let rows = flatten_css_structure(
                 &rules,
                 selected.as_str(),
-                &id_set(&bridge.get_asset_structure_collapsed()),
-                bridge.get_asset_structure_filter().as_str(),
+                &id_set(&structure.get_asset_structure_collapsed()),
+                structure.get_asset_structure_filter().as_str(),
             );
-            bridge.set_asset_structure_rows(vec_model(rows));
-            bridge.set_asset_structure_status(SharedString::from(if rules.is_empty() {
+            structure.set_asset_structure_rows(vec_model(rows));
+            structure.set_asset_structure_status(SharedString::from(if rules.is_empty() {
                 "CSS stylesheet contains no rules."
             } else {
                 ""
             }));
         }
         Err(message) => {
-            bridge.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
-            bridge.set_asset_structure_selected_id(SharedString::new());
-            bridge.set_asset_structure_status(SharedString::from(message.as_str()));
+            structure.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
+            structure.set_asset_structure_selected_id(SharedString::new());
+            structure.set_asset_structure_status(SharedString::from(message.as_str()));
         }
     }
 }

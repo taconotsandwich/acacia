@@ -16,7 +16,8 @@ pub fn sync_profiler(
     follow_live: bool,
     enabled: bool,
 ) {
-    let bridge = window.editor_bridge();
+    let surfaces = window.panel_surfaces();
+    let bridge = surfaces.bridge();
     let selected = snap.selected_detail.as_ref().map(|d| d.frame_number);
     bridge.set_frame_summary_rows(vec_model(frame_summary_rows(&snap.summaries, selected)));
 
