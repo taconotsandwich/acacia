@@ -5,6 +5,7 @@ pub mod graph_authoring;
 mod history;
 pub mod host;
 pub mod material_fields;
+pub mod panels;
 pub mod play;
 pub mod project;
 pub mod protocol;
