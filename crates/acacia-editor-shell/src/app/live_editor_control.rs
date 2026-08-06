@@ -14,7 +14,7 @@ pub(super) fn live_dock_select_panel(
     actions: &ActionContext,
     panel: &str,
 ) -> EditorHostResponse {
-    if !crate::dock::registry::is_known(panel) {
+    if acacia_editor::panels::descriptor(panel).is_none() {
         return live_error_response(&format!("unknown dock panel '{panel}'"));
     }
     let selected = {

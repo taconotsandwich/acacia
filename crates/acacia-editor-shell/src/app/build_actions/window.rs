@@ -1,6 +1,6 @@
+use acacia_editor::panels;
 use slint::{ComponentHandle, SharedString};
 
-use crate::dock;
 use crate::{EditorBridge, MainWindow};
 
 use super::super::dock_actions::with_dock_save;
@@ -35,7 +35,7 @@ pub(super) fn wire_build_window_actions(window: &MainWindow, context: &ActionCon
                 .unwrap_or(false),
             );
             with_dock_save(context.dock(), &window, |state| {
-                state.open_or_select_panel(dock::registry::BUILD);
+                state.open_or_select_panel(panels::BUILD);
             });
         }
     });

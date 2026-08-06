@@ -461,10 +461,10 @@ fn render_editor_screenshot() {
     // Select by panel id, not tab ordinal: the bottom leaf gained tabs
     // (Debugger/Timeline/Animation/Build/Tasks) so a fixed ordinal no longer
     // lands on the intended panel.
-    dock.select_panel(crate::dock::registry::LOG);
+    dock.select_panel(acacia_editor::panels::LOG);
     dock.push_models(&ui);
     capture("editor-console.png");
-    dock.select_panel(crate::dock::registry::PROFILER);
+    dock.select_panel(acacia_editor::panels::PROFILER);
     dock.push_models(&ui);
     capture("editor-profiler.png");
 

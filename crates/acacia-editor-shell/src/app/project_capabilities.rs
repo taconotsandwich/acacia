@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use acacia_editor::panels::PanelAvailability;
 use acacia_editor::state::NodeDimension;
 use acacia_engine_packages::{
     enabled_platform_build_targets, platform_build_target, PlatformBuildTargetSpec,
@@ -7,7 +8,6 @@ use acacia_engine_packages::{
 };
 use acacia_project::manifest::ProjectManifest;
 
-use crate::dock;
 use crate::EditorBridge;
 
 use super::model_helpers::string_model;
@@ -51,16 +51,14 @@ fn resolved_engine_packages_for_project(
         .map_err(|err| err.to_string())
 }
 
-pub(super) fn panel_availability_for_project(
-    project_root: &Path,
-) -> dock::registry::PanelAvailability {
+pub(super) fn panel_availability_for_project(project_root: &Path) -> PanelAvailability {
     resolved_engine_packages_for_project(project_root)
-        .map(|packages| dock::registry::PanelAvailability::for_packages(&packages))
+        .map(|packages| PanelAvailability::for_packages(&packages))
         .unwrap_or_else(|err| {
             tracing::error!("failed to resolve editor package panels: {err}");
             let core = acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>())
                 .expect("required editor packages resolve");
-            dock::registry::PanelAvailability::for_packages(&core)
+            PanelAvailability::for_packages(&core)
         })
 }
 

@@ -8,11 +8,14 @@
 
 use std::{collections::HashMap, path::PathBuf, rc::Rc};
 
+use acacia_editor::panels::{
+    PanelAvailability, PanelRole, ASSET_PREVIEW, GAME_VIEW, PROFILER, VIEWPORT, WORLD_HIERARCHY,
+};
 use acacia_paths::AcaciaPaths;
 use slint::VecModel;
 
 use super::model::DockTree;
-use super::registry::{self, PanelRole, Region};
+use super::registry::{self, Region};
 use super::solve::{Layout, Size};
 use crate::{LeafSlot, SplitterSlot, WindowMenuEntry};
 
@@ -45,7 +48,7 @@ pub struct DockState {
     /// leaf no longer exists) so a redock restores the panel's original tab
     /// position instead of always appending it to the end (finding E26).
     floating_origin: HashMap<String, (Vec<usize>, usize)>,
-    available_builtin_panels: registry::PanelAvailability,
+    available_builtin_panels: PanelAvailability,
     managed_panels: Vec<ManagedPanelDescriptor>,
     area: Size,
     /// The dock area's window-relative origin (logical px), reported by the dock
@@ -95,7 +98,7 @@ impl DockState {
             tree: registry::default_tree(),
             floating: Vec::new(),
             floating_origin: HashMap::new(),
-            available_builtin_panels: registry::PanelAvailability::all(),
+            available_builtin_panels: PanelAvailability::all(),
             managed_panels: Vec::new(),
             area: Size { w: 0.0, h: 0.0 },
             area_origin: (0.0, 0.0),
@@ -137,24 +140,24 @@ impl DockState {
 
     /// Whether the viewport panel is currently docked (gates the readback timer).
     pub fn is_viewport_mounted(&self) -> bool {
-        self.tree.is_mounted(registry::VIEWPORT)
-            || self.tree.is_mounted(registry::ASSET_PREVIEW)
-            || self.tree.is_mounted(registry::GAME_VIEW)
-            || self.is_floating(registry::VIEWPORT)
-            || self.is_floating(registry::ASSET_PREVIEW)
-            || self.is_floating(registry::GAME_VIEW)
+        self.tree.is_mounted(VIEWPORT)
+            || self.tree.is_mounted(ASSET_PREVIEW)
+            || self.tree.is_mounted(GAME_VIEW)
+            || self.is_floating(VIEWPORT)
+            || self.is_floating(ASSET_PREVIEW)
+            || self.is_floating(GAME_VIEW)
     }
 
     pub fn is_viewport_visible(&self) -> bool {
-        self.tree.is_selected(registry::VIEWPORT) || self.is_floating(registry::VIEWPORT)
+        self.tree.is_selected(VIEWPORT) || self.is_floating(VIEWPORT)
     }
 
     pub fn is_game_view_visible(&self) -> bool {
-        self.tree.is_selected(registry::GAME_VIEW) || self.is_floating(registry::GAME_VIEW)
+        self.tree.is_selected(GAME_VIEW) || self.is_floating(GAME_VIEW)
     }
 
     pub fn is_asset_preview_visible(&self) -> bool {
-        self.tree.is_selected(registry::ASSET_PREVIEW) || self.is_floating(registry::ASSET_PREVIEW)
+        self.tree.is_selected(ASSET_PREVIEW) || self.is_floating(ASSET_PREVIEW)
     }
 
     pub fn selected_hierarchy_context(&self) -> Option<&'static str> {
@@ -163,7 +166,7 @@ impl DockState {
             .iter()
             .filter_map(|leaf| leaf.tabs.get(leaf.selected))
             .find_map(|panel| match panel.as_str() {
-                registry::WORLD_HIERARCHY => Some("world"),
+                WORLD_HIERARCHY => Some("world"),
                 _ => None,
             })
     }
@@ -171,11 +174,11 @@ impl DockState {
     /// Whether the profiler panel is currently docked.
     #[cfg(test)]
     pub fn is_profiler_mounted(&self) -> bool {
-        self.tree.is_mounted(registry::PROFILER) || self.is_floating(registry::PROFILER)
+        self.tree.is_mounted(PROFILER) || self.is_floating(PROFILER)
     }
 
     pub fn is_profiler_visible(&self) -> bool {
-        self.tree.is_selected(registry::PROFILER) || self.is_floating(registry::PROFILER)
+        self.tree.is_selected(PROFILER) || self.is_floating(PROFILER)
     }
 
     pub fn is_floating(&self, panel: &str) -> bool {
@@ -193,7 +196,7 @@ impl DockState {
     }
 
     pub fn short_title_for(&self, panel: &str) -> String {
-        if registry::is_known(panel) {
+        if acacia_editor::panels::descriptor(panel).is_some() {
             registry::short_title_for(panel).to_string()
         } else {
             self.title_for(panel)

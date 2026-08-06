@@ -1,13 +1,13 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use acacia_editor::panels;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::SectionKind;
 use slint::{ComponentHandle, Model};
 
 use super::floating_windows::FloatingWindows;
 use super::surface_sync::sync_hints_surfaces;
-use crate::dock;
 use crate::dock::bind::DockState;
 use crate::thumbnails::ThumbnailCache;
 use crate::{EditorBridge, MainWindow};
@@ -41,7 +41,7 @@ pub(super) fn smoke_assert_dock_float_round_trip(
 ) -> Result<(), std::io::Error> {
     let bridge = window.global::<EditorBridge>();
     let default_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
-    if !dock.float_panel(dock::registry::INSPECTOR) {
+    if !dock.float_panel(panels::INSPECTOR) {
         return Err(smoke_error(
             "Inspector panel should float from the default dock",
         ));
@@ -51,14 +51,14 @@ pub(super) fn smoke_assert_dock_float_round_trip(
     let floated_menu_open = bridge
         .get_window_menu()
         .iter()
-        .any(|entry| entry.id.as_str() == dock::registry::INSPECTOR && entry.open);
-    if !dock.is_floating(dock::registry::INSPECTOR) || !floated_menu_open {
+        .any(|entry| entry.id.as_str() == panels::INSPECTOR && entry.open);
+    if !dock.is_floating(panels::INSPECTOR) || !floated_menu_open {
         return Err(smoke_error(
             "floating Inspector should remain open in the Window menu",
         ));
     }
 
-    if !dock.dock_floating_panel(dock::registry::INSPECTOR) {
+    if !dock.dock_floating_panel(panels::INSPECTOR) {
         return Err(smoke_error(
             "floating Inspector should dock back into the tree",
         ));
@@ -68,8 +68,8 @@ pub(super) fn smoke_assert_dock_float_round_trip(
     let redocked_menu_open = bridge
         .get_window_menu()
         .iter()
-        .any(|entry| entry.id.as_str() == dock::registry::INSPECTOR && entry.open);
-    if dock.is_floating(dock::registry::INSPECTOR) || !redocked_menu_open {
+        .any(|entry| entry.id.as_str() == panels::INSPECTOR && entry.open);
+    if dock.is_floating(panels::INSPECTOR) || !redocked_menu_open {
         return Err(smoke_error(
             "redocked Inspector should not remain floating and should stay open",
         ));

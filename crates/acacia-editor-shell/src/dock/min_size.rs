@@ -1,5 +1,7 @@
+use acacia_editor::panels::PanelRole;
+
 use super::model::{DockNode, DockTree};
-use super::registry::{self, PanelRole};
+use super::registry;
 use super::solve::Layout;
 
 /// Fallback minimum leaf extent (px) when a leaf has no known panel role.

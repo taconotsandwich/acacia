@@ -3,7 +3,6 @@
 /// stylesheets, so the old split Node/UI hierarchy panel ids must not return.
 #[test]
 fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
-    let registry_src = include_str!("../../dock/registry.rs");
     let region_src = super::dock_region_ui_source();
     let bridge_src = super::bridge_ui_source();
     let hierarchy_src = super::hierarchy_ui_source();
@@ -31,9 +30,10 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
             "asset-structure-rows",
         ),
     ] {
-        assert!(
-            registry_src.contains(&format!("title: \"{title}\"")),
-            "dock registry must expose the `{title}` title"
+        assert_eq!(
+            acacia_editor::panels::descriptor(id).map(|descriptor| descriptor.title),
+            Some(title),
+            "the editor panel registry must title `{id}` `{title}`"
         );
         assert!(
             region_src.contains(&format!("if panel-id == \"{id}\": {component}")),
@@ -70,8 +70,8 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
         "sink code must keep one world builder and one typed Asset Structure dispatcher"
     );
     assert!(
-        !registry_src.contains("node-hierarchy")
-            && !registry_src.contains("ui-hierarchy")
+        acacia_editor::panels::descriptor("node-hierarchy").is_none()
+            && acacia_editor::panels::descriptor("ui-hierarchy").is_none()
             && !region_src.contains("NodeHierarchyPanel")
             && !region_src.contains("UiHierarchyPanel")
             && !bridge_src.contains("node-hierarchy-rows")
@@ -79,7 +79,10 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
         "old split Node/UI hierarchy panels must not remain as hidden compatibility surfaces"
     );
     assert!(
-        !registry_src.contains("UI Node") && !hierarchy_src.contains("UI Node"),
+        acacia_editor::panels::PANELS
+            .iter()
+            .all(|descriptor| descriptor.title != "UI Node")
+            && !hierarchy_src.contains("UI Node"),
         "UI must remain General-node authoring, not a fourth node dimension"
     );
     for src in [main_ui_src, region_src, hierarchy_src] {

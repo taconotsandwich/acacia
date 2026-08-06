@@ -10,11 +10,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use acacia_editor::panels::{self, PanelAvailability};
 use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
 use super::model::{DockNode, DockTree};
-use super::registry;
 
 const DOCK_LAYOUT_SCHEMA_V1: u32 = 1;
 
@@ -73,7 +73,7 @@ pub fn save(
 pub fn load(
     paths: &AcaciaPaths,
     project_root: &Path,
-    availability: &registry::PanelAvailability,
+    availability: &PanelAvailability,
 ) -> std::io::Result<Option<RestoredLayout>> {
     let path = layout_path(paths, project_root);
     let text = match fs::read_to_string(&path) {
@@ -108,10 +108,7 @@ pub fn load(
     }))
 }
 
-fn validate_layout_file(
-    file: &LayoutFile,
-    availability: &registry::PanelAvailability,
-) -> Option<()> {
+fn validate_layout_file(file: &LayoutFile, availability: &PanelAvailability) -> Option<()> {
     let mut docked = Vec::new();
     collect_docked_panels(&file.root, availability, &mut docked)?;
 
@@ -144,7 +141,7 @@ fn validate_layout_file(
 
 fn collect_docked_panels(
     node: &DockNode,
-    availability: &registry::PanelAvailability,
+    availability: &PanelAvailability,
     docked: &mut Vec<String>,
 ) -> Option<()> {
     match node {
@@ -157,7 +154,7 @@ fn collect_docked_panels(
                 if !availability.contains(tab) {
                     return None;
                 }
-                let descriptor = registry::descriptor(tab)?;
+                let descriptor = panels::descriptor(tab)?;
                 if docked.iter().any(|seen| seen == tab) {
                     return None;
                 }
@@ -189,6 +186,7 @@ fn collect_docked_panels(
 mod tests {
     use super::*;
     use crate::dock::model::{DockNode, Orientation};
+    use crate::dock::registry;
 
     /// A unique temp dir for one test, removed on drop.
     struct TempProject {
@@ -219,8 +217,8 @@ mod tests {
         }
     }
 
-    fn all_panels() -> registry::PanelAvailability {
-        registry::PanelAvailability::all()
+    fn all_panels() -> PanelAvailability {
+        PanelAvailability::all()
     }
 
     fn write_v1_layout(path: &Path, body: &str) {
@@ -318,7 +316,7 @@ mod tests {
         save(&paths, project.path(), &tree, &[]).unwrap();
 
         let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
-        let availability = registry::PanelAvailability::for_packages(&packages);
+        let availability = PanelAvailability::for_packages(&packages);
 
         assert!(
             load(&paths, project.path(), &availability).is_err(),
@@ -331,24 +329,24 @@ mod tests {
         let project = TempProject::new("floating-roundtrip");
         let paths = project.paths();
         let mut tree = registry::default_tree();
-        tree.close_panel(registry::INSPECTOR);
+        tree.close_panel(panels::INSPECTOR);
         save(
             &paths,
             project.path(),
             &tree,
-            &[registry::INSPECTOR.to_string()],
+            &[panels::INSPECTOR.to_string()],
         )
         .unwrap();
         let loaded = load(&paths, project.path(), &all_panels())
             .unwrap()
             .expect("a layout with a float loads");
         assert!(
-            !loaded.tree.is_mounted(registry::INSPECTOR),
+            !loaded.tree.is_mounted(panels::INSPECTOR),
             "a floating panel is not also docked"
         );
         assert_eq!(
             loaded.floating,
-            vec![registry::INSPECTOR.to_string()],
+            vec![panels::INSPECTOR.to_string()],
             "the floating panel survives the round-trip for window recreation"
         );
     }
@@ -371,7 +369,7 @@ mod tests {
             &paths,
             project.path(),
             &tree,
-            &[registry::INSPECTOR.to_string()],
+            &[panels::INSPECTOR.to_string()],
         )
         .unwrap();
         assert!(load(&paths, project.path(), &all_panels()).is_err());

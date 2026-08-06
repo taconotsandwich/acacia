@@ -1,6 +1,6 @@
+use acacia_editor::panels;
 use slint::{ComponentHandle, SharedString};
 
-use crate::dock;
 use crate::{EditorBridge, MainWindow};
 
 use crate::viewport_contract::ViewportViewMode;
@@ -113,21 +113,21 @@ pub(super) fn viewport_size_from_surfaces(
     window: &MainWindow,
     floating_windows: &FloatingWindows,
 ) -> (f32, f32) {
-    surface_size_from_surfaces(window, floating_windows, dock::registry::VIEWPORT)
+    surface_size_from_surfaces(window, floating_windows, panels::VIEWPORT)
 }
 
 pub(super) fn asset_preview_size_from_surfaces(
     window: &MainWindow,
     floating_windows: &FloatingWindows,
 ) -> (f32, f32) {
-    surface_size_from_surfaces(window, floating_windows, dock::registry::ASSET_PREVIEW)
+    surface_size_from_surfaces(window, floating_windows, panels::ASSET_PREVIEW)
 }
 
 pub(super) fn game_view_size_from_surfaces(
     window: &MainWindow,
     floating_windows: &FloatingWindows,
 ) -> (f32, f32) {
-    surface_size_from_surfaces(window, floating_windows, dock::registry::GAME_VIEW)
+    surface_size_from_surfaces(window, floating_windows, panels::GAME_VIEW)
 }
 
 fn surface_size_from_surfaces(
@@ -136,17 +136,17 @@ fn surface_size_from_surfaces(
     panel_id: &str,
 ) -> (f32, f32) {
     let bridge = window.global::<EditorBridge>();
-    let main = if panel_id == dock::registry::GAME_VIEW {
+    let main = if panel_id == panels::GAME_VIEW {
         (
             bridge.get_game_view_px_width(),
             bridge.get_game_view_px_height(),
         )
-    } else if panel_id == dock::registry::ASSET_PREVIEW {
+    } else if panel_id == panels::ASSET_PREVIEW {
         (
             bridge.get_asset_preview_px_width(),
             bridge.get_asset_preview_px_height(),
         )
-    } else if panel_id == dock::registry::VIEWPORT {
+    } else if panel_id == panels::VIEWPORT {
         (
             bridge.get_viewport_px_width(),
             bridge.get_viewport_px_height(),
@@ -164,12 +164,12 @@ fn surface_size_from_surfaces(
                 return None;
             }
             let bridge = floating.global::<EditorBridge>();
-            let size = if panel_id == dock::registry::GAME_VIEW {
+            let size = if panel_id == panels::GAME_VIEW {
                 (
                     bridge.get_game_view_px_width(),
                     bridge.get_game_view_px_height(),
                 )
-            } else if panel_id == dock::registry::ASSET_PREVIEW {
+            } else if panel_id == panels::ASSET_PREVIEW {
                 (
                     bridge.get_asset_preview_px_width(),
                     bridge.get_asset_preview_px_height(),

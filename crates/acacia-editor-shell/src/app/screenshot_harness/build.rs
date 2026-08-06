@@ -56,7 +56,7 @@ fn render_build_panel_screenshot() {
     let (dock_w, dock_h) = dock_area.get();
     let mut dock = DockState::new();
     dock.set_area(dock_w, dock_h);
-    assert!(dock.select_panel(crate::dock::registry::BUILD));
+    assert!(dock.select_panel(acacia_editor::panels::BUILD));
     dock.push_models(&ui);
 
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../screenshots");

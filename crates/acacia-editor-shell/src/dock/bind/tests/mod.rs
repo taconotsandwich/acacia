@@ -1,10 +1,8 @@
+use acacia_editor::panels::{ASSETS, GRAPH, INSPECTOR, LOG, TASKS, TIMELINE};
+
 use super::*;
 use crate::dock::persist;
 use crate::dock::projection::zone_to_int;
-use crate::dock::registry::{
-    ASSETS, ASSET_PREVIEW, GAME_VIEW, GRAPH, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE, VIEWPORT,
-    WORLD_HIERARCHY,
-};
 use slint::Model;
 use std::fs;
 use std::path::{Path, PathBuf};

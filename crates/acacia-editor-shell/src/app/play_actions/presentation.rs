@@ -111,7 +111,7 @@ impl PlayPresentation {
         // Entering play visibly steers every entry point to Game View. Stop is
         // deliberately tab-preserving and only refreshes the authoring pixels.
         let mut dock = self.dock.borrow_mut();
-        if dock.select_panel(crate::dock::registry::GAME_VIEW) {
+        if dock.select_panel(acacia_editor::panels::GAME_VIEW) {
             dock.push_models(window);
             dock.save();
         }

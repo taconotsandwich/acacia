@@ -1,6 +1,10 @@
+use acacia_editor::panels::{
+    PanelRole, ASSETS, ASSET_PREVIEW, GAME_VIEW, VIEWPORT, WORLD_HIERARCHY,
+};
+
 use super::DockState;
 use crate::dock::model::{drop_zone, DockNode, DropPosition, Side};
-use crate::dock::registry::{self, PanelRole, Region};
+use crate::dock::registry::Region;
 
 impl DockState {
     pub fn select_panel(&mut self, panel: &str) -> bool {
@@ -135,13 +139,7 @@ impl DockState {
     }
 
     pub(super) fn select_default_panel(&mut self) {
-        for panel in [
-            registry::VIEWPORT,
-            registry::ASSET_PREVIEW,
-            registry::GAME_VIEW,
-            registry::ASSETS,
-            registry::WORLD_HIERARCHY,
-        ] {
+        for panel in [VIEWPORT, ASSET_PREVIEW, GAME_VIEW, ASSETS, WORLD_HIERARCHY] {
             if self.tree.select_panel(panel) {
                 return;
             }

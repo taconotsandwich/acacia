@@ -50,24 +50,16 @@ fn asset_preview_context_has_real_preview_paths() {
         );
 }
 
+/// Every panel the editor registry knows must reach a real Slint component. The
+/// dispatch clause and the fallback exclusion are checked against the registry
+/// itself, so a panel added to `acacia_editor::panels` cannot silently fall
+/// through to the empty placeholder body.
 #[test]
 fn panel_body_fallback_excludes_every_known_panel() {
     let region_src = super::dock_region_ui_source();
-    for (id, component) in [
-        ("world-hierarchy", "WorldHierarchyPanel"),
-        ("asset-structure", "AssetStructurePanel"),
-        ("inspector", "InspectorPanel"),
-        ("assets", "AssetsPanel"),
-        ("log", "LogPanel"),
-        ("debugger", "DebuggerPanel"),
-        ("tasks", "TasksPanel"),
-        ("profiler", "ProfilerPanel"),
-        ("timeline", "TimelinePanel"),
-        ("animation", "AnimationPanel"),
-        ("viewport", "ViewportPanel"),
-        ("asset-preview", "AssetPreviewPanel"),
-        ("game-view", "GameViewPanel"),
-    ] {
+    for descriptor in acacia_editor::panels::PANELS {
+        let id = descriptor.id;
+        let component = format!("{}Panel", pascal_case(id));
         assert!(
             region_src.contains(&format!("if panel-id == \"{id}\": {component}")),
             "PanelBody must dispatch `{id}` to `{component}`"
@@ -77,6 +69,20 @@ fn panel_body_fallback_excludes_every_known_panel() {
             "PanelBody fallback must not cover the known `{id}` panel"
         );
     }
+}
+
+/// `asset-preview` -> `AssetPreview`: the naming rule every panel component in
+/// `panel_body.slint` follows.
+fn pascal_case(id: &str) -> String {
+    id.split('-')
+        .map(|word| {
+            let mut characters = word.chars();
+            match characters.next() {
+                Some(first) => first.to_uppercase().chain(characters).collect::<String>(),
+                None => String::new(),
+            }
+        })
+        .collect()
 }
 
 /// `LogPanel` (toolbar, list, and detail pane together) is a single component
