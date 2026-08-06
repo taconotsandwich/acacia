@@ -13,6 +13,10 @@ use std::sync::{Arc, Mutex};
 use acacia_ecs::{
     Access, ComponentTypeId, Disabled, DisabledByParent, ExecutionPlacement, Schedule,
 };
+use acacia_scripting_core::schedule_sets::{
+    NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET,
+    NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
+};
 use acacia_scripting_core::time::TimeResource;
 
 use crate::lifecycle::NativeScriptStates;
@@ -23,10 +27,7 @@ use crate::schedule::{
     NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
 };
 
-use super::{
-    Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet, DECLARED_FIXED_SET,
-    DECLARED_LATE_SET, DECLARED_UPDATE_SET,
-};
+use super::{Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet};
 
 /// Build a declared node's [`Access`]: the script's resolved access (declared
 /// reads/writes plus the implicit `&mut self` write) widened with the read-only
@@ -186,7 +187,7 @@ pub fn install_declared_script_nodes(
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_UPDATE_PHASE,
                 declared_script_update_key(entry.type_id().0),
-                DECLARED_UPDATE_SET,
+                NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
                 ExecutionPlacement::AnyWorker,
                 Box::new(node),
             );
@@ -207,7 +208,7 @@ pub fn install_declared_script_nodes(
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
                 declared_script_fixed_update_key(entry.type_id().0),
-                DECLARED_FIXED_SET,
+                NATIVE_SCRIPTS_DECLARED_FIXED_SET,
                 ExecutionPlacement::AnyWorker,
                 Box::new(node),
             );
@@ -228,7 +229,7 @@ pub fn install_declared_script_nodes(
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_LATE_UPDATE_PHASE,
                 declared_script_late_update_key(entry.type_id().0),
-                DECLARED_LATE_SET,
+                NATIVE_SCRIPTS_DECLARED_LATE_SET,
                 ExecutionPlacement::AnyWorker,
                 Box::new(node),
             );

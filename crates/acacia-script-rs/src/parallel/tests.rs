@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_ecs::{Component, Entity, Parent, Schedule, World};
+use acacia_scripting_core::schedule_sets::NATIVE_SCRIPTS_UPDATE_SET;
 use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::ScriptTypeId;
 

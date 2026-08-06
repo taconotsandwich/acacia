@@ -108,12 +108,6 @@ use crate::registry::NativeScriptRegistry;
 
 pub use install::install_declared_script_nodes;
 
-/// Schedule set labels for the declared parallel nodes, one per stage. Distinct
-/// from the exclusive runners' sets, so the two never share a set.
-const DECLARED_UPDATE_SET: &str = "acacia_native_scripts_declared_update";
-const DECLARED_FIXED_SET: &str = "acacia_native_scripts_declared_fixed";
-const DECLARED_LATE_SET: &str = "acacia_native_scripts_declared_late";
-
 /// The per-type started-set shared by a declared type's three stage nodes. It is
 /// node-private (never the shared `NativeScriptStates` resource), so no two
 /// declared nodes serialize on it. See the module docs.

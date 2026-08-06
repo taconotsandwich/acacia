@@ -5,6 +5,11 @@ use acacia_ecs::{ExecutionPlacement, Phase, Resource, ScheduleNodeKey};
 use acacia_scripting_core::managed_lifecycle::{
     ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };
+use acacia_scripting_core::schedule_sets::{
+    NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET,
+    NATIVE_SCRIPTS_DECLARED_UPDATE_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+    NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+};
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::ScriptTypeMap;
 
@@ -91,6 +96,41 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
         .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "ScriptCollisionEvents2D");
     app.schedule
         .configure_set_order(Phase::LateUpdate, FINISH_LATE, NET_REPLICATION_EMIT);
+    // Managed scripts finish before native Rust scripts run, in every phase and
+    // over both native arms (the world-exclusive stage runner and the group of
+    // declared-access parallel nodes). Without these the cross-language order is
+    // whatever schedule insertion order happens to be, and it flips as soon as the
+    // node removal above re-registers the managed nodes behind an already-installed
+    // native one. A native set is absent whenever no native script is wired; an edge
+    // whose endpoint names no registered set is dropped, as for the physics-gated
+    // collision sets above. The edges are re-added here on every reconcile because
+    // the wipe above retains only constraints with *neither* endpoint under the
+    // managed prefix, so an edge out of a managed set survives nowhere else.
+    for (phase, finish, exclusive_set, declared_set) in [
+        (
+            Phase::Update,
+            FINISH_UPDATE,
+            NATIVE_SCRIPTS_UPDATE_SET,
+            NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
+        ),
+        (
+            Phase::FixedUpdate,
+            FINISH_FIXED,
+            NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+            NATIVE_SCRIPTS_DECLARED_FIXED_SET,
+        ),
+        (
+            Phase::LateUpdate,
+            FINISH_LATE,
+            NATIVE_SCRIPTS_LATE_UPDATE_SET,
+            NATIVE_SCRIPTS_DECLARED_LATE_SET,
+        ),
+    ] {
+        app.schedule
+            .configure_set_order(phase, finish, exclusive_set);
+        app.schedule
+            .configure_set_order(phase, finish, declared_set);
+    }
 
     state.type_revision = type_revision;
     state.descriptor_revision = descriptor_revision;

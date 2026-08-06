@@ -3,15 +3,20 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use acacia_app::App;
+use acacia_ecs::Phase;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_lifecycle::{
     ManagedLifecycleDescriptor, ManagedLifecycleRegistry, MANAGED_SCRIPT_STATE_DOMAIN,
 };
+use acacia_scripting_core::schedule_sets::{
+    NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
+    NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
     DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PacketHeader, PacketStatus, PacketView,
-    ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PHASE_ENTRY_FLAG_INVOKE,
-    PHASE_ENTRY_FLAG_START,
+    ScriptDispatchPhase, ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
@@ -25,6 +30,19 @@ static CALLS: Mutex<Vec<(u64, u32, bool)>> = Mutex::new(Vec::new());
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 static MAX_ACTIVE: AtomicUsize = AtomicUsize::new(0);
 
+/// Execution-order log: one marker per managed dispatch and per native probe,
+/// appended as each runs, so a single run of the schedule yields the observed
+/// cross-language order.
+static ORDER: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+
+const MANAGED_UPDATE: &str = "managed::update";
+const MANAGED_FIXED: &str = "managed::fixed";
+const MANAGED_LATE: &str = "managed::late";
+const NATIVE_UPDATE: &str = "native::update";
+const NATIVE_LATE: &str = "native::late";
+const NATIVE_DECLARED_UPDATE: &str = "native::declared::update";
+const NATIVE_DECLARED_LATE: &str = "native::declared::late";
+
 unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request_header = match PacketView::decode_request(packet) {
@@ -32,7 +50,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
         Err(_) => return u32::from(PacketStatus::InvalidPacket),
     };
     if request_header.opcode == Opcode::DispatchPhase {
-        let entries = {
+        let (dispatch_phase, entries) = {
             let request = match PacketView::decode_request(packet) {
                 Ok(request) => request,
                 Err(_) => return u32::from(PacketStatus::InvalidPacket),
@@ -45,14 +63,15 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
                 Ok(records) if records.len() == 1 => records[0],
                 _ => return u32::from(PacketStatus::InvalidPacket),
             };
-            match request.records::<DispatchPhaseEntry>(
+            let entries = match request.records::<DispatchPhaseEntry>(
                 phase.entries_offset,
                 phase.entry_count,
                 "entries",
             ) {
                 Ok(entries) => entries,
                 Err(_) => return u32::from(PacketStatus::InvalidPacket),
-            }
+            };
+            (phase.phase, entries)
         };
         let world_available = world_ptr::with_world(|_| ()).is_some();
         let active = ACTIVE.fetch_add(1, Ordering::AcqRel) + 1;
@@ -64,6 +83,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
                 calls.push((entry.script_type_id, entry.flags, world_available));
             }
         }
+        record_order(managed_label(dispatch_phase));
         ACTIVE.fetch_sub(1, Ordering::AcqRel);
     }
     packet.fill(0);
@@ -91,8 +111,35 @@ fn reset_capture() {
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .clear();
+    ORDER
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clear();
     ACTIVE.store(0, Ordering::Release);
     MAX_ACTIVE.store(0, Ordering::Release);
+}
+
+/// The marker a managed dispatch of `phase` leaves in [`ORDER`].
+fn managed_label(phase: ScriptDispatchPhase) -> &'static str {
+    match phase {
+        ScriptDispatchPhase::Update => MANAGED_UPDATE,
+        ScriptDispatchPhase::FixedUpdate => MANAGED_FIXED,
+        ScriptDispatchPhase::LateUpdate => MANAGED_LATE,
+    }
+}
+
+fn record_order(label: &'static str) {
+    ORDER
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .push(label);
+}
+
+fn order_log() -> Vec<&'static str> {
+    ORDER
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone()
 }
 
 fn register_type(app: &mut App, type_id: ScriptTypeId, mask: CallbackMask, declared: bool) {
@@ -144,6 +191,52 @@ fn attach(app: &mut App, type_id: ScriptTypeId, handle: u64) {
             0,
         )
         .unwrap();
+}
+
+/// Install one probe per native script set of the update and late-update phases,
+/// mirroring both native arms: a world-exclusive probe for the stage runner's set
+/// and a declared-access one for the parallel nodes' set. No probe carries a
+/// schedule node key, so a reconcile never removes one - only its insertion order
+/// relative to the managed nodes shifts.
+fn install_native_probes(app: &mut App) {
+    app.schedule
+        .add_exclusive_system_to_set(Phase::Update, NATIVE_SCRIPTS_UPDATE_SET, |_| {
+            record_order(NATIVE_UPDATE);
+        });
+    app.schedule
+        .add_system_to_set(Phase::Update, NATIVE_SCRIPTS_DECLARED_UPDATE_SET, || {
+            record_order(NATIVE_DECLARED_UPDATE);
+        });
+    app.schedule.add_exclusive_system_to_set(
+        Phase::LateUpdate,
+        NATIVE_SCRIPTS_LATE_UPDATE_SET,
+        |_| {
+            record_order(NATIVE_LATE);
+        },
+    );
+    app.schedule
+        .add_system_to_set(Phase::LateUpdate, NATIVE_SCRIPTS_DECLARED_LATE_SET, || {
+            record_order(NATIVE_DECLARED_LATE);
+        });
+}
+
+/// Assert the observed run put every managed dispatch of one phase ahead of that
+/// phase's native probes.
+fn assert_managed_precedes_native(log: &[&str], managed: &str, natives: [&str; 2]) {
+    let last_managed = log
+        .iter()
+        .rposition(|entry| *entry == managed)
+        .unwrap_or_else(|| panic!("no {managed} dispatch in {log:?}"));
+    for native in natives {
+        let first_native = log
+            .iter()
+            .position(|entry| *entry == native)
+            .unwrap_or_else(|| panic!("no {native} probe in {log:?}"));
+        assert!(
+            last_managed < first_native,
+            "{managed} must run before {native}: {log:?}"
+        );
+    }
 }
 
 fn app_with_dispatcher() -> App {
@@ -206,6 +299,50 @@ fn start_wave_precedes_update_and_declared_nodes_overlap() {
         .resource::<ManagedScriptStore>()
         .iter()
         .all(|(_, _, entry)| entry.slot().is_started()));
+}
+
+#[test]
+fn managed_scripts_run_before_native_scripts_in_either_installation_order() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_capture();
+    let mut app = app_with_dispatcher();
+    let mask = CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_LATE);
+    register_type(&mut app, ScriptTypeId(1), mask, true);
+    register_type(&mut app, ScriptTypeId(2), mask, false);
+    attach(&mut app, ScriptTypeId(1), 11);
+    attach(&mut app, ScriptTypeId(2), 22);
+    // Natives installed first, so the managed nodes take the later insertion order.
+    install_native_probes(&mut app);
+    reconcile_managed_lifecycle_graph(&mut app);
+
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(4)
+        .build()
+        .unwrap();
+    pool.install(|| app.update());
+
+    let first = order_log();
+    assert_managed_precedes_native(
+        &first,
+        MANAGED_UPDATE,
+        [NATIVE_UPDATE, NATIVE_DECLARED_UPDATE],
+    );
+    assert_managed_precedes_native(&first, MANAGED_LATE, [NATIVE_LATE, NATIVE_DECLARED_LATE]);
+
+    // Reconciling again removes and re-upserts every managed node, so the managed
+    // insertion order now trails the natives' - the arrangement a hot reload or a
+    // type-map revision bump produces.
+    reset_capture();
+    reconcile_managed_lifecycle_graph(&mut app);
+    pool.install(|| app.update());
+
+    let second = order_log();
+    assert_managed_precedes_native(
+        &second,
+        MANAGED_UPDATE,
+        [NATIVE_UPDATE, NATIVE_DECLARED_UPDATE],
+    );
+    assert_managed_precedes_native(&second, MANAGED_LATE, [NATIVE_LATE, NATIVE_DECLARED_LATE]);
 }
 
 #[test]

@@ -38,6 +38,7 @@ pub mod node_guard;
 pub mod pending_script_fields;
 #[cfg(feature = "managed-data")]
 pub mod reference_table;
+pub mod schedule_sets;
 pub mod script_commands;
 #[cfg(feature = "managed")]
 pub mod script_fatal;

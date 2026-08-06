@@ -55,16 +55,13 @@ mod wiring {
         ScriptManifest, ScriptsManifestFn, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
         NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
     };
+    use acacia_scripting_core::schedule_sets::{
+        NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+    };
     use acacia_scripting_core::time::{install_script_time, TimeResource};
     use acacia_scripting_core::ScriptReferenceFieldRegistry;
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::ScriptTypeMap;
-
-    // Schedule set labels for the three native lifecycle systems. Distinct from the
-    // managed lifecycle-graph sets, so native and managed nodes never share a set.
-    const UPDATE_SET: &str = "acacia_native_scripts_update";
-    const FIXED_UPDATE_SET: &str = "acacia_native_scripts_fixed_update";
-    const LATE_UPDATE_SET: &str = "acacia_native_scripts_late_update";
 
     /// Install-once guard and shared owner of the host-side registry.
     ///
@@ -299,7 +296,7 @@ mod wiring {
         app.schedule.upsert_exclusive_system(
             NATIVE_SCRIPT_UPDATE_PHASE,
             native_script_update_key(),
-            UPDATE_SET,
+            NATIVE_SCRIPTS_UPDATE_SET,
             move |world| {
                 run_native_update(world, &update);
             },
@@ -309,7 +306,7 @@ mod wiring {
         app.schedule.upsert_exclusive_system(
             NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
             native_script_fixed_update_key(),
-            FIXED_UPDATE_SET,
+            NATIVE_SCRIPTS_FIXED_UPDATE_SET,
             move |world| {
                 run_native_fixed_update(world, &fixed);
             },
@@ -319,7 +316,7 @@ mod wiring {
         app.schedule.upsert_exclusive_system(
             NATIVE_SCRIPT_LATE_UPDATE_PHASE,
             native_script_late_update_key(),
-            LATE_UPDATE_SET,
+            NATIVE_SCRIPTS_LATE_UPDATE_SET,
             move |world| {
                 run_native_late_update(world, &late);
             },

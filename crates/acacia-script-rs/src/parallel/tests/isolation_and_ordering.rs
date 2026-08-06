@@ -35,7 +35,7 @@ fn declared_and_exclusive_scripts_mix_deterministically() {
     schedule.upsert_exclusive_system(
         NATIVE_SCRIPT_UPDATE_PHASE,
         native_script_update_key(),
-        "acacia_native_scripts_update",
+        NATIVE_SCRIPTS_UPDATE_SET,
         move |world| {
             run_native_update(world, &runner);
         },
