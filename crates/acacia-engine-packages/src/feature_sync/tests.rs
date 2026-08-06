@@ -3,9 +3,9 @@ use std::path::Path;
 
 use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo};
 use super::contracts::{
-    activated_engine_dependencies, crate_ownership_map, crate_ownership_mismatches,
-    engine_dependency_reachable, package_dependency_closure, package_features_for_context,
-    CrateActivation,
+    activated_crate_target, activated_engine_dependencies, crate_ownership_map,
+    crate_ownership_mismatches, engine_dependency_reachable, package_dependency_closure,
+    package_dependency_closure_for_context, package_features_for_context, CrateActivation,
 };
 use super::*;
 use crate::{catalog, editor_build_profile_root, package_spec};
@@ -44,6 +44,12 @@ fn engine_package_contract_report_is_clean_for_workspace() {
             .iter()
             .any(|report| report.name == "crate-ownership-closure"),
         "contract report should include crate-ownership-closure"
+    );
+    assert!(
+        reports
+            .iter()
+            .any(|report| report.name == "managed-server-headlessness"),
+        "contract report should include managed-server-headlessness"
     );
 }
 
@@ -96,6 +102,63 @@ fn generated_context_features_cover_catalog_package_surface() {
             }
         }
     }
+}
+
+#[test]
+fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
+    let package_ids = catalog()
+        .iter()
+        .map(|spec| spec.id)
+        .collect::<BTreeSet<_>>();
+    assert!(package_ids.contains("acacia-tilemap"));
+
+    let target = activated_crate_target("acacia-tilemap?/ffi", &package_ids);
+    assert_eq!(target, Some(("acacia-tilemap", Some("ffi"), true)));
+    assert!(
+        activated_crate_target("dep:acacia-tilemap", &package_ids).is_none(),
+        "only a bare primary-crate activation is redundant with source-crate validation"
+    );
+
+    let pre_fix_tilemap = CargoManifestInfo {
+        features: BTreeMap::from([
+            ("ffi".to_string(), vec!["render".to_string()]),
+            ("render".to_string(), vec!["dep:acacia-render".to_string()]),
+        ]),
+        dependencies: BTreeMap::from([(
+            "acacia-render".to_string(),
+            CargoDependencyInfo {
+                optional: true,
+                default_features: true,
+                path: None,
+            },
+        )]),
+        build_dependencies: BTreeMap::new(),
+    };
+    let activated = activated_engine_dependencies(
+        &pre_fix_tilemap,
+        &package_ids,
+        CrateActivation::Feature(target.unwrap().1.unwrap()),
+    );
+    assert_eq!(activated, BTreeSet::from(["acacia-render".to_string()]));
+
+    let owners = crate_ownership_map();
+    let mut tilemap_managed =
+        package_dependency_closure_for_context("acacia-tilemap", CargoFeatureContext::ScriptingFfi);
+    tilemap_managed.insert("acacia-tilemap");
+    assert!(
+        !engine_dependency_reachable("acacia-render", &tilemap_managed, &owners),
+        "Tilemap's managed-requires opt-out must keep its former ffi -> render leak observable"
+    );
+
+    let mut render2d_managed = package_dependency_closure_for_context(
+        "acacia-render2d",
+        CargoFeatureContext::ScriptingFfi,
+    );
+    render2d_managed.insert("acacia-render2d");
+    assert!(
+        engine_dependency_reachable("acacia-render", &render2d_managed, &owners),
+        "render2d inherits its client render requirement in the managed context"
+    );
 }
 
 #[test]

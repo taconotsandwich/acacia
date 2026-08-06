@@ -248,6 +248,32 @@ pub(super) enum CrateActivation<'a> {
 /// activated by the `acacia-render2d` package, once unconditionally linked
 /// `acacia-physics2d`). Every engine dependency such a crate activates must
 /// sit inside the activating package's requires closure.
+pub(super) fn activated_crate_target<'a>(
+    entry: &'a str,
+    package_ids: &BTreeSet<&str>,
+) -> Option<(&'a str, Option<&'a str>, bool)> {
+    let (crate_name, forwarded_feature, weak) = if let Some(dep) = entry.strip_prefix("dep:") {
+        (dep, None, false)
+    } else if let Some((dep, dep_feature)) = entry.split_once('/') {
+        let (dep, weak) = dep
+            .strip_suffix('?')
+            .map_or((dep, false), |dep| (dep, true));
+        (dep, Some(dep_feature), weak)
+    } else {
+        return None;
+    };
+
+    // A bare activation of a package's primary crate duplicates the source
+    // crate's default-edge validation. A forwarded feature does not: another
+    // package selected that feature, so it must be checked against that
+    // activating package's closure even when crate and package ids coincide.
+    if forwarded_feature.is_none() && package_ids.contains(crate_name) {
+        return None;
+    }
+
+    Some((crate_name, forwarded_feature, weak))
+}
+
 fn validate_activated_crate_dependencies_match_catalog(
     root: &Path,
     package_ids: &BTreeSet<&'static str>,
@@ -269,19 +295,11 @@ fn validate_activated_crate_dependencies_match_catalog(
                     continue;
                 };
                 for entry in entries {
-                    let (crate_name, forwarded_feature) =
-                        if let Some(dep) = entry.strip_prefix("dep:") {
-                            (dep, None)
-                        } else if let Some((dep, dep_feature)) = entry.split_once('/') {
-                            (dep.strip_suffix('?').unwrap_or(dep), Some(dep_feature))
-                        } else {
-                            continue;
-                        };
-                    if package_ids.contains(crate_name) {
-                        // Primary crates are validated against their own
-                        // package by validate_source_crate_dependencies_match_catalog.
+                    let Some((crate_name, forwarded_feature, weak)) =
+                        activated_crate_target(entry, package_ids)
+                    else {
                         continue;
-                    }
+                    };
                     let Some(dependency_info) = consumer.dependencies.get(crate_name) else {
                         continue;
                     };
@@ -294,11 +312,30 @@ fn validate_activated_crate_dependencies_match_catalog(
                             default_features: dependency_info.default_features,
                         },
                     };
+                    let mut entry_allowed = allowed.clone();
+                    if weak {
+                        // A weak forward fires only when the target package is
+                        // already active. Include that package's own closure,
+                        // but still inspect the forwarded feature for edges
+                        // outside both the activator and target packages.
+                        if let Some(target_spec) = package_spec(crate_name) {
+                            let target_context = if forwarded_feature == Some("ffi") {
+                                CargoFeatureContext::ScriptingFfi
+                            } else {
+                                context.context
+                            };
+                            entry_allowed.insert(target_spec.id);
+                            entry_allowed.extend(package_dependency_closure_for_context(
+                                target_spec.id,
+                                target_context,
+                            ));
+                        }
+                    }
                     let manifest = read_cargo_manifest_info_optional_features(target_manifest)?;
                     for dependency in
                         activated_engine_dependencies(&manifest, package_ids, activation)
                     {
-                        if engine_dependency_reachable(&dependency, &allowed, &owners) {
+                        if engine_dependency_reachable(&dependency, &entry_allowed, &owners) {
                             continue;
                         }
                         if let Some(target_owners) = owners.get(dependency.as_str()) {
@@ -417,16 +454,32 @@ fn collect_feature_activated_engine_dependencies(
 }
 
 pub(super) fn package_dependency_closure(package_id: &str) -> BTreeSet<&'static str> {
+    package_dependency_closure_with(package_id, |spec| spec.requires)
+}
+
+pub(super) fn package_dependency_closure_for_context(
+    package_id: &str,
+    context: CargoFeatureContext,
+) -> BTreeSet<&'static str> {
+    package_dependency_closure_with(package_id, |spec| {
+        package_requires_for_context(spec, context)
+    })
+}
+
+fn package_dependency_closure_with(
+    package_id: &str,
+    requirements: impl Fn(&EnginePackageSpec) -> &'static [&'static str],
+) -> BTreeSet<&'static str> {
     let mut visited = BTreeSet::new();
     let mut stack = package_spec(package_id)
-        .map(|spec| spec.requires.to_vec())
+        .map(|spec| requirements(spec).to_vec())
         .unwrap_or_default();
     while let Some(required) = stack.pop() {
         if !visited.insert(required) {
             continue;
         }
         if let Some(spec) = package_spec(required) {
-            stack.extend(spec.requires.iter().copied());
+            stack.extend(requirements(spec).iter().copied());
         }
     }
     visited
@@ -571,5 +624,7 @@ pub(super) fn package_features_for_context(
 }
 
 mod profiles;
+mod server_headless;
 
 pub(super) use profiles::{editor_build_profile_contract_report, managed_define_contract_report};
+pub(super) use server_headless::managed_server_headlessness_contract_report;
