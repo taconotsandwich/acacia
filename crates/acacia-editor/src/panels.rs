@@ -64,7 +64,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Left,
         closable: true,
         owner: PanelOwner::Editor,
-        // sinks.rs: World and History arms.
         refresh: &[EditorRefreshHint::World, EditorRefreshHint::History],
     },
     PanelDescriptor {
@@ -75,7 +74,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Left,
         closable: true,
         owner: PanelOwner::Editor,
-        // sinks.rs: World, History, Inspector, and Assets arms.
         refresh: &[
             EditorRefreshHint::World,
             EditorRefreshHint::History,
@@ -91,7 +89,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Center,
         closable: false,
         owner: PanelOwner::ProjectPackage("acacia-render"),
-        // sinks.rs: World and Inspector arms.
         refresh: &[EditorRefreshHint::World, EditorRefreshHint::Inspector],
     },
     PanelDescriptor {
@@ -102,7 +99,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Center,
         closable: true,
         owner: PanelOwner::ProjectPackage("acacia-render"),
-        // sinks.rs: World, Inspector, and Assets arms.
         refresh: &[
             EditorRefreshHint::World,
             EditorRefreshHint::Inspector,
@@ -117,7 +113,7 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Center,
         closable: true,
         owner: PanelOwner::ProjectPackage("acacia-render"),
-        // sinks.rs: no sync_hints arm.
+        // Deliberately empty: presented outside hint-driven snapshot sync.
         refresh: &[],
     },
     PanelDescriptor {
@@ -128,7 +124,7 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Center,
         closable: true,
         owner: PanelOwner::ProjectPackage("acacia-graph"),
-        // sinks.rs: no sync_hints arm.
+        // Deliberately empty: presented outside hint-driven snapshot sync.
         refresh: &[],
     },
     PanelDescriptor {
@@ -139,7 +135,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Right,
         closable: true,
         owner: PanelOwner::Editor,
-        // sinks.rs: Inspector and Assets arms.
         refresh: &[EditorRefreshHint::Inspector, EditorRefreshHint::Assets],
     },
     PanelDescriptor {
@@ -150,7 +145,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Bottom,
         closable: true,
         owner: PanelOwner::Editor,
-        // sinks.rs: Assets arm.
         refresh: &[EditorRefreshHint::Assets],
     },
     PanelDescriptor {
@@ -161,7 +155,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Bottom,
         closable: true,
         owner: PanelOwner::Editor,
-        // sinks.rs: Console arm.
         refresh: &[EditorRefreshHint::Console],
     },
     PanelDescriptor {
@@ -172,7 +165,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Bottom,
         closable: true,
         owner: PanelOwner::Editor,
-        // sinks.rs: Console, Project, and Jobs arms.
         refresh: &[
             EditorRefreshHint::Console,
             EditorRefreshHint::Project,
@@ -187,7 +179,7 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Bottom,
         closable: true,
         owner: PanelOwner::Editor,
-        // sinks.rs: no sync_hints arm.
+        // Deliberately empty: presented outside hint-driven snapshot sync.
         refresh: &[],
     },
     PanelDescriptor {
@@ -198,7 +190,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Bottom,
         closable: true,
         owner: PanelOwner::ProjectPackage("acacia-timeline"),
-        // sinks.rs: Inspector and Assets arms.
         refresh: &[EditorRefreshHint::Inspector, EditorRefreshHint::Assets],
     },
     PanelDescriptor {
@@ -209,7 +200,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Bottom,
         closable: true,
         owner: PanelOwner::ProjectPackage("acacia-animation3d"),
-        // sinks.rs: Inspector and Assets arms.
         refresh: &[EditorRefreshHint::Inspector, EditorRefreshHint::Assets],
     },
     PanelDescriptor {
@@ -220,7 +210,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Bottom,
         closable: true,
         owner: PanelOwner::ProjectPackage(PLATFORM_BUILD_PACKAGE),
-        // sinks.rs: Project arm.
         refresh: &[EditorRefreshHint::Project],
     },
     PanelDescriptor {
@@ -231,7 +220,6 @@ pub static PANELS: &[PanelDescriptor] = &[
         region: PanelRegion::Bottom,
         closable: true,
         owner: PanelOwner::Editor,
-        // sinks.rs: Jobs arm.
         refresh: &[EditorRefreshHint::Jobs],
     },
 ];
