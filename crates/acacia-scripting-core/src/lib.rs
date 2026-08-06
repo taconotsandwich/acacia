@@ -34,6 +34,7 @@ mod managed_packet_identity;
 pub mod managed_phase_dispatch;
 #[cfg(feature = "managed")]
 pub mod managed_script_store;
+pub mod native_script_claims;
 pub mod node_guard;
 pub mod pending_script_fields;
 #[cfg(feature = "managed-data")]
@@ -93,6 +94,7 @@ pub use managed_script_store::{
     ClonedManagedScript, ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError,
     ManagedScriptStoreRevisions,
 };
+pub use native_script_claims::NativeScriptClaims;
 #[cfg(feature = "managed-data")]
 pub use pending_script_fields::PendingScriptFieldOrigin;
 pub use pending_script_fields::{PendingScriptFields, PENDING_SCRIPT_FIELDS_COMPONENT_NAME};

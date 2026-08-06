@@ -593,6 +593,38 @@ fn a_plugin_dylibs_manifest_metadata_reaches_the_host_registry() {
     );
 }
 
+/// Wiring publishes every Rust script id into the shared-space claims resource,
+/// which is what a *later* managed registration checks itself against. Without
+/// it the editor Play order (native wires before the C# host registers anything)
+/// leaves the collision seam blind in that direction.
+#[cfg(feature = "native-plugin-dylib")]
+#[test]
+fn wiring_publishes_the_rust_script_claims_on_the_shared_id_space() {
+    use acacia_script_rs::ScriptTypeId;
+    use acacia_scripting_core::NativeScriptClaims;
+
+    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
+    let dylib = build_fixture("script-plugin");
+    let mut app = App::new();
+    app.load_dylib_plugin(&dylib)
+        .expect("the script plugin should load through the native vehicle");
+    wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
+
+    let claims = app
+        .world
+        .get_resource::<NativeScriptClaims>()
+        .expect("wiring a script-bearing plugin must publish its shared-space claims");
+    assert_eq!(
+        claims.claimant(ScriptTypeId::from_name(TICKER)),
+        Some(TICKER)
+    );
+    assert_eq!(claims.claimant(ScriptTypeId::from_name(TRAIL)), Some(TRAIL));
+    assert_eq!(
+        claims.claimant(ScriptTypeId::from_name("script_plugin::Absent")),
+        None
+    );
+}
+
 /// A cross-language id collision is a hard boot error that names both offenders.
 /// Seeds the shared script-identity table as if the C# host had already claimed
 /// the id `Ticker` hashes to, then asserts wiring fails naming both.

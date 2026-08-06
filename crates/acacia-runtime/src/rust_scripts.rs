@@ -59,9 +59,9 @@ mod wiring {
         NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
     };
     use acacia_scripting_core::time::{install_script_time, TimeResource};
-    use acacia_scripting_core::ScriptReferenceFieldRegistry;
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::ScriptTypeMap;
+    use acacia_scripting_core::{NativeScriptClaims, ScriptReferenceFieldRegistry};
 
     /// Install-once guard and shared owner of the host-side registry.
     ///
@@ -211,6 +211,16 @@ mod wiring {
         if registry.is_empty() {
             return Ok(());
         }
+
+        // The reverse of the foreign-claims seam above: publish every Rust claim
+        // on the shared identity space so a C# script registering *after* this
+        // wiring - the editor Play order - is refused rather than booting on top
+        // of a Rust script's id.
+        let mut claims = NativeScriptClaims::new();
+        for entry in registry.iter() {
+            claims.insert(entry.type_id(), entry.name().as_str());
+        }
+        app.world.insert_resource(claims);
 
         let native_reference_fields = registry.script_reference_fields().map_err(|error| {
             format!("native Rust-script reference metadata is invalid: {error}")
@@ -437,6 +447,11 @@ mod wiring {
     /// then boot with no foreign claims, exactly as a C#-less build needs. The ids
     /// are inserted directly (the map's keys are already the shared-space ids),
     /// which is the exact space `register_manifest` checks a Rust id against.
+    ///
+    /// This covers the managed-first boot order only - it is a snapshot taken
+    /// here, so a C# script registering later is not in it. That direction is
+    /// covered by the [`NativeScriptClaims`] resource this wiring publishes,
+    /// which the managed registration path checks against.
     #[cfg(feature = "scripting")]
     fn build_foreign_claims(app: &App) -> ForeignClaimTable {
         let mut foreign = ForeignClaimTable::new();
