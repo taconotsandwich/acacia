@@ -51,9 +51,12 @@ fn asset_preview_context_has_real_preview_paths() {
 }
 
 /// Every panel the editor registry knows must reach a real Slint component. The
-/// dispatch clause and the fallback exclusion are checked against the registry
-/// itself, so a panel added to `acacia_editor::panels` cannot silently fall
-/// through to the empty placeholder body.
+/// dispatch clauses are checked against the registry itself, so a panel added to
+/// `acacia_editor::panels` cannot silently fall through to the empty placeholder
+/// body. Slint cannot instantiate a component by name, so those clauses stay --
+/// but membership does not live here twice: the placeholder must key on the
+/// `panel-known` flag the dock model derives from the same registry, never on a
+/// hand-maintained list of id negations that a new panel would be missing from.
 #[test]
 fn panel_body_fallback_excludes_every_known_panel() {
     let region_src = super::dock_region_ui_source();
@@ -64,11 +67,15 @@ fn panel_body_fallback_excludes_every_known_panel() {
             region_src.contains(&format!("if panel-id == \"{id}\": {component}")),
             "PanelBody must dispatch `{id}` to `{component}`"
         );
-        assert!(
-            region_src.contains(&format!("panel-id != \"{id}\"")),
-            "PanelBody fallback must not cover the known `{id}` panel"
-        );
     }
+    assert!(
+        region_src.contains("if !panel-known: Rectangle"),
+        "PanelBody's placeholder body must key on the registry-derived `panel-known` flag"
+    );
+    assert!(
+        !region_src.contains("panel-id != "),
+        "PanelBody must not restate panel membership as id negations; `panel-known` carries it"
+    );
 }
 
 /// `asset-preview` -> `AssetPreview`: the naming rule every panel component in

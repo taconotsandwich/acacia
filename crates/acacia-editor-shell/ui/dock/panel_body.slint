@@ -17,11 +17,17 @@ import { GraphPanel } from "../panels/graph.slint";
 import { TasksPanel } from "../panels/tasks.slint";
 
 // The dynamic-content dispatch: render the panel component matching `panel-id`,
-// binding its data and actions from the EditorBridge global. The known panel set
-// is finite, so a static `if`-chain (not ComponentFactory) keeps every panel's
-// typed interface intact. Adding a panel kind adds one arm here.
+// binding its data and actions from the EditorBridge global. Slint cannot
+// instantiate a component by name, so a static `if`-chain (not ComponentFactory)
+// keeps every panel's typed interface intact. Adding a panel kind adds one arm
+// here; membership itself is NOT restated here, it arrives as `panel-known`.
 export component PanelBody inherits Rectangle {
     in property <string> panel-id;
+    // Whether an arm below claims `panel-id`. The dock model derives it from the
+    // editor panel registry, so the placeholder body is reached by the ids the
+    // registry does not list (project-declared panels, stale persisted layouts)
+    // rather than by re-negating every id an arm already names.
+    in property <bool> panel-known;
     background: Theme.panel-bg;
 
     // PanelBody is already positioned and sized by the dock solver. Keep the
@@ -149,21 +155,7 @@ export component PanelBody inherits Rectangle {
         width: root.width;
         height: root.height;
     }
-    if panel-id != "world-hierarchy"
-        && panel-id != "asset-structure"
-        && panel-id != "inspector"
-        && panel-id != "assets"
-        && panel-id != "log"
-        && panel-id != "debugger"
-        && panel-id != "tasks"
-        && panel-id != "build"
-        && panel-id != "profiler"
-        && panel-id != "timeline"
-        && panel-id != "animation"
-        && panel-id != "viewport"
-        && panel-id != "asset-preview"
-        && panel-id != "game-view"
-        && panel-id != "graph": Rectangle {
+    if !panel-known: Rectangle {
         x: 0;
         y: 0;
         width: root.width;

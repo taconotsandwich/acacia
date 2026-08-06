@@ -4,6 +4,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::DockState;
 use crate::dock::projection::{replace_model_rows, splitter_slot};
+use crate::dock::registry;
 use crate::dock::solve::{self, LeafLayout};
 use crate::{EditorBridge, LeafSlot, MainWindow, SplitterSlot, TabSlot};
 
@@ -48,6 +49,7 @@ impl DockState {
             })
             .collect();
         let selected_panel = leaf.tabs.get(leaf.selected).cloned().unwrap_or_default();
+        let selected_panel_known = registry::is_registered_panel(&selected_panel);
         LeafSlot {
             x: leaf.rect.x,
             y: leaf.rect.y,
@@ -55,6 +57,7 @@ impl DockState {
             h: leaf.rect.h,
             tabs: ModelRc::new(VecModel::from(tabs)),
             selected_panel: SharedString::from(selected_panel),
+            selected_panel_known,
             empty: leaf.tabs.is_empty(),
         }
     }

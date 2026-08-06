@@ -5,6 +5,7 @@ use acacia_editor::session::EditorSession;
 use slint::{CloseRequestResponse, ComponentHandle, LogicalPosition, LogicalSize, SharedString};
 
 use crate::dock::bind::DockState;
+use crate::dock::registry;
 use crate::thumbnails::ThumbnailCache;
 use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
 
@@ -83,6 +84,7 @@ impl FloatingWindows {
         };
         install_wheel_scroll_hook(floating.window());
         floating.set_panel_id(SharedString::from(panel));
+        floating.set_panel_known(registry::is_registered_panel(panel));
         let panel_title = dock.borrow().title_for(panel);
         floating.set_panel_title(SharedString::from(panel_title.as_str()));
         // The duplicated MenuBar (region.slint's FloatingPanelWindow) only earns its

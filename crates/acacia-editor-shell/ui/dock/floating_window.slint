@@ -7,6 +7,7 @@ import { Tooltips, TooltipBubble, TooltipLayer } from "../tooltip.slint";
 import { PanelBody } from "panel_body.slint";
 export component FloatingPanelWindow inherits Window {
     in property <string> panel-id;
+    in property <bool> panel-known;
     in property <string> panel-title;
     title: panel-title;
     // `preferred-` (not fixed `width`/`height`) so min != max and the winit
@@ -638,6 +639,7 @@ export component FloatingPanelWindow inherits Window {
             width: root.width;
             height: Math.max(0px, root.height - Theme.tab-height);
             panel-id: root.panel-id;
+            panel-known: root.panel-known;
         }
 
         // Window-root tooltip painter, declared LAST so it draws over the panel

@@ -92,6 +92,59 @@ fn float_panel_detaches_from_tree_and_keeps_menu_open() {
     assert!(inspector.open);
 }
 
+/// `PanelBody` renders a real panel or the id-only placeholder purely on the
+/// `selected-panel-known` flag this model publishes, so the flag -- not the Slint
+/// source -- is where registry membership is decided. Every registered panel must
+/// come through known; a project-declared panel, which has no Slint component of
+/// its own, must not.
+#[test]
+fn leaf_slots_mark_registered_panels_known_and_managed_panels_unknown() {
+    let mut state = solved(Size {
+        w: 1280.0,
+        h: 720.0,
+    });
+
+    for descriptor in acacia_editor::panels::PANELS {
+        assert!(
+            state.select_panel(descriptor.id),
+            "the factory layout must mount the registered `{}` panel",
+            descriptor.id
+        );
+        state.resolve();
+        assert!(
+            selected_leaf_slot(&state, descriptor.id).selected_panel_known,
+            "`{}` is a registered panel and must reach its own component",
+            descriptor.id
+        );
+    }
+
+    state.set_managed_panels(vec![ManagedPanelDescriptor {
+        id: "acacia.tests.plugin.window".to_string(),
+        title: "Plugin Window".to_string(),
+        closable: true,
+        role: PanelRole::Inspector,
+        default_region: Region::Right,
+        default_floating: false,
+    }]);
+    assert!(state.open_or_select_panel("acacia.tests.plugin.window"));
+    state.resolve();
+    assert!(
+        !selected_leaf_slot(&state, "acacia.tests.plugin.window").selected_panel_known,
+        "a project-declared panel has no dispatch arm and must fall back to the placeholder body"
+    );
+}
+
+/// The pushed slot for the leaf currently showing `panel`.
+fn selected_leaf_slot(state: &DockState, panel: &str) -> LeafSlot {
+    let leaf = state
+        .layout
+        .leaves
+        .iter()
+        .find(|leaf| leaf.tabs.get(leaf.selected).is_some_and(|tab| tab == panel))
+        .unwrap_or_else(|| panic!("`{panel}` must be the selected tab of a solved leaf"));
+    state.leaf_slot(leaf)
+}
+
 #[test]
 fn dock_floating_panel_returns_panel_to_home_region() {
     let mut state = DockState::new();
