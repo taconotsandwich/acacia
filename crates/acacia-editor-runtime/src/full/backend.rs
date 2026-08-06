@@ -97,6 +97,15 @@ impl PlayModeBackend for RuntimePlayBackend {
         } else {
             Self::build_app()
         });
+        // A world scripted only in Rust runs on the plain app (there is no C#
+        // host to build a scripting app around), but its scripts read the same
+        // `InputResource` the managed ones do and the editor's input channel
+        // writes into that resource. Without it every injected key is refused
+        // and Rust scripts can never see input at all.
+        #[cfg(feature = "editor-package-acacia-input")]
+        if want_native_scripts && !want_scripts {
+            input::install_input_resource(&mut app);
+        }
         let mut scripts_loaded = false;
         let preparation = (|| {
             if let Some(field_map) = field_map {
