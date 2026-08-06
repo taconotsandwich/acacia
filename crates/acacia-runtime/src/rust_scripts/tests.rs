@@ -16,11 +16,15 @@
 use std::path::PathBuf;
 #[cfg(feature = "native-plugin-dylib")]
 use std::process::Command;
+#[cfg(feature = "native-plugin-dylib")]
+use std::time::Duration;
 
 #[cfg(feature = "native-plugin-dylib")]
 use acacia_app::app::DylibRegistry;
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 use acacia_app::App;
+#[cfg(feature = "native-plugin-dylib")]
+use acacia_app::{MinimalPlugins, Time};
 #[cfg(feature = "native-plugin-dylib")]
 use acacia_scripting_core::time::TimeResource;
 #[cfg(feature = "native-plugin-dylib")]
@@ -289,6 +293,85 @@ fn a_script_in_a_plugin_dylib_reads_an_engine_resource_by_name() {
         DELTA,
         "the script read a TimeResource, but not the one the host inserted"
     );
+}
+
+/// A game whose only scripting host is Rust still gets a live script clock.
+///
+/// `TimeResource` used to be inserted and ticked by the managed C# host alone, so
+/// a Rust-only game ran with `delta_time` and `elapsed` pinned at zero forever -
+/// every `cx.delta_time()` returned 0 and nothing that integrates over time moved.
+/// This wires the native host by itself (no managed plugin anywhere) against a real
+/// script dylib and requires the clock to advance both in the world and in what the
+/// script reads back across the plugin boundary.
+#[cfg(feature = "native-plugin-dylib")]
+#[test]
+fn a_rust_only_script_host_drives_the_script_clock() {
+    const FIRST: Duration = Duration::from_millis(20);
+    const SECOND: Duration = Duration::from_millis(30);
+
+    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
+    let dylib = build_fixture("script-plugin");
+    let mut app = App::new();
+    // The engine clock the script clock mirrors; no scripting host of any kind.
+    app.add_plugins(MinimalPlugins);
+    app.load_dylib_plugin(&dylib)
+        .expect("the script plugin should load through the native vehicle");
+    reset_counters(&app);
+
+    wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
+    assert!(
+        app.world.get_resource::<TimeResource>().is_some(),
+        "wiring the native script host must install the script clock"
+    );
+
+    // Author and attach a `Ticker`, so the reads below come from a real script.
+    PendingScriptFields::register(&mut app.world);
+    let entity = app.world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields_with_enabled(
+        TICKER.to_owned(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        true,
+    );
+    app.world.add_component(entity, pending);
+    run_native_boot_attach(&mut app).expect("boot attach should succeed");
+
+    app.world
+        .resource_mut::<Time>()
+        .advance_before_schedule(FIRST);
+    app.run_once();
+
+    let time = app.world.resource::<TimeResource>();
+    assert_eq!(
+        time.delta_time,
+        FIRST.as_secs_f32(),
+        "the script clock must carry the engine frame delta, not zero"
+    );
+    assert_eq!(time.elapsed, FIRST.as_secs_f64());
+    assert_eq!(time.frame_count, 1);
+    assert_eq!(
+        read_counter(&app, b"script_plugin_update_count\0"),
+        1,
+        "the script must have ticked, or the read-back assertion below is vacuous"
+    );
+    assert_eq!(
+        f32::from_bits(read_u32(&app, b"script_plugin_last_delta_bits\0")),
+        FIRST.as_secs_f32(),
+        "the script's own `cx.delta_time()` must see the driven clock"
+    );
+
+    app.world
+        .resource_mut::<Time>()
+        .advance_before_schedule(SECOND);
+    app.update();
+
+    let time = app.world.resource::<TimeResource>();
+    assert_eq!(time.delta_time, SECOND.as_secs_f32());
+    assert!(
+        time.elapsed > FIRST.as_secs_f64(),
+        "elapsed must advance across frames"
+    );
+    assert_eq!(time.frame_count, 2);
 }
 
 /// A plain native plugin (no script payload) is not treated as script-bearing,

@@ -1,6 +1,6 @@
 use acacia_app::app::App;
-use acacia_ecs::{FixedTimestep, Phase};
-use acacia_scripting_core::time::TimeResource;
+use acacia_ecs::Phase;
+use acacia_scripting_core::time::install_script_time;
 
 #[cfg(feature = "internal-physics")]
 use crate::ffi::collision_events::{
@@ -12,24 +12,10 @@ use crate::systems::run_script_dispatch_scope;
 use crate::systems::{script_active_transitions, script_swap_events};
 
 pub(super) fn install_script_schedule(app: &mut App) {
-    app.add_exclusive_system(Phase::EarlyUpdate, |world| {
-        let Some(app_time) = world.get_resource::<acacia_app::Time>() else {
-            return;
-        };
-        let delta_time = app_time.delta_secs();
-        let elapsed = app_time.total_secs();
-        let frame_count = app_time.frame_count();
-        let fixed_delta_time = world
-            .get_resource::<FixedTimestep>()
-            .map(|fixed| fixed.fixed_delta_secs)
-            .unwrap_or_else(|| world.resource::<TimeResource>().fixed_delta_time);
-        let scale = world.resource::<TimeResource>().scale;
-        let time = world.resource_mut::<TimeResource>();
-        time.delta_time = delta_time * scale;
-        time.elapsed = elapsed;
-        time.frame_count = frame_count;
-        time.fixed_delta_time = fixed_delta_time;
-    });
+    // The script clock. Shared with the native Rust-script host rather than owned
+    // by the managed one, so a game that runs only Rust scripts still gets a live
+    // `TimeResource` -- and a game that runs both still gets exactly one driver.
+    install_script_time(app);
 
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, "script_network_pump", |world| {
         script_swap_events(world);
@@ -118,7 +104,8 @@ mod tests {
     use std::time::Duration;
 
     use acacia_app::{MinimalPlugins, Time};
-    use acacia_ecs::Resource;
+    use acacia_ecs::{FixedTimestep, Resource};
+    use acacia_scripting_core::time::TimeResource;
 
     use super::*;
     use crate::ScriptingPlugin;

@@ -424,7 +424,10 @@ acacia-post = { path = "../acacia-post", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+# `host-time`: the shared script clock. Both scripting hosts (`scripting` and
+# `scripting-rs`) enable this dependency, and both install the one driver it
+# owns, so the feature belongs on the edge rather than on either host's feature.
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }

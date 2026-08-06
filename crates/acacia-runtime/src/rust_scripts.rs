@@ -55,7 +55,7 @@ mod wiring {
         ScriptsManifestFn, NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
         NATIVE_SCRIPT_UPDATE_PHASE,
     };
-    use acacia_scripting_core::time::TimeResource;
+    use acacia_scripting_core::time::{install_script_time, TimeResource};
     use acacia_scripting_core::ScriptReferenceFieldRegistry;
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::ScriptTypeMap;
@@ -251,6 +251,13 @@ mod wiring {
             format!("failed to resolve native Rust-script declared access: {err}")
         })?;
         app.world.insert_resource(reference_fields);
+
+        // Install the script clock before any script node: a script reads frame
+        // time as `cx.delta_time()` / `cx.resource::<TimeResource>()`, and this is
+        // the resource behind both. The managed C# host installs the same driver
+        // (keyed, so a build with both hosts still ticks it once); a Rust-only game
+        // has no managed host, so without this call the clock would never advance.
+        install_script_time(app);
 
         // Install a per-stage, access-carrying parallel node for every *declared*
         // script type (one that resolved an `Access`), so those scripts run
