@@ -9,8 +9,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - Owns the `Material` trait, the four built-in kinds (`UnlitMaterial`,
   `LitMaterial`, `PbrMaterial`, `StylizedMaterial`), project-authored
-  materials (`AuthoredMaterialAsset`) and diffusion profiles, with their
-  loaders, GPU signatures, bind groups and pipelines.
+  materials (`AuthoredMaterialAsset`), diffusion profiles and graph materials.
 - Turns renderers into `DrawLists` and registers the 3D render features:
   shadows, clusters, G-buffer, deferred and forward passes, sky, probes,
   decals, contact shadows, subsurface diffusion and object motion.
@@ -23,6 +22,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 |---|---|
 | `plugin`, `lit_plugin`, `pbr_plugin`, `advanced_plugin` | `UnlitPlugin`, `LitPlugin`, `PbrPlugin` and the opt-in `AdvancedRenderingPlugin` (`AdvancedRenderingConfig`) |
 | `material`, `engine`, `loader`, `unlit`, `lit`, `pbr`, `stylized` | `Material` (sealed via `engine::MaterialEngine`), `MaterialStore`, `MaterialPassInfo` routing, `MaterialGpuSignature`; `MaterialUniforms`, the group-3 block each kind packs in `MaterialEngine::gpu_uniforms`, its sRGB colors as linear light, apart from the buffer and bind group made from it; engine GPU/validation helpers and `engine::builtin_fields`, the field table bindgen generates from the `[[material_properties]]` of `material.toml`; each kind's accessors, uniforms, pipeline resources and `.acaciadata` loader |
+| `shader_graph` | `ShaderGraphMaterialLoader` and reflected material properties and textures |
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, GPU bind groups, whose buffers hold `MaterialShader::linear_uniform_words`, and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; `ObjectMaterialStore` (group-3 bind groups for texture and authored overrides; uniform-only built-in overrides go to `ObjectUniformTable` in `acacia-render3d`, `src/draw/material_bind_groups/object_materials.rs`); the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync for mesh, instanced, billboard and decal renderers and static batches, the binding layout and values of each loaded material published to `MaterialBindingLayouts`, camera uniforms, draw collection resolving asset and `RuntimeMeshRegistry` meshes, static instance draws for opaque/cutoff built-in and authored opaque/custom passes); the `Camera3D` kind cameras, ordered by `(priority, Reverse(entity.index()))` and clearing to the linear light of their sRGB color, and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |

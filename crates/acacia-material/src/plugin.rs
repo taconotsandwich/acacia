@@ -38,6 +38,7 @@ use crate::pbr_features::{
 use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialStore, prepare_authored_material_gpu};
 use crate::retarget::retarget_material_pipelines;
 use crate::scene_color::{AcaciaSceneColorCopyFeature, prepare_scene_color_target};
+use crate::shader_graph::ShaderGraphMaterialLoader;
 use crate::shadow_feature::{AcaciaShadowFeature, prepare_shadow_output, prepare_shadows};
 use crate::sky_feature::AcaciaSkyFeature;
 use crate::systems::{
@@ -123,6 +124,7 @@ impl Plugin for UnlitPlugin {
             server.register_loader(MaterialShaderLoader);
             server.register_loader(MaterialInstanceLoader);
             server.register_loader(DiffusionProfileLoader);
+            server.register_loader(ShaderGraphMaterialLoader);
         }
 
         // GPU pipeline resources: create CameraUniformBuffer, pipeline
