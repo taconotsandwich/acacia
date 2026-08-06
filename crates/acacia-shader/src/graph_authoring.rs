@@ -12,7 +12,7 @@ pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
 /// Version of the authored Shader Graph domain understood by this adapter.
 pub const SHADER_GRAPH_DOMAIN_VERSION: u32 = 0;
 /// Stable compiler implementation version used by graph compiler registries.
-pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-authored-defaults";
+pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-reflected-material-defaults";
 
 /// Stable descriptor keys used by the Shader Graph authoring domain.
 pub struct ShaderGraphDescriptorKeys;

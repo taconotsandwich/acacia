@@ -25,9 +25,14 @@ mod validate;
 
 use std::collections::BTreeSet;
 
+use acacia_rhi::TextureViewDimension;
+
 use crate::preprocessor::preprocess;
 use crate::source_provider::InMemorySourceProvider;
 
+use crate::{
+    ShaderGraphMaster, ShaderGraphPropertyType, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform,
+};
 pub(crate) use ir::{EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyDefault, PropertyIR};
 use layout::GraphMaterialLayout;
 
@@ -49,6 +54,60 @@ pub(crate) struct CompiledGraph {
     pub layout: GraphMaterialLayout,
     /// Non-fatal diagnostics (e.g. dead nodes eliminated).
     pub warnings: Vec<String>,
+}
+
+impl CompiledGraph {
+    pub(crate) fn reflection(&self) -> ShaderGraphReflection {
+        ShaderGraphReflection {
+            master: match self.master {
+                MasterType::Unlit => ShaderGraphMaster::Unlit,
+                MasterType::Pbr => ShaderGraphMaster::Pbr,
+            },
+            uniform_size: self.layout.uniform_size,
+            uniform_defaults: self.layout.uniform_defaults.clone(),
+            uniforms: self
+                .layout
+                .uniforms
+                .iter()
+                .map(|field| ShaderGraphUniform {
+                    name: field.name.clone(),
+                    property_type: reflected_property_type(field.ty),
+                    offset: field.offset,
+                    size: field.size,
+                })
+                .collect(),
+            textures: self
+                .layout
+                .textures
+                .iter()
+                .map(|slot| {
+                    assert_eq!(
+                        slot.dimension,
+                        TextureViewDimension::D2,
+                        "authored shader graphs only expose 2D textures"
+                    );
+                    ShaderGraphTexture {
+                        name: slot.name.clone(),
+                        property_type: ShaderGraphPropertyType::Texture2D,
+                        texture_binding: slot.texture_binding,
+                        sampler_binding: slot.sampler_binding,
+                        default_asset: slot.default_asset,
+                    }
+                })
+                .collect(),
+        }
+    }
+}
+
+fn reflected_property_type(property_type: PortType) -> ShaderGraphPropertyType {
+    match property_type {
+        PortType::Float => ShaderGraphPropertyType::Float,
+        PortType::Vec2 => ShaderGraphPropertyType::Vec2,
+        PortType::Vec3 => ShaderGraphPropertyType::Vec3,
+        PortType::Vec4 => ShaderGraphPropertyType::Vec4,
+        PortType::Color => ShaderGraphPropertyType::Color,
+        _ => unreachable!("unsupported reflected uniform type"),
+    }
 }
 
 /// Errors produced while compiling a shader graph. Mirrors the shape of the

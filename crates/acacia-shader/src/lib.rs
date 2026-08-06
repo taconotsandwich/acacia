@@ -5,6 +5,7 @@ mod asset;
 mod byte_codec;
 pub mod engine;
 pub mod error;
+mod graph_reflection;
 mod library_codec;
 // Build-time adapter and private lowering IR. Both stay behind the explicit
 // authoring feature so runtime/default users do not depend on graph sources.
@@ -36,6 +37,10 @@ pub use error::ShaderError;
 pub use graph_authoring::{
     SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler,
     ShaderGraphDescriptorKeys, shader_graph_domain,
+};
+pub use graph_reflection::{
+    ShaderGraphMaster, ShaderGraphPropertyType, ShaderGraphReflection, ShaderGraphReflectionError,
+    ShaderGraphReflectionLoader, ShaderGraphTexture, ShaderGraphUniform,
 };
 pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
 #[cfg(feature = "authoring")]
@@ -72,6 +77,9 @@ impl Plugin for ShaderPlugin {
             .get_resource_mut::<acacia_loader::AssetServer>()
             .expect("ShaderPlugin requires AssetLoaderPlugin to be installed first")
             .register_loader(ShaderLoader);
+        app.world
+            .resource_mut::<acacia_loader::AssetServer>()
+            .register_loader(ShaderGraphReflectionLoader);
         app.add_resource(ShaderVariantCache::new(Arc::clone(&self.library)));
     }
 }

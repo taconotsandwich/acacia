@@ -6,7 +6,8 @@ use acacia_graph::{
     descriptor,
 };
 use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, ShaderGraphMaster,
+    ShaderGraphReflection, shader_graph_domain,
 };
 
 struct Resolver;
@@ -185,6 +186,11 @@ fn compiles_small_parameter_arithmetic_graph_to_runtime_shader_bytes() {
     let wgsl = std::str::from_utf8(&output.bytes).unwrap();
 
     assert_eq!(output.type_name, "acacia.shader.shader");
+    assert_eq!(output.auxiliary_outputs.len(), 1);
+    let reflection = ShaderGraphReflection::decode(&output.auxiliary_outputs[0].bytes).unwrap();
+    assert_eq!(reflection.master, ShaderGraphMaster::Unlit);
+    assert_eq!(reflection.uniform_size, 16);
+    assert_eq!(reflection.uniforms[0].name, "Tint");
     assert!(wgsl.contains("struct MaterialUniforms"));
     assert!(wgsl.contains("Tint: vec4<f32>"));
     assert!(wgsl.contains("fn fs_main"));
@@ -449,24 +455,6 @@ fn texture_port_default_is_rejected() {
 }
 
 #[test]
-fn texture_parameter_default_records_resolved_dependency() {
-    let mut sample = texture_sample_graph();
-    let texture = AssetId::new();
-    set_variable_default(
-        &mut sample.graph,
-        sample.texture_variable,
-        GraphValue::Asset(GraphAssetValue {
-            asset: texture,
-            expected: None,
-        }),
-    );
-
-    let (_, diagnostics, dependencies) = compile_with_dependencies(&sample.graph).expect("texture default compiles");
-    assert!(diagnostics.is_empty());
-    assert_eq!(dependencies, vec![texture]);
-}
-
-#[test]
 fn extended_domain_nodes_compile_through_generic_graph_documents() {
     let mut graph = document();
 
@@ -506,6 +494,9 @@ fn extended_domain_nodes_compile_through_generic_graph_documents() {
     let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
     assert!(wgsl.contains("fn simplex_noise"));
 }
+
+#[path = "graph_authoring/defaults.rs"]
+mod defaults;
 
 #[path = "graph_authoring/lowering.rs"]
 mod lowering;

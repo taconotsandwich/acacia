@@ -57,7 +57,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `SourceMap`: composed-output lines back to file and line, so
   `VariantValidationError` points at the authored file.
 - `ShaderGraphCompiler`: the `GraphCompiler` that turns a Shader Graph
-  document into WGSL bytes of kind `acacia.shader.shader`.
+  document into WGSL bytes and a `ShaderGraphReflection` subasset.
 
 ## Flow
 

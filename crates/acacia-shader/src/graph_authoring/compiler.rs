@@ -2,12 +2,12 @@ use std::collections::BTreeSet;
 
 use acacia_core::Asset;
 use acacia_graph::{
-    GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDocument,
-    validate_core,
+    GraphAuxiliaryOutput, GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler, GraphDiagnostic,
+    GraphDocument, validate_core,
 };
 
-use crate::Shader;
 use crate::graph_compiler::compile_graph;
+use crate::{Shader, ShaderGraphReflection};
 
 use super::lowering::{compile_failure, lower, warning_element};
 use super::{
@@ -80,6 +80,7 @@ impl GraphCompiler for ShaderGraphCompiler {
         let lowered = lower(graph, context)?;
         let compiled =
             compile_graph(&lowered.ir, &BTreeSet::new()).map_err(|error| compile_failure(error, &lowered))?;
+        let reflection = compiled.reflection();
 
         for warning in compiled.warnings {
             let mut diagnostic = GraphDiagnostic::warning("shader.compile_warning", &warning);
@@ -89,7 +90,18 @@ impl GraphCompiler for ShaderGraphCompiler {
             context.push_diagnostic(diagnostic);
         }
 
+        let reflection_bytes = reflection.encode().map_err(|error| {
+            failure(
+                "Shader Graph reflection encoding failed",
+                [GraphDiagnostic::error("shader.reflection", error.to_string())],
+            )
+        })?;
         let mut output = GraphCompileOutput::new(Shader::TYPE_NAME, compiled.wgsl.into_bytes());
+        output.auxiliary_outputs.push(GraphAuxiliaryOutput {
+            name: "reflection.shader-reflection".to_owned(),
+            type_name: ShaderGraphReflection::TYPE_NAME.to_owned(),
+            bytes: reflection_bytes,
+        });
         output.debug_symbols = lowered.debug_symbols;
         Ok(output)
     }
