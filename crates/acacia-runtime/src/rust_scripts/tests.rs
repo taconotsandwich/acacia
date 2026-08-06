@@ -10,10 +10,14 @@
 //! counter proves the teardown observer fired on despawn.
 //!
 //! A second fixture (`script-event-plugin`) covers the same ground for engine
-//! event streams, on both script arms.
+//! event streams, on both script arms, in [`events`] - up to and including a
+//! live physics collision a script in the dylib reacts to.
 //!
 //! Gated on `scripting-rs`: without the feature the whole subsystem is stubbed
 //! out and there is nothing to exercise.
+
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-physics3d"))]
+mod events;
 
 #[cfg(feature = "native-plugin-dylib")]
 use std::path::PathBuf;
@@ -465,148 +469,5 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
     assert!(
         err.contains("C#"),
         "the error must name the foreign language: {err}"
-    );
-}
-
-/// Scripts inside a real plugin dylib can read engine event streams - on both
-/// arms, exclusive and declared.
-///
-/// The `Events` map is keyed by `TypeId` exactly like the resource map, so it
-/// carries the same landmine: the `script-event-plugin` fixture is its own cargo
-/// graph, and a stream looked up by the id *it* mints for `TriggerEvent3D` is
-/// always empty no matter what the host published. Only a name-keyed lookup that
-/// runs the host's own reader reaches the real queue. In-process tests share one
-/// compilation graph with the host and pass either way, so this is the test that
-/// can catch it.
-///
-/// Gated on `acacia-physics3d` because the events a script may read are the
-/// physics ones, allowlisted behind that feature.
-#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-physics3d"))]
-#[test]
-fn scripts_in_a_plugin_dylib_read_engine_event_streams_by_name() {
-    use acacia_ecs::Entity;
-    use acacia_physics3d::events::{JointBrokenEvent3D, TriggerEvent3D, TriggerEventKind3D};
-
-    const LIB: &str = "script_event_plugin";
-    const RESET: &[u8] = b"script_event_plugin_reset\0";
-    const WATCHER: &str = "script_event_plugin::Watcher";
-    const LISTENER: &str = "script_event_plugin::Listener";
-    // Values no default path produces, so reading them back proves the script
-    // reached the host's real batch rather than an empty or defaulted stream.
-    const TRIGGERED_BY: u32 = 41;
-    const BREAKING_FORCE: f32 = 137.5;
-
-    /// Author `script` on a fresh entity, as a node loader stages script fields.
-    fn author(world: &mut acacia_ecs::World, script: &str) -> Entity {
-        let entity = world.spawn();
-        let mut pending = PendingScriptFields::default();
-        pending.insert_authored_fields_with_enabled(
-            script.to_owned(),
-            acacia_scripting_core::field_tlv::encode_fields(&[]),
-            true,
-        );
-        world.add_component(entity, pending);
-        entity
-    }
-
-    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
-    let dylib = build_fixture("script-event-plugin");
-    let mut app = App::new();
-    let name = app
-        .load_dylib_plugin(&dylib)
-        .expect("the event-reading script plugin should load through the native vehicle");
-    assert_eq!(name, LIB);
-    reset_counters(&app, LIB, RESET);
-
-    // `Listener` declares `event_read(JointBrokenEvent3D)`, so wiring only
-    // succeeds if that name resolves against the host's event allowlist.
-    wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
-
-    PendingScriptFields::register(&mut app.world);
-    author(&mut app.world, WATCHER);
-    author(&mut app.world, LISTENER);
-    run_native_boot_attach(&mut app).expect("boot attach should succeed");
-
-    // Publish one event on each stream. Both land in the back buffer; the frame's
-    // opening swap makes them the batch this frame's scripts read.
-    app.world.register_event::<TriggerEvent3D>();
-    app.world.register_event::<JointBrokenEvent3D>();
-    app.world.send_event(TriggerEvent3D {
-        entity_a: Entity::new(TRIGGERED_BY, 1),
-        entity_b: Entity::new(7, 1),
-        kind: TriggerEventKind3D::Exit,
-    });
-    app.world.send_event(JointBrokenEvent3D {
-        joint_entity: Entity::new(3, 1),
-        body_a: Entity::new(1, 1),
-        body_b: Entity::new(2, 1),
-        breaking_force: BREAKING_FORCE,
-        breaking_torque: 0.0,
-    });
-
-    app.run_once();
-
-    // Both scripts ticked, or every assertion below is vacuous.
-    assert_eq!(
-        read_counter(&app, LIB, b"script_event_plugin_update_count\0"),
-        1,
-        "the exclusive script must have ticked"
-    );
-    assert_eq!(
-        read_counter(&app, LIB, b"script_event_plugin_declared_update_count\0"),
-        1,
-        "the declared script's parallel node must have ticked"
-    );
-
-    // The exclusive arm: the whole batch, with the host's payload intact.
-    assert_eq!(
-        read_counter(&app, LIB, b"script_event_plugin_trigger_count\0"),
-        1,
-        "the script polled TriggerEvent3D and saw nothing: the plugin's TypeId for \
-         it is not the host's, so the read must go through the event name seam"
-    );
-    assert_eq!(
-        read_u32(&app, LIB, b"script_event_plugin_trigger_entity\0"),
-        TRIGGERED_BY,
-        "the script read a trigger event, but not the one the host sent"
-    );
-    assert_eq!(
-        read_u32(&app, LIB, b"script_event_plugin_trigger_kind\0"),
-        2,
-        "the event's payload must survive the crossing intact (Exit)"
-    );
-
-    // The declared arm: same seam, reached through a declared access view.
-    assert_eq!(
-        read_counter(&app, LIB, b"script_event_plugin_joint_count\0"),
-        1,
-        "the declared script polled JointBrokenEvent3D and saw nothing"
-    );
-    assert_eq!(
-        f32::from_bits(read_u32(
-            &app,
-            LIB,
-            b"script_event_plugin_joint_force_bits\0"
-        )),
-        BREAKING_FORCE,
-        "the declared script read a joint event, but not the one the host sent"
-    );
-
-    // Nothing new is published, so the next frame's swap retires both batches and
-    // each script sees an empty stream - one frame's visibility, no replay.
-    app.update();
-    assert_eq!(
-        read_counter(&app, LIB, b"script_event_plugin_update_count\0"),
-        2
-    );
-    assert_eq!(
-        read_counter(&app, LIB, b"script_event_plugin_trigger_count\0"),
-        0,
-        "a batch must be visible for one frame, not redelivered"
-    );
-    assert_eq!(
-        read_counter(&app, LIB, b"script_event_plugin_joint_count\0"),
-        0,
-        "a batch must be visible for one frame, not redelivered"
     );
 }
