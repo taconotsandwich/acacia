@@ -267,7 +267,10 @@ impl RuntimePlayBackend {
         // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
         let scripts_dir = project_root.join(SCRIPTS_DIR);
         native_play::setup(app, &plugins, &scripts_dir).map_err(PlayError::backend)?;
-        Ok(plugins.into_iter().map(|(name, _)| name).collect())
+        Ok(plugins
+            .into_iter()
+            .map(|plugin| plugin.package_name)
+            .collect())
     }
 
     /// Whether the source project declares any native C-ABI plugins (`acacia.toml`

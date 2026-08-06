@@ -1,16 +1,22 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use acacia_app::{app::DylibRegistry, App};
+use acacia_project::native_plugins::ResolvedNativePlugin;
 use acacia_runtime::NativeScriptHost;
 
 pub(super) fn setup(
     app: &mut App,
-    plugins: &[(String, PathBuf)],
+    plugins: &[ResolvedNativePlugin],
     scripts_dir: &Path,
 ) -> Result<(), String> {
     let mut loaded = Vec::with_capacity(plugins.len());
-    for (name, crate_dir) in plugins {
-        let dylib = acacia_dylib::dylib_output_path(crate_dir, name, "debug");
+    for plugin in plugins {
+        // Messages name the package (what the user typed into Cargo.toml), but
+        // the artifact on disk is named after the crate's `[lib].name` - which
+        // only defaults to the dash-replaced package name.
+        let name = &plugin.package_name;
+        let crate_dir = plugin.crate_dir.as_path();
+        let dylib = acacia_dylib::dylib_output_path(crate_dir, &plugin.library_name, "debug");
         if !dylib.exists() {
             return Err(format!(
                 "native plugin '{name}' has no compiled dylib at {}; build it with `cargo build` in {} before entering play",

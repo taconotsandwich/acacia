@@ -54,6 +54,45 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
     );
 }
 
+/// A plugin crate may rename its library with `[lib].name`, and cargo then emits
+/// `lib<library name>` rather than `lib<package name>`. Play mode must look for
+/// that artifact, or such a plugin can never enter play at all. The user-facing
+/// half of the message still names the package.
+#[test]
+fn native_plugin_dylib_path_uses_library_name() {
+    let project = tempfile::tempdir().unwrap();
+    let plugin_dir = project.path().join("plugins/ghost");
+    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::write(
+        plugin_dir.join("Cargo.toml"),
+        "[package]\nname = \"ghost\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"phantom\"\ncrate-type = [\"cdylib\"]\n",
+    )
+    .unwrap();
+    write_test_manifest(
+        project.path(),
+        &[],
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+    );
+
+    let mut backend = RuntimePlayBackend::new();
+    let err = backend
+        .enter(&falling_body_world(10.0), project.path())
+        .expect_err("an unbuilt native plugin must block entering play");
+    let message = err.to_string();
+    assert!(
+        message.contains(&acacia_dylib::dylib_filename("phantom")),
+        "the resolved dylib path must use the crate's [lib] name: {message}"
+    );
+    assert!(
+        !message.contains(&acacia_dylib::dylib_filename("ghost")),
+        "the resolved dylib path must not be derived from the package name: {message}"
+    );
+    assert!(
+        message.contains("native plugin 'ghost'"),
+        "the error must still name the plugin package for the user: {message}"
+    );
+}
+
 /// A project that declares a built native plugin loads it into the live play
 /// session (the plain fixture is script-less, so it stays in the registry), logs
 /// the load, and - after Stop - loads it again on replay into the fresh session.
