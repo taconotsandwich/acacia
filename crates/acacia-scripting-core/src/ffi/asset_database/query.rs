@@ -427,6 +427,8 @@ fn dependency_paths_for(
         return Ok("[]".to_string());
     };
 
+    // The guard is only written through by the authoring-gated refresh below.
+    #[cfg_attr(not(feature = "authoring"), allow(unused_mut))]
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(feature = "authoring")]
     state.refresh_from_project_files()?;
