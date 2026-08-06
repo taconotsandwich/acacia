@@ -16,7 +16,10 @@
 //! 4. **Consumes** the name from `PendingScriptFields` - the router is
 //!    *single-owner*, so the managed (C#) pass never sees a name a native script
 //!    claimed,
-//! 5. **Fires the attach-time callbacks** - `Awake` then `OnEnable`, in that
+//! 5. **Seeds the instance's lifecycle bookkeeping** from the authored `enabled`
+//!    flag ([`crate::lifecycle`]) - *before* any callback runs, so a callback
+//!    that toggles its own instance writes into a live entry,
+//! 6. **Fires the attach-time callbacks** - `Awake` then `OnEnable`, in that
 //!    order, gated exactly as the managed attach gates them (see
 //!    [`run_attach_callbacks`]).
 //!
@@ -164,19 +167,11 @@ pub fn attach_pending_native_scripts(
         match unsafe { init_and_insert(world, item.entity, cid, entry, &item.blob) } {
             InitOutcome::Attached => {
                 consume_name(world, item.entity, pending_id, &item.name);
-                // Fire the attach callbacks and capture whether the instance
-                // became lifecycle-active (its `OnEnable` fired); seed that into
-                // the lifecycle table so the update runner and teardown read it.
-                let lifecycle_active = run_attach_callbacks(
-                    world,
-                    &seams,
-                    item.entity,
-                    cid,
-                    entry,
-                    item.enabled,
-                    timing,
-                );
-                lifecycle::states_mut(world).seed_attached(item.entity, cid, lifecycle_active);
+                // Seed the lifecycle bookkeeping *before* the attach callbacks, so
+                // a callback's own `set_script_enabled` writes into a live entry
+                // that a later seed cannot clobber.
+                lifecycle::states_mut(world).seed_attached(item.entity, cid, item.enabled);
+                run_attach_callbacks(world, &seams, item.entity, cid, entry, timing);
                 report.attached += 1;
             }
             InitOutcome::Failed(status) => {
@@ -327,32 +322,38 @@ fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, 
 }
 
 /// Fire the attach-time callbacks, mirroring the managed attach gating exactly,
-/// and return whether the instance became *lifecycle-active*.
+/// and record the instance's resulting `lifecycle_active` bit.
+///
+/// The caller has already seeded the instance's lifecycle entry from the authored
+/// `enabled` flag, so this reads that entry rather than taking the flag as an
+/// argument - which is what makes the ordering below meaningful:
 ///
 /// - **`Awake`** runs iff the script implements it (the thunk's presence *is* the
 ///   mask - the two are validated consistent at registration). It is *not* gated
 ///   by enabled/active, matching the managed `call_awake = mask.has(Awake)`.
-/// - **`OnEnable`** runs iff the script implements it **and** the script was
-///   authored enabled **and** the entity is active in the hierarchy - matching
-///   the managed `lifecycle_active = is_enabled() && is_active_in_hierarchy()`.
+/// - The enabled bit is then re-read, **after** `Awake`: a script that disables
+///   itself in its own `Awake` suppresses its attach-time `OnEnable`, the managed
+///   behaviour.
+/// - **`OnEnable`** runs iff the script implements it **and** the instance is
+///   still enabled **and** the entity is active in the hierarchy - matching the
+///   managed `lifecycle_active = is_enabled() && is_active_in_hierarchy()`.
+/// - That same `enabled && is_active_in_hierarchy` is finally recorded as the
+///   instance's `lifecycle_active`, so teardown's `OnDisable` pairs with this
+///   `OnEnable` and the update pass's transition sub-pass has a baseline to diff
+///   against.
 ///
-/// Both run *after* full deserialization, so a callback that reads its own
-/// `#[field]` sees the authored value, not the default. Every invocation goes
+/// Both callbacks run *after* full deserialization, so a callback that reads its
+/// own `#[field]` sees the authored value, not the default. Every invocation goes
 /// through [`invoke_callback`], so a panicking attach callback is caught and
 /// logged rather than aborting the pass (the same policy the runners use).
-///
-/// The returned bool is `enabled && is_active_in_hierarchy` - i.e. whether
-/// `OnEnable` fired - which the caller seeds into the lifecycle table so
-/// teardown's `OnDisable` pairs with this `OnEnable`.
 fn run_attach_callbacks(
     world: &mut World,
     seams: &ScriptSeams,
     entity: Entity,
     cid: ComponentTypeId,
     entry: &ScriptTypeEntry,
-    enabled: bool,
     timing: FrameTiming,
-) -> bool {
+) {
     if let Some(thunk) = entry.callback(Callback::Awake) {
         invoke_callback(
             world,
@@ -365,6 +366,7 @@ fn run_attach_callbacks(
             Callback::Awake,
         );
     }
+    let enabled = lifecycle::states_mut(world).is_enabled(entity, cid);
     let lifecycle_active = enabled && world.is_active_in_hierarchy(entity);
     if lifecycle_active {
         if let Some(thunk) = entry.callback(Callback::OnEnable) {
@@ -380,7 +382,7 @@ fn run_attach_callbacks(
             );
         }
     }
-    lifecycle_active
+    lifecycle::states_mut(world).set_lifecycle_active(entity, cid, lifecycle_active);
 }
 
 #[cfg(test)]

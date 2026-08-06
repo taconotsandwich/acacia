@@ -48,6 +48,25 @@
 //! - the exclusive tail runner (undeclared scripts) then runs and applies its own
 //!   commands after.
 //!
+//! # Lifecycle bits: read in the window, written at the barrier
+//!
+//! A declared node gates exactly as the exclusive runners do - on
+//! `enabled && active in hierarchy` - and fires the same transition sub-pass at
+//! the head of its update pass (see [`crate::runners`]). It *reads*
+//! [`NativeScriptStates`](crate::lifecycle) through a declared resource read, but
+//! it cannot write it: two of its write paths (the transition sub-pass's
+//! `lifecycle_active` advance, and any `set_script_enabled` a callback issued)
+//! are buffered as [`DeferredStateWrite`]s and applied at the flush barrier,
+//! ahead of the node's structural commands so a same-barrier despawn's teardown
+//! reads post-pass bits. A callback's toggle rides the lifecycle module's
+//! worker-thread-local queue - the whole pass runs on one worker, so draining it
+//! after the pass yields exactly this pass's toggles.
+//!
+//! One divergence from the exclusive arm follows: because the toggle is invisible
+//! until the barrier, this arm does **not** re-read the enabled bit mid-pass. A
+//! declared script that disables itself keeps ticking for the rest of the pass and
+//! is gated from the next one on.
+//!
 //! # Soundness
 //!
 //! A declared node reaches the world only through a gated [`UnsafeWorldCell`]
@@ -56,33 +75,38 @@
 //! `&mut self` column, and the scheduler guarantees no conflicting worker runs
 //! concurrently. An out-of-view reach panics crudely and is caught by the
 //! per-callback [`invoke_callback_declared`] panic isolation - never UB. The
-//! per-type started-set is a node-private `Arc<Mutex<HashSet<Entity>>>` (not the
-//! shared [`NativeScriptStates`](crate::lifecycle) resource, whose write would
-//! serialize every declared node against every other); it is shared only among the
-//! three stage nodes of *one* type, which live in three different phases and so
-//! never touch it concurrently.
+//! node's own reads are widened into its access the same way (see
+//! `build_declared_node_access`), including the shared
+//! [`NativeScriptStates`](crate::lifecycle) resource: a *read* only serializes it
+//! against a writer of that resource, and every writer is world-exclusive or runs
+//! at a barrier, so declared nodes still run concurrently with each other. The
+//! per-type started-set is a node-private `Arc<Mutex<HashSet<Entity>>>` (not that
+//! resource, whose write would serialize every declared node against every other);
+//! it is shared only among the three stage nodes of *one* type, which live in
+//! three different phases and so never touch it concurrently.
 
-use std::any::TypeId;
+mod install;
+
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use acacia_ecs::{
-    Access, ComponentTypeId, Disabled, DisabledByParent, Entity, ExecutionPlacement, Schedule,
-    System, UnsafeWorldCell, World,
+    Access, ComponentTypeId, DisabledByParent, Entity, System, UnsafeWorldCell, World,
 };
 use acacia_scripting_core::script_commands::{self, apply_core_commands, CoreCommand};
-use acacia_scripting_core::time::TimeResource;
 
 use crate::abi::CallbackThunk;
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback_declared, DeferredScope, FrameTiming};
-use crate::mask::Callback;
-use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
-use crate::schedule::{
-    declared_script_fixed_update_key, declared_script_late_update_key, declared_script_update_key,
-    NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
+use crate::lifecycle::{
+    apply_state_writes, take_declared_toggles, DeferredStateWrite, NativeScriptStates,
+    StateWriteKind,
 };
+use crate::mask::Callback;
+use crate::registry::NativeScriptRegistry;
+
+pub use install::install_declared_script_nodes;
 
 /// Schedule set labels for the declared parallel nodes, one per stage. Distinct
 /// from the exclusive runners' sets, so the two never share a set.
@@ -148,6 +172,11 @@ pub struct DeclaredScriptNode {
     cid: ComponentTypeId,
     /// The access the scheduler enforces while this node runs.
     access: Access,
+    /// The `OnEnable` thunk, if the script implements it (update stage only -
+    /// the transition sub-pass lives at the head of the update pass).
+    enable_thunk: Option<CallbackThunk>,
+    /// The `OnDisable` thunk, if the script implements it (update stage only).
+    disable_thunk: Option<CallbackThunk>,
     /// The `Start` thunk, if the script implements it (update stage only).
     start_thunk: Option<CallbackThunk>,
     /// The `Update` thunk, if the script implements it (update stage only).
@@ -166,6 +195,9 @@ pub struct DeclaredScriptNode {
     allowlists: Allowlists,
     /// Structural commands this node's callbacks buffered, drained at the barrier.
     pending: Vec<CoreCommand>,
+    /// Lifecycle-table writes this node's pass produced (transition advances and
+    /// callback toggles), applied at the barrier before `pending`.
+    pending_states: Vec<DeferredStateWrite>,
 }
 
 impl System for DeclaredScriptNode {
@@ -194,7 +226,10 @@ impl System for DeclaredScriptNode {
             // SAFETY: `world` wraps the live world and `self.access` is the access
             // the executor is enforcing, so this node is the unique writer of
             // `self.cid` and every declared write column; `seams` is live.
-            DeclaredStage::Update => unsafe { self.run_update(world, &seams, timing) },
+            DeclaredStage::Update => {
+                let writes = unsafe { self.run_update(world, &seams, timing) };
+                self.pending_states.extend(writes);
+            }
             DeclaredStage::FixedUpdate | DeclaredStage::LateUpdate => unsafe {
                 self.run_tick(world, &seams, timing)
             },
@@ -204,11 +239,21 @@ impl System for DeclaredScriptNode {
         // are per-thread, and the flush barrier runs on the schedule thread, which
         // cannot read this worker's queue.
         self.pending.extend(script_commands::take_commands());
+        // Same reasoning for the lifecycle toggles a callback issued: the whole
+        // pass ran on this worker, so its queue holds exactly this pass's toggles.
+        self.pending_states.extend(take_declared_toggles());
     }
 
     fn initialize(&mut self, _world: &mut World) {}
 
     fn flush_commands(&mut self, world: &mut World) -> bool {
+        // Lifecycle bits first: a structural command below may despawn an entity,
+        // and that teardown must read this pass's `lifecycle_active`, not the
+        // pre-pass one. Applied unconditionally of `pending`, which may be empty
+        // while state writes are not.
+        if !self.pending_states.is_empty() {
+            apply_state_writes(world, std::mem::take(&mut self.pending_states));
+        }
         if self.pending.is_empty() {
             return false;
         }
@@ -222,8 +267,9 @@ impl System for DeclaredScriptNode {
 }
 
 impl DeclaredScriptNode {
-    /// The fused `Start` -> checkpoint -> `Update` pass, mirroring
-    /// [`crate::runners::run_native_update`] over the declared view.
+    /// The fused transitions -> `Start` -> checkpoint -> `Update` pass, mirroring
+    /// [`crate::runners::run_native_update`] over the declared view. Returns the
+    /// lifecycle-table writes the pass produced, for the flush barrier.
     ///
     /// # Safety
     ///
@@ -235,10 +281,68 @@ impl DeclaredScriptNode {
         cell: UnsafeWorldCell<'_>,
         seams: &ScriptSeams,
         timing: FrameTiming,
-    ) {
-        // Active instances, ascending entity index - the deterministic order.
+    ) -> Vec<DeferredStateWrite> {
+        let mut writes = Vec::new();
+
+        // Plan the pass under one shared read of the lifecycle table, released
+        // before any callback runs. Entities ascending by index - the
+        // deterministic order - and the *whole* column, so an instance that just
+        // went inactive is still seen and owed its `OnDisable`.
         // SAFETY: forwarded from this method's contract.
-        let active = unsafe { self.active_instances(cell) };
+        let column = unsafe { self.column_entities(cell) };
+        let mut transitions: Vec<(Entity, bool)> = Vec::new();
+        let mut active: Vec<Entity> = Vec::new();
+        {
+            // SAFETY: `NativeScriptStates` is declared readable in `self.access`
+            // (see `build_declared_node_access`), so no worker writes it during
+            // this parallel window - every writer is world-exclusive or applies at
+            // a barrier; `cell` wraps the live world.
+            let states = unsafe { cell.get_resource::<NativeScriptStates>() };
+            for &entity in &column {
+                let enabled = states.is_none_or(|s| s.is_enabled(entity, self.cid));
+                // SAFETY: liveness/gate reads are declared; see `is_active`.
+                let effective = enabled && unsafe { self.is_active(cell, entity) };
+                let was = states.is_some_and(|s| s.is_lifecycle_active(entity, self.cid));
+                if effective != was {
+                    transitions.push((entity, effective));
+                }
+                if effective {
+                    active.push(entity);
+                }
+            }
+        }
+
+        // Sub-pass 0 - enable/disable transitions. The `lifecycle_active` advance
+        // is buffered whether or not a callback exists, so teardown's `OnDisable`
+        // pairing stays exact for types implementing neither.
+        for (entity, now_effective) in transitions {
+            let (thunk, cb) = match now_effective {
+                true => (self.enable_thunk, Callback::OnEnable),
+                false => (self.disable_thunk, Callback::OnDisable),
+            };
+            if let Some(thunk) = thunk {
+                // SAFETY: `invoke_callback_declared`'s contract - `cell`/`access`/
+                // `seams` live and correctly scoped - holds by this method's own.
+                unsafe {
+                    invoke_callback_declared(
+                        cell,
+                        &self.access,
+                        seams,
+                        entity,
+                        self.cid,
+                        thunk,
+                        timing,
+                        &self.name,
+                        cb,
+                    );
+                }
+            }
+            writes.push(DeferredStateWrite {
+                entity,
+                cid: self.cid,
+                kind: StateWriteKind::LifecycleActive(now_effective),
+            });
+        }
 
         // Sub-pass 1 - `Start`, over unstarted active instances. Fires once each.
         if let Some(start) = self.start_thunk {
@@ -286,10 +390,13 @@ impl DeclaredScriptNode {
                 }
             }
         }
+
+        writes
     }
 
     /// The `FixedUpdate` / `LateUpdate` tick pass: fire the stage thunk for every
-    /// active *and started* instance, mirroring [`crate::runners`]'s tick stage.
+    /// effective *and started* instance, mirroring [`crate::runners`]'s tick
+    /// stage.
     ///
     /// # Safety
     ///
@@ -307,10 +414,19 @@ impl DeclaredScriptNode {
         // SAFETY: forwarded from this method's contract.
         let active = unsafe { self.active_instances(cell) };
         let started = self.started_snapshot();
-        for &entity in &active {
-            if !started.contains(&entity) {
-                continue;
-            }
+        // Resolve the eligible instances under one shared read of the lifecycle
+        // table, done with before any callback runs.
+        let due: Vec<Entity> = {
+            // SAFETY: `NativeScriptStates` is declared readable in `self.access`;
+            // see the same read in `run_update`.
+            let states = unsafe { cell.get_resource::<NativeScriptStates>() };
+            active
+                .into_iter()
+                .filter(|entity| started.contains(entity))
+                .filter(|&entity| states.is_none_or(|s| s.is_enabled(entity, self.cid)))
+                .collect()
+        };
+        for &entity in &due {
             // SAFETY: as in `run_update`.
             unsafe {
                 invoke_callback_declared(
@@ -328,16 +444,16 @@ impl DeclaredScriptNode {
         }
     }
 
-    /// The active-in-hierarchy instances of `self.cid`, ascending by entity index
-    /// (the deterministic per-type dispatch order).
+    /// Every instance of `self.cid`, ascending by entity index (the deterministic
+    /// per-type dispatch order) - no activity filter, so a hierarchy-inactive
+    /// instance is still seen and can be owed an `OnDisable` transition.
     ///
     /// # Safety
     ///
     /// `cell` wraps the live world; `self.access` declares
-    /// `world_structural_allocation_read` (serializing this node against any
-    /// structural writer, so no table moves under the scan) and reads of the two
-    /// hierarchy-gate columns.
-    unsafe fn active_instances(&self, cell: UnsafeWorldCell<'_>) -> Vec<Entity> {
+    /// `world_structural_allocation_read`, serializing this node against any
+    /// structural writer, so no table moves under the scan.
+    unsafe fn column_entities(&self, cell: UnsafeWorldCell<'_>) -> Vec<Entity> {
         let mut entities = Vec::new();
         // SAFETY: a shared projection of the archetype set, immutable during the
         // parallel window (declared structural read; a structural writer would be
@@ -349,6 +465,18 @@ impl DeclaredScriptNode {
             }
         }
         entities.sort_by_key(|e| e.index());
+        entities
+    }
+
+    /// The active-in-hierarchy instances of `self.cid`, ascending by entity index.
+    ///
+    /// # Safety
+    ///
+    /// As [`Self::column_entities`], plus `self.access` declares reads of the two
+    /// hierarchy-gate columns.
+    unsafe fn active_instances(&self, cell: UnsafeWorldCell<'_>) -> Vec<Entity> {
+        // SAFETY: forwarded from this method's contract.
+        let mut entities = unsafe { self.column_entities(cell) };
         // SAFETY: liveness/gate reads are declared; see `is_active`.
         entities.retain(|&e| unsafe { self.is_active(cell, e) });
         entities
@@ -423,194 +551,5 @@ impl DeclaredScriptNode {
     }
 }
 
-/// Build a declared node's [`Access`]: the script's resolved access (declared
-/// reads/writes plus the implicit `&mut self` write) widened with the read-only
-/// data the runner itself touches - `TimeResource`, the two hierarchy-gate
-/// components, and the entity-allocator / structural-allocation reads its liveness
-/// and archetype scans need.
-///
-/// Every widening is a **read**, so it can only serialize this node against a
-/// *writer* of that data (always a world-exclusive system, already a barrier),
-/// never against another declared reader - parallelism between disjoint declared
-/// types is preserved. Each add is guarded against a script that (pathologically)
-/// already declared a write to the same id, since [`Access::add_component_read`] /
-/// [`Access::add_resource_read`] panic on a read-after-write.
-fn build_declared_node_access(
-    resolved: &Access,
-    disabled_cid: ComponentTypeId,
-    dbp_cid: ComponentTypeId,
-) -> Access {
-    let mut access = resolved.clone();
-
-    let time = TypeId::of::<TimeResource>();
-    if !access.resource_writes().contains(&time) {
-        access.add_resource_read(time);
-    }
-
-    for cid in [disabled_cid, dbp_cid] {
-        if !access.component_writes().contains(&cid) {
-            access.add_component_read(cid);
-        }
-    }
-
-    access.add_entity_allocator_read();
-    access.add_world_structural_allocation_read();
-    access
-}
-
-/// Assemble one [`DeclaredScriptNode`] for `stage` from a script entry's parts.
-#[allow(clippy::too_many_arguments)]
-fn make_node(
-    entry: &ScriptTypeEntry,
-    stage: DeclaredStage,
-    cid: ComponentTypeId,
-    access: Access,
-    started: StartedSet,
-    disabled_cid: ComponentTypeId,
-    dbp_cid: ComponentTypeId,
-    allowlists: Allowlists,
-) -> DeclaredScriptNode {
-    let suffix = match stage {
-        DeclaredStage::Update => "update",
-        DeclaredStage::FixedUpdate => "fixed_update",
-        DeclaredStage::LateUpdate => "late_update",
-    };
-    DeclaredScriptNode {
-        name: format!("{}::{suffix}", entry.name().as_str()),
-        stage,
-        cid,
-        access,
-        start_thunk: entry.callback(Callback::Start),
-        update_thunk: entry.callback(Callback::Update),
-        tick_thunk: match stage {
-            DeclaredStage::Update => None,
-            DeclaredStage::FixedUpdate => entry.callback(Callback::FixedUpdate),
-            DeclaredStage::LateUpdate => entry.callback(Callback::LateUpdate),
-        },
-        started,
-        disabled_cid,
-        dbp_cid,
-        allowlists,
-        pending: Vec::new(),
-    }
-}
-
 #[cfg(test)]
 mod tests;
-
-/// Install a per-stage, [`Access`]-carrying schedule node for every *declared*
-/// script type, so declared scripts run concurrently over their declared views.
-/// Returns the number of nodes installed.
-///
-/// Undeclared (exclusive) scripts are untouched: the world-exclusive stage runners
-/// still drive them, and [`crate::runners`] filters those runners to exclusive
-/// types only, so a declared type is never run twice.
-///
-/// Called at boot wiring, after [`resolve_script_access`](crate::access) has
-/// resolved every declared type's access. Idempotent per (type, stage): each node
-/// has a stable [`ScheduleNodeKey`](acacia_ecs::ScheduleNodeKey) (namespace per
-/// stage, keyed by the script's globally-unique type id), so a re-install upserts
-/// rather than duplicates.
-///
-/// Nodes are installed in ascending `(execution_order, script type id)` order -
-/// the same key the exclusive runners sort by - which fixes their registration
-/// order and hence the deterministic order the flush barrier applies their
-/// buffered commands (see the module docs).
-pub fn install_declared_script_nodes(
-    schedule: &mut Schedule,
-    registry: &NativeScriptRegistry,
-) -> usize {
-    let disabled_cid = ComponentTypeId::of::<Disabled>();
-    let dbp_cid = ComponentTypeId::of::<DisabledByParent>();
-    let allowlists = Allowlists::from_registry(registry);
-
-    let mut declared: Vec<&ScriptTypeEntry> = registry
-        .iter()
-        .filter(|e| e.resolved_access().is_some() && e.component_type_id().is_some())
-        .collect();
-    declared.sort_by_key(|e| (e.execution_order(), e.type_id().0));
-
-    let mut installed = 0;
-    for entry in declared {
-        let cid = entry
-            .component_type_id()
-            .expect("filtered to a registered column above");
-        let resolved = entry
-            .resolved_access()
-            .expect("filtered to a resolved access above");
-        let node_access = build_declared_node_access(resolved, disabled_cid, dbp_cid);
-        let started: StartedSet = Arc::new(Mutex::new(HashSet::new()));
-
-        let has_start = entry.callback(Callback::Start).is_some();
-        let has_update = entry.callback(Callback::Update).is_some();
-        let has_fixed = entry.callback(Callback::FixedUpdate).is_some();
-        let has_late = entry.callback(Callback::LateUpdate).is_some();
-
-        // Update node: for every declared type with ANY tick callback, so a
-        // tick-only type still gets its started bookkeeping advanced (mirrors
-        // `collect_update_plan`'s `has_tick_callback` inclusion).
-        if has_start || has_update || has_fixed || has_late {
-            let node = make_node(
-                entry,
-                DeclaredStage::Update,
-                cid,
-                node_access.clone(),
-                started.clone(),
-                disabled_cid,
-                dbp_cid,
-                allowlists.clone(),
-            );
-            schedule.upsert_boxed_system(
-                NATIVE_SCRIPT_UPDATE_PHASE,
-                declared_script_update_key(entry.type_id().0),
-                DECLARED_UPDATE_SET,
-                ExecutionPlacement::AnyWorker,
-                Box::new(node),
-            );
-            installed += 1;
-        }
-
-        if has_fixed {
-            let node = make_node(
-                entry,
-                DeclaredStage::FixedUpdate,
-                cid,
-                node_access.clone(),
-                started.clone(),
-                disabled_cid,
-                dbp_cid,
-                allowlists.clone(),
-            );
-            schedule.upsert_boxed_system(
-                NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
-                declared_script_fixed_update_key(entry.type_id().0),
-                DECLARED_FIXED_SET,
-                ExecutionPlacement::AnyWorker,
-                Box::new(node),
-            );
-            installed += 1;
-        }
-
-        if has_late {
-            let node = make_node(
-                entry,
-                DeclaredStage::LateUpdate,
-                cid,
-                node_access,
-                started,
-                disabled_cid,
-                dbp_cid,
-                allowlists.clone(),
-            );
-            schedule.upsert_boxed_system(
-                NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-                declared_script_late_update_key(entry.type_id().0),
-                DECLARED_LATE_SET,
-                ExecutionPlacement::AnyWorker,
-                Box::new(node),
-            );
-            installed += 1;
-        }
-    }
-    installed
-}

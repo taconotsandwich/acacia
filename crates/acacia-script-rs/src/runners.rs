@@ -24,13 +24,17 @@
 //!   `LateUpdate` lands the *same* frame - exactly the managed ordering.
 //! - **Mask-gating.** A stage runner only ever scans the columns of script types
 //!   that implement that stage's callback (plus, for the update runner, any type
-//!   with a tick callback, so `FixedUpdate`/`LateUpdate`-only scripts get marked
-//!   started). A type without the stage's callback is never even queried -
-//!   [`NativeStageReport::columns_scanned`] proves it.
-//! - **Enabled-gating.** An instance is skipped unless its entity is
-//!   *active in the hierarchy* ([`World::is_active_in_hierarchy`]). This is the
-//!   native analogue of the managed `phase_active_in_hierarchy` gate. See the
-//!   note on the managed per-script `enabled` flag below.
+//!   with a tick callback or an `OnEnable`/`OnDisable`, so tick-only scripts get
+//!   marked started and enable-only scripts get their transitions). A type with
+//!   none of those is never even queried - [`NativeStageReport::columns_scanned`]
+//!   proves it.
+//! - **Enabled-gating.** An instance runs only when it is *effective*:
+//!   `enabled && is_active_in_hierarchy`, where `enabled` is the per-attachment
+//!   flag ([`crate::lifecycle`]) - authored on the node file, runtime-toggleable
+//!   through [`ScriptCtx::set_script_enabled`](crate::ctx::ScriptCtx::set_script_enabled) -
+//!   and `is_active_in_hierarchy` is node activeness
+//!   ([`World::is_active_in_hierarchy`]). That is the managed
+//!   `enabled && phase_active_in_hierarchy` gate, both halves of it.
 //! - **Deterministic order.** Script types run in ascending
 //!   `(execution_order, script type id)` order - the authored per-type
 //!   [`execution_order`](ScriptTypeEntry::execution_order) first (lower runs
@@ -41,18 +45,28 @@
 //!   catches a script `panic!`, logs it, and continues - one bad script never
 //!   poisons the others in the pass (the C# "Tier 1" policy).
 //!
-//! # Divergence: the managed per-script `enabled` flag
+//! # `OnEnable` / `OnDisable`: one transition point
 //!
-//! The managed runner gates on `enabled && phase_active_in_hierarchy`, where
-//! `enabled` is a per-attachment flag with a runtime FFI setter (`Script.enabled`).
-//! A native script has no such runtime-toggleable per-instance flag: its blob
-//! column stores only the struct's data, and [`crate::ctx::ScriptCtx::set_enabled`]
-//! maps to *node* activeness (a `SetActive` command), not a per-script bit. So the
-//! stage runners gate on `is_active_in_hierarchy` alone. The authored per-script
-//! `enabled=false` value remains, as at attach, an attach-time `OnEnable` gate
-//! only (recorded as the instance's `lifecycle_active` for teardown pairing); it
-//! does not independently suppress `Update` on an *active* node. A runtime
-//! native scripts therefore expose no separate runtime per-script enable flag.
+//! Outside attach and teardown, an instance's enable/disable callbacks fire in
+//! exactly **one** place: the transition sub-pass at the head of
+//! [`run_native_update`]. It diffs each instance's current effective gate against
+//! the `lifecycle_active` bit its last transition recorded, fires the callback the
+//! divergence calls for, and advances the bit - even for a type implementing
+//! neither callback, so the bookkeeping teardown pairs against stays current.
+//!
+//! Consolidating there means one mechanism covers every way an instance can cross
+//! the gate: a `set_script_enabled` toggle, the node being (de)activated in the
+//! hierarchy, an authored-disabled instance later enabled, and a runtime clone
+//! (which carries no lifecycle entry, so it reads as enabled and not
+//! lifecycle-active, and takes its `OnEnable` on the first update pass that sees
+//! it - exactly as if it had attached enabled).
+//!
+//! Against the managed model this shifts *when*, never *whether*: managed
+//! `Script.enabled` fires its `OnDisable` synchronously inside the setter, while
+//! the native mirror fires it at the next update pass's head. The result is
+//! deterministic and, for any toggle landing before the update phase, same-frame.
+//! Instances that stopped being effective are still skipped immediately - the
+//! gate is evaluated per pass, never cached.
 
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::script_commands;
@@ -70,6 +84,11 @@ pub struct NativeStageReport {
     /// type lacking the stage's callback is never queried, so this is the cheap
     /// proof that gating skips whole columns.
     pub columns_scanned: usize,
+    /// How many `OnEnable`/`OnDisable` transition callbacks fired to completion
+    /// (update runner only; always 0 for the fixed/late runners). Counts only
+    /// callbacks that actually ran: an instance whose type implements neither
+    /// still gets its `lifecycle_active` bit advanced, silently.
+    pub transitioned: usize,
     /// How many `Start` callbacks fired (update runner only; always 0 for the
     /// fixed/late runners).
     pub started: usize,
@@ -97,11 +116,48 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
     // issue are buffered and applied at the flush after it closes.
     let scope = DeferredScope::enter();
 
-    // Sub-pass 1 - `Start`, over unstarted active instances (type-major,
-    // entity-minor). Fires exactly once per instance.
+    // Sub-pass 0 - enable/disable transitions, for every instance whose effective
+    // gate diverged from the bit its last transition recorded (type-major,
+    // entity-minor). The bit is advanced whether or not a callback exists, so
+    // teardown's `OnDisable` pairing stays exact.
+    for tp in &plan {
+        for &(entity, now_effective) in &tp.transitions {
+            let (thunk, callback) = match now_effective {
+                true => (tp.enable_thunk, Callback::OnEnable),
+                false => (tp.disable_thunk, Callback::OnDisable),
+            };
+            if let Some(thunk) = thunk {
+                if invoke_callback(
+                    world,
+                    &seams,
+                    entity,
+                    tp.cid,
+                    thunk,
+                    timing,
+                    tp.entry.name().as_str(),
+                    callback,
+                ) {
+                    report.transitioned += 1;
+                } else {
+                    report.panicked += 1;
+                }
+            }
+            states_mut(world).set_lifecycle_active(entity, tp.cid, now_effective);
+        }
+    }
+
+    // Sub-pass 1 - `Start`, over unstarted effective instances (type-major,
+    // entity-minor). Fires exactly once per instance. The enabled bit is re-read
+    // per dispatch because a transition callback above may have disabled its own
+    // instance mid-pass; a skipped instance is *not* marked started, so its
+    // `Start` stays owed. One that does run is marked immediately - even if it
+    // panicked, and even if it disabled itself - so `Start` never re-fires.
     for tp in &plan {
         if let Some(start) = tp.start_thunk {
             for &entity in &tp.unstarted {
+                if !is_enabled_now(world, entity, tp.cid) {
+                    continue;
+                }
                 if invoke_callback(
                     world,
                     &seams,
@@ -116,27 +172,36 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
                 } else {
                     report.panicked += 1;
                 }
+                states_mut(world).mark_started(entity, tp.cid);
             }
         }
     }
 
-    // Checkpoint - mark *every* active instance of a tick type started. This is
+    // Checkpoint - mark every *still-enabled* effective instance started. This is
     // the managed `START_CHECKPOINT`: it advances `FixedUpdate`/`LateUpdate`-only
     // scripts (which never enter the `Start`/`Update` sub-passes) and ensures a
-    // just-started instance is `started` before its first `Update` below.
+    // just-started instance is `started` before its first `Update` below. An
+    // instance disabled earlier in this pass is left unstarted, so it takes its
+    // `Start` when it comes back.
     {
         let states = states_mut(world);
         for tp in &plan {
             for &entity in &tp.active {
-                states.mark_started(entity, tp.cid);
+                if states.is_enabled(entity, tp.cid) {
+                    states.mark_started(entity, tp.cid);
+                }
             }
         }
     }
 
-    // Sub-pass 2 - `Update`, over every active instance (all now started).
+    // Sub-pass 2 - `Update`, over every effective instance (all now started),
+    // re-reading the enabled bit per dispatch for the same reason `Start` does.
     for tp in &plan {
         if let Some(update) = tp.update_thunk {
             for &entity in &tp.active {
+                if !is_enabled_now(world, entity, tp.cid) {
+                    continue;
+                }
                 if invoke_callback(
                     world,
                     &seams,
@@ -217,14 +282,19 @@ fn run_tick_stage(
     report
 }
 
-/// One script type's update-runner plan: the thunks it implements plus its
-/// active instances (`active`) and the subset still needing `Start`
-/// (`unstarted`), each in ascending entity-index order.
+/// One script type's update-runner plan: the thunks it implements, the instances
+/// crossing an enable/disable transition this pass (`transitions`, each with the
+/// gate value it crossed *to*), its effective instances (`active`), and the
+/// subset of those still needing `Start` (`unstarted`). Every list is in
+/// ascending entity-index order.
 struct UpdateTypePlan<'a> {
     entry: &'a ScriptTypeEntry,
     cid: ComponentTypeId,
+    enable_thunk: Option<CallbackThunk>,
+    disable_thunk: Option<CallbackThunk>,
     start_thunk: Option<CallbackThunk>,
     update_thunk: Option<CallbackThunk>,
+    transitions: Vec<(Entity, bool)>,
     active: Vec<Entity>,
     unstarted: Vec<Entity>,
 }
@@ -238,10 +308,14 @@ struct TickTypePlan<'a> {
     entities: Vec<Entity>,
 }
 
-/// Build the update-runner plan: every script type with *any* tick callback
-/// (`Start`/`Update`/`FixedUpdate`/`LateUpdate`) that has a registered column,
-/// sorted by `(execution_order, script type id)`, each with its active
+/// Build the update-runner plan: every script type this pass has anything to do
+/// for (see [`needs_update_pass`]) that has a registered column, sorted by
+/// `(execution_order, script type id)`, each with its transitions and effective
 /// instances resolved.
+///
+/// The per-type scan covers the **whole** column, not just the active rows: an
+/// instance that just went hierarchy-inactive is exactly the one owed an
+/// `OnDisable`, and retaining on activity first would hide it.
 fn collect_update_plan<'a>(
     world: &World,
     registry: &'a NativeScriptRegistry,
@@ -252,7 +326,7 @@ fn collect_update_plan<'a>(
         // driven by its own access-carrying parallel node ([`crate::parallel`]),
         // so this world-exclusive runner must skip it or it would run twice.
         .filter(|e| {
-            has_tick_callback(e) && e.component_type_id().is_some() && e.resolved_access().is_none()
+            needs_update_pass(e) && e.component_type_id().is_some() && e.resolved_access().is_none()
         })
         .collect();
     types.sort_by_key(|e| (e.execution_order(), e.type_id().0));
@@ -262,17 +336,31 @@ fn collect_update_plan<'a>(
         .into_iter()
         .map(|entry| {
             let cid = entry.component_type_id().expect("filtered to Some above");
-            let active = active_instances(world, cid);
-            let unstarted = active
-                .iter()
-                .copied()
-                .filter(|&e| !states.is_some_and(|s| s.is_started(e, cid)))
-                .collect();
+            let mut transitions = Vec::new();
+            let mut active = Vec::new();
+            let mut unstarted = Vec::new();
+            for entity in column_instances(world, cid) {
+                let enabled = states.is_none_or(|s| s.is_enabled(entity, cid));
+                let effective = enabled && world.is_active_in_hierarchy(entity);
+                let was = states.is_some_and(|s| s.is_lifecycle_active(entity, cid));
+                if effective != was {
+                    transitions.push((entity, effective));
+                }
+                if effective {
+                    active.push(entity);
+                    if !states.is_some_and(|s| s.is_started(entity, cid)) {
+                        unstarted.push(entity);
+                    }
+                }
+            }
             UpdateTypePlan {
                 entry,
                 cid,
+                enable_thunk: entry.callback(Callback::OnEnable),
+                disable_thunk: entry.callback(Callback::OnDisable),
                 start_thunk: entry.callback(Callback::Start),
                 update_thunk: entry.callback(Callback::Update),
+                transitions,
                 active,
                 unstarted,
             }
@@ -282,7 +370,7 @@ fn collect_update_plan<'a>(
 
 /// Build a tick-runner plan for `cb`: every script type implementing `cb` with a
 /// registered column, sorted by `(execution_order, script type id)`, each with
-/// its active *and started* instances.
+/// its effective *and started* instances.
 fn collect_tick_plan<'a>(
     world: &World,
     registry: &'a NativeScriptRegistry,
@@ -304,6 +392,7 @@ fn collect_tick_plan<'a>(
             let entities = active_instances(world, cid)
                 .into_iter()
                 .filter(|&e| states.is_some_and(|s| s.is_started(e, cid)))
+                .filter(|&e| states.is_none_or(|s| s.is_enabled(e, cid)))
                 .collect();
             TickTypePlan {
                 entry,
@@ -315,24 +404,46 @@ fn collect_tick_plan<'a>(
         .collect()
 }
 
-/// The active-in-hierarchy instances in column `cid`, ascending by entity index.
-fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
+/// Every instance in column `cid`, ascending by entity index - no activity
+/// filter, so a hierarchy-inactive instance is still seen (it may be owed an
+/// `OnDisable` transition).
+fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
     let mut entities: Vec<Entity> = world
         .iter_component_by_id(cid)
         .map(|(entity, _)| entity)
         .collect();
     entities.sort_by_key(|e| e.index());
+    entities
+}
+
+/// The active-in-hierarchy instances in column `cid`, ascending by entity index.
+fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
+    let mut entities = column_instances(world, cid);
     entities.retain(|&e| world.is_active_in_hierarchy(e));
     entities
 }
 
-/// Whether a script type implements at least one per-frame tick callback, and so
-/// needs the update runner to advance its `started` bookkeeping.
-fn has_tick_callback(entry: &ScriptTypeEntry) -> bool {
+/// Whether this instance's per-attachment enabled flag currently reads `true`.
+/// Read fresh per dispatch: a callback earlier in the pass may have toggled it.
+/// A world with no lifecycle table at all reads as enabled (the absent-entry
+/// default - see [`crate::lifecycle`]).
+fn is_enabled_now(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
+    world
+        .get_resource::<NativeScriptStates>()
+        .is_none_or(|s| s.is_enabled(entity, cid))
+}
+
+/// Whether the update runner has work for a script type: a per-frame tick
+/// callback (whose `started` bookkeeping it advances) or an enable/disable
+/// callback (whose transitions only it fires). A type with neither is never
+/// scanned.
+fn needs_update_pass(entry: &ScriptTypeEntry) -> bool {
     entry.callback(Callback::Start).is_some()
         || entry.callback(Callback::Update).is_some()
         || entry.callback(Callback::FixedUpdate).is_some()
         || entry.callback(Callback::LateUpdate).is_some()
+        || entry.callback(Callback::OnEnable).is_some()
+        || entry.callback(Callback::OnDisable).is_some()
 }
 
 #[cfg(test)]

@@ -6,9 +6,12 @@
 //! through [`attach_pending_native_scripts`], and then drives the runners
 //! directly - so `Start`-once, mask-gating, enabled-gating, intra-frame ordering,
 //! deferred-command flushing, and panic isolation are all exercised for real.
+//!
+//! The per-script enabled flag and its `OnEnable`/`OnDisable` transitions live in
+//! the included `tests/lifecycle.rs`, which shares the harness below.
 
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::time::TimeResource;
@@ -18,9 +21,12 @@ use super::{run_native_fixed_update, run_native_late_update, run_native_update};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::abi::ScriptRecord;
 use crate::attach::attach_pending_native_scripts;
-use crate::callbacks::{FixedUpdate, LateUpdate, Start, Update};
+use crate::callbacks::{
+    Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
+};
 use crate::ctx::ScriptCtx;
-use crate::lifecycle::NativeScriptStates;
+use crate::lifecycle::{states_mut, NativeScriptStates};
+use crate::teardown::install_native_script_teardown_observer;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
 
 /// Give a fixture the trivial (no authored `#[field]`s) deserialize impl the
@@ -49,6 +55,20 @@ fn is_started(
     world
         .get_resource::<NativeScriptStates>()
         .is_some_and(|s| s.is_started(entity, cid))
+}
+
+/// Set `entity`'s per-script enabled flag in column-of-`name`, standing in for
+/// the host surface (editor inspector, gameplay code) that writes the same table
+/// a script's own `cx.set_script_enabled` does.
+fn set_script_enabled(
+    world: &mut World,
+    registry: &crate::registry::NativeScriptRegistry,
+    name: &str,
+    entity: Entity,
+    enabled: bool,
+) {
+    let cid = cid_of(registry, name);
+    states_mut(world).set_enabled(entity, cid, enabled);
 }
 
 // ---- Fixture: Start + Update, records its own callback trace ---------------
@@ -558,3 +578,7 @@ fn a_panicking_script_is_caught_and_does_not_poison_the_pass() {
         "the panicking entity is untouched, not despawned"
     );
 }
+
+// The enabled-flag suite, split out for file size only: it shares this file's
+// fixtures and helpers, so it is included rather than made a submodule.
+include!("tests/lifecycle.rs");

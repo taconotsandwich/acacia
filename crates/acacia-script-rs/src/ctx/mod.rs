@@ -28,7 +28,10 @@
 //!   [`set_parent`](ScriptCtx::set_parent), [`destroy`](ScriptCtx::destroy),
 //!   [`destroy_delayed`](ScriptCtx::destroy_delayed),
 //!   [`set_enabled`](ScriptCtx::set_enabled). Every one rides the *same*
-//!   deferred command queue the managed C# packets use.
+//!   deferred command queue the managed C# packets use. Alongside them sits
+//!   [`set_script_enabled`](ScriptCtx::set_script_enabled), which is *not* a
+//!   world mutation at all but a flip of this instance's own lifecycle bit (see
+//!   [`crate::lifecycle`]) - the mirror of the managed `Script.enabled`.
 //!
 //! The time types match the engine's authoritative
 //! [`acacia_scripting_core::time::TimeResource`] exactly: `delta_time` and
@@ -127,6 +130,12 @@ pub struct ScriptCtx {
     elapsed: f64,
     world: CtxWorld,
     seams: *const ScriptSeams,
+    /// The script column this context is dispatching *into*, i.e. which of the
+    /// entity's script instances `&mut self` is. Set by the dispatcher through
+    /// [`ScriptCtx::for_instance`], so a self-targeting operation
+    /// ([`set_script_enabled`](ScriptCtx::set_script_enabled)) can name the
+    /// instance. `None` on a context built outside a callback dispatch.
+    self_cid: Option<ComponentTypeId>,
 }
 
 /// The world view a [`ScriptCtx`] carries. See the type docs.
@@ -314,6 +323,7 @@ impl ScriptCtx {
             elapsed,
             world: CtxWorld::Exclusive(world as *mut World),
             seams: seams as *const ScriptSeams,
+            self_cid: None,
         }
     }
 
@@ -362,7 +372,20 @@ impl ScriptCtx {
                 callback,
             }),
             seams: seams as *const ScriptSeams,
+            self_cid: None,
         }
+    }
+
+    /// Name the script column this context dispatches into, enabling the
+    /// self-targeting surface ([`set_script_enabled`](Self::set_script_enabled)).
+    ///
+    /// The dispatcher ([`crate::invoke`]) chains this onto every context it
+    /// builds; a context constructed for anything else (a bare test context, say)
+    /// leaves it unset, and the self-targeting surface panics rather than guess an
+    /// instance.
+    pub(crate) fn for_instance(mut self, cid: ComponentTypeId) -> Self {
+        self.self_cid = Some(cid);
+        self
     }
 
     /// The entity this script instance is attached to.

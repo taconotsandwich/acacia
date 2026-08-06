@@ -561,3 +561,73 @@ fn no_pending_column_yields_empty_report() {
     let report = attach_pending_native_scripts(&mut world, &registry);
     assert!(report.is_empty(), "no pending column -> nothing to do");
 }
+
+// ---- Fixture 9: an Awake that disables its own instance --------------------
+
+static RECLUSE_LOG: Mutex<Vec<char>> = Mutex::new(Vec::new());
+
+/// Disables itself from `Awake`, the one window between the authored flag being
+/// seeded and the attach-time `OnEnable` gate being read.
+#[derive(Default, Clone)]
+struct Recluse;
+
+impl DeserializeFields for Recluse {
+    fn acacia_deserialize_fields(
+        &mut self,
+        _fields: &AuthoredScriptFields,
+    ) -> Result<(), AuthoredFieldError> {
+        Ok(())
+    }
+}
+
+impl Awake for Recluse {
+    fn awake(&mut self, cx: &mut ScriptCtx) {
+        RECLUSE_LOG.lock().unwrap().push('A');
+        cx.set_script_enabled(false);
+    }
+}
+
+impl OnEnable for Recluse {
+    fn on_enable(&mut self, _cx: &mut ScriptCtx) {
+        RECLUSE_LOG.lock().unwrap().push('E');
+    }
+}
+
+#[test]
+fn an_awake_that_disables_itself_suppresses_the_attach_on_enable() {
+    RECLUSE_LOG.lock().unwrap().clear();
+
+    let records = [record!(Recluse, "test_game::Recluse")];
+    let mut registry = registry_of(&records);
+    let (mut world, _pending_id) = world_for(&mut registry, true);
+    let cid = registry
+        .get(ScriptTypeId::from_name("test_game::Recluse"))
+        .unwrap()
+        .component_type_id()
+        .unwrap();
+
+    let entity = world.spawn();
+    // Authored *enabled*: only the Awake-time toggle can gate the OnEnable.
+    stage(&mut world, entity, &[("test_game::Recluse", b"", true)]);
+    assert_eq!(
+        attach_pending_native_scripts(&mut world, &registry).attached,
+        1
+    );
+
+    assert_eq!(
+        *RECLUSE_LOG.lock().unwrap(),
+        vec!['A'],
+        "the enabled bit is re-read after Awake, so OnEnable never fires"
+    );
+    let states = world
+        .get_resource::<crate::lifecycle::NativeScriptStates>()
+        .expect("attach seeded the lifecycle table");
+    assert!(
+        !states.is_enabled(entity, cid),
+        "the Awake-time toggle survives seeding"
+    );
+    assert!(
+        !states.is_lifecycle_active(entity, cid),
+        "no unpaired OnDisable is owed at teardown"
+    );
+}

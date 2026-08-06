@@ -20,6 +20,7 @@ use acacia_scripting_core::script_commands;
 
 use super::{ScriptCtx, ScriptSeams};
 use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
+use crate::lifecycle::NativeScriptStates;
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 use crate::ScriptTypeId;
@@ -410,6 +411,55 @@ fn set_enabled_toggles_disabled_marker() {
         world.get_component::<Disabled>(node).is_none(),
         "enabled after set_enabled(true)"
     );
+}
+
+// ---- Structural commands: set_script_enabled (self-targeting) --------------
+
+/// Read the per-script enabled bit straight off the table, so the assertion does
+/// not lean on the same absent-reads-as-enabled default the writer relies on.
+fn script_enabled(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
+    world
+        .get_resource::<NativeScriptStates>()
+        .expect("the write created the table")
+        .is_enabled(entity, cid)
+}
+
+#[test]
+fn set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm() {
+    let mut world = World::new();
+    let health_id = register_script::<Health>(&mut world, "test_game::Health");
+    let entity = world.spawn();
+    attach_value(&mut world, entity, health_id, Health { hp: 3 });
+
+    let seams = ScriptSeams::default();
+    {
+        let mut ctx =
+            ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams).for_instance(health_id);
+        ctx.set_script_enabled(false);
+    }
+    assert!(
+        !script_enabled(&world, entity, health_id),
+        "the exclusive arm writes through, with no barrier to wait for"
+    );
+
+    let seams2 = ScriptSeams::default();
+    {
+        let mut ctx =
+            ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams2).for_instance(health_id);
+        ctx.set_script_enabled(true);
+    }
+    assert!(script_enabled(&world, entity, health_id));
+}
+
+#[test]
+#[should_panic(expected = "only available inside a script callback dispatch")]
+fn set_script_enabled_outside_a_dispatch_panics() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let seams = ScriptSeams::default();
+    // No `for_instance`: nothing names which of the entity's instances `self` is.
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    ctx.set_script_enabled(false);
 }
 
 // ---- Declared-access violation diagnostics ---------------------------------

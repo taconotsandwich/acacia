@@ -113,3 +113,171 @@ fn tick_only_declared_type_gets_bookkeeping_then_ticks() {
         "first FixedUpdate lands the frame after the started checkpoint"
     );
 }
+
+// ---- The per-script enabled flag and its transitions ------------------------
+
+const EV_ENABLE: u8 = b'E';
+const EV_DISABLE: u8 = b'D';
+
+/// Declared script logging the enable/disable transitions alongside its ticks.
+#[derive(Default, Clone)]
+struct DeclGated {
+    starts: u32,
+    trace: Vec<u8>,
+}
+impl OnEnable for DeclGated {
+    fn on_enable(&mut self, _cx: &mut ScriptCtx) {
+        self.trace.push(EV_ENABLE);
+    }
+}
+impl OnDisable for DeclGated {
+    fn on_disable(&mut self, _cx: &mut ScriptCtx) {
+        self.trace.push(EV_DISABLE);
+    }
+}
+impl Start for DeclGated {
+    fn start(&mut self, _cx: &mut ScriptCtx) {
+        self.starts += 1;
+        self.trace.push(EV_START);
+    }
+}
+impl Update for DeclGated {
+    fn update(&mut self, _cx: &mut ScriptCtx) {
+        self.trace.push(EV_UPDATE);
+    }
+}
+
+#[test]
+fn declared_transitions_fire_for_the_flag_and_for_the_hierarchy_gate() {
+    let records = [record_decl!(DeclGated, "pt::DeclGated", RP, E, E, E)];
+    let (registry, mut world) = setup(&records);
+    let cid = cid_of(&registry, "pt::DeclGated");
+
+    // Authored disabled: attach fires no OnEnable, so nothing is owed at the head.
+    let e = world.spawn();
+    stage(&mut world, e, &[("pt::DeclGated", b"", false)]);
+    attach_all(&mut world, &registry, 1);
+
+    let mut schedule = Schedule::new();
+    // Start/Update/OnEnable/OnDisable all ride the update node; no tick stages.
+    assert_eq!(install_declared_script_nodes(&mut schedule, &registry), 1);
+
+    schedule.run_once(&mut world);
+    schedule.run_once(&mut world);
+    // SAFETY: `e` carries DeclGated's column `cid` (all reads below too).
+    assert!(
+        unsafe { script::<DeclGated>(&world, e, cid) }.trace.is_empty(),
+        "a disabled instance neither transitions nor starts"
+    );
+
+    states_mut(&mut world).set_enabled(e, cid, true);
+    schedule.run_once(&mut world);
+    assert_eq!(
+        unsafe { script::<DeclGated>(&world, e, cid) }.trace,
+        vec![EV_ENABLE, EV_START, EV_UPDATE],
+        "OnEnable leads the pass that also pays the owed Start"
+    );
+
+    // The hierarchy gate feeds the same transition point.
+    world.set_active(e, false);
+    schedule.run_once(&mut world);
+    assert_eq!(
+        unsafe { script::<DeclGated>(&world, e, cid) }.trace,
+        vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE]
+    );
+
+    world.set_active(e, true);
+    schedule.run_once(&mut world);
+    let state = unsafe { script::<DeclGated>(&world, e, cid) };
+    assert_eq!(
+        state.trace,
+        vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE, EV_ENABLE, EV_UPDATE]
+    );
+    assert_eq!(state.starts, 1, "Start is not re-paid after a transition");
+}
+
+// ---- A declared script toggling itself: buffered to the flush barrier --------
+
+#[derive(Default, Clone)]
+struct DeclToggle {
+    updates: u32,
+    trace: Vec<u8>,
+}
+impl OnEnable for DeclToggle {
+    fn on_enable(&mut self, _cx: &mut ScriptCtx) {
+        self.trace.push(EV_ENABLE);
+    }
+}
+impl OnDisable for DeclToggle {
+    fn on_disable(&mut self, _cx: &mut ScriptCtx) {
+        self.trace.push(EV_DISABLE);
+    }
+}
+impl Start for DeclToggle {
+    fn start(&mut self, _cx: &mut ScriptCtx) {
+        self.trace.push(EV_START);
+    }
+}
+impl Update for DeclToggle {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        self.updates += 1;
+        self.trace.push(EV_UPDATE);
+        if self.updates == 1 {
+            cx.set_script_enabled(false);
+        }
+    }
+}
+impl LateUpdate for DeclToggle {
+    fn late_update(&mut self, _cx: &mut ScriptCtx) {
+        self.trace.push(EV_LATE);
+    }
+}
+
+#[test]
+fn a_declared_scripts_own_toggle_lands_at_the_flush_barrier() {
+    let records = [record_decl!(DeclToggle, "pt::DeclToggle", RP, E, E, E)];
+    let (registry, mut world) = setup(&records);
+    let cid = cid_of(&registry, "pt::DeclToggle");
+
+    let e = spawn_scripted(&mut world, "pt::DeclToggle");
+    attach_all(&mut world, &registry, 1);
+
+    let mut schedule = Schedule::new();
+    assert_eq!(install_declared_script_nodes(&mut schedule, &registry), 2);
+
+    // Frame 1: Start then the self-disabling Update. The toggle is invisible until
+    // the update phase's barrier applies it - by the Late phase it is in force.
+    schedule.run_once(&mut world);
+    assert!(
+        !world
+            .get_resource::<NativeScriptStates>()
+            .expect("attach seeded the table")
+            .is_enabled(e, cid),
+        "the buffered toggle was applied at the barrier, not dropped"
+    );
+    // SAFETY: `e` carries DeclToggle's column `cid` (all reads below too).
+    assert_eq!(
+        unsafe { script::<DeclToggle>(&world, e, cid) }.trace,
+        vec![EV_ENABLE, EV_START, EV_UPDATE],
+        "the same frame's LateUpdate already sees the toggle"
+    );
+
+    // Frame 2: the owed OnDisable, and nothing else.
+    schedule.run_once(&mut world);
+    assert_eq!(
+        unsafe { script::<DeclToggle>(&world, e, cid) }.trace,
+        vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE]
+    );
+
+    // Re-enabled from outside: OnEnable and the ticks resume, Start does not.
+    states_mut(&mut world).set_enabled(e, cid, true);
+    schedule.run_once(&mut world);
+    let state = unsafe { script::<DeclToggle>(&world, e, cid) };
+    assert_eq!(
+        state.trace,
+        vec![
+            EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE, EV_ENABLE, EV_UPDATE, EV_LATE
+        ]
+    );
+    assert_eq!(state.updates, 2);
+}

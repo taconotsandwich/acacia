@@ -121,7 +121,8 @@ pub(crate) fn invoke_callback(
         timing.elapsed,
         world,
         seams,
-    );
+    )
+    .for_instance(cid);
 
     // SAFETY (AssertUnwindSafe): on a caught panic we discard `ctx` and never
     // touch `instance` or the (possibly logically-inconsistent) script state
@@ -195,7 +196,8 @@ pub(crate) unsafe fn invoke_callback_declared(
             script_name,
             callback,
         )
-    };
+    }
+    .for_instance(cid);
 
     // SAFETY (AssertUnwindSafe): identical policy to `invoke_callback` - on a
     // caught panic we discard `ctx` and never touch `instance` or the script
