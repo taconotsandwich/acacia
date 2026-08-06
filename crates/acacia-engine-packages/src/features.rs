@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::resolution::ResolvedEnginePackages;
-use crate::{catalog, package_spec, BundleArtifact};
+use crate::{catalog, package_spec, BundleArtifact, EnginePackageSpec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CargoFeatureContext {
@@ -114,7 +114,7 @@ pub fn generated_cargo_feature_entries_for_package(
         return Vec::new();
     };
     let mut entries = Vec::new();
-    for required in spec.requires {
+    for required in package_requires_for_context(spec, context) {
         entries.extend(
             cargo_features_for_package(context, required)
                 .iter()
@@ -127,6 +127,20 @@ pub fn generated_cargo_feature_entries_for_package(
             .map(|entry| (*entry).to_string()),
     );
     dedupe_preserving_order(entries)
+}
+
+pub(crate) fn package_requires_for_context(
+    spec: &EnginePackageSpec,
+    context: CargoFeatureContext,
+) -> &'static [&'static str] {
+    match context {
+        CargoFeatureContext::Scripting | CargoFeatureContext::ScriptingFfi
+            if !spec.managed_feature_inherits_requires =>
+        {
+            &[]
+        }
+        _ => spec.requires,
+    }
 }
 
 fn dedupe_preserving_order(values: Vec<String>) -> Vec<String> {

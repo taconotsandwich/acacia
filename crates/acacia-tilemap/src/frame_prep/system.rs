@@ -402,23 +402,3 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     frame.tilemaps.append(&mut scratch.prepared);
     world.insert_resource(scratch);
 }
-
-/// Resolve a tilemap's tileset handle to the one that actually carries data.
-pub fn canonical_tileset_handle(
-    server: Option<&AssetServer>,
-    handle: &Handle<Tileset>,
-) -> Handle<Tileset> {
-    // A handle that already carries loaded data (baked into a node file, or set
-    // up directly in tests) is authoritative — use it as-is. Only a bare runtime
-    // handle, whose payload lives in the server's canonical table, needs to be
-    // resolved through the AssetServer. Mirrors the atlas resolver above.
-    if handle.get().is_some() {
-        return handle.clone();
-    }
-    match server {
-        Some(server) => server
-            .get_handle::<Tileset>(handle.id())
-            .unwrap_or_else(|| server.load::<Tileset>(handle.id())),
-        None => handle.clone(),
-    }
-}

@@ -34,7 +34,7 @@ use crate::camera_viewport::active_viewport;
 use crate::sort::encode_tilemap_sort_key;
 use crate::tile_data::TileCell;
 use crate::tilemap::{Projection, Tilemap};
-use crate::tileset::Tileset;
+use crate::tileset::{canonical_tileset_handle, Tileset};
 use crate::visible_range::{visible_tile_range, visible_tile_range_iso, TileRange};
 
 /// GPU uniform layout for one tilemap draw call.
@@ -513,8 +513,8 @@ fn tilemap_visible_range_with_overhang(
 mod system;
 
 pub use system::{
-    canonical_tileset_handle, prepare_tilemap_frame_system, TilemapFramePrepCache,
-    TilemapFramePrepScratch, TilemapPreparedFrame,
+    prepare_tilemap_frame_system, TilemapFramePrepCache, TilemapFramePrepScratch,
+    TilemapPreparedFrame,
 };
 #[cfg(test)]
 use system::{tilemap_geometry_table_key, tilemap_lookup_table_key, tilemap_prepared_cache_key};

@@ -171,7 +171,11 @@ dimension-3d = [
 # Dedicated-server data/simulation slices for packages whose ordinary runtime
 # features also install presentation systems. These names are selected by the
 # engine-package catalog and are never exposed as user-facing build switches.
-internal-server-tilemap = ["dep:acacia-tilemap", "dimension-2d"]
+internal-server-tilemap = [
+    "dep:acacia-tilemap",
+    "dimension-2d",
+    "acacia-script-cs?/acacia-tilemap",
+]
 internal-server-terrain = [
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/runtime",

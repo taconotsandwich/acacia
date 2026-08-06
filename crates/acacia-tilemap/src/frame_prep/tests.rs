@@ -8,22 +8,6 @@ mod support;
 use support::*;
 
 #[test]
-fn canonical_tileset_handle_resolves_bare_handle_from_asset_server() {
-    let id = AssetId::new();
-    let mut server = AssetServer::new();
-    server.register_loader(TestTilesetLoader);
-    let loaded = server.load_from_bytes::<Tileset>(id, b"tileset");
-    assert!(loaded.get().is_some());
-
-    let bare = Handle::<Tileset>::new(id);
-    assert!(bare.get().is_none());
-
-    let resolved = canonical_tileset_handle(Some(&server), &bare);
-    assert_eq!(resolved.id(), id);
-    assert!(resolved.get().is_some());
-}
-
-#[test]
 fn frame_prep_cache_reuses_tileset_lookup_tables() {
     use crate::tileset::TileDef;
 

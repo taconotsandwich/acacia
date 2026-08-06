@@ -79,8 +79,8 @@ pub use collision::{
 };
 #[cfg(feature = "render")]
 pub use frame_prep::{
-    canonical_tileset_handle, prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap,
-    TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys,
+    prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap, TilemapInfo,
+    TilemapPreparedFrame, TilemapUploadKeys,
 };
 #[cfg(feature = "render")]
 pub use gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
@@ -116,7 +116,8 @@ pub use tilemap_animation_loader::{
 pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 pub use tilemap_serde::register_tilemap_descriptor;
 pub use tileset::{
-    StoredTileCollision, StoredTileDef, StoredTileset, TileCollision, TileDef, Tileset,
+    canonical_tileset_handle, StoredTileCollision, StoredTileDef, StoredTileset, TileCollision,
+    TileDef, Tileset,
 };
 pub use visible_range::{visible_tile_range, TileRange};
 

@@ -151,7 +151,7 @@ scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
 acacia-graph = ["acacia-ui"]
 acacia-tilemap = [
-    "acacia-render2d",
+    "dimension-2d",
     "dep:acacia-tilemap",
 ]
 acacia-compute = [
@@ -201,7 +201,7 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # Video lifecycle events are shared with managed scripts without enabling UI or audio here.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }

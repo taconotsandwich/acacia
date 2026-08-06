@@ -34,11 +34,9 @@ physics-2d = ["dep:acacia-physics2d"]
 # The tilemap domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-tilemap package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
-# against. Requires `render`: the cell and coordinate entry points resolve the
-# tilemap's `Tileset` through `canonical_tileset_handle`, the frame-prep
-# resolver, so scripts observe the same asset the renderer draws.
+# against. The ABI is data-only so managed scripts remain available in
+# dedicated-server builds without activating presentation dependencies.
 ffi = [
-    "render",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
     "acacia-scripting-core/dimension-2d",

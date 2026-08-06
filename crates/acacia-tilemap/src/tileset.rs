@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, Resource};
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle};
 use acacia_render2d::{Rect2, TextureAtlas};
 use glam::{UVec2, Vec2};
 use serde::Deserialize;
@@ -24,6 +24,25 @@ use serde::Serialize;
 // ---------------------------------------------------------------------------
 // Runtime types (no serde — these hold Handle<T>)
 // ---------------------------------------------------------------------------
+
+/// Resolve a tilemap's tileset handle to the one that actually carries data.
+pub fn canonical_tileset_handle(
+    server: Option<&AssetServer>,
+    handle: &Handle<Tileset>,
+) -> Handle<Tileset> {
+    // A handle that already carries loaded data (baked into a node file, or set
+    // up directly in tests) is authoritative. Only a bare runtime handle whose
+    // payload lives in the server's canonical table needs server resolution.
+    if handle.get().is_some() {
+        return handle.clone();
+    }
+    match server {
+        Some(server) => server
+            .get_handle::<Tileset>(handle.id())
+            .unwrap_or_else(|| server.load::<Tileset>(handle.id())),
+        None => handle.clone(),
+    }
+}
 
 /// Per-tile collision shape baked into a [`Tileset`].
 ///
@@ -137,6 +156,45 @@ pub struct StoredTileset {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_loader::loader::{AssetLoader, LoadContext};
+
+    struct TestTilesetLoader;
+
+    impl AssetLoader for TestTilesetLoader {
+        type Asset = Tileset;
+
+        fn load(
+            &self,
+            _bytes: &[u8],
+            _ctx: &mut LoadContext,
+        ) -> Result<Tileset, acacia_loader::AssetError> {
+            Ok(Tileset {
+                atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+                tile_size: UVec2::new(16, 16),
+                tiles: Vec::new(),
+            })
+        }
+
+        fn extensions(&self) -> &[&str] {
+            &["test-tileset"]
+        }
+    }
+
+    #[test]
+    fn canonical_handle_resolves_bare_handle_from_asset_server() {
+        let id = AssetId::new();
+        let mut server = AssetServer::new();
+        server.register_loader(TestTilesetLoader);
+        let loaded = server.load_from_bytes::<Tileset>(id, b"tileset");
+        assert!(loaded.get().is_some());
+
+        let bare = Handle::<Tileset>::new(id);
+        assert!(bare.get().is_none());
+
+        let resolved = canonical_tileset_handle(Some(&server), &bare);
+        assert_eq!(resolved.id(), id);
+        assert!(resolved.get().is_some());
+    }
 
     #[test]
     fn tile_collision_full_toml_round_trip() {

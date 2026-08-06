@@ -126,7 +126,7 @@ acacia-graph = [
     "acacia-scripting-ffi/acacia-graph",
 ]
 acacia-tilemap = [
-    "acacia-render2d",
+    "dimension-2d",
     "acacia-scripting-ffi/acacia-tilemap",
 ]
 acacia-compute = [

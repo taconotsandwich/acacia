@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::features::package_requires_for_context;
 use crate::{
     catalog, catalog_hash, editor_build_profile_root, editor_cargo_features_for_packages,
     generated_cargo_features_for_context, list_editor_build_profiles,
@@ -158,7 +159,7 @@ fn validate_catalog_requires_in_generated_features(mismatches: &mut Vec<String>)
                 let Some(entries) = generated.get(*feature) else {
                     continue;
                 };
-                for required in spec.requires {
+                for required in package_requires_for_context(spec, context.context) {
                     let Some(required_spec) = package_spec(required) else {
                         continue;
                     };

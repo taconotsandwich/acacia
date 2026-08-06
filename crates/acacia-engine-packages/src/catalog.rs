@@ -48,6 +48,10 @@ pub struct EnginePackageSpec {
     pub kind: EnginePackageKind,
     pub domain: EnginePackageDomain,
     pub requires: &'static [&'static str],
+    /// Whether managed feature generation inherits the package's runtime
+    /// requirements. Data-only managed surfaces can opt out and list their
+    /// narrower requirements explicitly in their feature entries.
+    pub managed_feature_inherits_requires: bool,
     pub crates: &'static [&'static str],
     pub bundle_artifacts: &'static [BundleArtifact],
     pub runtime_features: &'static [&'static str],
@@ -92,6 +96,8 @@ struct RawEnginePackageSpec {
     domain: String,
     #[serde(default)]
     requires: Vec<String>,
+    #[serde(default = "default_true")]
+    managed_feature_inherits_requires: bool,
     #[serde(default)]
     crates: Vec<String>,
     #[serde(default)]
@@ -166,6 +172,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     kind: parse_package_kind(&raw.kind),
                     domain: parse_package_domain(&raw.domain),
                     requires: leak_string_slice(raw.requires),
+                    managed_feature_inherits_requires: raw.managed_feature_inherits_requires,
                     crates: leak_string_slice(raw.crates),
                     bundle_artifacts: leak_bundle_artifact_slice(raw.bundle_artifacts),
                     runtime_features: leak_string_slice(runtime_features),
@@ -344,6 +351,14 @@ fn catalog_hash_for(specs: &[EnginePackageSpec]) -> String {
         for required in spec.requires {
             feed_hash(&mut hash, required);
         }
+        feed_hash(
+            &mut hash,
+            if spec.managed_feature_inherits_requires {
+                "managed-requires"
+            } else {
+                "managed-data-only"
+            },
+        );
         feed_hash(&mut hash, "|");
         for owned in spec.crates {
             feed_hash(&mut hash, owned);
@@ -432,6 +447,10 @@ fn feed_hash(hash: &mut u64, text: &str) {
     }
 }
 
+const fn default_true() -> bool {
+    true
+}
+
 fn engine_package_kind_token(kind: EnginePackageKind) -> &'static str {
     match kind {
         EnginePackageKind::Required => "required",
@@ -459,6 +478,15 @@ mod tests {
         let original = *package_spec("acacia-core").unwrap();
         let mut changed = original;
         changed.server_runtime_features = &["different-server-feature"];
+
+        assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
+    }
+
+    #[test]
+    fn catalog_hash_includes_managed_requirement_mode() {
+        let original = *package_spec("acacia-tilemap").unwrap();
+        let mut changed = original;
+        changed.managed_feature_inherits_requires = !original.managed_feature_inherits_requires;
 
         assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
     }
