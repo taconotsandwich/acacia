@@ -131,8 +131,8 @@ fn editor_lib_suite() -> LibtestSuite {
         "acacia-editor",
         CargoTestTarget::Lib,
         HostExpectations::unix(
-            LibtestOutcome::new(unix.clone(), 850).with_expected_ignored(ignored.clone()),
-            LibtestOutcome::new(unix, 850).with_expected_ignored(ignored),
+            LibtestOutcome::new(unix.clone(), 855).with_expected_ignored(ignored.clone()),
+            LibtestOutcome::new(unix, 855).with_expected_ignored(ignored),
         ),
     )
 }
