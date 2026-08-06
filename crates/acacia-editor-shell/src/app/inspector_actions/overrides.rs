@@ -1,12 +1,14 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::ActionContext;
 
-pub(super) fn wire_instance_override_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_instance_override_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_revert_field({
         let context = context.clone();

@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::action_surface::ActionSurface;
 use super::console::push_console_error;
 use super::ActionContext;
 use crate::dock::bind::DockState;
@@ -10,10 +11,10 @@ mod drag;
 mod layout;
 mod panels;
 
-pub(super) fn wire_dock(window: &MainWindow, actions: &ActionContext) {
-    layout::wire_dock_layout_actions(window, actions);
-    panels::wire_dock_panel_actions(window, actions);
-    drag::wire_panel_drag_actions(window, actions);
+pub(super) fn wire_dock(surface: ActionSurface<'_>, actions: &ActionContext) {
+    layout::wire_dock_layout_actions(surface, actions);
+    panels::wire_dock_panel_actions(surface, actions);
+    drag::wire_panel_drag_actions(surface, actions);
 }
 
 fn with_dock(dock: &Rc<RefCell<DockState>>, window: &MainWindow, f: impl FnOnce(&mut DockState)) {

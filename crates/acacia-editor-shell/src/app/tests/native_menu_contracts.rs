@@ -1,4 +1,4 @@
-use super::floating_wiring::forwarder_block;
+use super::floating_wiring::surface_installed_callbacks;
 
 #[test]
 fn asset_structure_ui_templates_live_on_native_context_menu() {
@@ -288,17 +288,15 @@ fn hierarchy_row_actions_use_native_context_menu() {
 
 /// `reference-picker-opened` makes the picker-open kind/asset-kind main-owned
 /// (so a floating picker is not clobbered by the view-state mirror). Like every
-/// panel action it must be forwarded floating-to-main, or opening a reference
-/// picker in a floated Inspector window would write the floating bridge and
-/// never reach the main-owned state the sink reads.
+/// panel action it must be installed on every window, or opening a reference
+/// picker in a floated Inspector window would leave the floating bridge's
+/// callback unconnected and never reach the main-owned state the sink reads.
 #[test]
 fn reference_picker_opened_is_forwarded() {
-    let forwarder_src = include_str!("../floating_forwarders.rs");
-    let forwarders = forwarder_block(forwarder_src);
     assert!(
-        forwarders.contains("on_reference_picker_opened"),
-        "reference-picker-opened must be forwarded in \
-             wire_floating_action_forwarders so a floating picker reaches main-owned state"
+        surface_installed_callbacks().contains("on_reference_picker_opened"),
+        "reference-picker-opened must be installed by an ActionSurface-taking \
+             installer so a floating picker reaches main-owned state"
     );
 }
 

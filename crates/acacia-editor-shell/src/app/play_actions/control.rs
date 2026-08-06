@@ -1,13 +1,13 @@
 use acacia_editor_protocol::routes::PlayAction;
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::console::push_console_error;
 use super::super::ActionContext;
 
-pub(super) fn wire_play_control_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_play_control_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_pause_play({
         let context = context.clone();

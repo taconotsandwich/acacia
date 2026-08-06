@@ -70,62 +70,78 @@ fn floating_panel_tab_strip_streams_drag_back() {
 
 /// INVARIANT (finding E26): a floating window's TouchArea naturally reports
 /// points relative to ITS OWN window, but MAIN's drop-zone hit-test expects
-/// MAIN-window-relative coordinates. The panel-drag-moved/dropped forwarders
-/// must translate through the two windows' screen positions rather than
-/// passing the raw floating-relative point straight through (unlike every
-/// other forwarded callback, which is a plain passthrough).
+/// MAIN-window-relative coordinates. The panel-drag-moved/dropped handlers run
+/// once per window, so they must translate through the two windows' screen
+/// positions rather than using the raw point they were handed (unlike every
+/// other panel action, whose arguments are window-independent).
 #[test]
 fn floating_panel_drag_coordinates_are_translated_before_forwarding() {
-    let forwarder_src = include_str!("../floating_forwarders.rs");
+    let surface_src = include_str!("../action_surface.rs");
 
     assert!(
-        forwarder_src.contains("fn floating_point_to_main_window("),
-        "floating_forwarders.rs must define a floating-to-main coordinate translator"
+        surface_src.contains("fn floating_point_to_main_window("),
+        "action_surface.rs must define a floating-to-main coordinate translator"
     );
-    let translator_start = forwarder_src
+    let translator_start = surface_src
         .find("fn floating_point_to_main_window(")
         .unwrap();
-    let translator_body = &forwarder_src[translator_start..];
+    let translator_body = &surface_src[translator_start..];
     assert!(
         translator_body.contains("floating.window().position()")
             && translator_body.contains("main.window().position()"),
         "the translator must diff the two windows' OS screen positions"
     );
-
-    // Unlike the generic forward2! passthrough used for every other panel
-    // action, the drag callbacks must route through the translator.
+    // MAIN's own points are already in MAIN's space, so only a floating surface
+    // may translate; a blanket translation would double-offset the docked drag.
+    let handle_start = surface_src
+        .find("fn point_to_main_window(")
+        .expect("the surface handle must expose the per-window translation");
+    let handle_body = &surface_src[handle_start..translator_start];
     assert!(
-        forwarder_src.contains("bridge.on_panel_drag_moved(move |x, y| {")
-            && forwarder_src.contains("bridge.on_panel_drag_dropped(move |x, y| {"),
-        "panel-drag-moved/dropped must be hand-wired (not the generic forward2! macro) so \
-         they can translate coordinates"
-    );
-    assert!(
-        !forwarder_src.contains("forward2!(on_panel_drag_moved, invoke_panel_drag_moved, x, y)"),
-        "panel-drag-moved must no longer use the raw-passthrough forward2! macro"
-    );
-    assert!(
-        !forwarder_src
-            .contains("forward2!(on_panel_drag_dropped, invoke_panel_drag_dropped, x, y)"),
-        "panel-drag-dropped must no longer use the raw-passthrough forward2! macro"
+        handle_body.contains("Self::Main(_) => (x, y),")
+            && handle_body.contains("floating_point_to_main_window(&floating, main, x, y)"),
+        "point_to_main_window must pass MAIN's points through and translate a float's"
     );
 
-    // The drag-armed flag/panel-id must also be mirrored onto the floating
-    // window's OWN bridge (a separate global instance from MAIN's), since the
-    // floating tab's `moved` handler re-checks them on every subsequent move.
-    let started_start = forwarder_src.find("bridge.on_panel_drag_started(move |panel| {").expect(
-        "on_panel_drag_started must be hand-wired too, to mirror drag state onto the floating bridge",
-    );
-    let started_end = forwarder_src[started_start..]
-        .find("\n    {\n        let weak_main")
-        .map(|n| started_start + n)
-        .unwrap_or(forwarder_src.len());
-    let started_body = &forwarder_src[started_start..started_end];
+    // Both coordinate-carrying drag callbacks must route through it; every
+    // other installed callback takes its arguments unchanged.
+    let drag_src = include_str!("../dock_actions/drag.rs");
+    for callback in ["on_panel_drag_moved", "on_panel_drag_dropped"] {
+        let start = drag_src
+            .find(&format!("actions.{callback}("))
+            .unwrap_or_else(|| panic!("drag.rs must install `{callback}`"));
+        let end = drag_src[start + 1..]
+            .find("\n    actions.on_")
+            .map(|n| start + 1 + n)
+            .unwrap_or(drag_src.len());
+        assert!(
+            drag_src[start..end]
+                .contains("let (x, y) = handle.point_to_main_window(&window, x, y);"),
+            "`{callback}` must translate its point into MAIN's space before the hit-test"
+        );
+    }
+
+    // The drag-armed flag/panel-id must also land on the firing window's OWN
+    // bridge (a separate global instance from MAIN's), since that window's tab
+    // re-checks them on every subsequent move.
+    let started_start = drag_src
+        .find("actions.on_panel_drag_started(")
+        .expect("drag.rs must install on_panel_drag_started");
+    let started_end = drag_src[started_start + 1..]
+        .find("\n    actions.on_")
+        .map(|n| started_start + 1 + n)
+        .unwrap_or(drag_src.len());
     assert!(
-        started_body.contains("floating_bridge.set_panel_drag_active(true)")
-            && started_body.contains("floating_bridge.set_panel_drag_panel_id(panel.clone())"),
-        "on_panel_drag_started must mirror panel-drag-active/panel-drag-panel-id onto the \
-         floating window's own bridge"
+        drag_src[started_start..started_end].contains("handle.arm_panel_drag(&panel);"),
+        "on_panel_drag_started must arm the drag on the window that fired it"
+    );
+    let arm_start = surface_src
+        .find("fn arm_panel_drag_on(")
+        .expect("action_surface.rs must own the per-window drag arming");
+    assert!(
+        surface_src[arm_start..].contains("bridge.set_panel_drag_active(true)")
+            && surface_src[arm_start..].contains("bridge.set_panel_drag_panel_id(panel.clone())"),
+        "arming must set panel-drag-active/panel-drag-panel-id on that window's own bridge"
     );
 }
 
@@ -193,7 +209,6 @@ fn cancelled_panel_drags_funnel_through_clear_panel_drag() {
     let bridge_src = super::bridge_ui_source();
     let region_src = super::dock_region_ui_source();
     let drag_src = include_str!("../dock_actions/drag.rs");
-    let forwarder_src = include_str!("../floating_forwarders.rs");
 
     assert!(
         bridge_src.contains("callback panel-drag-cancelled();"),
@@ -224,12 +239,6 @@ fn cancelled_panel_drags_funnel_through_clear_panel_drag() {
         drag_src[start..end].contains("clear_panel_drag(&window, context.ui().floating_windows())"),
         "the cancel handler must route into the same clear_panel_drag reset the \
          dropped path uses"
-    );
-
-    assert!(
-        forwarder_src.contains("forward0!(on_panel_drag_cancelled, invoke_panel_drag_cancelled);"),
-        "floating windows must forward the cancel to MAIN (no coordinates, so the \
-         generic macro is correct here)"
     );
 }
 

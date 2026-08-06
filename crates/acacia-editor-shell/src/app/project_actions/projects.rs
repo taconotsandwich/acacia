@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use acacia_editor::recent::RecentProjectStatus;
 use slint::{ComponentHandle, SharedString};
 
-use crate::{new_project, EditorBridge, MainWindow};
+use crate::{new_project, EditorBridge};
 
+use super::super::action_surface::ActionSurface;
 use super::super::console::{push_console_error, push_console_info};
 use super::super::project_paths::{default_new_project_location, project_path_matches_current};
 use super::super::project_window::ProjectWindowError;
@@ -12,8 +13,9 @@ use super::super::recent_projects::refresh_recent_project_rows;
 use super::super::template_presets::default_new_project_template_id;
 use super::super::ActionContext;
 
-pub(super) fn wire_project_file_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_project_file_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     // File > Open Project. Picks a directory, validates+records it through the
     // host, then opens it in a NEW editor window (the shell is structurally

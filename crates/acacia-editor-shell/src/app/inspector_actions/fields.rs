@@ -3,6 +3,7 @@ use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{
     apply_live_node_edit, note_settings_apply_on_next_play, run_command,
 };
@@ -100,8 +101,9 @@ fn report_field_commit(
     }
 }
 
-pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_inspector_field_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_rename_node({
         let context = context.clone();

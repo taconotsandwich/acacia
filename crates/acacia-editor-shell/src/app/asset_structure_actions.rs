@@ -1,7 +1,8 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::model_helpers::{id_vec, string_model};
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -10,9 +11,10 @@ use super::viewport_preview::is_ui_document_preview_asset;
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
 use super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
-pub(super) fn wire_asset_structure_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<EditorBridge>();
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_asset_structure_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<EditorBridge>();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_asset_structure_filter_changed({
         let context = context.clone();

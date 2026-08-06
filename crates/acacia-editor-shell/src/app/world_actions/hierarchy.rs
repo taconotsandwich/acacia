@@ -3,6 +3,7 @@ use slint::{ComponentHandle, Model, SharedString};
 
 use crate::{EditorBridge, MainWindow};
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::model_helpers::{id_vec, string_model};
 use super::super::selection_helpers::{active_after_selection, compute_selection};
@@ -10,8 +11,9 @@ use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::viewport_surfaces::set_viewport_context_kind_surfaces;
 use super::super::ActionContext;
 
-pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_world_hierarchy_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_select_node({
         let context = context.clone();
@@ -110,7 +112,7 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, context: &Action
         }
     });
 
-    install_drop_node_dispatch(window, {
+    install_drop_node_dispatch(surface, {
         let context = context.clone();
         move |window, source_id, target_id, position| {
             run_command(&context, window, move |session| {
@@ -143,12 +145,12 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, context: &Action
 /// boundary lets the production shell and its headless callback test cross the
 /// same ABI.
 pub(in crate::app) fn install_drop_node_dispatch(
-    window: &MainWindow,
+    surface: ActionSurface<'_>,
     dispatch: impl Fn(&MainWindow, String, String, DropPosition) + 'static,
 ) {
-    let actions = window.global::<crate::EditorActions>();
+    let actions = surface.global::<crate::EditorActions>();
     actions.on_drop_node({
-        let weak = window.as_weak();
+        let weak = surface.main_window().as_weak();
         move |source_id, target_index, zone| {
             let Some(window) = weak.upgrade() else {
                 return;

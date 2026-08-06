@@ -1,16 +1,18 @@
 use acacia_editor::panels;
 use slint::{ComponentHandle, SharedString};
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::super::dock_actions::with_dock_save;
 use super::super::project_capabilities::{
     build_target_for_project, sync_package_capabilities_for_project,
 };
 use super::super::ActionContext;
 
-pub(super) fn wire_build_window_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_build_window_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_open_build_window({
         let context = context.clone();

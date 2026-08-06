@@ -52,22 +52,27 @@ fn control_logic_declares_and_wires_all_six_callbacks() {
     );
 }
 
-/// The wiring must run for BOTH window kinds. The main window wires it from the
-/// action registry; each floating panel wires it from the same per-window path
-/// that seeds the asset drag helpers. A missing call at either site is the
+/// The wiring must run for BOTH window kinds. It is wired once, from the action
+/// registry, against whichever window the surface names -- and both window
+/// constructors run that one registry. A missing call at either site is the
 /// silently-unwired-window failure this whole module exists to catch.
 #[test]
 fn wire_controls_logic_is_called_for_both_window_types() {
     let action_registry = include_str!("../action_registry.rs");
+    let application = include_str!("../application.rs");
     let dock_floating = include_str!("../dock_floating.rs");
 
     assert!(
-        action_registry.contains("wire_controls_logic(window)"),
-        "wire_actions must wire ControlLogic on the main window"
+        action_registry.contains("wire_controls_logic(surface);"),
+        "wire_actions must wire ControlLogic on the surface it is installing against"
     );
     assert!(
-        dock_floating.contains("wire_controls_logic(&floating)"),
-        "the floating-panel constructor must wire ControlLogic on each float, \
-         next to the asset drag-payload helpers"
+        application.contains("wire_actions(ActionSurface::main(&window), &actions);"),
+        "the main window must reach ControlLogic through the one registry"
+    );
+    assert!(
+        dock_floating
+            .contains("wire_actions(ActionSurface::floating(&floating, window), actions);"),
+        "the floating-panel constructor must reach ControlLogic through the same registry"
     );
 }

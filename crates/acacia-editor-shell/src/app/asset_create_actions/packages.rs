@@ -11,8 +11,8 @@ use slint::ComponentHandle;
     feature = "editor-package-acacia-ui"
 ))]
 use crate::EditorBridge;
-use crate::MainWindow;
 
+use super::super::action_surface::ActionSurface;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::super::command_helpers::asset_id_for_path;
 #[cfg(any(
@@ -29,7 +29,11 @@ use super::super::command_helpers::{reveal_created_asset, run_command};
 use super::super::project_paths::unique_asset_stem;
 use super::super::ActionContext;
 
-pub(super) fn wire_package_asset_create_actions(window: &MainWindow, context: &ActionContext) {
+pub(super) fn wire_package_asset_create_actions(
+    surface: ActionSurface<'_>,
+    context: &ActionContext,
+) {
+    let window = surface.main_window();
     #[cfg(not(any(
         feature = "editor-package-acacia-render",
         feature = "editor-package-acacia-render3d",
@@ -42,7 +46,7 @@ pub(super) fn wire_package_asset_create_actions(window: &MainWindow, context: &A
         feature = "editor-package-acacia-render3d",
         feature = "editor-package-acacia-ui"
     ))]
-    let bridge = window.global::<crate::EditorActions>();
+    let bridge = surface.global::<crate::EditorActions>();
 
     #[cfg(feature = "editor-package-acacia-render")]
     bridge.on_create_material({

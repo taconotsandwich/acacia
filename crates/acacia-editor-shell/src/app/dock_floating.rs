@@ -1,39 +1,30 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use acacia_editor::session::EditorSession;
 use slint::{CloseRequestResponse, ComponentHandle, LogicalPosition, LogicalSize, SharedString};
 
-use crate::dock::bind::DockState;
 use crate::dock::registry;
-use crate::thumbnails::ThumbnailCache;
 use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
 
-use super::asset_actions::{asset_drag_id, asset_drag_payload};
-use super::controls_logic::wire_controls_logic;
-use super::floating_forwarders::wire_floating_action_forwarders;
+use super::action_registry::wire_actions;
+use super::action_surface::ActionSurface;
 use super::floating_windows::FloatingWindows;
-use super::inspector_helpers::layer_mask_bit_set;
 use super::surface_projection::{
     bind_menu_models, copy_bridge_view_state, sync_all_surfaces_to_floating,
 };
 use super::wheel_scroll::install_wheel_scroll_hook;
+use super::ActionContext;
 
 impl FloatingWindows {
     pub(super) fn restore_panels(
         &self,
         window: &MainWindow,
-        dock: &Rc<RefCell<DockState>>,
-        session: &Rc<RefCell<EditorSession>>,
-        thumbnails: &ThumbnailCache,
+        actions: &ActionContext,
     ) -> Vec<(String, String)> {
         // Recreate restored floating windows through the same wiring as runtime
         // floating, so restored panels get live menus, callbacks, and content.
-        let panels = dock.borrow().floating_panels();
+        let panels = actions.dock().borrow().floating_panels();
         panels
             .into_iter()
             .filter_map(|panel| {
-                self.restore_panel(window, dock, session, thumbnails, &panel)
+                self.restore_panel(window, actions, &panel)
                     .err()
                     .map(|error| (panel, error))
             })
@@ -43,33 +34,27 @@ impl FloatingWindows {
     pub(super) fn show_panel(
         &self,
         window: &MainWindow,
-        dock: &Rc<RefCell<DockState>>,
-        session: &Rc<RefCell<EditorSession>>,
-        thumbnails: &ThumbnailCache,
+        actions: &ActionContext,
         panel: &str,
     ) -> Result<(), String> {
-        self.show_panel_inner(window, dock, session, thumbnails, panel, true)
+        self.show_panel_inner(window, actions, panel, true)
     }
 
     fn restore_panel(
         &self,
         window: &MainWindow,
-        dock: &Rc<RefCell<DockState>>,
-        session: &Rc<RefCell<EditorSession>>,
-        thumbnails: &ThumbnailCache,
+        actions: &ActionContext,
         panel: &str,
     ) -> Result<(), String> {
         // Startup restore should not steal key focus from the just-shown main
         // window, so restored floats skip the explicit front-ordering path.
-        self.show_panel_inner(window, dock, session, thumbnails, panel, false)
+        self.show_panel_inner(window, actions, panel, false)
     }
 
     fn show_panel_inner(
         &self,
         window: &MainWindow,
-        dock: &Rc<RefCell<DockState>>,
-        session: &Rc<RefCell<EditorSession>>,
-        thumbnails: &ThumbnailCache,
+        actions: &ActionContext,
         panel: &str,
         bring_to_front: bool,
     ) -> Result<(), String> {
@@ -85,7 +70,7 @@ impl FloatingWindows {
         install_wheel_scroll_hook(floating.window());
         floating.set_panel_id(SharedString::from(panel));
         floating.set_panel_known(registry::is_registered_panel(panel));
-        let panel_title = dock.borrow().title_for(panel);
+        let panel_title = actions.dock().borrow().title_for(panel);
         floating.set_panel_title(SharedString::from(panel_title.as_str()));
         // The duplicated MenuBar (region.slint's FloatingPanelWindow) only earns its
         // keep on macOS, where the menu bar is per-key-window; every other platform
@@ -101,40 +86,19 @@ impl FloatingWindows {
             .window()
             .set_position(LogicalPosition::new(logical.x + 72.0, logical.y + 72.0));
 
-        wire_floating_action_forwarders(&floating, window);
-        floating
-            .global::<crate::EditorActions>()
-            .on_focus_window_root({
-                let weak = floating.as_weak();
-                move || {
-                    if let Some(floating) = weak.upgrade() {
-                        floating.invoke_give_root_focus();
-                    }
-                }
-            });
-        floating
-            .global::<crate::EditorActions>()
-            .on_layer_mask_bit_set(|raw_mask, bit| layer_mask_bit_set(raw_mask.as_str(), bit));
-        // Stateless asset drag-payload helpers, wired per window like
-        // layer-mask-bit-set: a floating Assets panel builds payloads and floating
-        // hierarchy/inspector drop targets read them via their own bridge instance.
-        floating
-            .global::<crate::EditorActions>()
-            .on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
-        floating
-            .global::<crate::EditorActions>()
-            .on_asset_drag_id(|data| asset_drag_id(&data));
-        // Shared widget math is a per-window global too: an unwired floating
-        // ControlLogic would silently answer 0.0 for every slider/scrub query.
-        wire_controls_logic(&floating);
+        // Slint globals are per-component-instance, so a floating window gets the
+        // whole action registry installed against the same shared session as
+        // MAIN. Every callback then behaves identically whether its panel is
+        // docked or floated, with no forwarding table to keep in step.
+        wire_actions(ActionSurface::floating(&floating, window), actions);
         {
             let source = window.global::<EditorBridge>();
             let target = floating.global::<EditorBridge>();
             copy_bridge_view_state(&source, &target);
             bind_menu_models(&source, &target);
         }
-        let snapshot = session.borrow().snapshot();
-        sync_all_surfaces_to_floating(window, &floating, &snapshot, thumbnails);
+        let snapshot = actions.session().borrow().snapshot();
+        sync_all_surfaces_to_floating(window, &floating, &snapshot, actions.ui().thumbnails());
 
         floating.window().on_close_requested({
             let weak = window.as_weak();

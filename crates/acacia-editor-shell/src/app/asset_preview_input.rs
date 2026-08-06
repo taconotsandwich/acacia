@@ -1,8 +1,9 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
 use super::action_context::ActionContext;
+use super::action_surface::ActionSurface;
 
 /// Wire click-to-select for the rendered UIDocument Asset Preview.
 ///
@@ -12,8 +13,9 @@ use super::action_context::ActionContext;
 /// Structure outline uses, so a preview click and an outline click are
 /// indistinguishable downstream. A miss changes nothing, matching the outline's
 /// empty-space left-click.
-pub(super) fn wire_asset_preview_input(window: &MainWindow, actions: &ActionContext) {
-    let bridge = window.global::<EditorBridge>();
+pub(super) fn wire_asset_preview_input(surface: ActionSurface<'_>, actions: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<EditorBridge>();
     let actions = actions.clone();
     let weak = window.as_weak();
     bridge.on_preview_pick_element(move |nx, ny| {

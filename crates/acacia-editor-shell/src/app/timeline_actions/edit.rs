@@ -1,13 +1,13 @@
 use acacia_editor::session::EditorCommandResult;
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::ActionContext;
 
-pub(super) fn wire_timeline_edit_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_timeline_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_timeline_add_track({
         let context = context.clone();

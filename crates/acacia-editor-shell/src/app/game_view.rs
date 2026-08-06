@@ -1,6 +1,7 @@
 use crate::{EditorBridge, MainWindow};
 use slint::ComponentHandle;
 
+use super::action_surface::ActionSurface;
 use super::model_helpers::string_model;
 use super::MAX_VIEWPORT_DEVICE_SIZE;
 
@@ -156,8 +157,9 @@ pub(super) fn set_game_view_profile(bridge: &EditorBridge, index: i32) {
     bridge.set_game_view_profile_aspect(profile.target.aspect());
 }
 
-pub(super) fn wire_game_view_actions(window: &MainWindow) {
-    let bridge = window.global::<EditorBridge>();
+pub(super) fn wire_game_view_actions(surface: ActionSurface<'_>) {
+    let window = surface.main_window();
+    let bridge = surface.global::<EditorBridge>();
     bridge.on_set_game_view_profile({
         let weak = window.as_weak();
         move |index| {

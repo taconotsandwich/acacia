@@ -11,6 +11,7 @@ use crate::viewport_contract::{GizmoTool, TransformValues, ViewportRenderer, Vie
 
 use crate::{EditorBridge, MainWindow};
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::floating_windows::FloatingWindows;
 use super::game_view::panel_point_to_buffer_px;
@@ -115,13 +116,11 @@ fn frame_viewport_selection(context: &ActionContext) {
 /// [`EditorBridge`] global) to the editor camera, using the Unity world-view
 /// bindings: Alt+LMB orbit, MMB pan, wheel zoom, RMB look, RMB+WASD/QE fly, F
 /// frame.
-pub(super) fn wire_viewport_input(
-    window: &MainWindow,
-    context: &ActionContext,
-    input: &Rc<RefCell<ViewportInput>>,
-) {
-    let bridge = window.global::<EditorBridge>();
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let input = context.viewport_input();
+    let bridge = surface.global::<EditorBridge>();
+    let actions = surface.global::<crate::EditorActions>();
 
     // Toolbar transform-tool segmented group -> the session command model. The
     // renderer and all toolbar surfaces are projections of the resulting
@@ -450,7 +449,7 @@ pub(super) fn wire_viewport_input(
         }
     });
 
-    wire_game_view_input(window, context, input);
+    wire_game_view_input(surface, context, input);
 }
 
 /// The selected node's local transform (for seeding a gizmo drag), read from the

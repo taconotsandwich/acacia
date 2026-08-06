@@ -3,6 +3,7 @@ use slint::{CloseRequestResponse, ComponentHandle};
 
 use crate::{EditorBridge, MainWindow};
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::surface_sync::set_text_input_focused_surfaces;
 use super::toast::ToastKind;
@@ -51,13 +52,11 @@ fn prepare_quit(context: &ActionContext, window: &MainWindow) -> CloseRequestRes
     response
 }
 
-pub(super) fn wire_shell_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<EditorBridge>();
-    let actions = window.global::<crate::EditorActions>();
-
-    // Quit-time guard on the main window. This is the editor's only on-close
-    // hook -- the floating panels keep their own handler that re-docks instead
-    // of closing. Shares `confirm_quit` with File > Exit below.
+/// Quit-time guard on the main window. This is the editor's only on-close hook
+/// and belongs to the one main window rather than to the per-window action
+/// registry: the floating panels keep their own close handler that re-docks
+/// instead of closing. Shares `confirm_quit` with File > Exit.
+pub(super) fn wire_main_window_close_guard(window: &MainWindow, context: &ActionContext) {
     window.window().on_close_requested({
         let context = context.clone();
         let weak = window.as_weak();
@@ -68,6 +67,12 @@ pub(super) fn wire_shell_actions(window: &MainWindow, context: &ActionContext) {
             prepare_quit(&context, &window)
         }
     });
+}
+
+pub(super) fn wire_shell_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<EditorBridge>();
+    let actions = surface.global::<crate::EditorActions>();
 
     // File > Exit: the menu-driven equivalent of the OS close button. The
     // native close-requested hook only fires from an OS window-manager
@@ -112,18 +117,13 @@ pub(super) fn wire_shell_actions(window: &MainWindow, context: &ActionContext) {
         }
     });
 
-    // Focus THIS window's own root scope. Wired locally (not through the floating
-    // forwarders) so each window re-arms its own root: popup search fields call
-    // it before show() so Slint captures the root scope as the popup's
-    // focus-item-in-parent and every close path restores focus here, clearing
-    // text-input-focused and unwedging the window's focus chain.
+    // Focus THIS window's own root scope, so each window re-arms its own root:
+    // popup search fields call it before show() so Slint captures the root scope
+    // as the popup's focus-item-in-parent and every close path restores focus
+    // here, clearing text-input-focused and unwedging the window's focus chain.
     actions.on_focus_window_root({
-        let weak = window.as_weak();
-        move || {
-            if let Some(window) = weak.upgrade() {
-                window.invoke_give_root_focus();
-            }
-        }
+        let handle = surface.handle();
+        move || handle.give_root_focus()
     });
 
     // A field gained/lost keyboard focus. The native macOS menu bar is

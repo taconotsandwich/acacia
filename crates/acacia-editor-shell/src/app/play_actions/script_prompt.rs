@@ -7,6 +7,8 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::{EditorActions, EditorBridge, MainWindow};
 
+use super::super::action_surface::ActionSurface;
+
 /// Which of the project's two compiled halves the proactive gate found out of
 /// date. Both are checked on every enter, because a project may author C# and
 /// Rust at once and a prompt that named only one of them would send the user
@@ -147,11 +149,12 @@ fn close_script_rebuild_prompt(window: &MainWindow) {
 /// closures keeps this half context-free, so the prompt's state transitions are
 /// exercised headlessly.
 pub(in crate::app) fn install_script_rebuild_decisions(
-    window: &MainWindow,
+    surface: ActionSurface<'_>,
     rebuild: impl Fn(&MainWindow) + 'static,
     play_anyway: impl Fn(&MainWindow) + 'static,
 ) {
-    let actions = window.global::<EditorActions>();
+    let window = surface.main_window();
+    let actions = surface.global::<EditorActions>();
 
     actions.on_script_rebuild_confirm({
         let weak = window.as_weak();

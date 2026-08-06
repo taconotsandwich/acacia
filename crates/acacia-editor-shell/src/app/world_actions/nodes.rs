@@ -1,7 +1,8 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{
     apply_live_node_edit, asset_id_for_path, reveal_created_asset, run_command,
 };
@@ -10,8 +11,9 @@ use super::super::project_paths::{node_asset_stem, unique_asset_stem};
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::ActionContext;
 
-pub(super) fn wire_world_node_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_create_node_preset({
         let context = context.clone();

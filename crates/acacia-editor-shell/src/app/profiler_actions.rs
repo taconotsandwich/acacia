@@ -1,11 +1,8 @@
-use slint::ComponentHandle;
-
-use crate::MainWindow;
-
+use super::action_surface::ActionSurface;
 use super::ActionContext;
 
-pub(super) fn wire_profiler_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_profiler_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let bridge = surface.global::<crate::EditorActions>();
 
     // Pin the detail view to the clicked frame and stop following live.
     bridge.on_select_frame({

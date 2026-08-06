@@ -1,4 +1,4 @@
-use super::floating_wiring::forwarder_block;
+use super::floating_wiring::surface_installed_callbacks;
 
 /// INVARIANT: the panel-tab drag globals that a floating tab reads (the active
 /// flag and the dragged panel id) are mirrored to every floating bridge by
@@ -34,15 +34,14 @@ fn panel_drag_state_is_synced_to_floating_windows() {
     }
 }
 
-/// INVARIANT: the panel-tab drag callbacks are forwarded floating-to-main, like
+/// INVARIANT: the panel-tab drag callbacks are installed on every window, like
 /// every other panel action. The single DockState + drag overlay live on the
 /// MAIN window; a tab dragged in a floating window must reach them or the drag
-/// is a silent no-op. The dock-area origin (which translates the floating
-/// window's window-relative drag coordinates) is forwarded too.
+/// is a silent no-op. The dock-area origin (which the drag handlers use to
+/// translate window-relative coordinates) is installed there too.
 #[test]
 fn panel_drag_callbacks_are_forwarded() {
-    let forwarder_src = include_str!("../floating_forwarders.rs");
-    let forwarders = forwarder_block(forwarder_src);
+    let installed = surface_installed_callbacks();
     for on_ident in [
         "on_panel_drag_started",
         "on_panel_drag_moved",
@@ -51,8 +50,8 @@ fn panel_drag_callbacks_are_forwarded() {
         "on_dock_area_origin",
     ] {
         assert!(
-            forwarders.contains(on_ident),
-            "wire_floating_action_forwarders must forward `{on_ident}` \
+            installed.contains(on_ident),
+            "`{on_ident}` must be installed by an ActionSurface-taking installer \
                  so a floating-window tab drag reaches main"
         );
     }

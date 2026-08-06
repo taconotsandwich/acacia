@@ -2,8 +2,7 @@ use acacia_editor::session::{EditorCommandResult, EditorRefreshHint};
 use acacia_editor::state::{AssetEntry, ConsoleEntry};
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{merge_command_hints, run_command};
 use super::super::console::push_console_entry_synced;
 use super::super::ActionContext;
@@ -84,8 +83,9 @@ pub(super) fn classify_world_asset_drop(assets: &[AssetEntry], asset_id: &str) -
     }
 }
 
-pub(super) fn wire_asset_world_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
     bridge.on_asset_drag_id(|data| asset_drag_id(&data));

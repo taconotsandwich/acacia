@@ -1,18 +1,25 @@
 use slint::{ComponentHandle, SharedString};
 
 use crate::dock;
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::{rollback_failed_float, with_dock_save, with_dock_save_result};
 use crate::app::surface_sync::clear_panel_drag;
 use crate::app::ActionContext;
 
-pub(super) fn wire_panel_drag_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_panel_drag_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_panel_drag_started({
+        let handle = surface.handle();
         let weak = window.as_weak();
         move |panel| {
+            // The tab's own `moved` handler re-reads the armed flag from the
+            // bridge of the window it lives in, so arm that window first; MAIN
+            // then takes the drag over because it owns the single dock state.
+            handle.arm_panel_drag(&panel);
             let Some(window) = weak.upgrade() else {
                 return;
             };
@@ -29,11 +36,13 @@ pub(super) fn wire_panel_drag_actions(window: &MainWindow, context: &ActionConte
 
     actions.on_panel_drag_moved({
         let context = context.clone();
+        let handle = surface.handle();
         let weak = window.as_weak();
         move |x, y| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
+            let (x, y) = handle.point_to_main_window(&window, x, y);
             let bridge = window.global::<EditorBridge>();
             bridge.set_panel_drag_x(x);
             bridge.set_panel_drag_y(y);
@@ -81,11 +90,13 @@ pub(super) fn wire_panel_drag_actions(window: &MainWindow, context: &ActionConte
 
     actions.on_panel_drag_dropped({
         let context = context.clone();
+        let handle = surface.handle();
         let weak = window.as_weak();
         move |x, y| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
+            let (x, y) = handle.point_to_main_window(&window, x, y);
             let panel = window
                 .global::<EditorBridge>()
                 .get_panel_drag_panel_id()
@@ -116,9 +127,7 @@ pub(super) fn wire_panel_drag_actions(window: &MainWindow, context: &ActionConte
                     if did_float {
                         if let Err(error) = context.ui().floating_windows().show_panel(
                             &window,
-                            context.dock(),
-                            context.session(),
-                            context.ui().thumbnails(),
+                            &context,
                             panel.as_str(),
                         ) {
                             rollback_failed_float(&window, &context, panel.as_str(), error);

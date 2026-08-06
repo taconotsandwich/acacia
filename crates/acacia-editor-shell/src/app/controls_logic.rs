@@ -1,21 +1,17 @@
-use slint::{ComponentHandle, SharedString};
+use slint::SharedString;
+
+use super::action_surface::ActionSurface;
 
 /// Wire the `ControlLogic` Slint global to the headless widget math in
 /// `acacia-ui-controls`, so the editor's native controls map pointers and format
 /// values through the same implementation as the runtime UI kit.
 ///
 /// Slint globals are per-component-instance, so this runs once for EVERY window
-/// the editor creates -- the main window and each floating panel -- mirroring how
-/// the asset drag-payload helpers are wired per window. A window whose
-/// `ControlLogic` is left unwired would silently return `0.0` from every query,
-/// so the wiring is generic over the concrete window handle and called at both
-/// sites.
-pub(crate) fn wire_controls_logic<'a, C>(component: &'a C)
-where
-    C: ComponentHandle,
-    crate::ControlLogic<'a>: slint::Global<'a, C>,
-{
-    let logic = component.global::<crate::ControlLogic>();
+/// the editor creates -- the main window and each floating panel -- like every
+/// other installer in the action registry. A window whose `ControlLogic` is left
+/// unwired would silently return `0.0` from every query.
+pub(crate) fn wire_controls_logic(surface: ActionSurface<'_>) {
+    let logic = surface.global::<crate::ControlLogic>();
 
     // 1:1 pass-throughs: the callback parameter order matches the function's, so
     // the function reference is the whole handler.

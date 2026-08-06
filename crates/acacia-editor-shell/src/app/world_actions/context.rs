@@ -1,7 +1,8 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::super::console::push_console_error;
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::viewport_surfaces::{
@@ -9,9 +10,10 @@ use super::super::viewport_surfaces::{
 };
 use super::super::{ActionContext, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
-pub(super) fn wire_world_context_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<EditorBridge>();
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_world_context_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<EditorBridge>();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_run_managed_command({
         let context = context.clone();

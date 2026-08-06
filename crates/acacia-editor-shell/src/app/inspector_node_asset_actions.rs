@@ -1,12 +1,17 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::ActionContext;
 
-pub(super) fn wire_node_asset_inspector_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_node_asset_inspector_actions(
+    surface: ActionSurface<'_>,
+    context: &ActionContext,
+) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_edit_node_asset_field({
         let context = context.clone();

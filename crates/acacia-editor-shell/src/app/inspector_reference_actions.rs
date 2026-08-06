@@ -1,13 +1,15 @@
 use slint::{ComponentHandle, SharedString};
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::model_helpers::{id_vec, string_model};
 use super::surface_sync::sync_inspector_surfaces;
 use super::ActionContext;
 
-pub(super) fn wire_reference_picker_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_reference_picker_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_reference_picker_opened({
         let context = context.clone();

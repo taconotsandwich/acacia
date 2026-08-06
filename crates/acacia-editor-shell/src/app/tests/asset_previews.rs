@@ -162,7 +162,6 @@ fn ui_document_asset_preview_is_ui_package_gated() {
     .concat();
     let preview_input_src = include_str!("../asset_preview_input.rs");
     let app_src = include_str!("../../app.rs");
-    let application_src = include_str!("../application.rs");
 
     for token in [
         "#[cfg(feature = \"editor-package-acacia-ui\")]\npub(super) fn is_ui_document_preview_asset",
@@ -181,13 +180,14 @@ fn ui_document_asset_preview_is_ui_package_gated() {
             .contains("#[cfg(feature = \"editor-package-acacia-ui\")]\nmod asset_preview_input;"),
         "asset preview input must compile only with the UI editor package"
     );
+    let action_registry_src = include_str!("../action_registry.rs");
     assert!(
-        application_src.contains(
+        action_registry_src.contains(
             "#[cfg(feature = \"editor-package-acacia-ui\")]\nuse super::asset_preview_input::wire_asset_preview_input;"
-        ) && application_src.contains(
-            "#[cfg(feature = \"editor-package-acacia-ui\")]\n        wire_asset_preview_input(&window, &actions);"
+        ) && action_registry_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-ui\")]\n    wire_asset_preview_input(surface, actions);"
         ),
-        "both the asset preview input import and composition-root wiring must be UI-gated"
+        "both the asset preview input import and its registry wiring must be UI-gated"
     );
     assert!(
         preview_input_src.contains("use super::action_context::ActionContext;")

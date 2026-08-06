@@ -1,5 +1,13 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+use super::architecture_contracts::app_rust_sources;
 use super::assets_and_builds::item_has_presence_condition;
 use super::source_contract::{count_sequence, production_tokens};
+
+fn crate_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
 
 /// Pull the `kebab-case` callback names a Slint MenuBar block fires through one
 /// global. Property writes (for example `renaming-node-id = …`) are skipped.
@@ -22,10 +30,10 @@ fn global_callbacks(menubar_src: &str, global: &str) -> std::collections::BTreeS
     names
 }
 
-/// Slice the verbatim MenuBar block out of `dock/region.slint` (the floating
-/// window's copy). The block spans the first `MenuBar {` to the PanelBody
-/// comment that follows it; parsing the source rather than the live component
-/// keeps the test backend-free.
+/// Slice the verbatim MenuBar block out of the floating window's own UI source.
+/// The block spans the first `MenuBar {` to the PanelBody comment that follows
+/// it; parsing the source rather than the live component keeps the test
+/// backend-free.
 fn floating_menubar_block(region_src: &str) -> &str {
     let start = region_src
         .find("MenuBar {")
@@ -37,12 +45,49 @@ fn floating_menubar_block(region_src: &str) -> &str {
     &tail[..end]
 }
 
-/// Slice the `wire_floating_action_forwarders` body out of its owner module.
-pub(super) fn forwarder_block(forwarder_src: &str) -> &str {
-    let start = forwarder_src
-        .find("fn wire_floating_action_forwarders")
-        .expect("forwarder fn must exist");
-    &forwarder_src[start..]
+fn slint_sources(root: &std::path::Path, sources: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(root).expect("read UI source directory") {
+        let path = entry.expect("read UI source entry").path();
+        if path.is_dir() {
+            slint_sources(&path, sources);
+        } else if path.extension().and_then(|extension| extension.to_str()) == Some("slint") {
+            sources.push(path);
+        }
+    }
+}
+
+/// Every `on_<name>` an `ActionSurface`-taking installer wires up. Such an
+/// installer writes the callback onto whichever window its surface names, so a
+/// name that appears here is live on MAIN *and* on every floating panel window;
+/// a callback installed against a bare `&MainWindow` instead would be inert the
+/// moment its panel is floated, because a floating window owns its own instance
+/// of each Slint global.
+///
+/// The app module tree is walked on disk rather than through `include_str!`, so
+/// a newly added installer module is scanned the day it compiles.
+pub(super) fn surface_installed_callbacks() -> BTreeSet<String> {
+    let mut sources = vec![crate_root().join("src/app.rs")];
+    app_rust_sources(&crate_root().join("src/app"), &mut sources);
+
+    let mut installed = BTreeSet::new();
+    for path in sources {
+        let source = std::fs::read_to_string(&path).expect("read app Rust source");
+        if !source.contains("surface: ActionSurface<'_>") {
+            continue;
+        }
+        let mut rest = source.as_str();
+        while let Some(pos) = rest.find(".on_") {
+            rest = &rest[pos + 1..];
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if rest[name.len()..].starts_with('(') {
+                installed.insert(name);
+            }
+        }
+    }
+    installed
 }
 
 #[test]
@@ -182,7 +227,7 @@ fn failed_floating_construction_rolls_back_at_each_caller() {
         (
             "panel toggle",
             include_str!("../dock_actions/panels.rs"),
-            "if let Err(error) = context.ui().floating_windows().show_panel(",
+            ".show_panel(&window, &context, panel.as_str())",
         ),
         (
             "panel drag",
@@ -211,40 +256,96 @@ fn failed_floating_construction_rolls_back_at_each_caller() {
     );
 }
 
-/// Every callback the floating window's MenuBar fires must have a matching
-/// `on_<name>` forwarder in `wire_floating_action_forwarders`, or activating
-/// that menu item from a floated window is a silent no-op (the floating
-/// bridge's callback is unconnected). This is the exact bug class behind the
-/// originally-inert Edit > Project Settings entry; the source-level guard
-/// fails the build if a future MenuBar item is added without its forwarder.
+/// INVARIANT: no panel's actions can be silently unwired for a window class.
+/// Slint globals are per-component-instance, so a callback installed against a
+/// bare `&MainWindow` is live while its panel is docked and inert the moment the
+/// panel is floated -- the exact bug class behind the originally-inert
+/// Edit > Project Settings entry. Every callback a registered panel's own UI
+/// fires (and every callback the floating window's duplicated MenuBar fires)
+/// must therefore be installed by an `ActionSurface`-taking installer, and both
+/// window constructors must run the one registry through such a surface.
+///
+/// The panel list is `acacia_editor::panels::PANELS` and the installer list is
+/// the app module tree on disk, so a panel or installer added tomorrow is
+/// covered without editing this test.
 #[test]
-fn floating_menu_callbacks_are_all_forwarded() {
-    let region_src = super::dock_region_ui_source();
-    let forwarder_src = include_str!("../floating_forwarders.rs");
-    let menubar = floating_menubar_block(region_src);
-    let forwarders = forwarder_block(forwarder_src);
-
-    let mut fired = global_callbacks(menubar, "EditorActions");
-    fired.extend(global_callbacks(menubar, "EditorBridge"));
+fn every_panel_action_is_installed_through_the_shared_action_surface() {
+    let application = std::fs::read_to_string(crate_root().join("src/app/application.rs"))
+        .expect("read application.rs");
+    let dock_floating = std::fs::read_to_string(crate_root().join("src/app/dock_floating.rs"))
+        .expect("read dock_floating.rs");
     assert!(
-        fired.contains("enter-play")
-            && fired.contains("select-project-settings")
-            && fired.contains("toggle-panel"),
-        "sanity: parsed MenuBar should fire the known Edit/Window callbacks: {fired:?}"
+        application.contains("wire_actions(ActionSurface::main(&window), &actions);"),
+        "the composition root must install the registry against the main window's surface"
+    );
+    assert!(
+        dock_floating
+            .contains("wire_actions(ActionSurface::floating(&floating, window), actions);"),
+        "the floating-panel constructor must install the same registry against each \
+         float's own surface, not mirror MAIN's globals"
     );
 
-    let missing: Vec<&String> = fired
+    let ui_root = crate_root().join("ui");
+    let mut fired: BTreeMap<String, BTreeSet<&'static str>> = BTreeMap::new();
+    for panel in acacia_editor::panels::PANELS {
+        let file = ui_root
+            .join("panels")
+            .join(format!("{}.slint", panel.id.replace('-', "_")));
+        let source = std::fs::read_to_string(&file).unwrap_or_else(|err| {
+            panic!(
+                "registered panel `{}` must have a UI source at {}: {err}",
+                panel.id,
+                file.display()
+            )
+        });
+        for global in ["EditorActions", "EditorBridge"] {
+            for name in global_callbacks(&source, global) {
+                fired.entry(name).or_default().insert(panel.id);
+            }
+        }
+    }
+    // The panel roots delegate most of their chrome to sibling components in the
+    // same subtree (hierarchy rows, asset grids, the Inspector's editors), and a
+    // callback fired from one of those is just as inert on a float, so the whole
+    // subtree counts as panel surface.
+    let mut panel_sources = Vec::new();
+    slint_sources(&ui_root.join("panels"), &mut panel_sources);
+    for file in panel_sources {
+        let source = std::fs::read_to_string(&file).expect("read panel UI source");
+        for global in ["EditorActions", "EditorBridge"] {
+            for name in global_callbacks(&source, global) {
+                fired.entry(name).or_default().insert("panel ui subtree");
+            }
+        }
+    }
+
+    let floating_window = std::fs::read_to_string(ui_root.join("dock/floating_window.slint"))
+        .expect("read floating_window.slint");
+    let menubar = floating_menubar_block(&floating_window);
+    for global in ["EditorActions", "EditorBridge"] {
+        for name in global_callbacks(menubar, global) {
+            fired.entry(name).or_default().insert("floating menu bar");
+        }
+    }
+    assert!(
+        fired.contains_key("enter-play")
+            && fired.contains_key("select-project-settings")
+            && fired.contains_key("toggle-panel")
+            && fired.contains_key("select-node-at"),
+        "sanity: the parsed panels and MenuBar should fire the known callbacks: {:?}",
+        fired.keys().collect::<Vec<_>>()
+    );
+
+    let installed = surface_installed_callbacks();
+    let missing: Vec<String> = fired
         .iter()
-        .filter(|name| {
-            let on_ident = format!("on_{}", name.replace('-', "_"));
-            !forwarders.contains(&on_ident)
-        })
+        .filter(|(name, _)| !installed.contains(&format!("on_{}", name.replace('-', "_"))))
+        .map(|(name, sources)| format!("{name} (fired by {sources:?})"))
         .collect();
     assert!(
         missing.is_empty(),
-        "floating MenuBar fires callbacks with no forwarder in \
-             wire_floating_action_forwarders (their menu items are inert on a \
-             floated window): {missing:?}"
+        "these callbacks have no installer taking an ActionSurface, so they are inert \
+         on a floated window: {missing:?}"
     );
 }
 

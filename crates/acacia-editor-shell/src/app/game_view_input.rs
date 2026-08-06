@@ -3,19 +3,21 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::game_view::game_view_point_to_buffer_px;
 use super::viewport_input::ViewportInput;
 use super::viewport_play_input::{play_key_name, play_text_input, update_play_buttons};
 use super::ActionContext;
 
 pub(super) fn wire_game_view_input(
-    window: &MainWindow,
+    surface: ActionSurface<'_>,
     context: &ActionContext,
     input: &Rc<RefCell<ViewportInput>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let window = surface.main_window();
+    let bridge = surface.global::<EditorBridge>();
 
     bridge.on_game_view_pointer({
         let input = Rc::clone(input);

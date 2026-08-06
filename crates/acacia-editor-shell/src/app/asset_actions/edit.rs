@@ -1,15 +1,15 @@
 use acacia_editor::state::ConsoleEntry;
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{parse_labels, run_command};
 use super::super::console::{push_console_entry_synced, push_console_info};
 use super::super::project_paths::{project_relative_path, selected_asset_paths};
 use super::super::ActionContext;
 
-pub(super) fn wire_asset_edit_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_rename_asset({
         let context = context.clone();

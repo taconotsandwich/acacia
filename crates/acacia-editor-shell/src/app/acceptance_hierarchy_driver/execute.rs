@@ -95,25 +95,28 @@ pub(super) fn execute(
     let invocation = Rc::new(RefCell::new(None));
     let command = Rc::new(RefCell::new(None));
 
-    super::super::world_actions::install_drop_node_dispatch(&ui, {
-        let session = Rc::clone(&session);
-        let invocation_count = Rc::clone(&invocation_count);
-        let invocation = Rc::clone(&invocation);
-        let command = Rc::clone(&command);
-        move |window, source_id, target_id, position| {
-            invocation_count.set(invocation_count.get().saturating_add(1));
-            invocation.replace(Some(DropInvocation {
-                source_id: source_id.clone(),
-                target_id: target_id.clone(),
-                drop_zone: callback_zone(position),
-            }));
-            let result = session
-                .borrow_mut()
-                .move_node(&source_id, &target_id, position);
-            sync_callback_surfaces(window, &session);
-            command.replace(Some(result));
-        }
-    });
+    super::super::world_actions::install_drop_node_dispatch(
+        crate::app::action_surface::ActionSurface::main(&ui),
+        {
+            let session = Rc::clone(&session);
+            let invocation_count = Rc::clone(&invocation_count);
+            let invocation = Rc::clone(&invocation);
+            let command = Rc::clone(&command);
+            move |window, source_id, target_id, position| {
+                invocation_count.set(invocation_count.get().saturating_add(1));
+                invocation.replace(Some(DropInvocation {
+                    source_id: source_id.clone(),
+                    target_id: target_id.clone(),
+                    drop_zone: callback_zone(position),
+                }));
+                let result = session
+                    .borrow_mut()
+                    .move_node(&source_id, &target_id, position);
+                sync_callback_surfaces(window, &session);
+                command.replace(Some(result));
+            }
+        },
+    );
 
     ui.global::<EditorBridge>()
         .set_world_hierarchy_drag_active(true);

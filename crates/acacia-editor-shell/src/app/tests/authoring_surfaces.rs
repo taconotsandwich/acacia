@@ -104,7 +104,6 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     let hierarchy_src = super::hierarchy_ui_source();
     let viewport_src = include_str!("../../../ui/panels/viewport.slint");
     let asset_preview_src = include_str!("../../../ui/panels/asset_preview.slint");
-    let floating_forwarders_src = include_str!("../floating_forwarders.rs");
     let asset_structure_actions_src = include_str!("../asset_structure_actions.rs");
     let viewport_preview_src = [
         include_str!("../viewport_preview.rs"),
@@ -113,6 +112,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     .concat();
     let viewport_input_src = include_str!("../viewport_input.rs");
     let viewport_context_src = include_str!("../viewport_context.rs");
+    let world_context_src = include_str!("../world_actions/context.rs");
     let viewport_surfaces_src = include_str!("../viewport_surfaces.rs");
     let sinks_src = include_str!("../../dock/sinks.rs");
     let preview_sink_src = include_str!("../../dock/sinks/preview.rs");
@@ -218,7 +218,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
             && viewport_surfaces_src.contains("kind == \"world\"")
             && viewport_context_src
                 .contains("sync_hierarchies_surfaces(window, floating_windows, &snapshot);")
-            && floating_forwarders_src.contains("forward_state1!(on_set_viewport_context"),
+            && world_context_src.contains("bridge.on_set_viewport_context({"),
         "Viewport presentation must validate the world-only context while context orchestration rebuilds hierarchy targets"
     );
     assert!(
@@ -242,7 +242,7 @@ fn game_view_input_is_split_from_world_viewport_input() {
         "Game View input forwarding must have a focused app module"
     );
     assert!(
-        viewport_input_src.contains("wire_game_view_input(window, context, input);"),
+        viewport_input_src.contains("wire_game_view_input(surface, context, input);"),
         "world viewport input wiring must delegate Game View input forwarding"
     );
     assert!(
@@ -280,7 +280,7 @@ fn asset_structure_actions_are_split_from_world_hierarchy_actions() {
         "Asset Structure callbacks must have a focused app module"
     );
     assert!(
-        world_actions_src.contains("wire_asset_structure_actions(window, actions);"),
+        world_actions_src.contains("wire_asset_structure_actions(surface, actions);"),
         "world action wiring must delegate Asset Structure callbacks"
     );
     for callback in [
@@ -308,10 +308,10 @@ fn world_actions_are_split_by_domain() {
     let nodes_src = include_str!("../world_actions/nodes.rs");
 
     for delegate in [
-        "context::wire_world_context_actions(window, actions);",
-        "nodes::wire_world_node_actions(window, actions);",
-        "hierarchy::wire_world_hierarchy_actions(window, actions);",
-        "wire_asset_structure_actions(window, actions);",
+        "context::wire_world_context_actions(surface, actions);",
+        "nodes::wire_world_node_actions(surface, actions);",
+        "hierarchy::wire_world_hierarchy_actions(surface, actions);",
+        "wire_asset_structure_actions(surface, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),

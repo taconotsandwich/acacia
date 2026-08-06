@@ -2,14 +2,16 @@ use acacia_console::CommandResult;
 use acacia_editor::state::ConsoleEntry;
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::console::sync_console;
 use super::ActionContext;
 
-pub(super) fn wire_console_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_console_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_select_log({
         let context = context.clone();

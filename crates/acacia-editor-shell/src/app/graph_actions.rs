@@ -7,8 +7,9 @@
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use slint::{ComponentHandle, SharedString};
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::graph_surface::{
     graph_drag_snap_surface, graph_elements_in_rect_surface, graph_guide_rows,
@@ -16,8 +17,9 @@ use super::graph_surface::{
 };
 use super::ActionContext;
 
-pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
-    let bridge = window.global::<EditorBridge>();
+pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<EditorBridge>();
 
     bridge.on_graph_select_element({
         let weak = window.as_weak();

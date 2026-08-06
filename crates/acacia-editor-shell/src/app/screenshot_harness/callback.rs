@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::action_surface::ActionSurface;
 use crate::app::play_actions::script_prompt::{
     install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
 };
@@ -51,7 +52,7 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
         .expect("install the headless Slint software platform");
     let ui = MainWindow::new().expect("construct MainWindow on the headless platform");
 
-    crate::app::controls_logic::wire_controls_logic(&ui);
+    crate::app::controls_logic::wire_controls_logic(ActionSurface::main(&ui));
     let logic = ui.global::<crate::ControlLogic>();
     let value = Cell::new(40.0_f32);
 
@@ -110,7 +111,7 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
     let editor_session = Rc::new(RefCell::new(editor_session));
     let last_drop_result = Rc::new(RefCell::new(None));
 
-    crate::app::world_actions::install_drop_node_dispatch(&ui, {
+    crate::app::world_actions::install_drop_node_dispatch(ActionSurface::main(&ui), {
         let editor_session = Rc::clone(&editor_session);
         let last_drop_result = Rc::clone(&last_drop_result);
         move |window, source_id, target_id, position| {
@@ -326,7 +327,7 @@ fn headless_stale_script_prompt_gates_play_entry() {
 
     let decisions = Rc::new(RefCell::new(Vec::<&'static str>::new()));
     install_script_rebuild_decisions(
-        &ui,
+        ActionSurface::main(&ui),
         {
             let decisions = Rc::clone(&decisions);
             move |_| decisions.borrow_mut().push("rebuild")

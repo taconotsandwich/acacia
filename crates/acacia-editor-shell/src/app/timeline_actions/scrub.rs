@@ -1,12 +1,12 @@
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::viewport_reflect::{end_timeline_scrub, preview_timeline_at};
 use super::super::ActionContext;
 
-pub(super) fn wire_timeline_scrub_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_timeline_scrub_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_timeline_scrub({
         let context = context.clone();

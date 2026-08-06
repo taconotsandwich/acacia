@@ -222,7 +222,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                     "tests::help_text_is_stable",
                     "app::screenshot_harness::callback::headless_slint_callbacks_drive_exact_product_state_transitions",
                     "app::screenshot_harness::callback::deferred_inspector_blur_never_commits_to_an_equal_value_replacement_target",
-                    "app::screenshot_harness::package_forwarding::floating_package_forwarders_match_the_compiled_action_surface_inventory",
+                    "app::tests::floating_wiring::every_panel_action_is_installed_through_the_shared_action_surface",
                     "app::screenshot_harness::surface_placement::node_active_toggle_is_reachable_only_from_the_inspector_header",
                     "app::tests::inspector_wiring::equal_value_selection_swap_keeps_edits_on_the_captured_identity",
                     "app::tests::inspector_wiring::inspector_authoring_matches_the_shared_world_driver_contract",
@@ -239,7 +239,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "app::screenshot_harness::editor::render_editor_screenshot",
             ])
             .with_passed_inventory_digest(
-                "9d08f004d76b2910f496495b5d8c6c3707960802c6a42d1cb3d7d52c29dca4da",
+                "a64eb27d0c39f442e4b6c4fca7c275a967527e57a80657b68629a7978a17ce49",
             )
             .unix_only(),
             ],

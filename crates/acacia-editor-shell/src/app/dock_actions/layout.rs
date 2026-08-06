@@ -1,13 +1,13 @@
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::{with_dock, with_dock_save};
 use crate::app::viewport_context::sync_viewport_context_from_dock;
 use crate::app::ActionContext;
 
-pub(super) fn wire_dock_layout_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_dock_layout_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_dock_area_resized({
         let context = context.clone();

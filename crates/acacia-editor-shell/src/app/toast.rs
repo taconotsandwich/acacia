@@ -6,6 +6,8 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::{EditorBridge, MainWindow, ToastEntry};
 
+use super::action_surface::ActionSurface;
+
 /// Toast severity. Maps 1:1 onto the "info"/"warn"/"error" `kind` strings the
 /// Slint `ToastChip` reads to pick its icon/tint, mirroring `LogRow.level`'s
 /// three-way split.
@@ -100,8 +102,9 @@ impl ToastQueue {
         });
     }
 
-    pub(super) fn wire_actions(&self, window: &MainWindow) {
-        let bridge = window.global::<EditorBridge>();
+    pub(super) fn wire_actions(&self, surface: ActionSurface<'_>) {
+        let window = surface.main_window();
+        let bridge = surface.global::<EditorBridge>();
         let state = Rc::downgrade(&self.state);
         let weak_window = window.as_weak();
         bridge.on_dismiss_toast(move |id| {

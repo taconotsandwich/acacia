@@ -17,6 +17,7 @@ use crate::*;
 pub(crate) mod acceptance_hierarchy_driver;
 mod action_context;
 mod action_registry;
+mod action_surface;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 mod animation_actions;
 mod app_state;
@@ -34,7 +35,6 @@ mod console_actions;
 mod controls_logic;
 mod dock_actions;
 mod dock_floating;
-mod floating_forwarders;
 mod floating_windows;
 mod game_view;
 mod game_view_input;

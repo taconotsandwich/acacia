@@ -1,15 +1,17 @@
 use acacia_editor::session::EditorRefreshHint;
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::project_paths::project_relative_path;
 use super::super::surface_sync::sync_hints_surfaces;
 use super::super::ActionContext;
 
-pub(super) fn wire_asset_browser_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_select_asset({
         let context = context.clone();

@@ -1,14 +1,19 @@
 use acacia_editor::state::DropPosition;
 use slint::{ComponentHandle, Model, SharedString};
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
 use super::{apply_refresh, ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
-pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_ui_document_inspector_actions(
+    surface: ActionSurface<'_>,
+    context: &ActionContext,
+) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
 
     actions.on_select_ui_element({
         let context = context.clone();
