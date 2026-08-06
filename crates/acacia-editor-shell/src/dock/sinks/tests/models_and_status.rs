@@ -200,34 +200,19 @@ fn debugger_rows_include_reload_state_policy_and_runtime_errors() {
 /// inspector target changes — including the undo/redo of a `select_node`, which
 /// emits `Inspector` (not `Assets`). Without this, undoing back to an asset
 /// target leaves the header's path subtitle one refresh stale. The bridge
-/// setters need a live window, so this asserts the wiring at the source level
-/// (mirroring the popup-focus invariant tests in `main.rs`).
+/// setters need a live window, so this asserts the participation the hint
+/// dispatches rather than the pass itself.
 #[test]
 fn inspector_hint_republishes_asset_selection_for_header_subtitle() {
-    let src = include_str!("../../sinks.rs");
-    let hints_fn = src
-        .find("pub fn sync_hints(")
-        .expect("sync_hints must exist");
-    let body = &src[hints_fn..];
-    let arm = body
-        .find("EditorRefreshHint::Inspector =>")
-        .expect("sync_hints must have an Inspector hint arm");
-    // The arm body runs up to the next hint arm; the asset-selection refresh
-    // must live inside it so it shares the inspector's refresh pass.
-    let arm_body_start = body[arm..]
-        .find('{')
-        .map(|i| arm + i)
-        .expect("Inspector arm must have a body");
-    let next_arm = body[arm_body_start..]
-        .find("EditorRefreshHint::")
-        .map(|i| arm_body_start + i)
-        .unwrap_or(body.len());
-    let arm_body = &body[arm_body_start..next_arm];
+    let dispatched: Vec<&str> = hint_setters(&EditorRefreshHint::Inspector)
+        .map(|setter| setter.name)
+        .collect();
+
     assert!(
-        arm_body.contains("set_asset_selection("),
-        "the Inspector refresh-hint arm must call set_asset_selection so the \
+        dispatched.contains(&"set_asset_selection"),
+        "the Inspector refresh hint must dispatch set_asset_selection so the \
              header's selected-asset-path subtitle refreshes in the same pass as \
-             the selection restore"
+             the selection restore; it dispatches {dispatched:?}"
     );
 }
 

@@ -232,14 +232,14 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                     "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
                     "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
                 ],
-                735,
+                738,
             )
             .with_expected_ignored(vec![
                 "app::screenshot_harness::build::render_build_panel_screenshot",
                 "app::screenshot_harness::editor::render_editor_screenshot",
             ])
             .with_passed_inventory_digest(
-                "046ea014ba0c234804e0a0c04aada9095fda0298d966df146982140d00ae42ba",
+                "7f66cccfa036cb4686ac529237bef33c539bf521e103ad79f7f65f6c40ada19f",
             )
             .unix_only(),
             ],

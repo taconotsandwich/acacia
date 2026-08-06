@@ -13,6 +13,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
 
 use crate::dock::bind::DockState;
+use crate::dock::sinks::verify_panel_sink_bindings;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::{EditorBridge, MainWindow};
 
@@ -80,6 +81,12 @@ pub(super) struct EditorApplication {
 
 impl EditorApplication {
     pub(super) fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        // Panel refreshes are dispatched from the editor's panel registry, so a
+        // registry panel with no sink binding (or a binding for a panel that no
+        // longer exists) would silently stop refreshing. Fail here instead.
+        verify_panel_sink_bindings()
+            .map_err(|err| std::io::Error::other(format!("panel sink check failed: {err}")))?;
+
         // Route engine events into both the editor console and the launcher's
         // per-project stderr log. `try_init` keeps repeated test setup harmless.
         let (log_tx, log_rx) = LogCollector::channel();
