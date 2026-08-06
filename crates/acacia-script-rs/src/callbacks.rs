@@ -73,16 +73,16 @@ pub trait OnDestroy {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ComponentIds;
+    use crate::ScriptSeams;
     use acacia_ecs::{Entity, World};
 
     /// A context for pure callback-dispatch tests, which never touch the world.
     /// It is backed by leaked storage because `ScriptCtx` holds raw pointers, so
-    /// its `World`/`ComponentIds` must outlive it (a few bytes per test call).
+    /// its `World`/`ScriptSeams` must outlive it (a few bytes per test call).
     fn dispatch_ctx(entity: Entity) -> ScriptCtx {
         let world: &'static mut World = Box::leak(Box::new(World::new()));
-        let ids: &'static ComponentIds = Box::leak(Box::new(ComponentIds::new()));
-        ScriptCtx::new(entity, 0.0, 0.0, 0.0, world, ids)
+        let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
+        ScriptCtx::new(entity, 0.0, 0.0, 0.0, world, seams)
     }
 
     /// Implements all eight callbacks; records the order they fire in. Proves

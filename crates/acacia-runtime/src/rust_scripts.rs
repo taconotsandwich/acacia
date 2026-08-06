@@ -233,13 +233,21 @@ mod wiring {
         register_script_components(&mut app.world, &mut registry)
             .map_err(|err| format!("failed to register native Rust-script components: {err}"))?;
 
+        // Install the script-facing resource allowlist. Its accessors are
+        // instantiated *here*, in the host binary, which is what lets a script in a
+        // plugin dylib reach a resource at all: the plugin's own `TypeId` for a
+        // resource is a different number from the host's, so a script resolves by
+        // canonical name and calls the host's accessor. The same table gates
+        // declared access below, so a declaration and the runtime reach cannot
+        // disagree.
+        registry.set_resource_access(build_resource_access_registry());
+
         // Resolve each script's declared access into a real `acacia_ecs::Access`,
         // now that every script column exists (so a declaration naming a sibling
         // script type resolves). A bad declaration is a hard boot error naming the
         // script, the list, and the offending name. Exclusive scripts (no
         // declared access) are left untouched - the runner runs them alone.
-        let resource_access = build_resource_access_registry();
-        resolve_script_access(&app.world, &mut registry, &resource_access).map_err(|err| {
+        resolve_script_access(&app.world, &mut registry).map_err(|err| {
             format!("failed to resolve native Rust-script declared access: {err}")
         })?;
         app.world.insert_resource(reference_fields);
@@ -367,11 +375,12 @@ mod wiring {
         let mut resources = ResourceAccessRegistry::new();
         // Engine frame time - the canonical script-facing resource (a script reads
         // it for delta/elapsed via `cx.resource::<TimeResource>()`).
-        resources.register::<TimeResource>("TimeResource");
+        resources.register::<TimeResource>();
         #[cfg(feature = "acacia-render")]
-        resources.register::<acacia_gpu::GraphicsRuntimeInfo>(
-            acacia_gpu::GraphicsRuntimeInfo::RESOURCE_NAME,
-        );
+        resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
+        // Input state, when the input package is in the graph.
+        #[cfg(feature = "acacia-input")]
+        resources.register::<acacia_input::InputResource>();
         resources
     }
 

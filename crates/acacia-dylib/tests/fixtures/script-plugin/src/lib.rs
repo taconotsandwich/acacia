@@ -8,18 +8,34 @@
 //! read - across the FFI boundary - how many times `Ticker::update` and
 //! `Ticker::on_destroy` fired, which is how the end-to-end test observes that the
 //! wired lifecycle systems and teardown observer actually reached this library.
+//!
+//! `Ticker::update` also reads the host's `TimeResource` and publishes what it
+//! saw. That read is the only way to exercise resource access from a *real*
+//! plugin: this crate is compiled as its own cargo graph, so every `TypeId` it
+//! mints differs from the host's, and an in-process test - which shares one graph
+//! with the host - cannot tell a working lookup from a broken one.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use acacia_core::{AssetRef, Resource};
 use acacia_dylib::export_lib;
-use acacia_script_rs::{export_scripts, script, NodeRef, OnDestroy, ScriptCtx, Update};
+use acacia_script_rs::{
+    export_scripts, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update,
+};
 
 // The dylib's statics are process-global and shared across every load of this
 // file in the process; `script_plugin_reset` zeroes them so a test can start from
 // a known baseline.
 static UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
 static DESTROY_COUNT: AtomicUsize = AtomicUsize::new(0);
+/// The `delta_time` this library last read out of the host's `TimeResource`,
+/// stored as raw `f32` bits so it can cross the FFI boundary as one integer.
+/// Sentinel `MISSING_DELTA_BITS` means the lookup returned `None`.
+static LAST_DELTA_BITS: AtomicU32 = AtomicU32::new(MISSING_DELTA_BITS);
+
+/// Not a valid `f32` bit pattern this test would ever see: it marks "the script
+/// asked for `TimeResource` and the host handed back nothing".
+const MISSING_DELTA_BITS: u32 = u32::MAX;
 
 /// A marker asset type, so the `#[field] texture: AssetRef<Texture>` below has a
 /// concrete `Resource` to reference. A `Resource` needs no methods.
@@ -56,9 +72,19 @@ struct Ticker {
 }
 
 impl Update for Ticker {
-    fn update(&mut self, _cx: &mut ScriptCtx) {
+    fn update(&mut self, cx: &mut ScriptCtx) {
         self.ticks += 1;
         UPDATE_COUNT.fetch_add(1, Ordering::SeqCst);
+        // Read an engine resource from inside a real plugin dylib. This library is
+        // its own compilation graph, so `TypeId::of::<TimeResource>()` here is a
+        // different number from the host's - the read only works because the host
+        // resolves the resource by name. Record what came back so the host test can
+        // assert it saw the real, host-inserted value.
+        let bits = match cx.resource::<TimeResource>() {
+            Some(time) => time.delta_time.to_bits(),
+            None => MISSING_DELTA_BITS,
+        };
+        LAST_DELTA_BITS.store(bits, Ordering::SeqCst);
     }
 }
 
@@ -83,11 +109,19 @@ pub extern "C" fn script_plugin_destroy_count() -> usize {
     DESTROY_COUNT.load(Ordering::SeqCst)
 }
 
-/// Reset both counters so a test starts from a known baseline.
+/// The `delta_time` this library last read from the host's `TimeResource`, as raw
+/// `f32` bits; `u32::MAX` means the lookup found nothing.
+#[no_mangle]
+pub extern "C" fn script_plugin_last_delta_bits() -> u32 {
+    LAST_DELTA_BITS.load(Ordering::SeqCst)
+}
+
+/// Reset the observations so a test starts from a known baseline.
 #[no_mangle]
 pub extern "C" fn script_plugin_reset() {
     UPDATE_COUNT.store(0, Ordering::SeqCst);
     DESTROY_COUNT.store(0, Ordering::SeqCst);
+    LAST_DELTA_BITS.store(MISSING_DELTA_BITS, Ordering::SeqCst);
 }
 
 // The ordinary plugin manifest, so the acacia-dylib loader accepts this as a
@@ -96,5 +130,10 @@ pub extern "C" fn script_plugin_reset() {
 export_lib! {
     name: "script_plugin",
     version: "0.1.0",
-    exports: [script_plugin_update_count, script_plugin_destroy_count, script_plugin_reset],
+    exports: [
+        script_plugin_update_count,
+        script_plugin_destroy_count,
+        script_plugin_last_delta_bits,
+        script_plugin_reset,
+    ],
 }

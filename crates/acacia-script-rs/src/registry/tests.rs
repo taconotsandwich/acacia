@@ -17,7 +17,7 @@ use crate::abi::{
     SCRIPT_ABI_REVISION,
 };
 use crate::callbacks::Update;
-use crate::ctx::{ComponentIds, ScriptCtx};
+use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::identity::ScriptNameError;
 use crate::mask::Callback;
 

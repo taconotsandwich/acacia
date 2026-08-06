@@ -26,6 +26,7 @@
 //!   ([`RegistryError::ForeignCollision`]).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_ecs::{Access, ComponentTypeId};
 use acacia_scripting_core::{
@@ -36,6 +37,7 @@ use crate::abi::{
     CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
     ScriptManifest, SCRIPT_ABI_REVISION,
 };
+use crate::access::ResourceAccessRegistry;
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 
@@ -265,16 +267,36 @@ impl ScriptTypeEntry {
     }
 }
 
-/// A host-side table of registered Rust script types (a *type* table only).
+/// A host-side table of registered Rust script types (a *type* table only), plus
+/// the host's script-facing resource allowlist.
 #[derive(Default)]
 pub struct NativeScriptRegistry {
     by_id: HashMap<ScriptTypeId, ScriptTypeEntry>,
+    resource_access: Arc<ResourceAccessRegistry>,
 }
 
 impl NativeScriptRegistry {
     /// An empty registry.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Install the host's script-facing resource allowlist.
+    ///
+    /// One table serves both consumers, so a declaration and a live
+    /// `cx.resource::<R>()` can never disagree about what a resource name means:
+    /// [`resolve_script_access`](crate::access::resolve_script_access) resolves
+    /// declared names against it, and every dispatch pass builds its
+    /// [`ScriptSeams`](crate::ScriptSeams) from it. Called once at boot wiring,
+    /// before access resolution.
+    pub fn set_resource_access(&mut self, resources: ResourceAccessRegistry) {
+        self.resource_access = Arc::new(resources);
+    }
+
+    /// The host's script-facing resource allowlist (empty until
+    /// [`set_resource_access`](Self::set_resource_access) runs).
+    pub fn resource_access(&self) -> &Arc<ResourceAccessRegistry> {
+        &self.resource_access
     }
 
     /// Number of registered script types.

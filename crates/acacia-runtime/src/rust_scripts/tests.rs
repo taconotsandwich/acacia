@@ -22,6 +22,8 @@ use acacia_app::app::DylibRegistry;
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 use acacia_app::App;
 #[cfg(feature = "native-plugin-dylib")]
+use acacia_scripting_core::time::TimeResource;
+#[cfg(feature = "native-plugin-dylib")]
 use acacia_scripting_core::PendingScriptFields;
 #[cfg(all(feature = "native-plugin-dylib", feature = "scripting"))]
 use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
@@ -43,10 +45,12 @@ const TICKER: &str = "script_plugin::Ticker";
 fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
     let resources = super::wiring::build_resource_access_registry();
     assert_eq!(
-        resources.resolve(acacia_gpu::GraphicsRuntimeInfo::RESOURCE_NAME),
+        resources
+            .resolve(acacia_gpu::GraphicsRuntimeInfo::RESOURCE_NAME)
+            .map(|accessor| accessor.type_id()),
         Some(TypeId::of::<acacia_gpu::GraphicsRuntimeInfo>())
     );
-    assert_eq!(resources.resolve("GpuDevice"), None);
+    assert!(resources.resolve("GpuDevice").is_none());
 }
 
 /// Build a cdylib fixture under `acacia-dylib/tests/fixtures/<name>` (a sibling
@@ -113,6 +117,21 @@ fn read_counter(app: &App, symbol: &[u8]) -> usize {
         unsafe { registry.symbol_value::<extern "C" fn() -> usize>("script_plugin", symbol) }
             .expect("counter symbol lookup should not error")
             .expect("counter symbol should be present");
+    getter()
+}
+
+/// Read one of the fixture's `u32`-returning exported observations.
+#[cfg(feature = "native-plugin-dylib")]
+fn read_u32(app: &App, symbol: &[u8]) -> u32 {
+    let registry = app
+        .world
+        .get_resource::<DylibRegistry>()
+        .expect("DylibRegistry is present after a plugin load");
+    // SAFETY: the fixture exports this observation as `extern "C" fn() -> u32`.
+    let getter =
+        unsafe { registry.symbol_value::<extern "C" fn() -> u32>("script_plugin", symbol) }
+            .expect("symbol lookup should not error")
+            .expect("symbol should be present");
     getter()
 }
 
@@ -205,6 +224,70 @@ fn native_script_plugin_boots_attaches_updates_and_tears_down() {
         read_counter(&app, b"script_plugin_destroy_count\0"),
         1,
         "the wired teardown observer must run OnDestroy on despawn"
+    );
+}
+
+/// A script inside a real plugin dylib can read an engine resource.
+///
+/// This is the one test that can catch the identity break, and it has to cross a
+/// real dylib boundary to do it: the fixture is compiled as its own cargo graph,
+/// so the `TypeId` it mints for `TimeResource` is a different number from the
+/// host's. Look the resource up by that plugin-local id and the world's resource
+/// map misses, silently, and `cx.resource::<TimeResource>()` hands the script
+/// `None` even though the host inserted the resource. Every in-process test shares
+/// one compilation graph with the host and passes either way.
+///
+/// So: insert `TimeResource` host-side with a distinctive `delta_time`, tick, and
+/// require that the script - over in the dylib - read back that exact value.
+#[cfg(feature = "native-plugin-dylib")]
+#[test]
+fn a_script_in_a_plugin_dylib_reads_an_engine_resource_by_name() {
+    let _fixture_guard = crate::tests::lock_native_plugin_fixture();
+    let dylib = build_fixture("script-plugin");
+    let mut app = App::new();
+    app.load_dylib_plugin(&dylib)
+        .expect("the script plugin should load through the native vehicle");
+    reset_counters(&app);
+
+    // A value no default path produces, so observing it proves the read reached
+    // *this* resource rather than a freshly defaulted one.
+    const DELTA: f32 = 0.1875;
+    app.world.insert_resource(TimeResource {
+        delta_time: DELTA,
+        ..Default::default()
+    });
+
+    wire_native_rust_scripts(&mut app, &[]).expect("wiring a valid script plugin should succeed");
+
+    PendingScriptFields::register(&mut app.world);
+    let entity = app.world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields_with_enabled(
+        TICKER.to_owned(),
+        acacia_scripting_core::field_tlv::encode_fields(&[]),
+        true,
+    );
+    app.world.add_component(entity, pending);
+    run_native_boot_attach(&mut app).expect("boot attach should succeed");
+
+    app.run_once();
+    assert_eq!(
+        read_counter(&app, b"script_plugin_update_count\0"),
+        1,
+        "the script must have ticked, or the resource assertion below is vacuous"
+    );
+
+    let bits = read_u32(&app, b"script_plugin_last_delta_bits\0");
+    assert_ne!(
+        bits,
+        u32::MAX,
+        "the script asked for TimeResource and got nothing: the plugin's TypeId for \
+         it is not the host's, so the lookup must go through the resource name seam"
+    );
+    assert_eq!(
+        f32::from_bits(bits),
+        DELTA,
+        "the script read a TimeResource, but not the one the host inserted"
     );
 }
 

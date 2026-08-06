@@ -48,7 +48,7 @@ use acacia_scripting_core::{
 };
 
 use crate::abi::DeserializeStatus;
-use crate::ctx::ComponentIds;
+use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle;
 use crate::mask::Callback;
@@ -142,7 +142,7 @@ pub fn attach_pending_native_scripts(
     // Attach-time callbacks need a context; build the timing and a fresh resolver
     // once for the whole pass.
     let timing = FrameTiming::read(world);
-    let ids = ComponentIds::new();
+    let seams = ScriptSeams::new(registry.resource_access().clone());
 
     // Phase 2: initialize, insert, consume, and fire callbacks - mutating world.
     for item in staged {
@@ -169,7 +169,7 @@ pub fn attach_pending_native_scripts(
                 // the lifecycle table so the update runner and teardown read it.
                 let lifecycle_active = run_attach_callbacks(
                     world,
-                    &ids,
+                    &seams,
                     item.entity,
                     cid,
                     entry,
@@ -346,7 +346,7 @@ fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, 
 /// teardown's `OnDisable` pairs with this `OnEnable`.
 fn run_attach_callbacks(
     world: &mut World,
-    ids: &ComponentIds,
+    seams: &ScriptSeams,
     entity: Entity,
     cid: ComponentTypeId,
     entry: &ScriptTypeEntry,
@@ -356,7 +356,7 @@ fn run_attach_callbacks(
     if let Some(thunk) = entry.callback(Callback::Awake) {
         invoke_callback(
             world,
-            ids,
+            seams,
             entity,
             cid,
             thunk,
@@ -370,7 +370,7 @@ fn run_attach_callbacks(
         if let Some(thunk) = entry.callback(Callback::OnEnable) {
             invoke_callback(
                 world,
-                ids,
+                seams,
                 entity,
                 cid,
                 thunk,

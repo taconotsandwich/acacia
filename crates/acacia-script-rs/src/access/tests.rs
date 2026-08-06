@@ -142,12 +142,22 @@ fn script_cid(registry: &NativeScriptRegistry, name: &str) -> ComponentTypeId {
         .expect("column registered")
 }
 
-/// A resource allowlist exposing `Time` and `Score`.
+/// A resource allowlist exposing `TimeRes` and `ScoreRes`.
 fn resources() -> ResourceAccessRegistry {
     let mut r = ResourceAccessRegistry::new();
-    r.register::<TimeRes>("Time");
-    r.register::<ScoreRes>("Score");
+    r.register::<TimeRes>();
+    r.register::<ScoreRes>();
     r
+}
+
+/// Installs the allowlist on the registry the way boot wiring does, then
+/// resolves declared access against it.
+fn resolve_access(
+    world: &World,
+    registry: &mut NativeScriptRegistry,
+) -> Result<(), AccessResolveError> {
+    registry.set_resource_access(resources());
+    resolve_script_access(world, registry)
 }
 
 fn resolved<'r>(registry: &'r NativeScriptRegistry, name: &str) -> &'r Access {
@@ -164,12 +174,12 @@ fn resolved<'r>(registry: &'r NativeScriptRegistry, name: &str) -> &'r Access {
 fn resolves_all_four_axes_to_the_right_ids() {
     let cr = [an("Position"), an("Velocity")];
     let cw = [an("Health")];
-    let rr = [an("Time")];
-    let rw = [an("Score")];
+    let rr = [an("TimeRes")];
+    let rw = [an("ScoreRes")];
     let records = [record::<Alpha>("test_game::Alpha", &cr, &cw, &rr, &rw)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("resolves");
+    resolve_access(&world, &mut registry).expect("resolves");
 
     let access = resolved(&registry, "test_game::Alpha");
     let self_id = script_cid(&registry, "test_game::Alpha");
@@ -196,7 +206,7 @@ fn self_write_is_auto_added_even_with_only_reads_declared() {
     let records = [record::<Alpha>("test_game::Alpha", &cr, &[], &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("resolves");
+    resolve_access(&world, &mut registry).expect("resolves");
 
     let access = resolved(&registry, "test_game::Alpha");
     let self_id = script_cid(&registry, "test_game::Alpha");
@@ -217,7 +227,7 @@ fn a_script_can_declare_access_to_another_script_type() {
     ];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("resolves");
+    resolve_access(&world, &mut registry).expect("resolves");
 
     let alpha_id = script_cid(&registry, "test_game::Alpha");
     let gamma = resolved(&registry, "test_game::Gamma");
@@ -240,7 +250,7 @@ fn repeated_names_on_one_axis_dedupe_silently() {
     let records = [record::<Alpha>("test_game::Alpha", &cr, &[], &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("dedupes, no error");
+    resolve_access(&world, &mut registry).expect("dedupes, no error");
 
     let access = resolved(&registry, "test_game::Alpha");
     assert_eq!(
@@ -256,9 +266,9 @@ fn resolution_is_idempotent() {
     let records = [record::<Alpha>("test_game::Alpha", &[], &cw, &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("first pass");
+    resolve_access(&world, &mut registry).expect("first pass");
     // A second pass is a clean no-op (the entry already carries an Access).
-    resolve_script_access(&world, &mut registry, &resources()).expect("second pass no-ops");
+    resolve_access(&world, &mut registry).expect("second pass no-ops");
     let access = resolved(&registry, "test_game::Alpha");
     assert_eq!(access.component_writes().len(), 2, "self + Health, once");
 }
@@ -279,7 +289,7 @@ fn overlapping_writes_conflict_disjoint_do_not() {
     ];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("resolves");
+    resolve_access(&world, &mut registry).expect("resolves");
 
     let alpha = resolved(&registry, "test_game::Alpha");
     let beta = resolved(&registry, "test_game::Beta");
@@ -308,7 +318,7 @@ fn cross_script_write_conflicts_with_the_targets_self_write() {
     ];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("resolves");
+    resolve_access(&world, &mut registry).expect("resolves");
 
     let alpha = resolved(&registry, "test_game::Alpha");
     let gamma = resolved(&registry, "test_game::Gamma");
@@ -320,15 +330,15 @@ fn cross_script_write_conflicts_with_the_targets_self_write() {
 
 #[test]
 fn overlapping_resource_writes_conflict() {
-    let a_rw = [an("Score")];
-    let b_rr = [an("Score")];
+    let a_rw = [an("ScoreRes")];
+    let b_rr = [an("ScoreRes")];
     let records = [
         record::<Alpha>("test_game::Alpha", &[], &[], &[], &a_rw),
         record::<Beta>("test_game::Beta", &[], &[], &b_rr, &[]),
     ];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("resolves");
+    resolve_access(&world, &mut registry).expect("resolves");
     assert!(resolved(&registry, "test_game::Alpha")
         .conflicts_with(resolved(&registry, "test_game::Beta")));
 }
@@ -340,7 +350,7 @@ fn a_script_with_no_declarations_stays_exclusive_and_unresolved() {
     let records = [record::<Alpha>("test_game::Alpha", &[], &[], &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    resolve_script_access(&world, &mut registry, &resources()).expect("no-op for exclusive");
+    resolve_access(&world, &mut registry).expect("no-op for exclusive");
 
     let entry = registry
         .get(ScriptTypeId::from_name("test_game::Alpha"))
@@ -360,7 +370,7 @@ fn unknown_component_names_script_list_and_name() {
     let records = [record::<Alpha>("test_game::Alpha", &cr, &[], &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    let err = resolve_script_access(&world, &mut registry, &resources()).unwrap_err();
+    let err = resolve_access(&world, &mut registry).unwrap_err();
     assert_eq!(
         err,
         AccessResolveError::UnknownComponent {
@@ -388,7 +398,7 @@ fn unknown_resource_names_script_list_and_name() {
     let records = [record::<Alpha>("test_game::Alpha", &[], &[], &[], &rw)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    let err = resolve_script_access(&world, &mut registry, &resources()).unwrap_err();
+    let err = resolve_access(&world, &mut registry).unwrap_err();
     assert_eq!(
         err,
         AccessResolveError::UnknownResource {
@@ -407,7 +417,7 @@ fn declaring_access_to_own_type_is_a_hard_error() {
     let records = [record::<Alpha>("test_game::Alpha", &[], &cw, &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    let err = resolve_script_access(&world, &mut registry, &resources()).unwrap_err();
+    let err = resolve_access(&world, &mut registry).unwrap_err();
     assert_eq!(
         err,
         AccessResolveError::SelfAccess {
@@ -426,7 +436,7 @@ fn component_in_both_read_and_write_is_a_conflict() {
     let records = [record::<Alpha>("test_game::Alpha", &cr, &cw, &[], &[])];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    let err = resolve_script_access(&world, &mut registry, &resources()).unwrap_err();
+    let err = resolve_access(&world, &mut registry).unwrap_err();
     assert_eq!(
         err,
         AccessResolveError::ComponentReadWriteConflict {
@@ -438,17 +448,17 @@ fn component_in_both_read_and_write_is_a_conflict() {
 
 #[test]
 fn resource_in_both_read_and_write_is_a_conflict() {
-    let rr = [an("Score")];
-    let rw = [an("Score")];
+    let rr = [an("ScoreRes")];
+    let rw = [an("ScoreRes")];
     let records = [record::<Alpha>("test_game::Alpha", &[], &[], &rr, &rw)];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    let err = resolve_script_access(&world, &mut registry, &resources()).unwrap_err();
+    let err = resolve_access(&world, &mut registry).unwrap_err();
     assert_eq!(
         err,
         AccessResolveError::ResourceReadWriteConflict {
             script: "test_game::Alpha".to_owned(),
-            name: "Score".to_owned(),
+            name: "ScoreRes".to_owned(),
         }
     );
 }
@@ -465,7 +475,7 @@ fn a_bad_declaration_leaves_the_whole_pass_unresolved() {
     ];
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
-    assert!(resolve_script_access(&world, &mut registry, &resources()).is_err());
+    assert!(resolve_access(&world, &mut registry).is_err());
     assert!(registry
         .get(ScriptTypeId::from_name("test_game::Alpha"))
         .unwrap()
@@ -484,16 +494,56 @@ fn a_bad_declaration_leaves_the_whole_pass_unresolved() {
 fn resource_registry_maps_names_to_real_type_ids() {
     let mut r = ResourceAccessRegistry::new();
     assert!(r.is_empty());
-    r.register::<TimeRes>("Time");
-    r.register::<ScoreRes>("Score");
+    r.register::<TimeRes>();
+    r.register::<ScoreRes>();
     assert_eq!(r.len(), 2);
-    assert_eq!(r.resolve("Time"), Some(TypeId::of::<TimeRes>()));
-    assert_eq!(r.resolve("Score"), Some(TypeId::of::<ScoreRes>()));
-    assert_eq!(r.resolve("Absent"), None);
+    assert_eq!(
+        r.resolve("TimeRes").map(|a| a.type_id()),
+        Some(TypeId::of::<TimeRes>())
+    );
+    assert_eq!(
+        r.resolve("ScoreRes").map(|a| a.type_id()),
+        Some(TypeId::of::<ScoreRes>())
+    );
+    assert!(r.resolve("Absent").is_none());
     // Distinct resources map to distinct ids.
-    let ids: HashSet<TypeId> = ["Time", "Score"]
+    let ids: HashSet<TypeId> = ["TimeRes", "ScoreRes"]
         .iter()
         .filter_map(|n| r.resolve(n))
+        .map(|a| a.type_id())
         .collect();
     assert_eq!(ids.len(), 2);
+}
+
+/// The name a resource is registered under is derived, never spelled - so the
+/// host's key and a script's lookup cannot drift apart.
+#[test]
+fn resource_registry_keys_on_the_derived_canonical_name() {
+    let mut r = ResourceAccessRegistry::new();
+    r.register::<TimeRes>();
+    assert_eq!(resource_name::<TimeRes>(), "TimeRes");
+    assert!(r.resolve(resource_name::<TimeRes>()).is_some());
+    // Not the fully-qualified path: the plugin's module path differs from ours.
+    assert!(std::any::type_name::<TimeRes>().contains("::"));
+    assert!(r.resolve(std::any::type_name::<TimeRes>()).is_none());
+}
+
+/// The accessors are instantiated where `register` is called - host side - so
+/// they read the world through *host* type ids, whoever calls them.
+#[test]
+fn resource_accessors_reach_the_live_world() {
+    let mut world = World::new();
+    world.insert_resource(ScoreRes);
+    let mut r = ResourceAccessRegistry::new();
+    r.register::<TimeRes>();
+    r.register::<ScoreRes>();
+
+    let addr = (&mut world as *mut World).cast::<core::ffi::c_void>();
+    let score = r.resolve("ScoreRes").expect("exposed");
+    assert!(unsafe { (score.read_fn())(addr) }.is_some());
+    assert!(unsafe { (score.write_fn())(addr) }.is_some());
+    // Exposed but never inserted: the accessor runs and reports absence.
+    let time = r.resolve("TimeRes").expect("exposed");
+    assert!(unsafe { (time.read_fn())(addr) }.is_none());
+    assert!(unsafe { (time.write_fn())(addr) }.is_none());
 }

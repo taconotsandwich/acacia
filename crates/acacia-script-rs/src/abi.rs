@@ -16,7 +16,9 @@
 //! - A [`ScriptCtx`] never crosses the ABI *by value*; it crosses only as an
 //!   opaque `*mut ScriptCtx` that a thunk casts back to `&mut ScriptCtx` before
 //!   calling the script's trait method. Both the plugin and the host link the
-//!   same `acacia-script-rs`, so the pointee layout is identical on both sides.
+//!   same `acacia-script-rs`, so the pointee layout is identical on both sides -
+//!   which makes that layout, and the meaning of every field in it, part of this
+//!   contract: changing either bumps [`SCRIPT_ABI_REVISION`].
 //! - A callback thunk slot is *null exactly when* the script does not implement
 //!   that callback trait. [`ScriptRecord::callback_mask`] must agree with the
 //!   null-ness of every slot; the host [`crate::registry`] rejects any manifest
@@ -60,7 +62,7 @@ use crate::ctx::ScriptCtx;
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xD7CE_4B3A;
+pub const SCRIPT_ABI_REVISION: u32 = 0xB1F0_6C2E;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -425,7 +427,7 @@ mod tests {
 
     #[test]
     fn abi_revision_is_pinned() {
-        assert_eq!(SCRIPT_ABI_REVISION, 0xD7CE_4B3A);
+        assert_eq!(SCRIPT_ABI_REVISION, 0xB1F0_6C2E);
     }
 
     #[test]

@@ -21,7 +21,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::time::TimeResource;
 
 use crate::abi::CallbackThunk;
-use crate::ctx::{ComponentIds, ScriptCtx};
+use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
 
 /// RAII guard that opens a deferred-command window on construction and closes it
@@ -100,7 +100,7 @@ impl FrameTiming {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn invoke_callback(
     world: &mut World,
-    ids: &ComponentIds,
+    seams: &ScriptSeams,
     entity: Entity,
     cid: ComponentTypeId,
     thunk: CallbackThunk,
@@ -120,7 +120,7 @@ pub(crate) fn invoke_callback(
         timing.fixed_delta_time,
         timing.elapsed,
         world,
-        ids,
+        seams,
     );
 
     // SAFETY (AssertUnwindSafe): on a caught panic we discard `ctx` and never
@@ -160,13 +160,13 @@ pub(crate) fn invoke_callback(
 ///
 /// `cell` must wrap the live world; `access` must be the access the scheduler is
 /// currently enforcing for this node (so the caller is the unique writer of
-/// `cid` and every declared column); `ids` must be live. The caller runs this
+/// `cid` and every declared column); `seams` must be live. The caller runs this
 /// inside the scheduler's per-node dispatch, which upholds all of the above.
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn invoke_callback_declared(
     cell: UnsafeWorldCell<'_>,
     access: &Access,
-    ids: &ComponentIds,
+    seams: &ScriptSeams,
     entity: Entity,
     cid: ComponentTypeId,
     thunk: CallbackThunk,
@@ -181,7 +181,7 @@ pub(crate) unsafe fn invoke_callback_declared(
     let Some(instance) = (unsafe { cell.get_component_ptr_mut_by_id(entity, cid) }) else {
         return false;
     };
-    // SAFETY: the caller's contract makes `cell`/`access`/`ids` live and
+    // SAFETY: the caller's contract makes `cell`/`access`/`seams` live and
     // correctly-scoped for the context's whole life.
     let mut ctx = unsafe {
         ScriptCtx::new_declared(
@@ -191,7 +191,7 @@ pub(crate) unsafe fn invoke_callback_declared(
             timing.elapsed,
             cell,
             access,
-            ids,
+            seams,
             script_name,
             callback,
         )

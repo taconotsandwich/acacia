@@ -115,8 +115,9 @@ fn setup(records: &[ScriptRecord]) -> (NativeScriptRegistry, World) {
         ..Default::default()
     });
     let mut resources = ResourceAccessRegistry::new();
-    resources.register::<TimeResource>("TimeResource");
-    resolve_script_access(&world, &mut registry, &resources).expect("declared access resolves");
+    resources.register::<TimeResource>();
+    registry.set_resource_access(resources);
+    resolve_script_access(&world, &mut registry).expect("declared access resolves");
     (registry, world)
 }
 

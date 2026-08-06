@@ -73,7 +73,8 @@ use acacia_scripting_core::script_commands::{self, apply_core_commands, CoreComm
 use acacia_scripting_core::time::TimeResource;
 
 use crate::abi::CallbackThunk;
-use crate::ctx::ComponentIds;
+use crate::access::ResourceAccessRegistry;
+use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback_declared, DeferredScope, FrameTiming};
 use crate::mask::Callback;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
@@ -134,6 +135,10 @@ pub struct DeclaredScriptNode {
     disabled_cid: ComponentTypeId,
     /// Host-consistent id of the `DisabledByParent` derived flag.
     dbp_cid: ComponentTypeId,
+    /// The host's script-facing resource allowlist, from which this node rebuilds
+    /// its per-pass seams. Owned (an `Arc`) because the node runs on a worker
+    /// thread with no access to the shared registry.
+    resource_access: Arc<ResourceAccessRegistry>,
     /// Structural commands this node's callbacks buffered, drained at the barrier.
     pending: Vec<CoreCommand>,
 }
@@ -148,10 +153,10 @@ impl System for DeclaredScriptNode {
     }
 
     unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
-        // A fresh per-pass id resolver. `ComponentIds` is interior-mutable (hence
+        // Fresh per-pass identity seams. `ScriptSeams` is interior-mutable (hence
         // not stored on this `Send + Sync` node); the exclusive runners rebuild it
         // per pass too.
-        let ids = ComponentIds::new();
+        let seams = ScriptSeams::new(self.resource_access.clone());
         // One deferred window for the whole pass: every structural command a
         // callback issues rides this worker thread's thread-local queue and is
         // applied at the flush barrier, never mid-pass.
@@ -163,10 +168,10 @@ impl System for DeclaredScriptNode {
         match self.stage {
             // SAFETY: `world` wraps the live world and `self.access` is the access
             // the executor is enforcing, so this node is the unique writer of
-            // `self.cid` and every declared write column; `ids` is live.
-            DeclaredStage::Update => unsafe { self.run_update(world, &ids, timing) },
+            // `self.cid` and every declared write column; `seams` is live.
+            DeclaredStage::Update => unsafe { self.run_update(world, &seams, timing) },
             DeclaredStage::FixedUpdate | DeclaredStage::LateUpdate => unsafe {
-                self.run_tick(world, &ids, timing)
+                self.run_tick(world, &seams, timing)
             },
         }
         drop(scope);
@@ -199,11 +204,11 @@ impl DeclaredScriptNode {
     ///
     /// `cell` wraps the live world; `self.access` is the access the executor is
     /// enforcing (making this node the unique writer of `self.cid` and every
-    /// declared write column); `ids` is live.
+    /// declared write column); `seams` is live.
     unsafe fn run_update(
         &self,
         cell: UnsafeWorldCell<'_>,
-        ids: &ComponentIds,
+        seams: &ScriptSeams,
         timing: FrameTiming,
     ) {
         // Active instances, ascending entity index - the deterministic order.
@@ -214,12 +219,12 @@ impl DeclaredScriptNode {
         if let Some(start) = self.start_thunk {
             for entity in self.unstarted(&active) {
                 // SAFETY: `invoke_callback_declared`'s contract - `cell`/`access`/
-                // `ids` live and correctly scoped - holds by this method's own.
+                // `seams` live and correctly scoped - holds by this method's own.
                 unsafe {
                     invoke_callback_declared(
                         cell,
                         &self.access,
-                        ids,
+                        seams,
                         entity,
                         self.cid,
                         start,
@@ -245,7 +250,7 @@ impl DeclaredScriptNode {
                     invoke_callback_declared(
                         cell,
                         &self.access,
-                        ids,
+                        seams,
                         entity,
                         self.cid,
                         update,
@@ -264,7 +269,7 @@ impl DeclaredScriptNode {
     /// # Safety
     ///
     /// Same contract as [`Self::run_update`].
-    unsafe fn run_tick(&self, cell: UnsafeWorldCell<'_>, ids: &ComponentIds, timing: FrameTiming) {
+    unsafe fn run_tick(&self, cell: UnsafeWorldCell<'_>, seams: &ScriptSeams, timing: FrameTiming) {
         let Some(tick) = self.tick_thunk else {
             return;
         };
@@ -286,7 +291,7 @@ impl DeclaredScriptNode {
                 invoke_callback_declared(
                     cell,
                     &self.access,
-                    ids,
+                    seams,
                     entity,
                     self.cid,
                     tick,
@@ -438,6 +443,7 @@ fn make_node(
     started: StartedSet,
     disabled_cid: ComponentTypeId,
     dbp_cid: ComponentTypeId,
+    resource_access: Arc<ResourceAccessRegistry>,
 ) -> DeclaredScriptNode {
     let suffix = match stage {
         DeclaredStage::Update => "update",
@@ -459,6 +465,7 @@ fn make_node(
         started,
         disabled_cid,
         dbp_cid,
+        resource_access,
         pending: Vec::new(),
     }
 }
@@ -489,6 +496,7 @@ pub fn install_declared_script_nodes(
 ) -> usize {
     let disabled_cid = ComponentTypeId::of::<Disabled>();
     let dbp_cid = ComponentTypeId::of::<DisabledByParent>();
+    let resource_access = registry.resource_access().clone();
 
     let mut declared: Vec<&ScriptTypeEntry> = registry
         .iter()
@@ -524,6 +532,7 @@ pub fn install_declared_script_nodes(
                 started.clone(),
                 disabled_cid,
                 dbp_cid,
+                resource_access.clone(),
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_UPDATE_PHASE,
@@ -544,6 +553,7 @@ pub fn install_declared_script_nodes(
                 started.clone(),
                 disabled_cid,
                 dbp_cid,
+                resource_access.clone(),
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
@@ -564,6 +574,7 @@ pub fn install_declared_script_nodes(
                 started,
                 disabled_cid,
                 dbp_cid,
+                resource_access.clone(),
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_LATE_UPDATE_PHASE,

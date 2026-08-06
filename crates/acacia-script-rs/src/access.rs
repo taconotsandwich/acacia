@@ -29,10 +29,26 @@
 //!   `TypeId`-keyed map). So a declared resource name is resolved against a
 //!   [`ResourceAccessRegistry`]: a small, host-supplied allowlist mapping the
 //!   canonical name of each script-facing resource to its real
-//!   `TypeId::of::<R>()`. A name absent from it is a hard load error. This keeps
+//!   `TypeId::of::<R>()` *and* to the host-instantiated accessors a script
+//!   reaches it through. A name absent from it is a hard load error. This keeps
 //!   honest (no synthesized ids) and narrow (a curated, growing set the host
 //!   owns), and mirrors how component names register - without inventing an
 //!   engine-wide resource-name registry.
+//!
+//! # Why the registry carries accessors, not just ids
+//!
+//! A `TypeId` is process-global data only within *one* compilation graph. A
+//! script plugin cdylib is its own graph: a plugin-side `TypeId::of::<R>()` does
+//! not equal the host's, so neither `World::get_resource::<R>()` nor the
+//! `TypeId`-keyed `Resources` map can be driven from plugin code - the lookup
+//! silently misses and every resource reads back as absent. This is the exact
+//! landmine [`ComponentIds`](crate::ComponentIds) fixes for components, and the
+//! fix here is the same shape: the *name* is the cross-boundary identity, and
+//! the host hands back the data. [`ResourceAccessRegistry::register`] is called
+//! on the host, so the accessor fn pointers it stores are monomorphized there
+//! and capture the **host** `TypeId` internally. A plugin resolves its `R` to a
+//! name, looks the name up, and calls the host's accessor - no plugin-local
+//! `TypeId` ever reaches the resource map.
 //!
 //! # The self-access rule
 //!
@@ -52,25 +68,138 @@
 //! write is contradictory - [`Access`] itself treats read+write of one id as a
 //! conflict - so it is a hard error rather than a silent widening.
 
+use core::ffi::c_void;
 use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
+use std::ptr::NonNull;
 
-use acacia_ecs::{Access, ComponentTypeId, Resource, World};
+use acacia_ecs::{Access, ComponentTypeId, Resource, UnsafeWorldCell, World};
 
 use crate::registry::NativeScriptRegistry;
 
+/// Reads the erased address of resource `R` out of a world, or `None` if it is
+/// absent. The world is passed as an erased `*mut World` so the signature is
+/// pointer-only and identical on both sides of the plugin boundary.
+///
+/// # Safety
+///
+/// The pointer must address one live [`World`], and the caller must hold no
+/// mutable reference to the same resource for the returned pointer's life.
+pub type ResourceReadFn = unsafe extern "C" fn(world: *mut c_void) -> Option<NonNull<u8>>;
+
+/// Exclusive counterpart to [`ResourceReadFn`].
+///
+/// # Safety
+///
+/// The pointer must address one live [`World`], and the caller must hold no
+/// other reference to the same resource for the returned pointer's life.
+pub type ResourceWriteFn = unsafe extern "C" fn(world: *mut c_void) -> Option<NonNull<u8>>;
+
+/// One exposed resource's host-side identity: the real host [`TypeId`] plus the
+/// two host-instantiated accessors a script reaches the value through.
+///
+/// # Layout trust
+///
+/// The accessors hand back an **erased** address that the caller casts to its own
+/// `&R` / `&mut R`. That is sound only because the host and a script plugin
+/// compile the *same* `R` from the same source tree with the same toolchain, so
+/// the struct layouts are identical. This is the same standing assumption the
+/// component seam already makes when it casts a column pointer to a script-side
+/// `&mut T` (see [`ComponentIds`](crate::ComponentIds)); nothing here widens it.
+#[derive(Clone, Copy, Debug)]
+pub struct ResourceAccessor {
+    type_id: TypeId,
+    read: ResourceReadFn,
+    write: ResourceWriteFn,
+}
+
+impl ResourceAccessor {
+    /// The resource's **host** [`TypeId`] - the identity the world's resource map
+    /// and every resolved [`Access`] are keyed by.
+    pub fn type_id(&self) -> TypeId {
+        self.type_id
+    }
+
+    /// The host-instantiated shared accessor.
+    pub fn read_fn(&self) -> ResourceReadFn {
+        self.read
+    }
+
+    /// The host-instantiated exclusive accessor.
+    pub fn write_fn(&self) -> ResourceWriteFn {
+        self.write
+    }
+}
+
+/// Read `R` out of `world` without forming a `&World` or a `&Resources` mutable
+/// borrow, so this is equally valid under an exclusive borrow and inside a
+/// declared parallel window. Monomorphized wherever
+/// [`ResourceAccessRegistry::register`] is called - the host - so `TypeId::of::<R>()`
+/// inside the resource map is the host's.
+///
+/// # Safety
+///
+/// See [`ResourceReadFn`].
+unsafe extern "C" fn read_resource<R: Resource>(world: *mut c_void) -> Option<NonNull<u8>> {
+    // SAFETY: the caller guarantees `world` addresses one live `World`.
+    let cell = unsafe { UnsafeWorldCell::new_raw(world.cast::<World>()) };
+    // SAFETY: the caller guarantees no mutable reference to `R` is live; the
+    // shared `&Resources` projection forms no `&World`.
+    let value = unsafe { cell.resources().get_unchecked::<R>() }?;
+    Some(NonNull::from(value).cast::<u8>())
+}
+
+/// Exclusive counterpart to [`read_resource`].
+///
+/// # Safety
+///
+/// See [`ResourceWriteFn`].
+unsafe extern "C" fn write_resource<R: Resource>(world: *mut c_void) -> Option<NonNull<u8>> {
+    // SAFETY: the caller guarantees `world` addresses one live `World`.
+    let cell = unsafe { UnsafeWorldCell::new_raw(world.cast::<World>()) };
+    // SAFETY: the caller guarantees no other reference to `R` is live. The
+    // `&Resources` borrow is *shared* on purpose: `Resources` hands out per-slot
+    // exclusive references through `&self`, so a concurrent worker holding a
+    // different resource is not aliased.
+    let value = unsafe { cell.resources().get_unchecked_mut::<R>() }?;
+    Some(NonNull::from(value).cast::<u8>())
+}
+
+/// The canonical script-facing name of resource type `R`: the last `::` segment
+/// of its [`type_name`](std::any::type_name), with any generic arguments dropped
+/// (`acacia_scripting_core::time::TimeResource` -> `"TimeResource"`).
+///
+/// This is the **one** derivation, used by both sides: the host registers under
+/// it and a plugin resolves through it, so the two can never drift. Two resource
+/// types whose last segments collide cannot both be exposed - the host owns the
+/// allowlist and would see the second `register` overwrite the first.
+pub fn resource_name<R: ?Sized>() -> &'static str {
+    let full = std::any::type_name::<R>();
+    let base = match full.find('<') {
+        Some(at) => &full[..at],
+        None => full,
+    };
+    match base.rfind("::") {
+        Some(at) => &base[at + 2..],
+        None => base,
+    }
+}
+
 /// A host-supplied allowlist mapping a resource's canonical *name* to its real
-/// [`TypeId`], so declared `resource_read`/`resource_write` names can be resolved.
+/// host identity and accessors ([`ResourceAccessor`]), so both declared
+/// `resource_read`/`resource_write` names *and* a script's `cx.resource::<R>()`
+/// resolve through one table.
 ///
 /// The engine keys resources by [`TypeId`] alone and has no name registry, so the
 /// host builds this from the concrete resource types it chooses to expose to
 /// script access (a curated set that grows), registering each with
-/// [`register`](Self::register). Resolution rejects any declared resource name
-/// that is not present, which keeps resource declarations honest: only
-/// resources the host can actually name resolve, and to their *real* ids.
+/// [`register`](Self::register). Resolution rejects any resource name that is not
+/// present, which keeps resource access honest: only resources the host can
+/// actually name resolve, and to their *real* ids - from a plugin exactly as from
+/// the host image.
 #[derive(Default, Clone, Debug)]
 pub struct ResourceAccessRegistry {
-    by_name: HashMap<String, TypeId>,
+    by_name: HashMap<String, ResourceAccessor>,
 }
 
 impl ResourceAccessRegistry {
@@ -79,16 +208,27 @@ impl ResourceAccessRegistry {
         Self::default()
     }
 
-    /// Expose resource type `R` under `name`. The stored id is `TypeId::of::<R>()`
-    /// computed here on the host, so it matches the id the world stores `R` under
-    /// (the same `TypeId` a `ScriptCtx::resource::<R>()` call resolves).
-    pub fn register<R: Resource>(&mut self, name: impl Into<String>) {
-        self.by_name.insert(name.into(), TypeId::of::<R>());
+    /// Expose resource type `R` under its canonical [`resource_name`].
+    ///
+    /// Everything stored is computed *here*, on the host: the id is
+    /// `TypeId::of::<R>()`, so it matches the id the world stores `R` under, and
+    /// both accessors are monomorphized in this crate's host copy, so they carry
+    /// that same host id inside. Calling either from a plugin is an ordinary
+    /// in-process indirect call.
+    pub fn register<R: Resource>(&mut self) {
+        self.by_name.insert(
+            resource_name::<R>().to_owned(),
+            ResourceAccessor {
+                type_id: TypeId::of::<R>(),
+                read: read_resource::<R>,
+                write: write_resource::<R>,
+            },
+        );
     }
 
-    /// Resolve a declared resource `name` to its [`TypeId`], or `None` if the name
-    /// is not in the allowlist.
-    pub fn resolve(&self, name: &str) -> Option<TypeId> {
+    /// Resolve a resource `name` to its host identity and accessors, or `None` if
+    /// the name is not in the allowlist.
+    pub fn resolve(&self, name: &str) -> Option<ResourceAccessor> {
         self.by_name.get(name).copied()
     }
 
@@ -245,8 +385,11 @@ impl std::error::Error for AccessResolveError {}
 pub fn resolve_script_access(
     world: &World,
     registry: &mut NativeScriptRegistry,
-    resources: &ResourceAccessRegistry,
 ) -> Result<(), AccessResolveError> {
+    // The allowlist the host installed on this registry is the same table a live
+    // `ScriptCtx` resolves through, so a declaration and the runtime reach cannot
+    // disagree. Cloned (an `Arc`) up front to release the shared borrow.
+    let resources = registry.resource_access().clone();
     // Stage every resolution while borrowing the registry immutably, so the first
     // failure returns before any entry is touched (all-or-nothing).
     let mut resolved: Vec<(crate::ScriptTypeId, Access)> = Vec::new();
@@ -254,7 +397,7 @@ pub fn resolve_script_access(
         if entry.is_exclusive() || entry.resolved_access().is_some() {
             continue;
         }
-        let access = resolve_entry(entry, world, resources)?;
+        let access = resolve_entry(entry, world, &resources)?;
         resolved.push((entry.type_id(), access));
     }
     for (id, access) in resolved {
@@ -333,7 +476,8 @@ fn resolve_entry(
                 script: script.to_owned(),
                 axis: AccessAxis::ResourceRead,
                 name: name.clone(),
-            })?;
+            })?
+            .type_id();
         res_read_ids.insert(tid);
     }
 
@@ -346,7 +490,8 @@ fn resolve_entry(
                 script: script.to_owned(),
                 axis: AccessAxis::ResourceWrite,
                 name: name.clone(),
-            })?;
+            })?
+            .type_id();
         if res_read_ids.contains(&tid) {
             return Err(AccessResolveError::ResourceReadWriteConflict {
                 script: script.to_owned(),
