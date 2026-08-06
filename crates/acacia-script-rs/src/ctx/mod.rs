@@ -16,6 +16,11 @@
 //!   resolved through the host's resource-name seam (see [`ResourceIds`]). Input,
 //!   audio, time, ... are plain resources reached through these two generics;
 //!   there are no domain service methods.
+//! - **Events** ([`events`]): generic [`events`](ScriptCtx::events), a typed
+//!   *read* of one engine event stream - collisions, triggers, and whatever else
+//!   the host exposes. Polled from inside an ordinary callback rather than
+//!   delivered through a callback of its own, so the lifecycle stays the eight
+//!   the C# model has.
 //! - **Hierarchy** ([`hierarchy`]): [`parent`](ScriptCtx::parent),
 //!   [`children`](ScriptCtx::children), [`find_node`](ScriptCtx::find_node),
 //!   [`is_alive`](ScriptCtx::is_alive).
@@ -31,9 +36,11 @@
 
 mod commands;
 mod components;
+mod events;
 mod hierarchy;
 mod resolve;
 mod resources;
+mod violation;
 
 #[cfg(test)]
 mod tests;
@@ -49,7 +56,9 @@ use acacia_ecs::{
 use crate::access::resource_name;
 use crate::mask::Callback;
 
-pub use resolve::{ComponentIds, ResourceIds, ScriptSeams};
+use violation::{Violation, INSTANTIATE_GUIDANCE};
+
+pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.
 ///
@@ -69,20 +78,21 @@ pub use resolve::{ComponentIds, ResourceIds, ScriptSeams};
 ///   field of the world is reachable. This is what the attach pass, the
 ///   teardown observer, and the world-exclusive stage runners hand a script.
 /// - **Declared** - a narrowed [`UnsafeWorldCell`] plus the script's declared
-///   [`Access`]. Only the components and resources the script declared (plus its
-///   own column) are reachable; the scheduler runs such a script concurrently
-///   with any non-conflicting system, so reaching *undeclared* data would alias
-///   another worker. The declared arm therefore has no path to undeclared data:
-///   an out-of-view component/resource access raises a **designed violation
-///   diagnostic** ([`Violation`]) naming the script, callback, entity, exact
-///   operation and the undeclared component/resource, with the precise
+///   [`Access`]. Only the components, resources and event streams the script
+///   declared (plus its own column) are reachable; the scheduler runs such a
+///   script concurrently with any non-conflicting system, so reaching
+///   *undeclared* data would alias another worker. The declared arm therefore has
+///   no path to undeclared data: an out-of-view access raises a **designed
+///   violation diagnostic** ([`Violation`]) naming the script, callback, entity,
+///   exact operation and the undeclared datum, with the precise
 ///   `#[script(access(..))]` clause that would permit it. The diagnostic is a
 ///   `panic!`, caught by the runner's per-callback isolation (the C#-exception
 ///   parity model), so a violation degrades to "this callback skipped", never UB.
 ///
 /// Almost the whole surface is available to a declared script over that narrowed
 /// view - component get/get_mut/has/get_on/get_on_mut (gated by the declared
-/// read/write), resource/resource_mut (gated), the deferred structural commands
+/// read/write), resource/resource_mut (gated), events (gated), the deferred
+/// structural commands
 /// (`set_parent`/`destroy`/`destroy_delayed`/`set_enabled`), and the hierarchy
 /// and lookup queries (`parent`/`children`/`is_alive`/`find_node`/`resolve_node`)
 /// which read through the runner's already-widened structural / allocator reads.
@@ -127,56 +137,6 @@ enum CtxWorld {
     /// A declared-access view: only declared data is reachable.
     Declared(DeclaredView),
 }
-
-/// The exact out-of-view operation a declared-access violation is raised for, so
-/// the diagnostic can name it and print the precise `#[script(access(..))]`
-/// clause that would permit it. Each carries the offending component / resource
-/// name (the registered component name via [`Component::name`], or the resource's
-/// `type_name`).
-#[derive(Clone, Copy)]
-enum Violation<'a> {
-    /// Read an undeclared component column - fix is `read(<name>)`.
-    ComponentRead(&'a str),
-    /// Wrote an undeclared component column - fix is `write(<name>)`.
-    ComponentWrite(&'a str),
-    /// Read an undeclared resource - fix is `resource_read(<name>)`.
-    ResourceRead(&'a str),
-    /// Wrote an undeclared resource - fix is `resource_write(<name>)`.
-    ResourceWrite(&'a str),
-}
-
-impl Violation<'_> {
-    /// The human phrase for the attempted operation and the access clause that
-    /// would permit it, e.g. `("write component `Velocity`", "write(Velocity)")`.
-    fn describe(&self) -> (String, String) {
-        match *self {
-            Violation::ComponentRead(name) => {
-                (format!("read component `{name}`"), format!("read({name})"))
-            }
-            Violation::ComponentWrite(name) => (
-                format!("write component `{name}`"),
-                format!("write({name})"),
-            ),
-            Violation::ResourceRead(name) => (
-                format!("read resource `{name}`"),
-                format!("resource_read({name})"),
-            ),
-            Violation::ResourceWrite(name) => (
-                format!("write resource `{name}`"),
-                format!("resource_write({name})"),
-            ),
-        }
-    }
-}
-
-/// Guidance appended to the `instantiate` structural violation: the one operation
-/// with no sound declared form, and where to move it instead.
-const INSTANTIATE_GUIDANCE: &str = "`instantiate` reserves a fresh entity - an \
-    immediate allocator write that cannot be serialized against the other declared \
-    scripts running concurrently without collapsing their parallelism. Reserve \
-    entities from a world-exclusive lifecycle callback (`awake` / `on_enable` / \
-    `on_disable` / `on_destroy`, which run exclusively even for a declared script), \
-    or make this script exclusive by removing its `#[script(access(..))]`.";
 
 /// A narrowed, declared-access world view: an `UnsafeWorldCell` paired with the
 /// script's declared [`Access`], which gates every reach so nothing outside the
@@ -276,6 +236,15 @@ impl DeclaredView {
     fn require_resource_write(&self, tid: TypeId, name: &str) {
         if !self.access().resource_writes().contains(&tid) {
             self.violation(Violation::ResourceWrite(name));
+        }
+    }
+
+    /// Enforce that event stream `tid` (named `name`) is declared readable,
+    /// raising the designed violation otherwise. There is no write axis to fall
+    /// back on: reads are the only event access a script has.
+    fn require_event_read(&self, tid: TypeId, name: &str) {
+        if !self.access().event_reads().contains(&tid) {
+            self.violation(Violation::EventRead(name));
         }
     }
 

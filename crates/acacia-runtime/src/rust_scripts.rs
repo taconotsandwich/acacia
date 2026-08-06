@@ -51,9 +51,9 @@ mod wiring {
         install_native_script_teardown_observer, native_script_fixed_update_key,
         native_script_late_update_key, native_script_update_key, register_script_components,
         resolve_script_access, run_native_fixed_update, run_native_late_update, run_native_update,
-        ForeignClaimTable, NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest,
-        ScriptsManifestFn, NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-        NATIVE_SCRIPT_UPDATE_PHASE,
+        EventAccessRegistry, ForeignClaimTable, NativeScriptRegistry, ResourceAccessRegistry,
+        ScriptManifest, ScriptsManifestFn, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
     };
     use acacia_scripting_core::time::{install_script_time, TimeResource};
     use acacia_scripting_core::ScriptReferenceFieldRegistry;
@@ -242,6 +242,12 @@ mod wiring {
         // disagree.
         registry.set_resource_access(build_resource_access_registry());
 
+        // The same seam for event streams, which the world keys by `TypeId` too:
+        // the reader a script polls with is instantiated here, in the host, so a
+        // plugin-side event read reaches the host's real queue rather than a
+        // stream keyed by the plugin's own `TypeId` (which is always empty).
+        registry.set_event_access(build_event_access_registry());
+
         // Resolve each script's declared access into a real `acacia_ecs::Access`,
         // now that every script column exists (so a declaration naming a sibling
         // script type resolves). A bad declaration is a hard boot error naming the
@@ -389,6 +395,39 @@ mod wiring {
         #[cfg(feature = "acacia-input")]
         resources.register::<acacia_input::InputResource>();
         resources
+    }
+
+    /// Build the event-name allowlist declared script access resolves against,
+    /// and that `cx.events::<E>()` reads through.
+    ///
+    /// The event twin of [`build_resource_access_registry`], for the same reason:
+    /// the engine keys event streams by [`TypeId`](std::any::TypeId) alone, so
+    /// this is the one honest source of "which stream does this name mean". Each
+    /// entry is registered here, in the host, so it carries the host's real
+    /// `TypeId` and a host-instantiated reader. A declared event name that is not
+    /// here is a hard load error.
+    ///
+    /// The set is the physics contact streams - the events gameplay code actually
+    /// reacts to - gated on the physics packages being in the graph. Exposing a
+    /// further event is one `register` line.
+    pub(super) fn build_event_access_registry() -> EventAccessRegistry {
+        // Unlike the resource set there is no unconditional entry, so with no
+        // physics package in the graph nothing registers and the binding is only
+        // read.
+        #[allow(unused_mut)]
+        let mut events = EventAccessRegistry::new();
+        #[cfg(feature = "acacia-physics3d")]
+        {
+            events.register::<acacia_physics3d::events::CollisionEvent3D>();
+            events.register::<acacia_physics3d::events::TriggerEvent3D>();
+            events.register::<acacia_physics3d::events::JointBrokenEvent3D>();
+        }
+        #[cfg(feature = "acacia-physics2d")]
+        {
+            events.register::<acacia_physics2d::events::CollisionEvent2D>();
+            events.register::<acacia_physics2d::events::TriggerEvent2D>();
+        }
+        events
     }
 
     /// Build the cross-language collision seam from the managed script table.

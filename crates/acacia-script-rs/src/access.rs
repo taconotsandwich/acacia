@@ -34,6 +34,12 @@
 //!   honest (no synthesized ids) and narrow (a curated, growing set the host
 //!   owns), and mirrors how component names register - without inventing an
 //!   engine-wide resource-name registry.
+//! - **Events (reads).** Event queues are `TypeId`-keyed too, and are a *field*
+//!   of the world rather than a resource, so they get their own allowlist with
+//!   the same shape: an [`EventAccessRegistry`] maps a canonical event name to
+//!   its real `TypeId::of::<E>()` and to the host-instantiated stream reader.
+//!   Only reads exist - a script observes engine events, it does not publish
+//!   them - so there is one `event_read(..)` list and no write axis.
 //!
 //! # Why the registry carries accessors, not just ids
 //!
@@ -76,6 +82,10 @@ use std::ptr::NonNull;
 use acacia_ecs::{Access, ComponentTypeId, Resource, UnsafeWorldCell, World};
 
 use crate::registry::NativeScriptRegistry;
+
+mod events;
+
+pub use events::{event_name, EventAccessRegistry, EventAccessor, EventReadFn};
 
 /// Reads the erased address of resource `R` out of a world, or `None` if it is
 /// absent. The world is passed as an erased `*mut World` so the signature is
@@ -165,16 +175,19 @@ unsafe extern "C" fn write_resource<R: Resource>(world: *mut c_void) -> Option<N
     Some(NonNull::from(value).cast::<u8>())
 }
 
-/// The canonical script-facing name of resource type `R`: the last `::` segment
-/// of its [`type_name`](std::any::type_name), with any generic arguments dropped
+/// The canonical script-facing name of type `T`: the last `::` segment of its
+/// [`type_name`](std::any::type_name), with any generic arguments dropped
 /// (`acacia_scripting_core::time::TimeResource` -> `"TimeResource"`).
 ///
-/// This is the **one** derivation, used by both sides: the host registers under
-/// it and a plugin resolves through it, so the two can never drift. Two resource
-/// types whose last segments collide cannot both be exposed - the host owns the
-/// allowlist and would see the second `register` overwrite the first.
-pub fn resource_name<R: ?Sized>() -> &'static str {
-    let full = std::any::type_name::<R>();
+/// This is the **one** derivation every name-keyed seam in this crate shares -
+/// [`resource_name`] and [`event_name`] are both it - and both sides of the
+/// plugin boundary run it: the host registers under the name it produces and a
+/// plugin resolves through the same call, so the key and the lookup cannot
+/// drift. Two exposed types whose last segments collide cannot both be exposed:
+/// the host owns each allowlist and would see the second `register` overwrite
+/// the first.
+pub(crate) fn base_type_name<T: ?Sized>() -> &'static str {
+    let full = std::any::type_name::<T>();
     let base = match full.find('<') {
         Some(at) => &full[..at],
         None => full,
@@ -183,6 +196,12 @@ pub fn resource_name<R: ?Sized>() -> &'static str {
         Some(at) => &base[at + 2..],
         None => base,
     }
+}
+
+/// The canonical script-facing name of resource type `R` (see
+/// [`base_type_name`]).
+pub fn resource_name<R: ?Sized>() -> &'static str {
+    base_type_name::<R>()
 }
 
 /// A host-supplied allowlist mapping a resource's canonical *name* to its real
@@ -256,6 +275,8 @@ pub enum AccessAxis {
     ResourceRead,
     /// `resource_write(..)`.
     ResourceWrite,
+    /// `event_read(..)`.
+    EventRead,
 }
 
 impl AccessAxis {
@@ -266,6 +287,7 @@ impl AccessAxis {
             Self::ComponentWrite => "write",
             Self::ResourceRead => "resource_read",
             Self::ResourceWrite => "resource_write",
+            Self::EventRead => "event_read",
         }
     }
 }
@@ -291,6 +313,16 @@ pub enum AccessResolveError {
         /// The list the name came from.
         axis: AccessAxis,
         /// The unresolvable resource name.
+        name: String,
+    },
+    /// A declared event name is not in the host's [`EventAccessRegistry`].
+    UnknownEvent {
+        /// The script whose declaration was being resolved.
+        script: String,
+        /// The list the name came from (always
+        /// [`EventRead`](AccessAxis::EventRead)).
+        axis: AccessAxis,
+        /// The unresolvable event name.
         name: String,
     },
     /// A script declared access to its own type. `&mut self` access is implicit
@@ -341,6 +373,12 @@ impl std::fmt::Display for AccessResolveError {
                  it is not among the resources scripts may declare access to",
                 axis.label()
             ),
+            Self::UnknownEvent { script, axis, name } => write!(
+                f,
+                "script `{script}` declares `{}` access to unknown event `{name}`: \
+                 it is not among the events scripts may declare access to",
+                axis.label()
+            ),
             Self::SelfAccess { script, axis, name } => write!(
                 f,
                 "script `{script}` declares `{}` access to its own type `{name}`: \
@@ -386,10 +424,11 @@ pub fn resolve_script_access(
     world: &World,
     registry: &mut NativeScriptRegistry,
 ) -> Result<(), AccessResolveError> {
-    // The allowlist the host installed on this registry is the same table a live
-    // `ScriptCtx` resolves through, so a declaration and the runtime reach cannot
-    // disagree. Cloned (an `Arc`) up front to release the shared borrow.
+    // The allowlists the host installed on this registry are the same tables a
+    // live `ScriptCtx` resolves through, so a declaration and the runtime reach
+    // cannot disagree. Cloned (`Arc`s) up front to release the shared borrow.
     let resources = registry.resource_access().clone();
+    let events = registry.event_access().clone();
     // Stage every resolution while borrowing the registry immutably, so the first
     // failure returns before any entry is touched (all-or-nothing).
     let mut resolved: Vec<(crate::ScriptTypeId, Access)> = Vec::new();
@@ -397,7 +436,7 @@ pub fn resolve_script_access(
         if entry.is_exclusive() || entry.resolved_access().is_some() {
             continue;
         }
-        let access = resolve_entry(entry, world, &resources)?;
+        let access = resolve_entry(entry, world, &resources, &events)?;
         resolved.push((entry.type_id(), access));
     }
     for (id, access) in resolved {
@@ -408,12 +447,13 @@ pub fn resolve_script_access(
     Ok(())
 }
 
-/// Resolve one non-exclusive script entry's four declared name lists into an
+/// Resolve one non-exclusive script entry's declared name lists into an
 /// [`Access`], applying the self-access rule and read/write-conflict checks.
 fn resolve_entry(
     entry: &crate::registry::ScriptTypeEntry,
     world: &World,
     resources: &ResourceAccessRegistry,
+    events: &EventAccessRegistry,
 ) -> Result<Access, AccessResolveError> {
     let script = entry.name().as_str();
     let self_id =
@@ -501,6 +541,21 @@ fn resolve_entry(
         res_write_ids.insert(tid);
     }
 
+    // Event reads -> TypeId set (repeated names dedupe). Reads are the only event
+    // axis a script has, so there is no conflict rule to apply here.
+    let mut event_read_ids: HashSet<TypeId> = HashSet::new();
+    for name in entry.event_reads() {
+        let tid = events
+            .resolve(name)
+            .ok_or_else(|| AccessResolveError::UnknownEvent {
+                script: script.to_owned(),
+                axis: AccessAxis::EventRead,
+                name: name.clone(),
+            })?
+            .type_id();
+        event_read_ids.insert(tid);
+    }
+
     // Assemble the Access. The implicit `&mut self` write goes in first; the
     // deduped, non-overlapping id sets follow, so none of `Access`'s own
     // read-after-write / double-write assertions can trip.
@@ -518,6 +573,9 @@ fn resolve_entry(
     for tid in res_read_ids {
         access.add_resource_read(tid);
     }
+    for tid in event_read_ids {
+        access.add_event_read(tid);
+    }
     Ok(access)
 }
 
@@ -532,6 +590,8 @@ fn resolve_component(world: &World, name: &str) -> Option<ComponentTypeId> {
         .map(|info| info.type_id)
 }
 
+// Deliberately no `#[path]`: it would root this module's own submodules at
+// `access/`, so `tests`'s `events` submodule would resolve to `access/events.rs`
+// - the module beside it - instead of `access/tests/events.rs`.
 #[cfg(test)]
-#[path = "access/tests.rs"]
 mod tests;

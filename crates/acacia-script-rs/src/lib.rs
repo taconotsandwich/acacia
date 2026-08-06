@@ -116,8 +116,9 @@ pub use abi::{
     ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
 };
 pub use access::{
-    resolve_script_access, resource_name, AccessAxis, AccessResolveError, ResourceAccessRegistry,
-    ResourceAccessor, ResourceReadFn, ResourceWriteFn,
+    event_name, resolve_script_access, resource_name, AccessAxis, AccessResolveError,
+    EventAccessRegistry, EventAccessor, EventReadFn, ResourceAccessRegistry, ResourceAccessor,
+    ResourceReadFn, ResourceWriteFn,
 };
 pub use attach::{
     attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
@@ -125,7 +126,7 @@ pub use attach::{
 pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
-pub use ctx::{ComponentIds, ResourceIds, ScriptCtx, ScriptSeams};
+pub use ctx::{ComponentIds, EventIds, ResourceIds, ScriptCtx, ScriptSeams};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
 pub use mask::{combine, Callback};

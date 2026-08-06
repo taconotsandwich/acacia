@@ -36,7 +36,14 @@
 //! in the host's [`ResourceAccessRegistry`], and call the *host-instantiated*
 //! accessor it stores, which carries the host `TypeId` internally.
 //!
-//! [`ScriptSeams`] carries both resolvers, and is what a
+//! # Events, third time
+//!
+//! Event queues are `TypeId`-keyed too - they are a *field* of the world rather
+//! than a resource, but the identity problem is identical, so [`EventIds`] is the
+//! same shape as [`ResourceIds`]: canonical [`event_name`](crate::access::event_name),
+//! host [`EventAccessRegistry`] lookup, host-instantiated reader.
+//!
+//! [`ScriptSeams`] carries all three resolvers, and is what a
 //! [`ScriptCtx`](super::ScriptCtx) points at for a whole dispatch pass.
 
 use std::any::TypeId;
@@ -44,9 +51,12 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Resource};
+use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource};
 
-use crate::access::{resource_name, ResourceAccessRegistry, ResourceAccessor};
+use crate::access::{
+    event_name, resource_name, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,
+    ResourceAccessor,
+};
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -188,25 +198,87 @@ impl Default for ResourceIds {
     }
 }
 
-/// The pair of host identity seams a [`ScriptCtx`](super::ScriptCtx) resolves
-/// through for one dispatch pass.
+/// Resolves a Rust event type to the host's [`EventAccessor`] for it by canonical
+/// name, caching the result per Rust type.
+///
+/// The event twin of [`ResourceIds`], for the same reason and with the same
+/// caching: a world's event map is `TypeId`-keyed, so a plugin-side
+/// `World::read_events::<E>()` misses and every stream reads back empty. An event
+/// the host has not exposed resolves to `None` and reads back as an empty
+/// stream - the honest answer, since it has no cross-boundary identity at all.
+pub struct EventIds {
+    /// The host's allowlist, shared (`Arc`) with the registry it came from.
+    registry: Arc<EventAccessRegistry>,
+    /// Positive resolutions only: plugin-local `TypeId::of::<E>()` -> the host
+    /// accessor. A miss is never cached.
+    cache: RefCell<HashMap<TypeId, EventAccessor>>,
+    /// Number of allowlist lookups performed, so a test can prove the seam is hit
+    /// at most once per resolved type.
+    lookups: Cell<u32>,
+}
+
+impl EventIds {
+    /// A fresh resolver over the host allowlist `registry`.
+    pub fn new(registry: Arc<EventAccessRegistry>) -> Self {
+        Self {
+            registry,
+            cache: RefCell::new(HashMap::new()),
+            lookups: Cell::new(0),
+        }
+    }
+
+    /// Resolve `E` to the host's accessor by canonical name on a cache miss,
+    /// caching a success. `None` when the host has not exposed `E`.
+    pub(crate) fn resolve<E: Event>(&self) -> Option<EventAccessor> {
+        let key = TypeId::of::<E>();
+        // Release the borrow before the miss path (which takes a mutable one).
+        let cached = self.cache.borrow().get(&key).copied();
+        if let Some(accessor) = cached {
+            return Some(accessor);
+        }
+
+        self.lookups.set(self.lookups.get().saturating_add(1));
+        let accessor = self.registry.resolve(event_name::<E>())?;
+        self.cache.borrow_mut().insert(key, accessor);
+        Some(accessor)
+    }
+
+    /// The number of allowlist lookups performed so far. An event is looked up
+    /// once on its first successful resolution and never again; an unexposed
+    /// event is re-looked-up on every attempt.
+    pub fn lookups(&self) -> u32 {
+        self.lookups.get()
+    }
+}
+
+impl Default for EventIds {
+    fn default() -> Self {
+        Self::new(Arc::new(EventAccessRegistry::new()))
+    }
+}
+
+/// The host identity seams a [`ScriptCtx`](super::ScriptCtx) resolves through for
+/// one dispatch pass.
 ///
 /// A `ScriptCtx` points at one of these instead of carrying the resolvers
-/// separately, so both axes cross the plugin boundary through a single pointer.
-/// Build one per pass (the resolvers are interior-mutable, hence not shared
-/// between concurrently-running passes) and keep it alive for every context
-/// built from it.
+/// separately, so every axis crosses the plugin boundary through a single
+/// pointer. Build one per pass (the resolvers are interior-mutable, hence not
+/// shared between concurrently-running passes) and keep it alive for every
+/// context built from it.
 pub struct ScriptSeams {
     components: ComponentIds,
     resources: ResourceIds,
+    events: EventIds,
 }
 
 impl ScriptSeams {
-    /// Fresh seams resolving resources through the host allowlist `resources`.
-    pub fn new(resources: Arc<ResourceAccessRegistry>) -> Self {
+    /// Fresh seams resolving through the host allowlists `resources` and
+    /// `events`.
+    pub fn new(resources: Arc<ResourceAccessRegistry>, events: Arc<EventAccessRegistry>) -> Self {
         Self {
             components: ComponentIds::new(),
             resources: ResourceIds::new(resources),
+            events: EventIds::new(events),
         }
     }
 
@@ -219,15 +291,22 @@ impl ScriptSeams {
     pub fn resources(&self) -> &ResourceIds {
         &self.resources
     }
+
+    /// The event-accessor resolver.
+    pub fn events(&self) -> &EventIds {
+        &self.events
+    }
 }
 
 impl Default for ScriptSeams {
-    /// Seams over an **empty** resource allowlist: components resolve normally,
-    /// no resource does. For dispatch paths and tests that touch no resource.
+    /// Seams over **empty** resource and event allowlists: components resolve
+    /// normally, no resource or event does. For dispatch paths and tests that
+    /// touch neither.
     fn default() -> Self {
         Self {
             components: ComponentIds::new(),
             resources: ResourceIds::default(),
+            events: EventIds::default(),
         }
     }
 }

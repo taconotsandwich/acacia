@@ -62,7 +62,7 @@ use crate::ctx::ScriptCtx;
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xB1F0_6C2E;
+pub const SCRIPT_ABI_REVISION: u32 = 0x4D3A_9E17;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -173,8 +173,8 @@ unsafe impl Send for AccessName {}
 unsafe impl Sync for AccessName {}
 
 /// A declared-access list: an array of [`AccessName`]. `count == 0` means the
-/// script declares no access on this axis (the pointer may be null). All four
-/// lists empty => an *exclusive* script.
+/// script declares no access on this axis (the pointer may be null). *Every*
+/// list empty => an *exclusive* script.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct AccessList {
@@ -340,6 +340,10 @@ pub struct ScriptRecord {
     pub resource_reads: AccessList,
     /// Resources the script declares it writes.
     pub resource_writes: AccessList,
+    /// Event streams the script declares it reads. Read-only by design: a script
+    /// observes engine events, it does not publish them, so there is no matching
+    /// write list.
+    pub event_reads: AccessList,
     /// Pointer to the first [`FieldMeta`] (authored-field metadata, in
     /// declaration order). Valid to read for exactly `field_count` elements; when
     /// `field_count == 0` it may be a dangling (empty-slice) pointer the host must
@@ -399,8 +403,8 @@ const _: () = {
     // third pointer slot on every target (align == PTR), so 3 * PTR both on
     // 64-bit hosts and 32-bit wasm.
     assert!(size_of::<FieldMeta>() == 3 * PTR);
-    // ScriptRecord occupies 27 pointer-sized slots in the current layout.
-    assert!(size_of::<ScriptRecord>() == 27 * PTR);
+    // ScriptRecord occupies 29 pointer-sized slots in the current layout.
+    assert!(size_of::<ScriptRecord>() == 29 * PTR);
     assert!(size_of::<ScriptManifest>() == 3 * PTR);
 
     assert!(align_of::<AccessName>() == PTR);
@@ -427,7 +431,7 @@ mod tests {
 
     #[test]
     fn abi_revision_is_pinned() {
-        assert_eq!(SCRIPT_ABI_REVISION, 0xB1F0_6C2E);
+        assert_eq!(SCRIPT_ABI_REVISION, 0x4D3A_9E17);
     }
 
     #[test]
@@ -439,8 +443,8 @@ mod tests {
     #[test]
     fn record_size_and_align_pinned() {
         // Concrete pins for the 64-bit host, complementing the target-relative
-        // const assertions above. The complete record occupies 27 pointers.
-        assert_eq!(size_of::<ScriptRecord>(), 216);
+        // const assertions above. The complete record occupies 29 pointers.
+        assert_eq!(size_of::<ScriptRecord>(), 232);
         assert_eq!(align_of::<ScriptRecord>(), 8);
     }
 

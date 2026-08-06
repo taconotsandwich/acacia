@@ -32,6 +32,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let (cw_static, cw_expr) = access_axis("__ACACIA_CW", &input.access.component_writes);
     let (rr_static, rr_expr) = access_axis("__ACACIA_RR", &input.access.resource_reads);
     let (rw_static, rw_expr) = access_axis("__ACACIA_RW", &input.access.resource_writes);
+    let (er_static, er_expr) = access_axis("__ACACIA_ER", &input.access.event_reads);
 
     let slots = callback_slots(ident);
 
@@ -97,6 +98,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             #cw_static
             #rr_static
             #rw_static
+            #er_static
 
             // The authored-field metadata table: one
             // `FieldMeta` per `#[field]`, in declaration order, pairing the
@@ -122,7 +124,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                     __ACACIA_SCRIPT_NAME,
                     ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
                     [ #slots ],
-                    [ #cr_expr, #cw_expr, #rr_expr, #rw_expr ],
+                    [ #cr_expr, #cw_expr, #rr_expr, #rw_expr, #er_expr ],
                     &__ACACIA_FIELDS,
                 )
             }

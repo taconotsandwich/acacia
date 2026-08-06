@@ -85,6 +85,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         component_writes: AccessList::EMPTY,
         resource_reads: AccessList::EMPTY,
         resource_writes: AccessList::EMPTY,
+        event_reads: AccessList::EMPTY,
         fields: std::ptr::null(),
         field_count: 0,
     }

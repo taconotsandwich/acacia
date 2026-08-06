@@ -4,8 +4,8 @@
 //! structs* as dynamic blob columns and genuine *engine* components), then
 //! exercises the context surface end to end: component access through the name
 //! seam, hierarchy queries, and the deferred structural commands (flushed at the
-//! same point the managed C# packets are). The resource half of the name seam
-//! lives in [`resources`].
+//! same point the managed C# packets are). The resource and event halves of the
+//! name seam live in [`resources`] and [`events`].
 //!
 //! Note the surface has no `insert`/`remove`: runtime component-attach is
 //! forbidden, so there is deliberately nothing to call - the absence is the
@@ -24,6 +24,7 @@ use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 use crate::ScriptTypeId;
 
+mod events;
 mod resources;
 
 // ---- Fixtures --------------------------------------------------------------
@@ -70,7 +71,7 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
         name,
         deserialize_thunk::<T>,
         [None; 8],
-        [EMPTY_ACCESS; 4],
+        [EMPTY_ACCESS; 5],
         EMPTY_FIELDS,
     )
 }

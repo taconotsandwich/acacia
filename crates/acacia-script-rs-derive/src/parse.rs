@@ -7,15 +7,19 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 
-/// The four declared-access axes, parsed from
-/// `access(read(..), write(..), resource_read(..), resource_write(..))`. Names
-/// are recorded verbatim as they were written (resolution is host-side).
+/// The declared-access axes, parsed from
+/// `access(read(..), write(..), resource_read(..), resource_write(..),
+/// event_read(..))`. Names are recorded verbatim as they were written
+/// (resolution is host-side).
 #[derive(Default)]
 pub struct AccessLists {
     pub component_reads: Vec<String>,
     pub component_writes: Vec<String>,
     pub resource_reads: Vec<String>,
     pub resource_writes: Vec<String>,
+    /// Event streams the script reads. There is no `event_write` axis: a script
+    /// observes engine events, it does not publish them.
+    pub event_reads: Vec<String>,
 }
 
 /// One authored `#[field]` member: the field name (the key its value is
@@ -98,7 +102,8 @@ fn parse_args(attr: TokenStream) -> syn::Result<AccessLists> {
     Ok(access)
 }
 
-/// Parse `access(read(..), write(..), resource_read(..), resource_write(..))`.
+/// Parse `access(read(..), write(..), resource_read(..), resource_write(..),
+/// event_read(..))`.
 fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
     let mut access = AccessLists::default();
     let entries = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(tokens)?;
@@ -106,7 +111,8 @@ fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
         let Meta::List(list) = entry else {
             return Err(syn::Error::new_spanned(
                 entry,
-                "expected `read(..)`, `write(..)`, `resource_read(..)` or `resource_write(..)`",
+                "expected `read(..)`, `write(..)`, `resource_read(..)`, `resource_write(..)` or \
+                 `event_read(..)`",
             ));
         };
         let names = parse_name_list(&list)?;
@@ -118,10 +124,13 @@ fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
             &mut access.resource_reads
         } else if list.path.is_ident("resource_write") {
             &mut access.resource_writes
+        } else if list.path.is_ident("event_read") {
+            &mut access.event_reads
         } else {
             return Err(syn::Error::new_spanned(
                 &list.path,
-                "unknown access axis; expected `read`, `write`, `resource_read` or `resource_write`",
+                "unknown access axis; expected `read`, `write`, `resource_read`, \
+                 `resource_write` or `event_read`",
             ));
         };
         if !slot.is_empty() {
@@ -132,13 +141,13 @@ fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
     Ok(access)
 }
 
-/// Parse a comma-separated list of plain paths (component/resource names).
+/// Parse a comma-separated list of plain paths (component/resource/event names).
 fn parse_name_list(list: &syn::MetaList) -> syn::Result<Vec<String>> {
     let paths = Punctuated::<Path, Token![,]>::parse_terminated.parse2(list.tokens.clone())?;
     if paths.is_empty() {
         return Err(syn::Error::new_spanned(
             &list.path,
-            "access axis must name at least one component or resource",
+            "access axis must name at least one component, resource or event",
         ));
     }
     paths.iter().map(path_to_string).collect()

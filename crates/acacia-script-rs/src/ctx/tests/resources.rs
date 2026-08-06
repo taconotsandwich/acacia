@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use acacia_ecs::{Access, Resource, UnsafeWorldCell, World};
 
-use crate::access::ResourceAccessRegistry;
+use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
 
@@ -36,7 +36,7 @@ fn seams_exposing_score() -> ScriptSeams {
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<Score>();
     resources.register::<AbsentResource>();
-    ScriptSeams::new(Arc::new(resources))
+    ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()))
 }
 
 #[test]

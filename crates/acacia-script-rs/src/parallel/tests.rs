@@ -52,7 +52,7 @@ macro_rules! record_decl {
             $name,
             deserialize_thunk::<$ty>,
             slots,
-            [$cr, $cw, $rr, $rw],
+            [$cr, $cw, $rr, $rw, EMPTY_ACCESS],
             EMPTY_FIELDS,
         )
     }};

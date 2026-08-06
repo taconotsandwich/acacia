@@ -142,7 +142,7 @@ pub fn attach_pending_native_scripts(
     // Attach-time callbacks need a context; build the timing and a fresh resolver
     // once for the whole pass.
     let timing = FrameTiming::read(world);
-    let seams = ScriptSeams::new(registry.resource_access().clone());
+    let seams = registry.seams();
 
     // Phase 2: initialize, insert, consume, and fire callbacks - mutating world.
     for item in staged {

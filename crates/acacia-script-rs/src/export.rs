@@ -141,7 +141,7 @@ pub fn make_record<T: Default + Clone>(
     name: &'static str,
     deserialize: DeserializeThunk,
     slots: [OptCallbackThunk; 8],
-    access: [AccessList; 4],
+    access: [AccessList; 5],
     fields: &'static [FieldMeta],
 ) -> ScriptRecord {
     let mut mask: u8 = 0;
@@ -173,6 +173,7 @@ pub fn make_record<T: Default + Clone>(
         component_writes: access[1],
         resource_reads: access[2],
         resource_writes: access[3],
+        event_reads: access[4],
         fields: fields.as_ptr(),
         field_count: fields.len(),
     }

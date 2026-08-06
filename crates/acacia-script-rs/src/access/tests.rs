@@ -8,18 +8,23 @@
 //! `Access` matches a hand-built one over the same ids) and behaviourally (through
 //! `Access::conflicts_with`, the exact predicate the scheduler's conflict graph
 //! uses), and every validation error is exercised.
+//!
+//! The event-read axis and the event allowlist's own behaviour live in
+//! [`events`], over the same fixtures.
 
 use std::any::TypeId;
 use std::collections::HashSet;
 use std::mem::{align_of, size_of};
 
-use acacia_ecs::{Access, ComponentTypeId, Resource, World};
+use acacia_ecs::{Access, ComponentTypeId, Event, Resource, World};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
 use crate::abi::{AccessList, AccessName, ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
+
+mod events;
 
 // ---- Test scripts and engine-component / resource markers ------------------
 
@@ -41,6 +46,13 @@ impl Resource for TimeRes {}
 struct ScoreRes;
 impl Resource for ScoreRes {}
 
+// Events exposed to script access by canonical name.
+#[derive(PartialEq, Debug)]
+struct Bumped(u32);
+impl Event for Bumped {}
+struct Scored;
+impl Event for Scored {}
+
 /// Wrap a `'static` name as an [`AccessName`] (the same encoding the derive emits).
 fn an(s: &'static str) -> AccessName {
     AccessName {
@@ -49,15 +61,29 @@ fn an(s: &'static str) -> AccessName {
     }
 }
 
-/// Build a zero-callback [`ScriptRecord`] for `T` carrying the four given
-/// declared-access lists. Uses the crate's real always-present thunks; the name
-/// and access-name slices must outlive the `register_manifest` call.
+/// Build a zero-callback [`ScriptRecord`] for `T` carrying the four
+/// component/resource declared-access lists and no declared event reads. Most
+/// tests want this shape; [`record_ev`] adds the event axis.
 fn record<T: Default + Clone>(
     name: &'static str,
     cr: &[AccessName],
     cw: &[AccessName],
     rr: &[AccessName],
     rw: &[AccessName],
+) -> ScriptRecord {
+    record_ev::<T>(name, cr, cw, rr, rw, &[])
+}
+
+/// Build a zero-callback [`ScriptRecord`] for `T` carrying every declared-access
+/// list. Uses the crate's real always-present thunks; the name and access-name
+/// slices must outlive the `register_manifest` call.
+fn record_ev<T: Default + Clone>(
+    name: &'static str,
+    cr: &[AccessName],
+    cw: &[AccessName],
+    rr: &[AccessName],
+    rw: &[AccessName],
+    er: &[AccessName],
 ) -> ScriptRecord {
     use crate::__private::{clone_thunk, construct_thunk, deserialize_thunk, drop_thunk};
     ScriptRecord {
@@ -93,6 +119,10 @@ fn record<T: Default + Clone>(
         resource_writes: AccessList {
             names: rw.as_ptr(),
             count: rw.len(),
+        },
+        event_reads: AccessList {
+            names: er.as_ptr(),
+            count: er.len(),
         },
         fields: std::ptr::null(),
         field_count: 0,
@@ -150,13 +180,22 @@ fn resources() -> ResourceAccessRegistry {
     r
 }
 
-/// Installs the allowlist on the registry the way boot wiring does, then
-/// resolves declared access against it.
+/// An event allowlist exposing `Bumped` and `Scored`.
+fn events() -> EventAccessRegistry {
+    let mut e = EventAccessRegistry::new();
+    e.register::<Bumped>();
+    e.register::<Scored>();
+    e
+}
+
+/// Installs both allowlists on the registry the way boot wiring does, then
+/// resolves declared access against them.
 fn resolve_access(
     world: &World,
     registry: &mut NativeScriptRegistry,
 ) -> Result<(), AccessResolveError> {
     registry.set_resource_access(resources());
+    registry.set_event_access(events());
     resolve_script_access(world, registry)
 }
 

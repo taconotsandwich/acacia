@@ -39,7 +39,6 @@ use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::with_script_entity_retiring;
 
-use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback, DeferredScope, FrameTiming};
 use crate::lifecycle::{states_mut, NativeScriptStates};
 use crate::mask::Callback;
@@ -110,7 +109,7 @@ pub fn run_native_despawn_teardown(
 /// attached native scripts, then prune its lifecycle bookkeeping.
 fn fire_native_entity_teardown(world: &mut World, registry: &NativeScriptRegistry, entity: Entity) {
     let timing = FrameTiming::read(world);
-    let seams = ScriptSeams::new(registry.resource_access().clone());
+    let seams = registry.seams();
 
     // Which native script columns this entity actually carries, and whether each
     // instance is lifecycle-active (gates its `OnDisable`). Owned data, so the

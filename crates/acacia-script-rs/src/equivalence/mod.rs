@@ -131,7 +131,7 @@ macro_rules! eq_record {
             $name,
             deserialize_thunk::<$ty>,
             slots,
-            [$cr, $cw, $rr, $rw],
+            [$cr, $cw, $rr, $rw, EMPTY_ACCESS],
             EMPTY_FIELDS,
         )
     }};

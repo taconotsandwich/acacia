@@ -56,7 +56,6 @@ use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::script_commands;
 
 use crate::abi::CallbackThunk;
-use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback, DeferredScope, FrameTiming};
 use crate::lifecycle::{states_mut, NativeScriptStates};
 use crate::mask::Callback;
@@ -87,7 +86,7 @@ pub struct NativeStageReport {
 pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> NativeStageReport {
     let mut report = NativeStageReport::default();
     let timing = FrameTiming::read(world);
-    let seams = ScriptSeams::new(registry.resource_access().clone());
+    let seams = registry.seams();
 
     let plan = collect_update_plan(world, registry);
     report.columns_scanned = plan.len();
@@ -187,7 +186,7 @@ fn run_tick_stage(
 ) -> NativeStageReport {
     let mut report = NativeStageReport::default();
     let timing = FrameTiming::read(world);
-    let seams = ScriptSeams::new(registry.resource_access().clone());
+    let seams = registry.seams();
 
     let plan = collect_tick_plan(world, registry, cb);
     report.columns_scanned = plan.len();

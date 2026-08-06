@@ -37,7 +37,7 @@ use crate::abi::{
     CallbackThunk, CloneThunk, ConstructThunk, DeserializeThunk, DropThunk, FieldKind,
     ScriptManifest, SCRIPT_ABI_REVISION,
 };
-use crate::access::ResourceAccessRegistry;
+use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 
@@ -155,6 +155,7 @@ pub struct ScriptTypeEntry {
     component_writes: Vec<String>,
     resource_reads: Vec<String>,
     resource_writes: Vec<String>,
+    event_reads: Vec<String>,
     fields: Vec<ScriptFieldInfo>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
@@ -232,6 +233,12 @@ impl ScriptTypeEntry {
         &self.resource_writes
     }
 
+    /// Event streams the script declared it reads (empty => none). There is no
+    /// write axis: a script observes engine events, it does not publish them.
+    pub fn event_reads(&self) -> &[String] {
+        &self.event_reads
+    }
+
     /// The script's authored `#[field]`s, in declaration order (empty => the
     /// script has no `#[field]`s). Drives the editor's native behaviour manifest.
     pub fn fields(&self) -> &[ScriptFieldInfo] {
@@ -245,6 +252,7 @@ impl ScriptTypeEntry {
             && self.component_writes.is_empty()
             && self.resource_reads.is_empty()
             && self.resource_writes.is_empty()
+            && self.event_reads.is_empty()
     }
 
     /// The host-issued [`ComponentTypeId`] for this script's blob column, or
@@ -268,11 +276,12 @@ impl ScriptTypeEntry {
 }
 
 /// A host-side table of registered Rust script types (a *type* table only), plus
-/// the host's script-facing resource allowlist.
+/// the host's script-facing resource and event allowlists.
 #[derive(Default)]
 pub struct NativeScriptRegistry {
     by_id: HashMap<ScriptTypeId, ScriptTypeEntry>,
     resource_access: Arc<ResourceAccessRegistry>,
+    event_access: Arc<EventAccessRegistry>,
 }
 
 impl NativeScriptRegistry {
@@ -297,6 +306,29 @@ impl NativeScriptRegistry {
     /// [`set_resource_access`](Self::set_resource_access) runs).
     pub fn resource_access(&self) -> &Arc<ResourceAccessRegistry> {
         &self.resource_access
+    }
+
+    /// Install the host's script-facing event allowlist.
+    ///
+    /// The event twin of [`set_resource_access`](Self::set_resource_access), and
+    /// for the same reason: one table backs both the declared `event_read(..)`
+    /// names and a live `cx.events::<E>()`, so the two cannot disagree about what
+    /// an event name means. Called once at boot wiring, before access resolution.
+    pub fn set_event_access(&mut self, events: EventAccessRegistry) {
+        self.event_access = Arc::new(events);
+    }
+
+    /// The host's script-facing event allowlist (empty until
+    /// [`set_event_access`](Self::set_event_access) runs).
+    pub fn event_access(&self) -> &Arc<EventAccessRegistry> {
+        &self.event_access
+    }
+
+    /// The per-dispatch-pass seams built from this registry's allowlists - the
+    /// one place both are handed to a [`ScriptCtx`](crate::ScriptCtx), so a new
+    /// seam cannot be forgotten at one call site.
+    pub fn seams(&self) -> crate::ScriptSeams {
+        crate::ScriptSeams::new(self.resource_access.clone(), self.event_access.clone())
     }
 
     /// Number of registered script types.

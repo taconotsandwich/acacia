@@ -108,16 +108,25 @@ struct Holder {
     _internal: bool,
 }
 
-/// Declares access on all four axes (and no callbacks).
+/// Declares access on every axis (and no callbacks).
 #[script(access(
     read(Position, Velocity),
     write(Health),
     resource_read(Time),
-    resource_write(Score)
+    resource_write(Score),
+    event_read(Bumped, Scored)
 ))]
 #[derive(Default, Clone)]
 struct Accessor {
     _hp: f32,
+}
+
+/// Declares only an event read - the axis on its own has to be enough to make a
+/// script declared rather than exclusive.
+#[script(access(event_read(Bumped)))]
+#[derive(Default, Clone)]
+struct Listener {
+    _seen: u32,
 }
 
 static DROP_COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -147,7 +156,7 @@ export_scripts!();
 // --- Harness ---------------------------------------------------------------
 
 /// The number of `#[script]` types declared above.
-const SCRIPT_COUNT: usize = 5;
+const SCRIPT_COUNT: usize = 6;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")
@@ -189,7 +198,7 @@ fn ctx() -> ScriptCtx {
 fn manifest_registers_every_script() {
     let registry = load();
     assert_eq!(registry.len(), SCRIPT_COUNT);
-    for ty in ["Full", "Mover", "Holder", "Accessor", "Spy"] {
+    for ty in ["Full", "Mover", "Holder", "Accessor", "Listener", "Spy"] {
         assert!(
             registry.contains(id_of(&derived(ty))),
             "{ty} should be registered under its derived name"
@@ -386,5 +395,18 @@ fn declared_access_lists_round_trip() {
     assert_eq!(accessor.component_writes(), ["Health"]);
     assert_eq!(accessor.resource_reads(), ["Time"]);
     assert_eq!(accessor.resource_writes(), ["Score"]);
+    assert_eq!(accessor.event_reads(), ["Bumped", "Scored"]);
     assert!(!accessor.is_exclusive());
+}
+
+/// An event read alone is a declaration, so it alone makes a script declared -
+/// the derive must carry the axis into the record for the host to see it.
+#[test]
+fn an_event_read_alone_makes_a_script_declared() {
+    let registry = load();
+    let listener = registry.get(id_of(&derived("Listener"))).unwrap();
+    assert_eq!(listener.event_reads(), ["Bumped"]);
+    assert!(listener.component_reads().is_empty());
+    assert!(listener.resource_reads().is_empty());
+    assert!(!listener.is_exclusive());
 }

@@ -82,6 +82,7 @@ pub(super) unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntr
     let component_writes = unsafe { read_access_list(&record.component_writes) }?;
     let resource_reads = unsafe { read_access_list(&record.resource_reads) }?;
     let resource_writes = unsafe { read_access_list(&record.resource_writes) }?;
+    let event_reads = unsafe { read_access_list(&record.event_reads) }?;
 
     // SAFETY: caller guarantees the field-metadata array describes valid entries
     // for its stated length; the helper checks count/null invariants and kinds.
@@ -103,6 +104,7 @@ pub(super) unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntr
         component_writes,
         resource_reads,
         resource_writes,
+        event_reads,
         fields,
         component_type_id: None,
         resolved_access: None,

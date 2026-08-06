@@ -73,7 +73,7 @@ use acacia_scripting_core::script_commands::{self, apply_core_commands, CoreComm
 use acacia_scripting_core::time::TimeResource;
 
 use crate::abi::CallbackThunk;
-use crate::access::ResourceAccessRegistry;
+use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback_declared, DeferredScope, FrameTiming};
 use crate::mask::Callback;
@@ -106,6 +106,30 @@ enum DeclaredStage {
     LateUpdate,
 }
 
+/// The host's script-facing allowlists, carried together so a node rebuilds
+/// *every* identity seam per pass and a new axis cannot be forgotten at one of
+/// the three node-construction sites.
+#[derive(Clone)]
+struct Allowlists {
+    resources: Arc<ResourceAccessRegistry>,
+    events: Arc<EventAccessRegistry>,
+}
+
+impl Allowlists {
+    /// The allowlists a registry currently exposes.
+    fn from_registry(registry: &NativeScriptRegistry) -> Self {
+        Self {
+            resources: registry.resource_access().clone(),
+            events: registry.event_access().clone(),
+        }
+    }
+
+    /// Fresh per-pass identity seams over these allowlists.
+    fn seams(&self) -> ScriptSeams {
+        ScriptSeams::new(self.resources.clone(), self.events.clone())
+    }
+}
+
 /// One declared script type's per-stage, [`Access`]-carrying schedule node.
 ///
 /// It is a [`System`] the executor can dispatch concurrently: its
@@ -135,10 +159,10 @@ pub struct DeclaredScriptNode {
     disabled_cid: ComponentTypeId,
     /// Host-consistent id of the `DisabledByParent` derived flag.
     dbp_cid: ComponentTypeId,
-    /// The host's script-facing resource allowlist, from which this node rebuilds
-    /// its per-pass seams. Owned (an `Arc`) because the node runs on a worker
-    /// thread with no access to the shared registry.
-    resource_access: Arc<ResourceAccessRegistry>,
+    /// The host's script-facing allowlists, from which this node rebuilds its
+    /// per-pass seams. Owned (`Arc`s) because the node runs on a worker thread
+    /// with no access to the shared registry.
+    allowlists: Allowlists,
     /// Structural commands this node's callbacks buffered, drained at the barrier.
     pending: Vec<CoreCommand>,
 }
@@ -156,7 +180,7 @@ impl System for DeclaredScriptNode {
         // Fresh per-pass identity seams. `ScriptSeams` is interior-mutable (hence
         // not stored on this `Send + Sync` node); the exclusive runners rebuild it
         // per pass too.
-        let seams = ScriptSeams::new(self.resource_access.clone());
+        let seams = self.allowlists.seams();
         // One deferred window for the whole pass: every structural command a
         // callback issues rides this worker thread's thread-local queue and is
         // applied at the flush barrier, never mid-pass.
@@ -443,7 +467,7 @@ fn make_node(
     started: StartedSet,
     disabled_cid: ComponentTypeId,
     dbp_cid: ComponentTypeId,
-    resource_access: Arc<ResourceAccessRegistry>,
+    allowlists: Allowlists,
 ) -> DeclaredScriptNode {
     let suffix = match stage {
         DeclaredStage::Update => "update",
@@ -465,7 +489,7 @@ fn make_node(
         started,
         disabled_cid,
         dbp_cid,
-        resource_access,
+        allowlists,
         pending: Vec::new(),
     }
 }
@@ -496,7 +520,7 @@ pub fn install_declared_script_nodes(
 ) -> usize {
     let disabled_cid = ComponentTypeId::of::<Disabled>();
     let dbp_cid = ComponentTypeId::of::<DisabledByParent>();
-    let resource_access = registry.resource_access().clone();
+    let allowlists = Allowlists::from_registry(registry);
 
     let mut declared: Vec<&ScriptTypeEntry> = registry
         .iter()
@@ -532,7 +556,7 @@ pub fn install_declared_script_nodes(
                 started.clone(),
                 disabled_cid,
                 dbp_cid,
-                resource_access.clone(),
+                allowlists.clone(),
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_UPDATE_PHASE,
@@ -553,7 +577,7 @@ pub fn install_declared_script_nodes(
                 started.clone(),
                 disabled_cid,
                 dbp_cid,
-                resource_access.clone(),
+                allowlists.clone(),
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
@@ -574,7 +598,7 @@ pub fn install_declared_script_nodes(
                 started,
                 disabled_cid,
                 dbp_cid,
-                resource_access.clone(),
+                allowlists.clone(),
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_LATE_UPDATE_PHASE,
