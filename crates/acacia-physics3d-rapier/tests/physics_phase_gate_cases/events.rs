@@ -20,9 +20,7 @@ fn collision_stay_fires_while_in_contact() {
 
     for _ in 0..300 {
         app.update();
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        let events = pw.drain_collision_events();
-        for ev in &events {
+        for ev in collision_events(&app) {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
                 match ev.kind {
@@ -76,9 +74,7 @@ fn trigger_stay_fires_while_overlapping() {
 
     for _ in 0..30 {
         app.update();
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        let events = pw.drain_trigger_events();
-        for ev in &events {
+        for ev in trigger_events(&app) {
             let involves_pair = (ev.entity_a == sensor || ev.entity_b == sensor)
                 && (ev.entity_a == mover || ev.entity_b == mover);
             if involves_pair {
@@ -125,10 +121,7 @@ fn contact_normal_direction() {
         app.update();
     }
 
-    let pw = app.world.resource_mut::<PhysicsWorld3D>();
-    let events = pw.drain_collision_events();
-
-    let contact_event = events.iter().find(|ev| {
+    let contact_event = collision_events(&app).iter().find(|ev| {
         let ids = [ev.entity_a, ev.entity_b];
         ids.contains(&entity_a) && ids.contains(&entity_b) && !ev.contact_points.is_empty()
     });
@@ -200,11 +193,12 @@ fn collision_event_sequence_snapshot() {
 
     let mut sequence: Vec<(u32, &'static str)> = Vec::new();
 
-    for tick in 0..300_u32 {
+    for tick in 0..301_u32 {
         app.update();
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        let events = pw.drain_collision_events();
-        for ev in &events {
+        // The stream read after update `tick` carries the events produced by
+        // update `tick - 1`, so the recorded index stays the producing tick.
+        let produced_at = tick.saturating_sub(1);
+        for ev in collision_events(&app) {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
                 let kind_str = match ev.kind {
@@ -212,7 +206,7 @@ fn collision_event_sequence_snapshot() {
                     CollisionEventKind3D::Stay => "Stay",
                     CollisionEventKind3D::Exit => "Exit",
                 };
-                sequence.push((tick, kind_str));
+                sequence.push((produced_at, kind_str));
             }
         }
         if sequence.len() >= 10 {

@@ -31,5 +31,6 @@ pub use resources::{
 };
 pub use systems::{
     character_move, joint_break_check, joint_sync, physics_cleanup, physics_debug_draw,
-    physics_step, physics_sync, physics_writeback, CharacterMotionBuffer3D,
+    physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
+    CharacterMotionBuffer3D,
 };

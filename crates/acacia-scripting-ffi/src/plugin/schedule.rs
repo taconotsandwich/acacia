@@ -91,6 +91,11 @@ fn configure_collision_event_dispatch_order(app: &mut App) {
     );
     app.schedule.configure_set_order(
         Phase::FixedUpdate,
+        "ScriptCollisionEvents3D",
+        "PhysicsPublishEvents3D",
+    );
+    app.schedule.configure_set_order(
+        Phase::FixedUpdate,
         "ScriptCollisionEvents2D",
         "PhysicsPublishEvents2D",
     );

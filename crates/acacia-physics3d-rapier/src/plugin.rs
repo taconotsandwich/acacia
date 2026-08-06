@@ -7,12 +7,12 @@ use acacia_physics3d::resources::PhysicsParentTransformCache3D;
 use acacia_physics3d::systems::{apply_collision_matrix, cache_parent_transforms};
 use acacia_physics3d::{
     character_move, joint_break_check, joint_sync, physics_cleanup, physics_debug_draw,
-    physics_step, physics_sync, physics_writeback, register_character_controller_descriptor,
-    register_collider_descriptor, register_collider_props_descriptor,
-    register_rigidbody_descriptor, CharacterController3D, CharacterMotionBuffer3D, Collider3D,
-    ColliderProps3D, CollisionEvent3D, CollisionMatrix3D, DebugDrawBuffer3D, ForceBuffer3D,
-    JointBrokenEvent3D, Physics3DConfig, PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D,
-    TriggerEvent3D,
+    physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
+    register_character_controller_descriptor, register_collider_descriptor,
+    register_collider_props_descriptor, register_rigidbody_descriptor, CharacterController3D,
+    CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, CollisionMatrix3D,
+    DebugDrawBuffer3D, ForceBuffer3D, JointBrokenEvent3D, Physics3DConfig, PhysicsDebugConfig3D,
+    PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
 };
 
 pub struct Physics3DPlugin;
@@ -119,6 +119,11 @@ impl Plugin for Physics3DPlugin {
         );
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsWriteback3D", physics_writeback);
+        app.schedule.add_system_to_set(
+            Phase::FixedUpdate,
+            "PhysicsPublishEvents3D",
+            physics_publish_events_3d,
+        );
 
         app.schedule
             .add_system_to_set(Phase::Update, "CharacterMove", character_move);
@@ -144,6 +149,11 @@ impl Plugin for Physics3DPlugin {
             Phase::FixedUpdate,
             "PhysicsParentTransformCache3D",
             "PhysicsWriteback3D",
+        );
+        app.schedule.configure_set_order(
+            Phase::FixedUpdate,
+            "PhysicsWriteback3D",
+            "PhysicsPublishEvents3D",
         );
     }
 }
