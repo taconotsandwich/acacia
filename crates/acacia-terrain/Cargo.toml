@@ -61,14 +61,13 @@ physics-3d = ["dep:acacia-physics3d", "runtime"]
 # The terrain domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-terrain package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
-# against. Requires `runtime-render`: the tile lifecycle entry points release
-# the evicted tile's texture-array slot through `TerrainGpuStorage`, which is a
-# render-side component. This is the build the module already had --
-# acacia-scripting-ffi selected `acacia-terrain/runtime-render` for it. The
-# `acacia_terrain_editor_*` half is layered on `authoring` rather than folded in
-# here, so a shipped game build carries the sampling ABI without the brush tools.
+# against. The ABI needs only the CPU runtime. When rendering is present, tile
+# lifecycle entry points enqueue texture-slot cleanup through the runtime-owned
+# release queue; headless builds omit that queue and carry no render dependency.
+# The `acacia_terrain_editor_*` half is layered on `authoring` rather than folded
+# in here, so a shipped game build carries the sampling ABI without brush tools.
 ffi = [
-    "runtime-render",
+    "runtime",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]

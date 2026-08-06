@@ -1,15 +1,15 @@
 use super::common::{coord_in_grid, find_tile_child, tile_state_to_u32};
-use crate::{Terrain, TerrainGpuStorage, TerrainTile, TileState};
+use crate::{Terrain, TerrainGpuReleaseQueue, TerrainTile, TileState};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use glam::UVec2;
 
-/// Evict a script-created tile at `(x, y)`: drop its CPU data, release
-/// its GPU texture-array slot, and remove its physics collider. This is
-/// the only exit for script-created tiles (streamed tiles are managed by
-/// the camera-distance system). The tile transitions to `Unloaded`;
-/// subsequent writes against it fail until it is re-created.
+/// Evict a script-created tile at `(x, y)`: drop its CPU data, queue its GPU
+/// texture-array slot for release when rendering is present, and remove its
+/// physics collider. This is the only exit for script-created tiles (streamed
+/// tiles are managed by the camera-distance system). The tile transitions to
+/// `Unloaded`; subsequent writes against it fail until it is re-created.
 ///
 /// Returns [`StatusCode::Ok`] on success. Status codes: `EntityDead`,
 /// `ComponentNotFound`, `InvalidArgument` (coord out of grid),
@@ -43,8 +43,8 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
             set_last_error("acacia_terrain_release_tile only evicts script-created tiles");
             return StatusCode::InvalidHandle;
         }
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(e) {
-            storage.release_slot(coord);
+        if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
+            queue.enqueue(e, coord);
         }
         let mut next = tile;
         next.state = TileState::Unloaded;

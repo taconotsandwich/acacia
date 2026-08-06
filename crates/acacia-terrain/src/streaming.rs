@@ -93,7 +93,7 @@ pub struct TerrainGpuReleaseQueue(Vec<(Entity, UVec2)>);
 impl Resource for TerrainGpuReleaseQueue {}
 
 impl TerrainGpuReleaseQueue {
-    fn push(&mut self, parent: Entity, coord: UVec2) {
+    pub(crate) fn enqueue(&mut self, parent: Entity, coord: UVec2) {
         self.0.push((parent, coord));
     }
 
@@ -451,7 +451,7 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
         // was not added, as in some low-level unit tests).
         if let Some(parent_entity) = live_parent {
             if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
-                queue.push(parent_entity, coord);
+                queue.enqueue(parent_entity, coord);
             }
             // Detach from the parent so the parent's `Children`
             // list does not retain a reference to the about-to-be-

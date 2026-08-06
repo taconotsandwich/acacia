@@ -221,20 +221,7 @@ fn write_heights_marks_only_the_written_region_dirty() {
     let guard = ScopedWorld::new(&mut world);
     let entity = FfiEntity::from(terrain_entity);
 
-    let heights = ramp_heights(res, 1.0);
-    unsafe {
-        acacia_terrain_create_tile(
-            entity,
-            0,
-            0,
-            heights.as_ptr(),
-            heights.len() as u32,
-            std::ptr::null(),
-            0,
-            std::ptr::null(),
-            0,
-        );
-    }
+    create_scripted_tile(entity, res);
 
     // Overwrite a 2x2 sub-rect at (1, 1) with a constant.
     let region_heights = [42.0f32; 4];
@@ -463,6 +450,49 @@ fn get_tile_state_reports_unloaded_then_active_then_unloaded() {
     let status = unsafe { acacia_terrain_get_tile_state(entity, 0, 0, &mut state) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(state, 0, "released tile reports Unloaded");
+}
+
+#[cfg(not(feature = "runtime-render"))]
+#[test]
+fn release_tile_succeeds_without_gpu_release_queue() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, 4);
+    assert!(world
+        .get_resource::<TerrainGpuReleaseQueue>()
+        .is_none());
+
+    let guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    create_scripted_tile(entity, 4);
+    assert_eq!(acacia_terrain_release_tile(entity, 0, 0), StatusCode::Ok);
+    drop(guard);
+
+    assert!(world
+        .get_resource::<TerrainGpuReleaseQueue>()
+        .is_none());
+    assert_eq!(tile_snapshot(&world, terrain_entity).0, TileState::Unloaded);
+}
+
+#[cfg(feature = "runtime-render")]
+#[test]
+fn release_tile_enqueues_render_cleanup_when_queue_is_installed() {
+    let mut world = World::new();
+    register_components(&mut world);
+    world.insert_resource(TerrainGpuReleaseQueue::default());
+    let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, 4);
+
+    let guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    create_scripted_tile(entity, 4);
+    assert_eq!(acacia_terrain_release_tile(entity, 0, 0), StatusCode::Ok);
+    drop(guard);
+
+    let queued = world
+        .get_resource_mut::<TerrainGpuReleaseQueue>()
+        .expect("render cleanup queue should remain installed")
+        .drain();
+    assert_eq!(queued, [(terrain_entity, UVec2::ZERO)]);
 }
 
 #[test]

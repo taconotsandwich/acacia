@@ -23,7 +23,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::ffi::*;
 use acacia_terrain::{
     write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData,
-    TerrainTile, TerrainTileData, TexelRect, TileState, MAX_LAYERS,
+    TerrainGpuReleaseQueue, TerrainTile, TerrainTileData, TexelRect, TileState, MAX_LAYERS,
 };
 use glam::UVec2;
 
@@ -213,6 +213,24 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
 fn ramp_heights(resolution: u32, scale: f32) -> Vec<f32> {
     let n = (resolution * resolution) as usize;
     (0..n).map(|i| (i as f32) * scale).collect()
+}
+
+fn create_scripted_tile(entity: FfiEntity, resolution: u32) {
+    let heights = ramp_heights(resolution, 1.0);
+    let status = unsafe {
+        acacia_terrain_create_tile(
+            entity,
+            0,
+            0,
+            heights.as_ptr(),
+            heights.len() as u32,
+            std::ptr::null(),
+            0,
+            std::ptr::null(),
+            0,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
 }
 
 /// Look up the single child tile of `terrain_entity` (panics if
