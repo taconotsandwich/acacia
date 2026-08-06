@@ -123,6 +123,14 @@ pub(super) fn play_error_requires_script_build(message: &str) -> bool {
         || message.contains("failed to attach")
 }
 
+/// Whether a failed enter is the play backend refusing a native plugin whose dev
+/// dylib is absent. The backend's refusal is the only signal the shell gets, so
+/// this keys on the phrase that message is built around; changing it there
+/// silently disables the recovery here.
+pub(super) fn play_error_requires_native_plugin_build(message: &str) -> bool {
+    message.contains("has no compiled dylib at")
+}
+
 /// Exit play mode: tear the runtime session down, return to edit mode, and restore
 /// the authoring world in the viewport. Shared by the Stop button and the live
 /// canonical live Game View stop action.

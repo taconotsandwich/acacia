@@ -9,6 +9,10 @@ use acacia_asset::{hash_file, Sha256Digest};
 
 use crate::manifest::ProjectManifest;
 
+mod runtime_build;
+
+pub use runtime_build::build_runtime_plugin_dylibs;
+
 #[derive(Clone, Debug)]
 pub struct ResolvedNativePlugin {
     pub key: String,
@@ -147,6 +151,9 @@ pub enum NativePluginError {
 
     #[error("native plugin '{plugin}' failed to build for the host:\n{message}")]
     BuildFailed { plugin: String, message: String },
+
+    #[error("native plugin '{plugin}': build cancelled")]
+    BuildCancelled { plugin: String },
 
     #[error("native plugin '{plugin}': expected host dynamic library at {path} after cargo build")]
     MissingArtifact { plugin: String, path: PathBuf },

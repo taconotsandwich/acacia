@@ -213,5 +213,38 @@ fn rust_script_plugin_attaches_and_ticks_in_editor_play() {
     assert_eq!(fields[1]["ty"]["kind"], "string");
     assert_eq!(fields[2]["ty"]["kind"], "entityRef");
     assert_eq!(fields[3]["ty"]["kind"], "assetRef");
+    // The plugin's own `Default` reaches the editor: a reference field's unset
+    // spelling is the empty string, not a nil UUID or a missing key.
+    assert_eq!(fields[0]["defaultValue"], serde_json::json!(0));
+    assert_eq!(fields[1]["defaultValue"], serde_json::json!(""));
+    assert_eq!(fields[2]["defaultValue"], serde_json::json!(""));
+    assert_eq!(fields[3]["defaultValue"], serde_json::json!(""));
+
+    // The second fixture script carries list fields. Their element kind travels
+    // across the ABI on its own, so the manifest has to rebuild the array
+    // wrapper - and a list default has to survive as a real array, including a
+    // non-empty one.
+    let listy = &manifest["behaviors"][1];
+    assert_eq!(listy["fullName"], "script_plugin::Trail");
+    let list_fields = listy["fields"].as_array().unwrap();
+    assert_eq!(
+        list_fields
+            .iter()
+            .map(|field| field["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["weights", "tags", "targets"]
+    );
+    assert_eq!(list_fields[0]["ty"]["kind"], "array");
+    assert_eq!(list_fields[0]["ty"]["element"]["kind"], "f32");
+    assert_eq!(list_fields[1]["ty"]["kind"], "array");
+    assert_eq!(list_fields[1]["ty"]["element"]["kind"], "string");
+    assert_eq!(list_fields[2]["ty"]["kind"], "array");
+    assert_eq!(list_fields[2]["ty"]["element"]["kind"], "entityRef");
+    assert_eq!(list_fields[0]["defaultValue"], serde_json::json!([]));
+    assert_eq!(
+        list_fields[1]["defaultValue"],
+        serde_json::json!(["unauthored"])
+    );
+    assert_eq!(list_fields[2]["defaultValue"], serde_json::json!([]));
     backend.exit().unwrap();
 }

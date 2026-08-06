@@ -95,7 +95,25 @@ fn stage_inspection_project(id: &str) -> Result<(tempfile::TempDir, PathBuf), St
         },
     )
     .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    build_staged_native_plugins(id, &project)?;
     Ok((staging, project))
+}
+
+/// Compile whatever native plugin crates the staged sample declares.
+///
+/// A sample whose gameplay lives in a Rust plugin cannot be inspected until its
+/// dylib exists - the editor refuses to enter play without it - and the staging
+/// directory is a fresh temporary copy every run, so there is never a prebuilt
+/// artifact to inherit. This runs in the parent process on purpose: it is a cold
+/// cargo build, far longer than the child inspector's timeout, and charging it to
+/// the child would turn a slow compile into a spurious inspection failure.
+/// Samples that declare no plugins do not pay for this.
+fn build_staged_native_plugins(id: &str, project: &Path) -> Result<(), String> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project)
+        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    acacia_project::native_plugins::build_runtime_plugin_dylibs(project, &manifest, &|| false)
+        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    Ok(())
 }
 
 pub(super) fn inspect_one(args: Vec<String>) -> Result<(), String> {

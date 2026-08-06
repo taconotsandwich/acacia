@@ -1,46 +1,134 @@
 use std::path::Path;
 
-use acacia_editor::project::{script_build_state, ScriptBuildState};
+use acacia_editor::project::{
+    native_plugin_build_state, script_build_state, NativePluginBuildState, ScriptBuildState,
+};
 use slint::{ComponentHandle, SharedString};
 
 use crate::{EditorActions, EditorBridge, MainWindow};
 
-/// Raise the modal stale-script prompt when the project's compiled script build
-/// no longer matches its C# sources, returning whether it was raised.
+/// Which of the project's two compiled halves the proactive gate found out of
+/// date. Both are checked on every enter, because a project may author C# and
+/// Rust at once and a prompt that named only one of them would send the user
+/// round the loop twice.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(in crate::app) struct PendingPlayBuilds {
+    /// The managed (C#) script build is missing or older than its sources.
+    pub(in crate::app) scripts: bool,
+    /// At least one native plugin crate is missing or older than its sources.
+    pub(in crate::app) native_plugins: bool,
+}
+
+impl PendingPlayBuilds {
+    /// Whether anything at all needs building before play.
+    pub(in crate::app) fn any(self) -> bool {
+        self.scripts || self.native_plugins
+    }
+}
+
+/// Raise the modal rebuild prompt when the project's compiled output no longer
+/// matches its sources, returning what it found out of date (nothing, when the
+/// prompt was not raised).
 ///
-/// This is the proactive half of the stale-script story. The reactive half only
-/// runs after a failed play-enter (see `play_error_requires_script_build`), which
-/// cannot catch the worse case: a build that exists but predates its sources
-/// enters play happily and silently runs the previously compiled code. Checking
-/// before the enter turns both cases into one prompt.
+/// This is the proactive half of the stale-build story. The reactive half only
+/// runs after a failed play-enter (see `play_error_requires_script_build` and
+/// `play_error_requires_native_plugin_build`), which cannot catch the worse case:
+/// a build that exists but predates its sources enters play happily and silently
+/// runs the previously compiled code. Checking before the enter turns both cases
+/// into one prompt.
 ///
-/// A project with no C# sources is never interrupted: `script_build_state`
-/// reports `NoSources` and this returns `false` without touching the bridge.
-pub(in crate::app) fn prompt_script_rebuild_if_needed(
+/// A project with neither C# sources nor native plugins is never interrupted:
+/// both state probes report "nothing here" and this returns an empty set without
+/// touching the bridge.
+pub(in crate::app) fn prompt_play_rebuild_if_needed(
     window: &MainWindow,
     project_dir: &Path,
-) -> bool {
-    let state = script_build_state(project_dir);
-    if !state.needs_rebuild() {
-        return false;
-    }
-    let reason = match &state {
-        ScriptBuildState::Stale { newest_source } => {
-            // Name the file that outran the build: with several scripts open it is
-            // the only part of the reason the user can act on.
-            let source = newest_source
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| newest_source.display().to_string());
-            format!("{source} changed after the last script build.")
-        }
-        // `needs_rebuild` admits only Stale and NeverBuilt.
-        _ => "The project's script sources have not been built yet.".to_string(),
+) -> PendingPlayBuilds {
+    let scripts = script_build_state(project_dir);
+    let native_plugins = native_plugin_build_state(project_dir);
+    let pending = PendingPlayBuilds {
+        scripts: scripts.needs_rebuild(),
+        native_plugins: native_plugins.needs_rebuild(),
     };
+    if !pending.any() {
+        return PendingPlayBuilds::default();
+    }
+    let reason = compose_reason(
+        pending.scripts.then(|| script_detail(&scripts)),
+        pending
+            .native_plugins
+            .then(|| native_plugin_detail(&native_plugins)),
+    );
     let bridge = window.global::<EditorBridge>();
+    bridge.set_script_rebuild_title(SharedString::from(title_for(pending)));
     bridge.set_script_rebuild_reason(SharedString::from(reason));
     bridge.set_script_rebuild_dialog_open(true);
-    true
+    pending
+}
+
+/// The prompt's heading, which has to name what is actually stale: a Rust-only
+/// project asked to "Rebuild Scripts" would look like the editor had confused
+/// itself with someone else's project.
+fn title_for(pending: PendingPlayBuilds) -> &'static str {
+    match (pending.scripts, pending.native_plugins) {
+        (true, true) => "Rebuild Scripts and Plugins",
+        (false, true) => "Rebuild Plugins",
+        _ => "Rebuild Scripts",
+    }
+}
+
+/// Join the per-half details into the single sentence the prompt shows, with the
+/// leading character upper-cased so each detail can be written as a fragment.
+fn compose_reason(scripts: Option<String>, native_plugins: Option<String>) -> String {
+    let joined = match (scripts, native_plugins) {
+        (Some(scripts), Some(native_plugins)) => format!("{scripts}, and {native_plugins}."),
+        (Some(only), None) | (None, Some(only)) => format!("{only}."),
+        (None, None) => String::new(),
+    };
+    let mut chars = joined.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => joined,
+    }
+}
+
+fn script_detail(state: &ScriptBuildState) -> String {
+    match state {
+        ScriptBuildState::Stale { newest_source } => {
+            format!(
+                "{} changed after the last script build",
+                source_label(newest_source)
+            )
+        }
+        // `needs_rebuild` admits only Stale and NeverBuilt.
+        _ => "the project's script sources have not been built yet".to_string(),
+    }
+}
+
+fn native_plugin_detail(state: &NativePluginBuildState) -> String {
+    match state {
+        NativePluginBuildState::Stale {
+            plugin,
+            newest_source,
+        } => format!(
+            "{} changed after the last build of native plugin '{plugin}'",
+            source_label(newest_source)
+        ),
+        NativePluginBuildState::NeverBuilt { plugin } => {
+            format!("native plugin '{plugin}' has not been built yet")
+        }
+        // `needs_rebuild` admits only Stale and NeverBuilt.
+        _ => "the project's native plugins have not been built yet".to_string(),
+    }
+}
+
+/// Name the file that outran the build: with several sources open it is the only
+/// part of the reason the user can act on.
+fn source_label(newest_source: &Path) -> String {
+    newest_source
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| newest_source.display().to_string())
 }
 
 /// Dismiss the prompt. Shared by all three buttons so none can leave the overlay
@@ -51,8 +139,8 @@ fn close_script_rebuild_prompt(window: &MainWindow) {
         .set_script_rebuild_dialog_open(false);
 }
 
-/// Wire the prompt's three buttons. `rebuild` runs the project's existing Build
-/// Scripts flow with play deferred until the build succeeds; `play_anyway` enters
+/// Wire the prompt's three buttons. `rebuild` runs whichever builds the raiser
+/// found out of date, with play deferred until they succeed; `play_anyway` enters
 /// play against the output as it stands; Cancel only dismisses. Taking both
 /// actions as closures keeps this free of the action context, so the prompt's
 /// state transitions are exercised headlessly.

@@ -25,15 +25,17 @@ use super::super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 use super::super::toast::{ToastKind, ToastQueue};
 use super::ScriptBuildStart;
 
+mod native_plugins;
 mod workers;
 use workers::{
     spawn_build_scripts_thread, spawn_platform_build_thread, BuildScriptsCompletion,
-    PlatformBuildMessage,
+    NativePluginBuildCompletion, PlatformBuildMessage,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BuildKind {
     Scripts,
+    NativePlugins,
     Platform,
 }
 
@@ -47,10 +49,15 @@ struct ActiveBuild {
 pub(super) struct BuildWork {
     script_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
     script_rx: std::sync::mpsc::Receiver<BuildScriptsCompletion>,
+    native_plugin_tx: std::sync::mpsc::Sender<NativePluginBuildCompletion>,
+    native_plugin_rx: std::sync::mpsc::Receiver<NativePluginBuildCompletion>,
     platform_tx: std::sync::mpsc::Sender<PlatformBuildMessage>,
     platform_rx: std::sync::mpsc::Receiver<PlatformBuildMessage>,
     active: Option<ActiveBuild>,
     deferred_play: Option<EditorJobId>,
+    /// The plugin build whose success should chain into a script build, for a
+    /// project that authors both halves and needs both current before play.
+    follow_up_script_build: Option<EditorJobId>,
 }
 
 pub(super) struct BuildTick<'a> {
@@ -66,14 +73,18 @@ pub(super) struct BuildTick<'a> {
 impl BuildWork {
     pub(super) fn new() -> Self {
         let (script_tx, script_rx) = std::sync::mpsc::channel();
+        let (native_plugin_tx, native_plugin_rx) = std::sync::mpsc::channel();
         let (platform_tx, platform_rx) = std::sync::mpsc::channel();
         Self {
             script_tx,
             script_rx,
+            native_plugin_tx,
+            native_plugin_rx,
             platform_tx,
             platform_rx,
             active: None,
             deferred_play: None,
+            follow_up_script_build: None,
         }
     }
 
@@ -272,6 +283,9 @@ impl BuildWork {
         if self.deferred_play == Some(job_id) {
             self.deferred_play = None;
         }
+        if self.follow_up_script_build == Some(job_id) {
+            self.follow_up_script_build = None;
+        }
         {
             let mut session = session.borrow_mut();
             session.cancel_job(job_id);
@@ -298,6 +312,7 @@ impl BuildWork {
 
     pub(super) fn tick(&mut self, tick: BuildTick<'_>) {
         self.drain_script_completions(&tick);
+        self.drain_native_plugin_completions(&tick);
         self.drain_platform_messages(&tick);
     }
 
@@ -309,6 +324,7 @@ impl BuildWork {
             }
         }
         self.deferred_play = None;
+        self.follow_up_script_build = None;
     }
 
     fn drain_script_completions(&mut self, tick: &BuildTick<'_>) {
@@ -501,6 +517,9 @@ impl BuildWork {
         if self.deferred_play == Some(job_id) {
             self.deferred_play = None;
         }
+        if self.follow_up_script_build == Some(job_id) {
+            self.follow_up_script_build = None;
+        }
         let Some(mut active) = self.active.take() else {
             return;
         };
@@ -553,81 +572,4 @@ fn sync_hints(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn finishing_only_releases_the_matching_build() {
-        let (tx, _rx) = std::sync::mpsc::channel();
-        let (_platform_tx, platform_rx) = std::sync::mpsc::channel();
-        let first = EditorJobId::from_u64(7);
-        let other = EditorJobId::from_u64(8);
-        let mut work = BuildWork {
-            script_tx: tx,
-            script_rx: std::sync::mpsc::channel().1,
-            platform_tx: std::sync::mpsc::channel().0,
-            platform_rx,
-            active: Some(ActiveBuild {
-                job_id: first,
-                kind: BuildKind::Scripts,
-                cancel: BuildCancelHandle::new(),
-                worker: None,
-            }),
-            deferred_play: Some(first),
-        };
-
-        work.finish(other);
-        assert!(work.owns(first, BuildKind::Scripts));
-        assert_eq!(work.deferred_play, Some(first));
-
-        work.finish(first);
-        assert!(work.active.is_none());
-        assert!(work.deferred_play.is_none());
-    }
-
-    #[test]
-    fn cancellation_retains_the_lease_until_the_worker_settles() {
-        let job_id = EditorJobId::from_u64(9);
-        let mut work = BuildWork::new();
-        work.active = Some(ActiveBuild {
-            job_id,
-            kind: BuildKind::Platform,
-            cancel: BuildCancelHandle::new(),
-            worker: None,
-        });
-
-        assert_eq!(work.request_cancel(job_id), Some(BuildKind::Platform));
-        assert!(work.owns(job_id, BuildKind::Platform));
-
-        work.finish(job_id);
-        assert!(work.active.is_none());
-    }
-
-    #[test]
-    fn shutdown_cancels_and_joins_the_active_worker() {
-        let job_id = EditorJobId::from_u64(10);
-        let mut work = BuildWork::new();
-        let cancel = BuildCancelHandle::new();
-        let worker_cancel = cancel.clone();
-        let (settled_tx, settled_rx) = std::sync::mpsc::channel();
-        let worker = std::thread::spawn(move || {
-            while !worker_cancel.is_cancelled() {
-                std::thread::yield_now();
-            }
-            settled_tx.send(()).expect("report settled worker");
-        });
-        work.active = Some(ActiveBuild {
-            job_id,
-            kind: BuildKind::Platform,
-            cancel,
-            worker: Some(worker),
-        });
-
-        work.shutdown();
-
-        settled_rx
-            .try_recv()
-            .expect("shutdown must wait for the cancelled worker");
-        assert!(work.active.is_none());
-    }
-}
+mod tests;

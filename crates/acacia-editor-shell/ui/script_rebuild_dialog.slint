@@ -3,8 +3,9 @@ import { EditorBridge } from "bridge.slint";
 import { EditorActions } from "editor_actions.slint";
 import { FlatButton } from "widgets.slint";
 
-// Modal stale-script prompt raised by Play when the compiled script build no
-// longer matches the project's C# sources. Built as a root-level overlay (dimmed
+// Modal stale-build prompt raised by Play when the compiled output no longer
+// matches the project's sources - C# scripts, native Rust plugin crates, or both;
+// the heading names whichever it is. Built as a root-level overlay (dimmed
 // scrim + centered panel) for the same reason NewProjectDialog is: the overlay
 // has no auto-close policy, so nothing tears it down mid-decision. The scrim
 // TouchArea dims, absorbs clicks to the editor beneath, and cancels.
@@ -38,7 +39,7 @@ export component ScriptRebuildDialog inherits Rectangle {
             spacing: 12px;
 
             Text {
-                text: "Rebuild Scripts";
+                text: EditorBridge.script-rebuild-title;
                 color: Theme.text;
                 font-size: 15px;
                 font-family: Theme.ui-font;

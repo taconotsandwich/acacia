@@ -86,6 +86,8 @@ mod journal;
 mod lifecycle;
 #[path = "project/material_inspector.rs"]
 mod material_inspector;
+#[path = "project/native_plugin_freshness.rs"]
+mod native_plugin_freshness;
 #[path = "project/node_asset.rs"]
 mod node_asset;
 #[path = "project/package_manifest_refresh.rs"]
@@ -178,6 +180,7 @@ pub use lifecycle::{
     create_project_into_state, load_project_world_file, open_project_into_state,
     save_project_world_from_state, LoadedProjectInfo,
 };
+pub use native_plugin_freshness::{native_plugin_build_state, NativePluginBuildState};
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
