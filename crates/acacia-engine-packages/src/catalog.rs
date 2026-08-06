@@ -480,10 +480,7 @@ mod tests {
         changed.server_runtime_features = &["different-server-feature"];
 
         assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
-    }
 
-    #[test]
-    fn catalog_hash_includes_managed_requirement_mode() {
         let original = *package_spec("acacia-tilemap").unwrap();
         let mut changed = original;
         changed.managed_feature_inherits_requires = !original.managed_feature_inherits_requires;

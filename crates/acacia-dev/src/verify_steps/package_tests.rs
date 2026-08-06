@@ -14,10 +14,10 @@ fn dev_test_step() -> Step {
                     "editor_mcp_tests_request_only_the_fixture_editor_feature",
                     "runtime_facing_crates_exclude_the_editor",
                 ],
-                9,
+                10,
             )
             .with_passed_inventory_digest(
-                "17baabe6397cc97f6537839240f1fb9afdb7ebae46822bdb4519d96155afbc3a",
+                "808bce2a5254c0b6c71a7799c0c5caeec15438890eac83b98d9eae669b53b45a",
             ),
         ],
     )
@@ -38,10 +38,10 @@ fn dev_bin_suite() -> LibtestSuite {
         "acacia-dev",
         CargoTestTarget::Bin("acacia-dev"),
         HostExpectations::unix(
-            LibtestOutcome::new(required.clone(), 500)
+            LibtestOutcome::new(required.clone(), 530)
                 .with_expected_ignored(ignored.clone())
                 .with_passed_inventory_digest(
-                    "10daa6dc97b413dccb38c6fa433d3b6a1a2348e18aaec8611eb266fef1f07244",
+                    "d5607eb685b81e77b58ee1ad2b3cbf639d03de90cee279eae793063f08fb2959",
                 ),
             LibtestOutcome::new(required, 534)
                 .with_expected_ignored(ignored)
