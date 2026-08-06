@@ -24,7 +24,7 @@ const REQUIRED_SETS: [&str; 8] = [
     "terrain",
     "build",
 ];
-const SAMPLE_IDS: [&str; 3] = ["core", "2d-minimal", "3d-minimal"];
+const SAMPLE_IDS: [&str; 4] = ["core", "2d-minimal", "3d-minimal", "rust-minimal"];
 const CAPABILITIES: [&str; 1] = ["gpu"];
 const BENCHMARK_MANIFEST_SCHEMA_V1: u32 = 1;
 

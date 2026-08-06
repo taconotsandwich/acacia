@@ -113,7 +113,7 @@ fn create_project_rejects_an_unknown_template_id() {
         message.contains("does-not-exist"),
         "error must name the unknown template: {message}"
     );
-    for template_id in ["core", "2d-minimal", "3d-minimal"] {
+    for template_id in ["core", "2d-minimal", "3d-minimal", "rust-minimal"] {
         assert!(
             message.contains(template_id),
             "error must list canonical template '{template_id}': {message}"

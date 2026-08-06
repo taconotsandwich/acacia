@@ -18,3 +18,4 @@ fn project_registry_toml(project: &std::path::Path) -> String {
 include!("tests/project_files.rs");
 include!("tests/templates.rs");
 include!("tests/package_and_helpers.rs");
+include!("tests/rust_template.rs");

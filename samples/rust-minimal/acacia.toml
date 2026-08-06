@@ -1,0 +1,15 @@
+[project]
+name = "rust-minimal"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-script-rs"]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[native_plugins]
+game-scripts = { path = "game-scripts", importers = false }

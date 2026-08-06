@@ -7,7 +7,7 @@ use std::{
 use acacia_asset::ProjectImportStore;
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
-const SAMPLE_IDS: [&str; 3] = ["core", "2d-minimal", "3d-minimal"];
+const SAMPLE_IDS: [&str; 4] = ["core", "2d-minimal", "3d-minimal", "rust-minimal"];
 const NODE_FILE_FORMAT: i64 = 1;
 
 #[macro_export]

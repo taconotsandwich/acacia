@@ -16,7 +16,7 @@ use acacia_project::scaffold::{
 use wait_timeout::ChildExt;
 
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(15);
-const INSPECT_USAGE: &str = "just inspect [all|core|2d-minimal|3d-minimal]";
+const INSPECT_USAGE: &str = "just inspect [all|core|2d-minimal|3d-minimal|rust-minimal]";
 
 #[derive(Debug, Eq, PartialEq)]
 enum InspectRequest {
@@ -117,7 +117,7 @@ fn select_ids(selector: &str, presets: &[TemplatePreset]) -> Result<Vec<String>,
         Ok(vec![selector.to_string()])
     } else {
         Err(format!(
-            "unknown sample '{selector}'; expected all, core, 2d-minimal, or 3d-minimal"
+            "unknown sample '{selector}'; expected all, core, 2d-minimal, 3d-minimal, or rust-minimal"
         ))
     }
 }
@@ -333,7 +333,7 @@ mod tests {
     const SLEEP_ENV: &str = "ACACIA_INSPECT_TEST_SLEEP";
 
     fn presets() -> Vec<TemplatePreset> {
-        ["3d-minimal", "2d-minimal", "core"]
+        ["3d-minimal", "2d-minimal", "core", "rust-minimal"]
             .into_iter()
             .map(|id| TemplatePreset {
                 id: id.to_string(),
@@ -346,7 +346,7 @@ mod tests {
     fn all_selects_catalog_order() {
         assert_eq!(
             select_ids("all", &presets()).unwrap(),
-            ["3d-minimal", "2d-minimal", "core"]
+            ["3d-minimal", "2d-minimal", "core", "rust-minimal"]
         );
     }
 

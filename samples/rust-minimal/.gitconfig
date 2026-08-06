@@ -1,0 +1,7 @@
+[merge "acacia"]
+    name = Acacia node merge driver
+    driver = acacia merge-tool %O %A %B %P
+    recursive = binary
+
+[core]
+    hooksPath = .acacia/hooks

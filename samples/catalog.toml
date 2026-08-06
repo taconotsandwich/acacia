@@ -15,3 +15,8 @@ order = 1
 id = "core"
 label = "Core"
 order = 2
+
+[[samples]]
+id = "rust-minimal"
+label = "Rust Minimal"
+order = 3

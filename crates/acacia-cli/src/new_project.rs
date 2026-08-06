@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn templates_do_not_infer_host_platform_targets() {
-        for template in ["2d-minimal", "3d-minimal"] {
+        for template in ["2d-minimal", "3d-minimal", "rust-minimal"] {
             let dir = tempfile::tempdir().unwrap();
             let project_name = dir.path().join(format!("platform-neutral-{template}"));
 
@@ -192,6 +192,30 @@ mod tests {
                 "sample-backed template '{template}' must not append host platform targets: {enabled:?}"
             );
         }
+    }
+
+    #[test]
+    fn template_rust_minimal_scaffolds_a_buildable_plugin_crate() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_name = dir.path().join("rust-project");
+
+        cmd_new(project_name.to_str().unwrap(), false, "rust-minimal", true).unwrap();
+
+        let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
+        assert_eq!(manifest.engine.packages.enabled, ["acacia-script-rs"]);
+        assert!(project_name.join("assets/worlds/main.acacia").exists());
+
+        let crate_manifest = toml::from_str::<toml::Value>(
+            &std::fs::read_to_string(project_name.join("game-scripts/Cargo.toml")).unwrap(),
+        )
+        .unwrap();
+        let dependency_path = crate_manifest["dependencies"]["acacia-script-rs"]["path"]
+            .as_str()
+            .expect("the scripting dependency must keep a path");
+        assert!(
+            Path::new(dependency_path).is_absolute(),
+            "a scaffolded plugin crate must reach the engine by absolute path: {dependency_path}"
+        );
     }
 
     #[test]
