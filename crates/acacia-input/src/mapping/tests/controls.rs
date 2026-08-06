@@ -186,7 +186,7 @@
 
         let mut log = IntentLog::new(16);
         let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::new();
+        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
 
         let action_id = ActionId(1);
         let mut action_map = ActionMap::new("gameplay");
@@ -225,7 +225,7 @@
             1,
             &mut prev_values,
             &mut Vec::new(),
-            &mut HashMap::new(),
+            &mut HashMap::default(),
             1.0 / 60.0,
         );
 
@@ -263,7 +263,7 @@
         let mut map_set = ActionMapSet::new();
         map_set.maps.insert("gameplay".to_string(), action_map);
 
-        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::new();
+        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
         prev_values.insert(action_id, ActionValue::Bool(true));
 
         let mut raw = RawDeviceState::new();
@@ -283,7 +283,7 @@
             2,
             &mut prev_values,
             &mut Vec::new(),
-            &mut HashMap::new(),
+            &mut HashMap::default(),
             1.0 / 60.0,
         );
 
@@ -323,7 +323,7 @@
         let mut map_set = ActionMapSet::new();
         map_set.maps.insert("gameplay".to_string(), action_map);
 
-        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::new();
+        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
         prev_values.insert(action_id, ActionValue::Bool(true));
 
         let raw = RawDeviceState::new();
@@ -341,7 +341,7 @@
             3,
             &mut prev_values,
             &mut Vec::new(),
-            &mut HashMap::new(),
+            &mut HashMap::default(),
             1.0 / 60.0,
         );
 

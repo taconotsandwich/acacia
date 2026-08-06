@@ -3,7 +3,7 @@ pub mod keyboard;
 pub mod mouse;
 pub mod touch;
 
-use hashbrown::HashMap;
+use crate::hash::HashMap;
 
 use crate::control_path::ControlId;
 use crate::types::ActionValue;
@@ -28,7 +28,7 @@ impl RawDeviceState {
             mouse: MouseState::new(),
             gamepads: Vec::new(),
             touch: TouchState::new(),
-            generic_controls: HashMap::new(),
+            generic_controls: HashMap::default(),
         }
     }
 

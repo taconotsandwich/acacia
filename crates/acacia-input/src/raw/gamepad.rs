@@ -1,4 +1,4 @@
-use hashbrown::{HashMap, HashSet};
+use crate::hash::{HashMap, HashSet};
 
 use crate::control_path::{ControlId, DeviceId};
 use crate::types::GamepadModel;
@@ -21,10 +21,10 @@ impl GamepadState {
             name,
             model,
             connected: true,
-            down_this_frame: HashSet::new(),
-            held: HashSet::new(),
-            up_this_frame: HashSet::new(),
-            axes: HashMap::new(),
+            down_this_frame: HashSet::default(),
+            held: HashSet::default(),
+            up_this_frame: HashSet::default(),
+            axes: HashMap::default(),
         }
     }
 

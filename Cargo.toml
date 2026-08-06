@@ -131,6 +131,9 @@ glam = { version = "=0.30.10", features = ["serde"] }
 serde = { version = "=1.0.228", features = ["derive"] }
 toml = { version = "=0.8.23", default-features = false }
 hashbrown = "=0.17.1"
+# The hash builder `hashbrown` already uses, pinned to the same version so a
+# fixed-seed builder and the default one stay interchangeable.
+foldhash = "=0.2.0"
 proptest = "=1.11.0"
 xxhash-rust = { version = "=0.8.16", features = ["xxh3", "xxh64"] }
 linkme = "=0.3.36"

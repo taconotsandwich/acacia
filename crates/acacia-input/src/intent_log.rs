@@ -1,4 +1,4 @@
-use hashbrown::HashMap;
+use crate::hash::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::control_path::ActionId;
@@ -118,7 +118,7 @@ pub struct IntentLog {
 impl IntentLog {
     pub fn new(capacity: usize) -> Self {
         Self {
-            rings: HashMap::new(),
+            rings: HashMap::default(),
             default_capacity: capacity,
         }
     }

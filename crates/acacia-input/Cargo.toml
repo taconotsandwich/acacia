@@ -18,6 +18,7 @@ test-support = []
 acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app" }
 acacia-ecs = { path = "../acacia-ecs" }
+foldhash.workspace = true
 gilrs = { workspace = true, optional = true }
 hashbrown.workspace = true
 tracing.workspace = true

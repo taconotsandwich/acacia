@@ -1,4 +1,4 @@
-use hashbrown::HashMap;
+use crate::hash::HashMap;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -19,7 +19,7 @@ pub struct ControlPathInterner {
 impl ControlPathInterner {
     pub fn new() -> Self {
         Self {
-            map: HashMap::new(),
+            map: HashMap::default(),
             strings: Vec::new(),
         }
     }

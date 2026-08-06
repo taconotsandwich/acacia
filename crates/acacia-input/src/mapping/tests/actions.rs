@@ -34,7 +34,7 @@
 
         let mut log = IntentLog::new(16);
         let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::new();
+        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
 
         resolve_bindings(
             &map_set,
@@ -47,7 +47,7 @@
             1,
             &mut prev_values,
             &mut Vec::new(),
-            &mut HashMap::new(),
+            &mut HashMap::default(),
             1.0 / 60.0,
         );
 
@@ -294,7 +294,7 @@
 
         let mut log = IntentLog::new(16);
         let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::new();
+        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
 
         resolve_bindings(
             &map_set,
@@ -307,7 +307,7 @@
             1,
             &mut prev_values,
             &mut Vec::new(),
-            &mut HashMap::new(),
+            &mut HashMap::default(),
             1.0 / 60.0,
         );
 
@@ -376,7 +376,7 @@
 
         let mut log = IntentLog::new(16);
         let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::new();
+        let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
 
         resolve_bindings(
             &map_set,
@@ -389,7 +389,7 @@
             1,
             &mut prev_values,
             &mut Vec::new(),
-            &mut HashMap::new(),
+            &mut HashMap::default(),
             1.0 / 60.0,
         );
 

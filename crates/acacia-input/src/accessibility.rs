@@ -1,4 +1,4 @@
-use hashbrown::HashMap;
+use crate::hash::HashMap;
 use smallvec::SmallVec;
 
 use crate::control_path::ActionId;
@@ -27,8 +27,8 @@ impl AccessibilityState {
     pub fn new(config: AccessibilityConfig) -> Self {
         Self {
             config,
-            toggle_state: HashMap::new(),
-            auto_repeat_timers: HashMap::new(),
+            toggle_state: HashMap::default(),
+            auto_repeat_timers: HashMap::default(),
         }
     }
 
