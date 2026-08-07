@@ -26,7 +26,7 @@ wait-timeout = "=0.2.1"
 
 [target.'cfg(unix)'.dependencies]
 acacia-acceptance = { path = "../acacia-acceptance" }
-libc = "=0.2.186"
+libc = "=0.2.189"
 
 [dev-dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }

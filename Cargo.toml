@@ -120,24 +120,24 @@ rust-version = "1.94.1"
 
 [workspace.dependencies]
 cargo_metadata = "=0.23.1"
-compact_str = { version = "=0.9.1", features = ["serde"] }
+compact_str = { version = "=0.10.0", features = ["serde"] }
 bincode = "=1.3.3"
-bitflags = { version = "=2.13.0", features = ["serde"] }
+bitflags = { version = "=2.13.1", features = ["serde"] }
 raw-window-handle = "=0.6.2"
-uuid = { version = "=1.23.4", features = ["v4", "v5", "serde", "js"] }
+uuid = { version = "=1.24.0", features = ["v4", "v5", "serde", "js"] }
 smallvec = "=1.15.2"
-thiserror = "=2.0.18"
+thiserror = "=2.0.19"
 glam = { version = "=0.30.10", features = ["serde"] }
-serde = { version = "=1.0.228", features = ["derive"] }
+serde = { version = "=1.0.229", features = ["derive"] }
 toml = { version = "=0.8.23", default-features = false }
 hashbrown = "=0.17.1"
 # The hash builder `hashbrown` already uses, pinned to the same version so a
 # fixed-seed builder and the default one stay interchangeable.
 foldhash = "=0.2.0"
 proptest = "=1.11.0"
-xxhash-rust = { version = "=0.8.16", features = ["xxh3", "xxh64"] }
-linkme = "=0.3.36"
-bytemuck = { version = "=1.25.0", features = ["derive"] }
+xxhash-rust = { version = "=0.8.18", features = ["xxh3", "xxh64"] }
+linkme = "=0.3.37"
+bytemuck = { version = "=1.25.2", features = ["derive"] }
 dashmap = "=6.2.1"
 parking_lot = "=0.12.5"
 gltf = { version = "=1.4.1", features = [
@@ -155,18 +155,18 @@ gltf = { version = "=1.4.1", features = [
 ufbx = "=0.11.2"
 notify = "=8.2.0"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "tga", "bmp", "hdr", "exr", "gif"] }
-base64 = "=0.22.1"
-lz4_flex = "=0.13.1"
+base64 = "=0.23.1"
+lz4_flex = "=0.14.0"
 zstd = "=0.13.3"
-tokio = { version = "=1.52.3", default-features = false }
+tokio = { version = "=1.53.1", default-features = false }
 flume = "=0.12.0"
 wgpu = { version = "=29.0.4", default-features = false, features = ["wgsl"] }
-pollster = "=1.0.0"
+pollster = "=1.0.1"
 rapier3d = { version = "=0.34.0", features = ["simd-stable"] }
 rapier2d = { version = "=0.34.0", features = ["simd-stable"] }
 parry3d = "=0.29.0"
 insta = { version = "=1.48.0", features = ["json"] }
-serde_json = "=1.0.150"
+serde_json = "=1.0.151"
 cpal = "=0.18.1"
 lewton = "=0.10.2"
 hound = "=3.5.1"
@@ -190,7 +190,7 @@ tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
 # into every consumer. Crates that want it opt in (acacia-editor-shell's edge,
 # acacia-runtime's `env-filter` feature); release game builds leave it off.
 tracing-subscriber = { version = "=0.3.23" }
-glob = "=0.3.3"
+glob = "=0.3.4"
 gilrs = "=0.11.2"
 cssparser = "=0.34.0"
 selectors = "=0.26.0"
@@ -200,25 +200,25 @@ taffy = "=0.7.7"
 cosmic-text = "=0.12.1"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.4", default-features = false, features = ["rustls"] }
-webpki-root-certs = "=1.0.8"
+webpki-root-certs = "=1.0.9"
 ureq = "=3.3.0"
 wiremock = "=0.6.5"
 half = "=2.7.1"
 meshopt = "=0.6.2"
 quinn = { version = "=0.11.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "bloom"] }
 rcgen = "=0.14.8"
-rustls = { version = "=0.23.41", default-features = false, features = ["ring", "std"] }
+rustls = { version = "=0.23.43", default-features = false, features = ["ring", "std"] }
 bytes = "=1.12.1"
-http = "=1.4.2"
-http-body-util = "=0.1.3"
-hyper = "=1.10.1"
+http = "=1.5.0"
+http-body-util = "=0.1.4"
+hyper = "=1.11.0"
 hyper-util = "=0.1.20"
 wasm-bindgen = "=0.2.126"
 wasm-bindgen-futures = "=0.4.76"
 js-sys = "=0.3.103"
 web-sys = "=0.3.103"
 cucumber = "=0.23.0"
-futures = "=0.3.32"
+futures = "=0.3.33"
 
 [profile.dev]
 debug = 1
