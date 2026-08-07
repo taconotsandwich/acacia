@@ -38,7 +38,7 @@ bitflags! {
 /// * Authoring fields — `shape`, `skin_width`, `slope_limit`, `step_height`,
 ///   `snap_to_ground`, `layers`, `max_iterations`.
 /// * Runtime state — `is_grounded`, `ground_normal`, `velocity`,
-///   `ground_entity`, `ground_velocity`. All `#[serde(skip)]` so they are
+///   `ground_entity`. All `#[serde(skip)]` so they are
 ///   recomputed each tick rather than persisted to the node file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
 pub struct CharacterController2D {
@@ -57,8 +57,6 @@ pub struct CharacterController2D {
     pub velocity: Vec2,
     #[serde(skip)]
     pub ground_entity: Option<Entity>,
-    #[serde(skip)]
-    pub ground_velocity: Vec2,
 }
 
 impl Default for CharacterController2D {
@@ -78,7 +76,6 @@ impl Default for CharacterController2D {
             ground_normal: Vec2::ZERO,
             velocity: Vec2::ZERO,
             ground_entity: None,
-            ground_velocity: Vec2::ZERO,
         }
     }
 }
@@ -103,7 +100,6 @@ mod tests {
         assert_eq!(cc.ground_normal, Vec2::ZERO);
         assert_eq!(cc.velocity, Vec2::ZERO);
         assert!(cc.ground_entity.is_none());
-        assert_eq!(cc.ground_velocity, Vec2::ZERO);
     }
 
     #[test]
@@ -113,7 +109,6 @@ mod tests {
             ground_normal: Vec2::Y,
             velocity: Vec2::new(1.0, 2.0),
             ground_entity: Some(Entity::new(42, 1)),
-            ground_velocity: Vec2::new(0.5, 0.0),
             ..CharacterController2D::default()
         };
 
@@ -132,7 +127,6 @@ mod tests {
         assert_eq!(deserialized.ground_normal, Vec2::ZERO);
         assert_eq!(deserialized.velocity, Vec2::ZERO);
         assert!(deserialized.ground_entity.is_none());
-        assert_eq!(deserialized.ground_velocity, Vec2::ZERO);
     }
 
     #[test]

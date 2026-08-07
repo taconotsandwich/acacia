@@ -55,35 +55,3 @@ pub(crate) fn find_corridor(
 ) -> Corridor {
     hierarchical::find_corridor(navmesh, area_costs, start_poly, start, goal_poly, goal)
 }
-
-/// Snapshot of the hierarchical pathfinder's branch counters. Updated atomically
-/// on every call to [`find_corridor`]. Used by tests to verify the same-cluster
-/// fast path is taken when expected.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct HpaCounters {
-    /// Number of times the hierarchical pathfinder dispatched flat A* because
-    /// start and goal shared a cluster.
-    pub same_cluster_hits: u64,
-    /// Number of times the hierarchical pathfinder ran abstract A* because
-    /// start and goal were in different clusters.
-    pub cross_cluster_hits: u64,
-}
-
-/// Read the current hierarchical pathfinder branch counters.
-pub fn hpa_counters() -> HpaCounters {
-    HpaCounters {
-        same_cluster_hits: hierarchical::SAME_CLUSTER_HITS
-            .load(std::sync::atomic::Ordering::Relaxed),
-        cross_cluster_hits: hierarchical::CROSS_CLUSTER_HITS
-            .load(std::sync::atomic::Ordering::Relaxed),
-    }
-}
-
-/// Reset the hierarchical pathfinder branch counters to zero. Returns the
-/// previous snapshot for convenience.
-pub fn reset_hpa_counters() -> HpaCounters {
-    let prev = hpa_counters();
-    hierarchical::SAME_CLUSTER_HITS.store(0, std::sync::atomic::Ordering::Relaxed);
-    hierarchical::CROSS_CLUSTER_HITS.store(0, std::sync::atomic::Ordering::Relaxed);
-    prev
-}

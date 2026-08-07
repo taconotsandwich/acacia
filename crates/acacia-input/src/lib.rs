@@ -1,5 +1,4 @@
 pub mod accessibility;
-pub mod action;
 pub mod config;
 pub mod context;
 pub mod control_path;

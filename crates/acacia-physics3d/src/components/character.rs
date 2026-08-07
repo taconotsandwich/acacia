@@ -38,8 +38,6 @@ pub struct CharacterController3D {
     pub velocity: Vec3,
     #[serde(skip)]
     pub ground_entity: Option<Entity>,
-    #[serde(skip)]
-    pub ground_velocity: Vec3,
 }
 
 impl Default for CharacterController3D {
@@ -59,7 +57,6 @@ impl Default for CharacterController3D {
             ground_normal: Vec3::ZERO,
             velocity: Vec3::ZERO,
             ground_entity: None,
-            ground_velocity: Vec3::ZERO,
         }
     }
 }
@@ -84,7 +81,6 @@ mod tests {
         assert_eq!(cc.ground_normal, Vec3::ZERO);
         assert_eq!(cc.velocity, Vec3::ZERO);
         assert!(cc.ground_entity.is_none());
-        assert_eq!(cc.ground_velocity, Vec3::ZERO);
     }
 
     #[test]
@@ -94,7 +90,6 @@ mod tests {
             ground_normal: Vec3::Y,
             velocity: Vec3::new(1.0, 2.0, 3.0),
             ground_entity: Some(Entity::new(42, 1)),
-            ground_velocity: Vec3::new(0.5, 0.0, 0.0),
             ..CharacterController3D::default()
         };
 
@@ -113,7 +108,6 @@ mod tests {
         assert_eq!(deserialized.ground_normal, Vec3::ZERO);
         assert_eq!(deserialized.velocity, Vec3::ZERO);
         assert!(deserialized.ground_entity.is_none());
-        assert_eq!(deserialized.ground_velocity, Vec3::ZERO);
     }
 
     #[test]

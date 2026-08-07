@@ -64,7 +64,6 @@ pub use node_descriptors::{
 pub use obstacle::{ObstacleShape, ObstacleVolume};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath;
-pub use pathfind::{hpa_counters, reset_hpa_counters, HpaCounters};
 pub use plugin::{NavigationPlugin, NavigationPluginError};
 pub use query::{NavMeshHit, NavMeshQuery, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};

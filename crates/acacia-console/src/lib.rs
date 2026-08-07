@@ -2,7 +2,6 @@ pub mod builtin;
 pub mod collector;
 pub mod command;
 pub mod entry;
-pub mod log_file;
 pub mod parser;
 pub mod store;
 
@@ -16,7 +15,6 @@ pub use command::{
     RegisteredCommand,
 };
 pub use entry::{LogEntry, LogLevel, LogSource};
-pub use log_file::LogFileWriter;
 pub use parser::parse_command;
 pub use store::{LevelCounts, LogStore};
 

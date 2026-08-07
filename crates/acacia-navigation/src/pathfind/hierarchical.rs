@@ -32,18 +32,6 @@ use super::Corridor;
 use crate::area::MAX_AREAS;
 use crate::navmesh::{ClusterId, ClusterPortal, NavMesh, NavMeshPolygon};
 
-/// Debug-only counter: number of times the hierarchical pathfinder took the
-/// same-cluster fast path. Always incremented (the cost is one atomic add per
-/// call); exposed for integration tests that want to assert the fast path was
-/// taken. Use [`reset_counters`] before a test and [`same_cluster_hits`] /
-/// [`cross_cluster_hits`] afterwards.
-pub(crate) static SAME_CLUSTER_HITS: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
-/// Debug-only counter: number of times the hierarchical pathfinder took the
-/// cross-cluster (abstract A*) path. Companion to [`SAME_CLUSTER_HITS`].
-pub(crate) static CROSS_CLUSTER_HITS: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
-
 /// Identifier for an abstract A* node. Mapped at runtime to one of the
 /// virtual start, virtual goal, or a real portal index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -89,13 +77,10 @@ pub(crate) fn find_corridor(
     // to flat A* even if `goal_cluster == CLUSTER_NONE` because we have no
     // hierarchical information to exploit.
     if start_cluster == goal_cluster {
-        SAME_CLUSTER_HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         return astar::find_corridor(
             navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
         );
     }
-
-    CROSS_CLUSTER_HITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
     // Abstract A* over cluster portals.
     let portal_sequence = match abstract_search(

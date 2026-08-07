@@ -1,83 +1,10 @@
 use super::*;
 
-#[test]
-fn same_cluster_fast_path_counter_increments() {
-    let _guard = counter_lock();
-    let mut mesh = NavMesh::new(0);
-    let vertices = vec![
-        Vec3::new(0.0, 0.0, 0.0),
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(0.0, 0.0, 1.0),
-        Vec3::new(1.0, 0.0, 1.0),
-    ];
-    let polys = vec![
-        make_triangle(
-            [0, 1, 2],
-            [NavMeshPolygon::SENTINEL, 1, NavMeshPolygon::SENTINEL],
-        ),
-        make_triangle(
-            [1, 3, 2],
-            [NavMeshPolygon::SENTINEL, NavMeshPolygon::SENTINEL, 0],
-        ),
-    ];
-    let bvh_fp = acacia_navigation::NavBvh::build(&polys, &vertices);
-    mesh.set_for_test(
-        vertices,
-        polys,
-        vec![acacia_navigation::AREA_WALKABLE; 2],
-        bvh_fp,
-    );
-    // Both polygons share cluster 0 (forced).
-    force_clusters(&mut mesh, &[0, 0]);
-    let query = NavMeshQuery::new(Arc::new(mesh));
-    // Delta-based: our single find_path call must bump same_cluster_hits by
-    // exactly 1 and leave cross_cluster_hits alone. Parallel tests are
-    // serialized through `counter_lock` so they cannot interleave.
-    let before = hpa_counters();
-    let _ = query.find_path(Vec3::new(0.1, 0.0, 0.1), Vec3::new(0.9, 0.0, 0.9));
-    let after = hpa_counters();
-    assert_eq!(
-        after.same_cluster_hits - before.same_cluster_hits,
-        1,
-        "expected one same-cluster fast-path dispatch"
-    );
-    assert_eq!(
-        after.cross_cluster_hits - before.cross_cluster_hits,
-        0,
-        "expected no cross-cluster dispatches"
-    );
-}
-
-/// When clusters are forced apart, the hierarchical pathfinder increments
-/// `cross_cluster_hits` instead of `same_cluster_hits`.
-#[test]
-fn cross_cluster_counter_increments_on_forced_chain() {
-    let _guard = counter_lock();
-    let mesh = three_cluster_chain();
-    let query = NavMeshQuery::new(Arc::new(mesh));
-    let before = hpa_counters();
-    // Start in t0 (cluster 0), goal in t2 (cluster 2). The interior point
-    // (1.5, 0, 0.25) sits inside t2 = (1,0)-(2,0)-(1,1).
-    let _ = query.find_path(Vec3::new(0.2, 0.0, 0.2), Vec3::new(1.5, 0.0, 0.25));
-    let after = hpa_counters();
-    assert_eq!(
-        after.cross_cluster_hits - before.cross_cluster_hits,
-        1,
-        "expected one cross-cluster dispatch on 3-cluster chain"
-    );
-    assert_eq!(
-        after.same_cluster_hits - before.same_cluster_hits,
-        0,
-        "expected no same-cluster fast path on cross-cluster query"
-    );
-}
-
 /// Equivalence test 1: same-cluster query on a baked quad. Hierarchical A*
 /// must take the flat path; the returned NavPath equals the flat-A* path
 /// modulo floating-point noise.
 #[test]
 fn same_cluster_query_matches_flat_a_star() {
-    let _guard = counter_lock();
     let mesh = bake_flat_quad(10.0);
     let query = NavMeshQuery::new(Arc::new(mesh));
     let start = Vec3::new(0.5, 0.0, 0.5);
@@ -102,7 +29,6 @@ fn same_cluster_query_matches_flat_a_star() {
 /// polygon corridor and same waypoint set as flat A* on the same mesh.
 #[test]
 fn three_cluster_chain_matches_flat_a_star() {
-    let _guard = counter_lock();
     let mesh = three_cluster_chain();
     // Sanity: clusters are forced to 3.
     assert_eq!(mesh.cluster_count(), 3);
@@ -144,7 +70,6 @@ fn three_cluster_chain_matches_flat_a_star() {
 /// hierarchical pathfinder routes the path across the bridge.
 #[test]
 fn cross_cluster_path_on_dumbbell_baked_mesh() {
-    let _guard = counter_lock();
     let mesh = bake_dumbbell();
     eprintln!(
         "dumbbell: {} polygons, {} clusters, {} portals",
@@ -185,7 +110,6 @@ fn cross_cluster_path_on_dumbbell_baked_mesh() {
 /// with no portals to the start's cluster, and verify the path is empty.
 #[test]
 fn dead_end_cluster_returns_empty_path() {
-    let _guard = counter_lock();
     let mut mesh = NavMesh::new(0);
     // Two disconnected polygons -> two clusters with no portals between
     // them. The BFS clustering pass leaves each isolated polygon in its own
