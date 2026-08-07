@@ -43,6 +43,7 @@ mod input;
 mod logs;
 mod native_manifest;
 mod native_play;
+mod native_refresh;
 mod navmesh;
 mod offscreen_render;
 mod project_config;
@@ -54,6 +55,7 @@ mod ui_bridge;
 mod viewport;
 mod world_node;
 
+pub use native_refresh::{refresh_native_script_manifest, NativeScriptManifestRefresh};
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
@@ -267,7 +269,10 @@ impl RuntimePlayBackend {
         // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
         let scripts_dir = project_root.join(SCRIPTS_DIR);
         native_play::setup(app, &plugins, &scripts_dir).map_err(PlayError::backend)?;
-        Ok(plugins.into_iter().map(|(name, _)| name).collect())
+        Ok(plugins
+            .into_iter()
+            .map(|plugin| plugin.package_name)
+            .collect())
     }
 
     /// Whether the source project declares any native C-ABI plugins (`acacia.toml`

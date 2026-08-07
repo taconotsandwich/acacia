@@ -166,7 +166,7 @@ acacia-post = [
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time", "managed"] }
 acacia-core = { path = "../acacia-core" }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }

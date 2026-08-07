@@ -28,15 +28,35 @@
 //! - **Unknown keys** (present in the table but not read by any `#[field]`) are
 //!   simply never looked up, hence ignored.
 //!
-//! V1 exposes the scalar numbers, `bool`, `char`, `String`, and the glam vectors
-//! `Vec2`/`Vec3`/`Vec4`/`Quat` here. Script reference wrappers decode their
-//! serialized string form through these primitives; collections are unsupported.
+//! The readable types are the scalar numbers, `bool`, `char`, `String`, the glam
+//! vectors `Vec2`/`Vec3`/`Vec4`/`Quat`, and - through [`Self::read_list`] - a
+//! `Vec` of any of those. Script reference wrappers decode their serialized
+//! string form through these primitives.
+//!
+//! # Lists
+//!
+//! A list field is authored as a plain array whose every element is the
+//! element type's own authored form, so `Vec<f32>` reads `[1.0, 2.5]` and
+//! `Vec<Vec3>` reads `[[1, 2, 3], [4, 5, 6]]`. The wire format needs nothing new:
+//! [`AuthoredValue::Array`](crate::field_tlv::AuthoredValue::Array) already
+//! carries a per-element tag, so an *empty* array is a complete, decodable value
+//! on its own - nothing has to recover an element type the authored text never
+//! spelled. An empty array reads as `Some(vec![])`, which stays distinct from an
+//! absent field's `None` (keep the member's `Default`).
 
 use std::collections::HashMap;
 
 use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::field_tlv::{decode_fields, AuthoredValue};
+
+mod values;
+
+pub use values::AuthoredElement;
+use values::{
+    bool_value, bounded_int_value, char_value, f32_value, finite_float_value, kind_of, mismatch,
+    number_array_value, string_value, u64_value, Slot,
+};
 
 /// Why reading an authored script field failed.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,7 +65,8 @@ pub enum AuthoredFieldError {
     InvalidPayload(String),
     /// An authored field's value did not match its declared Rust type.
     TypeMismatch {
-        /// The field key as authored.
+        /// The field key as authored. An element of a list field is reported as
+        /// `key[index]`.
         field: String,
         /// The Rust type the field expected (e.g. `"i32"`, `"Vec3"`).
         expected: &'static str,
@@ -115,69 +136,68 @@ impl AuthoredScriptFields {
         self.fields.get(key)
     }
 
+    /// Read `key` through `read`, or `None` when the field was not authored.
+    fn read_with<T>(
+        &self,
+        key: &str,
+        read: impl FnOnce(&AuthoredValue, Slot<'_>) -> Result<T, AuthoredFieldError>,
+    ) -> Result<Option<T>, AuthoredFieldError> {
+        match self.get(key) {
+            None => Ok(None),
+            Some(value) => read(value, Slot::Field(key)).map(Some),
+        }
+    }
+
+    // ---- Lists ------------------------------------------------------------
+
+    /// Read a `Vec<T>` field: an authored array whose every element is a valid
+    /// `T`, decoded by exactly the rules `T`'s scalar reader applies.
+    ///
+    /// An empty array is a valid, complete list and reads as `Some(vec![])` -
+    /// deliberately distinct from an absent field's `None`. A non-array value is
+    /// a hard mismatch; so is any single element the reader rejects, reported
+    /// against `key[index]`.
+    pub fn read_list<T: AuthoredElement>(
+        &self,
+        key: &str,
+    ) -> Result<Option<Vec<T>>, AuthoredFieldError> {
+        let items = match self.get(key) {
+            None => return Ok(None),
+            Some(AuthoredValue::Array(items)) => items,
+            Some(other) => {
+                return Err(mismatch(
+                    Slot::Field(key),
+                    T::LIST_TYPE,
+                    format!(
+                        "expected an array of {}, found {}",
+                        T::ELEMENT_TYPE,
+                        kind_of(other)
+                    ),
+                ))
+            }
+        };
+        let mut out = Vec::with_capacity(items.len());
+        for (index, item) in items.iter().enumerate() {
+            out.push(T::read_element(item, key, index)?);
+        }
+        Ok(Some(out))
+    }
+
     // ---- Booleans / text --------------------------------------------------
 
     /// Read a `bool` field.
     pub fn read_bool(&self, key: &str) -> Result<Option<bool>, AuthoredFieldError> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(AuthoredValue::Bool(b)) => Ok(Some(*b)),
-            Some(other) => Err(self.mismatch(
-                key,
-                "bool",
-                format!("expected a boolean, found {}", kind_of(other)),
-            )),
-        }
+        self.read_with(key, bool_value)
     }
 
     /// Read a `String` field.
     pub fn read_string(&self, key: &str) -> Result<Option<String>, AuthoredFieldError> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(AuthoredValue::Str(s)) => Ok(Some(s.clone())),
-            Some(other) => Err(self.mismatch(
-                key,
-                "String",
-                format!("expected a string, found {}", kind_of(other)),
-            )),
-        }
+        self.read_with(key, string_value)
     }
 
     /// Read a `char` field: a single-character string, or an integer code point.
     pub fn read_char(&self, key: &str) -> Result<Option<char>, AuthoredFieldError> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(AuthoredValue::Str(s)) => {
-                let mut chars = s.chars();
-                match (chars.next(), chars.next()) {
-                    (Some(c), None) => Ok(Some(c)),
-                    _ => Err(self.mismatch(
-                        key,
-                        "char",
-                        format!("expected a single-character string, found {s:?}"),
-                    )),
-                }
-            }
-            Some(AuthoredValue::Integer(n)) => u32::try_from(*n)
-                .ok()
-                .and_then(char::from_u32)
-                .map(Some)
-                .ok_or_else(|| {
-                    self.mismatch(
-                        key,
-                        "char",
-                        format!("{n} is not a valid Unicode scalar value"),
-                    )
-                }),
-            Some(other) => Err(self.mismatch(
-                key,
-                "char",
-                format!(
-                    "expected a single-character string or code point, found {}",
-                    kind_of(other)
-                ),
-            )),
-        }
+        self.read_with(key, char_value)
     }
 
     // ---- Signed integers --------------------------------------------------
@@ -235,42 +255,19 @@ impl AuthoredScriptFields {
     /// `i64::MAX` that a signed integer literal cannot express - a decimal
     /// string. Mirrors the managed path's large-`u64` escape hatch.
     pub fn read_u64(&self, key: &str) -> Result<Option<u64>, AuthoredFieldError> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(AuthoredValue::Integer(n)) => u64::try_from(*n).map(Some).map_err(|_| {
-                self.mismatch(key, "u64", format!("value {n} is out of range for u64"))
-            }),
-            Some(AuthoredValue::Str(s)) => s.trim().parse::<u64>().map(Some).map_err(|_| {
-                self.mismatch(key, "u64", format!("string {s:?} is not a u64 in decimal"))
-            }),
-            Some(other) => Err(self.mismatch(
-                key,
-                "u64",
-                format!("expected an integer, found {}", kind_of(other)),
-            )),
-        }
+        self.read_with(key, u64_value)
     }
 
     // ---- Floats -----------------------------------------------------------
 
     /// Read an `f32` field (numeric, finite after narrowing).
     pub fn read_f32(&self, key: &str) -> Result<Option<f32>, AuthoredFieldError> {
-        match self.read_finite_float(key, "f32")? {
-            None => Ok(None),
-            Some(n) => {
-                let narrowed = n as f32;
-                if narrowed.is_finite() {
-                    Ok(Some(narrowed))
-                } else {
-                    Err(self.mismatch(key, "f32", format!("value {n} is out of range for f32")))
-                }
-            }
-        }
+        self.read_with(key, f32_value)
     }
 
     /// Read an `f64` field (numeric, finite).
     pub fn read_f64(&self, key: &str) -> Result<Option<f64>, AuthoredFieldError> {
-        self.read_finite_float(key, "f64")
+        self.read_with(key, |value, slot| finite_float_value(value, slot, "f64"))
     }
 
     // ---- Vectors ----------------------------------------------------------
@@ -313,50 +310,9 @@ impl AuthoredScriptFields {
         min: i64,
         max: i64,
     ) -> Result<Option<i64>, AuthoredFieldError> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(AuthoredValue::Integer(n)) => {
-                if *n >= min && *n <= max {
-                    Ok(Some(*n))
-                } else {
-                    Err(self.mismatch(
-                        key,
-                        expected,
-                        format!("value {n} is out of range for {expected}"),
-                    ))
-                }
-            }
-            Some(other) => Err(self.mismatch(
-                key,
-                expected,
-                format!("expected an integer, found {}", kind_of(other)),
-            )),
-        }
-    }
-
-    /// A float or integer, finite, as `f64`.
-    fn read_finite_float(
-        &self,
-        key: &str,
-        expected: &'static str,
-    ) -> Result<Option<f64>, AuthoredFieldError> {
-        let n = match self.get(key) {
-            None => return Ok(None),
-            Some(AuthoredValue::Float(f)) => *f,
-            Some(AuthoredValue::Integer(i)) => *i as f64,
-            Some(other) => {
-                return Err(self.mismatch(
-                    key,
-                    expected,
-                    format!("expected a number, found {}", kind_of(other)),
-                ))
-            }
-        };
-        if n.is_finite() {
-            Ok(Some(n))
-        } else {
-            Err(self.mismatch(key, expected, "value is not finite".to_owned()))
-        }
+        self.read_with(key, |value, slot| {
+            bounded_int_value(value, slot, expected, min, max)
+        })
     }
 
     /// An array of exactly `N` finite numbers, narrowed to `f32`.
@@ -365,66 +321,9 @@ impl AuthoredScriptFields {
         key: &str,
         expected: &'static str,
     ) -> Result<Option<[f32; N]>, AuthoredFieldError> {
-        let array = match self.get(key) {
-            None => return Ok(None),
-            Some(AuthoredValue::Array(a)) => a,
-            Some(other) => {
-                return Err(self.mismatch(
-                    key,
-                    expected,
-                    format!("expected an array of {N} numbers, found {}", kind_of(other)),
-                ))
-            }
-        };
-        if array.len() != N {
-            return Err(self.mismatch(
-                key,
-                expected,
-                format!("expected {N} components, found {}", array.len()),
-            ));
-        }
-        let mut out = [0.0f32; N];
-        for (i, element) in array.iter().enumerate() {
-            let n = match element {
-                AuthoredValue::Float(f) => *f,
-                AuthoredValue::Integer(v) => *v as f64,
-                other => {
-                    return Err(self.mismatch(
-                        key,
-                        expected,
-                        format!("component {i} is not a number (found {})", kind_of(other)),
-                    ))
-                }
-            };
-            let narrowed = n as f32;
-            if !narrowed.is_finite() {
-                return Err(self.mismatch(key, expected, format!("component {i} is not finite")));
-            }
-            out[i] = narrowed;
-        }
-        Ok(Some(out))
-    }
-
-    /// Build a [`AuthoredFieldError::TypeMismatch`] for `key`.
-    fn mismatch(&self, key: &str, expected: &'static str, detail: String) -> AuthoredFieldError {
-        AuthoredFieldError::TypeMismatch {
-            field: key.to_owned(),
-            expected,
-            detail,
-        }
-    }
-}
-
-/// The kind name of a value, for error messages.
-fn kind_of(value: &AuthoredValue) -> &'static str {
-    match value {
-        AuthoredValue::Str(_) => "a string",
-        AuthoredValue::Integer(_) => "an integer",
-        AuthoredValue::Float(_) => "a float",
-        AuthoredValue::Bool(_) => "a boolean",
-        AuthoredValue::Datetime(_) => "a datetime",
-        AuthoredValue::Array(_) => "an array",
-        AuthoredValue::Table(_) => "a table",
+        self.read_with(key, |value, slot| {
+            number_array_value::<N>(value, slot, expected)
+        })
     }
 }
 

@@ -4,9 +4,12 @@ use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::managed_dispatch::{
     dispatch_controls, DispatchCollisionBatchEntry, DispatchControlBatch,
 };
-use acacia_scripting_core::script_packet::{
-    DispatchContactPoint2D, DispatchContactPoint3D, DispatchTriggerEntry,
-};
+#[cfg(feature = "acacia-physics2d")]
+use acacia_scripting_core::script_packet::DispatchContactPoint2D;
+#[cfg(feature = "acacia-physics3d")]
+use acacia_scripting_core::script_packet::DispatchContactPoint3D;
+#[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
+use acacia_scripting_core::script_packet::DispatchTriggerEntry;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::ManagedScriptStore;
 
@@ -109,8 +112,11 @@ pub fn dispatch_collision_events_3d(world: &mut World) {
     if !has_managed_dispatch(world) {
         return;
     }
-    let events: Vec<CollisionEvent3D> = match world.get_resource_mut::<PhysicsWorld3D>() {
-        Some(physics_world) => physics_world.drain_collision_events(),
+    // Non-draining: `physics_publish_events_3d` owns the drain and runs after
+    // this set, so the ECS event streams and the managed callbacks both see
+    // every event exactly once.
+    let events: Vec<CollisionEvent3D> = match world.get_resource::<PhysicsWorld3D>() {
+        Some(physics_world) => physics_world.collision_events().to_vec(),
         None => return,
     };
     let mut entries = Vec::new();
@@ -232,8 +238,9 @@ pub fn dispatch_trigger_events_3d(world: &mut World) {
     if !has_managed_dispatch(world) {
         return;
     }
-    let events: Vec<TriggerEvent3D> = match world.get_resource_mut::<PhysicsWorld3D>() {
-        Some(physics_world) => physics_world.drain_trigger_events(),
+    // Non-draining: see `dispatch_collision_events_3d`.
+    let events: Vec<TriggerEvent3D> = match world.get_resource::<PhysicsWorld3D>() {
+        Some(physics_world) => physics_world.trigger_events().to_vec(),
         None => return,
     };
     let mut entries = Vec::new();

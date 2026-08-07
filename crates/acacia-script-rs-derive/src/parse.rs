@@ -7,15 +7,36 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 
-/// The four declared-access axes, parsed from
-/// `access(read(..), write(..), resource_read(..), resource_write(..))`. Names
-/// are recorded verbatim as they were written (resolution is host-side).
+/// The declared-access axes, parsed from
+/// `access(read(..), write(..), resource_read(..), resource_write(..),
+/// event_read(..))`. Names are recorded verbatim as they were written
+/// (resolution is host-side).
+///
+/// The component axes carry names only: a component name may be a *sibling
+/// script's* name (e.g. `test_game::Alpha`), which is not a resolvable type
+/// path from this crate, so no layout claim can be derived for it. The
+/// resource/event axes' grammar requires an in-scope type, so those retain the
+/// written [`Path`] alongside the name and the derive emits a layout claim per
+/// entry.
 #[derive(Default)]
 pub struct AccessLists {
     pub component_reads: Vec<String>,
     pub component_writes: Vec<String>,
-    pub resource_reads: Vec<String>,
-    pub resource_writes: Vec<String>,
+    pub resource_reads: Vec<ClaimedName>,
+    pub resource_writes: Vec<ClaimedName>,
+    /// Event streams the script reads. There is no `event_write` axis: a script
+    /// observes engine events, it does not publish them.
+    pub event_reads: Vec<ClaimedName>,
+}
+
+/// One resource/event access entry: the name as written (the cross-boundary
+/// identity string) plus the written path itself, kept so the derive can name
+/// the type in a `layout_claim::<T>` expression.
+pub struct ClaimedName {
+    /// The `::`-joined name as written.
+    pub name: String,
+    /// The written path, usable as a type from the script's scope.
+    pub path: Path,
 }
 
 /// One authored `#[field]` member: the field name (the key its value is
@@ -35,6 +56,10 @@ pub struct ScriptInput {
     pub item: TokenStream,
     /// The declared-access lists (all empty => an exclusive script).
     pub access: AccessLists,
+    /// The authored `execution_order(<int>)`, `0` when absent: lower runs
+    /// earlier within a callback phase, negative allowed, ties broken by
+    /// script type id.
+    pub execution_order: i32,
     /// Members marked `#[field]`: the authored fields the attach router reads
     /// and assigns from node-file data at attach time.
     pub fields: Vec<FieldSpec>,
@@ -43,7 +68,7 @@ pub struct ScriptInput {
 impl ScriptInput {
     /// Parse the `#[script(<attr>)] <item>` application.
     pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
-        let access = parse_args(attr)?;
+        let (access, execution_order) = parse_args(attr)?;
 
         let mut input: DeriveInput = syn::parse2(item)?;
         if !input.generics.params.is_empty() {
@@ -69,16 +94,18 @@ impl ScriptInput {
             ident: input.ident.clone(),
             item: input.to_token_stream(),
             access,
+            execution_order,
             fields,
         })
     }
 }
 
 /// Parse `#[script(...)]` arguments.
-fn parse_args(attr: TokenStream) -> syn::Result<AccessLists> {
+fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32)> {
     let mut access = AccessLists::default();
+    let mut execution_order: Option<i32> = None;
     if attr.is_empty() {
-        return Ok(access);
+        return Ok((access, 0));
     }
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
@@ -87,18 +114,73 @@ fn parse_args(attr: TokenStream) -> syn::Result<AccessLists> {
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
+            Meta::List(list) if list.path.is_ident("execution_order") => {
+                if execution_order.is_some() {
+                    return Err(syn::Error::new_spanned(
+                        &list.path,
+                        "duplicate `execution_order`",
+                    ));
+                }
+                execution_order = Some(parse_execution_order(&list)?);
+            }
             other => {
                 return Err(syn::Error::new_spanned(
                     other,
-                    "unknown `#[script]` argument; expected `access(..)`",
+                    "unknown `#[script]` argument; expected `access(..)` or \
+                     `execution_order(..)`",
                 ));
             }
         }
     }
-    Ok(access)
+    Ok((access, execution_order.unwrap_or(0)))
 }
 
-/// Parse `access(read(..), write(..), resource_read(..), resource_write(..))`.
+/// Parse `execution_order(<int>)`: a possibly-negated integer literal that fits
+/// an `i32`.
+fn parse_execution_order(list: &syn::MetaList) -> syn::Result<i32> {
+    let expr: syn::Expr = syn::parse2(list.tokens.clone()).map_err(|_| {
+        syn::Error::new_spanned(
+            &list.path,
+            "`execution_order` takes one integer literal, e.g. `execution_order(-10)`",
+        )
+    })?;
+    let (negated, lit) = match &expr {
+        syn::Expr::Lit(lit) => (false, lit),
+        syn::Expr::Unary(syn::ExprUnary {
+            op: syn::UnOp::Neg(_),
+            expr,
+            ..
+        }) => match expr.as_ref() {
+            syn::Expr::Lit(lit) => (true, lit),
+            _ => {
+                return Err(syn::Error::new_spanned(
+                    expr,
+                    "`execution_order` takes one integer literal, e.g. `execution_order(-10)`",
+                ))
+            }
+        },
+        _ => {
+            return Err(syn::Error::new_spanned(
+                &expr,
+                "`execution_order` takes one integer literal, e.g. `execution_order(-10)`",
+            ))
+        }
+    };
+    let syn::Lit::Int(int) = &lit.lit else {
+        return Err(syn::Error::new_spanned(
+            lit,
+            "`execution_order` takes one integer literal, e.g. `execution_order(-10)`",
+        ));
+    };
+    let magnitude: i64 = int.base10_parse()?;
+    let value = if negated { -magnitude } else { magnitude };
+    i32::try_from(value).map_err(|_| {
+        syn::Error::new_spanned(int, "`execution_order` must fit in a 32-bit signed integer")
+    })
+}
+
+/// Parse `access(read(..), write(..), resource_read(..), resource_write(..),
+/// event_read(..))`.
 fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
     let mut access = AccessLists::default();
     let entries = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(tokens)?;
@@ -106,42 +188,67 @@ fn parse_access(tokens: TokenStream) -> syn::Result<AccessLists> {
         let Meta::List(list) = entry else {
             return Err(syn::Error::new_spanned(
                 entry,
-                "expected `read(..)`, `write(..)`, `resource_read(..)` or `resource_write(..)`",
+                "expected `read(..)`, `write(..)`, `resource_read(..)`, `resource_write(..)` or \
+                 `event_read(..)`",
             ));
         };
-        let names = parse_name_list(&list)?;
-        let slot = if list.path.is_ident("read") {
-            &mut access.component_reads
-        } else if list.path.is_ident("write") {
-            &mut access.component_writes
-        } else if list.path.is_ident("resource_read") {
-            &mut access.resource_reads
-        } else if list.path.is_ident("resource_write") {
-            &mut access.resource_writes
+        if list.path.is_ident("read") || list.path.is_ident("write") {
+            let slot = if list.path.is_ident("read") {
+                &mut access.component_reads
+            } else {
+                &mut access.component_writes
+            };
+            if !slot.is_empty() {
+                return Err(syn::Error::new_spanned(&list.path, "duplicate access axis"));
+            }
+            *slot = parse_path_list(&list)?
+                .iter()
+                .map(path_to_string)
+                .collect::<syn::Result<_>>()?;
+        } else if list.path.is_ident("resource_read")
+            || list.path.is_ident("resource_write")
+            || list.path.is_ident("event_read")
+        {
+            let slot = if list.path.is_ident("resource_read") {
+                &mut access.resource_reads
+            } else if list.path.is_ident("resource_write") {
+                &mut access.resource_writes
+            } else {
+                &mut access.event_reads
+            };
+            if !slot.is_empty() {
+                return Err(syn::Error::new_spanned(&list.path, "duplicate access axis"));
+            }
+            *slot = parse_path_list(&list)?
+                .into_iter()
+                .map(|path| {
+                    Ok(ClaimedName {
+                        name: path_to_string(&path)?,
+                        path,
+                    })
+                })
+                .collect::<syn::Result<_>>()?;
         } else {
             return Err(syn::Error::new_spanned(
                 &list.path,
-                "unknown access axis; expected `read`, `write`, `resource_read` or `resource_write`",
+                "unknown access axis; expected `read`, `write`, `resource_read`, \
+                 `resource_write` or `event_read`",
             ));
-        };
-        if !slot.is_empty() {
-            return Err(syn::Error::new_spanned(&list.path, "duplicate access axis"));
         }
-        *slot = names;
     }
     Ok(access)
 }
 
-/// Parse a comma-separated list of plain paths (component/resource names).
-fn parse_name_list(list: &syn::MetaList) -> syn::Result<Vec<String>> {
+/// Parse a comma-separated list of plain paths (component/resource/event names).
+fn parse_path_list(list: &syn::MetaList) -> syn::Result<Vec<Path>> {
     let paths = Punctuated::<Path, Token![,]>::parse_terminated.parse2(list.tokens.clone())?;
     if paths.is_empty() {
         return Err(syn::Error::new_spanned(
             &list.path,
-            "access axis must name at least one component or resource",
+            "access axis must name at least one component, resource or event",
         ));
     }
-    paths.iter().map(path_to_string).collect()
+    Ok(paths.into_iter().collect())
 }
 
 /// Render a plain path as a `::`-joined string, rejecting generic arguments.

@@ -2,13 +2,21 @@
 
 use std::collections::HashSet;
 
+use acacia_scripting_core::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
+use acacia_scripting_core::field_tlv::decode_fields;
+use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
 use acacia_scripting_core::CallbackMask;
+use uuid::Uuid;
 
-use crate::abi::{AccessList, CallbackThunk, FieldKind, FieldMeta, ScriptRecord};
+use crate::abi::{
+    AccessList, CallbackThunk, FieldKind, FieldMeta, LayoutClaim, ScriptRecord, CLAIM_AXIS_COUNT,
+    FIELD_FLAGS_KNOWN, FIELD_FLAG_LIST,
+};
+use crate::access::AccessAxis;
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 
-use super::{RegistryError, ScriptFieldInfo, ScriptTypeEntry};
+use super::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo, ScriptTypeEntry};
 
 /// Canonical array index for a callback, matching [`Callback::ALL`] order.
 pub(super) const fn callback_index(cb: Callback) -> usize {
@@ -82,16 +90,38 @@ pub(super) unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntr
     let component_writes = unsafe { read_access_list(&record.component_writes) }?;
     let resource_reads = unsafe { read_access_list(&record.resource_reads) }?;
     let resource_writes = unsafe { read_access_list(&record.resource_writes) }?;
+    let event_reads = unsafe { read_access_list(&record.event_reads) }?;
 
     // SAFETY: caller guarantees the field-metadata array describes valid entries
     // for its stated length; the helper checks count/null invariants and kinds.
-    let fields = unsafe { read_field_metas(record, name.as_str()) }?;
+    let mut fields = unsafe { read_field_metas(record, name.as_str()) }?;
+
+    // SAFETY: caller guarantees the layout-claim array describes valid entries
+    // for its stated length with valid UTF-8 name spans.
+    let layout_claims = unsafe {
+        read_layout_claims(
+            record,
+            name.as_str(),
+            [
+                &component_reads,
+                &component_writes,
+                &resource_reads,
+                &resource_writes,
+                &event_reads,
+            ],
+        )
+    }?;
+
+    // SAFETY: caller guarantees the defaults span describes valid bytes for its
+    // stated length.
+    unsafe { read_field_defaults(record, name.as_str(), &mut fields) }?;
 
     let type_id = name.type_id();
     Ok(ScriptTypeEntry {
         name,
         type_id,
         callback_mask: mask,
+        execution_order: record.execution_order,
         size: record.size,
         align: record.align,
         construct: record.construct,
@@ -103,7 +133,9 @@ pub(super) unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntr
         component_writes,
         resource_reads,
         resource_writes,
+        event_reads,
         fields,
+        layout_claims,
         component_type_id: None,
         resolved_access: None,
     })
@@ -167,9 +199,261 @@ unsafe fn read_field_metas(
                     meta.kind
                 ),
             })?;
-        out.push(ScriptFieldInfo { name, kind });
+        // Refuse a flag this revision does not define rather than ignoring it: a
+        // plugin that sets one means something by it, and quietly dropping the
+        // meaning is how a field silently loses its arity.
+        let unknown = meta.flags & !FIELD_FLAGS_KNOWN;
+        if unknown != 0 {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` field `{name}` has unknown field flags {unknown:#x}"
+                ),
+            });
+        }
+        let list = meta.flags & FIELD_FLAG_LIST != 0;
+        out.push(ScriptFieldInfo {
+            name,
+            kind,
+            list,
+            default: None,
+        });
     }
     Ok(out)
+}
+
+/// Read a record's layout claims into owned [`DeclaredLayoutClaim`]s.
+///
+/// Each claim must name a known axis, its name must appear in that axis's
+/// declared access list (a claim on an undeclared name is meaningless), and no
+/// `(axis, name)` pair may repeat. `declared` is the record's five access
+/// lists indexed by the wire `CLAIM_AXIS_*` value.
+///
+/// # Safety
+///
+/// `record.layout_claims` must point to `record.layout_claim_count` valid
+/// [`LayoutClaim`]s whose name spans are valid UTF-8 (per
+/// [`super::NativeScriptRegistry::register_manifest`]).
+unsafe fn read_layout_claims(
+    record: &ScriptRecord,
+    script: &str,
+    declared: [&[String]; CLAIM_AXIS_COUNT],
+) -> Result<Vec<DeclaredLayoutClaim>, RegistryError> {
+    if record.layout_claim_count == 0 {
+        return Ok(Vec::new());
+    }
+    if record.layout_claims.is_null() {
+        return Err(RegistryError::MalformedManifest {
+            reason: format!(
+                "script `{script}` layout_claim_count > 0 but layout_claims pointer is null"
+            ),
+        });
+    }
+    // SAFETY: caller guarantees the pointer covers `layout_claim_count` claims.
+    let claims: &[LayoutClaim] =
+        unsafe { std::slice::from_raw_parts(record.layout_claims, record.layout_claim_count) };
+    let mut out = Vec::with_capacity(claims.len());
+    let mut seen = HashSet::with_capacity(claims.len());
+    for claim in claims {
+        // SAFETY: each claim's name span is valid UTF-8 per contract.
+        let name =
+            unsafe { read_manifest_str(claim.name.ptr, claim.name.len) }.ok_or_else(|| {
+                RegistryError::MalformedManifest {
+                    reason: format!(
+                        "script `{script}` layout-claim name is null or not valid UTF-8"
+                    ),
+                }
+            })?;
+        if name.is_empty() {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!("script `{script}` has an empty layout-claim name"),
+            });
+        }
+        let axis = AccessAxis::from_claim_axis(claim.axis).ok_or_else(|| {
+            RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` layout claim on `{name}` has unknown axis {}",
+                    claim.axis
+                ),
+            }
+        })?;
+        if !declared[claim.axis].iter().any(|n| n == &name) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` claims a layout for `{name}` on the `{}` axis but does \
+                     not declare `{}` access to it",
+                    axis.label(),
+                    axis.label()
+                ),
+            });
+        }
+        if !seen.insert((claim.axis, name.clone())) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` claims a layout for `{name}` on the `{}` axis more than \
+                     once",
+                    axis.label()
+                ),
+            });
+        }
+        out.push(DeclaredLayoutClaim {
+            name,
+            axis,
+            size: claim.size,
+            align: claim.align,
+        });
+    }
+    Ok(out)
+}
+
+/// Decode a record's field-defaults blob and attach each value to its declared
+/// field's [`ScriptFieldInfo::default`].
+///
+/// The blob's keys must each match a declared `#[field]` name (no unknowns, no
+/// duplicates), and every value must pass the same typed reader the attach
+/// path applies - a default the field could not deserialize is a malformed
+/// manifest, caught at registration instead of first attach.
+///
+/// # Safety
+///
+/// When `record.field_defaults_len > 0`, `record.field_defaults` must point to
+/// that many readable bytes (per
+/// [`super::NativeScriptRegistry::register_manifest`]).
+unsafe fn read_field_defaults(
+    record: &ScriptRecord,
+    script: &str,
+    fields: &mut [ScriptFieldInfo],
+) -> Result<(), RegistryError> {
+    if record.field_defaults_len == 0 {
+        return Ok(());
+    }
+    if record.field_defaults.is_null() {
+        return Err(RegistryError::MalformedManifest {
+            reason: format!(
+                "script `{script}` field_defaults_len > 0 but field_defaults pointer is null"
+            ),
+        });
+    }
+    // SAFETY: caller guarantees the span covers `field_defaults_len` bytes.
+    let bytes: &[u8] =
+        unsafe { std::slice::from_raw_parts(record.field_defaults, record.field_defaults_len) };
+    let entries = decode_fields(bytes).map_err(|e| RegistryError::MalformedManifest {
+        reason: format!("script `{script}` field-defaults blob is not a valid payload: {e}"),
+    })?;
+    let mut keys = HashSet::with_capacity(entries.len());
+    for (key, _) in &entries {
+        if !keys.insert(key.clone()) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!("script `{script}` field-defaults blob repeats the key `{key}`"),
+            });
+        }
+        if !fields.iter().any(|f| &f.name == key) {
+            return Err(RegistryError::MalformedManifest {
+                reason: format!(
+                    "script `{script}` field-defaults blob carries unknown key `{key}`: no \
+                     `#[field]` of that name is declared"
+                ),
+            });
+        }
+    }
+    let table =
+        AuthoredScriptFields::parse(bytes).map_err(|e| RegistryError::MalformedManifest {
+            reason: format!("script `{script}` field-defaults blob is not a valid payload: {e}"),
+        })?;
+    let mut defaults: std::collections::HashMap<String, _> = entries.into_iter().collect();
+    for field in fields.iter_mut() {
+        let Some(value) = defaults.remove(&field.name) else {
+            continue;
+        };
+        check_default_value(&table, field).map_err(|e| RegistryError::MalformedManifest {
+            reason: format!(
+                "script `{script}` default for field `{}` does not fit its declared kind: {e}",
+                field.name
+            ),
+        })?;
+        field.default = Some(value);
+    }
+    Ok(())
+}
+
+/// Run one declared field's default through the same typed reader the attach
+/// path applies to authored values, discarding the decoded result.
+fn check_default_value(
+    table: &AuthoredScriptFields,
+    field: &ScriptFieldInfo,
+) -> Result<(), AuthoredFieldError> {
+    let key = field.name.as_str();
+    if field.list {
+        match field.kind {
+            FieldKind::Bool => table.read_list::<bool>(key).map(drop),
+            FieldKind::I8 => table.read_list::<i8>(key).map(drop),
+            FieldKind::I16 => table.read_list::<i16>(key).map(drop),
+            FieldKind::I32 => table.read_list::<i32>(key).map(drop),
+            FieldKind::I64 => table.read_list::<i64>(key).map(drop),
+            FieldKind::U8 => table.read_list::<u8>(key).map(drop),
+            FieldKind::U16 => table.read_list::<u16>(key).map(drop),
+            FieldKind::U32 => table.read_list::<u32>(key).map(drop),
+            FieldKind::U64 => table.read_list::<u64>(key).map(drop),
+            FieldKind::F32 => table.read_list::<f32>(key).map(drop),
+            FieldKind::F64 => table.read_list::<f64>(key).map(drop),
+            FieldKind::Char => table.read_list::<char>(key).map(drop),
+            FieldKind::String => table.read_list::<String>(key).map(drop),
+            FieldKind::Vec2 => table.read_list::<Vec2>(key).map(drop),
+            FieldKind::Vec3 => table.read_list::<Vec3>(key).map(drop),
+            FieldKind::Vec4 => table.read_list::<Vec4>(key).map(drop),
+            FieldKind::Quat => table.read_list::<Quat>(key).map(drop),
+            FieldKind::NodeRef | FieldKind::AssetRef => {
+                let texts = table.read_list::<String>(key)?;
+                for (index, text) in texts.iter().flatten().enumerate() {
+                    check_ref_uuid(text, &format!("{key}[{index}]"))?;
+                }
+                Ok(())
+            }
+        }
+    } else {
+        match field.kind {
+            FieldKind::Bool => table.read_bool(key).map(drop),
+            FieldKind::I8 => table.read_i8(key).map(drop),
+            FieldKind::I16 => table.read_i16(key).map(drop),
+            FieldKind::I32 => table.read_i32(key).map(drop),
+            FieldKind::I64 => table.read_i64(key).map(drop),
+            FieldKind::U8 => table.read_u8(key).map(drop),
+            FieldKind::U16 => table.read_u16(key).map(drop),
+            FieldKind::U32 => table.read_u32(key).map(drop),
+            FieldKind::U64 => table.read_u64(key).map(drop),
+            FieldKind::F32 => table.read_f32(key).map(drop),
+            FieldKind::F64 => table.read_f64(key).map(drop),
+            FieldKind::Char => table.read_char(key).map(drop),
+            FieldKind::String => table.read_string(key).map(drop),
+            FieldKind::Vec2 => table.read_vec2(key).map(drop),
+            FieldKind::Vec3 => table.read_vec3(key).map(drop),
+            FieldKind::Vec4 => table.read_vec4(key).map(drop),
+            FieldKind::Quat => table.read_quat(key).map(drop),
+            FieldKind::NodeRef | FieldKind::AssetRef => {
+                if let Some(text) = table.read_string(key)? {
+                    check_ref_uuid(&text, key)?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Validate a reference field's authored text: empty (after trimming) means
+/// unset, anything else must parse as a UUID. Mirrors the plugin-side
+/// reference reader's rule, restated here because that reader lives behind the
+/// `plugin` feature the host does not enable.
+fn check_ref_uuid(text: &str, slot: &str) -> Result<(), AuthoredFieldError> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+    Uuid::parse_str(trimmed)
+        .map(drop)
+        .map_err(|e| AuthoredFieldError::TypeMismatch {
+            field: slot.to_owned(),
+            expected: "reference UUID",
+            detail: e.to_string(),
+        })
 }
 
 /// Copy a `(ptr, len)` UTF-8 span into an owned `String`. `len == 0` yields the

@@ -53,10 +53,16 @@ use crate::mask::Callback;
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::abi::{
     AccessList, AccessName, CallbackThunk, CloneThunk, ConstructThunk, DeserializeStatus,
-    DeserializeThunk, DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest,
-    ScriptRecord, SCRIPT_ABI_REVISION,
+    DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    ScriptManifest, ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+    CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
+
+// The authored-value model and its binary encoding, re-exported so the derive's
+// generated defaults builder names them through `__private` (the same reason the
+// field traits below are re-exported).
+pub use acacia_scripting_core::field_tlv::{encode_fields, AuthoredValue};
 
 // The authored-`#[field]` deserialization surface the derive emits paths into:
 // the per-type `DeserializeFields` impl it generates, the `FieldValue` bound it
@@ -65,7 +71,7 @@ pub use ::linkme;
 // default-field payload builder the derive fills from a `Default` instance.
 pub use crate::fields::{
     field_deserialize_thunk, AuthoredFieldError, AuthoredScriptFields, DeserializeFields,
-    FieldValue,
+    FieldElement, FieldValue,
 };
 
 // The reference `#[field]` type, re-exported so the derive names it (and any
@@ -137,11 +143,16 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 /// Missing authored values are not materialized into metadata: the construct
 /// thunk applies the script's real `Default`, then deserialization overlays only
 /// explicit values.
+///
+/// The record's `execution_order`, published field defaults, and layout claims
+/// start at their neutral values (`0`, none, none); the `#[script]` derive
+/// assigns all three onto the returned record after this call, so hand-built
+/// records (tests, field-less scripts) need not mention them.
 pub fn make_record<T: Default + Clone>(
     name: &'static str,
     deserialize: DeserializeThunk,
     slots: [OptCallbackThunk; 8],
-    access: [AccessList; 4],
+    access: [AccessList; 5],
     fields: &'static [FieldMeta],
 ) -> ScriptRecord {
     let mut mask: u8 = 0;
@@ -155,6 +166,7 @@ pub fn make_record<T: Default + Clone>(
         name_ptr: name.as_ptr(),
         name_len: name.len(),
         callback_mask: mask,
+        execution_order: 0,
         size: core::mem::size_of::<T>(),
         align: core::mem::align_of::<T>(),
         construct: construct_thunk::<T>,
@@ -173,18 +185,52 @@ pub fn make_record<T: Default + Clone>(
         component_writes: access[1],
         resource_reads: access[2],
         resource_writes: access[3],
+        event_reads: access[4],
         fields: fields.as_ptr(),
         field_count: fields.len(),
+        field_defaults: core::ptr::null(),
+        field_defaults_len: 0,
+        layout_claims: core::ptr::null(),
+        layout_claim_count: 0,
     }
 }
 
-/// Wrap a `'static` field key and its [`FieldKind`] as a [`FieldMeta`] (a `const`
-/// the generated per-script `static [FieldMeta; N]` array is built from).
-pub const fn field_meta(name: &'static str, kind: FieldKind) -> FieldMeta {
+/// Render a script's `#[field]` defaults as the `'static` field-TLV blob a
+/// [`ScriptRecord`] points at. The derive builds `entries` from the script
+/// type's `Default` (one entry per `#[field]`, via
+/// [`FieldValue::to_authored`]), and the blob is leaked deliberately: it must
+/// outlive every host read of the manifest, which lasts the whole process -
+/// exactly like the manifest itself in [`scripts_manifest`]. Called at most
+/// once per script type (from its record builder, which the manifest walk runs
+/// once).
+pub fn leak_field_defaults(entries: Vec<(String, AuthoredValue)>) -> &'static [u8] {
+    Vec::leak(encode_fields(&entries))
+}
+
+/// Build one [`LayoutClaim`] for the declared name `name` on `axis` (one of the
+/// `CLAIM_AXIS_*` constants), recording `T`'s size and alignment **in the
+/// calling compilation graph** - which is the whole point: the derive expands
+/// this in the plugin, so the claim carries the plugin's layout for the host to
+/// verify against its own.
+pub const fn layout_claim<T>(name: &'static str, axis: usize) -> LayoutClaim {
+    LayoutClaim {
+        name: access_name(name),
+        axis,
+        size: core::mem::size_of::<T>(),
+        align: core::mem::align_of::<T>(),
+    }
+}
+
+/// Wrap a `'static` field key, its [`FieldKind`] and its list-ness as a
+/// [`FieldMeta`] (a `const` the generated per-script `static [FieldMeta; N]`
+/// array is built from). For a `Vec<T>` field, `kind` is `T`'s kind and `list`
+/// is `true`.
+pub const fn field_meta(name: &'static str, kind: FieldKind, list: bool) -> FieldMeta {
     FieldMeta {
         name_ptr: name.as_ptr(),
         name_len: name.len(),
         kind: kind as u32,
+        flags: if list { FIELD_FLAG_LIST } else { 0 },
     }
 }
 

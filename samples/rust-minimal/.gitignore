@@ -1,0 +1,6 @@
+/.acacia-cache/
+/.acacia/imports/.writer.lock
+/.acacia/imports/objects/
+/.acacia/imports/staging/
+/game-scripts/target/
+/target/

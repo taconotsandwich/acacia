@@ -4,6 +4,7 @@ pub mod config;
 pub mod context;
 pub mod control_path;
 pub mod cursor;
+pub mod hash;
 pub mod intent_log;
 pub mod interaction;
 pub mod mapping;

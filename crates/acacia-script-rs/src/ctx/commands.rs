@@ -10,6 +10,11 @@
 //! identical up to *when* it runs. That is the "conditional deferral" the
 //! managed `destroy_runtime_node` has, obtained here for free by routing
 //! through the shared apply path.
+//!
+//! [`ScriptCtx::set_script_enabled`] sits here as the odd one out: it is not a
+//! structural mutation but a flip of the instance's own lifecycle bit, so it
+//! takes the lifecycle table's own write path rather than the command queue. See
+//! its docs for the per-arm timing.
 
 use acacia_ecs::Entity;
 use acacia_scripting_core::script_commands::{self, apply_core_commands, CoreCommand};
@@ -146,6 +151,53 @@ impl ScriptCtx {
             entity: node,
             active: enabled,
         });
+    }
+
+    /// Enable or disable **this script instance** - the mirror of the managed
+    /// `Script.enabled`, and a different axis from
+    /// [`set_enabled`](Self::set_enabled), which switches whole-*node* activeness.
+    /// The stage runners gate every callback on `enabled && node active`, so a
+    /// disabled instance stops ticking while its node, and its node's other
+    /// scripts, carry on.
+    ///
+    /// Self-targeting by construction: a native script holds no reference to
+    /// another instance's attachment, so there is no cross-script form to offer.
+    ///
+    /// The bit lands at different moments per arm, and the callback it implies at
+    /// the same moment in both:
+    ///
+    /// - **Exclusive arm** - written into [`NativeScriptStates`](crate::lifecycle)
+    ///   immediately, matching the managed FFI setter's synchronous storage flip.
+    ///   This deliberately bypasses the deferred command queue: a lifecycle bit is
+    ///   not a structural mutation (it moves no row and invalidates no pointer),
+    ///   so deferring it would buy nothing and cost same-pass observability.
+    /// - **Declared arm** - buffered on the worker's toggle queue and applied at
+    ///   the node's flush barrier, because a declared node has no write path to
+    ///   that resource. A declared script therefore does not observe its own
+    ///   toggle until the next pass.
+    ///
+    /// The implied `OnEnable` / `OnDisable` fires in neither arm here: both defer
+    /// it to the next update pass's transition sub-pass, which diffs the effective
+    /// gate against the recorded one (see [`crate::runners`]).
+    ///
+    /// # Panics
+    ///
+    /// If called on a context that was not built for a script dispatch (so no
+    /// instance is named) - unreachable from a script callback.
+    pub fn set_script_enabled(&mut self, enabled: bool) {
+        let entity = self.entity;
+        let Some(cid) = self.self_cid else {
+            panic!("set_script_enabled is only available inside a script callback dispatch");
+        };
+        match self.declared_view() {
+            // Exclusive arm: flip the shared table in place.
+            None => {
+                let world = self.whole_world_mut("set_script_enabled");
+                crate::lifecycle::states_mut(world).set_enabled(entity, cid, enabled);
+            }
+            // Declared arm: buffer for the flush barrier (no write access here).
+            Some(_) => crate::lifecycle::push_declared_toggle(entity, cid, enabled),
+        }
     }
 
     /// Route one structural command through the shared managed queue: pushed

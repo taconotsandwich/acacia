@@ -19,7 +19,7 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
         name,
         deserialize_thunk::<T>,
         [None; 8],
-        [EMPTY_ACCESS; 4],
+        [EMPTY_ACCESS; 5],
         EMPTY_FIELDS,
     )
 }

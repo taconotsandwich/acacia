@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use hashbrown::HashMap;
+use crate::hash::HashMap;
 
 use crate::control_path::DeviceId;
 use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
@@ -20,7 +20,7 @@ impl GilrsProvider {
         let mut provider = Self {
             gilrs: Mutex::new(gilrs_instance),
             devices: Vec::new(),
-            id_map: HashMap::new(),
+            id_map: HashMap::default(),
             next_device_id: 100,
         };
         provider.enumerate_connected();

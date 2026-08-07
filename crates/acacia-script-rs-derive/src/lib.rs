@@ -19,9 +19,11 @@
 //!   dispatch thunks plus the matching mask bits for exactly those (an
 //!   unimplemented callback is `None` with its mask bit clear).
 //! - Accepts declared-access grammar
-//!   `#[script(access(read(A, B), write(C), resource_read(D), resource_write(E)))]`
-//!   and emits the name lists into the record (host-side resolution happens at
-//!   registration; all-empty is today's default: an *exclusive* script).
+//!   `#[script(access(read(A, B), write(C), resource_read(D), resource_write(E),
+//!   event_read(F)))]` and emits the name lists into the record (host-side
+//!   resolution happens at registration; all-empty is today's default: an
+//!   *exclusive* script). `event_read` has no `event_write` counterpart - a
+//!   script observes engine events, it does not publish them.
 //!
 //! # `export_scripts!()`
 //!

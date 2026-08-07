@@ -13,9 +13,14 @@
 //!   `insert`/`remove`: runtime component-attach is forbidden (prototypes only).
 //! - **Resources** ([`resources`]): generic
 //!   [`resource`](ScriptCtx::resource) / [`resource_mut`](ScriptCtx::resource_mut),
-//!   a direct forward to the world's `TypeId`-keyed resource map. Input, audio,
-//!   time, ... are plain resources reached through these two generics; there are
-//!   no domain service methods.
+//!   resolved through the host's resource-name seam (see [`ResourceIds`]). Input,
+//!   audio, time, ... are plain resources reached through these two generics;
+//!   there are no domain service methods.
+//! - **Events** ([`events`]): generic [`events`](ScriptCtx::events), a typed
+//!   *read* of one engine event stream - collisions, triggers, and whatever else
+//!   the host exposes. Polled from inside an ordinary callback rather than
+//!   delivered through a callback of its own, so the lifecycle stays the eight
+//!   the C# model has.
 //! - **Hierarchy** ([`hierarchy`]): [`parent`](ScriptCtx::parent),
 //!   [`children`](ScriptCtx::children), [`find_node`](ScriptCtx::find_node),
 //!   [`is_alive`](ScriptCtx::is_alive).
@@ -23,7 +28,10 @@
 //!   [`set_parent`](ScriptCtx::set_parent), [`destroy`](ScriptCtx::destroy),
 //!   [`destroy_delayed`](ScriptCtx::destroy_delayed),
 //!   [`set_enabled`](ScriptCtx::set_enabled). Every one rides the *same*
-//!   deferred command queue the managed C# packets use.
+//!   deferred command queue the managed C# packets use. Alongside them sits
+//!   [`set_script_enabled`](ScriptCtx::set_script_enabled), which is *not* a
+//!   world mutation at all but a flip of this instance's own lifecycle bit (see
+//!   [`crate::lifecycle`]) - the mirror of the managed `Script.enabled`.
 //!
 //! The time types match the engine's authoritative
 //! [`acacia_scripting_core::time::TimeResource`] exactly: `delta_time` and
@@ -31,13 +39,16 @@
 
 mod commands;
 mod components;
+mod events;
 mod hierarchy;
 mod resolve;
 mod resources;
+mod violation;
 
 #[cfg(test)]
 mod tests;
 
+use core::ffi::c_void;
 use std::any::TypeId;
 
 use acacia_ecs::{
@@ -45,14 +56,17 @@ use acacia_ecs::{
     World,
 };
 
+use crate::access::resource_name;
 use crate::mask::Callback;
 
-pub use resolve::ComponentIds;
+use violation::{Violation, INSTANTIATE_GUIDANCE};
+
+pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.
 ///
-/// A `ScriptCtx` holds raw pointers to the [`World`] and to the host's
-/// component-id resolver ([`ComponentIds`]) rather than references, because it
+/// A `ScriptCtx` holds raw pointers to the [`World`] and to the host's identity
+/// seams ([`ScriptSeams`]) rather than references, because it
 /// crosses the plugin ABI boundary as an opaque `*mut ScriptCtx` (see
 /// [`crate::abi::CallbackThunk`]) and so must be a non-generic, lifetime-free
 /// type. Fields are private; read the identity/time through the accessors and
@@ -67,20 +81,21 @@ pub use resolve::ComponentIds;
 ///   field of the world is reachable. This is what the attach pass, the
 ///   teardown observer, and the world-exclusive stage runners hand a script.
 /// - **Declared** - a narrowed [`UnsafeWorldCell`] plus the script's declared
-///   [`Access`]. Only the components and resources the script declared (plus its
-///   own column) are reachable; the scheduler runs such a script concurrently
-///   with any non-conflicting system, so reaching *undeclared* data would alias
-///   another worker. The declared arm therefore has no path to undeclared data:
-///   an out-of-view component/resource access raises a **designed violation
-///   diagnostic** ([`Violation`]) naming the script, callback, entity, exact
-///   operation and the undeclared component/resource, with the precise
+///   [`Access`]. Only the components, resources and event streams the script
+///   declared (plus its own column) are reachable; the scheduler runs such a
+///   script concurrently with any non-conflicting system, so reaching
+///   *undeclared* data would alias another worker. The declared arm therefore has
+///   no path to undeclared data: an out-of-view access raises a **designed
+///   violation diagnostic** ([`Violation`]) naming the script, callback, entity,
+///   exact operation and the undeclared datum, with the precise
 ///   `#[script(access(..))]` clause that would permit it. The diagnostic is a
 ///   `panic!`, caught by the runner's per-callback isolation (the C#-exception
 ///   parity model), so a violation degrades to "this callback skipped", never UB.
 ///
 /// Almost the whole surface is available to a declared script over that narrowed
 /// view - component get/get_mut/has/get_on/get_on_mut (gated by the declared
-/// read/write), resource/resource_mut (gated), the deferred structural commands
+/// read/write), resource/resource_mut (gated), events (gated), the deferred
+/// structural commands
 /// (`set_parent`/`destroy`/`destroy_delayed`/`set_enabled`), and the hierarchy
 /// and lookup queries (`parent`/`children`/`is_alive`/`find_node`/`resolve_node`)
 /// which read through the runner's already-widened structural / allocator reads.
@@ -104,8 +119,8 @@ pub use resolve::ComponentIds;
 ///   points to a live [`Access`] the scheduler is currently enforcing, so every
 ///   projected borrow the cell hands back is disjoint from every concurrent
 ///   worker;
-/// - `components` points to one live `ComponentIds`, mutated only through its
-///   own interior-mutability cache.
+/// - `seams` points to one live `ScriptSeams`, mutated only through its
+///   resolvers' own interior-mutability caches.
 ///
 /// Every `unsafe` dereference in this module relies on exactly this contract.
 pub struct ScriptCtx {
@@ -114,7 +129,13 @@ pub struct ScriptCtx {
     fixed_delta_time: f32,
     elapsed: f64,
     world: CtxWorld,
-    components: *const ComponentIds,
+    seams: *const ScriptSeams,
+    /// The script column this context is dispatching *into*, i.e. which of the
+    /// entity's script instances `&mut self` is. Set by the dispatcher through
+    /// [`ScriptCtx::for_instance`], so a self-targeting operation
+    /// ([`set_script_enabled`](ScriptCtx::set_script_enabled)) can name the
+    /// instance. `None` on a context built outside a callback dispatch.
+    self_cid: Option<ComponentTypeId>,
 }
 
 /// The world view a [`ScriptCtx`] carries. See the type docs.
@@ -125,56 +146,6 @@ enum CtxWorld {
     /// A declared-access view: only declared data is reachable.
     Declared(DeclaredView),
 }
-
-/// The exact out-of-view operation a declared-access violation is raised for, so
-/// the diagnostic can name it and print the precise `#[script(access(..))]`
-/// clause that would permit it. Each carries the offending component / resource
-/// name (the registered component name via [`Component::name`], or the resource's
-/// `type_name`).
-#[derive(Clone, Copy)]
-enum Violation<'a> {
-    /// Read an undeclared component column - fix is `read(<name>)`.
-    ComponentRead(&'a str),
-    /// Wrote an undeclared component column - fix is `write(<name>)`.
-    ComponentWrite(&'a str),
-    /// Read an undeclared resource - fix is `resource_read(<name>)`.
-    ResourceRead(&'a str),
-    /// Wrote an undeclared resource - fix is `resource_write(<name>)`.
-    ResourceWrite(&'a str),
-}
-
-impl Violation<'_> {
-    /// The human phrase for the attempted operation and the access clause that
-    /// would permit it, e.g. `("write component `Velocity`", "write(Velocity)")`.
-    fn describe(&self) -> (String, String) {
-        match *self {
-            Violation::ComponentRead(name) => {
-                (format!("read component `{name}`"), format!("read({name})"))
-            }
-            Violation::ComponentWrite(name) => (
-                format!("write component `{name}`"),
-                format!("write({name})"),
-            ),
-            Violation::ResourceRead(name) => (
-                format!("read resource `{name}`"),
-                format!("resource_read({name})"),
-            ),
-            Violation::ResourceWrite(name) => (
-                format!("write resource `{name}`"),
-                format!("resource_write({name})"),
-            ),
-        }
-    }
-}
-
-/// Guidance appended to the `instantiate` structural violation: the one operation
-/// with no sound declared form, and where to move it instead.
-const INSTANTIATE_GUIDANCE: &str = "`instantiate` reserves a fresh entity - an \
-    immediate allocator write that cannot be serialized against the other declared \
-    scripts running concurrently without collapsing their parallelism. Reserve \
-    entities from a world-exclusive lifecycle callback (`awake` / `on_enable` / \
-    `on_disable` / `on_destroy`, which run exclusively even for a declared script), \
-    or make this script exclusive by removing its `#[script(access(..))]`.";
 
 /// A narrowed, declared-access world view: an `UnsafeWorldCell` paired with the
 /// script's declared [`Access`], which gates every reach so nothing outside the
@@ -277,6 +248,15 @@ impl DeclaredView {
         }
     }
 
+    /// Enforce that event stream `tid` (named `name`) is declared readable,
+    /// raising the designed violation otherwise. There is no write axis to fall
+    /// back on: reads are the only event access a script has.
+    fn require_event_read(&self, tid: TypeId, name: &str) {
+        if !self.access().event_reads().contains(&tid) {
+            self.violation(Violation::EventRead(name));
+        }
+    }
+
     /// The first live entity whose `Name` (column `id`) equals `name`, ascending
     /// by entity index - the declared-arm form of [`ScriptCtx::find_node`],
     /// equivalent to the exclusive arm's `all_entities` scan.
@@ -320,7 +300,7 @@ impl DeclaredView {
 
 impl ScriptCtx {
     /// Build an **exclusive** context for `entity` with the given timing, over
-    /// `world` and the host's component-id resolver `components`.
+    /// `world` and the host's identity `seams`.
     ///
     /// `delta_time` and `fixed_delta_time` are seconds (`f32`); `elapsed` is
     /// seconds since startup (`f64`) - the same shapes the engine's
@@ -334,7 +314,7 @@ impl ScriptCtx {
         fixed_delta_time: f32,
         elapsed: f64,
         world: &mut World,
-        components: &ComponentIds,
+        seams: &ScriptSeams,
     ) -> Self {
         Self {
             entity,
@@ -342,7 +322,8 @@ impl ScriptCtx {
             fixed_delta_time,
             elapsed,
             world: CtxWorld::Exclusive(world as *mut World),
-            components: components as *const ComponentIds,
+            seams: seams as *const ScriptSeams,
+            self_cid: None,
         }
     }
 
@@ -359,8 +340,8 @@ impl ScriptCtx {
     /// The caller (the declared parallel runner) upholds the
     /// [type-level invariant](ScriptCtx#safety-invariant): `cell` wraps a live
     /// `World`, `access` is the live `Access` the scheduler is enforcing for
-    /// this dispatch, `script_name` is a live `str`, and `components` is a live
-    /// resolver - all outliving every use of the returned context, none
+    /// this dispatch, `script_name` is a live `str`, and `seams` is a live
+    /// resolver pair - all outliving every use of the returned context, none
     /// otherwise aliased for its declared projection.
     #[allow(clippy::too_many_arguments)]
     pub unsafe fn new_declared(
@@ -370,12 +351,12 @@ impl ScriptCtx {
         elapsed: f64,
         cell: UnsafeWorldCell<'_>,
         access: &Access,
-        components: &ComponentIds,
+        seams: &ScriptSeams,
         script_name: &str,
         callback: Callback,
     ) -> Self {
         // The cell and access are stored with erased lifetimes behind raw
-        // pointers, exactly as `world`/`components` are; the caller's invariant
+        // pointers, exactly as `world`/`seams` are; the caller's invariant
         // keeps them live for the context's whole reachable life.
         let cell: UnsafeWorldCell<'static> = unsafe { UnsafeWorldCell::new_raw(cell.world_ptr()) };
         Self {
@@ -390,8 +371,21 @@ impl ScriptCtx {
                 script_name: script_name as *const str,
                 callback,
             }),
-            components: components as *const ComponentIds,
+            seams: seams as *const ScriptSeams,
+            self_cid: None,
         }
+    }
+
+    /// Name the script column this context dispatches into, enabling the
+    /// self-targeting surface ([`set_script_enabled`](Self::set_script_enabled)).
+    ///
+    /// The dispatcher ([`crate::invoke`]) chains this onto every context it
+    /// builds; a context constructed for anything else (a bare test context, say)
+    /// leaves it unset, and the self-targeting surface panics rather than guess an
+    /// instance.
+    pub(crate) fn for_instance(mut self, cid: ComponentTypeId) -> Self {
+        self.self_cid = Some(cid);
+        self
     }
 
     /// The entity this script instance is attached to.
@@ -422,11 +416,29 @@ impl ScriptCtx {
     // world directly; the declared arm goes through the gated `UnsafeWorldCell`
     // projection, panicking on any undeclared reach.
 
+    /// Reborrow the host identity seams.
+    fn seams(&self) -> &ScriptSeams {
+        // SAFETY: by the type-level invariant, `self.seams` is a valid, live
+        // `ScriptSeams` for as long as `&self` is held.
+        unsafe { &*self.seams }
+    }
+
     /// Reborrow the host component-id resolver.
     fn ids(&self) -> &ComponentIds {
-        // SAFETY: by the type-level invariant, `self.components` is a valid,
-        // live `ComponentIds` for as long as `&self` is held.
-        unsafe { &*self.components }
+        self.seams().components()
+    }
+
+    /// The raw address of the world this context reaches, erased for the
+    /// host-instantiated resource accessors (see [`ResourceIds`]).
+    ///
+    /// The declared arm deliberately goes through the cell's raw pointer rather
+    /// than forming a `&World`: the accessor projects one resource slot, never
+    /// the whole world, so no concurrent worker is aliased.
+    fn world_addr(&self) -> *mut c_void {
+        match self.world {
+            CtxWorld::Exclusive(world) => world.cast::<c_void>(),
+            CtxWorld::Declared(view) => view.cell.world_ptr().cast::<c_void>(),
+        }
     }
 
     /// The host component registry, for name resolution, per world view.
@@ -516,33 +528,45 @@ impl ScriptCtx {
     }
 
     /// Shared access to resource `T`, gated in the declared arm (an undeclared
-    /// read raises the designed [`Violation`] naming `T`'s `type_name`).
+    /// read raises the designed [`Violation`] naming `T`).
+    ///
+    /// `T` is resolved through the host's resource seam - canonical name ->
+    /// [`ResourceAccessor`](crate::ResourceAccessor) -> host accessor - and never
+    /// through `world.get_resource::<T>()`, whose `TypeId::of::<T>()` would be
+    /// plugin-local and miss (see [`ResourceIds`]). `None` when the host has not
+    /// exposed `T` at all, or when it is exposed but absent from the world.
     fn resource_ref<T: Resource>(&self) -> Option<&T> {
-        match self.world {
-            // SAFETY: exclusive world borrow for `&self`.
-            CtxWorld::Exclusive(world) => unsafe { (*world).get_resource::<T>() },
-            CtxWorld::Declared(view) => {
-                view.require_resource_read(TypeId::of::<T>(), std::any::type_name::<T>());
-                // SAFETY: read is declared; the scheduler serializes any writer
-                // of `T`; cell wraps the live world.
-                unsafe { view.cell.get_resource::<T>() }
-            }
+        let accessor = self.seams().resources().resolve::<T>()?;
+        if let CtxWorld::Declared(view) = self.world {
+            // The gate compares the *host* id the seam issued against the
+            // resolved `Access`, which is keyed by host ids too.
+            view.require_resource_read(accessor.type_id(), resource_name::<T>());
         }
+        // SAFETY: the exclusive arm owns the world for `&self`; the declared arm
+        // has the read declared (checked above), so the scheduler serializes any
+        // writer of `T`. `world_addr` addresses the one live world either way,
+        // and the host accessor projects exactly `T`'s slot.
+        let ptr = unsafe { (accessor.read_fn())(self.world_addr()) }?;
+        // SAFETY: the accessor returns the address of a live `T` in the world's
+        // resource map; host and plugin build `T` from the same source, so the
+        // layout is identical (see `ResourceAccessor`).
+        Some(unsafe { &*ptr.as_ptr().cast::<T>() })
     }
 
     /// Exclusive access to resource `T`, gated in the declared arm (an undeclared
-    /// write raises the designed [`Violation`] naming `T`'s `type_name`).
+    /// write raises the designed [`Violation`] naming `T`). Resolved through the
+    /// same host seam as [`resource_ref`](Self::resource_ref).
     fn resource_mut_ref<T: Resource>(&mut self) -> Option<&mut T> {
-        match self.world {
-            // SAFETY: `&mut self` grants unique world access.
-            CtxWorld::Exclusive(world) => unsafe { (*world).get_resource_mut::<T>() },
-            CtxWorld::Declared(view) => {
-                view.require_resource_write(TypeId::of::<T>(), std::any::type_name::<T>());
-                // SAFETY: write is declared; the scheduler makes this the unique
-                // accessor of `T`; cell wraps the live world.
-                unsafe { view.cell.get_resource_mut::<T>() }
-            }
+        let accessor = self.seams().resources().resolve::<T>()?;
+        if let CtxWorld::Declared(view) = self.world {
+            view.require_resource_write(accessor.type_id(), resource_name::<T>());
         }
+        // SAFETY: `&mut self` grants the exclusive arm unique world access; the
+        // declared arm has the write declared (checked above), making this the
+        // unique accessor of `T` for the parallel window.
+        let ptr = unsafe { (accessor.write_fn())(self.world_addr()) }?;
+        // SAFETY: as in `resource_ref`, plus the uniqueness established above.
+        Some(unsafe { &mut *ptr.as_ptr().cast::<T>() })
     }
 
     /// Whether `node` is a currently-live entity, per world view.

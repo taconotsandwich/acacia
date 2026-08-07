@@ -16,7 +16,7 @@ use acacia_project::scaffold::{
 use wait_timeout::ChildExt;
 
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(15);
-const INSPECT_USAGE: &str = "just inspect [all|core|2d-minimal|3d-minimal]";
+const INSPECT_USAGE: &str = "just inspect [all|core|2d-minimal|3d-minimal|rust-minimal]";
 
 #[derive(Debug, Eq, PartialEq)]
 enum InspectRequest {
@@ -95,7 +95,25 @@ fn stage_inspection_project(id: &str) -> Result<(tempfile::TempDir, PathBuf), St
         },
     )
     .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    build_staged_native_plugins(id, &project)?;
     Ok((staging, project))
+}
+
+/// Compile whatever native plugin crates the staged sample declares.
+///
+/// A sample whose gameplay lives in a Rust plugin cannot be inspected until its
+/// dylib exists - the editor refuses to enter play without it - and the staging
+/// directory is a fresh temporary copy every run, so there is never a prebuilt
+/// artifact to inherit. This runs in the parent process on purpose: it is a cold
+/// cargo build, far longer than the child inspector's timeout, and charging it to
+/// the child would turn a slow compile into a spurious inspection failure.
+/// Samples that declare no plugins do not pay for this.
+fn build_staged_native_plugins(id: &str, project: &Path) -> Result<(), String> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project)
+        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    acacia_project::native_plugins::build_runtime_plugin_dylibs(project, &manifest, &|| false)
+        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
+    Ok(())
 }
 
 pub(super) fn inspect_one(args: Vec<String>) -> Result<(), String> {
@@ -117,7 +135,7 @@ fn select_ids(selector: &str, presets: &[TemplatePreset]) -> Result<Vec<String>,
         Ok(vec![selector.to_string()])
     } else {
         Err(format!(
-            "unknown sample '{selector}'; expected all, core, 2d-minimal, or 3d-minimal"
+            "unknown sample '{selector}'; expected all, core, 2d-minimal, 3d-minimal, or rust-minimal"
         ))
     }
 }
@@ -333,7 +351,7 @@ mod tests {
     const SLEEP_ENV: &str = "ACACIA_INSPECT_TEST_SLEEP";
 
     fn presets() -> Vec<TemplatePreset> {
-        ["3d-minimal", "2d-minimal", "core"]
+        ["3d-minimal", "2d-minimal", "core", "rust-minimal"]
             .into_iter()
             .map(|id| TemplatePreset {
                 id: id.to_string(),
@@ -346,7 +364,7 @@ mod tests {
     fn all_selects_catalog_order() {
         assert_eq!(
             select_ids("all", &presets()).unwrap(),
-            ["3d-minimal", "2d-minimal", "core"]
+            ["3d-minimal", "2d-minimal", "core", "rust-minimal"]
         );
     }
 

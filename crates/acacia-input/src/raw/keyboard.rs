@@ -1,4 +1,4 @@
-use hashbrown::HashSet;
+use crate::hash::HashSet;
 
 use crate::control_path::ControlId;
 
@@ -12,9 +12,9 @@ pub struct KeyboardState {
 impl KeyboardState {
     pub fn new() -> Self {
         Self {
-            down_this_frame: HashSet::new(),
-            held: HashSet::new(),
-            up_this_frame: HashSet::new(),
+            down_this_frame: HashSet::default(),
+            held: HashSet::default(),
+            up_this_frame: HashSet::default(),
             text_this_frame: String::new(),
         }
     }

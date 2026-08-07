@@ -11,7 +11,7 @@ use super::ProjectError;
 const CATALOG_FILE: &str = "catalog.toml";
 const CATALOG_SCHEMA_V1: u32 = 1;
 const SAMPLES_DIR_ENV: &str = "ACACIA_SAMPLES_DIR";
-const CANONICAL_SAMPLE_IDS: [&str; 3] = ["core", "2d-minimal", "3d-minimal"];
+const CANONICAL_SAMPLE_IDS: [&str; 4] = ["core", "2d-minimal", "3d-minimal", "rust-minimal"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplatePreset {
@@ -296,7 +296,7 @@ mod tests {
             .collect::<Vec<_>>();
 
         assert_eq!(catalog.default, "3d-minimal");
-        assert_eq!(ids, ["3d-minimal", "2d-minimal", "core"]);
+        assert_eq!(ids, ["3d-minimal", "2d-minimal", "core", "rust-minimal"]);
     }
 
     #[test]

@@ -86,6 +86,8 @@ mod journal;
 mod lifecycle;
 #[path = "project/material_inspector.rs"]
 mod material_inspector;
+#[path = "project/native_plugin_freshness.rs"]
+mod native_plugin_freshness;
 #[path = "project/node_asset.rs"]
 mod node_asset;
 #[path = "project/package_manifest_refresh.rs"]
@@ -178,6 +180,7 @@ pub use lifecycle::{
     create_project_into_state, load_project_world_file, open_project_into_state,
     save_project_world_from_state, LoadedProjectInfo,
 };
+pub use native_plugin_freshness::{native_plugin_build_state, NativePluginBuildState};
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
@@ -196,11 +199,12 @@ pub(crate) use paths::write_project_file_atomically;
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
 pub use script_freshness::{script_build_state, ScriptBuildState};
 pub use scripts::create_project_script_asset;
+pub(crate) use scripts::load_native_script_behaviors;
 #[cfg(test)]
 use scripts::project_script_namespace;
 use scripts::{
-    canonicalize_node_file_script_fields, descriptor_status_console, load_native_script_behaviors,
-    load_reference_editor_metadata, load_script_behavior_manifest, merge_native_behaviors,
+    canonicalize_node_file_script_fields, descriptor_status_console,
+    load_reference_editor_metadata, load_script_behavior_manifest,
     report_descriptor_manifest_status, script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
 };
 #[cfg(test)]

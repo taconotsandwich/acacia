@@ -336,6 +336,9 @@ scale = [1.0, 1.0, 1.0]
 [node.scripts.EnemyAI]
 Speed = 5.0
 Target = [10.0, 0.0, 0.0]
+Waypoints = [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]
+Tags = ["patrol", "melee"]
+Ranges = []
 "#;
 
     let mut world = setup_world();
@@ -351,6 +354,25 @@ Target = [10.0, 0.0, 0.0]
     let parsed =
         acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["EnemyAI"]).unwrap();
     assert_eq!(parsed["Speed"], acacia_binary::Value::Float(5.0));
+
+    // Authored arrays survive the staging encode as arrays, and read back as the
+    // list fields a script declares - including an empty one, which stays a value
+    // rather than collapsing to "unauthored".
+    let fields =
+        acacia_scripting_core::AuthoredScriptFields::parse(&pending.scripts["EnemyAI"]).unwrap();
+    assert_eq!(
+        fields.read_list::<acacia_scripting_core::glam::Vec3>("Waypoints"),
+        Ok(Some(vec![
+            acacia_scripting_core::glam::Vec3::X,
+            acacia_scripting_core::glam::Vec3::X * 2.0,
+        ]))
+    );
+    assert_eq!(
+        fields.read_list::<String>("Tags"),
+        Ok(Some(vec!["patrol".to_owned(), "melee".to_owned()]))
+    );
+    assert_eq!(fields.read_list::<f32>("Ranges"), Ok(Some(Vec::new())));
+    assert_eq!(fields.read_list::<f32>("Absent"), Ok(None));
 }
 
 #[cfg(feature = "scripting")]

@@ -4,6 +4,7 @@ use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::managed_lifecycle::{
     ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };
+use acacia_scripting_core::native_script_claims::NativeScriptClaims;
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
@@ -230,6 +231,25 @@ pub unsafe extern "C" fn acacia_script_register_type(
             world.insert_resource(ScriptTypeMap::new());
         }
         let registration_set_active = world.resource::<ScriptTypeMap>().registration_set_active();
+        let tid = ScriptTypeId::from(type_id);
+
+        // The other half of the shared cross-language identity space: a Rust
+        // script already holding this id makes the managed name a collision no
+        // matter which language wired first. Refused ahead of `register` - and
+        // regardless of the staging above - so the id never enters a reload's
+        // registration set, which the managed loader then abandons uncommitted
+        // rather than half-applying.
+        if let Some(rust_name) = world
+            .get_resource::<NativeScriptClaims>()
+            .and_then(|claims| claims.claimant(tid))
+        {
+            set_last_error(&format!(
+                "C# script `{name}` collides with Rust script `{rust_name}`: \
+                 both claim script id {}",
+                tid.0
+            ));
+            return StatusCode::InvalidArgument;
+        }
 
         if !registration_set_active {
             if let Some(field_map) = world.get_resource::<FieldMapResource>() {
@@ -243,8 +263,6 @@ pub unsafe extern "C" fn acacia_script_register_type(
                 }
             }
         }
-
-        let tid = ScriptTypeId::from(type_id);
 
         world.resource_mut::<ScriptTypeMap>().register(
             tid,

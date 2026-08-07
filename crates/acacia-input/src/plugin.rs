@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use hashbrown::HashMap;
+use crate::hash::{HashMap, HashSet};
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Event, Phase, Resource};
@@ -84,7 +84,7 @@ pub struct InputResource {
     pub pending_scheme_changes: Vec<SchemeChangedEvent>,
     /// Pending action events emitted during the current frame's binding resolution.
     pub pending_action_events: Vec<ActionEvent>,
-    pub known_device_ids: hashbrown::HashSet<DeviceId>,
+    pub known_device_ids: HashSet<DeviceId>,
     pub pending_device_connected: Vec<DeviceConnectedEvent>,
     pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
     pub last_rebind_status: Option<crate::rebind::RebindStatus>,
@@ -106,7 +106,7 @@ impl Resource for InputResource {}
 struct InputScratch {
     events: Vec<RawInputEvent>,
     synthetic_events: Vec<RawInputEvent>,
-    current_device_ids: hashbrown::HashSet<DeviceId>,
+    current_device_ids: HashSet<DeviceId>,
     active_maps_owned: Vec<String>,
     active_action_ids: Vec<ActionId>,
     consume_all_action_ids: Vec<ActionId>,
@@ -128,18 +128,18 @@ impl InputResource {
             frame: 0,
             time: 0.0,
             tick_rate: 1.0 / 60.0,
-            prev_values: HashMap::new(),
+            prev_values: HashMap::default(),
             injected_frame: None,
             snapshot_history: VecDeque::with_capacity(SNAPSHOT_HISTORY_CAPACITY),
             active_scheme: None,
             pending_scheme_changes: Vec::new(),
             pending_action_events: Vec::new(),
-            known_device_ids: hashbrown::HashSet::new(),
+            known_device_ids: HashSet::default(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
             last_rebind_status: None,
             simulate_touch: false,
-            interaction_states: HashMap::new(),
+            interaction_states: HashMap::default(),
             scratch: InputScratch::default(),
         }
     }
@@ -159,18 +159,18 @@ impl InputResource {
             frame: 0,
             time: 0.0,
             tick_rate: 1.0 / 60.0,
-            prev_values: HashMap::new(),
+            prev_values: HashMap::default(),
             injected_frame: None,
             snapshot_history: VecDeque::with_capacity(SNAPSHOT_HISTORY_CAPACITY),
             active_scheme: None,
             pending_scheme_changes: Vec::new(),
             pending_action_events: Vec::new(),
-            known_device_ids: hashbrown::HashSet::new(),
+            known_device_ids: HashSet::default(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
             last_rebind_status: None,
             simulate_touch: config.simulate_touch.unwrap_or(false),
-            interaction_states: HashMap::new(),
+            interaction_states: HashMap::default(),
             scratch: InputScratch::default(),
         })
     }

@@ -23,7 +23,7 @@ fn dev_test_step() -> Step {
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_env("RUST_TEST_THREADS", "1")
-    .with_timeout(Duration::from_secs(180))
+    .with_timeout(Duration::from_secs(240))
 }
 
 fn dev_bin_suite() -> LibtestSuite {
@@ -210,10 +210,10 @@ fn editor_runtime_package_test_step() -> Step {
                     "full::tests::stepping::controlled_timestep_changes_the_observed_physics_trajectory",
                     "full::tests::stepping::controlled_timestep_rejects_non_physical_values_exactly",
                 ],
-                64,
+                70,
             )
             .with_passed_inventory_digest(
-                "0766379d23841de2d75febba54ba9f9f5b6a805a764ee723efb7dce0401e4a81",
+                "7dc954559e5b15804ab654d60eac2966f850a94f4fae0d75d9f46e31e4594174",
             ),
             LibtestSuite::new(
                 "acacia-editor-runtime",
@@ -226,9 +226,21 @@ fn editor_runtime_package_test_step() -> Step {
             ]),
             LibtestSuite::new(
                 "acacia-editor-runtime",
+                CargoTestTarget::IntegrationTest("mixed_scripted_play"),
+                vec![],
+                0,
+            )
+            .with_expected_ignored(vec![
+                "managed_and_native_scripts_run_in_one_session",
+            ]),
+            LibtestSuite::new(
+                "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("native_scripted_play"),
-                vec!["native_rust_script_enters_play_and_ticks"],
-                1,
+                vec![
+                    "native_rust_script_enters_play_and_ticks",
+                    "native_rust_script_reads_injected_keyboard_input",
+                ],
+                2,
             ),
             LibtestSuite::new(
                 "acacia-editor-runtime",

@@ -182,6 +182,56 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
 }
 
 #[test]
+fn runtime_plugin_build_without_declared_plugins_touches_nothing() {
+    let project = tempfile::tempdir().unwrap();
+    let manifest = importer_manifest("");
+
+    let artifacts = build_runtime_plugin_dylibs(project.path(), &manifest, &|| false).unwrap();
+
+    assert!(artifacts.is_empty());
+    assert!(
+        !project.path().join(".acacia-cache").exists(),
+        "a project without native plugins must not gain a build cache"
+    );
+}
+
+#[test]
+fn runtime_plugin_build_writes_the_dylib_play_mode_loads() {
+    let project = tempfile::tempdir().unwrap();
+    write_importer_plugin(project.path(), "sample", "sample-runtime");
+    // Runtime-only: play loads it, so the build must cover it even though the
+    // importer host would skip it.
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
+
+    let artifacts = build_runtime_plugin_dylibs(project.path(), &manifest, &|| false).unwrap();
+
+    assert_eq!(artifacts.len(), 1);
+    assert_eq!(
+        artifacts[0],
+        acacia_dylib::dylib_output_path(
+            &std::fs::canonicalize(project.path().join("plugins/sample")).unwrap(),
+            "sample_runtime",
+            "debug",
+        )
+    );
+    assert!(artifacts[0].is_file());
+}
+
+#[test]
+fn runtime_plugin_build_reports_cancellation() {
+    let project = tempfile::tempdir().unwrap();
+    write_importer_plugin(project.path(), "sample", "sample-runtime");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
+
+    let error = build_runtime_plugin_dylibs(project.path(), &manifest, &|| true).unwrap_err();
+
+    assert!(
+        matches!(&error, NativePluginError::BuildCancelled { plugin } if plugin == "sample"),
+        "a cancelled runtime build must name the plugin it gave up on: {error}"
+    );
+}
+
+#[test]
 fn client_and_server_builds_keep_distinct_immutable_snapshots() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin_with_options(project.path(), "sample", "sample-importer", None, true);

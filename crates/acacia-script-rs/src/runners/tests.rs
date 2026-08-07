@@ -6,19 +6,27 @@
 //! through [`attach_pending_native_scripts`], and then drives the runners
 //! directly - so `Start`-once, mask-gating, enabled-gating, intra-frame ordering,
 //! deferred-command flushing, and panic isolation are all exercised for real.
+//!
+//! The per-script enabled flag and its `OnEnable`/`OnDisable` transitions live in
+//! the included `tests/lifecycle.rs`, which shares the harness below.
 
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::time::TimeResource;
+use acacia_scripting_core::ScriptTypeId;
 
 use super::{run_native_fixed_update, run_native_late_update, run_native_update};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
+use crate::abi::ScriptRecord;
 use crate::attach::attach_pending_native_scripts;
-use crate::callbacks::{FixedUpdate, LateUpdate, Start, Update};
+use crate::callbacks::{
+    Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
+};
 use crate::ctx::ScriptCtx;
-use crate::lifecycle::NativeScriptStates;
+use crate::lifecycle::{states_mut, NativeScriptStates};
+use crate::teardown::install_native_script_teardown_observer;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
 
 /// Give a fixture the trivial (no authored `#[field]`s) deserialize impl the
@@ -47,6 +55,20 @@ fn is_started(
     world
         .get_resource::<NativeScriptStates>()
         .is_some_and(|s| s.is_started(entity, cid))
+}
+
+/// Set `entity`'s per-script enabled flag in column-of-`name`, standing in for
+/// the host surface (editor inspector, gameplay code) that writes the same table
+/// a script's own `cx.set_script_enabled` does.
+fn set_script_enabled(
+    world: &mut World,
+    registry: &crate::registry::NativeScriptRegistry,
+    name: &str,
+    entity: Entity,
+    enabled: bool,
+) {
+    let cid = cid_of(registry, name);
+    states_mut(world).set_enabled(entity, cid, enabled);
 }
 
 // ---- Fixture: Start + Update, records its own callback trace ---------------
@@ -372,6 +394,73 @@ fn update_order_is_deterministic_type_major_and_ascending_by_entity() {
     }
 }
 
+// ---- Fixtures: authored execution_order beats the type-id tiebreak ----------
+
+static EXEC_LOG: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+#[derive(Default, Clone)]
+struct ExecOne;
+nofields!(ExecOne);
+impl Update for ExecOne {
+    fn update(&mut self, _cx: &mut ScriptCtx) {
+        EXEC_LOG.lock().unwrap().push(b'1');
+    }
+}
+
+#[derive(Default, Clone)]
+struct ExecTwo;
+nofields!(ExecTwo);
+impl Update for ExecTwo {
+    fn update(&mut self, _cx: &mut ScriptCtx) {
+        EXEC_LOG.lock().unwrap().push(b'2');
+    }
+}
+
+#[test]
+fn execution_order_beats_the_type_id_tiebreak() {
+    EXEC_LOG.lock().unwrap().clear();
+
+    // Give the type with the *larger* type id the lower execution_order: the
+    // id tiebreak alone would run it second, so it running first proves the
+    // sort consults the authored order before the id.
+    let one_id = ScriptTypeId::from_name("test_game::ExecOne");
+    let two_id = ScriptTypeId::from_name("test_game::ExecTwo");
+    let (one_order, two_order, expect_first) = if one_id.0 > two_id.0 {
+        (-1, 0, b'1')
+    } else {
+        (0, -1, b'2')
+    };
+    let records = [
+        ScriptRecord {
+            execution_order: one_order,
+            ..record!(ExecOne, "test_game::ExecOne")
+        },
+        ScriptRecord {
+            execution_order: two_order,
+            ..record!(ExecTwo, "test_game::ExecTwo")
+        },
+    ];
+    let mut registry = registry_of(&records);
+    let mut world = world_with_columns(&mut registry);
+
+    let one = world.spawn();
+    stage(&mut world, one, &[("test_game::ExecOne", b"", true)]);
+    let two = world.spawn();
+    stage(&mut world, two, &[("test_game::ExecTwo", b"", true)]);
+    assert_eq!(
+        attach_pending_native_scripts(&mut world, &registry).attached,
+        2
+    );
+
+    run_native_update(&mut world, &registry);
+    let log = std::mem::take(&mut *EXEC_LOG.lock().unwrap());
+    assert_eq!(log.len(), 2);
+    assert_eq!(
+        log[0], expect_first,
+        "the lower execution_order runs first regardless of type-id order"
+    );
+}
+
 // ---- Fixtures: deferred structural command flushed after the pass ----------
 
 static VICTIM: Mutex<Option<Entity>> = Mutex::new(None);
@@ -489,3 +578,7 @@ fn a_panicking_script_is_caught_and_does_not_poison_the_pass() {
         "the panicking entity is untouched, not despawned"
     );
 }
+
+// The enabled-flag suite, split out for file size only: it shares this file's
+// fixtures and helpers, so it is included rather than made a submodule.
+include!("tests/lifecycle.rs");

@@ -20,7 +20,12 @@ const BUILD_FIXTURE_LABEL: &str = "acacia-build import fixture worker";
 
 // The product resolves the worker only as a sibling of the running host
 // executable, so every CoreCLR libtest host needs its own staged copy.
-const CORECLR_LIBTEST_HOSTS: &[&str] = &["input_injection", "runtime_api_probe", "scripted_play"];
+const CORECLR_LIBTEST_HOSTS: &[&str] = &[
+    "input_injection",
+    "mixed_scripted_play",
+    "runtime_api_probe",
+    "scripted_play",
+];
 
 const CORECLR_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArtifactSelector {
     label: "CoreCLR libtest host",
@@ -260,6 +265,8 @@ mod tests {
                 "acacia-editor-runtime",
                 "--test",
                 "input_injection",
+                "--test",
+                "mixed_scripted_play",
                 "--test",
                 "runtime_api_probe",
                 "--test",

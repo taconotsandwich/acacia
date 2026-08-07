@@ -482,37 +482,10 @@ fn native_manifest_rejects_unknown_dimension() {
 }
 
 #[test]
-fn merge_native_behaviors_appends_rust_scripts_to_csharp_list() {
-    // Rust (`crate::Type`) and C# (`Ns.Type`) names occupy disjoint spaces, so a
-    // merge simply appends and re-sorts: the attach list reads identically to the
-    // inspector regardless of a script's language.
-    let csharp = ScriptBehaviorEntry {
-        full_name: "Game.Mover".to_string(),
-        simple_name: "Mover".to_string(),
-        type_id: 1,
-        callback_mask: 0,
-        dimension: ScriptDimension::General,
-        fields: Vec::new(),
-    };
-    let native = ScriptBehaviorEntry {
-        full_name: "my_game::Spinner".to_string(),
-        simple_name: "Spinner".to_string(),
-        type_id: 2,
-        callback_mask: 0,
-        dimension: ScriptDimension::General,
-        fields: Vec::new(),
-    };
-    let mut behaviors = vec![csharp];
-    merge_native_behaviors(&mut behaviors, vec![native]);
-    let names: Vec<&str> = behaviors.iter().map(|b| b.full_name.as_str()).collect();
-    assert_eq!(names, vec!["Game.Mover", "my_game::Spinner"]);
-}
-
-#[test]
 fn load_native_script_behaviors_is_empty_when_manifest_absent() {
     // No native manifest is not an error: a project may carry no Rust scripts, or
-    // simply have never entered play (the manifest is (re)written on play). It must
-    // load as "none", never fail the project open.
+    // simply have no built plugins yet. It must load as "none", never fail the
+    // project open.
     let temp = tempfile::tempdir().unwrap();
     let behaviors = load_native_script_behaviors(temp.path()).unwrap();
     assert!(behaviors.is_empty());

@@ -262,6 +262,228 @@ fn asset_ref_reads_an_authored_uuid() {
     assert_eq!(value.uuid(), id);
 }
 
+// ---- Vec<T> fields ---------------------------------------------------------
+
+#[test]
+fn a_vec_field_carries_its_element_kind_and_the_list_arity() {
+    // The kind axis and the arity axis are independent: `Vec<T>` reports `T`'s
+    // kind, and only `IS_LIST` distinguishes it from a bare `T`. `IS_LIST` is a
+    // const, so assert it as one - the derive reads it in const position too.
+    const {
+        assert!(<Vec<f32> as FieldValue>::IS_LIST);
+        assert!(!<f32 as FieldValue>::IS_LIST);
+        assert!(<Vec<AssetRef<TestAsset>> as FieldValue>::IS_LIST);
+    }
+
+    assert_eq!(<Vec<f32> as FieldValue>::KIND, FieldKind::F32);
+    assert_eq!(<Vec<String> as FieldValue>::KIND, FieldKind::String);
+    assert_eq!(<Vec<Vec3> as FieldValue>::KIND, FieldKind::Vec3);
+    assert_eq!(<Vec<Quat> as FieldValue>::KIND, FieldKind::Quat);
+    assert_eq!(<Vec<bool> as FieldValue>::KIND, FieldKind::Bool);
+    assert_eq!(<Vec<u64> as FieldValue>::KIND, FieldKind::U64);
+    assert_eq!(<Vec<char> as FieldValue>::KIND, FieldKind::Char);
+    assert_eq!(<Vec<NodeRef> as FieldValue>::KIND, FieldKind::NodeRef);
+    assert_eq!(
+        <Vec<AssetRef<TestAsset>> as FieldValue>::KIND,
+        FieldKind::AssetRef
+    );
+}
+
+#[test]
+fn vec_fields_read_every_supported_element_kind() {
+    let f = parse(concat!(
+        "flags = [true, false]\n",
+        "counts = [1, 2, 3]\n",
+        "weights = [1.5, 2, -0.25]\n",
+        "names = [\"a\", \"bb\"]\n",
+        "initials = [\"x\", \"y\"]\n",
+        "points = [[1.0, 2.0], [3.0, 4.0]]\n",
+        "waypoints = [[1.0, 2.0, 3.0]]\n",
+        "spins = [[0.0, 0.0, 0.0, 1.0]]\n",
+    ));
+    assert_eq!(
+        <Vec<bool> as FieldValue>::read_authored(&f, "flags").unwrap(),
+        Some(vec![true, false])
+    );
+    assert_eq!(
+        <Vec<i32> as FieldValue>::read_authored(&f, "counts").unwrap(),
+        Some(vec![1, 2, 3])
+    );
+    assert_eq!(
+        <Vec<f32> as FieldValue>::read_authored(&f, "weights").unwrap(),
+        Some(vec![1.5, 2.0, -0.25])
+    );
+    assert_eq!(
+        <Vec<String> as FieldValue>::read_authored(&f, "names").unwrap(),
+        Some(vec!["a".to_owned(), "bb".to_owned()])
+    );
+    assert_eq!(
+        <Vec<char> as FieldValue>::read_authored(&f, "initials").unwrap(),
+        Some(vec!['x', 'y'])
+    );
+    assert_eq!(
+        <Vec<Vec2> as FieldValue>::read_authored(&f, "points").unwrap(),
+        Some(vec![Vec2::new(1.0, 2.0), Vec2::new(3.0, 4.0)])
+    );
+    assert_eq!(
+        <Vec<Vec3> as FieldValue>::read_authored(&f, "waypoints").unwrap(),
+        Some(vec![Vec3::new(1.0, 2.0, 3.0)])
+    );
+    assert_eq!(
+        <Vec<Quat> as FieldValue>::read_authored(&f, "spins").unwrap(),
+        Some(vec![Quat::IDENTITY])
+    );
+}
+
+#[test]
+fn an_empty_vec_field_is_authored_and_an_absent_one_is_not() {
+    // The two are distinct on purpose: an authored `[]` clears the member, while
+    // an absent field leaves the script type's own `Default` in place.
+    let f = parse("empty = []\n");
+    assert_eq!(
+        <Vec<String> as FieldValue>::read_authored(&f, "empty").unwrap(),
+        Some(Vec::new())
+    );
+    assert_eq!(
+        <Vec<String> as FieldValue>::read_authored(&f, "absent").unwrap(),
+        None
+    );
+}
+
+#[test]
+fn a_bad_vec_element_is_reported_against_its_index() {
+    let f = parse("weights = [1.0, \"nope\"]\n");
+    let err = <Vec<f32> as FieldValue>::read_authored(&f, "weights").unwrap_err();
+    assert!(matches!(
+        err,
+        AuthoredFieldError::TypeMismatch { ref field, expected, .. }
+            if field == "weights[1]" && expected == "f32"
+    ));
+
+    // A scalar authored where a list belongs names the list type, not the
+    // element type, so the message points at the real mistake.
+    let g = parse("weights = 1.0\n");
+    let err = <Vec<f32> as FieldValue>::read_authored(&g, "weights").unwrap_err();
+    assert!(matches!(
+        err,
+        AuthoredFieldError::TypeMismatch { expected, .. } if expected == "Vec<f32>"
+    ));
+}
+
+#[test]
+fn reference_lists_read_and_report_like_their_scalars() {
+    let a = Uuid::from_u128(0x1111_2222_3333_4444_5555_6666_7777_8888);
+    let b = Uuid::from_u128(0xaaaa_bbbb_cccc_dddd_eeee_ffff_0000_1111);
+    let payload = acacia_scripting_core::field_tlv::encode_fields(&[
+        (
+            "nodes".to_owned(),
+            AuthoredValue::Array(vec![
+                AuthoredValue::Str(a.to_string()),
+                // An empty entry is the same explicit "unset" it is for a scalar.
+                AuthoredValue::Str(String::new()),
+            ]),
+        ),
+        (
+            "assets".to_owned(),
+            AuthoredValue::Array(vec![AuthoredValue::Str(b.to_string())]),
+        ),
+        (
+            "broken".to_owned(),
+            AuthoredValue::Array(vec![AuthoredValue::Str("not-a-uuid".to_owned())]),
+        ),
+    ]);
+    let f = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
+
+    let nodes = <Vec<NodeRef> as FieldValue>::read_authored(&f, "nodes")
+        .unwrap()
+        .unwrap();
+    assert_eq!(nodes.len(), 2);
+    assert_eq!(nodes[0].uuid(), a);
+    assert!(nodes[1].is_unset());
+
+    let assets = <Vec<AssetRef<TestAsset>> as FieldValue>::read_authored(&f, "assets")
+        .unwrap()
+        .unwrap();
+    assert_eq!(assets.len(), 1);
+    assert_eq!(assets[0].uuid(), b);
+
+    let err = <Vec<NodeRef> as FieldValue>::read_authored(&f, "broken").unwrap_err();
+    assert!(matches!(
+        err,
+        AuthoredFieldError::TypeMismatch { ref field, expected, .. }
+            if field == "broken[0]" && expected == "NodeRef"
+    ));
+}
+
+/// A script-shaped holder of list fields, run through the real thunk so the
+/// whole path - payload parse, per-field read, assignment - is exercised for
+/// collections and not just the readers.
+#[derive(Default, PartialEq, Debug)]
+struct ListDemo {
+    weights: Vec<f32>,
+    names: Vec<String>,
+}
+
+impl DeserializeFields for ListDemo {
+    fn acacia_deserialize_fields(
+        &mut self,
+        fields: &AuthoredScriptFields,
+    ) -> Result<(), AuthoredFieldError> {
+        if let Some(v) = <Vec<f32> as FieldValue>::read_authored(fields, "weights")? {
+            self.weights = v;
+        }
+        if let Some(v) = <Vec<String> as FieldValue>::read_authored(fields, "names")? {
+            self.names = v;
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn the_thunk_applies_list_fields() {
+    let payload = tlv("weights = [1.0, 2.5]\nnames = [\"a\"]\n");
+    let mut demo = ListDemo {
+        weights: vec![9.0],
+        names: vec!["stale".to_owned()],
+    };
+    // SAFETY: `demo` is a live, initialized `ListDemo`; the payload is valid for
+    // its length and the pointer is not aliased for the call.
+    let status = unsafe {
+        field_deserialize_thunk::<ListDemo>(
+            (&mut demo as *mut ListDemo).cast(),
+            payload.as_ptr(),
+            payload.len(),
+        )
+    };
+    assert!(status.is_ok());
+    assert_eq!(
+        demo,
+        ListDemo {
+            weights: vec![1.0, 2.5],
+            names: vec!["a".to_owned()],
+        }
+    );
+
+    // An authored empty array overwrites a non-empty default; an absent field
+    // does not.
+    let payload = tlv("weights = []\n");
+    let mut demo = ListDemo {
+        weights: vec![9.0],
+        names: vec!["kept".to_owned()],
+    };
+    // SAFETY: as above.
+    let status = unsafe {
+        field_deserialize_thunk::<ListDemo>(
+            (&mut demo as *mut ListDemo).cast(),
+            payload.as_ptr(),
+            payload.len(),
+        )
+    };
+    assert!(status.is_ok());
+    assert!(demo.weights.is_empty());
+    assert_eq!(demo.names, ["kept"]);
+}
+
 // ---- Unsupported-type compile error (probe) --------------------------------
 //
 // A `#[field]` of an unsupported type must be a *compile* error, not a runtime
@@ -275,8 +497,19 @@ fn asset_ref_reads_an_authored_uuid() {
 //                i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the
 //                glam vectors Vec2, Vec3, Vec4 and Quat, and the references
 //                NodeRef and AssetRef<T>
-//        = note: collection fields are not yet supported as `#[field]`
+//        = note: a `Vec<T>` of any one of those is also supported; no other
+//                collection is
 //
-// The message body comes from the `#[diagnostic::on_unimplemented]` on
-// `FieldValue`. (Asserted here as documentation rather than via `trybuild`, to
-// avoid a heavy compile-fail harness in this crate.)
+// A collection of something unsupported fails the same way, one trait down:
+// `Vec<T>` is a `FieldValue` only where `T: FieldElement`, and no `Vec<T>` is
+// ever a `FieldElement`, so both `Vec<Widget>` and `Vec<Vec<f32>>` read:
+//
+//     error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
+//        = help: the trait `FieldElement` is not implemented for `Vec<f32>`
+//        = note: a `Vec<T>` `#[field]` element must be one of the supported
+//                scalar or reference `#[field]` types
+//        = note: nested collections (a `Vec` of `Vec`) are not supported
+//
+// The message bodies come from the `#[diagnostic::on_unimplemented]` attributes
+// on `FieldValue` and `FieldElement`. (Asserted here as documentation rather
+// than via `trybuild`, to avoid a heavy compile-fail harness in this crate.)

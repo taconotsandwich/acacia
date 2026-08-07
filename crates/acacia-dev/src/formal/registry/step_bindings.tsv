@@ -50,6 +50,7 @@ acceptance.automated-platform-ios-scenarios	formal.acceptance.automated-platform
 acceptance.automated-platform-android-scenarios	formal.acceptance.automated-platform-android-scenarios
 acceptance.complete-catalog	formal.acceptance.complete-catalog
 coreclr.scripted-play	formal.coreclr.scripted-play
+coreclr.mixed-scripted-play	formal.coreclr.mixed-scripted-play
 coreclr.input-injection	formal.coreclr.input-injection
 coreclr.managed-abi-handshake	formal.coreclr.managed-abi-handshake
 gpu.runtime-offscreen-render	formal.gpu.runtime-offscreen-render

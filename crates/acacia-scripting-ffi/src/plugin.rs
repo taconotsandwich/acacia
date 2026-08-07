@@ -14,7 +14,6 @@ use acacia_scripting_core::managed_dispatch::{
     ManagedDispatchState, ManagedDispatchTransactionCleanup,
 };
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
-use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptMutationJournal,
     ScriptReferenceTable,
@@ -71,9 +70,6 @@ impl Plugin for ScriptingPlugin {
         // with neutralized handles, then stages fresh managed instances through
         // the normal pending-attach path.
         crate::systems::install_script_clone_observer(&mut app.world);
-        if app.world.get_resource::<TimeResource>().is_none() {
-            app.add_resource(TimeResource::default());
-        }
         if app.world.get_resource::<LayerNames>().is_none() {
             app.add_resource(LayerNames::default());
         }

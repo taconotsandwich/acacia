@@ -107,6 +107,10 @@ fn template_presets_resolve_to_project_package_sets() {
         packages_for_template("3d-minimal").unwrap(),
         ["acacia-render3d"]
     );
+    assert_eq!(
+        packages_for_template("rust-minimal").unwrap(),
+        ["acacia-script-rs"]
+    );
 }
 
 #[test]

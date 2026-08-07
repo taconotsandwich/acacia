@@ -3,8 +3,9 @@
 //! Each test builds a live world, registers real columns (both Rust *script
 //! structs* as dynamic blob columns and genuine *engine* components), then
 //! exercises the context surface end to end: component access through the name
-//! seam, resource generics, hierarchy queries, and the deferred structural
-//! commands (flushed at the same point the managed C# packets are).
+//! seam, hierarchy queries, and the deferred structural commands (flushed at the
+//! same point the managed C# packets are). The resource and event halves of the
+//! name seam live in [`resources`] and [`events`].
 //!
 //! Note the surface has no `insert`/`remove`: runtime component-attach is
 //! forbidden, so there is deliberately nothing to call - the absence is the
@@ -13,16 +14,20 @@
 use std::mem::ManuallyDrop;
 
 use acacia_ecs::{
-    Children, Component, ComponentTypeId, Disabled, DisabledByParent, Entity, Name, Parent,
-    Resource, World,
+    Children, Component, ComponentTypeId, Disabled, DisabledByParent, Entity, Name, Parent, World,
 };
 use acacia_scripting_core::script_commands;
 
-use super::{ComponentIds, ScriptCtx};
+use super::{ScriptCtx, ScriptSeams};
 use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
+use crate::lifecycle::NativeScriptStates;
 use crate::registry::NativeScriptRegistry;
 use crate::storage::register_script_components;
 use crate::ScriptTypeId;
+
+mod drift;
+mod events;
+mod resources;
 
 // ---- Fixtures --------------------------------------------------------------
 
@@ -60,14 +65,6 @@ impl Component for EnginePosition {
     }
 }
 
-#[derive(Default, PartialEq, Debug)]
-struct Score(u32);
-impl Resource for Score {}
-
-#[derive(Default)]
-struct AbsentResource;
-impl Resource for AbsentResource {}
-
 // ---- Helpers ---------------------------------------------------------------
 
 fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
@@ -76,7 +73,7 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
         name,
         deserialize_thunk::<T>,
         [None; 8],
-        [EMPTY_ACCESS; 4],
+        [EMPTY_ACCESS; 5],
         EMPTY_FIELDS,
     )
 }
@@ -131,8 +128,8 @@ fn register_hierarchy(world: &mut World) {
 fn identity_and_time_accessors_round_trip() {
     let mut world = World::new();
     let entity = world.spawn();
-    let ids = ComponentIds::new();
-    let ctx = ScriptCtx::new(entity, 0.016, 0.02, 42.5, &mut world, &ids);
+    let seams = ScriptSeams::default();
+    let ctx = ScriptCtx::new(entity, 0.016, 0.02, 42.5, &mut world, &seams);
 
     assert_eq!(ctx.entity(), entity);
     assert_eq!(ctx.delta_time(), 0.016);
@@ -155,8 +152,8 @@ fn get_get_mut_has_over_script_struct_and_engine_component() {
     attach_value(&mut world, other, health_id, Health { hp: 100 });
     world.add_component(entity, EnginePosition::default());
 
-    let ids = ComponentIds::new();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &ids);
+    let seams = ScriptSeams::default();
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
 
     // A script struct, reached through the name seam.
     assert!(ctx.has::<Health>());
@@ -196,41 +193,28 @@ fn seam_is_scanned_at_most_once_per_type() {
     attach_value(&mut world, entity, health_id, Health { hp: 1 });
     world.add_component(entity, EnginePosition::default());
 
-    let ids = ComponentIds::new();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &ids);
+    let seams = ScriptSeams::default();
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
 
-    assert_eq!(ids.scans(), 0);
+    assert_eq!(seams.components().scans(), 0);
 
     // First resolution of a type scans the registry exactly once, then caches.
     let _ = ctx.get::<Health>();
-    assert_eq!(ids.scans(), 1);
+    assert_eq!(seams.components().scans(), 1);
     let _ = ctx.get::<Health>();
     let _ = ctx.get_mut::<Health>();
     let _ = ctx.has::<Health>();
-    assert_eq!(ids.scans(), 1, "cached type must not re-scan the seam");
+    assert_eq!(
+        seams.components().scans(),
+        1,
+        "cached type must not re-scan the seam"
+    );
 
     // A distinct type costs exactly one more scan, then also caches.
     let _ = ctx.get::<EnginePosition>();
-    assert_eq!(ids.scans(), 2);
+    assert_eq!(seams.components().scans(), 2);
     let _ = ctx.get::<EnginePosition>();
-    assert_eq!(ids.scans(), 2);
-}
-
-// ---- Resources: generic read/mutate ----------------------------------------
-
-#[test]
-fn resources_read_and_mutate_through_generics() {
-    let mut world = World::new();
-    world.insert_resource(Score(3));
-    let entity = world.spawn();
-
-    let ids = ComponentIds::new();
-    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &ids);
-
-    assert_eq!(ctx.resource::<Score>().unwrap().0, 3);
-    ctx.resource_mut::<Score>().unwrap().0 = 9;
-    assert_eq!(ctx.resource::<Score>().unwrap().0, 9);
-    assert!(ctx.resource::<AbsentResource>().is_none());
+    assert_eq!(seams.components().scans(), 2);
 }
 
 // ---- Hierarchy: parent / children / find_node / is_alive -------------------
@@ -251,8 +235,8 @@ fn hierarchy_parent_children_find_and_is_alive() {
     let doomed = world.spawn();
     world.despawn(doomed);
 
-    let ids = ComponentIds::new();
-    let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, &mut world, &ids);
+    let seams = ScriptSeams::default();
+    let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, &mut world, &seams);
 
     assert_eq!(ctx.parent(child_a), Some(root));
     assert_eq!(ctx.parent(root), None);
@@ -284,10 +268,10 @@ fn instantiate_reserves_now_and_clones_at_flush() {
     let _ = script_commands::take_commands();
     script_commands::enter_deferred();
 
-    let ids = ComponentIds::new();
+    let seams = ScriptSeams::default();
     let inst;
     {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &ids);
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
         inst = ctx.instantiate(proto);
         // The reserved id is alive and usable immediately, but empty until flush.
         assert!(ctx.is_alive(inst));
@@ -321,9 +305,9 @@ fn set_parent_defers_until_flush() {
     let _ = script_commands::take_commands();
     script_commands::enter_deferred();
 
-    let ids = ComponentIds::new();
+    let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &ids);
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
         ctx.set_parent(child, root);
         assert_eq!(ctx.parent(child), None, "not wired before flush");
     }
@@ -346,9 +330,9 @@ fn destroy_defers_in_deferred_mode_and_is_immediate_otherwise() {
     let victim = world.spawn();
     let _ = script_commands::take_commands();
     script_commands::enter_deferred();
-    let ids = ComponentIds::new();
+    let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &ids);
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
         ctx.destroy(victim);
         assert!(ctx.is_alive(victim), "deferred destroy waits for flush");
     }
@@ -360,9 +344,9 @@ fn destroy_defers_in_deferred_mode_and_is_immediate_otherwise() {
     // Not deferred: destroy applies immediately, matching destroy_runtime_node.
     let victim2 = world.spawn();
     assert!(!script_commands::is_deferred());
-    let ids2 = ComponentIds::new();
+    let seams2 = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &ids2);
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams2);
         ctx.destroy(victim2);
         assert!(!ctx.is_alive(victim2), "immediate destroy applies at once");
     }
@@ -378,9 +362,9 @@ fn destroy_delayed_fires_after_delay_and_non_positive_is_immediate() {
     let delayed = world.spawn();
     let now = world.spawn();
 
-    let ids = ComponentIds::new();
+    let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &ids);
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
         ctx.destroy_delayed(delayed, 0.5);
         assert!(ctx.is_alive(delayed), "alive right after scheduling");
         ctx.destroy_delayed(now, 0.0);
@@ -407,9 +391,9 @@ fn set_enabled_toggles_disabled_marker() {
 
     assert!(!script_commands::is_deferred());
 
-    let ids = ComponentIds::new();
+    let seams = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &ids);
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
         ctx.set_enabled(node, false);
         assert!(ctx.is_alive(node));
     }
@@ -418,15 +402,64 @@ fn set_enabled_toggles_disabled_marker() {
         "disabled after set_enabled(false)"
     );
 
-    let ids2 = ComponentIds::new();
+    let seams2 = ScriptSeams::default();
     {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &ids2);
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams2);
         ctx.set_enabled(node, true);
     }
     assert!(
         world.get_component::<Disabled>(node).is_none(),
         "enabled after set_enabled(true)"
     );
+}
+
+// ---- Structural commands: set_script_enabled (self-targeting) --------------
+
+/// Read the per-script enabled bit straight off the table, so the assertion does
+/// not lean on the same absent-reads-as-enabled default the writer relies on.
+fn script_enabled(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
+    world
+        .get_resource::<NativeScriptStates>()
+        .expect("the write created the table")
+        .is_enabled(entity, cid)
+}
+
+#[test]
+fn set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm() {
+    let mut world = World::new();
+    let health_id = register_script::<Health>(&mut world, "test_game::Health");
+    let entity = world.spawn();
+    attach_value(&mut world, entity, health_id, Health { hp: 3 });
+
+    let seams = ScriptSeams::default();
+    {
+        let mut ctx =
+            ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams).for_instance(health_id);
+        ctx.set_script_enabled(false);
+    }
+    assert!(
+        !script_enabled(&world, entity, health_id),
+        "the exclusive arm writes through, with no barrier to wait for"
+    );
+
+    let seams2 = ScriptSeams::default();
+    {
+        let mut ctx =
+            ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams2).for_instance(health_id);
+        ctx.set_script_enabled(true);
+    }
+    assert!(script_enabled(&world, entity, health_id));
+}
+
+#[test]
+#[should_panic(expected = "only available inside a script callback dispatch")]
+fn set_script_enabled_outside_a_dispatch_panics() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let seams = ScriptSeams::default();
+    // No `for_instance`: nothing names which of the entity's instances `self` is.
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    ctx.set_script_enabled(false);
 }
 
 // ---- Declared-access violation diagnostics ---------------------------------
@@ -439,7 +472,7 @@ mod violation_diagnostics {
     use acacia_ecs::{Access, Component, UnsafeWorldCell, World};
 
     use super::super::ScriptCtx;
-    use super::ComponentIds;
+    use super::ScriptSeams;
     use crate::mask::Callback;
 
     // Registered-but-never-valued marker components: the violation fires on the
@@ -481,9 +514,9 @@ mod violation_diagnostics {
         // Declares read(Position) and nothing else, so reading Velocity violates.
         let mut access = Access::new();
         access.add_component_read(pos);
-        let ids = ComponentIds::new();
+        let seams = ScriptSeams::default();
 
-        // SAFETY: `cell` wraps the live `world`; `access` and `ids` outlive `ctx`,
+        // SAFETY: `cell` wraps the live `world`; `access` and `seams` outlive `ctx`,
         // and nothing else touches `world` while the cell is held.
         let cell = unsafe { UnsafeWorldCell::new(&mut world) };
         let ctx = unsafe {
@@ -494,7 +527,7 @@ mod violation_diagnostics {
                 0.0,
                 cell,
                 &access,
-                &ids,
+                &seams,
                 "test_game::Mover",
                 Callback::Update,
             )
@@ -520,7 +553,7 @@ mod violation_diagnostics {
         // Declares only read(Position); mutating it needs write(Position).
         let mut access = Access::new();
         access.add_component_read(pos);
-        let ids = ComponentIds::new();
+        let seams = ScriptSeams::default();
         let cell = unsafe { UnsafeWorldCell::new(&mut world) };
         let mut ctx = unsafe {
             ScriptCtx::new_declared(
@@ -530,7 +563,7 @@ mod violation_diagnostics {
                 0.0,
                 cell,
                 &access,
-                &ids,
+                &seams,
                 "test_game::Mover",
                 Callback::Update,
             )
@@ -554,7 +587,7 @@ mod violation_diagnostics {
         let proto = world.spawn();
 
         let access = Access::new();
-        let ids = ComponentIds::new();
+        let seams = ScriptSeams::default();
         let cell = unsafe { UnsafeWorldCell::new(&mut world) };
         let mut ctx = unsafe {
             ScriptCtx::new_declared(
@@ -564,7 +597,7 @@ mod violation_diagnostics {
                 0.0,
                 cell,
                 &access,
-                &ids,
+                &seams,
                 "test_game::Spawner",
                 Callback::Update,
             )

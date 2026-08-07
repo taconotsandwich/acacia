@@ -165,46 +165,6 @@ impl App {
         }
     }
 
-    /// Scan `[native_plugins]` entries from a project config and load each
-    /// plugin dylib. `project_root` is the directory containing `acacia.toml`.
-    ///
-    /// Each entry is expected to have a `path` field relative to `project_root`
-    /// pointing at a crate directory whose compiled dylib is located in
-    /// `<path>/target/<profile>/`.
-    #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-    pub fn discover_native_plugins(
-        &mut self,
-        plugins: &std::collections::HashMap<String, acacia_dylib::abi::NativePluginEntry>,
-        project_root: &Path,
-        profile: &str,
-    ) {
-        for (name, entry) in plugins {
-            let crate_dir = project_root.join(&entry.path);
-            let dylib_path = acacia_dylib::dylib_output_path(&crate_dir, name, profile);
-            if dylib_path.exists() {
-                match self.load_dylib_plugin(&dylib_path) {
-                    Ok(lib_name) => {
-                        tracing::info!("Loaded native plugin '{}' from {:?}", lib_name, dylib_path);
-                    }
-                    Err(e) => {
-                        tracing::warn!(
-                            "Failed to load native plugin '{}' from {:?}: {}",
-                            name,
-                            dylib_path,
-                            e
-                        );
-                    }
-                }
-            } else {
-                tracing::warn!(
-                    "Native plugin '{}' dylib not found at {:?}",
-                    name,
-                    dylib_path
-                );
-            }
-        }
-    }
-
     /// Poll for library hot-reload events and reload changed plugins.
     ///
     /// This reloads the dylib on the Rust side -- engine code immediately sees

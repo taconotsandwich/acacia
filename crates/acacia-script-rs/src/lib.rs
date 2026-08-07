@@ -112,25 +112,31 @@ pub use acacia_script_rs_derive::{export_scripts, script};
 
 pub use abi::{
     AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
-    DropThunk, FieldKind, FieldMeta, OptCallbackThunk, ScriptManifest, ScriptRecord,
-    ScriptsManifestFn, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
+    DropThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk, ScriptManifest, ScriptRecord,
+    ScriptsManifestFn, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
+    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAGS_KNOWN,
+    FIELD_FLAG_LIST, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
 };
-pub use access::{resolve_script_access, AccessAxis, AccessResolveError, ResourceAccessRegistry};
+pub use access::{
+    event_name, resolve_script_access, resource_name, AccessAxis, AccessResolveError,
+    EventAccessRegistry, EventAccessor, EventReadFn, ResourceAccessRegistry, ResourceAccessor,
+    ResourceReadFn, ResourceWriteFn,
+};
 pub use attach::{
     attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
 };
 pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
-pub use ctx::{ComponentIds, ScriptCtx};
+pub use ctx::{ComponentIds, EventIds, ResourceIds, ScriptCtx, ScriptSeams};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
 pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
 pub use registry::{
-    ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry, RegistryError,
-    ScriptFieldInfo, ScriptTypeEntry,
+    DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry,
+    RegistryError, ScriptFieldInfo, ScriptTypeEntry,
 };
 pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,
@@ -147,6 +153,12 @@ pub use teardown::{install_native_script_teardown_observer, run_native_despawn_t
 // Re-exported so downstream scripts refer to the one shared identity type,
 // never a second copy.
 pub use acacia_scripting_core::ScriptTypeId;
+
+// Re-exported so a script in a plugin can name the engine's frame-time resource
+// - `cx.resource::<TimeResource>()` - without taking a second dependency just to
+// spell the type. The plugin's own `TypeId` for it is *not* the host's; the name
+// seam is what makes the lookup work.
+pub use acacia_scripting_core::time::TimeResource;
 
 #[cfg(test)]
 mod tests {
@@ -194,11 +206,11 @@ mod tests {
     fn ctx() -> ScriptCtx {
         // These callback-dispatch tests never touch the world, so back the
         // context with leaked storage: the returned `ScriptCtx` holds raw
-        // pointers, so its `World`/`ComponentIds` must outlive it (a few bytes
+        // pointers, so its `World`/`ScriptSeams` must outlive it (a few bytes
         // leaked per test call is fine in a test binary).
         let world: &'static mut acacia_ecs::World = Box::leak(Box::new(acacia_ecs::World::new()));
-        let ids: &'static ComponentIds = Box::leak(Box::new(ComponentIds::new()));
-        ScriptCtx::new(acacia_ecs::Entity::new(3, 1), 0.5, 0.02, 12.0, world, ids)
+        let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
+        ScriptCtx::new(acacia_ecs::Entity::new(3, 1), 0.5, 0.02, 12.0, world, seams)
     }
 
     #[test]

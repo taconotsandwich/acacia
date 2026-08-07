@@ -145,19 +145,15 @@ fn trigger_enter_exit_cycle() {
     app.world.insert(mover, Collider3D::sphere(0.5));
     insert_transform(&mut app.world, mover, Vec3::new(0.5, 0.0, 0.0));
 
+    let mut entered = false;
     for _ in 0..10 {
         app.update();
-    }
-
-    let entered = {
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        let events = pw.drain_trigger_events();
-        events.iter().any(|ev| {
+        entered |= trigger_events(&app).iter().any(|ev| {
             ev.kind == TriggerEventKind3D::Enter
                 && (ev.entity_a == sensor || ev.entity_b == sensor)
                 && (ev.entity_a == mover || ev.entity_b == mover)
-        })
-    };
+        });
+    }
 
     assert!(
         entered,
@@ -169,19 +165,15 @@ fn trigger_enter_exit_cycle() {
     let gt = app.world.get_mut::<GlobalTransform3D>(mover).unwrap();
     gt.position = Vec3::new(100.0, 0.0, 0.0);
 
+    let mut exited = false;
     for _ in 0..10 {
         app.update();
-    }
-
-    let exited = {
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        let events = pw.drain_trigger_events();
-        events.iter().any(|ev| {
+        exited |= trigger_events(&app).iter().any(|ev| {
             ev.kind == TriggerEventKind3D::Exit
                 && (ev.entity_a == sensor || ev.entity_b == sensor)
                 && (ev.entity_a == mover || ev.entity_b == mover)
-        })
-    };
+        });
+    }
 
     assert!(
         exited,
@@ -210,16 +202,14 @@ fn layer_filtering_end_to_end() {
     app.world.insert(body_b, Layers3D::single(1));
     insert_transform(&mut app.world, body_b, Vec3::new(0.4, 0.0, 0.0));
 
+    let mut collision_between_ab = false;
     for _ in 0..60 {
         app.update();
+        collision_between_ab |= collision_events(&app).iter().any(|ev| {
+            let ids = [ev.entity_a, ev.entity_b];
+            ids.contains(&body_a) && ids.contains(&body_b)
+        });
     }
-
-    let pw = app.world.resource_mut::<PhysicsWorld3D>();
-    let events = pw.drain_collision_events();
-    let collision_between_ab = events.iter().any(|ev| {
-        let ids = [ev.entity_a, ev.entity_b];
-        ids.contains(&body_a) && ids.contains(&body_b)
-    });
 
     assert!(
         !collision_between_ab,

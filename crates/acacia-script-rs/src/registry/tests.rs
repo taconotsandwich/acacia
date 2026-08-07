@@ -9,15 +9,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use core::ffi::c_void;
 
 use acacia_ecs::{ComponentTypeId, Entity, World};
-use acacia_scripting_core::{CallbackMask, ScriptTypeId};
+use acacia_scripting_core::{encode_fields, AuthoredValue, CallbackMask, ScriptTypeId};
 
 use super::*;
 use crate::abi::{
-    AccessList, AccessName, DeserializeStatus, FieldKind, FieldMeta, ScriptManifest, ScriptRecord,
-    SCRIPT_ABI_REVISION,
+    AccessList, AccessName, DeserializeStatus, FieldKind, FieldMeta, LayoutClaim, ScriptManifest,
+    ScriptRecord, CLAIM_AXIS_RESOURCE_READ, FIELD_FLAG_LIST, SCRIPT_ABI_REVISION,
 };
+use crate::access::AccessAxis;
 use crate::callbacks::Update;
-use crate::ctx::{ComponentIds, ScriptCtx};
+use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::identity::ScriptNameError;
 use crate::mask::Callback;
 
@@ -67,6 +68,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         name_ptr: name.as_ptr(),
         name_len: name.len(),
         callback_mask: CallbackMask::NONE.0,
+        execution_order: 0,
         size: size_of::<Mover>(),
         align: align_of::<Mover>(),
         construct: mover_construct,
@@ -85,8 +87,13 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         component_writes: AccessList::EMPTY,
         resource_reads: AccessList::EMPTY,
         resource_writes: AccessList::EMPTY,
+        event_reads: AccessList::EMPTY,
         fields: std::ptr::null(),
         field_count: 0,
+        field_defaults: std::ptr::null(),
+        field_defaults_len: 0,
+        layout_claims: std::ptr::null(),
+        layout_claim_count: 0,
     }
 }
 

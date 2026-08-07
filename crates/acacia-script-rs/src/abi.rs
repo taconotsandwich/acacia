@@ -16,7 +16,9 @@
 //! - A [`ScriptCtx`] never crosses the ABI *by value*; it crosses only as an
 //!   opaque `*mut ScriptCtx` that a thunk casts back to `&mut ScriptCtx` before
 //!   calling the script's trait method. Both the plugin and the host link the
-//!   same `acacia-script-rs`, so the pointee layout is identical on both sides.
+//!   same `acacia-script-rs`, so the pointee layout is identical on both sides -
+//!   which makes that layout, and the meaning of every field in it, part of this
+//!   contract: changing either bumps [`SCRIPT_ABI_REVISION`].
 //! - A callback thunk slot is *null exactly when* the script does not implement
 //!   that callback trait. [`ScriptRecord::callback_mask`] must agree with the
 //!   null-ness of every slot; the host [`crate::registry`] rejects any manifest
@@ -49,7 +51,12 @@
 //!
 //! [`ScriptRecord`] contains the complete
 //! storage layout, lifecycle and callback thunks, declared component/resource
-//! access, and authored-field metadata. The host accepts only manifests whose
+//! access, authored-field metadata plus the script's authored-field *defaults*
+//! (a field-TLV blob rendered from the type's `Default`), its
+//! [`execution_order`](ScriptRecord::execution_order), and its declared-access
+//! [`LayoutClaim`]s (the sizes/alignments the plugin compiled its declared
+//! resource/event types with, verified host-side at access resolution). The
+//! host accepts only manifests whose
 //! [`ScriptManifest::abi_revision`] is [`SCRIPT_ABI_REVISION`]. A plugin built
 //! against any other layout is rejected.
 
@@ -60,7 +67,7 @@ use crate::ctx::ScriptCtx;
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xD7CE_4B3A;
+pub const SCRIPT_ABI_REVISION: u32 = 0xB7C1_5E43;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -171,8 +178,8 @@ unsafe impl Send for AccessName {}
 unsafe impl Sync for AccessName {}
 
 /// A declared-access list: an array of [`AccessName`]. `count == 0` means the
-/// script declares no access on this axis (the pointer may be null). All four
-/// lists empty => an *exclusive* script.
+/// script declares no access on this axis (the pointer may be null). *Every*
+/// list empty => an *exclusive* script.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct AccessList {
@@ -268,10 +275,24 @@ impl FieldKind {
     }
 }
 
+/// [`FieldMeta::flags`] bit: the field holds a `Vec` of [`FieldMeta::kind`]
+/// rather than a single value.
+///
+/// List-ness is a *flag* and not nineteen more [`FieldKind`] variants because
+/// the two axes really are independent - element type and arity - and keeping
+/// them independent means every consumer that already maps a kind to an editor
+/// type keeps working, gaining one orthogonal question to ask instead of a
+/// doubled match.
+pub const FIELD_FLAG_LIST: u32 = 1 << 0;
+
+/// Every [`FieldMeta::flags`] bit this ABI revision defines. The host rejects a
+/// manifest that sets any other bit rather than silently ignoring it.
+pub const FIELD_FLAGS_KNOWN: u32 = FIELD_FLAG_LIST;
+
 /// One authored `#[field]`'s metadata: its authored key (a UTF-8 byte span, like
-/// [`AccessName`]) and its [`FieldKind`]. The derive emits a `static [FieldMeta;
-/// N]` per script in `#[field]` declaration order; [`ScriptRecord::fields`]
-/// points at it.
+/// [`AccessName`]), its element [`FieldKind`], and its flags. The derive emits a
+/// `static [FieldMeta; N]` per script in `#[field]` declaration order;
+/// [`ScriptRecord::fields`] points at it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FieldMeta {
@@ -279,9 +300,13 @@ pub struct FieldMeta {
     pub name_ptr: *const u8,
     /// Number of bytes in the key.
     pub name_len: usize,
-    /// The field's [`FieldKind`] as its raw `u32` discriminant. The host
-    /// validates it with [`FieldKind::from_u32`].
+    /// The field's [`FieldKind`] as its raw `u32` discriminant - the *element*
+    /// kind when [`FIELD_FLAG_LIST`] is set. The host validates it with
+    /// [`FieldKind::from_u32`].
     pub kind: u32,
+    /// Field flags: [`FIELD_FLAG_LIST`], or `0`. Occupies the padding `kind`
+    /// left behind, so carrying it costs nothing on a 64-bit target.
+    pub flags: u32,
 }
 
 // SAFETY: FieldMeta is a (pointer, length) pair into immutable plugin
@@ -289,6 +314,66 @@ pub struct FieldMeta {
 // `static [FieldMeta; N]` in the plugin.
 unsafe impl Send for FieldMeta {}
 unsafe impl Sync for FieldMeta {}
+
+/// [`LayoutClaim::axis`] value: the claim names an entry of the component
+/// `read(..)` list.
+pub const CLAIM_AXIS_COMPONENT_READ: usize = 0;
+/// [`LayoutClaim::axis`] value: the claim names an entry of the component
+/// `write(..)` list.
+pub const CLAIM_AXIS_COMPONENT_WRITE: usize = 1;
+/// [`LayoutClaim::axis`] value: the claim names an entry of the
+/// `resource_read(..)` list.
+pub const CLAIM_AXIS_RESOURCE_READ: usize = 2;
+/// [`LayoutClaim::axis`] value: the claim names an entry of the
+/// `resource_write(..)` list.
+pub const CLAIM_AXIS_RESOURCE_WRITE: usize = 3;
+/// [`LayoutClaim::axis`] value: the claim names an entry of the
+/// `event_read(..)` list.
+pub const CLAIM_AXIS_EVENT_READ: usize = 4;
+/// One past the highest valid [`LayoutClaim::axis`] value; the host rejects a
+/// claim whose axis is not below this.
+pub const CLAIM_AXIS_COUNT: usize = 5;
+
+/// One declared-access *layout claim*: the size and alignment the plugin's own
+/// compilation graph computed for a type it declared access to, keyed by the
+/// declared name and the axis it appears on.
+///
+/// The access seams hand a script an **erased** address it casts to its own
+/// `&R` / `&[E]` / `&mut T`, which is sound only while the plugin and the host
+/// compiled the *same* type layout. A claim makes the plugin's half of that
+/// assumption explicit and checkable: the derive records
+/// `size_of`/`align_of` **in the plugin's graph** for each type named on the
+/// resource/event axes, and the host verifies each claim against its own layout
+/// for that name when it resolves the script's access - turning "plugin built
+/// against different engine sources" from silent memory corruption into a hard
+/// boot error. A claim's `name` must appear in the record's access list for
+/// `axis`; a claim for an undeclared name is a malformed manifest.
+///
+/// Matching sizes do not *prove* identical layouts (field order could differ at
+/// equal size), so the runtime resolve seams keep their own last-line check;
+/// this claim is the cross-boundary half that also covers hand-written
+/// manifests.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct LayoutClaim {
+    /// The declared name the claim is about (must appear in the access list
+    /// selected by [`axis`](Self::axis)).
+    pub name: AccessName,
+    /// Which declared-access list the name is on: one of the `CLAIM_AXIS_*`
+    /// constants. Pointer-sized so the struct stays a flat multiple of the
+    /// pointer width on every target.
+    pub axis: usize,
+    /// `size_of` the type in the plugin's compilation graph.
+    pub size: usize,
+    /// `align_of` the type in the plugin's compilation graph.
+    pub align: usize,
+}
+
+// SAFETY: LayoutClaim is an AccessName (a pointer into immutable static plugin
+// bytes) plus plain integers; never mutated. Send/Sync let the derive place a
+// `static [LayoutClaim; N]` in the plugin.
+unsafe impl Send for LayoutClaim {}
+unsafe impl Sync for LayoutClaim {}
 
 /// One script type's complete manifest record. The plugin emits these as a `'static` array;
 /// the host mirrors each into a [`crate::registry::ScriptTypeEntry`].
@@ -302,6 +387,12 @@ pub struct ScriptRecord {
     /// Callback mask bits (an [`acacia_scripting_core::CallbackMask`] value).
     /// Must agree with the null-ness of the eight thunk slots below.
     pub callback_mask: u8,
+    /// The script's execution order: lower runs earlier within a stage, `0` is
+    /// the default, negative is allowed. Scripts with equal order run in
+    /// ascending script-type-id order. Mirrors the managed per-type
+    /// `execution_order`. Sits in padding `callback_mask` left behind, so
+    /// carrying it costs four bytes on no target.
+    pub execution_order: i32,
     /// `size_of` the script type - blob-column stride.
     pub size: usize,
     /// `align_of` the script type - blob-column alignment.
@@ -338,6 +429,10 @@ pub struct ScriptRecord {
     pub resource_reads: AccessList,
     /// Resources the script declares it writes.
     pub resource_writes: AccessList,
+    /// Event streams the script declares it reads. Read-only by design: a script
+    /// observes engine events, it does not publish them, so there is no matching
+    /// write list.
+    pub event_reads: AccessList,
     /// Pointer to the first [`FieldMeta`] (authored-field metadata, in
     /// declaration order). Valid to read for exactly `field_count` elements; when
     /// `field_count == 0` it may be a dangling (empty-slice) pointer the host must
@@ -345,6 +440,25 @@ pub struct ScriptRecord {
     pub fields: *const FieldMeta,
     /// Number of authored `#[field]`s described by `fields`.
     pub field_count: usize,
+    /// Pointer to the script's authored-field *defaults*: a field-TLV V1 blob
+    /// (the same wire format the deserialize thunk consumes) whose keys are the
+    /// script's `#[field]` names and whose values render the type's `Default`.
+    /// Null when the script publishes no defaults (`field_defaults_len == 0`);
+    /// the derive publishes an entry for every `#[field]`. The host decodes and
+    /// validates the blob at registration - a key naming no declared field, or
+    /// a value that fails the field's own strict reader, is a malformed
+    /// manifest - and mirrors each entry into its field metadata for the
+    /// editor.
+    pub field_defaults: *const u8,
+    /// Byte length of `field_defaults` (`0` = no defaults published).
+    pub field_defaults_len: usize,
+    /// Pointer to the first [`LayoutClaim`], or null when
+    /// `layout_claim_count == 0`. The derive emits one claim per distinct
+    /// `(axis, name)` on the resource/event axes; hand-written manifests may
+    /// also claim component-axis names.
+    pub layout_claims: *const LayoutClaim,
+    /// Number of layout claims described by `layout_claims`.
+    pub layout_claim_count: usize,
 }
 
 // SAFETY: ScriptRecord holds only raw pointers into immutable plugin data
@@ -393,17 +507,23 @@ const PTR: usize = size_of::<usize>();
 const _: () = {
     assert!(size_of::<AccessName>() == 2 * PTR);
     assert!(size_of::<AccessList>() == 2 * PTR);
-    // FieldMeta is (ptr, len, u32) = 2 pointers plus a `u32` that pads out to a
-    // third pointer slot on every target (align == PTR), so 3 * PTR both on
-    // 64-bit hosts and 32-bit wasm.
-    assert!(size_of::<FieldMeta>() == 3 * PTR);
-    // ScriptRecord occupies 27 pointer-sized slots in the current layout.
-    assert!(size_of::<ScriptRecord>() == 27 * PTR);
+    // FieldMeta is (ptr, len, u32, u32) = 2 pointers plus two `u32`s. The flags
+    // word occupies the tail padding the kind used to leave, so this is 3 * PTR
+    // on a 64-bit host and 4 * PTR on 32-bit wasm - `2 * PTR + 8` on both.
+    assert!(size_of::<FieldMeta>() == 2 * PTR + 8);
+    // LayoutClaim is an AccessName (2 pointers) plus three pointer-sized words.
+    assert!(size_of::<LayoutClaim>() == 5 * PTR);
+    // ScriptRecord occupies 32 pointer-sized slots plus 8 bytes: the
+    // `callback_mask: u8` + `execution_order: i32` pair packs into one 8-byte
+    // unit on 64-bit and two 4-byte units on 32-bit, so the `+ 8` term is
+    // target-independent.
+    assert!(size_of::<ScriptRecord>() == 32 * PTR + 8);
     assert!(size_of::<ScriptManifest>() == 3 * PTR);
 
     assert!(align_of::<AccessName>() == PTR);
     assert!(align_of::<AccessList>() == PTR);
     assert!(align_of::<FieldMeta>() == PTR);
+    assert!(align_of::<LayoutClaim>() == PTR);
     assert!(align_of::<ScriptRecord>() == PTR);
     assert!(align_of::<ScriptManifest>() == PTR);
 
@@ -420,113 +540,4 @@ const _: () = {
 };
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn abi_revision_is_pinned() {
-        assert_eq!(SCRIPT_ABI_REVISION, 0xD7CE_4B3A);
-    }
-
-    #[test]
-    fn symbol_name_is_canonical_and_unversioned() {
-        assert_eq!(SCRIPTS_MANIFEST_SYMBOL_STR, "_acacia_scripts");
-        assert_eq!(SCRIPTS_MANIFEST_SYMBOL, b"_acacia_scripts\0");
-    }
-
-    #[test]
-    fn record_size_and_align_pinned() {
-        // Concrete pins for the 64-bit host, complementing the target-relative
-        // const assertions above. The complete record occupies 27 pointers.
-        assert_eq!(size_of::<ScriptRecord>(), 216);
-        assert_eq!(align_of::<ScriptRecord>(), 8);
-    }
-
-    #[test]
-    fn field_meta_size_and_align_pinned() {
-        // (ptr, len, u32) padded to three pointer slots on the 64-bit host.
-        assert_eq!(size_of::<FieldMeta>(), 24);
-        assert_eq!(align_of::<FieldMeta>(), 8);
-    }
-
-    #[test]
-    fn field_kind_round_trips_through_u32() {
-        // Every discriminant `0..=MAX` recovers its variant, and the first
-        // out-of-range value is rejected rather than transmuted.
-        for raw in 0..=FieldKind::MAX {
-            let kind = FieldKind::from_u32(raw).expect("in-range kind");
-            assert_eq!(kind as u32, raw);
-        }
-        assert_eq!(FieldKind::from_u32(FieldKind::MAX + 1), None);
-        assert_eq!(FieldKind::Bool as u32, 0);
-        assert_eq!(FieldKind::AssetRef as u32, FieldKind::MAX);
-    }
-
-    #[test]
-    fn manifest_size_and_align_pinned() {
-        assert_eq!(size_of::<ScriptManifest>(), 24);
-        assert_eq!(align_of::<ScriptManifest>(), 8);
-    }
-
-    #[test]
-    fn access_list_and_name_size_pinned() {
-        assert_eq!(size_of::<AccessList>(), 16);
-        assert_eq!(size_of::<AccessName>(), 16);
-    }
-
-    #[test]
-    fn null_callback_slot_is_a_null_pointer() {
-        let none: OptCallbackThunk = None;
-        // SAFETY: OptCallbackThunk and usize are both pointer-sized (pinned by
-        // the const assertions); this reads the slot's raw representation.
-        let raw: usize = unsafe { core::mem::transmute::<OptCallbackThunk, usize>(none) };
-        assert_eq!(raw, 0, "a None callback slot must be a null pointer");
-    }
-
-    #[test]
-    fn some_callback_slot_is_the_fn_address() {
-        // The thunk ABI is `C-unwind` (so a script panic can be caught host-side,
-        // not abort the process); the `-unwind` variant is the same pointer size
-        // as plain `C`, so the null-niche layout the boundary relies on is
-        // unchanged - this test and the `size_of` pins above still hold.
-        unsafe extern "C-unwind" fn noop(_: *mut c_void, _: *mut ScriptCtx) {}
-        let f: CallbackThunk = noop;
-        let some: OptCallbackThunk = Some(f);
-        // SAFETY: pointer-sized transmute, as above.
-        let raw: usize = unsafe { core::mem::transmute::<OptCallbackThunk, usize>(some) };
-        assert_ne!(raw, 0);
-        assert_eq!(raw, f as usize);
-    }
-
-    #[test]
-    fn clone_thunk_is_a_pointer_sized_fn() {
-        // The clone thunk is an always-present slot (like construct/drop), not an
-        // Option, so it is bit-for-bit the function address. Pinning its size
-        // guards the `25 * PTR` record layout that adds it.
-        unsafe extern "C" fn noop_clone(_: *const c_void, _: *mut c_void) {}
-        let f: CloneThunk = noop_clone;
-        assert_eq!(size_of::<CloneThunk>(), size_of::<usize>());
-        // A fn pointer casts directly to its non-null code address.
-        assert_ne!(f as usize, 0);
-    }
-
-    #[test]
-    fn deserialize_status_ok_is_zero() {
-        assert_eq!(DeserializeStatus::OK, DeserializeStatus(0));
-        assert!(DeserializeStatus::OK.is_ok());
-        assert!(!DeserializeStatus(1).is_ok());
-    }
-
-    #[test]
-    fn empty_manifest_const_is_versioned_and_empty() {
-        assert_eq!(ScriptManifest::EMPTY.abi_revision, SCRIPT_ABI_REVISION);
-        assert_eq!(ScriptManifest::EMPTY.record_count, 0);
-        assert!(ScriptManifest::EMPTY.records.is_null());
-    }
-
-    #[test]
-    fn empty_access_list_const_is_empty() {
-        assert_eq!(AccessList::EMPTY.count, 0);
-        assert!(AccessList::EMPTY.names.is_null());
-    }
-}
+mod tests;

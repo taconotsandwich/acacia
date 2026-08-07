@@ -1,11 +1,12 @@
 use std::path::Path;
 
-use acacia_api_desc::{FieldDescriptor, FieldType, FieldVisibility};
+use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType, FieldVisibility};
 use acacia_script_rs::{FieldKind, NativeScriptRegistry};
+use acacia_scripting_core::field_tlv::AuthoredValue;
 use serde::Serialize;
 
 const SCHEMA_VERSION: u32 = 1;
-const FILE_NAME: &str = "native_behavior_manifest.json";
+pub(super) const FILE_NAME: &str = "native_behavior_manifest.json";
 
 #[derive(Serialize)]
 #[serde(deny_unknown_fields)]
@@ -42,19 +43,13 @@ pub(super) fn write(registry: &NativeScriptRegistry, scripts_dir: &Path) -> Resu
             let fields = entry
                 .fields()
                 .iter()
-                .map(|field| {
-                    FieldDescriptor {
-                        name: field.name.clone(),
-                        display_name: field.name.clone(),
-                        ty: field_type_for(field.kind),
-                        // Absence is the exact Rust semantic: runtime constructs
-                        // `T::default()` and overlays only explicitly authored
-                        // fields. The editor must not execute a serializer inside
-                        // the game plugin merely to materialize those defaults.
-                        default_value: None,
-                        attributes: Vec::new(),
-                        visibility: FieldVisibility::default(),
-                    }
+                .map(|field| FieldDescriptor {
+                    name: field.name.clone(),
+                    display_name: field.name.clone(),
+                    ty: descriptor_field_type(field.kind, field.list),
+                    default_value: field.default.as_ref().map(descriptor_value_for),
+                    attributes: Vec::new(),
+                    visibility: FieldVisibility::default(),
                 })
                 .collect();
             Ok(NativeBehaviorEntry {
@@ -87,6 +82,55 @@ pub(super) fn write(registry: &NativeScriptRegistry, scripts_dir: &Path) -> Resu
     let path = scripts_dir.join(FILE_NAME);
     std::fs::write(&path, json)
         .map_err(|error| format!("write native behavior manifest {}: {error}", path.display()))
+}
+
+/// The editor-facing type of one registered `#[field]`. A list field records its
+/// *element* kind in `kind` and sets `list`, so the array wrapper is rebuilt here
+/// rather than carried across the ABI as a distinct kind.
+fn descriptor_field_type(kind: FieldKind, list: bool) -> FieldType {
+    let element = field_type_for(kind);
+    if list {
+        FieldType::Array {
+            element: Box::new(element),
+        }
+    } else {
+        element
+    }
+}
+
+/// The `Default`-rendered value the plugin exported for a field, in the shape the
+/// editor's descriptors carry.
+///
+/// The registry already decoded and validated the defaults blob against each
+/// field's kind, so this is a pure shape translation: the editor shows a
+/// freshly-added script's real defaults instead of zeroes, without the editor
+/// ever calling a serializer inside the game plugin.
+fn descriptor_value_for(value: &AuthoredValue) -> DescriptorValue {
+    DescriptorValue(json_value_for(value))
+}
+
+fn json_value_for(value: &AuthoredValue) -> serde_json::Value {
+    match value {
+        AuthoredValue::Bool(value) => serde_json::Value::Bool(*value),
+        AuthoredValue::Integer(value) => serde_json::Value::from(*value),
+        AuthoredValue::Float(value) => serde_json::Number::from_f64(*value)
+            .map(serde_json::Value::Number)
+            // A non-finite default has no JSON number; the authored text keeps it
+            // readable rather than silently becoming null.
+            .unwrap_or_else(|| serde_json::Value::String(value.to_string())),
+        AuthoredValue::Str(value) | AuthoredValue::Datetime(value) => {
+            serde_json::Value::String(value.clone())
+        }
+        AuthoredValue::Array(values) => {
+            serde_json::Value::Array(values.iter().map(json_value_for).collect())
+        }
+        AuthoredValue::Table(entries) => serde_json::Value::Object(
+            entries
+                .iter()
+                .map(|(key, value)| (key.clone(), json_value_for(value)))
+                .collect(),
+        ),
+    }
 }
 
 fn field_type_for(kind: FieldKind) -> FieldType {

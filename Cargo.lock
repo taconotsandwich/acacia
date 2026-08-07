@@ -519,6 +519,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-dylib",
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",
@@ -1072,6 +1073,7 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-ecs",
+ "foldhash 0.2.0",
  "gilrs",
  "hashbrown 0.17.1",
  "insta",
@@ -1791,6 +1793,7 @@ dependencies = [
 name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-asset",
  "acacia-benchmark-support",
  "acacia-binary",

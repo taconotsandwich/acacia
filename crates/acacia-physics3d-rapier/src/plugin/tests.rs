@@ -9,10 +9,12 @@ use super::Physics3DPlugin;
 use crate::backend::RapierBackend3D;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D, DEFAULT_FIXED_DELTA_SECS};
 use acacia_physics3d::{
-    BodyType, CharacterController3D, Collider3D, ColliderProps3D, CollisionMatrix3D,
-    DebugDrawBuffer3D, ForceBuffer3D, Physics3DConfig, PhysicsDebugConfig3D, PhysicsWorld3D,
-    Rigidbody3D,
+    BodyType, CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D,
+    CollisionMatrix3D, DebugDrawBuffer3D, ForceBuffer3D, Physics3DConfig, PhysicsDebugConfig3D,
+    PhysicsWorld3D, Rigidbody3D,
 };
+
+mod publish_events;
 
 fn make_app() -> App {
     let mut app = App::new();
@@ -483,14 +485,14 @@ fn spawn_layered_body(app: &mut App, pos: Vec3, layer: u32) -> acacia_core::Enti
     e
 }
 
-/// Drain pending collision events from the physics world and return whether
-/// the two entities ever registered a contact pair this tick.
-fn pair_in_contact(app: &mut App, a: acacia_core::Entity, b: acacia_core::Entity) -> bool {
-    let events = app
-        .world
-        .resource_mut::<PhysicsWorld3D>()
-        .drain_collision_events();
-    events
+/// Read the published collision event stream and return whether the two
+/// entities registered a contact pair in the events readable this frame. The
+/// ECS event buffers swap at the top of every frame, so a read after
+/// `app.update()` carries the previous update's events; callers loop.
+fn pair_in_contact(app: &App, a: acacia_core::Entity, b: acacia_core::Entity) -> bool {
+    app.world
+        .read_events::<CollisionEvent3D>()
+        .unwrap_or_default()
         .iter()
         .any(|ev| (ev.entity_a == a && ev.entity_b == b) || (ev.entity_a == b && ev.entity_b == a))
 }
@@ -527,7 +529,7 @@ fn disabled_layer_pair_produces_no_contact() {
     let mut contacted = false;
     for _ in 0..30 {
         app.update();
-        if pair_in_contact(&mut app, a, b) {
+        if pair_in_contact(&app, a, b) {
             contacted = true;
         }
     }
@@ -549,7 +551,7 @@ fn enabled_layer_pair_produces_contact() {
     let mut contacted = false;
     for _ in 0..30 {
         app.update();
-        if pair_in_contact(&mut app, a, b) {
+        if pair_in_contact(&app, a, b) {
             contacted = true;
             break;
         }
@@ -571,7 +573,7 @@ fn absent_bridge_keeps_default_all_collide() {
     let mut contacted = false;
     for _ in 0..30 {
         app.update();
-        if pair_in_contact(&mut app, a, b) {
+        if pair_in_contact(&app, a, b) {
             contacted = true;
             break;
         }

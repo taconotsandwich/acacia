@@ -1,4 +1,5 @@
-//! The one component-identity seam: host-issued ids resolved by *name*.
+//! The identity seams: host-issued component ids and host-instantiated resource
+//! accessors, both resolved by *name*.
 //!
 //! # Why not `ComponentTypeId::of::<T>()`
 //!
@@ -24,12 +25,39 @@
 //! The cache key is `std::any::TypeId::of::<T>()` - a *plugin-local* per-type
 //! id used only as a map key, never as cross-boundary component identity, so it
 //! is immune to the landmine above.
+//!
+//! # Resources have the same landmine, and the same seam
+//!
+//! `TypeId` is process-global only within one compilation graph, so the world's
+//! `TypeId`-keyed resource map cannot be driven from a plugin either: a
+//! plugin-side `World::get_resource::<R>()` misses and every resource reads back
+//! absent. [`ResourceIds`] closes that hole the same way - resolve `R` to its
+//! canonical [`resource_name`](crate::access::resource_name), look that name up
+//! in the host's [`ResourceAccessRegistry`], and call the *host-instantiated*
+//! accessor it stores, which carries the host `TypeId` internally.
+//!
+//! # Events, third time
+//!
+//! Event queues are `TypeId`-keyed too - they are a *field* of the world rather
+//! than a resource, but the identity problem is identical, so [`EventIds`] is the
+//! same shape as [`ResourceIds`]: canonical [`event_name`](crate::access::event_name),
+//! host [`EventAccessRegistry`] lookup, host-instantiated reader.
+//!
+//! [`ScriptSeams`] carries all three resolvers, and is what a
+//! [`ScriptCtx`](super::ScriptCtx) points at for a whole dispatch pass.
 
 use std::any::TypeId;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::mem::{align_of, size_of};
+use std::sync::Arc;
 
-use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId};
+use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource};
+
+use crate::access::{
+    event_name, resource_name, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,
+    ResourceAccessor,
+};
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -84,10 +112,24 @@ impl ComponentIds {
         // it so tests can assert the seam is touched at most once per type.
         self.scans.set(self.scans.get().saturating_add(1));
         let name = T::name();
-        let id = registry
-            .iter()
-            .find(|info| info.name == name)
-            .map(|info| info.type_id)?;
+        let info = registry.iter().find(|info| info.name == name)?;
+        // The name matched, so the host will hand back a column this side casts
+        // to `&mut T`. A layout disagreement here means this compilation graph
+        // was built from different engine sources than the host - going on
+        // would be memory corruption, so fail loudly instead (the dispatcher's
+        // unwind boundary catches this, logs it, and skips the script).
+        let (size, align) = (size_of::<T>(), align_of::<T>());
+        assert!(
+            info.layout.size() == size && info.layout.align() == align,
+            "component `{name}` resolves with layout size {}/align {} on this side but the \
+             host registered it with size {}/align {}: the plugin was built against different \
+             engine sources; rebuild it against the running engine",
+            size,
+            align,
+            info.layout.size(),
+            info.layout.align(),
+        );
+        let id = info.type_id;
         self.cache.borrow_mut().insert(key, id);
         Some(id)
     }
@@ -103,5 +145,216 @@ impl ComponentIds {
 impl Default for ComponentIds {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Resolves a Rust resource type to the host's [`ResourceAccessor`] for it by
+/// canonical name, caching the result per Rust type.
+///
+/// The mirror of [`ComponentIds`] on the resource axis, and threaded the same
+/// way: one lives for a whole dispatch pass inside a [`ScriptSeams`], read
+/// through a shared `&self`, so the cache uses interior mutability.
+///
+/// A resource the host has **not** exposed resolves to `None` and reads back as
+/// absent. That is the honest answer rather than a silent divergence: an
+/// unexposed resource has no cross-boundary identity at all, so a plugin could
+/// never reach it, and an in-process script must not appear to.
+pub struct ResourceIds {
+    /// The host's allowlist. Shared (`Arc`) because a declared parallel node owns
+    /// its own handle and rebuilds seams per pass on a worker thread.
+    registry: Arc<ResourceAccessRegistry>,
+    /// Positive resolutions only: plugin-local `TypeId::of::<R>()` -> the host
+    /// accessor. A miss is never cached, so a resource exposed *after* a failed
+    /// lookup is found on the next attempt.
+    cache: RefCell<HashMap<TypeId, ResourceAccessor>>,
+    /// Number of allowlist lookups performed, for the same reason
+    /// [`ComponentIds::scans`] exists: a test can prove the seam is hit at most
+    /// once per resolved type.
+    lookups: Cell<u32>,
+}
+
+impl ResourceIds {
+    /// A fresh resolver over the host allowlist `registry`.
+    pub fn new(registry: Arc<ResourceAccessRegistry>) -> Self {
+        Self {
+            registry,
+            cache: RefCell::new(HashMap::new()),
+            lookups: Cell::new(0),
+        }
+    }
+
+    /// Resolve `R` to the host's accessor by canonical name on a cache miss,
+    /// caching a success. `None` when the host has not exposed `R`.
+    pub(crate) fn resolve<R: Resource>(&self) -> Option<ResourceAccessor> {
+        let key = TypeId::of::<R>();
+        // Release the borrow before the miss path (which takes a mutable one).
+        let cached = self.cache.borrow().get(&key).copied();
+        if let Some(accessor) = cached {
+            return Some(accessor);
+        }
+
+        self.lookups.set(self.lookups.get().saturating_add(1));
+        let name = resource_name::<R>();
+        let accessor = self.registry.resolve(name)?;
+        // The name matched, so the accessor's erased address is about to be
+        // cast to `&R`/`&mut R` on this side. A layout disagreement means this
+        // compilation graph was built from different engine sources than the
+        // host - fail loudly instead of corrupting memory (the dispatcher's
+        // unwind boundary catches this, logs it, and skips the script).
+        let (size, align) = (size_of::<R>(), align_of::<R>());
+        assert!(
+            accessor.size() == size && accessor.align() == align,
+            "resource `{name}` resolves with layout size {}/align {} on this side but the \
+             host exposed it with size {}/align {}: the plugin was built against different \
+             engine sources; rebuild it against the running engine",
+            size,
+            align,
+            accessor.size(),
+            accessor.align(),
+        );
+        self.cache.borrow_mut().insert(key, accessor);
+        Some(accessor)
+    }
+
+    /// The number of allowlist lookups performed so far. A resource is looked up
+    /// once on its first successful resolution and never again; an unexposed
+    /// resource is re-looked-up on every attempt.
+    pub fn lookups(&self) -> u32 {
+        self.lookups.get()
+    }
+}
+
+impl Default for ResourceIds {
+    fn default() -> Self {
+        Self::new(Arc::new(ResourceAccessRegistry::new()))
+    }
+}
+
+/// Resolves a Rust event type to the host's [`EventAccessor`] for it by canonical
+/// name, caching the result per Rust type.
+///
+/// The event twin of [`ResourceIds`], for the same reason and with the same
+/// caching: a world's event map is `TypeId`-keyed, so a plugin-side
+/// `World::read_events::<E>()` misses and every stream reads back empty. An event
+/// the host has not exposed resolves to `None` and reads back as an empty
+/// stream - the honest answer, since it has no cross-boundary identity at all.
+pub struct EventIds {
+    /// The host's allowlist, shared (`Arc`) with the registry it came from.
+    registry: Arc<EventAccessRegistry>,
+    /// Positive resolutions only: plugin-local `TypeId::of::<E>()` -> the host
+    /// accessor. A miss is never cached.
+    cache: RefCell<HashMap<TypeId, EventAccessor>>,
+    /// Number of allowlist lookups performed, so a test can prove the seam is hit
+    /// at most once per resolved type.
+    lookups: Cell<u32>,
+}
+
+impl EventIds {
+    /// A fresh resolver over the host allowlist `registry`.
+    pub fn new(registry: Arc<EventAccessRegistry>) -> Self {
+        Self {
+            registry,
+            cache: RefCell::new(HashMap::new()),
+            lookups: Cell::new(0),
+        }
+    }
+
+    /// Resolve `E` to the host's accessor by canonical name on a cache miss,
+    /// caching a success. `None` when the host has not exposed `E`.
+    pub(crate) fn resolve<E: Event>(&self) -> Option<EventAccessor> {
+        let key = TypeId::of::<E>();
+        // Release the borrow before the miss path (which takes a mutable one).
+        let cached = self.cache.borrow().get(&key).copied();
+        if let Some(accessor) = cached {
+            return Some(accessor);
+        }
+
+        self.lookups.set(self.lookups.get().saturating_add(1));
+        let name = event_name::<E>();
+        let accessor = self.registry.resolve(name)?;
+        // Same handshake as the component and resource seams: the reader's
+        // erased slice is about to be cast to `&[E]`, so a layout disagreement
+        // is memory corruption waiting - fail loudly (caught, logged, and the
+        // script skipped at the dispatcher's unwind boundary).
+        let (size, align) = (size_of::<E>(), align_of::<E>());
+        assert!(
+            accessor.size() == size && accessor.align() == align,
+            "event `{name}` resolves with layout size {}/align {} on this side but the \
+             host exposed it with size {}/align {}: the plugin was built against different \
+             engine sources; rebuild it against the running engine",
+            size,
+            align,
+            accessor.size(),
+            accessor.align(),
+        );
+        self.cache.borrow_mut().insert(key, accessor);
+        Some(accessor)
+    }
+
+    /// The number of allowlist lookups performed so far. An event is looked up
+    /// once on its first successful resolution and never again; an unexposed
+    /// event is re-looked-up on every attempt.
+    pub fn lookups(&self) -> u32 {
+        self.lookups.get()
+    }
+}
+
+impl Default for EventIds {
+    fn default() -> Self {
+        Self::new(Arc::new(EventAccessRegistry::new()))
+    }
+}
+
+/// The host identity seams a [`ScriptCtx`](super::ScriptCtx) resolves through for
+/// one dispatch pass.
+///
+/// A `ScriptCtx` points at one of these instead of carrying the resolvers
+/// separately, so every axis crosses the plugin boundary through a single
+/// pointer. Build one per pass (the resolvers are interior-mutable, hence not
+/// shared between concurrently-running passes) and keep it alive for every
+/// context built from it.
+pub struct ScriptSeams {
+    components: ComponentIds,
+    resources: ResourceIds,
+    events: EventIds,
+}
+
+impl ScriptSeams {
+    /// Fresh seams resolving through the host allowlists `resources` and
+    /// `events`.
+    pub fn new(resources: Arc<ResourceAccessRegistry>, events: Arc<EventAccessRegistry>) -> Self {
+        Self {
+            components: ComponentIds::new(),
+            resources: ResourceIds::new(resources),
+            events: EventIds::new(events),
+        }
+    }
+
+    /// The component-id resolver.
+    pub fn components(&self) -> &ComponentIds {
+        &self.components
+    }
+
+    /// The resource-accessor resolver.
+    pub fn resources(&self) -> &ResourceIds {
+        &self.resources
+    }
+
+    /// The event-accessor resolver.
+    pub fn events(&self) -> &EventIds {
+        &self.events
+    }
+}
+
+impl Default for ScriptSeams {
+    /// Seams over **empty** resource and event allowlists: components resolve
+    /// normally, no resource or event does. For dispatch paths and tests that
+    /// touch neither.
+    fn default() -> Self {
+        Self {
+            components: ComponentIds::new(),
+            resources: ResourceIds::default(),
+            events: EventIds::default(),
+        }
     }
 }

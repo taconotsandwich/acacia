@@ -50,6 +50,7 @@ formal.acceptance.automated-platform-ios-scenarios	acceptance	unix-desktop
 formal.acceptance.automated-platform-android-scenarios	acceptance	unix-desktop
 formal.acceptance.complete-catalog	acceptance	unix-desktop
 formal.coreclr.scripted-play	coreclr	unix-desktop
+formal.coreclr.mixed-scripted-play	coreclr	unix-desktop
 formal.coreclr.input-injection	coreclr	unix-desktop
 formal.coreclr.managed-abi-handshake	coreclr	unix-desktop
 formal.gpu.runtime-offscreen-render	gpu	unix-desktop

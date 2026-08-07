@@ -3,6 +3,7 @@ use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData,
 use uuid::Uuid;
 
 use super::node_instances::canonicalized_authored_nodes;
+use super::script_model::merged_script_behaviors;
 use super::{
     AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, Node, NodeDimension,
     ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata, NODE_FILE_FORMAT,
@@ -31,6 +32,8 @@ impl EditorState {
         self.saved_assets.clear();
         self.clear_all_asset_import_diagnostics();
         self.script_behaviors.clear();
+        self.managed_script_behaviors.clear();
+        self.native_script_behaviors.clear();
         self.reference_type_defaults.clear();
         self.reference_owner_layouts.clear();
         self.reference_schema = None;
@@ -184,11 +187,32 @@ impl EditorState {
         self.data_asset_type_names = names;
     }
 
+    /// Replace the managed (C#) half of the attach list. The native half is
+    /// untouched, so rebuilding a project's C# scripts never drops its Rust ones.
     pub fn set_script_behavior_manifest(
         &mut self,
         behaviors: Vec<ScriptBehaviorEntry>,
         discovery_error: Option<String>,
     ) {
+        self.managed_script_behaviors = behaviors;
+        self.script_behavior_discovery_error = discovery_error;
+        self.install_script_behaviors();
+    }
+
+    /// Replace the native (Rust) half of the attach list, read from the native
+    /// behaviour manifest. The mirror of [`Self::set_script_behavior_manifest`]:
+    /// the managed half and the C# discovery error are untouched.
+    pub fn set_native_script_behaviors(&mut self, behaviors: Vec<ScriptBehaviorEntry>) {
+        self.native_script_behaviors = behaviors;
+        self.install_script_behaviors();
+    }
+
+    /// Recompute the merged attach list after one half changed.
+    ///
+    /// Authored script fields are decoded against the behaviours, so the world's
+    /// nodes are re-canonicalized in the same step. A normalization failure leaves
+    /// no behaviours at all rather than a half-decoded world.
+    fn install_script_behaviors(&mut self) {
         match canonicalized_authored_nodes(&self.nodes, &self.project_path) {
             Ok(nodes) => {
                 if nodes != self.nodes {
@@ -198,6 +222,8 @@ impl EditorState {
             }
             Err(error) => {
                 let message = format!("Script field normalization failed: {error}");
+                self.managed_script_behaviors.clear();
+                self.native_script_behaviors.clear();
                 self.script_behaviors.clear();
                 self.script_behavior_discovery_error = Some(message.clone());
                 self.report_error(message, "scripting");
@@ -205,8 +231,10 @@ impl EditorState {
                 return;
             }
         }
-        self.script_behaviors = behaviors;
-        self.script_behavior_discovery_error = discovery_error;
+        self.script_behaviors = merged_script_behaviors(
+            &self.managed_script_behaviors,
+            &self.native_script_behaviors,
+        );
         self.rebuild_expanded();
     }
 

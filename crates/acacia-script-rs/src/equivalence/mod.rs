@@ -131,7 +131,7 @@ macro_rules! eq_record {
             $name,
             deserialize_thunk::<$ty>,
             slots,
-            [$cr, $cw, $rr, $rw],
+            [$cr, $cw, $rr, $rw, EMPTY_ACCESS],
             EMPTY_FIELDS,
         )
     }};
@@ -212,10 +212,14 @@ fn run_mode(
 ) -> (World, Arc<NativeScriptRegistry>) {
     let mut registry = registry_of(records);
     let mut world = prepare_world(&mut registry);
+    // The resource allowlist is installed for *both* modes, exactly as boot
+    // wiring does it: it is the identity seam scripts read resources through, not
+    // a declared-access detail.
+    let mut resources = ResourceAccessRegistry::new();
+    resources.register::<TimeResource>();
+    registry.set_resource_access(resources);
     if declared {
-        let mut resources = ResourceAccessRegistry::new();
-        resources.register::<TimeResource>("TimeResource");
-        resolve_script_access(&world, &mut registry, &resources).expect("declared access resolves");
+        resolve_script_access(&world, &mut registry).expect("declared access resolves");
     }
     populate(&mut world, &registry);
 

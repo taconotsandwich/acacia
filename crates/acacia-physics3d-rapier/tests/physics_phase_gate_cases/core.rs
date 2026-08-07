@@ -84,9 +84,7 @@ fn collision_event_correctness() {
     let mut collision_found = false;
     for _ in 0..60 {
         app.update();
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        let events = pw.drain_collision_events();
-        for ev in &events {
+        for ev in collision_events(&app) {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&entity_a)
                 && ids.contains(&entity_b)
@@ -307,9 +305,7 @@ fn force_collision_event_pipeline() {
     let mut collision_found = false;
     for _ in 0..120 {
         app.update();
-        let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        let events = pw.drain_collision_events();
-        for ev in &events {
+        for ev in collision_events(&app) {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&body_a)
                 && ids.contains(&body_b)

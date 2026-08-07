@@ -28,10 +28,34 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let field_types: Vec<&syn::Type> = input.fields.iter().map(|f| &f.ty).collect();
     let field_count = field_idents.len();
 
+    let rr_names: Vec<String> = input
+        .access
+        .resource_reads
+        .iter()
+        .map(|c| c.name.clone())
+        .collect();
+    let rw_names: Vec<String> = input
+        .access
+        .resource_writes
+        .iter()
+        .map(|c| c.name.clone())
+        .collect();
+    let er_names: Vec<String> = input
+        .access
+        .event_reads
+        .iter()
+        .map(|c| c.name.clone())
+        .collect();
+
     let (cr_static, cr_expr) = access_axis("__ACACIA_CR", &input.access.component_reads);
     let (cw_static, cw_expr) = access_axis("__ACACIA_CW", &input.access.component_writes);
-    let (rr_static, rr_expr) = access_axis("__ACACIA_RR", &input.access.resource_reads);
-    let (rw_static, rw_expr) = access_axis("__ACACIA_RW", &input.access.resource_writes);
+    let (rr_static, rr_expr) = access_axis("__ACACIA_RR", &rr_names);
+    let (rw_static, rw_expr) = access_axis("__ACACIA_RW", &rw_names);
+    let (er_static, er_expr) = access_axis("__ACACIA_ER", &er_names);
+
+    let (claims_static, claims_assign) = layout_claims(input);
+    let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
+    let execution_order = input.execution_order;
 
     let slots = callback_slots(ident);
 
@@ -97,34 +121,44 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             #cw_static
             #rr_static
             #rw_static
+            #er_static
 
             // The authored-field metadata table: one
             // `FieldMeta` per `#[field]`, in declaration order, pairing the
-            // authored key with the type's `FieldValue::KIND`. Const-evaluable
-            // (both `field_meta` and `KIND` are const), so it is a plain static
-            // the record points at. Empty (`[_; 0]`) for a field-less script.
+            // authored key with the type's `FieldValue::KIND` and `IS_LIST` (for
+            // a `Vec<T>` field the kind is `T`'s and the list flag is set).
+            // Const-evaluable (`field_meta` and both consts are const), so it is
+            // a plain static the record points at. Empty (`[_; 0]`) for a
+            // field-less script.
             static __ACACIA_FIELDS:
                 [::acacia_script_rs::__private::FieldMeta; #field_count] = [
                 #(
                     ::acacia_script_rs::__private::field_meta(
                         #field_keys,
                         <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
+                        <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
                     )
                 ),*
             ];
+
+            #claims_static
 
             // Assemble the record at runtime: the probes below only resolve at a
             // concrete type, which `const` context cannot express - and the
             // concrete type, which `const` context cannot express.
             fn __acacia_build() -> ::acacia_script_rs::__private::ScriptRecord {
                 use ::acacia_script_rs::__private::*;
-                ::acacia_script_rs::__private::make_record::<#ident>(
+                let mut __acacia_record = ::acacia_script_rs::__private::make_record::<#ident>(
                     __ACACIA_SCRIPT_NAME,
                     ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
                     [ #slots ],
-                    [ #cr_expr, #cw_expr, #rr_expr, #rw_expr ],
+                    [ #cr_expr, #cw_expr, #rr_expr, #rw_expr, #er_expr ],
                     &__ACACIA_FIELDS,
-                )
+                );
+                __acacia_record.execution_order = #execution_order;
+                #defaults_build
+                #claims_assign
+                __acacia_record
             }
 
             #[::acacia_script_rs::__private::linkme::distributed_slice(
@@ -199,4 +233,85 @@ fn access_axis(name: &str, names: &[String]) -> (TokenStream, TokenStream) {
     };
     let expr = quote!(::acacia_script_rs::__private::access_list(&#array));
     (decl, expr)
+}
+
+/// Build the layout-claim table: one `LayoutClaim` per resource/event access
+/// entry, sized and aligned from the written path *in this compilation graph*,
+/// so the host can compare against its own layout at access resolution. The
+/// component axes carry no claims - a declared component name may be a sibling
+/// script's *name*, which is not a resolvable type path from the script's
+/// crate. Returns the backing static (empty when there are no claims) and the
+/// record-mutation statements for the builder.
+fn layout_claims(input: &ScriptInput) -> (TokenStream, TokenStream) {
+    let axes = [
+        (
+            &input.access.resource_reads,
+            quote!(CLAIM_AXIS_RESOURCE_READ),
+        ),
+        (
+            &input.access.resource_writes,
+            quote!(CLAIM_AXIS_RESOURCE_WRITE),
+        ),
+        (&input.access.event_reads, quote!(CLAIM_AXIS_EVENT_READ)),
+    ];
+    let entries: Vec<TokenStream> = axes
+        .iter()
+        .flat_map(|(list, axis)| {
+            list.iter().map(move |claimed| {
+                let name = &claimed.name;
+                let path = &claimed.path;
+                quote! {
+                    ::acacia_script_rs::__private::layout_claim::<#path>(
+                        #name,
+                        ::acacia_script_rs::__private::#axis,
+                    )
+                }
+            })
+        })
+        .collect();
+    if entries.is_empty() {
+        return (quote!(), quote!());
+    }
+    let count = entries.len();
+    let decl = quote! {
+        static __ACACIA_CLAIMS: [::acacia_script_rs::__private::LayoutClaim; #count] =
+            [ #(#entries),* ];
+    };
+    let assign = quote! {
+        __acacia_record.layout_claims = __ACACIA_CLAIMS.as_ptr();
+        __acacia_record.layout_claim_count = __ACACIA_CLAIMS.len();
+    };
+    (decl, assign)
+}
+
+/// Build the field-defaults blob statements for the builder: render
+/// `T::default()`, encode each `#[field]`'s value through its `FieldValue`
+/// inverse, and leak the TLV bytes into the record (the manifest is `'static`
+/// and built once). A field-less script emits nothing and the record's span
+/// stays null.
+fn field_defaults(
+    field_keys: &[String],
+    field_idents: &[&syn::Ident],
+    field_types: &[&syn::Type],
+    ident: &syn::Ident,
+) -> TokenStream {
+    if field_keys.is_empty() {
+        return quote!();
+    }
+    quote! {
+        let __acacia_d = <#ident as ::core::default::Default>::default();
+        let mut __acacia_entries = ::std::vec::Vec::new();
+        #(
+            __acacia_entries.push((
+                ::std::string::String::from(#field_keys),
+                <#field_types as ::acacia_script_rs::__private::FieldValue>::to_authored(
+                    &__acacia_d.#field_idents,
+                ),
+            ));
+        )*
+        let __acacia_defaults =
+            ::acacia_script_rs::__private::leak_field_defaults(__acacia_entries);
+        __acacia_record.field_defaults = __acacia_defaults.as_ptr();
+        __acacia_record.field_defaults_len = __acacia_defaults.len();
+    }
 }

@@ -385,12 +385,18 @@ struct NativeBehaviorManifestEntry {
 /// carrying its inline fields - so Rust scripts ride the same attach / seed /
 /// field-editor / write-back machinery the C# behaviours use. An absent manifest
 /// is *not* an error: a project may carry no Rust scripts, and the manifest is
-/// (re)written whenever play is entered, so it is simply "no native scripts yet".
+/// (re)written from the built plugin dylibs by the host, so it is simply "no
+/// native scripts yet".
+///
+/// Reference (`NodeRef`/`AssetRef`) fields on native scripts author as inline
+/// UUID strings in the node's script table - authored, seeded, and written back
+/// through the ordinary field machinery - and deliberately stay out of the C#
+/// serialized-reference graph (`node.refs`), which is field-map driven.
 ///
 /// Unlike the C# loader this does no field-map validation - a Rust script's
 /// fields are self-describing in the manifest (the derive baked them in), so
 /// there is no separate compiled artifact to reconcile against.
-pub(super) fn load_native_script_behaviors(
+pub(crate) fn load_native_script_behaviors(
     project_dir: &Path,
 ) -> Result<Vec<ScriptBehaviorEntry>, EditorProjectError> {
     let manifest_path = project_dir
@@ -447,33 +453,6 @@ pub(super) fn parse_native_script_behaviors(
     });
     behaviors.dedup_by(|a, b| a.full_name == b.full_name);
     Ok(behaviors)
-}
-
-/// Append `native` Rust-script behaviours to the C# `behaviors`, re-sorting and
-/// de-duplicating by full name so the attach list stays stable and both
-/// languages read identically to the inspector.
-///
-/// Rust names (`crate::Type`) and C# names (`Ns.Type`) occupy disjoint spaces,
-/// so no genuine collision occurs; the dedup only guards a malformed double
-/// entry. Reference (`NodeRef`/`AssetRef`) fields on native scripts author as
-/// inline UUID strings in the node's script table - authored, seeded, and
-/// written back through the ordinary field machinery - and deliberately stay out
-/// of the C# serialized-reference graph (`node.refs`), which is field-map driven;
-/// that deeper integration is a separate concern from this manifest merge.
-pub(super) fn merge_native_behaviors(
-    behaviors: &mut Vec<ScriptBehaviorEntry>,
-    native: Vec<ScriptBehaviorEntry>,
-) {
-    if native.is_empty() {
-        return;
-    }
-    behaviors.extend(native);
-    behaviors.sort_by(|a, b| {
-        a.full_name
-            .cmp(&b.full_name)
-            .then_with(|| a.type_id.cmp(&b.type_id))
-    });
-    behaviors.dedup_by(|a, b| a.full_name == b.full_name);
 }
 
 /// How the sibling `descriptor_manifest.json` load went. Tracked alongside the

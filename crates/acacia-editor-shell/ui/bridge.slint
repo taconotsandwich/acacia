@@ -612,11 +612,16 @@ export global EditorBridge {
     // Build Scripts entry points and the Play button so a second build can't start
     // and play mode can't begin mid-build.
     in property <bool> is-building: false;
-    // Modal stale-script prompt, raised by Play when the compiled script output no
-    // longer matches the project's C# sources. Rust writes the reason line from
-    // `acacia_editor::project::script_build_state` and clears the open flag on
-    // every button. Projects with no C# sources never raise it.
+    // Modal stale-build prompt, raised by Play when the compiled output no longer
+    // matches the project's sources - C# scripts, native Rust plugin crates, or
+    // both. Rust writes the title and reason lines from
+    // `acacia_editor::project::script_build_state` and
+    // `acacia_editor::project::native_plugin_build_state`, and clears the open flag
+    // on every button. The title varies because a project that authors only Rust
+    // must not be told to rebuild scripts it does not have. Projects with neither
+    // kind of source never raise it.
     in-out property <bool> script-rebuild-dialog-open: false;
+    in property <string> script-rebuild-title: "Rebuild Scripts";
     in property <string> script-rebuild-reason;
     in property <string> undo-label;
     in property <string> redo-label;

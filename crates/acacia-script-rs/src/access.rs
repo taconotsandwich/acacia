@@ -29,10 +29,32 @@
 //!   `TypeId`-keyed map). So a declared resource name is resolved against a
 //!   [`ResourceAccessRegistry`]: a small, host-supplied allowlist mapping the
 //!   canonical name of each script-facing resource to its real
-//!   `TypeId::of::<R>()`. A name absent from it is a hard load error. This keeps
+//!   `TypeId::of::<R>()` *and* to the host-instantiated accessors a script
+//!   reaches it through. A name absent from it is a hard load error. This keeps
 //!   honest (no synthesized ids) and narrow (a curated, growing set the host
 //!   owns), and mirrors how component names register - without inventing an
 //!   engine-wide resource-name registry.
+//! - **Events (reads).** Event queues are `TypeId`-keyed too, and are a *field*
+//!   of the world rather than a resource, so they get their own allowlist with
+//!   the same shape: an [`EventAccessRegistry`] maps a canonical event name to
+//!   its real `TypeId::of::<E>()` and to the host-instantiated stream reader.
+//!   Only reads exist - a script observes engine events, it does not publish
+//!   them - so there is one `event_read(..)` list and no write axis.
+//!
+//! # Why the registry carries accessors, not just ids
+//!
+//! A `TypeId` is process-global data only within *one* compilation graph. A
+//! script plugin cdylib is its own graph: a plugin-side `TypeId::of::<R>()` does
+//! not equal the host's, so neither `World::get_resource::<R>()` nor the
+//! `TypeId`-keyed `Resources` map can be driven from plugin code - the lookup
+//! silently misses and every resource reads back as absent. This is the exact
+//! landmine [`ComponentIds`](crate::ComponentIds) fixes for components, and the
+//! fix here is the same shape: the *name* is the cross-boundary identity, and
+//! the host hands back the data. [`ResourceAccessRegistry::register`] is called
+//! on the host, so the accessor fn pointers it stores are monomorphized there
+//! and capture the **host** `TypeId` internally. A plugin resolves its `R` to a
+//! name, looks the name up, and calls the host's accessor - no plugin-local
+//! `TypeId` ever reaches the resource map.
 //!
 //! # The self-access rule
 //!
@@ -55,58 +77,45 @@
 use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
 
-use acacia_ecs::{Access, ComponentTypeId, Resource, World};
+use acacia_ecs::{Access, ComponentTypeId, World};
 
 use crate::registry::NativeScriptRegistry;
 
-/// A host-supplied allowlist mapping a resource's canonical *name* to its real
-/// [`TypeId`], so declared `resource_read`/`resource_write` names can be resolved.
+mod events;
+mod resources;
+
+pub use events::{event_name, EventAccessRegistry, EventAccessor, EventReadFn};
+pub use resources::{
+    resource_name, ResourceAccessRegistry, ResourceAccessor, ResourceReadFn, ResourceWriteFn,
+};
+
+/// The canonical script-facing name of type `T`: the last `::` segment of its
+/// [`type_name`](std::any::type_name), with any generic arguments dropped
+/// (`acacia_scripting_core::time::TimeResource` -> `"TimeResource"`).
 ///
-/// The engine keys resources by [`TypeId`] alone and has no name registry, so the
-/// host builds this from the concrete resource types it chooses to expose to
-/// script access (a curated set that grows), registering each with
-/// [`register`](Self::register). Resolution rejects any declared resource name
-/// that is not present, which keeps resource declarations honest: only
-/// resources the host can actually name resolve, and to their *real* ids.
-#[derive(Default, Clone, Debug)]
-pub struct ResourceAccessRegistry {
-    by_name: HashMap<String, TypeId>,
-}
-
-impl ResourceAccessRegistry {
-    /// An empty registry (no resource names resolve).
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Expose resource type `R` under `name`. The stored id is `TypeId::of::<R>()`
-    /// computed here on the host, so it matches the id the world stores `R` under
-    /// (the same `TypeId` a `ScriptCtx::resource::<R>()` call resolves).
-    pub fn register<R: Resource>(&mut self, name: impl Into<String>) {
-        self.by_name.insert(name.into(), TypeId::of::<R>());
-    }
-
-    /// Resolve a declared resource `name` to its [`TypeId`], or `None` if the name
-    /// is not in the allowlist.
-    pub fn resolve(&self, name: &str) -> Option<TypeId> {
-        self.by_name.get(name).copied()
-    }
-
-    /// Number of exposed resource names.
-    pub fn len(&self) -> usize {
-        self.by_name.len()
-    }
-
-    /// Whether no resource names are exposed.
-    pub fn is_empty(&self) -> bool {
-        self.by_name.is_empty()
+/// This is the **one** derivation every name-keyed seam in this crate shares -
+/// [`resource_name`] and [`event_name`] are both it - and both sides of the
+/// plugin boundary run it: the host registers under the name it produces and a
+/// plugin resolves through the same call, so the key and the lookup cannot
+/// drift. Two exposed types whose last segments collide cannot both be exposed:
+/// the host owns each allowlist and would see the second `register` overwrite
+/// the first.
+pub(crate) fn base_type_name<T: ?Sized>() -> &'static str {
+    let full = std::any::type_name::<T>();
+    let base = match full.find('<') {
+        Some(at) => &full[..at],
+        None => full,
+    };
+    match base.rfind("::") {
+        Some(at) => &base[at + 2..],
+        None => base,
     }
 }
 
 /// Which declared-access list a name came from. Its [`label`](Self::label) is the
 /// exact `#[script(access(..))]` keyword, so an error points at the list the
 /// author wrote.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum AccessAxis {
     /// `read(..)`.
     ComponentRead,
@@ -116,6 +125,8 @@ pub enum AccessAxis {
     ResourceRead,
     /// `resource_write(..)`.
     ResourceWrite,
+    /// `event_read(..)`.
+    EventRead,
 }
 
 impl AccessAxis {
@@ -126,6 +137,24 @@ impl AccessAxis {
             Self::ComponentWrite => "write",
             Self::ResourceRead => "resource_read",
             Self::ResourceWrite => "resource_write",
+            Self::EventRead => "event_read",
+        }
+    }
+
+    /// Map a wire [`CLAIM_AXIS_*`](crate::abi::CLAIM_AXIS_COUNT) value to its
+    /// axis, or `None` for an out-of-range value (a malformed manifest).
+    pub fn from_claim_axis(raw: usize) -> Option<Self> {
+        use crate::abi::{
+            CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ,
+            CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+        };
+        match raw {
+            CLAIM_AXIS_COMPONENT_READ => Some(Self::ComponentRead),
+            CLAIM_AXIS_COMPONENT_WRITE => Some(Self::ComponentWrite),
+            CLAIM_AXIS_RESOURCE_READ => Some(Self::ResourceRead),
+            CLAIM_AXIS_RESOURCE_WRITE => Some(Self::ResourceWrite),
+            CLAIM_AXIS_EVENT_READ => Some(Self::EventRead),
+            _ => None,
         }
     }
 }
@@ -151,6 +180,16 @@ pub enum AccessResolveError {
         /// The list the name came from.
         axis: AccessAxis,
         /// The unresolvable resource name.
+        name: String,
+    },
+    /// A declared event name is not in the host's [`EventAccessRegistry`].
+    UnknownEvent {
+        /// The script whose declaration was being resolved.
+        script: String,
+        /// The list the name came from (always
+        /// [`EventRead`](AccessAxis::EventRead)).
+        axis: AccessAxis,
+        /// The unresolvable event name.
         name: String,
     },
     /// A script declared access to its own type. `&mut self` access is implicit
@@ -184,6 +223,26 @@ pub enum AccessResolveError {
         /// The affected script.
         script: String,
     },
+    /// A script's layout claim for a declared name disagrees with the host's
+    /// layout for the type that name resolved to: the plugin was compiled
+    /// against different engine sources than the running host, and letting it
+    /// touch the value would be memory corruption, not a wrong answer.
+    LayoutMismatch {
+        /// The script whose claim failed.
+        script: String,
+        /// The list the claimed name came from.
+        axis: AccessAxis,
+        /// The claimed name.
+        name: String,
+        /// The plugin's `size_of` for the type.
+        declared_size: usize,
+        /// The plugin's `align_of` for the type.
+        declared_align: usize,
+        /// The host's `size_of` for the resolved type.
+        host_size: usize,
+        /// The host's `align_of` for the resolved type.
+        host_align: usize,
+    },
 }
 
 impl std::fmt::Display for AccessResolveError {
@@ -199,6 +258,12 @@ impl std::fmt::Display for AccessResolveError {
                 f,
                 "script `{script}` declares `{}` access to unknown resource `{name}`: \
                  it is not among the resources scripts may declare access to",
+                axis.label()
+            ),
+            Self::UnknownEvent { script, axis, name } => write!(
+                f,
+                "script `{script}` declares `{}` access to unknown event `{name}`: \
+                 it is not among the events scripts may declare access to",
                 axis.label()
             ),
             Self::SelfAccess { script, axis, name } => write!(
@@ -221,6 +286,22 @@ impl std::fmt::Display for AccessResolveError {
                 f,
                 "internal error: script `{script}` has no component id when resolving access; \
                  resolve_script_access must run after register_script_components"
+            ),
+            Self::LayoutMismatch {
+                script,
+                axis,
+                name,
+                declared_size,
+                declared_align,
+                host_size,
+                host_align,
+            } => write!(
+                f,
+                "script `{script}` declares `{}` access to `{name}` with layout \
+                 size {declared_size}/align {declared_align}, but the host's `{name}` has \
+                 size {host_size}/align {host_align}: the plugin was built against different \
+                 engine sources; rebuild it against the running engine",
+                axis.label()
             ),
         }
     }
@@ -245,8 +326,12 @@ impl std::error::Error for AccessResolveError {}
 pub fn resolve_script_access(
     world: &World,
     registry: &mut NativeScriptRegistry,
-    resources: &ResourceAccessRegistry,
 ) -> Result<(), AccessResolveError> {
+    // The allowlists the host installed on this registry are the same tables a
+    // live `ScriptCtx` resolves through, so a declaration and the runtime reach
+    // cannot disagree. Cloned (`Arc`s) up front to release the shared borrow.
+    let resources = registry.resource_access().clone();
+    let events = registry.event_access().clone();
     // Stage every resolution while borrowing the registry immutably, so the first
     // failure returns before any entry is touched (all-or-nothing).
     let mut resolved: Vec<(crate::ScriptTypeId, Access)> = Vec::new();
@@ -254,7 +339,7 @@ pub fn resolve_script_access(
         if entry.is_exclusive() || entry.resolved_access().is_some() {
             continue;
         }
-        let access = resolve_entry(entry, world, resources)?;
+        let access = resolve_entry(entry, world, &resources, &events)?;
         resolved.push((entry.type_id(), access));
     }
     for (id, access) in resolved {
@@ -265,12 +350,13 @@ pub fn resolve_script_access(
     Ok(())
 }
 
-/// Resolve one non-exclusive script entry's four declared name lists into an
+/// Resolve one non-exclusive script entry's declared name lists into an
 /// [`Access`], applying the self-access rule and read/write-conflict checks.
 fn resolve_entry(
     entry: &crate::registry::ScriptTypeEntry,
     world: &World,
     resources: &ResourceAccessRegistry,
+    events: &EventAccessRegistry,
 ) -> Result<Access, AccessResolveError> {
     let script = entry.name().as_str();
     let self_id =
@@ -280,10 +366,41 @@ fn resolve_entry(
                 script: script.to_owned(),
             })?;
 
+    // The script's layout claims, keyed for lookup at each resolution site. A
+    // claim's (axis, name) is registration-validated to appear in the matching
+    // declared list, so every claim in this map is visited by exactly one of
+    // the loops below - none can go silently unchecked.
+    let claims: HashMap<(AccessAxis, &str), (usize, usize)> = entry
+        .layout_claims()
+        .iter()
+        .map(|c| ((c.axis, c.name.as_str()), (c.size, c.align)))
+        .collect();
+    let check_claim = |axis: AccessAxis,
+                       name: &String,
+                       host_size: usize,
+                       host_align: usize|
+     -> Result<(), AccessResolveError> {
+        let Some(&(declared_size, declared_align)) = claims.get(&(axis, name.as_str())) else {
+            return Ok(());
+        };
+        if declared_size == host_size && declared_align == host_align {
+            return Ok(());
+        }
+        Err(AccessResolveError::LayoutMismatch {
+            script: script.to_owned(),
+            axis,
+            name: name.clone(),
+            declared_size,
+            declared_align,
+            host_size,
+            host_align,
+        })
+    };
+
     // Component reads -> id set (repeated names dedupe; self is rejected).
     let mut read_ids: HashSet<ComponentTypeId> = HashSet::new();
     for name in entry.component_reads() {
-        let id =
+        let (id, layout) =
             resolve_component(world, name).ok_or_else(|| AccessResolveError::UnknownComponent {
                 script: script.to_owned(),
                 axis: AccessAxis::ComponentRead,
@@ -296,13 +413,19 @@ fn resolve_entry(
                 name: name.clone(),
             });
         }
+        check_claim(
+            AccessAxis::ComponentRead,
+            name,
+            layout.size(),
+            layout.align(),
+        )?;
         read_ids.insert(id);
     }
 
     // Component writes -> id set (self rejected; overlap with reads rejected).
     let mut write_ids: HashSet<ComponentTypeId> = HashSet::new();
     for name in entry.component_writes() {
-        let id =
+        let (id, layout) =
             resolve_component(world, name).ok_or_else(|| AccessResolveError::UnknownComponent {
                 script: script.to_owned(),
                 axis: AccessAxis::ComponentWrite,
@@ -321,39 +444,79 @@ fn resolve_entry(
                 name: name.clone(),
             });
         }
+        check_claim(
+            AccessAxis::ComponentWrite,
+            name,
+            layout.size(),
+            layout.align(),
+        )?;
         write_ids.insert(id);
     }
 
     // Resource reads -> TypeId set (repeated names dedupe).
     let mut res_read_ids: HashSet<TypeId> = HashSet::new();
     for name in entry.resource_reads() {
-        let tid = resources
-            .resolve(name)
-            .ok_or_else(|| AccessResolveError::UnknownResource {
-                script: script.to_owned(),
-                axis: AccessAxis::ResourceRead,
-                name: name.clone(),
-            })?;
-        res_read_ids.insert(tid);
+        let accessor =
+            resources
+                .resolve(name)
+                .ok_or_else(|| AccessResolveError::UnknownResource {
+                    script: script.to_owned(),
+                    axis: AccessAxis::ResourceRead,
+                    name: name.clone(),
+                })?;
+        check_claim(
+            AccessAxis::ResourceRead,
+            name,
+            accessor.size(),
+            accessor.align(),
+        )?;
+        res_read_ids.insert(accessor.type_id());
     }
 
     // Resource writes -> TypeId set (overlap with resource reads rejected).
     let mut res_write_ids: HashSet<TypeId> = HashSet::new();
     for name in entry.resource_writes() {
-        let tid = resources
-            .resolve(name)
-            .ok_or_else(|| AccessResolveError::UnknownResource {
-                script: script.to_owned(),
-                axis: AccessAxis::ResourceWrite,
-                name: name.clone(),
-            })?;
-        if res_read_ids.contains(&tid) {
+        let accessor =
+            resources
+                .resolve(name)
+                .ok_or_else(|| AccessResolveError::UnknownResource {
+                    script: script.to_owned(),
+                    axis: AccessAxis::ResourceWrite,
+                    name: name.clone(),
+                })?;
+        if res_read_ids.contains(&accessor.type_id()) {
             return Err(AccessResolveError::ResourceReadWriteConflict {
                 script: script.to_owned(),
                 name: name.clone(),
             });
         }
-        res_write_ids.insert(tid);
+        check_claim(
+            AccessAxis::ResourceWrite,
+            name,
+            accessor.size(),
+            accessor.align(),
+        )?;
+        res_write_ids.insert(accessor.type_id());
+    }
+
+    // Event reads -> TypeId set (repeated names dedupe). Reads are the only event
+    // axis a script has, so there is no conflict rule to apply here.
+    let mut event_read_ids: HashSet<TypeId> = HashSet::new();
+    for name in entry.event_reads() {
+        let accessor = events
+            .resolve(name)
+            .ok_or_else(|| AccessResolveError::UnknownEvent {
+                script: script.to_owned(),
+                axis: AccessAxis::EventRead,
+                name: name.clone(),
+            })?;
+        check_claim(
+            AccessAxis::EventRead,
+            name,
+            accessor.size(),
+            accessor.align(),
+        )?;
+        event_read_ids.insert(accessor.type_id());
     }
 
     // Assemble the Access. The implicit `&mut self` write goes in first; the
@@ -373,20 +536,27 @@ fn resolve_entry(
     for tid in res_read_ids {
         access.add_resource_read(tid);
     }
+    for tid in event_read_ids {
+        access.add_event_read(tid);
+    }
     Ok(access)
 }
 
-/// Resolve a component name to its host id by scanning the world's component
-/// registry - the one identity seam (`info.name == name`), never
-/// `ComponentTypeId::of`. Covers engine components and Rust script structs alike.
-fn resolve_component(world: &World, name: &str) -> Option<ComponentTypeId> {
+/// Resolve a component name to its host id and layout by scanning the world's
+/// component registry - the one identity seam (`info.name == name`), never
+/// `ComponentTypeId::of`. Covers engine components and Rust script structs
+/// alike. The layout rides along so a layout claim on the name can be checked
+/// against the host's own record of the type.
+fn resolve_component(world: &World, name: &str) -> Option<(ComponentTypeId, std::alloc::Layout)> {
     world
         .component_registry()
         .iter()
         .find(|info| info.name == name)
-        .map(|info| info.type_id)
+        .map(|info| (info.type_id, info.layout))
 }
 
+// Deliberately no `#[path]`: it would root this module's own submodules at
+// `access/`, so `tests`'s `events` submodule would resolve to `access/events.rs`
+// - the module beside it - instead of `access/tests/events.rs`.
 #[cfg(test)]
-#[path = "access/tests.rs"]
 mod tests;

@@ -138,6 +138,70 @@ fn script_dimension_wire_key_round_trips() {
 }
 
 #[test]
+fn native_and_managed_behaviors_share_one_sorted_attach_list() {
+    // Rust (`crate::Type`) and C# (`Ns.Type`) names occupy disjoint spaces, so the
+    // two halves simply join and sort: the attach list reads identically to the
+    // inspector regardless of a script's language.
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(vec![script_behavior("Game.Mover")], None);
+    state.set_native_script_behaviors(vec![script_behavior("my_game::Spinner")]);
+
+    assert_eq!(
+        behavior_names(&state),
+        vec!["Game.Mover", "my_game::Spinner"]
+    );
+}
+
+#[test]
+fn managed_manifest_install_keeps_native_behaviors() {
+    // A C# build reports only C# behaviours. Installing its manifest must not take
+    // the project's Rust scripts out of the attach list - they are a separate half
+    // that only a native refresh replaces.
+    let mut state = EditorState::default();
+    state.set_native_script_behaviors(vec![script_behavior("my_game::Spinner")]);
+    state.set_script_behavior_manifest(vec![script_behavior("Game.Mover")], None);
+
+    assert_eq!(
+        behavior_names(&state),
+        vec!["Game.Mover", "my_game::Spinner"]
+    );
+}
+
+#[test]
+fn native_behavior_install_keeps_managed_behaviors() {
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(vec![script_behavior("Game.Mover")], None);
+    state.set_native_script_behaviors(vec![script_behavior("my_game::Spinner")]);
+    state.set_native_script_behaviors(vec![script_behavior("my_game::Rotator")]);
+
+    assert_eq!(
+        behavior_names(&state),
+        vec!["Game.Mover", "my_game::Rotator"]
+    );
+}
+
+#[test]
+fn opening_another_project_drops_both_behavior_halves() {
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(vec![script_behavior("Game.Mover")], None);
+    state.set_native_script_behaviors(vec![script_behavior("my_game::Spinner")]);
+
+    state.set_project("other", "/tmp/other", "ready");
+
+    assert!(behavior_names(&state).is_empty());
+}
+
+/// The attach list as the inspector reads it.
+fn behavior_names(state: &EditorState) -> Vec<String> {
+    state
+        .snapshot()
+        .script_behaviors
+        .into_iter()
+        .map(|behavior| behavior.full_name)
+        .collect()
+}
+
+#[test]
 fn attach_script_to_node_writes_and_detach_removes() {
     let (mut state, node_id) = world_with_script_behaviors(&["Game.SampleBehaviour"]);
 

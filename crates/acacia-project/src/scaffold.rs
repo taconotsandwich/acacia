@@ -8,6 +8,7 @@ use acacia_engine_packages::{
 };
 
 mod dotnet_project;
+mod rust_project;
 mod sample_templates;
 mod templates;
 
@@ -134,7 +135,14 @@ impl<'a> PackageScaffoldPlan<'a> {
 }
 
 fn sample_id_for_packages(engine_packages: &ResolvedEnginePackages) -> &'static str {
-    if engine_packages.contains("acacia-render3d") {
+    // Rust scripting wins over the renderer samples because only this sample
+    // ships the plugin crate and the `[native_plugins]` wiring that points at
+    // it. The enabled-packages list is rewritten after the copy anyway, so a
+    // request that mixes Rust scripting with a renderer still gets exactly the
+    // packages it asked for.
+    if engine_packages.contains("acacia-script-rs") {
+        "rust-minimal"
+    } else if engine_packages.contains("acacia-render3d") {
         "3d-minimal"
     } else if engine_packages.contains("acacia-render2d") {
         "2d-minimal"
@@ -184,7 +192,7 @@ fn create_project_from_sample(
     }
 
     copy_sample_tree(&template.source_dir, project_dir)?;
-    finalize_sample_project(project_dir, name, engine_paths)?;
+    finalize_sample_project(project_dir, name, &template.source_dir, engine_paths)?;
     if !skip_git_init {
         init_git(project_dir)?;
     }
@@ -228,10 +236,12 @@ fn should_skip_sample_entry(file_name: &OsStr) -> bool {
 fn finalize_sample_project(
     project_dir: &Path,
     name: &str,
+    template_dir: &Path,
     engine_paths: Option<&EnginePaths>,
 ) -> Result<(), ProjectError> {
     std::fs::create_dir_all(project_dir.join(".acacia-cache"))?;
     rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
+    rust_project::rewrite_native_plugin_dependency_paths(project_dir, template_dir)?;
 
     if project_has_csharp(project_dir)? {
         let namespace = csharp_project_namespace(name);

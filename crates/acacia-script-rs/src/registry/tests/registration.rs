@@ -27,8 +27,8 @@ fn round_trip_registers_and_thunks_work() {
     // The thunks under test ignore the context; back it with leaked storage so
     // its raw pointers stay valid for the duration of the test.
     let world: &'static mut World = Box::leak(Box::new(World::new()));
-    let ids: &'static ComponentIds = Box::leak(Box::new(ComponentIds::new()));
-    let mut cx = ScriptCtx::new(Entity::new(1, 1), 0.016, 0.02, 0.0, world, ids);
+    let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
+    let mut cx = ScriptCtx::new(Entity::new(1, 1), 0.016, 0.02, 0.0, world, seams);
     // SAFETY: `p` is aligned, Mover-sized storage; construct initializes it,
     // the update thunk mutates it, then drop tears it down exactly once.
     unsafe {

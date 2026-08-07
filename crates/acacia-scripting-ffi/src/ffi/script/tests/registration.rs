@@ -128,6 +128,57 @@ fn mismatched_blob_reregistration_fails_without_mutating_native_storage() {
 }
 
 #[test]
+fn register_type_refuses_an_id_a_rust_script_already_claims() {
+    let mut world = setup_world();
+    let mut claims = NativeScriptClaims::new();
+    claims.insert(ScriptTypeId::from(TYPE_ID), "my_game::TestScript");
+    world.insert_resource(claims);
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::InvalidArgument);
+
+    let error = acacia_scripting_core::error_buffer::peek_last_error();
+    assert!(
+        error.contains(FIELD_MAP_SCRIPT_NAME) && error.contains("my_game::TestScript"),
+        "the refusal must name both claimants: {error}"
+    );
+    assert!(
+        !world
+            .resource::<ScriptTypeMap>()
+            .is_registration_registered(ScriptTypeId::from(TYPE_ID)),
+        "a refused registration must leave the id unregistered"
+    );
+
+    // The reload path stages into a registration set instead of registering
+    // straight away, and the claim holds there too - so the colliding id never
+    // reaches the staged set the commit would promote.
+    assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
+    assert_eq!(register_type(TYPE_ID), StatusCode::InvalidArgument);
+    assert!(!world
+        .resource::<ScriptTypeMap>()
+        .is_registration_registered(ScriptTypeId::from(TYPE_ID)));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn register_type_accepts_an_id_no_rust_script_claims() {
+    let mut world = setup_world();
+    let mut claims = NativeScriptClaims::new();
+    claims.insert(ScriptTypeId::from(TYPE_ID), "my_game::TestScript");
+    world.insert_resource(claims);
+    set_world_ptr(&mut world as *mut World);
+
+    let unclaimed = FfiScriptTypeId(TYPE_ID.0 + 1);
+    assert_eq!(register_type(unclaimed), StatusCode::Ok);
+    assert!(world
+        .resource::<ScriptTypeMap>()
+        .is_registration_registered(ScriptTypeId::from(unclaimed)));
+
+    clear_world_ptr();
+}
+
+#[test]
 fn register_type_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);

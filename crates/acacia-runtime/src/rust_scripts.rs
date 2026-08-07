@@ -51,20 +51,17 @@ mod wiring {
         install_native_script_teardown_observer, native_script_fixed_update_key,
         native_script_late_update_key, native_script_update_key, register_script_components,
         resolve_script_access, run_native_fixed_update, run_native_late_update, run_native_update,
-        ForeignClaimTable, NativeScriptRegistry, ResourceAccessRegistry, ScriptManifest,
-        ScriptsManifestFn, NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-        NATIVE_SCRIPT_UPDATE_PHASE,
+        EventAccessRegistry, ForeignClaimTable, NativeScriptRegistry, ResourceAccessRegistry,
+        ScriptManifest, ScriptsManifestFn, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
     };
-    use acacia_scripting_core::time::TimeResource;
-    use acacia_scripting_core::ScriptReferenceFieldRegistry;
+    use acacia_scripting_core::schedule_sets::{
+        NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+    };
+    use acacia_scripting_core::time::{install_script_time, TimeResource};
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::ScriptTypeMap;
-
-    // Schedule set labels for the three native lifecycle systems. Distinct from the
-    // managed lifecycle-graph sets, so native and managed nodes never share a set.
-    const UPDATE_SET: &str = "acacia_native_scripts_update";
-    const FIXED_UPDATE_SET: &str = "acacia_native_scripts_fixed_update";
-    const LATE_UPDATE_SET: &str = "acacia_native_scripts_late_update";
+    use acacia_scripting_core::{NativeScriptClaims, ScriptReferenceFieldRegistry};
 
     /// Install-once guard and shared owner of the host-side registry.
     ///
@@ -215,6 +212,16 @@ mod wiring {
             return Ok(());
         }
 
+        // The reverse of the foreign-claims seam above: publish every Rust claim
+        // on the shared identity space so a C# script registering *after* this
+        // wiring - the editor Play order - is refused rather than booting on top
+        // of a Rust script's id.
+        let mut claims = NativeScriptClaims::new();
+        for entry in registry.iter() {
+            claims.insert(entry.type_id(), entry.name().as_str());
+        }
+        app.world.insert_resource(claims);
+
         let native_reference_fields = registry.script_reference_fields().map_err(|error| {
             format!("native Rust-script reference metadata is invalid: {error}")
         })?;
@@ -233,16 +240,37 @@ mod wiring {
         register_script_components(&mut app.world, &mut registry)
             .map_err(|err| format!("failed to register native Rust-script components: {err}"))?;
 
+        // Install the script-facing resource allowlist. Its accessors are
+        // instantiated *here*, in the host binary, which is what lets a script in a
+        // plugin dylib reach a resource at all: the plugin's own `TypeId` for a
+        // resource is a different number from the host's, so a script resolves by
+        // canonical name and calls the host's accessor. The same table gates
+        // declared access below, so a declaration and the runtime reach cannot
+        // disagree.
+        registry.set_resource_access(build_resource_access_registry());
+
+        // The same seam for event streams, which the world keys by `TypeId` too:
+        // the reader a script polls with is instantiated here, in the host, so a
+        // plugin-side event read reaches the host's real queue rather than a
+        // stream keyed by the plugin's own `TypeId` (which is always empty).
+        registry.set_event_access(build_event_access_registry());
+
         // Resolve each script's declared access into a real `acacia_ecs::Access`,
         // now that every script column exists (so a declaration naming a sibling
         // script type resolves). A bad declaration is a hard boot error naming the
         // script, the list, and the offending name. Exclusive scripts (no
         // declared access) are left untouched - the runner runs them alone.
-        let resource_access = build_resource_access_registry();
-        resolve_script_access(&app.world, &mut registry, &resource_access).map_err(|err| {
+        resolve_script_access(&app.world, &mut registry).map_err(|err| {
             format!("failed to resolve native Rust-script declared access: {err}")
         })?;
         app.world.insert_resource(reference_fields);
+
+        // Install the script clock before any script node: a script reads frame
+        // time as `cx.delta_time()` / `cx.resource::<TimeResource>()`, and this is
+        // the resource behind both. The managed C# host installs the same driver
+        // (keyed, so a build with both hosts still ticks it once); a Rust-only game
+        // has no managed host, so without this call the clock would never advance.
+        install_script_time(app);
 
         // Install a per-stage, access-carrying parallel node for every *declared*
         // script type (one that resolved an `Access`), so those scripts run
@@ -278,7 +306,7 @@ mod wiring {
         app.schedule.upsert_exclusive_system(
             NATIVE_SCRIPT_UPDATE_PHASE,
             native_script_update_key(),
-            UPDATE_SET,
+            NATIVE_SCRIPTS_UPDATE_SET,
             move |world| {
                 run_native_update(world, &update);
             },
@@ -288,7 +316,7 @@ mod wiring {
         app.schedule.upsert_exclusive_system(
             NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
             native_script_fixed_update_key(),
-            FIXED_UPDATE_SET,
+            NATIVE_SCRIPTS_FIXED_UPDATE_SET,
             move |world| {
                 run_native_fixed_update(world, &fixed);
             },
@@ -298,7 +326,7 @@ mod wiring {
         app.schedule.upsert_exclusive_system(
             NATIVE_SCRIPT_LATE_UPDATE_PHASE,
             native_script_late_update_key(),
-            LATE_UPDATE_SET,
+            NATIVE_SCRIPTS_LATE_UPDATE_SET,
             move |world| {
                 run_native_late_update(world, &late);
             },
@@ -367,12 +395,46 @@ mod wiring {
         let mut resources = ResourceAccessRegistry::new();
         // Engine frame time - the canonical script-facing resource (a script reads
         // it for delta/elapsed via `cx.resource::<TimeResource>()`).
-        resources.register::<TimeResource>("TimeResource");
+        resources.register::<TimeResource>();
         #[cfg(feature = "acacia-render")]
-        resources.register::<acacia_gpu::GraphicsRuntimeInfo>(
-            acacia_gpu::GraphicsRuntimeInfo::RESOURCE_NAME,
-        );
+        resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
+        // Input state, when the input package is in the graph.
+        #[cfg(feature = "acacia-input")]
+        resources.register::<acacia_input::InputResource>();
         resources
+    }
+
+    /// Build the event-name allowlist declared script access resolves against,
+    /// and that `cx.events::<E>()` reads through.
+    ///
+    /// The event twin of [`build_resource_access_registry`], for the same reason:
+    /// the engine keys event streams by [`TypeId`](std::any::TypeId) alone, so
+    /// this is the one honest source of "which stream does this name mean". Each
+    /// entry is registered here, in the host, so it carries the host's real
+    /// `TypeId` and a host-instantiated reader. A declared event name that is not
+    /// here is a hard load error.
+    ///
+    /// The set is the physics contact streams - the events gameplay code actually
+    /// reacts to - gated on the physics packages being in the graph. Exposing a
+    /// further event is one `register` line.
+    pub(super) fn build_event_access_registry() -> EventAccessRegistry {
+        // Unlike the resource set there is no unconditional entry, so with no
+        // physics package in the graph nothing registers and the binding is only
+        // read.
+        #[allow(unused_mut)]
+        let mut events = EventAccessRegistry::new();
+        #[cfg(feature = "acacia-physics3d")]
+        {
+            events.register::<acacia_physics3d::events::CollisionEvent3D>();
+            events.register::<acacia_physics3d::events::TriggerEvent3D>();
+            events.register::<acacia_physics3d::events::JointBrokenEvent3D>();
+        }
+        #[cfg(feature = "acacia-physics2d")]
+        {
+            events.register::<acacia_physics2d::events::CollisionEvent2D>();
+            events.register::<acacia_physics2d::events::TriggerEvent2D>();
+        }
+        events
     }
 
     /// Build the cross-language collision seam from the managed script table.
@@ -385,6 +447,11 @@ mod wiring {
     /// then boot with no foreign claims, exactly as a C#-less build needs. The ids
     /// are inserted directly (the map's keys are already the shared-space ids),
     /// which is the exact space `register_manifest` checks a Rust id against.
+    ///
+    /// This covers the managed-first boot order only - it is a snapshot taken
+    /// here, so a C# script registering later is not in it. That direction is
+    /// covered by the [`NativeScriptClaims`] resource this wiring publishes,
+    /// which the managed registration path checks against.
     #[cfg(feature = "scripting")]
     fn build_foreign_claims(app: &App) -> ForeignClaimTable {
         let mut foreign = ForeignClaimTable::new();

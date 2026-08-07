@@ -1,4 +1,4 @@
-use hashbrown::HashMap;
+use crate::hash::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::accessibility::AccessibilityState;
@@ -81,8 +81,8 @@ impl ActionMap {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
-            actions: HashMap::new(),
-            bindings: HashMap::new(),
+            actions: HashMap::default(),
+            bindings: HashMap::default(),
         }
     }
 }
@@ -104,10 +104,10 @@ pub struct ActionMapSet {
 impl ActionMapSet {
     pub fn new() -> Self {
         Self {
-            maps: HashMap::new(),
+            maps: HashMap::default(),
             schemes: Vec::new(),
             active_scheme: None,
-            value_schemas: HashMap::new(),
+            value_schemas: HashMap::default(),
         }
     }
 

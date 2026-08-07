@@ -29,6 +29,17 @@
 //!
 //! The tag set mirrors the `acacia_binary::Value` variants exactly, so an authored field
 //! table round-trips through [`encode_value_table`] losslessly.
+//!
+//! # Lists
+//!
+//! `Array` is also the encoding of a `Vec<T>` script field. It is deliberately
+//! *per-element* self-describing rather than "element tag + homogeneous
+//! payload": that costs one byte per element and buys the property that an empty
+//! array is a complete value. Nothing downstream has to recover an element type
+//! the authored `[]` never spelled - the encoder needs no schema, and the
+//! decoder learns the element type from the Rust field it is filling. The
+//! reader ([`crate::authored_fields::AuthoredScriptFields::read_list`]) is what
+//! enforces homogeneity, by decoding every element as the declared `T`.
 
 use std::fmt;
 

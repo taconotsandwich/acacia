@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_ecs::{Component, Entity, Parent, Schedule, World};
+use acacia_scripting_core::schedule_sets::NATIVE_SCRIPTS_UPDATE_SET;
 use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::ScriptTypeId;
 
@@ -23,8 +24,9 @@ use crate::__private::{access_list, access_name, EMPTY_ACCESS};
 use crate::abi::{AccessList, AccessName, ScriptRecord};
 use crate::access::{resolve_script_access, ResourceAccessRegistry};
 use crate::attach::attach_pending_native_scripts;
-use crate::callbacks::{FixedUpdate, LateUpdate, Start, Update};
+use crate::callbacks::{FixedUpdate, LateUpdate, OnDisable, OnEnable, Start, Update};
 use crate::ctx::ScriptCtx;
+use crate::lifecycle::{states_mut, NativeScriptStates};
 use crate::registry::NativeScriptRegistry;
 use crate::runners::run_native_update;
 use crate::schedule::{native_script_update_key, NATIVE_SCRIPT_UPDATE_PHASE};
@@ -52,7 +54,7 @@ macro_rules! record_decl {
             $name,
             deserialize_thunk::<$ty>,
             slots,
-            [$cr, $cw, $rr, $rw],
+            [$cr, $cw, $rr, $rw, EMPTY_ACCESS],
             EMPTY_FIELDS,
         )
     }};
@@ -115,8 +117,9 @@ fn setup(records: &[ScriptRecord]) -> (NativeScriptRegistry, World) {
         ..Default::default()
     });
     let mut resources = ResourceAccessRegistry::new();
-    resources.register::<TimeResource>("TimeResource");
-    resolve_script_access(&world, &mut registry, &resources).expect("declared access resolves");
+    resources.register::<TimeResource>();
+    registry.set_resource_access(resources);
+    resolve_script_access(&world, &mut registry).expect("declared access resolves");
     (registry, world)
 }
 

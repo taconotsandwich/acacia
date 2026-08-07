@@ -142,18 +142,28 @@ fn clone_thunk_deep_copies_and_is_independent() {
 
 #[test]
 fn field_metadata_round_trips_through_the_registry() {
-    // A record advertising two authored fields exactly as the derive emits
-    // them. The registry mirrors runtime schema without materializing defaults.
-    static FIELDS: [FieldMeta; 2] = [
+    // A record advertising three authored fields exactly as the derive emits
+    // them - including a `Vec<Vec3>`, which rides as the element kind plus the
+    // list flag. The registry mirrors runtime schema without materializing
+    // defaults.
+    static FIELDS: [FieldMeta; 3] = [
         FieldMeta {
             name_ptr: b"speed".as_ptr(),
             name_len: 5,
             kind: FieldKind::F32 as u32,
+            flags: 0,
         },
         FieldMeta {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
             kind: FieldKind::NodeRef as u32,
+            flags: 0,
+        },
+        FieldMeta {
+            name_ptr: b"waypoints".as_ptr(),
+            name_len: 9,
+            kind: FieldKind::Vec3 as u32,
+            flags: FIELD_FLAG_LIST,
         },
     ];
     let record = ScriptRecord {
@@ -170,11 +180,43 @@ fn field_metadata_round_trips_through_the_registry() {
         .get(ScriptTypeId::from_name("test_game::Mover"))
         .unwrap();
     let fields = entry.fields();
-    assert_eq!(fields.len(), 2);
+    assert_eq!(fields.len(), 3);
     assert_eq!(fields[0].name, "speed");
     assert_eq!(fields[0].kind, FieldKind::F32);
+    assert!(!fields[0].list);
     assert_eq!(fields[1].name, "target");
     assert_eq!(fields[1].kind, FieldKind::NodeRef);
+    assert!(!fields[1].list);
+    // The list field keeps its element kind and adds the arity, so a consumer
+    // that only understands kinds still reads `Vec3` here.
+    assert_eq!(fields[2].name, "waypoints");
+    assert_eq!(fields[2].kind, FieldKind::Vec3);
+    assert!(fields[2].list);
+}
+
+#[test]
+fn an_unknown_field_flag_is_rejected() {
+    // A flag bit this revision does not define must be refused rather than
+    // dropped: the plugin meant something by it that the host cannot honour.
+    static BAD_FIELDS: [FieldMeta; 1] = [FieldMeta {
+        name_ptr: b"mystery".as_ptr(),
+        name_len: 7,
+        kind: FieldKind::Bool as u32,
+        flags: 0b1010,
+    }];
+    let record = ScriptRecord {
+        fields: BAD_FIELDS.as_ptr(),
+        field_count: BAD_FIELDS.len(),
+        ..bare_record("test_game::Mover")
+    };
+    let m = manifest(std::slice::from_ref(&record));
+    let mut registry = NativeScriptRegistry::new();
+    // SAFETY: valid manifest for the call.
+    let err = unsafe { registry.register_manifest(&m, None) }.unwrap_err();
+    assert!(
+        matches!(&err, RegistryError::MalformedManifest { reason } if reason.contains("unknown field flags 0xa")),
+        "expected an unknown-field-flags error, got {err:?}"
+    );
 }
 
 #[test]
@@ -197,6 +239,7 @@ fn an_unknown_field_kind_is_rejected() {
         name_ptr: b"mystery".as_ptr(),
         name_len: 7,
         kind: 9999,
+        flags: 0,
     }];
     let record = ScriptRecord {
         fields: BAD_FIELDS.as_ptr(),
@@ -219,6 +262,7 @@ fn empty_field_name_is_rejected() {
         name_ptr: b"".as_ptr(),
         name_len: 0,
         kind: FieldKind::Bool as u32,
+        flags: 0,
     }];
     let record = ScriptRecord {
         fields: fields.as_ptr(),
@@ -240,6 +284,7 @@ fn reserved_metadata_field_name_is_rejected() {
         name_ptr: b"__acacia".as_ptr(),
         name_len: 8,
         kind: FieldKind::Bool as u32,
+        flags: 0,
     }];
     let record = ScriptRecord {
         fields: fields.as_ptr(),
@@ -262,11 +307,13 @@ fn duplicate_field_names_are_rejected() {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
             kind: FieldKind::NodeRef as u32,
+            flags: 0,
         },
         FieldMeta {
             name_ptr: b"target".as_ptr(),
             name_len: 6,
             kind: FieldKind::NodeRef as u32,
+            flags: 0,
         },
     ];
     let record = ScriptRecord {
@@ -309,4 +356,260 @@ fn assign_component_type_id_fills_the_slot() {
         .assign_component_type_id(unknown, ComponentTypeId(1))
         .unwrap_err();
     assert_eq!(err, RegistryError::NotRegistered { id: unknown });
+}
+
+// ---- execution_order, field defaults, layout claims ------------------------
+
+fn register_one(record: &ScriptRecord) -> Result<NativeScriptRegistry, RegistryError> {
+    let m = manifest(std::slice::from_ref(record));
+    let mut registry = NativeScriptRegistry::new();
+    // SAFETY: the record's pointers are all valid for the duration of the call.
+    unsafe { registry.register_manifest(&m, None) }?;
+    Ok(registry)
+}
+
+fn malformed_reason(err: &RegistryError, needle: &str) -> bool {
+    matches!(err, RegistryError::MalformedManifest { reason } if reason.contains(needle))
+}
+
+/// [`register_one`] for a record expected to be rejected.
+fn register_err(record: &ScriptRecord) -> RegistryError {
+    match register_one(record) {
+        Ok(_) => panic!("expected registration to fail"),
+        Err(err) => err,
+    }
+}
+
+#[test]
+fn execution_order_rides_registration() {
+    let record = ScriptRecord {
+        execution_order: -7,
+        ..mover_record("test_game::Mover")
+    };
+    let registry = register_one(&record).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    assert_eq!(entry.execution_order(), -7);
+
+    let registry = register_one(&mover_record("test_game::Neutral")).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Neutral"))
+        .unwrap();
+    assert_eq!(entry.execution_order(), 0);
+}
+
+static DEFAULTED_FIELDS: [FieldMeta; 2] = [
+    FieldMeta {
+        name_ptr: b"speed".as_ptr(),
+        name_len: 5,
+        kind: FieldKind::F32 as u32,
+        flags: 0,
+    },
+    FieldMeta {
+        name_ptr: b"tags".as_ptr(),
+        name_len: 4,
+        kind: FieldKind::String as u32,
+        flags: FIELD_FLAG_LIST,
+    },
+];
+
+/// A `bare_record` with the two `DEFAULTED_FIELDS` and the given defaults blob.
+fn defaulted_record(blob: &[u8]) -> ScriptRecord {
+    ScriptRecord {
+        fields: DEFAULTED_FIELDS.as_ptr(),
+        field_count: DEFAULTED_FIELDS.len(),
+        field_defaults: blob.as_ptr(),
+        field_defaults_len: blob.len(),
+        ..bare_record("test_game::Mover")
+    }
+}
+
+#[test]
+fn field_defaults_attach_to_their_declared_fields() {
+    let blob = encode_fields(&[
+        (String::from("speed"), AuthoredValue::Float(1.5)),
+        (
+            String::from("tags"),
+            AuthoredValue::Array(vec![AuthoredValue::Str(String::from("fast"))]),
+        ),
+    ]);
+    let registry = register_one(&defaulted_record(&blob)).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    let by_name = |name: &str| entry.fields().iter().find(|f| f.name == name).unwrap();
+    assert_eq!(by_name("speed").default, Some(AuthoredValue::Float(1.5)));
+    assert_eq!(
+        by_name("tags").default,
+        Some(AuthoredValue::Array(vec![AuthoredValue::Str(
+            String::from("fast")
+        )]))
+    );
+}
+
+#[test]
+fn a_field_missing_from_the_defaults_blob_stays_default_free() {
+    let blob = encode_fields(&[(String::from("speed"), AuthoredValue::Float(0.25))]);
+    let registry = register_one(&defaulted_record(&blob)).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    let tags = entry.fields().iter().find(|f| f.name == "tags").unwrap();
+    assert_eq!(tags.default, None);
+}
+
+#[test]
+fn a_defaults_key_without_a_declared_field_is_rejected() {
+    let blob = encode_fields(&[(String::from("ghost"), AuthoredValue::Bool(true))]);
+    let err = register_err(&defaulted_record(&blob));
+    assert!(
+        malformed_reason(&err, "carries unknown key `ghost`"),
+        "expected an unknown-defaults-key error, got {err:?}"
+    );
+}
+
+#[test]
+fn a_repeated_defaults_key_is_rejected() {
+    let blob = encode_fields(&[
+        (String::from("speed"), AuthoredValue::Float(1.0)),
+        (String::from("speed"), AuthoredValue::Float(2.0)),
+    ]);
+    let err = register_err(&defaulted_record(&blob));
+    assert!(
+        malformed_reason(&err, "repeats the key `speed`"),
+        "expected a repeated-defaults-key error, got {err:?}"
+    );
+}
+
+#[test]
+fn an_undecodable_defaults_blob_is_rejected() {
+    let err = register_err(&defaulted_record(b"not a tlv payload"));
+    assert!(
+        malformed_reason(&err, "not a valid payload"),
+        "expected an undecodable-blob error, got {err:?}"
+    );
+}
+
+#[test]
+fn a_default_of_the_wrong_kind_is_rejected() {
+    let blob = encode_fields(&[(
+        String::from("speed"),
+        AuthoredValue::Str(String::from("fast")),
+    )]);
+    let err = register_err(&defaulted_record(&blob));
+    assert!(
+        malformed_reason(&err, "default for field `speed` does not fit its declared kind"),
+        "expected a kind-mismatch error, got {err:?}"
+    );
+}
+
+static CLAIMED_RESOURCE: [AccessName; 1] = [AccessName {
+    ptr: b"test_game::Clock".as_ptr(),
+    len: 16,
+}];
+
+/// A `bare_record` declaring `resource_read(test_game::Clock)` with the given
+/// layout claims.
+fn claiming_record(claims: &'static [LayoutClaim]) -> ScriptRecord {
+    ScriptRecord {
+        resource_reads: AccessList {
+            names: CLAIMED_RESOURCE.as_ptr(),
+            count: CLAIMED_RESOURCE.len(),
+        },
+        layout_claims: claims.as_ptr(),
+        layout_claim_count: claims.len(),
+        ..bare_record("test_game::Mover")
+    }
+}
+
+#[test]
+fn layout_claims_ride_registration() {
+    static CLAIMS: [LayoutClaim; 1] = [LayoutClaim {
+        name: AccessName {
+            ptr: b"test_game::Clock".as_ptr(),
+            len: 16,
+        },
+        axis: CLAIM_AXIS_RESOURCE_READ,
+        size: 16,
+        align: 8,
+    }];
+    let registry = register_one(&claiming_record(&CLAIMS)).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    assert_eq!(
+        entry.layout_claims(),
+        [DeclaredLayoutClaim {
+            name: String::from("test_game::Clock"),
+            axis: AccessAxis::ResourceRead,
+            size: 16,
+            align: 8,
+        }]
+    );
+}
+
+#[test]
+fn a_claim_on_an_undeclared_name_is_rejected() {
+    static CLAIMS: [LayoutClaim; 1] = [LayoutClaim {
+        name: AccessName {
+            ptr: b"test_game::Ghost".as_ptr(),
+            len: 16,
+        },
+        axis: CLAIM_AXIS_RESOURCE_READ,
+        size: 8,
+        align: 8,
+    }];
+    let err = register_err(&claiming_record(&CLAIMS));
+    assert!(
+        malformed_reason(&err, "does not declare"),
+        "expected an undeclared-claim error, got {err:?}"
+    );
+}
+
+#[test]
+fn a_claim_with_an_unknown_axis_is_rejected() {
+    static CLAIMS: [LayoutClaim; 1] = [LayoutClaim {
+        name: AccessName {
+            ptr: b"test_game::Clock".as_ptr(),
+            len: 16,
+        },
+        axis: 9,
+        size: 8,
+        align: 8,
+    }];
+    let err = register_err(&claiming_record(&CLAIMS));
+    assert!(
+        malformed_reason(&err, "unknown axis 9"),
+        "expected an unknown-axis error, got {err:?}"
+    );
+}
+
+#[test]
+fn a_repeated_claim_is_rejected() {
+    static CLAIMS: [LayoutClaim; 2] = [
+        LayoutClaim {
+            name: AccessName {
+                ptr: b"test_game::Clock".as_ptr(),
+                len: 16,
+            },
+            axis: CLAIM_AXIS_RESOURCE_READ,
+            size: 16,
+            align: 8,
+        },
+        LayoutClaim {
+            name: AccessName {
+                ptr: b"test_game::Clock".as_ptr(),
+                len: 16,
+            },
+            axis: CLAIM_AXIS_RESOURCE_READ,
+            size: 16,
+            align: 8,
+        },
+    ];
+    let err = register_err(&claiming_record(&CLAIMS));
+    assert!(
+        malformed_reason(&err, "more than once"),
+        "expected a repeated-claim error, got {err:?}"
+    );
 }

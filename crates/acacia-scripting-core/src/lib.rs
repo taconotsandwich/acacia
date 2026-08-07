@@ -34,10 +34,12 @@ mod managed_packet_identity;
 pub mod managed_phase_dispatch;
 #[cfg(feature = "managed")]
 pub mod managed_script_store;
+pub mod native_script_claims;
 pub mod node_guard;
 pub mod pending_script_fields;
 #[cfg(feature = "managed-data")]
 pub mod reference_table;
+pub mod schedule_sets;
 pub mod script_commands;
 #[cfg(feature = "managed")]
 pub mod script_fatal;
@@ -58,7 +60,7 @@ pub mod time;
 #[cfg(feature = "managed")]
 pub mod types;
 
-pub use authored_fields::{AuthoredFieldError, AuthoredScriptFields};
+pub use authored_fields::{AuthoredElement, AuthoredFieldError, AuthoredScriptFields};
 #[cfg(feature = "managed")]
 pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
 #[cfg(feature = "managed")]
@@ -92,6 +94,7 @@ pub use managed_script_store::{
     ClonedManagedScript, ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError,
     ManagedScriptStoreRevisions,
 };
+pub use native_script_claims::NativeScriptClaims;
 #[cfg(feature = "managed-data")]
 pub use pending_script_fields::PendingScriptFieldOrigin;
 pub use pending_script_fields::{PendingScriptFields, PENDING_SCRIPT_FIELDS_COMPONENT_NAME};

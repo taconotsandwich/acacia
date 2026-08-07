@@ -134,6 +134,41 @@ impl BackgroundWorkCoordinator {
         }
     }
 
+    /// Start the Build Plugins job with play deferred until it succeeds.
+    ///
+    /// `follow_up_script_build` chains a Build Scripts job onto the plugin build
+    /// and passes the deferred play on to it, so a project that authors both C#
+    /// and Rust reaches play with both halves current from a single decision.
+    pub(super) fn start_native_plugin_build_for_play(
+        &self,
+        window: &MainWindow,
+        session: &Rc<RefCell<EditorSession>>,
+        ui: &UiResources,
+        follow_up_script_build: bool,
+    ) -> ScriptBuildStart {
+        let mut owner = self.state.borrow_mut();
+        match owner.as_mut() {
+            Some(state) => state.builds.start_native_plugin_build(
+                window,
+                session,
+                ui.floating_windows(),
+                ui.thumbnails(),
+                true,
+                follow_up_script_build,
+            ),
+            None => ScriptBuildStart {
+                result: EditorCommandResult::failed(
+                    "Background work is shut down.",
+                    "build",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Jobs],
+                ),
+                job_id: None,
+                worker_started: false,
+            },
+        }
+    }
+
     pub(super) fn start_platform_build(
         &self,
         window: &MainWindow,

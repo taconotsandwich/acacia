@@ -10,15 +10,20 @@
 //! scripts.
 
 use std::alloc::{alloc, dealloc, Layout};
+use std::mem::{align_of, size_of};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World};
 use acacia_script_rs::{
-    combine, export_scripts, script, Awake, Callback, ComponentIds, FieldKind, FixedUpdate,
-    LateUpdate, NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx,
-    ScriptName, Start, Update,
+    combine, export_scripts, script, AccessAxis, Awake, Callback, FixedUpdate, LateUpdate,
+    NativeScriptRegistry, NodeRef, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName,
+    ScriptSeams, Start, Update,
 };
-use acacia_scripting_core::{encode_fields, AuthoredValue};
+use acacia_scripting_core::glam::Vec3;
+
+// The `#[field]` contract - metadata, list stamping, the deserialize thunk, and
+// baked defaults - is asserted in [`fields`].
+mod fields;
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
 
@@ -72,8 +77,9 @@ impl OnDestroy for Full {
     }
 }
 
-/// A partial script: only `Update` + `OnDestroy`.
-#[script]
+/// A partial script: only `Update` + `OnDestroy`, with an authored
+/// `execution_order` the manifest must carry.
+#[script(execution_order(-3))]
 #[derive(Default, Clone)]
 struct Mover {
     ticks: u32,
@@ -108,16 +114,63 @@ struct Holder {
     _internal: bool,
 }
 
-/// Declares access on all four axes (and no callbacks).
+/// A zero-callback holder of `Vec<T>` `#[field]`s, one per element flavour the
+/// collection rule admits: a fixed-width scalar, a heap-owning `String`, an
+/// array-shaped glam vector, and a reference. Every one of these must be
+/// accepted by the derive and stamped into the manifest as its *element* kind
+/// plus the list flag.
+#[script]
+#[derive(Default, Clone)]
+struct Collector {
+    #[field]
+    weights: Vec<f32>,
+    #[field]
+    tags: Vec<String>,
+    #[field]
+    waypoints: Vec<Vec3>,
+    #[field]
+    targets: Vec<NodeRef>,
+    // A scalar alongside the lists, so the manifest has to keep the two apart.
+    #[field]
+    label: String,
+}
+
+/// The resource and event types the access-declaring scripts below name. The
+/// derive bakes a layout claim per resource/event access entry, so those axes'
+/// names must be real in-scope types (the component axes stay name-only:
+/// `Position` and friends below have no type here).
+struct Time {
+    _elapsed: f64,
+}
+struct Score {
+    _points: u64,
+}
+struct Bumped {
+    _by: u32,
+}
+struct Scored {
+    _amount: u32,
+}
+
+/// Declares access on every axis (and no callbacks).
 #[script(access(
     read(Position, Velocity),
     write(Health),
     resource_read(Time),
-    resource_write(Score)
+    resource_write(Score),
+    event_read(Bumped, Scored)
 ))]
 #[derive(Default, Clone)]
 struct Accessor {
     _hp: f32,
+}
+
+/// Declares only an event read - the axis on its own has to be enough to make a
+/// script declared rather than exclusive.
+#[script(access(event_read(Bumped)))]
+#[derive(Default, Clone)]
+struct Listener {
+    _seen: u32,
 }
 
 static DROP_COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -147,7 +200,7 @@ export_scripts!();
 // --- Harness ---------------------------------------------------------------
 
 /// The number of `#[script]` types declared above.
-const SCRIPT_COUNT: usize = 5;
+const SCRIPT_COUNT: usize = 7;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")
@@ -179,8 +232,8 @@ fn ctx() -> ScriptCtx {
     // These thunk-dispatch tests never touch the world; back the context with
     // leaked storage so the raw pointers it holds stay valid for the test.
     let world: &'static mut World = Box::leak(Box::new(World::new()));
-    let ids: &'static ComponentIds = Box::leak(Box::new(ComponentIds::new()));
-    ScriptCtx::new(Entity::new(7, 1), 0.016, 0.02, 1.0, world, ids)
+    let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
+    ScriptCtx::new(Entity::new(7, 1), 0.016, 0.02, 1.0, world, seams)
 }
 
 // --- Tests -----------------------------------------------------------------
@@ -189,7 +242,15 @@ fn ctx() -> ScriptCtx {
 fn manifest_registers_every_script() {
     let registry = load();
     assert_eq!(registry.len(), SCRIPT_COUNT);
-    for ty in ["Full", "Mover", "Holder", "Accessor", "Spy"] {
+    for ty in [
+        "Full",
+        "Mover",
+        "Holder",
+        "Collector",
+        "Accessor",
+        "Listener",
+        "Spy",
+    ] {
         assert!(
             registry.contains(id_of(&derived(ty))),
             "{ty} should be registered under its derived name"
@@ -298,87 +359,6 @@ fn construct_and_drop_thunks_round_trip() {
 }
 
 #[test]
-fn deserialize_thunk_applies_authored_fields() {
-    let registry = load();
-
-    // A no-`#[field]` script: an empty payload is OK and changes nothing.
-    let mover = registry.get(id_of(&derived("Mover"))).unwrap();
-    let mut mv = Mover::default();
-    let empty = encode_fields(&[]);
-    // SAFETY: live instance; `empty` is a canonical empty field-TLV payload and
-    // is valid for its length.
-    let status = unsafe {
-        (mover.deserialize())((&mut mv as *mut Mover).cast(), empty.as_ptr(), empty.len())
-    };
-    assert!(status.is_ok());
-    assert_eq!(mv.ticks, 0);
-
-    // A script with `#[field]`s: the authored values are read onto the instance,
-    // and the non-`#[field]` member is left at its Default. The runtime feeds the
-    // thunk the TLV wire bytes the pack/staging path produces, not TOML text, so
-    // the payload is authored as TLV here too.
-    let holder = registry.get(id_of(&derived("Holder"))).unwrap();
-    let payload = encode_fields(&[
-        ("label".to_string(), AuthoredValue::Integer(7)),
-        ("name".to_string(), AuthoredValue::Str("knob".to_string())),
-    ]);
-    let mut h = Holder::default();
-    // SAFETY: live instance; `payload` is valid for its length.
-    let status = unsafe {
-        (holder.deserialize())(
-            (&mut h as *mut Holder).cast(),
-            payload.as_ptr(),
-            payload.len(),
-        )
-    };
-    assert!(status.is_ok());
-    assert_eq!(h.label, 7);
-    assert_eq!(h.name, "knob");
-    assert!(h.target.is_unset(), "an unauthored reference stays unset");
-    assert!(!h._internal, "a non-#[field] member stays Default");
-
-    // A wrong-typed authored value (a string where `label: u32` is expected) is a
-    // hard field-type mismatch, even though the TLV itself decodes cleanly.
-    let bad = encode_fields(&[(
-        "label".to_string(),
-        AuthoredValue::Str("not a number".to_string()),
-    )]);
-    let mut h2 = Holder::default();
-    // SAFETY: live instance; `bad` is valid for its length.
-    let status =
-        unsafe { (holder.deserialize())((&mut h2 as *mut Holder).cast(), bad.as_ptr(), bad.len()) };
-    assert_eq!(
-        status,
-        acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH
-    );
-}
-
-#[test]
-fn the_derive_emits_runtime_field_metadata() {
-    let registry = load();
-    let holder = registry.get(id_of(&derived("Holder"))).unwrap();
-
-    // Field metadata is emitted in declaration order, each with the right kind -
-    // including the reference field's `NodeRef` kind. The non-`#[field]` member
-    // (`_internal`) is absent.
-    let fields = holder.fields();
-    let named: Vec<(&str, FieldKind)> = fields.iter().map(|f| (f.name.as_str(), f.kind)).collect();
-    assert_eq!(
-        named,
-        [
-            ("label", FieldKind::U32),
-            ("name", FieldKind::String),
-            ("target", FieldKind::NodeRef),
-        ]
-    );
-
-    // A field-less script emits no field metadata. Missing authored values stay
-    // absent so construction applies the script's real `Default` at runtime.
-    let mover = registry.get(id_of(&derived("Mover"))).unwrap();
-    assert!(mover.fields().is_empty());
-}
-
-#[test]
 fn declared_access_lists_round_trip() {
     let registry = load();
     let accessor = registry.get(id_of(&derived("Accessor"))).unwrap();
@@ -386,5 +366,75 @@ fn declared_access_lists_round_trip() {
     assert_eq!(accessor.component_writes(), ["Health"]);
     assert_eq!(accessor.resource_reads(), ["Time"]);
     assert_eq!(accessor.resource_writes(), ["Score"]);
+    assert_eq!(accessor.event_reads(), ["Bumped", "Scored"]);
     assert!(!accessor.is_exclusive());
+}
+
+/// An event read alone is a declaration, so it alone makes a script declared -
+/// the derive must carry the axis into the record for the host to see it.
+#[test]
+fn an_event_read_alone_makes_a_script_declared() {
+    let registry = load();
+    let listener = registry.get(id_of(&derived("Listener"))).unwrap();
+    assert_eq!(listener.event_reads(), ["Bumped"]);
+    assert!(listener.component_reads().is_empty());
+    assert!(listener.resource_reads().is_empty());
+    assert!(!listener.is_exclusive());
+}
+
+#[test]
+fn execution_order_rides_the_manifest() {
+    let registry = load();
+    let mover = registry.get(id_of(&derived("Mover"))).unwrap();
+    assert_eq!(mover.execution_order(), -3);
+    // Unannotated scripts default to 0.
+    let full = registry.get(id_of(&derived("Full"))).unwrap();
+    assert_eq!(full.execution_order(), 0);
+}
+
+#[test]
+fn resource_and_event_access_bakes_layout_claims() {
+    let registry = load();
+    let accessor = registry.get(id_of(&derived("Accessor"))).unwrap();
+    let claims: Vec<(&str, AccessAxis, usize, usize)> = accessor
+        .layout_claims()
+        .iter()
+        .map(|c| (c.name.as_str(), c.axis, c.size, c.align))
+        .collect();
+    // One claim per resource/event entry, carrying this compilation graph's
+    // layout for the named type; the component axes carry none (a component
+    // name may be a sibling script's name, which is not a resolvable path).
+    assert_eq!(
+        claims,
+        [
+            (
+                "Time",
+                AccessAxis::ResourceRead,
+                size_of::<Time>(),
+                align_of::<Time>()
+            ),
+            (
+                "Score",
+                AccessAxis::ResourceWrite,
+                size_of::<Score>(),
+                align_of::<Score>()
+            ),
+            (
+                "Bumped",
+                AccessAxis::EventRead,
+                size_of::<Bumped>(),
+                align_of::<Bumped>()
+            ),
+            (
+                "Scored",
+                AccessAxis::EventRead,
+                size_of::<Scored>(),
+                align_of::<Scored>()
+            ),
+        ]
+    );
+
+    // A claim-less script's table is empty, not absent-with-garbage.
+    let full = registry.get(id_of(&derived("Full"))).unwrap();
+    assert!(full.layout_claims().is_empty());
 }

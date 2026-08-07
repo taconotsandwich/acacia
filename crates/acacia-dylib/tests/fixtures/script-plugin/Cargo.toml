@@ -11,4 +11,9 @@ crate-type = ["cdylib"]
 [dependencies]
 acacia-core = { path = "../../../../acacia-core" }
 acacia-dylib = { path = "../../../" }
+# `default-features = false` drops the `gilrs` gamepad backend: this fixture only
+# reads `InputResource`, and the backend pulls in a native input stack the plugin
+# never uses. It does not touch `InputResource`'s layout, which has to match the
+# host's for the declared resource-read claim to resolve.
+acacia-input = { path = "../../../../acacia-input", default-features = false }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }

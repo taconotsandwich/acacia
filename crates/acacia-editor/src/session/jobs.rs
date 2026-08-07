@@ -24,6 +24,10 @@ pub enum EditorJobKind {
     SaveWorld,
     ImportAssets,
     BuildScripts,
+    /// Compiling the project's native Rust plugin crates - the other half of a
+    /// project's compiled code, and a first-class kind for the same reason
+    /// `BuildScripts` is: play mode refuses to enter without it.
+    BuildNativePlugins,
     Custom(String),
 }
 

@@ -1,4 +1,4 @@
-use hashbrown::HashSet;
+use crate::hash::HashSet;
 
 use crate::control_path::ControlId;
 
@@ -16,9 +16,9 @@ pub struct MouseState {
 impl MouseState {
     pub fn new() -> Self {
         Self {
-            down_this_frame: HashSet::new(),
-            held: HashSet::new(),
-            up_this_frame: HashSet::new(),
+            down_this_frame: HashSet::default(),
+            held: HashSet::default(),
+            up_this_frame: HashSet::default(),
             position: [0.0, 0.0],
             delta: [0.0, 0.0],
             scroll_delta: [0.0, 0.0],

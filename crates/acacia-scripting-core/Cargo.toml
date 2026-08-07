@@ -20,10 +20,17 @@ managed-data = [
     "dep:uuid",
 ]
 managed = ["managed-data", "dep:acacia-loader", "dep:dashmap", "dep:tracing"]
+# The host-side script clock: the one driver that mirrors the engine frame time
+# into `TimeResource`. It needs the `App`/`Time` types, so it carries the
+# `acacia-app` edge and is opt-in - the plugin side of Rust scripting links this
+# crate with `default-features = false` and must never drag the app layer into a
+# script dylib. Every scripting host (managed C# and native Rust) turns it on.
+host-time = ["dep:acacia-app"]
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
 
 [dependencies]
+acacia-app = { path = "../acacia-app", default-features = false, optional = true }
 acacia-asset = { path = "../acacia-asset", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
