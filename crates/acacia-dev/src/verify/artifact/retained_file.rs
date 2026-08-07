@@ -350,6 +350,7 @@ impl DirectoryEntryBinding {
         })
     }
 
+    #[cfg_attr(target_os = "linux", allow(clippy::unnecessary_cast))]
     fn verify(&self, description: &str, path: &Path) -> Result<(), String> {
         let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
         let result = unsafe {

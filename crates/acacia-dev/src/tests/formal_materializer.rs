@@ -42,10 +42,7 @@ fn formal_materializer_and_gate_keep_the_exact_enforcement_contract() {
         ]
     );
     assert!(
-        !steps[1]
-            .args
-            .iter()
-            .any(|argument| *argument == "--report-only"),
+        !steps[1].args.contains(&"--report-only"),
         "the release gate must propagate an incomplete structural verdict"
     );
     assert_eq!(
