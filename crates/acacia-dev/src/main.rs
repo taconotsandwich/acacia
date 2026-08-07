@@ -328,7 +328,11 @@ fn collect_generated_csharp_files(
             continue;
         };
         let path = entry.path();
-        if path.is_dir() {
+        if entry
+            .file_type()
+            .map_err(|err| format!("read dir {}: {err}", dir.display()))?
+            .is_dir()
+        {
             if name == "bin" || name == "obj" {
                 continue;
             }
