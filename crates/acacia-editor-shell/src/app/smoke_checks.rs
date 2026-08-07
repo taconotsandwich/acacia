@@ -263,9 +263,7 @@ pub(super) fn smoke_assert_inspector_paths(
                 "node-asset target type should identify a node asset",
             ));
         }
-        if inspector.get_inspector_target_source().as_str()
-            != format!("Node Asset: {asset_name}")
-        {
+        if inspector.get_inspector_target_source().as_str() != format!("Node Asset: {asset_name}") {
             return Err(smoke_error(
                 "node-asset target source should identify the selected asset",
             ));
@@ -291,9 +289,7 @@ pub(super) fn smoke_assert_inspector_paths(
             return Err(smoke_error("Inspector target did not match selected asset"));
         }
         if inspector.get_inspector_target_source().as_str() != "Asset" {
-            return Err(smoke_error(
-                "asset target source did not identify an asset",
-            ));
+            return Err(smoke_error("asset target source did not identify an asset"));
         }
         if bridge.get_inspector_target_type().as_str() != "asset" {
             return Err(smoke_error(
