@@ -63,7 +63,10 @@ pub(super) fn kind_of(value: &AuthoredValue) -> &'static str {
 // ---- Scalar conversions ----------------------------------------------------
 
 /// A `bool`.
-pub(super) fn bool_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<bool, AuthoredFieldError> {
+pub(super) fn bool_value(
+    value: &AuthoredValue,
+    slot: Slot<'_>,
+) -> Result<bool, AuthoredFieldError> {
     match value {
         AuthoredValue::Bool(b) => Ok(*b),
         other => Err(mismatch(
@@ -90,7 +93,10 @@ pub(super) fn string_value(
 }
 
 /// A `char`: a single-character string, or an integer code point.
-pub(super) fn char_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<char, AuthoredFieldError> {
+pub(super) fn char_value(
+    value: &AuthoredValue,
+    slot: Slot<'_>,
+) -> Result<char, AuthoredFieldError> {
     match value {
         AuthoredValue::Str(s) => {
             let mut chars = s.chars();
@@ -103,16 +109,18 @@ pub(super) fn char_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<char, 
                 )),
             }
         }
-        AuthoredValue::Integer(n) => u32::try_from(*n)
-            .ok()
-            .and_then(char::from_u32)
-            .ok_or_else(|| {
-                mismatch(
-                    slot,
-                    "char",
-                    format!("{n} is not a valid Unicode scalar value"),
-                )
-            }),
+        AuthoredValue::Integer(n) => {
+            u32::try_from(*n)
+                .ok()
+                .and_then(char::from_u32)
+                .ok_or_else(|| {
+                    mismatch(
+                        slot,
+                        "char",
+                        format!("{n} is not a valid Unicode scalar value"),
+                    )
+                })
+        }
         other => Err(mismatch(
             slot,
             "char",
@@ -159,13 +167,10 @@ pub(super) fn u64_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<u64, Au
     match value {
         AuthoredValue::Integer(n) => u64::try_from(*n)
             .map_err(|_| mismatch(slot, "u64", format!("value {n} is out of range for u64"))),
-        AuthoredValue::Str(s) => s.trim().parse::<u64>().map_err(|_| {
-            mismatch(
-                slot,
-                "u64",
-                format!("string {s:?} is not a u64 in decimal"),
-            )
-        }),
+        AuthoredValue::Str(s) => s
+            .trim()
+            .parse::<u64>()
+            .map_err(|_| mismatch(slot, "u64", format!("string {s:?} is not a u64 in decimal"))),
         other => Err(mismatch(
             slot,
             "u64",

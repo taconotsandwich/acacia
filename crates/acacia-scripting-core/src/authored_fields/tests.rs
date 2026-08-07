@@ -210,7 +210,10 @@ fn lists_read_every_supported_element_kind() {
         "waypoints = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]\n",
         "spins = [[0.0, 0.0, 0.0, 1.0]]\n",
     ));
-    assert_eq!(f.read_list::<bool>("flags").unwrap(), Some(vec![true, false]));
+    assert_eq!(
+        f.read_list::<bool>("flags").unwrap(),
+        Some(vec![true, false])
+    );
     assert_eq!(f.read_list::<i32>("counts").unwrap(), Some(vec![1, 2, 3]));
     assert_eq!(f.read_list::<u8>("counts").unwrap(), Some(vec![1, 2, 3]));
     assert_eq!(
@@ -225,7 +228,10 @@ fn lists_read_every_supported_element_kind() {
         f.read_list::<String>("names").unwrap(),
         Some(vec!["alpha".to_owned(), "beta".to_owned()])
     );
-    assert_eq!(f.read_list::<char>("initials").unwrap(), Some(vec!['a', 'b']));
+    assert_eq!(
+        f.read_list::<char>("initials").unwrap(),
+        Some(vec!['a', 'b'])
+    );
     // The large-`u64` decimal-string escape hatch works per element too.
     assert_eq!(f.read_list::<u64>("big").unwrap(), Some(vec![u64::MAX, 7]));
     assert_eq!(

@@ -130,10 +130,7 @@ fn list_values_round_trip_including_the_empty_list() {
     let input = entries(vec![
         (
             "speeds",
-            AuthoredValue::Array(vec![
-                AuthoredValue::Float(1.5),
-                AuthoredValue::Float(-0.25),
-            ]),
+            AuthoredValue::Array(vec![AuthoredValue::Float(1.5), AuthoredValue::Float(-0.25)]),
         ),
         (
             "names",
@@ -150,17 +147,25 @@ fn list_values_round_trip_including_the_empty_list() {
 
 #[test]
 fn an_empty_list_is_a_tag_and_a_zero_count() {
-    let bytes = encode_fields(&entries(vec![(
-        "e",
-        AuthoredValue::Array(Vec::new()),
-    )]));
+    let bytes = encode_fields(&entries(vec![("e", AuthoredValue::Array(Vec::new()))]));
     assert_eq!(
         bytes,
         [
             FIELD_TLV_FORMAT, //
-            1, 0, 0, 0, // one entry
-            1, 0, 0, 0, b'e', // key
-            TAG_ARRAY, 0, 0, 0, 0, // an array of nothing
+            1,
+            0,
+            0,
+            0, // one entry
+            1,
+            0,
+            0,
+            0,
+            b'e', // key
+            TAG_ARRAY,
+            0,
+            0,
+            0,
+            0, // an array of nothing
         ]
     );
 }
