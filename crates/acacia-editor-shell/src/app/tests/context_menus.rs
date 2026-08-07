@@ -185,7 +185,7 @@ fn popup_search_fields_park_root_focus_before_show() {
 /// blurs the field at the swap and re-arms the shortcut roots. It does NOT by
 /// itself decide where the in-flight edit goes — `changed has-focus` runs
 /// deferred, after the sinks — which is why the blur commit is additionally
-/// identity-stamped (see `blur_commits_are_identity_stamped`).
+/// identity-stamped (see `equal_value_selection_swap_keeps_edits_on_the_captured_identity`).
 #[test]
 fn refresh_funnels_park_text_focus_before_target_swaps() {
     let surface_sync_src = include_str!("../surface_sync.rs");

@@ -221,7 +221,6 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 vec![
                     "tests::help_text_is_stable",
                     "app::screenshot_harness::callback::headless_slint_callbacks_drive_exact_product_state_transitions",
-                    "app::screenshot_harness::callback::deferred_inspector_blur_never_commits_to_an_equal_value_replacement_target",
                     "app::tests::floating_wiring::every_panel_action_is_installed_through_the_shared_action_surface",
                     "app::screenshot_harness::surface_placement::node_active_toggle_is_reachable_only_from_the_inspector_header",
                     "app::tests::inspector_wiring::equal_value_selection_swap_keeps_edits_on_the_captured_identity",
