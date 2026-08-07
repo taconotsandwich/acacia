@@ -1,7 +1,6 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    process::Command,
 };
 
 use syn::{
@@ -541,37 +540,16 @@ where
 }
 
 fn rust_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let output = Command::new("git")
-        .current_dir(root)
-        .args([
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-            "*.rs",
-        ])
-        .output()
-        .map_err(|err| format!("list Rust source files: {err}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "list Rust source files failed with {}",
-            output.status
-        ));
-    }
-
-    let mut files = BTreeSet::new();
-    for bytes in output.stdout.split(|byte| *byte == 0) {
-        if bytes.is_empty() {
-            continue;
-        }
-        let relative = PathBuf::from(
-            std::str::from_utf8(bytes)
-                .map_err(|_| "git returned a non-UTF-8 workspace path".to_string())?,
-        );
-        if root.join(&relative).is_file() {
-            files.insert(relative);
-        }
-    }
+    let files = crate::git_source_files::enumerate(
+        root,
+        ["*.rs"],
+        "list Rust source files",
+        "git returned a non-UTF-8 workspace path",
+        |command| command.output(),
+        |relative| {
+            let relative = PathBuf::from(relative);
+            root.join(&relative).is_file().then_some(relative)
+        },
+    )?;
     Ok(files.into_iter().collect())
 }

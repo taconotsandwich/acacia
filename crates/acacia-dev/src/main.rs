@@ -17,6 +17,7 @@ mod coverage;
 mod deny;
 mod engine_packages;
 mod formal;
+mod git_source_files;
 mod import_artifacts;
 mod inspect;
 mod line_cap;
