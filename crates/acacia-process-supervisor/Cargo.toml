@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [target.'cfg(unix)'.dependencies]
-libc = "=0.2.186"
+libc = "=0.2.189"
 
 [dev-dependencies]
 tempfile.workspace = true

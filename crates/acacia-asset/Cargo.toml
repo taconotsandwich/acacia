@@ -18,7 +18,7 @@ authoring = [
 [dependencies]
 acacia-binary = { path = "../acacia-binary", optional = true, default-features = false }
 acacia-core = { path = "../acacia-core" }
-libc = { version = "=0.2.186", optional = true }
+libc = { version = "=0.2.189", optional = true }
 sha2 = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
@@ -29,7 +29,7 @@ uuid.workspace = true
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 insta = { workspace = true }
-libc = "=0.2.186"
+libc = "=0.2.189"
 serde_json.workspace = true
 sha2.workspace = true
 tempfile = { workspace = true }
