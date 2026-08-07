@@ -6,7 +6,12 @@ mod actions;
 mod basic;
 mod dependencies;
 mod editor;
+#[cfg(feature = "acacia-graph")]
+mod graph;
 mod supervisor;
+
+#[cfg(feature = "acacia-graph")]
+pub(crate) use graph::EditorGraphCompiler;
 
 pub(crate) const PACKAGE_MULTI_OUTPUT: &str = "acacia-test-import-multi-output";
 pub(crate) const PACKAGE_SHRINKING_OUTPUT: &str = "acacia-test-import-shrinking-output";
