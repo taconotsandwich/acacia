@@ -10,10 +10,16 @@ use syn::{
     Attribute, Expr, ExprPath, Item, ItemFn, Macro, Token,
 };
 
+#[path = "source_text_ratchet/file_walk.rs"]
+mod file_walk;
 #[path = "source_text_ratchet/ledger.rs"]
 mod ledger;
+#[path = "source_text_ratchet/required_tests.rs"]
+mod required_tests;
+#[path = "source_text_ratchet/test_inventory.rs"]
+mod test_inventory;
 
-use ledger::LEGACY_SOURCE_TEXT_TESTS;
+use {file_walk::rust_files, ledger::LEGACY_SOURCE_TEXT_TESTS};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct FunctionId {
@@ -28,6 +34,11 @@ struct FunctionFacts {
     test_call_site: Option<String>,
     includes_source_text: bool,
     references: Vec<CallPath>,
+}
+
+struct ParsedSource {
+    path: PathBuf,
+    syntax: syn::File,
 }
 
 #[derive(Clone, Debug)]
@@ -253,15 +264,26 @@ fn constant_source_contract() {
 }
 
 fn repository_inventory(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let sources = repository_parsed_sources(root)?;
+    let functions = functions_from_parsed_sources(&sources);
+    Ok(source_text_inventory(&functions))
+}
+
+fn repository_parsed_sources(root: &Path) -> Result<Vec<ParsedSource>, String> {
     let paths = rust_files(root)?;
     let mut sources = Vec::with_capacity(paths.len());
     for relative in paths {
         let path = root.join(&relative);
         let source = std::fs::read_to_string(&path)
             .map_err(|err| format!("read {}: {err}", path.display()))?;
-        sources.push((relative, source));
+        let syntax = syn::parse_file(&source)
+            .map_err(|err| format!("parse {}: {err}", relative.display()))?;
+        sources.push(ParsedSource {
+            path: relative,
+            syntax,
+        });
     }
-    inventory_from_owned_sources(&sources)
+    Ok(sources)
 }
 
 fn inventory_from_sources(sources: &[(&str, &str)]) -> Result<Vec<(String, String)>, String> {
@@ -275,33 +297,59 @@ fn inventory_from_sources(sources: &[(&str, &str)]) -> Result<Vec<(String, Strin
 fn inventory_from_owned_sources(
     sources: &[(PathBuf, String)],
 ) -> Result<Vec<(String, String)>, String> {
-    let mut functions = Vec::new();
-    for (path, source) in sources {
-        let syntax =
-            syn::parse_file(source).map_err(|err| format!("parse {}: {err}", path.display()))?;
-        let (scope, module) = source_scope(path);
-        collect_functions(path, &scope, &module, &syntax.items, &mut functions);
-    }
+    let sources = parse_owned_sources(sources)?;
+    let functions = functions_from_parsed_sources(&sources);
+    Ok(source_text_inventory(&functions))
+}
 
-    let index = function_index(&functions);
+fn parse_owned_sources(sources: &[(PathBuf, String)]) -> Result<Vec<ParsedSource>, String> {
+    sources
+        .iter()
+        .map(|(path, source)| {
+            let syntax = syn::parse_file(source)
+                .map_err(|err| format!("parse {}: {err}", path.display()))?;
+            Ok(ParsedSource {
+                path: path.clone(),
+                syntax,
+            })
+        })
+        .collect()
+}
+
+fn functions_from_parsed_sources(sources: &[ParsedSource]) -> Vec<FunctionFacts> {
+    let mut functions = Vec::new();
+    for source in sources {
+        let (scope, module) = source_scope(&source.path);
+        collect_functions(
+            &source.path,
+            &scope,
+            &module,
+            &source.syntax.items,
+            &mut functions,
+        );
+    }
+    functions
+}
+
+fn source_text_inventory(functions: &[FunctionFacts]) -> Vec<(String, String)> {
+    let index = function_index(functions);
     let mut inventory = BTreeSet::new();
-    for function in &functions {
+    for function in functions {
         let Some(call_site) = function.test_call_site.as_ref() else {
             continue;
         };
-        if reaches_source_text(&function.id, &index, &functions, &mut BTreeSet::new()) {
-            let path = call_site
-                .split_once("::")
-                .map(|(path, _)| path)
-                .unwrap_or(call_site);
-            let test = call_site
-                .strip_prefix(path)
-                .and_then(|suffix| suffix.strip_prefix("::"))
-                .unwrap_or_default();
-            inventory.insert((path.to_string(), test.to_string()));
+        if reaches_source_text(&function.id, &index, functions, &mut BTreeSet::new()) {
+            if let Some(test) = split_test_call_site(call_site) {
+                inventory.insert(test);
+            }
         }
     }
-    Ok(inventory.into_iter().collect())
+    inventory.into_iter().collect()
+}
+
+fn split_test_call_site(call_site: &str) -> Option<(String, String)> {
+    let (path, test) = call_site.split_once("::")?;
+    Some((path.to_string(), test.to_string()))
 }
 
 fn collect_functions(
@@ -537,19 +585,4 @@ where
             })
         })
         .collect()
-}
-
-fn rust_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let files = crate::git_source_files::enumerate(
-        root,
-        ["*.rs"],
-        "list Rust source files",
-        "git returned a non-UTF-8 workspace path",
-        |command| command.output(),
-        |relative| {
-            let relative = PathBuf::from(relative);
-            root.join(&relative).is_file().then_some(relative)
-        },
-    )?;
-    Ok(files.into_iter().collect())
 }
