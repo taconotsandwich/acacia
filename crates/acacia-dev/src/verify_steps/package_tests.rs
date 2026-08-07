@@ -168,6 +168,18 @@ fn editor_package_test_step() -> Step {
             .unix_only(),
             LibtestSuite::new(
                 "acacia-editor",
+                CargoTestTarget::IntegrationTest("headless_panel_consumer"),
+                vec![
+                    "binds_every_registry_descriptor_to_owned_headless_state",
+                    "presentation_panels_hold_both_public_surface_kinds",
+                    "registration_rejects_each_single_missing_panel",
+                    "route_actions_drive_hint_scoped_panel_projections",
+                ],
+                4,
+            )
+            .unix_only(),
+            LibtestSuite::new(
+                "acacia-editor",
                 CargoTestTarget::IntegrationTest("hud_corpus_round_trip"),
                 vec!["hud_corpus_round_trip"],
                 1,
@@ -436,6 +448,10 @@ fn editor_filtered_suites(
         empty_libtest_suite(
             "acacia-editor",
             CargoTestTarget::IntegrationTest("hud_corpus_round_trip"),
+        ),
+        empty_libtest_suite(
+            "acacia-editor",
+            CargoTestTarget::IntegrationTest("headless_panel_consumer"),
         ),
     ]
 }
