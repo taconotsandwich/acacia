@@ -27,7 +27,9 @@ impl ViewportRenderer {
     pub fn new(width: u32, height: u32) -> Self {
         #[cfg(test)]
         let gpu = crate::viewport_world::shared_test_gpu();
-        #[cfg(not(test))]
+        #[cfg(all(not(test), feature = "editor-package-acacia-render"))]
+        let gpu = crate::viewport_world::app::create_editor_gpu().ok();
+        #[cfg(all(not(test), not(feature = "editor-package-acacia-render")))]
         let gpu = None;
         Self::new_with_optional_gpu(width, height, gpu)
     }
