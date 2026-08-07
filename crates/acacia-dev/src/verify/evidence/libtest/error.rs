@@ -197,25 +197,46 @@ test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
     }
 
     #[test]
-    fn listed_failed_summary_reaches_required_name_policy() {
+    fn failed_summary_reaches_required_name_policy() {
         let stdout = "\
 running 1 test
 test other_behavior ... FAILED
 
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 ";
-        let error = qualify_libtest_with_ledger(
+        let error = qualify_libtest(
             STEP_ID,
             &target(vec!["required_behavior"]),
             false,
             Some(stdout),
             Some(STDERR),
-            &[entry("other_behavior")],
         )
-        .expect_err("a listed red suite must still check required names");
+        .expect_err("an unlisted red suite must still check required names");
 
         assert!(matches!(error, LibtestError::PolicyMismatch(_)));
         assert!(error.to_string().contains("was not discovered"), "{error}");
+    }
+
+    #[test]
+    fn fabricated_required_name_precedes_unlisted_failure() {
+        let error = qualify_libtest_with_ledger(
+            STEP_ID,
+            &target(vec!["proves_behavior", "fabricated_behavior"]),
+            false,
+            Some(PARTIALLY_FAILING_STDOUT),
+            Some(STDERR),
+            &[],
+        )
+        .expect_err("a fabricated required name must precede an unlisted failure");
+
+        assert!(matches!(error, LibtestError::PolicyMismatch(_)));
+        assert!(
+            error
+                .to_string()
+                .contains("required libtest `fabricated_behavior` was not discovered"),
+            "{error}"
+        );
+        assert!(!error.to_string().contains("failed without tolerance"));
     }
 
     #[test]

@@ -223,7 +223,7 @@ fn qualify_required_suites(
             "cargo test target identity mismatch: expected {expected:?}, observed {observed:?}"
         )));
     }
-    let tolerated = reconcile_with(step_id, ledger, observed_tests(observation, identities))?;
+    let tolerance = reconcile_with(step_id, ledger, observed_tests(observation, identities));
     for requirement in requirements {
         let outcome = requirement.current_outcome().ok_or_else(|| {
             LibtestError::policy_mismatch(
@@ -256,7 +256,8 @@ fn qualify_required_suites(
                 .collect::<Vec<_>>();
             let is_tolerated_failure = statuses == [TestStatus::Failed]
                 && is_listed(ledger, step_id, &descriptor, required);
-            if !is_tolerated_failure {
+            let defer_unlisted_failure = statuses == [TestStatus::Failed] && tolerance.is_err();
+            if !is_tolerated_failure && !defer_unlisted_failure {
                 require_passed_statuses(
                     required,
                     &statuses,
@@ -264,50 +265,52 @@ fn qualify_required_suites(
                 )?;
             }
         }
-        let passed_names = suite
-            .tests
-            .iter()
-            .filter_map(|(name, status)| {
-                (*status == TestStatus::Passed).then_some(name.to_string())
-            })
-            .collect::<Vec<_>>();
-        if outcome.required_tests.len() == outcome.expected_executed {
-            let expected_passed = outcome
-                .required_tests
+        if tolerance.is_ok() {
+            let passed_names = suite
+                .tests
                 .iter()
-                .copied()
-                .filter(|required| suite.tests.get(*required) == Some(&TestStatus::Passed))
-                .collect::<BTreeSet<_>>();
-            let observed_passed = passed_names
-                .iter()
-                .map(String::as_str)
-                .collect::<BTreeSet<_>>();
-            if observed_passed != expected_passed {
-                return Err(LibtestError::policy_mismatch(format!(
-                    "cargo test target `{descriptor}` passed names {observed_passed:?}; expected exactly {expected_passed:?}"
-                )));
+                .filter_map(|(name, status)| {
+                    (*status == TestStatus::Passed).then_some(name.to_string())
+                })
+                .collect::<Vec<_>>();
+            if outcome.required_tests.len() == outcome.expected_executed {
+                let expected_passed = outcome
+                    .required_tests
+                    .iter()
+                    .copied()
+                    .filter(|required| suite.tests.get(*required) == Some(&TestStatus::Passed))
+                    .collect::<BTreeSet<_>>();
+                let observed_passed = passed_names
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<BTreeSet<_>>();
+                if observed_passed != expected_passed {
+                    return Err(LibtestError::policy_mismatch(format!(
+                        "cargo test target `{descriptor}` passed names {observed_passed:?}; expected exactly {expected_passed:?}"
+                    )));
+                }
             }
-        }
-        let actual_digest = libtest_passed_digest(&passed_names);
-        match outcome.passed_inventory_digest {
-            Some(expected_digest)
-                if expected_digest == super::PENDING_PASSED_INVENTORY_DIGEST =>
-            {
-                return Err(LibtestError::policy_mismatch(format!(
-                    "cargo test target `{descriptor}` still has a pending passed-inventory SHA-256; actual `{actual_digest}`"
-                )))
+            let actual_digest = libtest_passed_digest(&passed_names);
+            match outcome.passed_inventory_digest {
+                Some(expected_digest)
+                    if expected_digest == super::PENDING_PASSED_INVENTORY_DIGEST =>
+                {
+                    return Err(LibtestError::policy_mismatch(format!(
+                        "cargo test target `{descriptor}` still has a pending passed-inventory SHA-256; actual `{actual_digest}`"
+                    )))
+                }
+                Some(expected_digest) if actual_digest != expected_digest => {
+                    return Err(LibtestError::policy_mismatch(format!(
+                        "cargo test target `{descriptor}` passed-inventory SHA-256 was `{actual_digest}`; expected `{expected_digest}`"
+                    )))
+                }
+                None if outcome.required_tests.len() != outcome.expected_executed => {
+                    return Err(LibtestError::policy_mismatch(format!(
+                        "cargo test target `{descriptor}` omitted the required passed-inventory SHA-256; actual `{actual_digest}`"
+                    )))
+                }
+                _ => {}
             }
-            Some(expected_digest) if actual_digest != expected_digest => {
-                return Err(LibtestError::policy_mismatch(format!(
-                    "cargo test target `{descriptor}` passed-inventory SHA-256 was `{actual_digest}`; expected `{expected_digest}`"
-                )))
-            }
-            None if outcome.required_tests.len() != outcome.expected_executed => {
-                return Err(LibtestError::policy_mismatch(format!(
-                    "cargo test target `{descriptor}` omitted the required passed-inventory SHA-256; actual `{actual_digest}`"
-                )))
-            }
-            _ => {}
         }
         let ignored = suite
             .tests
@@ -338,6 +341,7 @@ fn qualify_required_suites(
             )));
         }
     }
+    let tolerated = tolerance?;
     validate_failed_summaries(observation)?;
     Ok(tolerated)
 }
