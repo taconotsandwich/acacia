@@ -4,16 +4,15 @@ import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { ToolButton } from "../widgets.slint";
 import { TransportCluster } from "../transport.slint";
+import { ViewportContract } from "viewport_contract.slint";
 
 // Live engine viewport panel: the rendered frame scaled to fit the full panel.
 // The black background shows through letterboxing. The viewport carries no
 // status footer of its own; context text lives in the main window's status bar.
 //
 // Content only — the titled frame / tab header is supplied by whatever docks it.
-// All data and input flow through the EditorBridge global so a re-tabbed panel
-// needs no per-instance sync: it reads the frame/status, publishes its on-screen
-// pixel size (so main.rs resizes the offscreen target to match), and emits the
-// pointer/scroll/key callbacks that drive the editor camera.
+// Panel-only data and input flow through ViewportContract; shared context,
+// play/selection state, and chrome-fired actions remain on EditorBridge.
 
 // Slim vertical rule that separates the tool clusters inside the overlay pill.
 // A fixed-height 1px line with a couple px of vertical inset; y centers it in
@@ -42,25 +41,25 @@ export component ViewportPanel inherits Rectangle {
         // Report the on-screen size so main.rs resizes the render target to
         // match the panel.
         init => {
-            EditorBridge.viewport-px-width = self.width;
-            EditorBridge.viewport-px-height = self.height;
+            ViewportContract.viewport-px-width = self.width;
+            ViewportContract.viewport-px-height = self.height;
         }
         changed width => {
-            EditorBridge.viewport-px-width = self.width;
+            ViewportContract.viewport-px-width = self.width;
         }
         changed height => {
-            EditorBridge.viewport-px-height = self.height;
+            ViewportContract.viewport-px-height = self.height;
         }
         Image {
             visible: root.has-preview;
-            source: EditorBridge.viewport-frame;
+            source: ViewportContract.viewport-frame;
             image-fit: contain;
             width: 100%;
             height: 100%;
         }
         Image {
             visible: root.world-context;
-            source: EditorBridge.viewport-overlay-frame;
+            source: ViewportContract.viewport-overlay-frame;
             image-fit: contain;
             width: 100%;
             height: 100%;
@@ -99,11 +98,11 @@ export component ViewportPanel inherits Rectangle {
             // TouchArea below.
             focus-scope := FocusScope {
                 key-pressed(event) => {
-                    EditorBridge.viewport-key(event.text, true);
+                    ViewportContract.viewport-key(event.text, true);
                     accept
                 }
                 key-released(event) => {
-                    EditorBridge.viewport-key(event.text, false);
+                    ViewportContract.viewport-key(event.text, false);
                     accept
                 }
             }
@@ -114,7 +113,7 @@ export component ViewportPanel inherits Rectangle {
                         if (event.kind == PointerEventKind.down) {
                             focus-scope.focus();
                         }
-                        EditorBridge.viewport-pointer(
+                        ViewportContract.viewport-pointer(
                             event.button == PointerEventButton.left ? "left"
                                 : event.button == PointerEventButton.right ? "right"
                                 : event.button == PointerEventButton.middle ? "middle"
@@ -131,10 +130,10 @@ export component ViewportPanel inherits Rectangle {
                     }
                 }
                 moved => {
-                    EditorBridge.viewport-moved(self.mouse-x, self.mouse-y);
+                    ViewportContract.viewport-moved(self.mouse-x, self.mouse-y);
                 }
                 scroll-event(event) => {
-                    EditorBridge.viewport-scroll(event.delta-y);
+                    ViewportContract.viewport-scroll(event.delta-y);
                     accept
                 }
             }
@@ -150,7 +149,7 @@ export component ViewportPanel inherits Rectangle {
                         ? DragAction.copy : DragAction.none
                 }
                 dropped(event) => {
-                    EditorActions.drop-asset-onto-viewport(
+                    ViewportContract.drop-asset-onto-viewport(
                         EditorActions.asset-drag-id(event.data),
                         event.position.x, event.position.y);
                     DragAction.copy
@@ -183,43 +182,43 @@ export component ViewportPanel inherits Rectangle {
                         icon: Icons.select;
                         tooltip: "Select tool";
                         enabled: !EditorBridge.is-playing;
-                        active: EditorBridge.active-tool == 0;
+                        active: ViewportContract.active-tool == 0;
                         clicked => {
-                            EditorActions.set-tool(0);
+                            ViewportContract.set-tool(0);
                         }
                     }
                     ToolButton {
                         icon: Icons.move;
                         tooltip: "Move tool";
                         enabled: !EditorBridge.is-playing;
-                        active: EditorBridge.active-tool == 1;
+                        active: ViewportContract.active-tool == 1;
                         clicked => {
-                            EditorActions.set-tool(1);
+                            ViewportContract.set-tool(1);
                         }
                     }
                     ToolButton {
                         icon: Icons.rotate;
                         tooltip: "Rotate tool";
                         enabled: !EditorBridge.is-playing;
-                        active: EditorBridge.active-tool == 2;
+                        active: ViewportContract.active-tool == 2;
                         clicked => {
-                            EditorActions.set-tool(2);
+                            ViewportContract.set-tool(2);
                         }
                     }
                     ToolButton {
                         icon: Icons.scale;
                         tooltip: "Scale tool";
                         enabled: !EditorBridge.is-playing;
-                        active: EditorBridge.active-tool == 3;
+                        active: ViewportContract.active-tool == 3;
                         clicked => {
-                            EditorActions.set-tool(3);
+                            ViewportContract.set-tool(3);
                         }
                     }
                     // View-mode cluster, owned by shared acacia-render and only
                     // present when that surface is available. The divider is
                     // nested inside the same gate so it appears with the switch
                     // it introduces.
-                    if EditorBridge.can-use-render-view-mode: Rectangle {
+                    if ViewportContract.can-use-render-view-mode: Rectangle {
                         HorizontalLayout {
                             spacing: 1px;
                             PillDivider { }
@@ -229,27 +228,27 @@ export component ViewportPanel inherits Rectangle {
                                     icon: Icons.cube;
                                     tooltip: "3D view";
                                     enabled: !EditorBridge.is-playing;
-                                    active: EditorBridge.viewport-view-mode == 0;
+                                    active: ViewportContract.viewport-view-mode == 0;
                                     clicked => {
-                                        EditorBridge.set-viewport-view-mode(0);
+                                        ViewportContract.set-viewport-view-mode(0);
                                     }
                                 }
                                 ToolButton {
                                     icon: Icons.grid;
                                     tooltip: "2D view";
                                     enabled: !EditorBridge.is-playing;
-                                    active: EditorBridge.viewport-view-mode == 1;
+                                    active: ViewportContract.viewport-view-mode == 1;
                                     clicked => {
-                                        EditorBridge.set-viewport-view-mode(1);
+                                        ViewportContract.set-viewport-view-mode(1);
                                     }
                                 }
-                                if EditorBridge.can-use-navigation-overlay && EditorBridge.viewport-view-mode == 0: ToolButton {
+                                if ViewportContract.can-use-navigation-overlay && ViewportContract.viewport-view-mode == 0: ToolButton {
                                     icon: Icons.tilemap;
                                     tooltip: "Navigation overlay";
                                     enabled: !EditorBridge.is-playing;
-                                    active: EditorBridge.navigation-overlay-visible;
+                                    active: ViewportContract.navigation-overlay-visible;
                                     clicked => {
-                                        EditorBridge.set-navigation-overlay-visible(!EditorBridge.navigation-overlay-visible);
+                                        ViewportContract.set-navigation-overlay-visible(!ViewportContract.navigation-overlay-visible);
                                     }
                                 }
                             }

@@ -22,8 +22,8 @@ use super::viewport_input::wire_viewport_input;
 use super::world_actions::wire_world_actions;
 use super::ActionContext;
 
-/// Install every action callback declared on the [`crate::EditorActions`] and
-/// [`crate::EditorBridge`] globals.
+/// Install every action callback declared on the shared shell globals and the
+/// per-panel contract globals.
 ///
 /// Slint globals are per-component-instance, so this whole table runs once per
 /// window the editor owns: the main window at startup and every floating panel

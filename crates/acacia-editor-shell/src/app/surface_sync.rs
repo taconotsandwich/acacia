@@ -3,7 +3,7 @@ use acacia_editor::state::EditorPanelSnapshot;
 use slint::{ComponentHandle, SharedString};
 
 use crate::thumbnails::ThumbnailCache;
-use crate::{dock, EditorBridge, MainWindow, Tooltips};
+use crate::{dock, EditorBridge, GameViewContract, MainWindow, Tooltips};
 
 use super::floating_windows::FloatingWindows;
 use super::surface_projection::copy_panel_view_state;
@@ -261,11 +261,11 @@ pub(super) fn sync_game_view_camera_status_surfaces(
 ) {
     let status = SharedString::from(status);
     window
-        .global::<EditorBridge>()
+        .global::<GameViewContract>()
         .set_game_view_camera_status(status.clone());
     floating_windows.for_each(|floating| {
         floating
-            .global::<EditorBridge>()
+            .global::<GameViewContract>()
             .set_game_view_camera_status(status.clone());
     });
 }

@@ -12,13 +12,13 @@ fn editor_viewports_use_the_explicit_wgpu_rhi_context() {
 
 #[test]
 fn viewport_and_asset_preview_compose_authoring_overlays_separately() {
-    let bridge = super::bridge_ui_source();
+    let viewport_contract = include_str!("../../../ui/panels/viewport_contract.slint");
     let asset_preview_contract = include_str!("../../../ui/panels/asset_preview_contract.slint");
     let viewport = include_str!("../../../ui/panels/viewport.slint");
     let asset_preview = include_str!("../../../ui/panels/asset_preview.slint");
 
-    assert!(bridge.contains("viewport-overlay-frame"));
+    assert!(viewport_contract.contains("viewport-overlay-frame"));
     assert!(asset_preview_contract.contains("asset-preview-overlay-frame"));
-    assert!(viewport.contains("source: EditorBridge.viewport-overlay-frame"));
+    assert!(viewport.contains("source: ViewportContract.viewport-overlay-frame"));
     assert!(asset_preview.contains("source: AssetPreviewContract.asset-preview-overlay-frame"));
 }

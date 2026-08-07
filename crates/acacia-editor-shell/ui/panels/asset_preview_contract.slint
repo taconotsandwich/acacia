@@ -2,11 +2,11 @@
 // status its sink publishes, the rendered frames the shell pushes, the
 // zoom/mode geometry the panel owns, and the two actions it fires. Asset
 // Preview is the asset-local authoring surface for Asset Structure, so it has
-// its own frame/size/status and never steals the world Viewport: the
-// `viewport-context-*` triple and `viewport-frame` stay on EditorBridge. The
-// selection it previews is shared too and stays there: `selected-asset-path`
-// (part of its content key) and the `asset-structure-*` row the preview
-// resolves through AssetStructureContract.
+// its own frame/size/status and never steals the world Viewport. The shared
+// `viewport-context-*` state stays on EditorBridge; the world presentation now
+// lives on ViewportContract. The selection it previews is shared too and stays
+// on EditorBridge: `selected-asset-path` (part of its content key), while the
+// `asset-structure-*` row it resolves lives on AssetStructureContract.
 //
 // Like every Slint global this is per-component-instance, so MAIN and each
 // floating panel window carry their own copy: the sink layer publishes into the

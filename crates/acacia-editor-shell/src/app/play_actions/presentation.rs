@@ -6,7 +6,7 @@ use acacia_editor_protocol::routes::PlayAction;
 use slint::ComponentHandle;
 
 use crate::dock::bind::DockState;
-use crate::{EditorBridge, MainWindow};
+use crate::{GameViewContract, MainWindow};
 
 use super::super::floating_windows::FloatingWindows;
 use super::super::game_view::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
@@ -177,11 +177,11 @@ impl PlayPresentation {
             ViewportSurfaceMetrics::from_logical(world_width_logical, world_height_logical, scale);
         let play_surface =
             ViewportSurfaceMetrics::from_logical(play_width_logical, play_height_logical, scale);
-        let bridge = window.global::<EditorBridge>();
+        let game_view = window.global::<GameViewContract>();
         let play_render_surface = game_view_render_metrics_with_fallback(
             play_surface,
             world_surface,
-            bridge.get_game_view_profile_index(),
+            game_view.get_game_view_profile_index(),
             scale,
         );
 

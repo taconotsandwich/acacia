@@ -1,10 +1,12 @@
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::ComponentHandle;
 
+use crate::dock::sinks::BridgeSurface;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
     dock, AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
-    FloatingPanelWindow, InspectorContract, LogContract, MainWindow, WorldHierarchyContract,
+    FloatingPanelWindow, GameViewContract, InspectorContract, LogContract, MainWindow,
+    ViewportContract, WorldHierarchyContract,
 };
 
 /// Mirror MAIN's UI-owned view state onto one floating panel window.
@@ -15,34 +17,26 @@ use crate::{
 /// adds its own `copy_*_view_state` here, and the floating copies keep tracking
 /// MAIN exactly as they did while the state lived on the bridge.
 pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelWindow) {
-    copy_bridge_view_state(
-        &source.global::<EditorBridge>(),
-        &target.global::<EditorBridge>(),
-    );
+    let source_surfaces = source.panel_surfaces();
+    let target_surfaces = target.panel_surfaces();
+    copy_bridge_view_state(source_surfaces.bridge(), target_surfaces.bridge());
     copy_world_hierarchy_view_state(
-        &source.global::<WorldHierarchyContract>(),
-        &target.global::<WorldHierarchyContract>(),
+        source_surfaces.world_hierarchy(),
+        target_surfaces.world_hierarchy(),
     );
     copy_asset_structure_view_state(
-        &source.global::<AssetStructureContract>(),
-        &target.global::<AssetStructureContract>(),
+        source_surfaces.asset_structure(),
+        target_surfaces.asset_structure(),
     );
-    copy_inspector_view_state(
-        &source.global::<InspectorContract>(),
-        &target.global::<InspectorContract>(),
-    );
-    copy_assets_view_state(
-        &source.global::<AssetsContract>(),
-        &target.global::<AssetsContract>(),
-    );
+    copy_inspector_view_state(source_surfaces.inspector(), target_surfaces.inspector());
+    copy_assets_view_state(source_surfaces.assets(), target_surfaces.assets());
     copy_asset_preview_view_state(
-        &source.global::<AssetPreviewContract>(),
-        &target.global::<AssetPreviewContract>(),
+        source_surfaces.asset_preview(),
+        target_surfaces.asset_preview(),
     );
-    copy_log_view_state(
-        &source.global::<LogContract>(),
-        &target.global::<LogContract>(),
-    );
+    copy_log_view_state(source_surfaces.log(), target_surfaces.log());
+    copy_viewport_view_state(source_surfaces.viewport(), target_surfaces.viewport());
+    copy_game_view_state(source_surfaces.game_view(), target_surfaces.game_view());
 }
 
 fn copy_world_hierarchy_view_state(
@@ -108,14 +102,29 @@ fn copy_log_view_state(source: &LogContract<'_>, target: &LogContract<'_>) {
     target.set_log_collapse_duplicates(source.get_log_collapse_duplicates());
 }
 
+fn copy_viewport_view_state(source: &ViewportContract<'_>, target: &ViewportContract<'_>) {
+    target.set_active_tool(source.get_active_tool());
+    target.set_can_use_render_view_mode(source.get_can_use_render_view_mode());
+    target.set_viewport_view_mode(source.get_viewport_view_mode());
+    target.set_can_use_navigation_overlay(source.get_can_use_navigation_overlay());
+    target.set_navigation_overlay_visible(source.get_navigation_overlay_visible());
+}
+
+fn copy_game_view_state(source: &GameViewContract<'_>, target: &GameViewContract<'_>) {
+    target.set_game_view_profiles(source.get_game_view_profiles());
+    target.set_game_view_profile_index(source.get_game_view_profile_index());
+    target.set_game_view_profile_aspect(source.get_game_view_profile_aspect());
+    target.set_game_view_stats(source.get_game_view_stats());
+    target.set_game_view_frame(source.get_game_view_frame());
+    target.set_game_view_camera_status(source.get_game_view_camera_status());
+}
+
 fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
     target.set_viewport_context_kind(source.get_viewport_context_kind());
     target.set_viewport_context_label(source.get_viewport_context_label());
     target.set_viewport_context_detail(source.get_viewport_context_detail());
     target.set_viewport_context_message(source.get_viewport_context_message());
     target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
-    target.set_viewport_view_mode(source.get_viewport_view_mode());
-    target.set_navigation_overlay_visible(source.get_navigation_overlay_visible());
     target.set_graph_has_document(source.get_graph_has_document());
     target.set_graph_asset_name(source.get_graph_asset_name());
     target.set_graph_domain_label(source.get_graph_domain_label());
@@ -151,13 +160,10 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_ui_document_selected_asset_id(source.get_ui_document_selected_asset_id());
     target.set_ui_document_selected_element_id(source.get_ui_document_selected_element_id());
     target.set_ui_document_section_collapsed(source.get_ui_document_section_collapsed());
-    target.set_active_tool(source.get_active_tool());
     target.set_reparent_mark_status(source.get_reparent_mark_status());
     target.set_reparent_marked_node_id(source.get_reparent_marked_node_id());
     target.set_can_create_world_2d(source.get_can_create_world_2d());
     target.set_can_create_world_3d(source.get_can_create_world_3d());
-    target.set_can_use_render_view_mode(source.get_can_use_render_view_mode());
-    target.set_can_use_navigation_overlay(source.get_can_use_navigation_overlay());
     target.set_is_playing(source.get_is_playing());
     target.set_is_paused(source.get_is_paused());
     target.set_play_state_label(source.get_play_state_label());
@@ -167,12 +173,6 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_can_step_frame(source.get_can_step_frame());
     target.set_is_building(source.get_is_building());
     target.set_text_input_focused(source.get_text_input_focused());
-    target.set_game_view_profiles(source.get_game_view_profiles());
-    target.set_game_view_profile_index(source.get_game_view_profile_index());
-    target.set_game_view_profile_aspect(source.get_game_view_profile_aspect());
-    target.set_game_view_stats(source.get_game_view_stats());
-    target.set_game_view_frame(source.get_game_view_frame());
-    target.set_game_view_camera_status(source.get_game_view_camera_status());
 }
 
 pub(super) fn bind_menu_models(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
@@ -188,11 +188,13 @@ pub(super) fn sync_all_surfaces_to_floating(
     snapshot: &EditorPanelSnapshot,
     thumbnails: &ThumbnailCache,
 ) {
-    let source = window.global::<EditorBridge>();
-    let target = floating.global::<EditorBridge>();
+    let source_viewport = window.global::<ViewportContract>();
+    let target_viewport = floating.global::<ViewportContract>();
+    let source_game_view = window.global::<GameViewContract>();
+    let target_game_view = floating.global::<GameViewContract>();
     copy_panel_view_state(window, floating);
     dock::sinks::sync_all(floating, snapshot, thumbnails);
-    target.set_viewport_frame(source.get_viewport_frame());
-    target.set_viewport_overlay_frame(source.get_viewport_overlay_frame());
-    target.set_game_view_frame(source.get_game_view_frame());
+    target_viewport.set_viewport_frame(source_viewport.get_viewport_frame());
+    target_viewport.set_viewport_overlay_frame(source_viewport.get_viewport_overlay_frame());
+    target_game_view.set_game_view_frame(source_game_view.get_game_view_frame());
 }

@@ -10,7 +10,7 @@ import { AssetRow, FolderRow } from "../theme.slint";
 // create/import/refresh actions the menu bars also fire, `open-asset` and
 // `reimport-asset` the Inspector rows fire, `asset-drag-id` (the drop side of
 // the drag, decoded by the hierarchy, the Inspector reference rows and the
-// viewport), and `drop-asset-onto-viewport`.
+// viewport). The Viewport's own drop action lives on ViewportContract.
 //
 // Like every Slint global this is per-component-instance, so MAIN and each
 // floating panel window carry their own copy: the sink layer publishes into the

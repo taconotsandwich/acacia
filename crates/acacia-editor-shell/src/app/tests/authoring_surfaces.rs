@@ -112,6 +112,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     let region_src = super::dock_region_ui_source();
     let hierarchy_src = super::hierarchy_ui_source();
     let viewport_src = include_str!("../../../ui/panels/viewport.slint");
+    let viewport_contract_src = include_str!("../../../ui/panels/viewport_contract.slint");
     let asset_preview_src = include_str!("../../../ui/panels/asset_preview.slint");
     let asset_preview_contract_src =
         include_str!("../../../ui/panels/asset_preview_contract.slint");
@@ -135,8 +136,6 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
         "viewport-context-message",
         "viewport-context-has-preview",
         "callback set-viewport-context(string)",
-        "viewport-view-mode",
-        "callback set-viewport-view-mode(int)",
     ] {
         assert!(
             bridge_src.contains(token),
@@ -155,16 +154,19 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     );
     assert!(
         viewport_src.contains("property <bool> world-context")
-            && viewport_src.contains("source: EditorBridge.viewport-frame")
+            && viewport_src.contains("source: ViewportContract.viewport-frame")
             && viewport_src.contains("if root.world-context: Rectangle")
             && viewport_src.contains("enabled: root.world-context && EditorBridge.has-selection"),
         "ViewportPanel must remain the world authoring surface with world input/actions"
     );
     assert!(
-        viewport_src.contains("EditorBridge.set-viewport-view-mode(0)")
-            && viewport_src.contains("EditorBridge.set-viewport-view-mode(1)")
-            && viewport_src.contains("active: EditorBridge.viewport-view-mode == 0")
-            && viewport_src.contains("active: EditorBridge.viewport-view-mode == 1")
+        viewport_contract_src.contains("export global ViewportContract")
+            && viewport_contract_src.contains("viewport-view-mode")
+            && viewport_contract_src.contains("callback set-viewport-view-mode(int)")
+            && viewport_src.contains("ViewportContract.set-viewport-view-mode(0)")
+            && viewport_src.contains("ViewportContract.set-viewport-view-mode(1)")
+            && viewport_src.contains("active: ViewportContract.viewport-view-mode == 0")
+            && viewport_src.contains("active: ViewportContract.viewport-view-mode == 1")
             && viewport_src.contains("icon: Icons.cube")
             && viewport_src.contains("icon: Icons.grid")
             && viewport_input_src.contains("on_set_viewport_view_mode")

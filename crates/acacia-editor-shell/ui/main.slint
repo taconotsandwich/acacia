@@ -11,6 +11,8 @@ import { LogContract } from "panels/log_contract.slint";
 import { DebuggerContract } from "panels/debugger_contract.slint";
 import { ProfilerContract } from "panels/profiler_contract.slint";
 import { TasksContract } from "panels/tasks_contract.slint";
+import { ViewportContract } from "panels/viewport_contract.slint";
+import { GameViewContract } from "panels/game_view_contract.slint";
 import { ControlLogic } from "logic.slint";
 import { LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow } from "bridge/models.slint";
 import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
@@ -21,7 +23,7 @@ import { EditorWorkspace } from "editor_workspace.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
-export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, EditorActions, WorldHierarchyContract, AssetStructureContract, InspectorContract, AssetsContract, AssetPreviewContract, LogContract, DebuggerContract, ProfilerContract, TasksContract, ControlLogic, Tooltips, FloatingPanelWindow }
+export { HierarchyRow, AssetRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, NodeCreateMenuEntry, ManagedMenuEntry, ToastEntry, TemplatePresetRow, EditorBridge, EditorActions, WorldHierarchyContract, AssetStructureContract, InspectorContract, AssetsContract, AssetPreviewContract, LogContract, DebuggerContract, ProfilerContract, TasksContract, ViewportContract, GameViewContract, ControlLogic, Tooltips, FloatingPanelWindow }
 
 export component MainWindow inherits Window {
     // `project-name` already carries a trailing " *" while the project is

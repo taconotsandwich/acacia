@@ -15,7 +15,7 @@ use tracing_subscriber::EnvFilter;
 use crate::dock::bind::DockState;
 use crate::dock::sinks::verify_panel_sink_bindings;
 use crate::managed_editor::ManagedEditorDeclarations;
-use crate::{EditorBridge, MainWindow};
+use crate::{EditorBridge, GameViewContract, MainWindow, ViewportContract};
 
 use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
@@ -128,6 +128,7 @@ impl EditorApplication {
         install_wheel_scroll_hook(window.window());
         {
             let bridge = window.global::<EditorBridge>();
+            let viewport = window.global::<ViewportContract>();
             let manifest = session.borrow().component_manifest().cloned();
             let manifest = match manifest {
                 Some(manifest) => manifest,
@@ -137,7 +138,7 @@ impl EditorApplication {
             bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
             bridge.set_managed_menu_items(managed_menu_entries(&declarations));
             drop(declarations);
-            sync_package_capabilities_for_project(&bridge, project_root.as_path());
+            sync_package_capabilities_for_project(&bridge, &viewport, project_root.as_path());
         }
         let ui = UiResources::new();
         sync_all_surfaces(&window, &snapshot, ui.floating_windows(), ui.thumbnails());
@@ -225,9 +226,15 @@ impl EditorApplication {
 
         {
             let bridge = window.global::<EditorBridge>();
-            sync_package_capabilities_for_project(&bridge, actions.project_root().as_ref());
-            bridge.set_game_view_profile_index(1);
-            seed_game_view_profiles(&bridge);
+            let viewport = window.global::<ViewportContract>();
+            let game_view = window.global::<GameViewContract>();
+            sync_package_capabilities_for_project(
+                &bridge,
+                &viewport,
+                actions.project_root().as_ref(),
+            );
+            game_view.set_game_view_profile_index(1);
+            seed_game_view_profiles(&game_view);
             seed_new_project_template_presets(&bridge);
         }
         wire_actions(ActionSurface::main(&window), &actions);

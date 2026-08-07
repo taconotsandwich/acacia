@@ -1,7 +1,6 @@
 export global EditorActions {
     // --- Panel actions ---
     callback select-node(string);
-    callback drop-asset-onto-viewport(string, length, length);
     // Slint 1.17 drag payloads are opaque `data-transfer` values built and read
     // host-side. `asset-drag-id` returns the id carried by a hovering or
     // dropped transfer, or "" when it is not an acacia asset drag (replacing
@@ -129,10 +128,6 @@ export global EditorActions {
     // Build the project's C# scripts on a background thread, surfacing progress in
     // the Tasks panel. The handler guards against a second concurrent build.
     callback build-scripts();
-    // Select the active viewport transform tool (0=Select,1=Move,2=Rotate,3=Scale).
-    // Mirrors the W/E/R/Q hotkeys; the Rust handler maps it onto the renderer's
-    // gizmo tool + visibility.
-    callback set-tool(int);
     // Asset commands the menu bars fire too. The browser-only ones (select,
     // folder scope, search, move, delete, reveal, instantiate) live on
     // AssetsContract (ui/panels/assets_contract.slint).

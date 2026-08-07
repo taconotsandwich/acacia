@@ -3,8 +3,9 @@ use super::*;
 pub(super) fn seed_editor_bridge(ui: &MainWindow) {
     let bridge = ui.global::<EditorBridge>();
     let inspector = ui.global::<InspectorContract>();
+    let viewport = ui.global::<ViewportContract>();
     bridge.set_project_name(s("chess"));
-    bridge.set_active_tool(1);
+    viewport.set_active_tool(1);
     bridge.set_has_selection(true);
     bridge.set_selected_node_id(s("white-king"));
     bridge.set_selected_node_name(s("WhiteKing"));

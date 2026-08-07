@@ -482,9 +482,9 @@ fn viewport_view_mode_switch_is_owned_by_shared_rendering() {
     let group_source = &source[view_group..];
 
     assert!(
-        source.contains("if EditorBridge.can-use-render-view-mode: Rectangle")
-            && source.contains("EditorBridge.set-viewport-view-mode(0)")
-            && source.contains("EditorBridge.set-viewport-view-mode(1)"),
+        source.contains("if ViewportContract.can-use-render-view-mode: Rectangle")
+            && source.contains("ViewportContract.set-viewport-view-mode(0)")
+            && source.contains("ViewportContract.set-viewport-view-mode(1)"),
         "the 2D/3D viewport view switch must be owned by shared acacia-render"
     );
     assert!(

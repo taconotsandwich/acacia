@@ -74,8 +74,8 @@ use crate::thumbnails::ThumbnailCache;
 use crate::InspectorRow;
 use crate::{
     AssetPreviewContract, AssetStructureContract, AssetsContract, DebuggerContract, EditorBridge,
-    FloatingPanelWindow, InspectorContract, LogContract, MainWindow, ProfilerContract,
-    TasksContract, WorldHierarchyContract,
+    FloatingPanelWindow, GameViewContract, InspectorContract, LogContract, MainWindow,
+    ProfilerContract, TasksContract, ViewportContract, WorldHierarchyContract,
 };
 
 #[cfg(test)]
@@ -163,41 +163,43 @@ pub struct PanelSurfaces<'a> {
     debugger: DebuggerContract<'a>,
     profiler: ProfilerContract<'a>,
     tasks: TasksContract<'a>,
+    viewport: ViewportContract<'a>,
+    game_view: GameViewContract<'a>,
 }
 
 impl<'a> PanelSurfaces<'a> {
     /// State several panels and the window chrome share.
-    pub(super) fn bridge(&self) -> &EditorBridge<'a> {
+    pub(crate) fn bridge(&self) -> &EditorBridge<'a> {
         &self.bridge
     }
 
     /// The World Hierarchy panel's own rows, view-state and actions.
-    pub(super) fn world_hierarchy(&self) -> &WorldHierarchyContract<'a> {
+    pub(crate) fn world_hierarchy(&self) -> &WorldHierarchyContract<'a> {
         &self.world_hierarchy
     }
 
     /// The Asset Structure panel's own rows, view-state and actions.
-    pub(super) fn asset_structure(&self) -> &AssetStructureContract<'a> {
+    pub(crate) fn asset_structure(&self) -> &AssetStructureContract<'a> {
         &self.asset_structure
     }
 
     /// The Inspector panel's own rows, target description, view-state and actions.
-    pub(super) fn inspector(&self) -> &InspectorContract<'a> {
+    pub(crate) fn inspector(&self) -> &InspectorContract<'a> {
         &self.inspector
     }
 
     /// The Assets browser's own rows, folder tree, view-state and actions.
-    pub(super) fn assets(&self) -> &AssetsContract<'a> {
+    pub(crate) fn assets(&self) -> &AssetsContract<'a> {
         &self.assets
     }
 
     /// The Asset Preview panel's own status, frames, geometry and actions.
-    pub(super) fn asset_preview(&self) -> &AssetPreviewContract<'a> {
+    pub(crate) fn asset_preview(&self) -> &AssetPreviewContract<'a> {
         &self.asset_preview
     }
 
     /// The Log panel's own rows, selected-entry detail, view-state and actions.
-    pub(super) fn log(&self) -> &LogContract<'a> {
+    pub(crate) fn log(&self) -> &LogContract<'a> {
         &self.log
     }
 
@@ -214,6 +216,16 @@ impl<'a> PanelSurfaces<'a> {
     /// The Tasks panel's own background-job rows and actions.
     pub(super) fn tasks(&self) -> &TasksContract<'a> {
         &self.tasks
+    }
+
+    /// The Viewport panel's presentation, geometry, controls and actions.
+    pub(crate) fn viewport(&self) -> &ViewportContract<'a> {
+        &self.viewport
+    }
+
+    /// The Game View panel's presentation, profile state, geometry and actions.
+    pub(crate) fn game_view(&self) -> &GameViewContract<'a> {
+        &self.game_view
     }
 }
 
@@ -234,6 +246,8 @@ impl BridgeSurface for MainWindow {
             debugger: self.global::<DebuggerContract>(),
             profiler: self.global::<ProfilerContract>(),
             tasks: self.global::<TasksContract>(),
+            viewport: self.global::<ViewportContract>(),
+            game_view: self.global::<GameViewContract>(),
         }
     }
 }
@@ -251,6 +265,8 @@ impl BridgeSurface for FloatingPanelWindow {
             debugger: self.global::<DebuggerContract>(),
             profiler: self.global::<ProfilerContract>(),
             tasks: self.global::<TasksContract>(),
+            viewport: self.global::<ViewportContract>(),
+            game_view: self.global::<GameViewContract>(),
         }
     }
 }

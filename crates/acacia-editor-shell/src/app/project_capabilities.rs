@@ -8,7 +8,7 @@ use acacia_engine_packages::{
 };
 use acacia_project::manifest::ProjectManifest;
 
-use crate::EditorBridge;
+use crate::{EditorBridge, ViewportContract};
 
 use super::model_helpers::string_model;
 
@@ -90,8 +90,12 @@ pub(super) fn editor_package_capabilities_for_project(
     }
 }
 
-pub(super) fn sync_package_capabilities_for_project(bridge: &EditorBridge, project_root: &Path) {
-    sync_render_authoring_capabilities_for_project(bridge, project_root);
+pub(super) fn sync_package_capabilities_for_project(
+    bridge: &EditorBridge,
+    viewport: &ViewportContract,
+    project_root: &Path,
+) {
+    sync_render_authoring_capabilities_for_project(bridge, viewport, project_root);
     sync_build_targets_for_project(bridge, project_root);
 
     let capabilities = editor_package_capabilities_for_project(project_root);
@@ -116,17 +120,21 @@ pub(super) fn sync_build_targets_for_project(bridge: &EditorBridge, project_root
     bridge.set_build_run_supported(run_supported);
 }
 
-fn sync_render_authoring_capabilities_for_project(bridge: &EditorBridge, project_root: &Path) {
+fn sync_render_authoring_capabilities_for_project(
+    bridge: &EditorBridge,
+    viewport: &ViewportContract,
+    project_root: &Path,
+) {
     let (can_use_view_mode, can_create_2d, can_create_3d) =
         render_authoring_capabilities_for_project(project_root).unwrap_or((false, false, false));
     let can_use_navigation_overlay =
         navigation_overlay_capability_for_project(project_root).unwrap_or(false);
-    bridge.set_can_use_render_view_mode(can_use_view_mode);
+    viewport.set_can_use_render_view_mode(can_use_view_mode);
     bridge.set_can_create_world_2d(can_create_2d);
     bridge.set_can_create_world_3d(can_create_3d);
-    bridge.set_can_use_navigation_overlay(can_use_navigation_overlay);
+    viewport.set_can_use_navigation_overlay(can_use_navigation_overlay);
     if !can_use_navigation_overlay {
-        bridge.set_navigation_overlay_visible(false);
+        viewport.set_navigation_overlay_visible(false);
     }
 }
 

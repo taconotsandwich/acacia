@@ -261,9 +261,6 @@ export global EditorBridge {
         float /* surface x */,
         float /* surface y */);
 
-    in property <image> viewport-frame;
-    in property <image> viewport-overlay-frame;
-    in property <image> game-view-frame;
     in property <string> project-name: "No Project";
     in property <string> viewport-status;
     // Toast overlay (see ui/toast.slint + app/toast.rs). Only MainWindow mounts a
@@ -279,58 +276,13 @@ export global EditorBridge {
     in property <string> viewport-context-message;
     in property <bool> viewport-context-has-preview: true;
     callback set-viewport-context(string);
-    // Asset Preview is the asset-local authoring surface for Asset Structure. Its
-    // frame, status, geometry and actions live on AssetPreviewContract
-    // (ui/panels/asset_preview_contract.slint), so it has its own frame/size/status
-    // and never steals the world Viewport; what stays here is the world Viewport
-    // itself and the shared `selected-asset-path` its content key reads.
-    // Game View is a runtime-focused surface. It owns separate size/input/chrome
-    // state so it does not drive editor selection, gizmos, or camera controls.
-    in-out property <length> game-view-px-width;
-    in-out property <length> game-view-px-height;
-    // Game View preview profile. The shell owns the labels and aspect ratio for
-    // each profile; the panel only sizes the visible frame from
-    // `game-view-profile-aspect`.
-    in property <[string]> game-view-profiles: [];
-    in-out property <int> game-view-profile-index: 0;
-    in property <float> game-view-profile-aspect: 0.0;
-    callback set-game-view-profile(int);
-    in-out property <bool> game-view-stats;
-    in property <string> game-view-camera-status;
-
-    // --- Live viewport: input + on-screen geometry ---
-    // The viewport cell's pixel size, written by the panel's init/changed handlers
-    // and read by the render Timer in main.rs to resize the offscreen target to the
-    // on-screen panel instead of a fixed resolution.
-    in-out property <length> viewport-px-width;
-    in-out property <length> viewport-px-height;
-    // Pointer button transitions over the viewport (plain moves are filtered out in
-    // the panel). button: "left"/"right"/"middle"/"other"; kind: "down"/"up"/
-    // "cancel"; then alt/shift/control modifier flags; then the cursor position in
-    // logical pixels relative to the viewport's top-left (used for click-picking).
-    callback viewport-pointer(string, string, bool, bool, bool, length, length);
-    // Cursor moved while a button is held; reports the position in logical pixels
-    // relative to the viewport's top-left. main.rs derives drag deltas.
-    callback viewport-moved(length, length);
-    // Wheel scrolled over the viewport; vertical delta in logical pixels.
-    callback viewport-scroll(length);
-    // Key pressed (true) or released (false) while the viewport has focus; `text`
-    // is the key's text (e.g. "w").
-    callback viewport-key(string, bool);
+    // Asset Preview, Viewport, and Game View own their presentation, geometry,
+    // view-state, and panel-only actions on adjacent contract globals. What
+    // stays here is context and state shared with other panels or window chrome.
     // Frame the selected world node in the Viewport, or the world origin when no
-    // selected node can be resolved.
+    // selected node can be resolved. The main and floating native menu bars fire
+    // this too, so it remains shared.
     callback viewport-frame-selected();
-    // Active Viewport authoring view. 0 = 3D with Z, 1 = 2D flat/no Z.
-    in-out property <int> viewport-view-mode: 0;
-    callback set-viewport-view-mode(int);
-    in property <bool> can-use-navigation-overlay;
-    in-out property <bool> navigation-overlay-visible;
-    callback set-navigation-overlay-visible(bool);
-    // Runtime-only Game View input. These callbacks are wired to the play backend
-    // and ignored when play mode is not active.
-    callback game-view-pointer(string, string, length, length);
-    callback game-view-moved(length, length);
-    callback game-view-key(string, bool);
     in property <string> selected-node-id;
     // The dimension a newly created node would be parented under: the selected
     // node's kind (`"general"`/`"2d"`/`"3d"`), or `""` when no node is selected
@@ -433,7 +385,6 @@ export global EditorBridge {
     in property <bool> can-redo;
     in property <bool> can-create-world-2d: false;
     in property <bool> can-create-world-3d: false;
-    in property <bool> can-use-render-view-mode: false;
     in property <bool> can-open-build-window: false;
     in property <bool> can-create-material: false;
     in property <bool> can-create-shader-graph: false;
@@ -473,12 +424,6 @@ export global EditorBridge {
     in property <string> script-rebuild-reason;
     in property <string> undo-label;
     in property <string> redo-label;
-    // Active viewport transform tool, driving the toolbar segmented group and the
-    // gizmo the viewport draws. 0 = Select (pick only, no gizmo), 1 = Move,
-    // 2 = Rotate, 3 = Scale. Kept in sync both ways: the toolbar sets it via
-    // set-tool, and the W/E/R/Q hotkeys write it back so the highlight follows.
-    in property <int> active-tool: 0;
-
     // --- Dock layout models (set by dock::bind after each solve) ---
     in property <[LeafSlot]> dock-leaves;
     in property <[SplitterSlot]> dock-splitters;

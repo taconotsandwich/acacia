@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 
-use crate::EditorBridge;
+use crate::GameViewContract;
 
 use super::action_surface::ActionSurface;
 use super::game_view::game_view_point_to_buffer_px;
@@ -17,9 +17,9 @@ pub(super) fn wire_game_view_input(
     input: &Rc<RefCell<ViewportInput>>,
 ) {
     let window = surface.main_window();
-    let bridge = surface.global::<EditorBridge>();
+    let game_view = surface.global::<GameViewContract>();
 
-    bridge.on_game_view_pointer({
+    game_view.on_game_view_pointer({
         let input = Rc::clone(input);
         let context = context.clone();
         let weak = window.as_weak();
@@ -42,7 +42,7 @@ pub(super) fn wire_game_view_input(
         }
     });
 
-    bridge.on_game_view_moved({
+    game_view.on_game_view_moved({
         let input = Rc::clone(input);
         let context = context.clone();
         let weak = window.as_weak();
@@ -62,7 +62,7 @@ pub(super) fn wire_game_view_input(
         }
     });
 
-    bridge.on_game_view_key({
+    game_view.on_game_view_key({
         let input = Rc::clone(input);
         let context = context.clone();
         move |text, pressed| {

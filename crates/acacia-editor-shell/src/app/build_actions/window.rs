@@ -1,7 +1,7 @@
 use acacia_editor::panels;
 use slint::{ComponentHandle, SharedString};
 
-use crate::EditorBridge;
+use crate::{EditorBridge, ViewportContract};
 
 use super::super::action_surface::ActionSurface;
 use super::super::dock_actions::with_dock_save;
@@ -22,7 +22,12 @@ pub(super) fn wire_build_window_actions(surface: ActionSurface<'_>, context: &Ac
                 return;
             };
             let bridge = window.global::<EditorBridge>();
-            sync_package_capabilities_for_project(&bridge, context.project_root().as_ref());
+            let viewport = window.global::<ViewportContract>();
+            sync_package_capabilities_for_project(
+                &bridge,
+                &viewport,
+                context.project_root().as_ref(),
+            );
             if !bridge.get_can_open_build_window() {
                 tracing::warn!("Build window is unavailable: acacia-platform-build is not enabled");
                 return;
