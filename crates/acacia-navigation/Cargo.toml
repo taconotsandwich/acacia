@@ -27,7 +27,7 @@ ffi = [
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", features = ["dimension-2d", "dimension-3d"] }
 acacia-app = { path = "../acacia-app" }
 acacia-node = { path = "../acacia-node", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
