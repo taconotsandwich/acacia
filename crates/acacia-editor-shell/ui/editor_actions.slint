@@ -147,22 +147,6 @@ export global EditorActions {
     callback create-data-asset(string);
     callback create-animation-clip();
     callback create-timeline();
-    // --- Timeline authoring (act on the selected timeline `.acaciadata`) ---
-    // Append a new track / append a clip to the given track / remove a clip.
-    callback timeline-add-track();
-    callback timeline-add-clip(string);            // track-id
-    callback timeline-remove-clip(string, string); // track-id, clip-id
-    // Commit a clip drag. move sets a new start; trim sets a new start and
-    // duration. Times are in seconds; main.rs resolves the selected timeline.
-    callback timeline-move-clip(string, string, float);          // track, clip, start
-    callback timeline-trim-clip(string, string, float, float);   // track, clip, start, duration
-    // Edit-time scrub hook (seconds). M3 updates `timeline-playhead-s` locally;
-    // M4 wires this to drive the viewport preview: each scrub samples the selected
-    // timeline at that time and overlays the sampled transforms on the viewport.
-    callback timeline-scrub(float);
-    // Fired when the scrub gesture ends (pointer released). M4 clears the preview
-    // and restores the authored scene in the viewport.
-    callback timeline-scrub-end();
     // Animation asset authoring. These target selected clip assets; node-bound
     // Animator previews stay read-only.
     callback animation-set-sample-rate(string);

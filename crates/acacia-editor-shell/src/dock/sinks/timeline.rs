@@ -9,28 +9,28 @@ use crate::{AnimationKeyRow, AnimationLaneRow, TimelineClipRow, TimelineTrackRow
 /// otherwise the panel shows its empty state. Refreshed on selection/asset
 /// changes (the Inspector and Assets hints) so the panel tracks the selection.
 pub(super) fn set_timeline(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
-    let bridge = surfaces.bridge();
+    let timeline = surfaces.timeline();
     let Some(view) = snapshot.timeline_panel.as_ref() else {
-        bridge.set_timeline_has_selection(false);
-        bridge.set_timeline_asset_name(SharedString::new());
-        bridge.set_timeline_context_label(SharedString::new());
-        bridge.set_timeline_status_label(SharedString::new());
-        bridge.set_timeline_editable(false);
-        bridge.set_timeline_playback_enabled(false);
-        bridge.set_timeline_duration_s(0.0);
-        bridge.set_timeline_track_rows(vec_model(Vec::<TimelineTrackRow>::new()));
-        bridge.set_timeline_clip_rows(vec_model(Vec::<TimelineClipRow>::new()));
-        bridge.set_timeline_ruler_ticks(vec_model(Vec::<f32>::new()));
+        timeline.set_timeline_has_selection(false);
+        timeline.set_timeline_asset_name(SharedString::new());
+        timeline.set_timeline_context_label(SharedString::new());
+        timeline.set_timeline_status_label(SharedString::new());
+        timeline.set_timeline_editable(false);
+        timeline.set_timeline_playback_enabled(false);
+        timeline.set_timeline_duration_s(0.0);
+        timeline.set_timeline_track_rows(vec_model(Vec::<TimelineTrackRow>::new()));
+        timeline.set_timeline_clip_rows(vec_model(Vec::<TimelineClipRow>::new()));
+        timeline.set_timeline_ruler_ticks(vec_model(Vec::<f32>::new()));
         return;
     };
-    bridge.set_timeline_has_selection(true);
-    bridge.set_timeline_asset_name(SharedString::from(view.asset_name.as_str()));
-    bridge.set_timeline_context_label(SharedString::from(view.context_label.as_str()));
-    bridge.set_timeline_status_label(SharedString::from(view.status_label.as_str()));
-    bridge.set_timeline_editable(view.editable);
-    bridge.set_timeline_playback_enabled(view.playback_enabled);
-    bridge.set_timeline_duration_s(view.duration);
-    bridge.set_timeline_ruler_ticks(vec_model(timeline_ruler_ticks(view.duration)));
+    timeline.set_timeline_has_selection(true);
+    timeline.set_timeline_asset_name(SharedString::from(view.asset_name.as_str()));
+    timeline.set_timeline_context_label(SharedString::from(view.context_label.as_str()));
+    timeline.set_timeline_status_label(SharedString::from(view.status_label.as_str()));
+    timeline.set_timeline_editable(view.editable);
+    timeline.set_timeline_playback_enabled(view.playback_enabled);
+    timeline.set_timeline_duration_s(view.duration);
+    timeline.set_timeline_ruler_ticks(vec_model(timeline_ruler_ticks(view.duration)));
     let track_rows: Vec<TimelineTrackRow> = view
         .tracks
         .iter()
@@ -59,8 +59,8 @@ pub(super) fn set_timeline(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnaps
                 .map_or(-1, |index| index as i32),
         })
         .collect();
-    bridge.set_timeline_track_rows(vec_model(track_rows));
-    bridge.set_timeline_clip_rows(vec_model(clip_rows));
+    timeline.set_timeline_track_rows(vec_model(track_rows));
+    timeline.set_timeline_clip_rows(vec_model(clip_rows));
 }
 
 /// Mirror the selected animation clip into the Animation panel models. Animation

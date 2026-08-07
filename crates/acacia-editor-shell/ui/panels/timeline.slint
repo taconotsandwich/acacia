@@ -1,17 +1,16 @@
-import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
-import { EditorBridge } from "../bridge.slint";
 import { ControlLogic } from "../logic.slint";
 import { Icons } from "../icons.slint";
 import { AlignedIcon } from "../primitives.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
+import { TimelineContract } from "timeline_contract.slint";
 
 // Timeline panel (M3): an editable time-axis canvas. A toolbar authors tracks
 // and clips; a ruler marks "nice" second ticks and carries a draggable playhead;
 // each track is a lane whose clips are positioned/sized by time and can be
 // dragged to re-time (drag the body to move, drag an edge to trim); a transport
 // strip shows the playhead time and the track/clip counts. Data comes from the
-// EditorBridge global (populated by dock::sinks::set_timeline only for selected
+// TimelineContract global (populated by dock::sinks::set_timeline only for selected
 // timeline contexts); edits commit through the timeline-* authoring callbacks,
 // which main.rs routes to the headless EditorSession timeline routes.
 //
@@ -41,7 +40,7 @@ export component TimelinePanel inherits Rectangle {
     // click still selects without nudging the clip.
     property <length> drag-threshold: 3px;
     property <length> lane-area-width: max(root.width - root.gutter-width - 10px, 1px);
-    property <float> duration-floor: max(EditorBridge.timeline-duration-s, 1.0);
+    property <float> duration-floor: max(TimelineContract.timeline-duration-s, 1.0);
     property <length> px-per-second: root.lane-area-width / root.duration-floor;
 
     // Vertical bands (absolute): toolbar on top, then ruler, the stretchy lane
@@ -55,11 +54,11 @@ export component TimelinePanel inherits Rectangle {
         x: 0;
         y: 0;
         width: 100%;
-        title: EditorBridge.timeline-has-selection
-            ? EditorBridge.timeline-asset-name
+        title: TimelineContract.timeline-has-selection
+            ? TimelineContract.timeline-asset-name
             : "Timeline";
-        detail: EditorBridge.timeline-has-selection
-            ? EditorBridge.timeline-context-label
+        detail: TimelineContract.timeline-has-selection
+            ? TimelineContract.timeline-context-label
             : "Timeline asset and bound player authoring";
     }
 
@@ -77,7 +76,7 @@ export component TimelinePanel inherits Rectangle {
             padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
             spacing: Theme.spacing-norm;
             Text {
-                text: EditorBridge.timeline-status-label;
+                text: TimelineContract.timeline-status-label;
                 color: Theme.dim-text;
                 font-size: Theme.font-body;
                 font-family: Theme.ui-font;
@@ -85,48 +84,48 @@ export component TimelinePanel inherits Rectangle {
                 horizontal-stretch: 1;
                 overflow: elide;
             }
-            if EditorBridge.timeline-has-selection: FlatButton {
+            if TimelineContract.timeline-has-selection: FlatButton {
                 text: "Track";
                 icon: Icons.plus;
                 tooltip: "Append a new track";
-                enabled: EditorBridge.timeline-editable;
+                enabled: TimelineContract.timeline-editable;
                 control-height: Theme.field-height;
                 clicked => {
-                    EditorActions.timeline-add-track();
+                    TimelineContract.timeline-add-track();
                 }
             }
-            if EditorBridge.timeline-has-selection: FlatButton {
+            if TimelineContract.timeline-has-selection: FlatButton {
                 text: "Clip";
                 icon: Icons.plus;
                 tooltip: "Append a clip to the selected track";
-                enabled: EditorBridge.timeline-editable
-                    && EditorBridge.timeline-track-rows.length > 0;
+                enabled: TimelineContract.timeline-editable
+                    && TimelineContract.timeline-track-rows.length > 0;
                 control-height: Theme.field-height;
                 clicked => {
-                    EditorActions.timeline-add-clip(
-                        EditorBridge.timeline-selected-track-id != ""
-                            ? EditorBridge.timeline-selected-track-id
-                            : EditorBridge.timeline-track-rows[0].track-id);
+                    TimelineContract.timeline-add-clip(
+                        TimelineContract.timeline-selected-track-id != ""
+                            ? TimelineContract.timeline-selected-track-id
+                            : TimelineContract.timeline-track-rows[0].track-id);
                 }
             }
-            if EditorBridge.timeline-has-selection: FlatButton {
+            if TimelineContract.timeline-has-selection: FlatButton {
                 icon: Icons.trash;
                 tooltip: "Remove selected clip";
                 destructive: true;
-                enabled: EditorBridge.timeline-editable
-                    && EditorBridge.timeline-selected-clip-id != "";
+                enabled: TimelineContract.timeline-editable
+                    && TimelineContract.timeline-selected-clip-id != "";
                 control-height: Theme.field-height;
                 clicked => {
-                    EditorActions.timeline-remove-clip(
-                        EditorBridge.timeline-selected-track-id,
-                        EditorBridge.timeline-selected-clip-id);
+                    TimelineContract.timeline-remove-clip(
+                        TimelineContract.timeline-selected-track-id,
+                        TimelineContract.timeline-selected-clip-id);
                 }
             }
         }
     }
 
     // --- Empty state when no timeline asset is selected ---
-    if !EditorBridge.timeline-has-selection: Rectangle {
+    if !TimelineContract.timeline-has-selection: Rectangle {
         x: 0;
         y: root.header-height;
         width: 100%;
@@ -142,7 +141,7 @@ export component TimelinePanel inherits Rectangle {
     // area, and a playhead handle. Click/drag anywhere on the lane area to scrub.
     // The scrub TouchArea is fixed (it does not move with the playhead), so
     // deriving the position from its local mouse-x is stable.
-    if EditorBridge.timeline-has-selection: Rectangle {
+    if TimelineContract.timeline-has-selection: Rectangle {
         x: 0;
         y: root.header-height;
         width: 100%;
@@ -167,25 +166,25 @@ export component TimelinePanel inherits Rectangle {
             x: root.gutter-width;
             width: parent.width - root.gutter-width;
             height: parent.height;
-            mouse-cursor: EditorBridge.timeline-playback-enabled
+            mouse-cursor: TimelineContract.timeline-playback-enabled
                 ? MouseCursor.ew-resize
                 : MouseCursor.default;
             moved => {
-                if (self.pressed && EditorBridge.timeline-playback-enabled) {
-                    EditorBridge.timeline-playhead-s = ControlLogic.linear-value(
+                if (self.pressed && TimelineContract.timeline-playback-enabled) {
+                    TimelineContract.timeline-playhead-s = ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, EditorBridge.timeline-duration-s);
-                    EditorActions.timeline-scrub(EditorBridge.timeline-playhead-s);
+                        0, TimelineContract.timeline-duration-s);
+                    TimelineContract.timeline-scrub(TimelineContract.timeline-playhead-s);
                 }
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down
-                    && EditorBridge.timeline-playback-enabled) {
-                    EditorBridge.timeline-playhead-s = ControlLogic.linear-value(
+                    && TimelineContract.timeline-playback-enabled) {
+                    TimelineContract.timeline-playhead-s = ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, EditorBridge.timeline-duration-s);
-                    EditorActions.timeline-scrub(EditorBridge.timeline-playhead-s);
+                        0, TimelineContract.timeline-duration-s);
+                    TimelineContract.timeline-scrub(TimelineContract.timeline-playhead-s);
                 }
                 // End the scrub on release OR on grab loss (alt-tab / window
                 // deactivation mid-drag delivers `cancel`, not `up`). Without the
@@ -195,13 +194,13 @@ export component TimelinePanel inherits Rectangle {
                 if (event.kind == PointerEventKind.cancel
                     || (event.button == PointerEventButton.left
                         && event.kind == PointerEventKind.up)) {
-                    EditorActions.timeline-scrub-end();
+                    TimelineContract.timeline-scrub-end();
                 }
             }
         }
         // Tick marks + labels (visual only; the scrub area underneath still
         // receives the pointer).
-        for tick in EditorBridge.timeline-ruler-ticks: Rectangle {
+        for tick in TimelineContract.timeline-ruler-ticks: Rectangle {
             x: root.gutter-width + tick * root.px-per-second;
             width: 1px;
             height: parent.height;
@@ -218,11 +217,11 @@ export component TimelinePanel inherits Rectangle {
         }
         // Playhead handle marker (visual; the scrub area drives it).
         Rectangle {
-            x: root.gutter-width + EditorBridge.timeline-playhead-s * root.px-per-second - self.width / 2;
+            x: root.gutter-width + TimelineContract.timeline-playhead-s * root.px-per-second - self.width / 2;
             y: 3px;
             width: 9px;
             height: 9px;
-            visible: EditorBridge.timeline-playback-enabled;
+            visible: TimelineContract.timeline-playback-enabled;
             background: Theme.accent;
             border-radius: 1px;
         }
@@ -231,7 +230,7 @@ export component TimelinePanel inherits Rectangle {
     // --- Lanes: a row per track (gutter label + lane background) stacked by
     // index, with all clips drawn in one flat overlay loop placed on their lane
     // via `lane-index` (Slint has no inline `for ... if`). ---
-    if EditorBridge.timeline-has-selection: Rectangle {
+    if TimelineContract.timeline-has-selection: Rectangle {
         x: 0;
         y: root.lanes-top;
         width: 100%;
@@ -240,7 +239,7 @@ export component TimelinePanel inherits Rectangle {
         background: Theme.panel-bg;
 
         // Track rows: gutter label + separator, positioned by index.
-        for track[track-idx] in EditorBridge.timeline-track-rows: Rectangle {
+        for track[track-idx] in TimelineContract.timeline-track-rows: Rectangle {
             y: track-idx * root.lane-height;
             width: parent.width;
             height: root.lane-height;
@@ -320,18 +319,18 @@ export component TimelinePanel inherits Rectangle {
         }
 
         // Clip overlay: one rectangle per clip, drawn on its lane.
-        for clip in EditorBridge.timeline-clip-rows: Rectangle {
+        for clip in TimelineContract.timeline-clip-rows: Rectangle {
             property <bool> dragging:
-                EditorBridge.timeline-drag-active
-                && EditorBridge.timeline-drag-clip-id == clip.clip-id
-                && EditorBridge.timeline-drag-track-id == clip.track-id;
+                TimelineContract.timeline-drag-active
+                && TimelineContract.timeline-drag-clip-id == clip.clip-id
+                && TimelineContract.timeline-drag-track-id == clip.track-id;
             property <float> eff-start:
-                dragging ? EditorBridge.timeline-drag-start-s : clip.start-s;
+                dragging ? TimelineContract.timeline-drag-start-s : clip.start-s;
             property <float> eff-duration:
-                dragging ? EditorBridge.timeline-drag-duration-s : clip.duration-s;
+                dragging ? TimelineContract.timeline-drag-duration-s : clip.duration-s;
             property <bool> selected:
-                EditorBridge.timeline-selected-clip-id == clip.clip-id
-                && EditorBridge.timeline-selected-track-id == clip.track-id;
+                TimelineContract.timeline-selected-clip-id == clip.clip-id
+                && TimelineContract.timeline-selected-track-id == clip.track-id;
 
             x: root.gutter-width + eff-start * root.px-per-second;
             y: clip.lane-index * root.lane-height + 4px;
@@ -357,34 +356,34 @@ export component TimelinePanel inherits Rectangle {
             // Body drag = move. Declared before the edge grips so they sit on
             // top of it at the clip ends.
             body-touch := TouchArea {
-                mouse-cursor: EditorBridge.timeline-drag-active
+                mouse-cursor: TimelineContract.timeline-drag-active
                     ? MouseCursor.grabbing : MouseCursor.grab;
                 moved => {
                     if (self.pressed) {
-                        if (!EditorBridge.timeline-drag-active
+                        if (!TimelineContract.timeline-drag-active
                             && (self.mouse-x - self.pressed-x > root.drag-threshold
                                 || self.pressed-x - self.mouse-x > root.drag-threshold)) {
-                            EditorBridge.timeline-drag-active = true;
-                            EditorBridge.timeline-drag-mode = 0;
-                            EditorBridge.timeline-drag-track-id = clip.track-id;
-                            EditorBridge.timeline-drag-clip-id = clip.clip-id;
-                            EditorBridge.timeline-drag-origin-start-s = clip.start-s;
-                            EditorBridge.timeline-drag-origin-duration-s = clip.duration-s;
-                            EditorBridge.timeline-drag-start-s = clip.start-s;
-                            EditorBridge.timeline-drag-duration-s = clip.duration-s;
-                            EditorBridge.timeline-drag-anchor-x =
+                            TimelineContract.timeline-drag-active = true;
+                            TimelineContract.timeline-drag-mode = 0;
+                            TimelineContract.timeline-drag-track-id = clip.track-id;
+                            TimelineContract.timeline-drag-clip-id = clip.clip-id;
+                            TimelineContract.timeline-drag-origin-start-s = clip.start-s;
+                            TimelineContract.timeline-drag-origin-duration-s = clip.duration-s;
+                            TimelineContract.timeline-drag-start-s = clip.start-s;
+                            TimelineContract.timeline-drag-duration-s = clip.duration-s;
+                            TimelineContract.timeline-drag-anchor-x =
                                 self.absolute-position.x + self.pressed-x;
-                            EditorBridge.timeline-selected-track-id = clip.track-id;
-                            EditorBridge.timeline-selected-clip-id = clip.clip-id;
+                            TimelineContract.timeline-selected-track-id = clip.track-id;
+                            TimelineContract.timeline-selected-clip-id = clip.clip-id;
                         }
-                        if (EditorBridge.timeline-drag-active
-                            && EditorBridge.timeline-drag-clip-id == clip.clip-id
-                            && EditorBridge.timeline-drag-mode == 0) {
-                            EditorBridge.timeline-drag-start-s = max(
-                                EditorBridge.timeline-drag-origin-start-s
+                        if (TimelineContract.timeline-drag-active
+                            && TimelineContract.timeline-drag-clip-id == clip.clip-id
+                            && TimelineContract.timeline-drag-mode == 0) {
+                            TimelineContract.timeline-drag-start-s = max(
+                                TimelineContract.timeline-drag-origin-start-s
                                     + (self.absolute-position.x
                                         + self.mouse-x
-                                        - EditorBridge.timeline-drag-anchor-x)
+                                        - TimelineContract.timeline-drag-anchor-x)
                                         / root.px-per-second,
                                 0);
                         }
@@ -392,19 +391,19 @@ export component TimelinePanel inherits Rectangle {
                 }
                 pointer-event(event) => {
                     if (event.kind == PointerEventKind.cancel) {
-                        EditorBridge.timeline-drag-active = false;
+                        TimelineContract.timeline-drag-active = false;
                     } else if (event.button == PointerEventButton.left
                         && event.kind == PointerEventKind.up) {
-                        if (EditorBridge.timeline-drag-active
-                            && EditorBridge.timeline-drag-clip-id == clip.clip-id
-                            && EditorBridge.timeline-drag-mode == 0) {
-                            EditorActions.timeline-move-clip(
+                        if (TimelineContract.timeline-drag-active
+                            && TimelineContract.timeline-drag-clip-id == clip.clip-id
+                            && TimelineContract.timeline-drag-mode == 0) {
+                            TimelineContract.timeline-move-clip(
                                 clip.track-id, clip.clip-id,
-                                EditorBridge.timeline-drag-start-s);
-                            EditorBridge.timeline-drag-active = false;
-                        } else if (!EditorBridge.timeline-drag-active) {
-                            EditorBridge.timeline-selected-track-id = clip.track-id;
-                            EditorBridge.timeline-selected-clip-id = clip.clip-id;
+                                TimelineContract.timeline-drag-start-s);
+                            TimelineContract.timeline-drag-active = false;
+                        } else if (!TimelineContract.timeline-drag-active) {
+                            TimelineContract.timeline-selected-track-id = clip.track-id;
+                            TimelineContract.timeline-selected-clip-id = clip.clip-id;
                         }
                     }
                 }
@@ -419,53 +418,53 @@ export component TimelinePanel inherits Rectangle {
                     mouse-cursor: MouseCursor.ew-resize;
                     moved => {
                         if (self.pressed) {
-                            if (!EditorBridge.timeline-drag-active) {
-                                EditorBridge.timeline-drag-active = true;
-                                EditorBridge.timeline-drag-mode = 1;
-                                EditorBridge.timeline-drag-track-id = clip.track-id;
-                                EditorBridge.timeline-drag-clip-id = clip.clip-id;
-                                EditorBridge.timeline-drag-origin-start-s = clip.start-s;
-                                EditorBridge.timeline-drag-origin-duration-s = clip.duration-s;
-                                EditorBridge.timeline-drag-start-s = clip.start-s;
-                                EditorBridge.timeline-drag-duration-s = clip.duration-s;
-                                EditorBridge.timeline-drag-anchor-x =
+                            if (!TimelineContract.timeline-drag-active) {
+                                TimelineContract.timeline-drag-active = true;
+                                TimelineContract.timeline-drag-mode = 1;
+                                TimelineContract.timeline-drag-track-id = clip.track-id;
+                                TimelineContract.timeline-drag-clip-id = clip.clip-id;
+                                TimelineContract.timeline-drag-origin-start-s = clip.start-s;
+                                TimelineContract.timeline-drag-origin-duration-s = clip.duration-s;
+                                TimelineContract.timeline-drag-start-s = clip.start-s;
+                                TimelineContract.timeline-drag-duration-s = clip.duration-s;
+                                TimelineContract.timeline-drag-anchor-x =
                                     self.absolute-position.x + self.pressed-x;
-                                EditorBridge.timeline-selected-track-id = clip.track-id;
-                                EditorBridge.timeline-selected-clip-id = clip.clip-id;
+                                TimelineContract.timeline-selected-track-id = clip.track-id;
+                                TimelineContract.timeline-selected-clip-id = clip.clip-id;
                             }
-                            if (EditorBridge.timeline-drag-active
-                                && EditorBridge.timeline-drag-clip-id == clip.clip-id
-                                && EditorBridge.timeline-drag-mode == 1) {
-                                EditorBridge.timeline-drag-start-s = clamp(
-                                    EditorBridge.timeline-drag-origin-start-s
+                            if (TimelineContract.timeline-drag-active
+                                && TimelineContract.timeline-drag-clip-id == clip.clip-id
+                                && TimelineContract.timeline-drag-mode == 1) {
+                                TimelineContract.timeline-drag-start-s = clamp(
+                                    TimelineContract.timeline-drag-origin-start-s
                                         + (self.absolute-position.x
                                             + self.mouse-x
-                                            - EditorBridge.timeline-drag-anchor-x)
+                                            - TimelineContract.timeline-drag-anchor-x)
                                             / root.px-per-second,
                                     0,
-                                    EditorBridge.timeline-drag-origin-start-s
-                                        + EditorBridge.timeline-drag-origin-duration-s
+                                    TimelineContract.timeline-drag-origin-start-s
+                                        + TimelineContract.timeline-drag-origin-duration-s
                                         - root.min-clip-duration);
-                                EditorBridge.timeline-drag-duration-s =
-                                    EditorBridge.timeline-drag-origin-start-s
-                                    + EditorBridge.timeline-drag-origin-duration-s
-                                    - EditorBridge.timeline-drag-start-s;
+                                TimelineContract.timeline-drag-duration-s =
+                                    TimelineContract.timeline-drag-origin-start-s
+                                    + TimelineContract.timeline-drag-origin-duration-s
+                                    - TimelineContract.timeline-drag-start-s;
                             }
                         }
                     }
                     pointer-event(event) => {
                         if (event.kind == PointerEventKind.cancel) {
-                            EditorBridge.timeline-drag-active = false;
+                            TimelineContract.timeline-drag-active = false;
                         } else if (event.button == PointerEventButton.left
                             && event.kind == PointerEventKind.up
-                            && EditorBridge.timeline-drag-active
-                            && EditorBridge.timeline-drag-clip-id == clip.clip-id
-                            && EditorBridge.timeline-drag-mode == 1) {
-                            EditorActions.timeline-trim-clip(
+                            && TimelineContract.timeline-drag-active
+                            && TimelineContract.timeline-drag-clip-id == clip.clip-id
+                            && TimelineContract.timeline-drag-mode == 1) {
+                            TimelineContract.timeline-trim-clip(
                                 clip.track-id, clip.clip-id,
-                                EditorBridge.timeline-drag-start-s,
-                                EditorBridge.timeline-drag-duration-s);
-                            EditorBridge.timeline-drag-active = false;
+                                TimelineContract.timeline-drag-start-s,
+                                TimelineContract.timeline-drag-duration-s);
+                            TimelineContract.timeline-drag-active = false;
                         }
                     }
                 }
@@ -480,28 +479,28 @@ export component TimelinePanel inherits Rectangle {
                     mouse-cursor: MouseCursor.ew-resize;
                     moved => {
                         if (self.pressed) {
-                            if (!EditorBridge.timeline-drag-active) {
-                                EditorBridge.timeline-drag-active = true;
-                                EditorBridge.timeline-drag-mode = 2;
-                                EditorBridge.timeline-drag-track-id = clip.track-id;
-                                EditorBridge.timeline-drag-clip-id = clip.clip-id;
-                                EditorBridge.timeline-drag-origin-start-s = clip.start-s;
-                                EditorBridge.timeline-drag-origin-duration-s = clip.duration-s;
-                                EditorBridge.timeline-drag-start-s = clip.start-s;
-                                EditorBridge.timeline-drag-duration-s = clip.duration-s;
-                                EditorBridge.timeline-drag-anchor-x =
+                            if (!TimelineContract.timeline-drag-active) {
+                                TimelineContract.timeline-drag-active = true;
+                                TimelineContract.timeline-drag-mode = 2;
+                                TimelineContract.timeline-drag-track-id = clip.track-id;
+                                TimelineContract.timeline-drag-clip-id = clip.clip-id;
+                                TimelineContract.timeline-drag-origin-start-s = clip.start-s;
+                                TimelineContract.timeline-drag-origin-duration-s = clip.duration-s;
+                                TimelineContract.timeline-drag-start-s = clip.start-s;
+                                TimelineContract.timeline-drag-duration-s = clip.duration-s;
+                                TimelineContract.timeline-drag-anchor-x =
                                     self.absolute-position.x + self.pressed-x;
-                                EditorBridge.timeline-selected-track-id = clip.track-id;
-                                EditorBridge.timeline-selected-clip-id = clip.clip-id;
+                                TimelineContract.timeline-selected-track-id = clip.track-id;
+                                TimelineContract.timeline-selected-clip-id = clip.clip-id;
                             }
-                            if (EditorBridge.timeline-drag-active
-                                && EditorBridge.timeline-drag-clip-id == clip.clip-id
-                                && EditorBridge.timeline-drag-mode == 2) {
-                                EditorBridge.timeline-drag-duration-s = max(
-                                    EditorBridge.timeline-drag-origin-duration-s
+                            if (TimelineContract.timeline-drag-active
+                                && TimelineContract.timeline-drag-clip-id == clip.clip-id
+                                && TimelineContract.timeline-drag-mode == 2) {
+                                TimelineContract.timeline-drag-duration-s = max(
+                                    TimelineContract.timeline-drag-origin-duration-s
                                         + (self.absolute-position.x
                                             + self.mouse-x
-                                            - EditorBridge.timeline-drag-anchor-x)
+                                            - TimelineContract.timeline-drag-anchor-x)
                                             / root.px-per-second,
                                     root.min-clip-duration);
                             }
@@ -509,17 +508,17 @@ export component TimelinePanel inherits Rectangle {
                     }
                     pointer-event(event) => {
                         if (event.kind == PointerEventKind.cancel) {
-                            EditorBridge.timeline-drag-active = false;
+                            TimelineContract.timeline-drag-active = false;
                         } else if (event.button == PointerEventButton.left
                             && event.kind == PointerEventKind.up
-                            && EditorBridge.timeline-drag-active
-                            && EditorBridge.timeline-drag-clip-id == clip.clip-id
-                            && EditorBridge.timeline-drag-mode == 2) {
-                            EditorActions.timeline-trim-clip(
+                            && TimelineContract.timeline-drag-active
+                            && TimelineContract.timeline-drag-clip-id == clip.clip-id
+                            && TimelineContract.timeline-drag-mode == 2) {
+                            TimelineContract.timeline-trim-clip(
                                 clip.track-id, clip.clip-id,
-                                EditorBridge.timeline-drag-start-s,
-                                EditorBridge.timeline-drag-duration-s);
-                            EditorBridge.timeline-drag-active = false;
+                                TimelineContract.timeline-drag-start-s,
+                                TimelineContract.timeline-drag-duration-s);
+                            TimelineContract.timeline-drag-active = false;
                         }
                     }
                 }
@@ -528,21 +527,21 @@ export component TimelinePanel inherits Rectangle {
 
         // Playhead line spanning all lanes (visual; sits above the lanes).
         Rectangle {
-            x: root.gutter-width + EditorBridge.timeline-playhead-s * root.px-per-second;
+            x: root.gutter-width + TimelineContract.timeline-playhead-s * root.px-per-second;
             y: 0;
             width: 1px;
             height: parent.height;
-            visible: EditorBridge.timeline-playback-enabled;
+            visible: TimelineContract.timeline-playback-enabled;
             background: Theme.accent;
         }
 
         // Empty-tracks hint.
-        if EditorBridge.timeline-track-rows.length == 0: Text {
+        if TimelineContract.timeline-track-rows.length == 0: Text {
             width: 100%;
             height: 100%;
-            text: EditorBridge.timeline-editable
+            text: TimelineContract.timeline-editable
                 ? "No tracks yet - use + Track to add one."
-                : EditorBridge.timeline-status-label;
+                : TimelineContract.timeline-status-label;
             color: Theme.dim-text;
             font-size: Theme.font-body;
             font-family: Theme.ui-font;
@@ -552,7 +551,7 @@ export component TimelinePanel inherits Rectangle {
     }
 
     // --- Transport strip: playhead time + counts ---
-    if EditorBridge.timeline-has-selection: Rectangle {
+    if TimelineContract.timeline-has-selection: Rectangle {
         x: 0;
         y: max(root.height - Theme.status-height, 0px);
         width: 100%;
@@ -568,8 +567,8 @@ export component TimelinePanel inherits Rectangle {
             padding-right: Theme.content-inset;
             spacing: Theme.spacing-loose;
             Text {
-                text: EditorBridge.timeline-playback-enabled
-                    ? "t = \{EditorBridge.timeline-playhead-s} s"
+                text: TimelineContract.timeline-playback-enabled
+                    ? "t = \{TimelineContract.timeline-playhead-s} s"
                     : "asset-only";
                 color: Theme.text;
                 font-size: Theme.font-caption;
@@ -577,7 +576,7 @@ export component TimelinePanel inherits Rectangle {
                 vertical-alignment: center;
             }
             Text {
-                text: "/ \{EditorBridge.timeline-duration-s} s";
+                text: "/ \{TimelineContract.timeline-duration-s} s";
                 color: Theme.dim-text;
                 font-size: Theme.font-caption;
                 font-family: Theme.ui-font;
@@ -585,7 +584,7 @@ export component TimelinePanel inherits Rectangle {
                 horizontal-stretch: 1;
             }
             Text {
-                text: "\{EditorBridge.timeline-track-rows.length} tracks · \{EditorBridge.timeline-clip-rows.length} clips · \{EditorBridge.timeline-status-label}";
+                text: "\{TimelineContract.timeline-track-rows.length} tracks · \{TimelineContract.timeline-clip-rows.length} clips · \{TimelineContract.timeline-status-label}";
                 color: Theme.dim-text;
                 font-size: Theme.font-caption;
                 font-family: Theme.ui-font;

@@ -6,9 +6,9 @@ use super::super::ActionContext;
 
 pub(super) fn wire_timeline_scrub_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
-    let bridge = surface.global::<crate::EditorActions>();
+    let timeline = surface.global::<crate::TimelineContract>();
 
-    bridge.on_timeline_scrub({
+    timeline.on_timeline_scrub({
         let context = context.clone();
         let weak = window.as_weak();
         move |time| {
@@ -19,7 +19,7 @@ pub(super) fn wire_timeline_scrub_actions(surface: ActionSurface<'_>, context: &
         }
     });
 
-    bridge.on_timeline_scrub_end({
+    timeline.on_timeline_scrub_end({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

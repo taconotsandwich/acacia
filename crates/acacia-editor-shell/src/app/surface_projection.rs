@@ -6,7 +6,7 @@ use crate::thumbnails::ThumbnailCache;
 use crate::{
     dock, AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
     FloatingPanelWindow, GameViewContract, InspectorContract, LogContract, MainWindow,
-    ViewportContract, WorldHierarchyContract,
+    TimelineContract, ViewportContract, WorldHierarchyContract,
 };
 
 /// Mirror MAIN's UI-owned view state onto one floating panel window.
@@ -37,6 +37,7 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
     copy_log_view_state(source_surfaces.log(), target_surfaces.log());
     copy_viewport_view_state(source_surfaces.viewport(), target_surfaces.viewport());
     copy_game_view_state(source_surfaces.game_view(), target_surfaces.game_view());
+    copy_timeline_view_state(source_surfaces.timeline(), target_surfaces.timeline());
 }
 
 fn copy_world_hierarchy_view_state(
@@ -117,6 +118,21 @@ fn copy_game_view_state(source: &GameViewContract<'_>, target: &GameViewContract
     target.set_game_view_stats(source.get_game_view_stats());
     target.set_game_view_frame(source.get_game_view_frame());
     target.set_game_view_camera_status(source.get_game_view_camera_status());
+}
+
+fn copy_timeline_view_state(source: &TimelineContract<'_>, target: &TimelineContract<'_>) {
+    target.set_timeline_playhead_s(source.get_timeline_playhead_s());
+    target.set_timeline_selected_track_id(source.get_timeline_selected_track_id());
+    target.set_timeline_selected_clip_id(source.get_timeline_selected_clip_id());
+    target.set_timeline_drag_active(source.get_timeline_drag_active());
+    target.set_timeline_drag_mode(source.get_timeline_drag_mode());
+    target.set_timeline_drag_track_id(source.get_timeline_drag_track_id());
+    target.set_timeline_drag_clip_id(source.get_timeline_drag_clip_id());
+    target.set_timeline_drag_start_s(source.get_timeline_drag_start_s());
+    target.set_timeline_drag_duration_s(source.get_timeline_drag_duration_s());
+    target.set_timeline_drag_anchor_x(source.get_timeline_drag_anchor_x());
+    target.set_timeline_drag_origin_start_s(source.get_timeline_drag_origin_start_s());
+    target.set_timeline_drag_origin_duration_s(source.get_timeline_drag_origin_duration_s());
 }
 
 fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {

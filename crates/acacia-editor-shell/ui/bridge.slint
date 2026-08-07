@@ -1,4 +1,4 @@
-import { TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
+import { AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
 import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, SplitterSlot, TabSlot, TemplatePresetRow, ToastEntry, WindowMenuEntry } from "bridge/models.slint";
 
 // The single bridge between the Rust editor and every panel/dock widget. Panel
@@ -7,47 +7,6 @@ import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, Spli
 // dock tree reads its data and emits its actions without prop threading, so
 // moving or re-tabbing a panel needs no per-instance re-sync.
 export global EditorBridge {
-    // --- Timeline panel data (snapshot-driven) ---
-    // Populated by dock::sinks::set_timeline from a selected Timeline asset.
-    // Animation clips are routed to the Animation panel, never shown as fake
-    // empty Timeline sequences.
-    in property <bool> timeline-has-selection;
-    in property <string> timeline-asset-name;
-    in property <string> timeline-context-label;
-    in property <string> timeline-status-label;
-    in property <bool> timeline-editable;
-    in property <bool> timeline-playback-enabled;
-    in property <float> timeline-duration-s;
-    in property <[TimelineTrackRow]> timeline-track-rows;
-    in property <[TimelineClipRow]> timeline-clip-rows;
-    // "Nice" ruler tick positions in seconds, computed in dock::sinks::set_timeline
-    // from the duration. The panel positions a tick + label at each.
-    in property <[float]> timeline-ruler-ticks;
-    // Edit-time playhead position in seconds. The panel writes it on scrub; M4
-    // wires `timeline-scrub` to drive the viewport preview.
-    in-out property <float> timeline-playhead-s;
-    // Clip selection within the panel (drives Add Clip's target track and the
-    // Remove Clip action). Empty when nothing is selected.
-    in-out property <string> timeline-selected-track-id;
-    in-out property <string> timeline-selected-clip-id;
-    // Live drag preview for the clip-lane canvas. While `timeline-drag-active`,
-    // the dragged clip renders at the preview start/duration instead of its
-    // committed values; the edit is committed (move/trim callback) on release.
-    // Mode: 0 = move, 1 = trim-left edge, 2 = trim-right edge.
-    in-out property <bool> timeline-drag-active;
-    in-out property <int> timeline-drag-mode;
-    in-out property <string> timeline-drag-track-id;
-    in-out property <string> timeline-drag-clip-id;
-    in-out property <float> timeline-drag-start-s;
-    in-out property <float> timeline-drag-duration-s;
-    // Frame-independent drag origin captured at grab: the pointer's window-space x
-    // and the clip's committed start/duration. The live position is derived from
-    // these (origin + window-delta) so re-positioning the clip mid-drag — which
-    // shifts every local coordinate frame — does not feed back into the math.
-    in-out property <length> timeline-drag-anchor-x;
-    in-out property <float> timeline-drag-origin-start-s;
-    in-out property <float> timeline-drag-origin-duration-s;
-
     // --- Animation panel data (snapshot-driven) ---
     // Populated by dock::sinks::set_animation from AnimationClip2D/3D assets.
     in property <bool> animation-has-selection;
