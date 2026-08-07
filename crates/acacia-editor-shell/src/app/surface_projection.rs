@@ -4,19 +4,18 @@ use slint::ComponentHandle;
 use crate::dock::sinks::BridgeSurface;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
-    dock, AnimationContract, AssetPreviewContract, AssetStructureContract, AssetsContract,
-    BuildContract, EditorBridge, FloatingPanelWindow, GameViewContract, GraphContract,
-    InspectorContract, LogContract, MainWindow, TimelineContract, ViewportContract,
-    WorldHierarchyContract,
+    dock, AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
+    FloatingPanelWindow, GameViewContract, GraphContract, InspectorContract, MainWindow,
+    ViewportContract, WorldHierarchyContract,
 };
 
-/// Mirror MAIN's UI-owned view state onto one floating panel window.
+/// Mirror only view state that MAIN owns on behalf of all windows.
 ///
-/// Every Slint global is per-component-instance, so a floating window carries
-/// its own copy of the bridge AND of each panel contract global. This is the one
-/// fan-out point: a panel group that moves its view state onto a contract global
-/// adds its own `copy_*_view_state` here, and the floating copies keep tracking
-/// MAIN exactly as they did while the state lived on the bridge.
+/// This fan-out is limited to panel-drag arbitration, cross-window capability
+/// flags, and shared document projections. Per-window UI state such as filters,
+/// list selections, in-progress drags, and local toggles must not be mirrored:
+/// each window owns its copy, and sinks deliver session-authoritative values to
+/// every window separately.
 pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelWindow) {
     let source_surfaces = source.panel_surfaces();
     let target_surfaces = target.panel_surfaces();
@@ -35,12 +34,8 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
         source_surfaces.asset_preview(),
         target_surfaces.asset_preview(),
     );
-    copy_log_view_state(source_surfaces.log(), target_surfaces.log());
     copy_viewport_view_state(source_surfaces.viewport(), target_surfaces.viewport());
     copy_game_view_state(source_surfaces.game_view(), target_surfaces.game_view());
-    copy_timeline_view_state(source_surfaces.timeline(), target_surfaces.timeline());
-    copy_animation_view_state(source_surfaces.animation(), target_surfaces.animation());
-    copy_build_view_state(source_surfaces.build(), target_surfaces.build());
     copy_graph_view_state(
         &source.global::<GraphContract>(),
         &target.global::<GraphContract>(),
@@ -102,14 +97,6 @@ fn copy_asset_preview_view_state(
     target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
 }
 
-fn copy_log_view_state(source: &LogContract<'_>, target: &LogContract<'_>) {
-    target.set_selected_log_index(source.get_selected_log_index());
-    target.set_log_show_info(source.get_log_show_info());
-    target.set_log_show_warn(source.get_log_show_warn());
-    target.set_log_show_error(source.get_log_show_error());
-    target.set_log_collapse_duplicates(source.get_log_collapse_duplicates());
-}
-
 fn copy_viewport_view_state(source: &ViewportContract<'_>, target: &ViewportContract<'_>) {
     target.set_active_tool(source.get_active_tool());
     target.set_can_use_render_view_mode(source.get_can_use_render_view_mode());
@@ -125,39 +112,6 @@ fn copy_game_view_state(source: &GameViewContract<'_>, target: &GameViewContract
     target.set_game_view_stats(source.get_game_view_stats());
     target.set_game_view_frame(source.get_game_view_frame());
     target.set_game_view_camera_status(source.get_game_view_camera_status());
-}
-
-fn copy_timeline_view_state(source: &TimelineContract<'_>, target: &TimelineContract<'_>) {
-    target.set_timeline_playhead_s(source.get_timeline_playhead_s());
-    target.set_timeline_selected_track_id(source.get_timeline_selected_track_id());
-    target.set_timeline_selected_clip_id(source.get_timeline_selected_clip_id());
-    target.set_timeline_drag_active(source.get_timeline_drag_active());
-    target.set_timeline_drag_mode(source.get_timeline_drag_mode());
-    target.set_timeline_drag_track_id(source.get_timeline_drag_track_id());
-    target.set_timeline_drag_clip_id(source.get_timeline_drag_clip_id());
-    target.set_timeline_drag_start_s(source.get_timeline_drag_start_s());
-    target.set_timeline_drag_duration_s(source.get_timeline_drag_duration_s());
-    target.set_timeline_drag_anchor_x(source.get_timeline_drag_anchor_x());
-    target.set_timeline_drag_origin_start_s(source.get_timeline_drag_origin_start_s());
-    target.set_timeline_drag_origin_duration_s(source.get_timeline_drag_origin_duration_s());
-}
-
-fn copy_animation_view_state(source: &AnimationContract<'_>, target: &AnimationContract<'_>) {
-    target.set_animation_playhead_s(source.get_animation_playhead_s());
-    target.set_animation_selected_key_index(source.get_animation_selected_key_index());
-    target.set_animation_selected_key_label(source.get_animation_selected_key_label());
-    target.set_animation_selected_key_value(source.get_animation_selected_key_value());
-    target.set_animation_selected_key_source(source.get_animation_selected_key_source());
-    target.set_animation_selected_key_time_s(source.get_animation_selected_key_time_s());
-    target.set_animation_selected_key_duration_s(source.get_animation_selected_key_duration_s());
-}
-
-fn copy_build_view_state(source: &BuildContract<'_>, target: &BuildContract<'_>) {
-    target.set_build_targets(source.get_build_targets());
-    target.set_build_target_index(source.get_build_target_index());
-    target.set_build_release_mode(source.get_build_release_mode());
-    target.set_build_run_supported(source.get_build_run_supported());
-    target.set_build_window_error(source.get_build_window_error());
 }
 
 fn copy_graph_view_state(source: &GraphContract<'_>, target: &GraphContract<'_>) {
