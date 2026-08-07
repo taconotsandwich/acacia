@@ -17,7 +17,7 @@ acacia-editor-cli = { path = "../acacia-editor-cli", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-run = { path = "../acacia-run", optional = true }
-clap = { version = "=4.6.6", features = ["derive"] }
+clap = { workspace = true }
 semver = { workspace = true }
 toml_edit.workspace = true
 thiserror.workspace = true
