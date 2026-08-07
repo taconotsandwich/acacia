@@ -18,6 +18,7 @@ mod activity;
 mod asset_inspector;
 #[path = "sinks/asset_structure.rs"]
 mod asset_structure;
+pub(crate) use asset_structure::is_node_asset;
 #[path = "sinks/assets.rs"]
 mod assets;
 #[path = "sinks/hierarchy.rs"]

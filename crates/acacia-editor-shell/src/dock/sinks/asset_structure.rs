@@ -26,7 +26,8 @@ pub(super) use css_stylesheet::{
 };
 #[allow(unused_imports)]
 pub(super) use node_asset::selected_node_asset_row;
-pub(super) use node_asset::{is_node_asset, read_node_asset_nodes, set_node_asset_structure};
+pub(crate) use node_asset::is_node_asset;
+pub(super) use node_asset::{read_node_asset_nodes, set_node_asset_structure};
 #[cfg(feature = "editor-package-acacia-ui")]
 #[allow(unused_imports)]
 pub(super) use ui_document::flatten_ui_structure;
