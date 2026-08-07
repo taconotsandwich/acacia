@@ -21,6 +21,7 @@ fn render_editor_screenshot() {
     let bridge = ui.global::<EditorBridge>();
     let hierarchy = ui.global::<WorldHierarchyContract>();
     let inspector = ui.global::<InspectorContract>();
+    let assets = ui.global::<crate::AssetsContract>();
     let actions = ui.global::<crate::EditorActions>();
 
     // The dock layout is driven by the real DockState solver below (so the
@@ -219,7 +220,7 @@ fn render_editor_screenshot() {
 
     // Seed the lower-dock panels (Project / Console / Profiler) so the real
     // factory layout renders populated.
-    bridge.set_folder_rows(model(vec![
+    assets.set_folder_rows(model(vec![
         FolderRow {
             path: s(""),
             name: s("Assets"),
@@ -242,7 +243,7 @@ fn render_editor_screenshot() {
             selected: false,
         },
     ]));
-    bridge.set_asset_child_folder_rows(model(vec![
+    assets.set_asset_child_folder_rows(model(vec![
         FolderRow {
             path: s("models"),
             name: s("models"),
@@ -272,7 +273,7 @@ fn render_editor_screenshot() {
         selected: sel,
         ..Default::default()
     };
-    bridge.set_asset_rows(model(vec![
+    assets.set_asset_rows(model(vec![
         arow("a", "King.glb", "model", true),
         arow("b", "Queen.glb", "model", false),
         arow("c", "Marble.acaciadata", "material", false),

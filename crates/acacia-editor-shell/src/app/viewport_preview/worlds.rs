@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn asset_preview_world(
-    bridge: &EditorBridge,
+    preview: &AssetPreviewContract,
     structure: &AssetStructureContract,
     snapshot: &EditorPanelSnapshot,
 ) -> Result<ViewportPreviewWorld, String> {
@@ -22,7 +22,7 @@ pub(super) fn asset_preview_world(
                 asset,
                 snapshot,
                 structure.get_asset_structure_selected_id().as_str(),
-                UiDocumentPreviewMode::from_bridge_value(bridge.get_asset_preview_ui_mode()),
+                UiDocumentPreviewMode::from_bridge_value(preview.get_asset_preview_ui_mode()),
             );
         }
         Ok(empty_viewport_preview_world("asset"))

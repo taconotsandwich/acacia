@@ -3,8 +3,8 @@ use slint::ComponentHandle;
 
 use crate::thumbnails::ThumbnailCache;
 use crate::{
-    dock, AssetStructureContract, EditorBridge, FloatingPanelWindow, InspectorContract, MainWindow,
-    WorldHierarchyContract,
+    dock, AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
+    FloatingPanelWindow, InspectorContract, MainWindow, WorldHierarchyContract,
 };
 
 /// Mirror MAIN's UI-owned view state onto one floating panel window.
@@ -30,6 +30,14 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
     copy_inspector_view_state(
         &source.global::<InspectorContract>(),
         &target.global::<InspectorContract>(),
+    );
+    copy_assets_view_state(
+        &source.global::<AssetsContract>(),
+        &target.global::<AssetsContract>(),
+    );
+    copy_asset_preview_view_state(
+        &source.global::<AssetPreviewContract>(),
+        &target.global::<AssetPreviewContract>(),
     );
 }
 
@@ -67,14 +75,17 @@ fn copy_inspector_view_state(source: &InspectorContract<'_>, target: &InspectorC
     target.set_reference_collapsed_folders(source.get_reference_collapsed_folders());
 }
 
-fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
-    target.set_viewport_context_kind(source.get_viewport_context_kind());
-    target.set_viewport_context_label(source.get_viewport_context_label());
-    target.set_viewport_context_detail(source.get_viewport_context_detail());
-    target.set_viewport_context_message(source.get_viewport_context_message());
-    target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
-    target.set_viewport_view_mode(source.get_viewport_view_mode());
-    target.set_navigation_overlay_visible(source.get_navigation_overlay_visible());
+fn copy_assets_view_state(source: &AssetsContract<'_>, target: &AssetsContract<'_>) {
+    target.set_assets_list_view(source.get_assets_list_view());
+    target.set_asset_thumb_zoom(source.get_asset_thumb_zoom());
+    // `asset-filter` is deliberately NOT mirrored: each window's browser keeps
+    // its own search text, and its sink reads that window's copy back.
+}
+
+fn copy_asset_preview_view_state(
+    source: &AssetPreviewContract<'_>,
+    target: &AssetPreviewContract<'_>,
+) {
     target.set_asset_preview_label(source.get_asset_preview_label());
     target.set_asset_preview_detail(source.get_asset_preview_detail());
     target.set_asset_preview_message(source.get_asset_preview_message());
@@ -83,6 +94,16 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_asset_preview_ui_mode(source.get_asset_preview_ui_mode());
     target.set_asset_preview_frame(source.get_asset_preview_frame());
     target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
+}
+
+fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
+    target.set_viewport_context_kind(source.get_viewport_context_kind());
+    target.set_viewport_context_label(source.get_viewport_context_label());
+    target.set_viewport_context_detail(source.get_viewport_context_detail());
+    target.set_viewport_context_message(source.get_viewport_context_message());
+    target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
+    target.set_viewport_view_mode(source.get_viewport_view_mode());
+    target.set_navigation_overlay_visible(source.get_navigation_overlay_visible());
     target.set_graph_has_document(source.get_graph_has_document());
     target.set_graph_asset_name(source.get_graph_asset_name());
     target.set_graph_domain_label(source.get_graph_domain_label());
@@ -115,8 +136,6 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_panel_drag_active(source.get_panel_drag_active());
     target.set_panel_drag_panel_id(source.get_panel_drag_panel_id());
     target.set_panel_drag_title(source.get_panel_drag_title());
-    target.set_assets_list_view(source.get_assets_list_view());
-    target.set_asset_thumb_zoom(source.get_asset_thumb_zoom());
     target.set_ui_document_selected_asset_id(source.get_ui_document_selected_asset_id());
     target.set_ui_document_selected_element_id(source.get_ui_document_selected_element_id());
     target.set_ui_document_section_collapsed(source.get_ui_document_section_collapsed());

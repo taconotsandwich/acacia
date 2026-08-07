@@ -73,8 +73,8 @@ use crate::thumbnails::ThumbnailCache;
 #[cfg(test)]
 use crate::InspectorRow;
 use crate::{
-    AssetStructureContract, EditorBridge, FloatingPanelWindow, InspectorContract, MainWindow,
-    WorldHierarchyContract,
+    AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
+    FloatingPanelWindow, InspectorContract, MainWindow, WorldHierarchyContract,
 };
 
 #[cfg(test)]
@@ -156,6 +156,8 @@ pub struct PanelSurfaces<'a> {
     world_hierarchy: WorldHierarchyContract<'a>,
     asset_structure: AssetStructureContract<'a>,
     inspector: InspectorContract<'a>,
+    assets: AssetsContract<'a>,
+    asset_preview: AssetPreviewContract<'a>,
 }
 
 impl<'a> PanelSurfaces<'a> {
@@ -178,6 +180,16 @@ impl<'a> PanelSurfaces<'a> {
     pub(super) fn inspector(&self) -> &InspectorContract<'a> {
         &self.inspector
     }
+
+    /// The Assets browser's own rows, folder tree, view-state and actions.
+    pub(super) fn assets(&self) -> &AssetsContract<'a> {
+        &self.assets
+    }
+
+    /// The Asset Preview panel's own status, frames, geometry and actions.
+    pub(super) fn asset_preview(&self) -> &AssetPreviewContract<'a> {
+        &self.asset_preview
+    }
 }
 
 pub trait BridgeSurface: ComponentHandle {
@@ -191,6 +203,8 @@ impl BridgeSurface for MainWindow {
             world_hierarchy: self.global::<WorldHierarchyContract>(),
             asset_structure: self.global::<AssetStructureContract>(),
             inspector: self.global::<InspectorContract>(),
+            assets: self.global::<AssetsContract>(),
+            asset_preview: self.global::<AssetPreviewContract>(),
         }
     }
 }
@@ -202,6 +216,8 @@ impl BridgeSurface for FloatingPanelWindow {
             world_hierarchy: self.global::<WorldHierarchyContract>(),
             asset_structure: self.global::<AssetStructureContract>(),
             inspector: self.global::<InspectorContract>(),
+            assets: self.global::<AssetsContract>(),
+            asset_preview: self.global::<AssetPreviewContract>(),
         }
     }
 }

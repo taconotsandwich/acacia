@@ -113,6 +113,8 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     let hierarchy_src = super::hierarchy_ui_source();
     let viewport_src = include_str!("../../../ui/panels/viewport.slint");
     let asset_preview_src = include_str!("../../../ui/panels/asset_preview.slint");
+    let asset_preview_contract_src =
+        include_str!("../../../ui/panels/asset_preview_contract.slint");
     let asset_structure_actions_src = include_str!("../asset_structure_actions.rs");
     let viewport_preview_src = [
         include_str!("../viewport_preview.rs"),
@@ -170,11 +172,15 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
         "Viewport must expose an explicit 3D/2D authoring view switch wired to the renderer"
     );
     assert!(
-        asset_preview_src.contains("source: EditorBridge.asset-preview-frame")
-            && asset_preview_src.contains("EditorBridge.asset-preview-has-preview")
-            && asset_preview_src.contains("EditorBridge.asset-preview-label")
-            && asset_preview_src.contains("EditorBridge.asset-preview-detail"),
+        asset_preview_src.contains("source: AssetPreviewContract.asset-preview-frame")
+            && asset_preview_src.contains("AssetPreviewContract.asset-preview-has-preview")
+            && asset_preview_src.contains("AssetPreviewContract.asset-preview-label")
+            && asset_preview_src.contains("AssetPreviewContract.asset-preview-detail"),
         "AssetPreviewPanel must own asset-local preview frame and status"
+    );
+    assert!(
+        asset_preview_contract_src.contains("export global AssetPreviewContract"),
+        "the Asset Preview panel must declare its own contract global"
     );
     for token in [
         "asset-preview-frame",
@@ -189,16 +195,20 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
         "set-asset-preview-ui-mode",
     ] {
         assert!(
-            bridge_src.contains(token),
-            "EditorBridge must expose `{token}` for Asset Preview"
+            asset_preview_contract_src.contains(token),
+            "AssetPreviewContract must expose `{token}` for Asset Preview"
+        );
+        assert!(
+            !bridge_src.contains(token),
+            "`{token}` belongs to AssetPreviewContract, not to the shared EditorBridge"
         );
     }
     assert!(
-        asset_preview_src.contains("EditorBridge.asset-preview-ui-document")
-            && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(0)")
-            && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(1)")
-            && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(2)")
-            && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(3)")
+        asset_preview_src.contains("AssetPreviewContract.asset-preview-ui-document")
+            && asset_preview_src.contains("AssetPreviewContract.set-asset-preview-ui-mode(0)")
+            && asset_preview_src.contains("AssetPreviewContract.set-asset-preview-ui-mode(1)")
+            && asset_preview_src.contains("AssetPreviewContract.set-asset-preview-ui-mode(2)")
+            && asset_preview_src.contains("AssetPreviewContract.set-asset-preview-ui-mode(3)")
             && asset_structure_actions_src.contains("on_set_asset_preview_ui_mode")
             && viewport_preview_src.contains("get_asset_preview_ui_mode"),
         "UIDocument Asset Preview must expose explicit document/overlay/camera/world modes"
@@ -208,7 +218,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
         "PanelBody must dispatch the Asset Preview panel"
     );
     assert!(
-        !viewport_src.contains("EditorBridge.asset-preview-frame"),
+        !viewport_src.contains("asset-preview-frame"),
         "ViewportPanel must not consume Asset Preview frame state"
     );
     for token in [

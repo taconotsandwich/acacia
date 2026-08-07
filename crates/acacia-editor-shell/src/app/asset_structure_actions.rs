@@ -13,7 +13,6 @@ use super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
 pub(super) fn wire_asset_structure_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
-    let bridge = surface.global::<EditorBridge>();
     let panel = surface.global::<AssetStructureContract>();
 
     panel.on_asset_structure_filter_changed({
@@ -89,21 +88,24 @@ pub(super) fn wire_asset_structure_actions(surface: ActionSurface<'_>, context: 
     });
 
     #[cfg(feature = "editor-package-acacia-ui")]
-    bridge.on_set_asset_preview_ui_mode({
-        let context = context.clone();
-        let weak = window.as_weak();
-        move |mode| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let mode = mode.clamp(0, 3);
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_asset_preview_ui_mode(mode);
-            let snapshot = context.session().borrow().snapshot();
-            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
-            context
-                .render()
-                .request_asset_preview(VIEWPORT_SETTLE_FRAME_REQUESTS);
-        }
-    });
+    {
+        let preview = surface.global::<crate::AssetPreviewContract>();
+        preview.on_set_asset_preview_ui_mode({
+            let context = context.clone();
+            let weak = window.as_weak();
+            move |mode| {
+                let Some(window) = weak.upgrade() else {
+                    return;
+                };
+                let mode = mode.clamp(0, 3);
+                let preview = window.global::<crate::AssetPreviewContract>();
+                preview.set_asset_preview_ui_mode(mode);
+                let snapshot = context.session().borrow().snapshot();
+                sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+                context
+                    .render()
+                    .request_asset_preview(VIEWPORT_SETTLE_FRAME_REQUESTS);
+            }
+        });
+    }
 }

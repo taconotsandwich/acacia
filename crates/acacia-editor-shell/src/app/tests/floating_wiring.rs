@@ -51,12 +51,14 @@ fn floating_menubar_block(region_src: &str) -> &str {
 /// callbacks onto a contract global of its own adds that global to this list,
 /// and the discovery below keeps covering them -- omitting it would let the
 /// moved callbacks vanish from this test instead of being checked.
-const PANEL_CALLBACK_GLOBALS: [&str; 5] = [
+const PANEL_CALLBACK_GLOBALS: [&str; 7] = [
     "EditorActions",
     "EditorBridge",
     "WorldHierarchyContract",
     "AssetStructureContract",
     "InspectorContract",
+    "AssetsContract",
+    "AssetPreviewContract",
 ];
 
 fn slint_sources(root: &std::path::Path, sources: &mut Vec<PathBuf>) {
@@ -512,11 +514,11 @@ fn asset_actions_use_native_context_menus() {
     // View-toggle items keep their enabled gates from the popup (so only the
     // inactive mode is offered as a clickable option).
     assert!(
-        assets_src.contains("enabled: EditorBridge.assets-list-view;"),
+        assets_src.contains("enabled: AssetsContract.assets-list-view;"),
         "Thumbnail Grid must be enabled only when list view is active (switching away from it)"
     );
     assert!(
-        assets_src.contains("enabled: !EditorBridge.assets-list-view;"),
+        assets_src.contains("enabled: !AssetsContract.assets-list-view;"),
         "Dense List must be enabled only when grid view is active (switching away from it)"
     );
 
@@ -563,7 +565,7 @@ fn asset_actions_use_native_context_menus() {
             .unwrap_or_else(|| panic!("{name} must add an item right-button branch"));
         let branch = &view_src[down_pos..];
         let select_pos = branch
-            .find("EditorActions.select-asset(tile.id);")
+            .find("AssetsContract.select-asset(tile.id);")
             .unwrap_or_else(|| panic!("{name} must select the asset before showing its menu"));
         let show_pos = branch
             .find("root.show-item-menu(")

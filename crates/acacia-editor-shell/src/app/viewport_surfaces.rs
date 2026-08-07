@@ -1,7 +1,7 @@
 use acacia_editor::panels;
 use slint::{ComponentHandle, SharedString};
 
-use crate::{EditorBridge, MainWindow};
+use crate::{AssetPreviewContract, EditorBridge, MainWindow};
 
 use crate::viewport_contract::ViewportViewMode;
 
@@ -80,17 +80,17 @@ pub(super) fn sync_asset_preview_frame_surfaces(
     let size = frame.size();
     let render_width = size.width as f32;
     let render_height = size.height as f32;
-    let bridge = window.global::<EditorBridge>();
-    bridge.set_asset_preview_frame(frame.clone());
-    bridge.set_asset_preview_overlay_frame(overlay.clone());
-    bridge.set_asset_preview_render_width(render_width);
-    bridge.set_asset_preview_render_height(render_height);
+    let preview = window.global::<AssetPreviewContract>();
+    preview.set_asset_preview_frame(frame.clone());
+    preview.set_asset_preview_overlay_frame(overlay.clone());
+    preview.set_asset_preview_render_width(render_width);
+    preview.set_asset_preview_render_height(render_height);
     floating_windows.for_each(|floating| {
-        let bridge = floating.global::<EditorBridge>();
-        bridge.set_asset_preview_frame(frame.clone());
-        bridge.set_asset_preview_overlay_frame(overlay.clone());
-        bridge.set_asset_preview_render_width(render_width);
-        bridge.set_asset_preview_render_height(render_height);
+        let preview = floating.global::<AssetPreviewContract>();
+        preview.set_asset_preview_frame(frame.clone());
+        preview.set_asset_preview_overlay_frame(overlay.clone());
+        preview.set_asset_preview_render_width(render_width);
+        preview.set_asset_preview_render_height(render_height);
     });
 }
 
@@ -142,9 +142,10 @@ fn surface_size_from_surfaces(
             bridge.get_game_view_px_height(),
         )
     } else if panel_id == panels::ASSET_PREVIEW {
+        let preview = window.global::<AssetPreviewContract>();
         (
-            bridge.get_asset_preview_px_width(),
-            bridge.get_asset_preview_px_height(),
+            preview.get_asset_preview_px_width(),
+            preview.get_asset_preview_px_height(),
         )
     } else if panel_id == panels::VIEWPORT {
         (
@@ -170,9 +171,10 @@ fn surface_size_from_surfaces(
                     bridge.get_game_view_px_height(),
                 )
             } else if panel_id == panels::ASSET_PREVIEW {
+                let preview = floating.global::<AssetPreviewContract>();
                 (
-                    bridge.get_asset_preview_px_width(),
-                    bridge.get_asset_preview_px_height(),
+                    preview.get_asset_preview_px_width(),
+                    preview.get_asset_preview_px_height(),
                 )
             } else {
                 (

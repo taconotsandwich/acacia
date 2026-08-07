@@ -1,7 +1,7 @@
 use acacia_editor::session::EditorRefreshHint;
 use slint::ComponentHandle;
 
-use crate::EditorBridge;
+use crate::AssetsContract;
 
 use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
@@ -13,8 +13,9 @@ pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &A
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
     let inspector = surface.global::<crate::InspectorContract>();
+    let assets = surface.global::<AssetsContract>();
 
-    bridge.on_select_asset({
+    assets.on_select_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move |id| {
@@ -54,7 +55,7 @@ pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &A
         }
     });
 
-    bridge.on_select_folder({
+    assets.on_select_folder({
         let context = context.clone();
         let weak = window.as_weak();
         move |path| {
@@ -127,14 +128,14 @@ pub(super) fn wire_asset_browser_actions(surface: ActionSurface<'_>, context: &A
         }
     });
 
-    bridge.on_asset_filter_changed({
+    assets.on_asset_filter_changed({
         let context = context.clone();
         let weak = window.as_weak();
         move |value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window.global::<EditorBridge>().set_asset_filter(value);
+            window.global::<AssetsContract>().set_asset_filter(value);
             let snapshot = context.session().borrow().snapshot();
             sync_hints_surfaces(
                 &window,

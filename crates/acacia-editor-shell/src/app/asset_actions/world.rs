@@ -87,11 +87,12 @@ pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &Act
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
     let panel = surface.global::<crate::WorldHierarchyContract>();
+    let assets = surface.global::<crate::AssetsContract>();
 
-    bridge.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
+    assets.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
     bridge.on_asset_drag_id(|data| asset_drag_id(&data));
 
-    bridge.on_instantiate_node_asset({
+    assets.on_instantiate_node_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

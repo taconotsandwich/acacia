@@ -302,8 +302,8 @@ pub(super) fn set_assets(
     snapshot: &EditorPanelSnapshot,
     thumbs: &ThumbnailCache,
 ) {
-    let bridge = surfaces.bridge();
-    let filter = bridge.get_asset_filter();
+    let panel = surfaces.assets();
+    let filter = panel.get_asset_filter();
     let mut assets = filtered_assets_in_folder(
         &snapshot.assets,
         &snapshot.asset_browser_folder,
@@ -321,16 +321,16 @@ pub(super) fn set_assets(
             )
         })
         .collect::<Vec<_>>();
-    bridge.set_asset_rows(vec_model(rows));
+    panel.set_asset_rows(vec_model(rows));
 }
 
 pub(super) fn set_folders(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
-    let bridge = surfaces.bridge();
+    let panel = surfaces.assets();
     let rows = asset_tree::folder_tree(&snapshot.assets)
         .iter()
         .map(|node| folder_row(node, &snapshot.asset_browser_folder))
         .collect::<Vec<_>>();
-    bridge.set_folder_rows(vec_model(rows));
+    panel.set_folder_rows(vec_model(rows));
 }
 
 /// The direct child folders of `folder`, the browser's navigation tiles. Only
@@ -348,21 +348,21 @@ pub(super) fn child_folder_nodes(assets: &[AssetEntry], folder: &str) -> Vec<Fol
 }
 
 pub(super) fn set_asset_child_folders(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
-    let bridge = surfaces.bridge();
-    if !bridge.get_asset_filter().trim().is_empty() {
-        bridge.set_asset_child_folder_rows(vec_model(Vec::<FolderRow>::new()));
+    let panel = surfaces.assets();
+    if !panel.get_asset_filter().trim().is_empty() {
+        panel.set_asset_child_folder_rows(vec_model(Vec::<FolderRow>::new()));
         return;
     }
     let rows = child_folder_nodes(&snapshot.assets, &snapshot.asset_browser_folder)
         .iter()
         .map(|node| folder_row(node, ""))
         .collect::<Vec<_>>();
-    bridge.set_asset_child_folder_rows(vec_model(rows));
+    panel.set_asset_child_folder_rows(vec_model(rows));
 }
 
 pub(super) fn set_asset_browser_folder(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
-    let bridge = surfaces.bridge();
-    bridge.set_asset_browser_folder(SharedString::from(snapshot.asset_browser_folder.as_str()));
+    let panel = surfaces.assets();
+    panel.set_asset_browser_folder(SharedString::from(snapshot.asset_browser_folder.as_str()));
 }
 
 pub(super) fn asset_row(

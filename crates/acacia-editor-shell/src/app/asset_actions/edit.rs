@@ -11,6 +11,7 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
     let window = surface.main_window();
     let bridge = surface.global::<crate::EditorActions>();
     let inspector = surface.global::<crate::InspectorContract>();
+    let assets = surface.global::<crate::AssetsContract>();
 
     inspector.on_rename_asset({
         let context = context.clone();
@@ -48,7 +49,7 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
         }
     });
 
-    bridge.on_move_asset({
+    assets.on_move_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -85,7 +86,7 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
         }
     });
 
-    bridge.on_delete_asset({
+    assets.on_delete_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -126,7 +127,7 @@ pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &Acti
         }
     });
 
-    bridge.on_reveal_asset({
+    assets.on_reveal_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

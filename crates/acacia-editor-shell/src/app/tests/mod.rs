@@ -84,6 +84,7 @@ fn assets_ui_source() -> &'static str {
         &SOURCE,
         &[
             include_str!("../../../ui/panels/assets.slint"),
+            include_str!("../../../ui/panels/assets_contract.slint"),
             include_str!("../../../ui/panels/asset_content.slint"),
             include_str!("../../../ui/panels/asset_list.slint"),
             include_str!("../../../ui/panels/asset_grid.slint"),

@@ -364,7 +364,7 @@ fn ui_document_selection_preserves_asset_preview_content_and_transform() {
         .find(|line| line.contains("property <string> preview-key:"))
         .expect("Asset Preview must declare its transform-reset content key");
     assert!(preview_key_line.contains("EditorBridge.selected-asset-path"));
-    assert!(preview_key_line.contains("EditorBridge.asset-preview-label"));
+    assert!(preview_key_line.contains("AssetPreviewContract.asset-preview-label"));
     assert!(
         !preview_key_line.contains("asset-structure-selected-id"),
         "element selection must not reset Asset Preview zoom/pan"

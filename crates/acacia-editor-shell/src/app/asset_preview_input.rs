@@ -1,6 +1,6 @@
 use slint::ComponentHandle;
 
-use crate::EditorBridge;
+use crate::AssetPreviewContract;
 
 use super::action_context::ActionContext;
 use super::action_surface::ActionSurface;
@@ -15,15 +15,15 @@ use super::action_surface::ActionSurface;
 /// empty-space left-click.
 pub(super) fn wire_asset_preview_input(surface: ActionSurface<'_>, actions: &ActionContext) {
     let window = surface.main_window();
-    let bridge = surface.global::<EditorBridge>();
+    let preview = surface.global::<AssetPreviewContract>();
     let actions = actions.clone();
     let weak = window.as_weak();
-    bridge.on_preview_pick_element(move |nx, ny| {
+    preview.on_preview_pick_element(move |nx, ny| {
         let Some(window) = weak.upgrade() else {
             return;
         };
-        let bridge = window.global::<EditorBridge>();
-        if !bridge.get_asset_preview_ui_document() {
+        let preview = window.global::<AssetPreviewContract>();
+        if !preview.get_asset_preview_ui_document() {
             return;
         }
         let picked = actions.render().pick_asset_preview_element([nx, ny]);

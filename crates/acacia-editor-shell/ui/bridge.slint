@@ -1,4 +1,4 @@
-import { AssetRow, FolderRow, LogRow, DebuggerRow, TaskRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow, TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
+import { LogRow, DebuggerRow, TaskRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow, TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
 import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, SplitterSlot, TabSlot, TemplatePresetRow, ToastEntry, WindowMenuEntry } from "bridge/models.slint";
 
 // The single bridge between the Rust editor and every panel/dock widget. Panel
@@ -8,15 +8,6 @@ import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, Spli
 // moving or re-tabbing a panel needs no per-instance re-sync.
 export global EditorBridge {
     // --- Panel data (snapshot-driven) ---
-    // Assets in the currently selected browser folder (already folder-scoped and
-    // thumbnail-populated by the sink layer); rendered as a wrapping icon grid.
-    in property <[AssetRow]> asset-rows;
-    // The derived folder tree shown in the browser's left pane.
-    in property <[FolderRow]> folder-rows;
-    // Immediate child folders shown as folder items in the right asset browser pane.
-    in property <[FolderRow]> asset-child-folder-rows;
-    // The folder the browser is scoped to ("" = root); drives the breadcrumb.
-    in property <string> asset-browser-folder;
     in property <[LogRow]> log-rows;
     in property <[DebuggerRow]> debugger-rows;
     in-out property <int> selected-log-index: -1;
@@ -302,8 +293,6 @@ export global EditorBridge {
 
     in property <image> viewport-frame;
     in property <image> viewport-overlay-frame;
-    in property <image> asset-preview-frame;
-    in property <image> asset-preview-overlay-frame;
     in property <image> game-view-frame;
     in property <string> project-name: "No Project";
     in property <string> viewport-status;
@@ -320,36 +309,11 @@ export global EditorBridge {
     in property <string> viewport-context-message;
     in property <bool> viewport-context-has-preview: true;
     callback set-viewport-context(string);
-    // Asset Preview is the asset-local authoring surface for Asset Structure.
-    // It has its own frame/size/status so it never steals the world Viewport.
-    in-out property <length> asset-preview-px-width;
-    in-out property <length> asset-preview-px-height;
-    in property <string> asset-preview-label: "Asset Preview";
-    in property <string> asset-preview-detail: "Select a structured asset to preview.";
-    in property <string> asset-preview-message;
-    in property <bool> asset-preview-has-preview: false;
-    in property <bool> asset-preview-ui-document: false;
-    // CSS (and other plain-text) source preview: a read-only monospace text view
-    // fed straight from the asset file. `asset-preview-source` selects the text
-    // variant over the GPU frame; it never goes through the ViewportRenderer.
-    in property <bool> asset-preview-source: false;
-    in property <string> asset-preview-source-text;
-    // UIDocument Asset Preview mode: 0=document isolation, 1=screen overlay,
-    // 2=screen camera with synthetic Camera2D, 3=world space with synthetic
-    // placement. The mode is intentionally explicit so an asset preview never
-    // pretends to know the live runtime binding.
-    in-out property <int> asset-preview-ui-mode: 0;
-    callback set-asset-preview-ui-mode(int);
-    // Natural pixel size of the most recent rendered preview texture. The panel
-    // needs it to undo the Image's `contain` letterbox when mapping a click back
-    // to a normalized texture coordinate; set whenever a frame is pushed.
-    in-out property <length> asset-preview-render-width;
-    in-out property <length> asset-preview-render-height;
-    // Click-to-select in the rendered UIDocument preview. The panel converts a
-    // click through the letterbox/zoom/pan into a normalized texture coordinate
-    // [0,1]; the shell runs the runtime hit-test and drives the same selection
-    // path the Asset Structure outline uses.
-    callback preview-pick-element(float, float);
+    // Asset Preview is the asset-local authoring surface for Asset Structure. Its
+    // frame, status, geometry and actions live on AssetPreviewContract
+    // (ui/panels/asset_preview_contract.slint), so it has its own frame/size/status
+    // and never steals the world Viewport; what stays here is the world Viewport
+    // itself and the shared `selected-asset-path` its content key reads.
     // Game View is a runtime-focused surface. It owns separate size/input/chrome
     // state so it does not drive editor selection, gizmos, or camera controls.
     in-out property <length> game-view-px-width;
@@ -482,15 +446,11 @@ export global EditorBridge {
     // Inspector watches this and clears it back to false once handled.
     in-out property <bool> request-open-component-picker;
 
-    // --- Assets view-state ---
-    // False = Unity-style thumbnail grid; true = dense list.
-    in-out property <bool> assets-list-view;
-    in-out property <float> asset-thumb-zoom: 1.0;
-    // Lives on the bridge (not a panel instance) so it survives every command
-    // refresh and a re-tabbed/moved Assets panel keeps its search text. The
-    // sink's set_assets reads it back when rebuilding the rows: empty keeps the
-    // folder-scoped grid; non-empty searches the folder subtree recursively.
-    in-out property <string> asset-filter;
+    // --- Asset state that outlives the Assets panel ---
+    // The browser's own rows, folder tree, scope, list/grid view and search text
+    // live on AssetsContract (ui/panels/assets_contract.slint); what stays here is
+    // the state the Inspector header and the menu bars also drive.
+    //
     // Path of a just-created asset that should land with its rename field
     // focused (e.g. New Script), or "" when nothing is pending. Set by the
     // creation command right after it reveals/selects the new asset; the

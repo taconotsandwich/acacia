@@ -3,11 +3,12 @@ export global EditorActions {
     callback select-node(string);
     callback drop-asset-onto-viewport(string, length, length);
     // Slint 1.17 drag payloads are opaque `data-transfer` values built and read
-    // host-side. `asset-drag-payload` wraps an asset id for the Assets panel
-    // DragAreas; `asset-drag-id` returns the id carried by a hovering or
+    // host-side. `asset-drag-id` returns the id carried by a hovering or
     // dropped transfer, or "" when it is not an acacia asset drag (replacing
-    // the pre-1.17 mime-type check, with the same single constant marker).
-    pure callback asset-drag-payload(string) -> data-transfer;
+    // the pre-1.17 mime-type check, with the same single constant marker). Every
+    // drop target reads it -- the hierarchy, the inspector reference rows and the
+    // viewport -- so it stays here, while the encoding half
+    // (`asset-drag-payload`) belongs to the Assets browser that builds the drag.
     pure callback asset-drag-id(data-transfer) -> string;
     // Create one managed node declaration as one undoable action. The string is
     // the declaration id resolved by the shell against the startup CoreCLR
@@ -136,13 +137,9 @@ export global EditorActions {
     // Mirrors the W/E/R/Q hotkeys; the Rust handler maps it onto the renderer's
     // gizmo tool + visibility.
     callback set-tool(int);
-    callback select-asset(string);
-    // Scope the browser to a folder (left-pane click). "" selects the root.
-    callback select-folder(string);
-    // The asset search text changed; the handler stores it on `asset-filter`
-    // and rebuilds the grid (empty = folder-scoped, non-empty = recursive
-    // case-insensitive name search of the folder subtree).
-    callback asset-filter-changed(string);
+    // Asset commands the menu bars fire too. The browser-only ones (select,
+    // folder scope, search, move, delete, reveal, instantiate) live on
+    // AssetsContract (ui/panels/assets_contract.slint).
     callback import-asset();
     callback reimport-asset();
     callback reimport-stale-assets();
@@ -188,15 +185,9 @@ export global EditorActions {
     // (dogfood finding E9). Takes the shape ("cube"|"sphere"|"plane"|"capsule").
     // Gated on `can-create-primitive-mesh`, same as the asset-only entry.
     callback create-primitive-mesh-node(string);
-    callback move-asset();
-    callback delete-asset();
+    // Fired by the browser's context menu AND the Inspector's asset rows, like
+    // `reimport-asset` above, so it stays shared.
     callback open-asset();
-    // Reveal the selected asset in the OS file manager (Finder on macOS) with
-    // the file selected.
-    callback reveal-asset();
-    // Instantiate the selected node-asset into the world, parented under the
-    // single selected node when there is one, otherwise as a root.
-    callback instantiate-node-asset();
     callback select-log(int);
     callback set-log-options(bool, bool, bool, bool);
     callback clear-log();
