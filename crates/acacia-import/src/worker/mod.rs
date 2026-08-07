@@ -1,6 +1,8 @@
-#[cfg(feature = "import-worker")]
+#[cfg(any(test, feature = "import-worker"))]
+#[cfg_attr(test, allow(dead_code))]
 mod builtins;
-#[cfg(feature = "import-worker")]
+#[cfg(any(test, feature = "import-worker"))]
+#[cfg_attr(test, allow(dead_code))]
 mod capabilities;
 mod client;
 mod config;
@@ -10,7 +12,8 @@ mod failure;
 mod process;
 mod process_error;
 mod process_retirement;
-#[cfg(feature = "import-worker")]
+#[cfg(any(test, feature = "import-worker"))]
+#[cfg_attr(test, allow(dead_code))]
 mod runtime;
 #[cfg(feature = "import-worker-fixtures")]
 pub(crate) mod test_importers;

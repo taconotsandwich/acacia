@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     normalize_importer_extension, AssetRegistry, AssetRegistryError, ImportActionIdentity,
     ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportResult,
-    ImportTarget, ImportValidateSettingsRequest, ImporterCatalog, ImporterCatalogEntry,
-    ImporterRequest, ImporterResponse, ImporterSettings, RegistryEntry,
+    ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterRequest, ImporterResponse,
+    ImporterSettings, RegistryEntry,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{
@@ -118,20 +118,6 @@ impl ImporterRegistry {
             .ok_or_else(|| ImporterResolutionError::UnknownImporterId { id: id.to_string() })
     }
 
-    pub fn validate_settings(
-        &self,
-        importer_id: &str,
-        request: &ImportValidateSettingsRequest,
-    ) -> Result<(), ImportFailure> {
-        match self.worker.invoke(
-            importer_id,
-            ImporterRequest::ValidateSettings(request.clone()),
-        )? {
-            ImporterResponse::SettingsValidated => Ok(()),
-            _ => unreachable!("worker client validates importer response operations"),
-        }
-    }
-
     pub fn analyze(
         &self,
         importer_id: &str,
@@ -225,12 +211,6 @@ impl ImporterRegistry {
                     error,
                 )
             })?;
-        self.validate_settings(
-            importer_id,
-            &ImportValidateSettingsRequest {
-                settings: request.settings().clone(),
-            },
-        )?;
         let analysis = self.analyze(importer_id, request)?;
         analysis.validate_for(request).map_err(|error| {
             analysis_failure(

@@ -396,16 +396,21 @@ impl WorkerRuntime {
         importer: &dyn Importer,
         request: ImportAnalyzeRequest,
     ) -> Result<ImporterResponse, ImportFailure> {
-        let analysis = importer.analyze(&request).map_err(|error| {
-            source_failure(
-                &self.target,
-                ImportFailurePhase::Analysis,
-                ImportFailureKind::ImporterRejected,
-                importer.metadata().id,
-                &request,
-                error,
-            )
-        })?;
+        let analysis = importer
+            .validate_settings(&ImportValidateSettingsRequest {
+                settings: request.settings().clone(),
+            })
+            .and_then(|()| importer.analyze(&request))
+            .map_err(|error| {
+                source_failure(
+                    &self.target,
+                    ImportFailurePhase::Analysis,
+                    ImportFailureKind::ImporterRejected,
+                    importer.metadata().id,
+                    &request,
+                    error,
+                )
+            })?;
         analysis.validate_for(&request).map_err(|error| {
             source_failure(
                 &self.target,
@@ -632,3 +637,6 @@ fn action_failure(
 fn target_label(target: &ImportTarget) -> String {
     serde_json::to_string(target).expect("import target must serialize")
 }
+
+#[cfg(test)]
+mod tests;

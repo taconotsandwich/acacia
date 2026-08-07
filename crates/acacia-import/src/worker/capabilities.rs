@@ -106,7 +106,7 @@ pub(super) enum WorkerEnginePackageCapabilityError {
     MissingImportFeature { package: String, feature: String },
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "import-worker"))]
 mod tests {
     use acacia_engine_packages::{cargo_features_for_package, catalog, CargoFeatureContext};
 
