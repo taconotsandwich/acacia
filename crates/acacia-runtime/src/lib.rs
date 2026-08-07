@@ -15,7 +15,6 @@ use acacia_app::ServerPlugins;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::{AppExit, ShutdownFailure};
 use acacia_ecs::Resource;
-use std::fmt;
 
 #[cfg(all(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 compile_error!(
@@ -125,7 +124,8 @@ pub(crate) use error::RuntimeError;
 pub use ffi_exports::retain_managed_pinvoke_exports;
 pub use logging::init_logging;
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, thiserror::Error)]
+#[error("{}", .errors.join("; "))]
 pub struct StartupFailure {
     errors: Vec<String>,
 }
@@ -156,54 +156,31 @@ impl StartupFailure {
     }
 }
 
-impl fmt::Display for StartupFailure {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.summary())
-    }
-}
-
-impl std::error::Error for StartupFailure {}
-
 impl Resource for StartupFailure {}
 
 #[cfg(not(target_arch = "wasm32"))]
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 enum AppPreparationError {
-    Startup(StartupFailure),
+    #[error("startup failed: {0}")]
+    Startup(#[source] StartupFailure),
+    #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
+        #[source]
         startup: StartupFailure,
         shutdown: ShutdownFailure,
     },
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl fmt::Display for AppPreparationError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Startup(error) => write!(formatter, "startup failed: {error}"),
-            Self::StartupAndShutdown { startup, shutdown } => write!(
-                formatter,
-                "startup failed: {startup}; shutdown also failed: {shutdown}"
-            ),
-        }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl std::error::Error for AppPreparationError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Startup(error) | Self::StartupAndShutdown { startup: error, .. } => Some(error),
-        }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum HeadlessRunError {
-    Startup(StartupFailure),
-    Shutdown(ShutdownFailure),
+    #[error("startup failed: {0}")]
+    Startup(#[source] StartupFailure),
+    #[error("shutdown failed: {0}")]
+    Shutdown(#[source] ShutdownFailure),
+    #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
+        #[source]
         startup: StartupFailure,
         shutdown: ShutdownFailure,
     },
@@ -221,29 +198,6 @@ impl From<AppPreparationError> for HeadlessRunError {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-impl fmt::Display for HeadlessRunError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Startup(error) => write!(formatter, "startup failed: {error}"),
-            Self::Shutdown(error) => write!(formatter, "shutdown failed: {error}"),
-            Self::StartupAndShutdown { startup, shutdown } => write!(
-                formatter,
-                "startup failed: {startup}; shutdown also failed: {shutdown}"
-            ),
-        }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl std::error::Error for HeadlessRunError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Startup(error) | Self::StartupAndShutdown { startup: error, .. } => Some(error),
-            Self::Shutdown(error) => Some(error),
-        }
-    }
-}
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use managed_scripts::{
     abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
@@ -474,14 +428,18 @@ fn add_platform_plugins(app: &mut App) {
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum NativeRunError {
-    Startup(StartupFailure),
+    #[error("startup failed: {0}")]
+    Startup(#[source] StartupFailure),
+    #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
+        #[source]
         startup: StartupFailure,
         shutdown: ShutdownFailure,
     },
-    Winit(acacia_winit::WinitError),
+    #[error("window runtime failed: {0}")]
+    Winit(#[source] acacia_winit::WinitError),
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
@@ -492,30 +450,6 @@ impl From<AppPreparationError> for NativeRunError {
             AppPreparationError::StartupAndShutdown { startup, shutdown } => {
                 Self::StartupAndShutdown { startup, shutdown }
             }
-        }
-    }
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
-impl fmt::Display for NativeRunError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Startup(error) => write!(formatter, "startup failed: {error}"),
-            Self::StartupAndShutdown { startup, shutdown } => write!(
-                formatter,
-                "startup failed: {startup}; shutdown also failed: {shutdown}"
-            ),
-            Self::Winit(error) => write!(formatter, "window runtime failed: {error}"),
-        }
-    }
-}
-
-#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
-impl std::error::Error for NativeRunError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Startup(error) | Self::StartupAndShutdown { startup: error, .. } => Some(error),
-            Self::Winit(error) => Some(error),
         }
     }
 }

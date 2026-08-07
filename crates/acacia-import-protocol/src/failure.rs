@@ -106,7 +106,8 @@ impl ImportFailureContext {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, thiserror::Error)]
+#[error("import {phase} failed for '{}': {message}", .context.label())]
 #[serde(try_from = "ImportFailureFields", into = "ImportFailureFields")]
 pub struct ImportFailure {
     phase: ImportFailurePhase,
@@ -213,20 +214,6 @@ impl PartialEq for ImportFailure {
 }
 
 impl Eq for ImportFailure {}
-
-impl fmt::Display for ImportFailure {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "import {} failed for '{}': {}",
-            self.phase,
-            self.context.label(),
-            self.message
-        )
-    }
-}
-
-impl std::error::Error for ImportFailure {}
 
 pub fn validate_failure_match(
     importer_id: &str,

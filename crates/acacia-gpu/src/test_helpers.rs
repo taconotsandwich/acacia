@@ -1,5 +1,4 @@
 use std::ffi::OsStr;
-use std::fmt;
 use std::mem::ManuallyDrop;
 use std::sync::{Once, OnceLock};
 
@@ -13,22 +12,15 @@ pub enum GpuRequirement {
     Required,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "{} must be unset, '0', or '1', but was {:?}",
+    REQUIRE_GPU_ENV,
+    .value
+)]
 pub struct GpuRequirementParseError {
     value: String,
 }
-
-impl fmt::Display for GpuRequirementParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{REQUIRE_GPU_ENV} must be unset, '0', or '1', but was {:?}",
-            self.value
-        )
-    }
-}
-
-impl std::error::Error for GpuRequirementParseError {}
 
 pub fn parse_gpu_requirement(
     value: Option<&OsStr>,

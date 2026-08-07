@@ -7,7 +7,6 @@
 //! what the editor route and any headless tooling drive.
 
 use std::collections::HashMap;
-use std::fmt;
 
 /// Identifies a node within a [`ShaderGraph`].
 pub type NodeId = u32;
@@ -30,29 +29,18 @@ pub enum ShaderNode {
 }
 
 /// Errors raised while compiling a [`ShaderGraph`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ShaderGraphError {
     /// No output node was set.
+    #[error("shader graph has no output node")]
     NoOutput,
     /// A node referenced an id that is not in the graph.
+    #[error("shader graph references missing node {0}")]
     MissingNode(NodeId),
     /// The graph contains a cycle through this node.
+    #[error("shader graph has a cycle through node {0}")]
     Cycle(NodeId),
 }
-
-impl fmt::Display for ShaderGraphError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ShaderGraphError::NoOutput => write!(f, "shader graph has no output node"),
-            ShaderGraphError::MissingNode(id) => {
-                write!(f, "shader graph references missing node {id}")
-            }
-            ShaderGraphError::Cycle(id) => write!(f, "shader graph has a cycle through node {id}"),
-        }
-    }
-}
-
-impl std::error::Error for ShaderGraphError {}
 
 /// A shader node graph: a set of nodes plus the node whose value is the output.
 #[derive(Debug, Clone, Default)]

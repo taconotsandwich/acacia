@@ -32,26 +32,17 @@ use crate::systems::{
 };
 
 /// Errors reported by [`NavigationPlugin`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum NavigationPluginError {
     /// The `NodeComponentRegistry` resource is missing -- `NodePlugin` must be
     /// added before `NavigationPlugin` to enable navigation component
     /// serialization. The plugin still installs systems and resources; only
     /// the node-file round-trip is disabled.
+    #[error(
+        "NodeComponentRegistry is missing; add NodePlugin before NavigationPlugin to enable navigation component serialization"
+    )]
     MissingNodeComponentRegistry,
 }
-
-impl std::fmt::Display for NavigationPluginError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::MissingNodeComponentRegistry => f.write_str(
-                "NodeComponentRegistry is missing; add NodePlugin before NavigationPlugin to enable navigation component serialization",
-            ),
-        }
-    }
-}
-
-impl std::error::Error for NavigationPluginError {}
 
 /// Schedule marker type used to gate one-shot plugin registration. Calling
 /// `app.add_plugin(NavigationPlugin)` a second time finds the marker already

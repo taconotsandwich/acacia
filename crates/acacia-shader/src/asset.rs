@@ -2,7 +2,6 @@ mod codec;
 
 #[cfg(feature = "compute")]
 use std::collections::HashSet;
-use std::fmt;
 
 use acacia_core::{Asset, Resource};
 #[cfg(feature = "compute")]
@@ -163,7 +162,8 @@ impl AssetLoader for ShaderAssetLoader {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid baked shader asset: {reason}")]
 pub struct ShaderAssetCodecError {
     reason: String,
 }
@@ -175,14 +175,6 @@ impl ShaderAssetCodecError {
         }
     }
 }
-
-impl fmt::Display for ShaderAssetCodecError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "invalid baked shader asset: {}", self.reason)
-    }
-}
-
-impl std::error::Error for ShaderAssetCodecError {}
 
 #[allow(clippy::too_many_arguments)]
 #[cfg(feature = "compute")]
