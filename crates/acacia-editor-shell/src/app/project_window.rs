@@ -171,6 +171,7 @@ fn reap_finished_children(children: &mut Vec<Child>) -> usize {
 mod tests {
     use std::collections::BTreeMap;
     use std::ffi::{OsStr, OsString};
+    use std::process::Stdio;
     use std::time::{Duration, Instant};
 
     use acacia_editor::recent::{LauncherProjectAction, LauncherService, RecentProjectEntry};
@@ -215,6 +216,9 @@ mod tests {
             .arg("project_window_child_process_fixture")
             .env("ACACIA_PROJECT_WINDOW_CHILD_READY", &ready_path)
             .env("ACACIA_PROJECT_WINDOW_CHILD_RELEASE", &release_path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .spawn()
             .expect("spawn child fixture");
         let coordinator = ProjectWindowCoordinator::new(PathBuf::from("unused"));
