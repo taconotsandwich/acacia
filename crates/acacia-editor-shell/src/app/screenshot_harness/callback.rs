@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::play_actions::script_prompt::{
-    prompt_play_rebuild_if_needed, wire_script_rebuild_prompt_actions,
+    install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
 };
 use slint::SharedString;
 use std::cell::{Cell, RefCell};
@@ -110,7 +110,7 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
     let editor_session = Rc::new(RefCell::new(editor_session));
     let last_drop_result = Rc::new(RefCell::new(None));
 
-    crate::app::world_actions::wire_drop_node_action(&ui, {
+    crate::app::world_actions::install_drop_node_dispatch(&ui, {
         let editor_session = Rc::clone(&editor_session);
         let last_drop_result = Rc::clone(&last_drop_result);
         move |window, source_id, target_id, position| {
@@ -325,7 +325,7 @@ fn headless_stale_script_prompt_gates_play_entry() {
     let ui = MainWindow::new().expect("construct MainWindow on the headless platform");
 
     let decisions = Rc::new(RefCell::new(Vec::<&'static str>::new()));
-    wire_script_rebuild_prompt_actions(
+    install_script_rebuild_decisions(
         &ui,
         {
             let decisions = Rc::clone(&decisions);

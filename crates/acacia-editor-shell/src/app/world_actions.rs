@@ -8,7 +8,7 @@ mod hierarchy;
 mod nodes;
 
 #[cfg(any(test, feature = "acceptance-hierarchy-driver"))]
-pub(super) use hierarchy::wire_drop_node_action;
+pub(super) use hierarchy::install_drop_node_dispatch;
 
 pub(super) fn wire_world_actions(window: &MainWindow, actions: &ActionContext) {
     context::wire_world_context_actions(window, actions);

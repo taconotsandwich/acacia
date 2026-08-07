@@ -139,12 +139,14 @@ fn close_script_rebuild_prompt(window: &MainWindow) {
         .set_script_rebuild_dialog_open(false);
 }
 
-/// Wire the prompt's three buttons. `rebuild` runs whichever builds the raiser
-/// found out of date, with play deferred until they succeed; `play_anyway` enters
-/// play against the output as it stands; Cancel only dismisses. Taking both
-/// actions as closures keeps this free of the action context, so the prompt's
-/// state transitions are exercised headlessly.
-pub(in crate::app) fn wire_script_rebuild_prompt_actions(
+/// Install the prompt's three button callbacks. `rebuild` runs whichever builds
+/// the raiser found out of date, with play deferred until they succeed;
+/// `play_anyway` enters play against the output as it stands; Cancel only
+/// dismisses. This is plumbing under `wire_play_session_actions`, the installer
+/// that derives both actions from the shared `ActionContext`; taking them as
+/// closures keeps this half context-free, so the prompt's state transitions are
+/// exercised headlessly.
+pub(in crate::app) fn install_script_rebuild_decisions(
     window: &MainWindow,
     rebuild: impl Fn(&MainWindow) + 'static,
     play_anyway: impl Fn(&MainWindow) + 'static,

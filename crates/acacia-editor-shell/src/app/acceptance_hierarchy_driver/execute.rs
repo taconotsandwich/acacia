@@ -95,7 +95,7 @@ pub(super) fn execute(
     let invocation = Rc::new(RefCell::new(None));
     let command = Rc::new(RefCell::new(None));
 
-    super::super::world_actions::wire_drop_node_action(&ui, {
+    super::super::world_actions::install_drop_node_dispatch(&ui, {
         let session = Rc::clone(&session);
         let invocation_count = Rc::clone(&invocation_count);
         let invocation = Rc::clone(&invocation);

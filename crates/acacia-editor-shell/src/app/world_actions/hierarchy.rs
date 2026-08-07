@@ -110,7 +110,7 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, context: &Action
         }
     });
 
-    wire_drop_node_action(window, {
+    install_drop_node_dispatch(window, {
         let context = context.clone();
         move |window, source_id, target_id, position| {
             run_command(&context, window, move |session| {
@@ -136,10 +136,13 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, context: &Action
     });
 }
 
-/// Wire the generated Slint hierarchy-drop callback to a typed editor command
-/// dispatcher. Keeping the row-index and drop-zone translation at this boundary
-/// lets the production shell and its headless callback test cross the same ABI.
-pub(in crate::app) fn wire_drop_node_action(
+/// Install the generated Slint hierarchy-drop callback onto a typed editor
+/// command dispatcher. This is plumbing under `wire_world_hierarchy_actions`,
+/// the installer that derives the dispatcher from the shared `ActionContext`;
+/// keeping the row-index and drop-zone translation context-free at this
+/// boundary lets the production shell and its headless callback test cross the
+/// same ABI.
+pub(in crate::app) fn install_drop_node_dispatch(
     window: &MainWindow,
     dispatch: impl Fn(&MainWindow, String, String, DropPosition) + 'static,
 ) {

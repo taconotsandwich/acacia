@@ -14,7 +14,7 @@ use super::super::play_runtime::{
 };
 use super::super::ActionContext;
 use super::script_prompt::{
-    prompt_play_rebuild_if_needed, wire_script_rebuild_prompt_actions, PendingPlayBuilds,
+    install_script_rebuild_decisions, prompt_play_rebuild_if_needed, PendingPlayBuilds,
 };
 
 /// Report a started-or-not build on the console in the wording the play flow uses:
@@ -139,7 +139,7 @@ pub(super) fn wire_play_session_actions(window: &MainWindow, context: &ActionCon
     // rebuild the user just asked for.
     let pending = Rc::new(Cell::new(PendingPlayBuilds::default()));
 
-    wire_script_rebuild_prompt_actions(
+    install_script_rebuild_decisions(
         window,
         {
             let context = context.clone();
