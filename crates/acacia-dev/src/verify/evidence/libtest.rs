@@ -223,6 +223,7 @@ fn qualify_required_suites(
             "cargo test target identity mismatch: expected {expected:?}, observed {observed:?}"
         )));
     }
+    let tolerated = reconcile_with(step_id, ledger, observed_tests(observation, identities))?;
     for requirement in requirements {
         let outcome = requirement.current_outcome().ok_or_else(|| {
             LibtestError::policy_mismatch(
@@ -253,7 +254,9 @@ fn qualify_required_suites(
                 .copied()
                 .into_iter()
                 .collect::<Vec<_>>();
-            if statuses != [TestStatus::Failed] {
+            let is_tolerated_failure = statuses == [TestStatus::Failed]
+                && is_listed(ledger, step_id, &descriptor, required);
+            if !is_tolerated_failure {
                 require_passed_statuses(
                     required,
                     &statuses,
@@ -265,10 +268,7 @@ fn qualify_required_suites(
             .tests
             .iter()
             .filter_map(|(name, status)| {
-                (*status == TestStatus::Passed
-                    || (*status == TestStatus::Failed
-                        && is_listed(ledger, step_id, &descriptor, name)))
-                .then_some(name.to_string())
+                (*status == TestStatus::Passed).then_some(name.to_string())
             })
             .collect::<Vec<_>>();
         if outcome.required_tests.len() == outcome.expected_executed {
@@ -276,10 +276,7 @@ fn qualify_required_suites(
                 .required_tests
                 .iter()
                 .copied()
-                .filter(|required| {
-                    suite.tests.get(*required) != Some(&TestStatus::Failed)
-                        || is_listed(ledger, step_id, &descriptor, required)
-                })
+                .filter(|required| suite.tests.get(*required) == Some(&TestStatus::Passed))
                 .collect::<BTreeSet<_>>();
             let observed_passed = passed_names
                 .iter()
@@ -341,7 +338,6 @@ fn qualify_required_suites(
             )));
         }
     }
-    let tolerated = reconcile_with(step_id, ledger, observed_tests(observation, identities))?;
     validate_failed_summaries(observation)?;
     Ok(tolerated)
 }

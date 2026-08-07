@@ -60,10 +60,18 @@ test proves_behavior ... FAILED
 
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 ";
+    const PARTIALLY_FAILING_STDOUT: &str = "\
+running 2 tests
+test known_failure ... FAILED
+test proves_behavior ... ok
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+";
     static EXPECTED_DIGEST: LazyLock<String> =
         LazyLock::new(|| libtest_passed_digest(&["proves_behavior".to_string()]));
 
     fn target(required_tests: Vec<&'static str>) -> LibtestTarget {
+        let expected_executed = required_tests.len();
         LibtestTarget {
             packages: vec!["fixture"],
             selection: LibtestSelection::new(None, false, false),
@@ -71,13 +79,21 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
                 "fixture",
                 CargoTestTarget::Lib,
                 required_tests,
-                1,
+                expected_executed,
             )],
         }
     }
 
     fn pinned_target() -> LibtestTarget {
         let mut target = target(vec!["proves_behavior"]);
+        target.required_suites[0] = target.required_suites[0]
+            .clone()
+            .with_passed_inventory_digest(EXPECTED_DIGEST.as_str());
+        target
+    }
+
+    fn partially_failing_pinned_target() -> LibtestTarget {
+        let mut target = target(vec!["known_failure", "proves_behavior"]);
         target.required_suites[0] = target.required_suites[0]
             .clone()
             .with_passed_inventory_digest(EXPECTED_DIGEST.as_str());
@@ -117,18 +133,35 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
     }
 
     #[test]
-    fn listed_observed_failure_qualifies_nonzero_libtest() {
+    fn listed_failure_is_excluded_from_passed_inventory_and_digest() {
         let detail = qualify_libtest_with_ledger(
+            STEP_ID,
+            &partially_failing_pinned_target(),
+            false,
+            Some(PARTIALLY_FAILING_STDOUT),
+            Some(STDERR),
+            &[entry("known_failure")],
+        )
+        .expect("the passed-only inventory digest must qualify a listed failure");
+
+        assert!(detail.contains("1 tolerated failure"), "{detail}");
+    }
+
+    #[test]
+    fn unlisted_failure_precedes_passed_inventory_mismatch() {
+        let error = qualify_libtest_with_ledger(
             STEP_ID,
             &pinned_target(),
             false,
             Some(FAILING_STDOUT),
             Some(STDERR),
-            &[entry("proves_behavior")],
+            &[],
         )
-        .expect("an exactly listed failure must qualify");
+        .expect_err("an unlisted failure must be diagnosed before its inventory digest");
 
-        assert!(detail.contains("1 tolerated failure"), "{detail}");
+        assert!(matches!(error, LibtestError::Red(_)), "{error:?}");
+        assert!(error.to_string().contains("failed without tolerance"));
+        assert!(!error.to_string().contains("passed-inventory SHA-256"));
     }
 
     #[test]
@@ -164,21 +197,22 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
     }
 
     #[test]
-    fn failed_summary_reaches_required_name_policy() {
+    fn listed_failed_summary_reaches_required_name_policy() {
         let stdout = "\
 running 1 test
 test other_behavior ... FAILED
 
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 ";
-        let error = qualify_libtest(
+        let error = qualify_libtest_with_ledger(
             STEP_ID,
             &target(vec!["required_behavior"]),
             false,
             Some(stdout),
             Some(STDERR),
+            &[entry("other_behavior")],
         )
-        .expect_err("a red suite must still check required names");
+        .expect_err("a listed red suite must still check required names");
 
         assert!(matches!(error, LibtestError::PolicyMismatch(_)));
         assert!(error.to_string().contains("was not discovered"), "{error}");
