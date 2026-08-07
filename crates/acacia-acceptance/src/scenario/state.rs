@@ -4,10 +4,10 @@ use crate::fixture::ConstructedWorkspace;
 use crate::{FixtureWorkspace, ScenarioAdapterResources};
 
 use super::adapters::{
-    AssetServerAdapter, CliProcessAdapter, EditorUiAdapter, GpuReadbackAdapter,
-    ImportProcessAdapter, InputFrameAdapter, InstalledAdapterRegistry, LoopbackAdapter,
-    ManagedCoreclrAdapter, NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter,
-    RuntimePlayAdapter, SemanticUiAdapter,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter,
+    GpuReadbackAdapter, ImportProcessAdapter, InputFrameAdapter, InstalledAdapterRegistry,
+    LoopbackAdapter, ManagedCoreclrAdapter, NavigationQueryAdapter, PersistenceStoreAdapter,
+    PlatformBuildAdapter, RuntimePlayAdapter, SemanticUiAdapter,
 };
 #[cfg(unix)]
 use super::adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
@@ -264,6 +264,7 @@ pub struct ScenarioScope {
     pub(super) evidence: Option<ScenarioEvidenceDraft>,
     pub(super) runtime_play: Option<RuntimePlayAdapter>,
     pub(super) asset_server: Option<AssetServerAdapter>,
+    pub(super) cargo_process: Option<CargoProcessAdapter>,
     pub(super) cli_process: Option<CliProcessAdapter>,
     pub(super) editor_ui: Option<EditorUiAdapter>,
     #[cfg(unix)]

@@ -22,6 +22,7 @@ mod reviewed_persistence;
 mod reviewed_platform_build;
 mod reviewed_platform_runtime;
 mod reviewed_runtime;
+mod reviewed_rust_facade;
 mod reviewed_semantic_ui;
 mod reviewed_unroutable_script;
 mod state;
@@ -44,14 +45,15 @@ use crate::{GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata};
 pub(crate) use adapters::fixed_timestep_seconds;
 pub(in crate::scenario) use adapters::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,
+    CargoProcessAction,
 };
 pub use adapters::{
-    AssetServerAdapter, CliProcessAdapter, EditorUiAdapter, GpuReadbackAdapter, HeadlessCanvas,
-    ImportProcessAdapter, InputFrameAdapter, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl, LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession,
-    LoopbackSetupTransition, ManagedCoreclrAdapter, NavigationQueryAdapter,
-    PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter, ScenarioAdapterResources,
-    SemanticUiAdapter, TargetDeviceConfiguration,
+    AssetServerAdapter, CargoProcessAdapter, CliProcessAdapter, EditorUiAdapter,
+    GpuReadbackAdapter, HeadlessCanvas, ImportProcessAdapter, InputFrameAdapter,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, LoopbackAdapter,
+    LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition, ManagedCoreclrAdapter,
+    NavigationQueryAdapter, PersistenceStoreAdapter, PlatformBuildAdapter, RuntimePlayAdapter,
+    ScenarioAdapterResources, SemanticUiAdapter, TargetDeviceConfiguration,
 };
 #[cfg(unix)]
 pub use adapters::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
@@ -107,6 +109,10 @@ pub use reviewed_platform_runtime::{
 };
 pub use reviewed_runtime::ReviewedRuntimeAssertion;
 pub(crate) use reviewed_runtime::ReviewedRuntimeDriver;
+pub(crate) use reviewed_rust_facade::ReviewedRustFacadeDriver;
+pub use reviewed_rust_facade::{
+    ReviewedRustFacadeAssertion, ReviewedRustFacadeExecution, ReviewedRustFacadeProbe,
+};
 pub(crate) use reviewed_semantic_ui::ReviewedSemanticUiDriver;
 pub use reviewed_semantic_ui::{
     ReviewedSemanticUiDispatch, ReviewedSemanticUiExclusion, ReviewedSemanticUiInput,
@@ -211,6 +217,14 @@ impl ScenarioScope {
             .contains(&ScenarioAdapter::AssetServer)
         {
             self.install_asset_server()?;
+        }
+        if self
+            .plan()
+            .metadata()
+            .adapters
+            .contains(&ScenarioAdapter::CargoProcess)
+        {
+            self.install_cargo_process()?;
         }
         if self
             .plan()

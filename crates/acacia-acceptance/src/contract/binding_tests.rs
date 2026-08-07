@@ -14,12 +14,13 @@ const ALL_CAPABILITIES: [ScenarioCapability; 9] = [
     ScenarioCapability::TargetDevice,
 ];
 
-const CAPABILITY_FREE_ADAPTERS: [ScenarioAdapter; 6] = [
+const CAPABILITY_FREE_ADAPTERS: [ScenarioAdapter; 7] = [
     ScenarioAdapter::NavigationQuery,
     ScenarioAdapter::PersistenceStore,
     ScenarioAdapter::InputFrame,
     ScenarioAdapter::SemanticUi,
     ScenarioAdapter::AssetServer,
+    ScenarioAdapter::CargoProcess,
     ScenarioAdapter::Loopback,
 ];
 
@@ -91,6 +92,18 @@ fn capability_free_adapters_reject_every_capability_as_extra() {
             );
         }
     }
+    let mixed = binding_violations(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::CargoProcess, ScenarioAdapter::Loopback],
+        &[],
+    );
+    assert!(
+        mixed
+            .iter()
+            .any(|violation| violation.contains("must be the scenario's only adapter")),
+        "cargo-process accepted an unrelated scenario adapter: {mixed:?}"
+    );
 }
 
 #[test]

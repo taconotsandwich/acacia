@@ -1,4 +1,5 @@
 mod asset_server;
+mod cargo_process;
 mod cli_process;
 #[cfg(unix)]
 mod editor_ndjson_process;
@@ -14,6 +15,7 @@ mod managed_coreclr;
 mod navigation_query;
 mod persistence_store;
 mod platform_build;
+mod process_boundary;
 mod runtime_play;
 mod semantic_ui;
 
@@ -27,6 +29,8 @@ use super::{
 };
 
 pub use asset_server::AssetServerAdapter;
+pub(in crate::scenario) use cargo_process::CargoProcessAction;
+pub use cargo_process::CargoProcessAdapter;
 pub use cli_process::CliProcessAdapter;
 #[cfg(unix)]
 pub use editor_ndjson_process::EditorNdjsonProcessAdapter;

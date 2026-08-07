@@ -89,6 +89,7 @@ pub(super) const fn adapter_to_domain(adapter: WireAdapter) -> crate::ScenarioAd
         WireAdapter::EditorNdjsonProcess => crate::ScenarioAdapter::EditorNdjsonProcess,
         WireAdapter::EditorUi => crate::ScenarioAdapter::EditorUi,
         WireAdapter::ImportProcess => crate::ScenarioAdapter::ImportProcess,
+        WireAdapter::CargoProcess => crate::ScenarioAdapter::CargoProcess,
         WireAdapter::CliProcess => crate::ScenarioAdapter::CliProcess,
         WireAdapter::Loopback => crate::ScenarioAdapter::Loopback,
         WireAdapter::ManagedCoreclr => crate::ScenarioAdapter::ManagedCoreclr,

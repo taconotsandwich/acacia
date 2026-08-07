@@ -8,6 +8,7 @@ use std::{
 
 use super::{
     platform_build::environment::{prepare_command_environment, set_controlled_command_path},
+    process_boundary::validate_process_boundary_installation,
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     ScenarioAdapterResources,
 };
@@ -15,7 +16,7 @@ use crate::{
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::ScenarioScope,
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability,
+    ScenarioAdapter,
 };
 
 const RESOURCE_NAME: &str = "cli-process";
@@ -81,29 +82,14 @@ impl CliProcessAdapter {
         decision: &CapabilityExecutionDecision,
         resources: &mut ScenarioAdapterResources,
     ) -> Result<Self, String> {
-        if !filesystem_root.is_dir() {
-            return Err(format!(
-                "cli-process filesystem root {} is not an installed scenario directory",
-                filesystem_root.display()
-            ));
-        }
-        if !scenario_root.is_dir() || !filesystem_root.starts_with(scenario_root) {
-            return Err(format!(
-                "cli-process scenario root {} does not own workspace root {}",
-                scenario_root.display(),
-                filesystem_root.display()
-            ));
-        }
-        if clock != ClockControl::None {
-            return Err("cli-process has no clock consumer or readback".to_owned());
-        }
-        if randomness != RandomnessControl::None {
-            return Err("cli-process has no random-seed consumer or readback".to_owned());
-        }
-        let containment = exact_containment_lease(decision)?.clone();
-        containment
-            .validate_complete_descendant_containment()
-            .map_err(|error| format!("validate process-containment lease: {error}"))?;
+        let containment = validate_process_boundary_installation(
+            RESOURCE_NAME,
+            clock,
+            randomness,
+            filesystem_root,
+            scenario_root,
+            decision,
+        )?;
         let retained = RequiredExecutableArtifact::from_environment(ExecutableRole::AcaciaCli)
             .map_err(|error| format!("capture exact Acacia CLI: {error}"))?;
         let hosted = retained
@@ -165,30 +151,6 @@ impl CliProcessAdapter {
             return Err("scenario cli-process adapter is closed".to_owned());
         }
         state.validate()
-    }
-}
-
-fn exact_containment_lease(
-    decision: &CapabilityExecutionDecision,
-) -> Result<&CapabilityProbeLease, String> {
-    if !decision.qualifies_execution() {
-        return Err(format!(
-            "cli-process requires an available capability decision, observed {:?}",
-            decision.status()
-        ));
-    }
-    let leases = decision.available_leases().collect::<Vec<_>>();
-    match leases.as_slice() {
-        [lease] if lease.capability() == ScenarioCapability::CompleteDescendantContainment => {
-            Ok(*lease)
-        }
-        _ => Err(format!(
-            "cli-process requires exactly one complete-descendant-containment lease, observed {:?}",
-            leases
-                .iter()
-                .map(|lease| lease.capability().as_str())
-                .collect::<Vec<_>>()
-        )),
     }
 }
 
@@ -265,7 +227,7 @@ mod tests {
     use super::*;
     use crate::{
         contract::runner_capability, CapabilityPreflightOutcome, GherkinScenarioId,
-        ScenarioExecutionId,
+        ScenarioCapability, ScenarioExecutionId,
     };
 
     static ENVIRONMENT_LOCK: Mutex<()> = Mutex::new(());

@@ -63,6 +63,9 @@ acacia-editor = { path = "../acacia-editor", default-features = false, features 
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 libc = "=0.2.189"
 
+[build-dependencies]
+sha2.workspace = true
+
 [dev-dependencies]
 acacia-build = { path = "../acacia-build" }
 goblin = "=0.10.7"
