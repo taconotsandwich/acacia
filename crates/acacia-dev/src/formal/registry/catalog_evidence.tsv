@@ -160,7 +160,6 @@ formal.breadth.e10.acacia-shader-aot	breadth	macos-aarch64
 formal.breadth.e10.acacia-shader-aot.metal	breadth	macos-aarch64
 formal.breadth.e10.acacia-shader.graph	breadth	macos-aarch64
 formal.breadth.e10.acacia-shader.phase	breadth	macos-aarch64
-formal.breadth.e10.acacia-skybox	breadth	macos-aarch64
 formal.breadth.e10.acacia-terrain-import	breadth	macos-aarch64
 formal.breadth.e10.acacia-terrain.ffi	breadth	macos-aarch64
 formal.breadth.e10.acacia-terrain.physics	breadth	macos-aarch64

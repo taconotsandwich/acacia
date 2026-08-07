@@ -1920,15 +1920,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-skybox"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-material",
- "acacia-render3d",
-]
-
-[[package]]
 name = "acacia-storage"
 version = "0.1.0"
 dependencies = [
