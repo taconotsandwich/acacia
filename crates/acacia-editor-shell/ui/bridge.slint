@@ -1,4 +1,4 @@
-import { LogRow, DebuggerRow, TaskRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow, TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
+import { TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
 import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, SplitterSlot, TabSlot, TemplatePresetRow, ToastEntry, WindowMenuEntry } from "bridge/models.slint";
 
 // The single bridge between the Rust editor and every panel/dock widget. Panel
@@ -7,36 +7,6 @@ import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, Spli
 // dock tree reads its data and emits its actions without prop threading, so
 // moving or re-tabbing a panel needs no per-instance re-sync.
 export global EditorBridge {
-    // --- Panel data (snapshot-driven) ---
-    in property <[LogRow]> log-rows;
-    in property <[DebuggerRow]> debugger-rows;
-    in-out property <int> selected-log-index: -1;
-    in property <string> selected-log-level;
-    in property <string> selected-log-summary;
-    in property <string> selected-log-detail;
-    in property <string> selected-log-source;
-    in-out property <bool> log-show-info: true;
-    in-out property <bool> log-show-warn: true;
-    in-out property <bool> log-show-error: true;
-    in-out property <bool> log-collapse-duplicates: false;
-    // Background editor jobs (imports / builds / saves) shown in the Tasks panel,
-    // fed from the snapshot's job queue by the sink layer's Jobs hint arm.
-    in property <[TaskRow]> task-rows;
-
-    // --- Profiler panel data (live engine telemetry, NOT snapshot-driven) ---
-    // Pushed each tick by dock::sinks::sync_profiler from the live engine ring
-    // buffer (like viewport-frame), not part of the editor snapshot.
-    in property <[FrameSummaryRow]> frame-summary-rows;
-    in property <[PhaseRow]> phase-rows;
-    in property <[SystemRow]> system-rows;
-    in property <[SpanRow]> span-rows;
-    in property <[GpuPassRow]> gpu-pass-rows;
-    // Selected-frame summary line, e.g. "Frame 1234 | 16.2 ms (61 fps)".
-    in property <string> profiler-status;
-    // Drives the "Profiling" / "Live" checkboxes; re-asserted each tick.
-    in property <bool> profiler-enabled: true;
-    in property <bool> profiler-follow-live: true;
-
     // --- Timeline panel data (snapshot-driven) ---
     // Populated by dock::sinks::set_timeline from a selected Timeline asset.
     // Animation clips are routed to the Animation panel, never shown as fake

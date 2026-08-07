@@ -130,6 +130,7 @@ pub(super) fn sync_console_surfaces(
     snapshot: &EditorPanelSnapshot,
 ) {
     dock::sinks::sync_console(window, snapshot);
+    sync_floating_view_state(window, floating_windows);
     floating_windows.for_each(|floating| {
         dock::sinks::sync_console(floating, snapshot);
     });

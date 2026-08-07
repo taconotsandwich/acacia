@@ -299,15 +299,12 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
         "a rejected drop must leave every rendered hierarchy row unchanged"
     );
     assert!(
-        ui.global::<EditorBridge>()
-            .get_log_rows()
-            .iter()
-            .any(|row| {
-                row.level.as_str() == "error"
-                    && row.detail.contains("Move failed")
-                    && row.detail.contains("2D")
-                    && row.detail.contains("3D")
-            }),
+        ui.global::<LogContract>().get_log_rows().iter().any(|row| {
+            row.level.as_str() == "error"
+                && row.detail.contains("Move failed")
+                && row.detail.contains("2D")
+                && row.detail.contains("3D")
+        }),
         "the rejected UI drop must publish a visible 2D/3D validation error"
     );
 }

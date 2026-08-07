@@ -73,8 +73,9 @@ use crate::thumbnails::ThumbnailCache;
 #[cfg(test)]
 use crate::InspectorRow;
 use crate::{
-    AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
-    FloatingPanelWindow, InspectorContract, MainWindow, WorldHierarchyContract,
+    AssetPreviewContract, AssetStructureContract, AssetsContract, DebuggerContract, EditorBridge,
+    FloatingPanelWindow, InspectorContract, LogContract, MainWindow, ProfilerContract,
+    TasksContract, WorldHierarchyContract,
 };
 
 #[cfg(test)]
@@ -158,6 +159,10 @@ pub struct PanelSurfaces<'a> {
     inspector: InspectorContract<'a>,
     assets: AssetsContract<'a>,
     asset_preview: AssetPreviewContract<'a>,
+    log: LogContract<'a>,
+    debugger: DebuggerContract<'a>,
+    profiler: ProfilerContract<'a>,
+    tasks: TasksContract<'a>,
 }
 
 impl<'a> PanelSurfaces<'a> {
@@ -190,6 +195,26 @@ impl<'a> PanelSurfaces<'a> {
     pub(super) fn asset_preview(&self) -> &AssetPreviewContract<'a> {
         &self.asset_preview
     }
+
+    /// The Log panel's own rows, selected-entry detail, view-state and actions.
+    pub(super) fn log(&self) -> &LogContract<'a> {
+        &self.log
+    }
+
+    /// The Debugger panel's own runtime and script-reload diagnostic rows.
+    pub(super) fn debugger(&self) -> &DebuggerContract<'a> {
+        &self.debugger
+    }
+
+    /// The Profiler panel's own live telemetry, control state and actions.
+    pub(super) fn profiler(&self) -> &ProfilerContract<'a> {
+        &self.profiler
+    }
+
+    /// The Tasks panel's own background-job rows and actions.
+    pub(super) fn tasks(&self) -> &TasksContract<'a> {
+        &self.tasks
+    }
 }
 
 pub trait BridgeSurface: ComponentHandle {
@@ -205,6 +230,10 @@ impl BridgeSurface for MainWindow {
             inspector: self.global::<InspectorContract>(),
             assets: self.global::<AssetsContract>(),
             asset_preview: self.global::<AssetPreviewContract>(),
+            log: self.global::<LogContract>(),
+            debugger: self.global::<DebuggerContract>(),
+            profiler: self.global::<ProfilerContract>(),
+            tasks: self.global::<TasksContract>(),
         }
     }
 }
@@ -218,6 +247,10 @@ impl BridgeSurface for FloatingPanelWindow {
             inspector: self.global::<InspectorContract>(),
             assets: self.global::<AssetsContract>(),
             asset_preview: self.global::<AssetPreviewContract>(),
+            log: self.global::<LogContract>(),
+            debugger: self.global::<DebuggerContract>(),
+            profiler: self.global::<ProfilerContract>(),
+            tasks: self.global::<TasksContract>(),
         }
     }
 }

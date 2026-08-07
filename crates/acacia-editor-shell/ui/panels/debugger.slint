@@ -2,6 +2,7 @@ import { Theme, DebuggerRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AlignedIcon, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 import { ListView } from "std-widgets.slint";
+import { DebuggerContract } from "debugger_contract.slint";
 
 // Debugger panel: runtime/play inspection and script-reload diagnostics. General
 // editor/build event text belongs in Log; job status belongs in Tasks.
@@ -18,7 +19,7 @@ import { ListView } from "std-widgets.slint";
 export component DebuggerPanel inherits Rectangle {
     background: Theme.panel-bg;
 
-    in property <[DebuggerRow]> rows;
+    property <[DebuggerRow]> rows: DebuggerContract.debugger-rows;
     in property <bool> playing;
     in property <string> play-state-label: "Stopped";
 

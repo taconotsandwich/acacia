@@ -4,7 +4,7 @@ use slint::ComponentHandle;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
     dock, AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
-    FloatingPanelWindow, InspectorContract, MainWindow, WorldHierarchyContract,
+    FloatingPanelWindow, InspectorContract, LogContract, MainWindow, WorldHierarchyContract,
 };
 
 /// Mirror MAIN's UI-owned view state onto one floating panel window.
@@ -38,6 +38,10 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
     copy_asset_preview_view_state(
         &source.global::<AssetPreviewContract>(),
         &target.global::<AssetPreviewContract>(),
+    );
+    copy_log_view_state(
+        &source.global::<LogContract>(),
+        &target.global::<LogContract>(),
     );
 }
 
@@ -94,6 +98,14 @@ fn copy_asset_preview_view_state(
     target.set_asset_preview_ui_mode(source.get_asset_preview_ui_mode());
     target.set_asset_preview_frame(source.get_asset_preview_frame());
     target.set_asset_preview_overlay_frame(source.get_asset_preview_overlay_frame());
+}
+
+fn copy_log_view_state(source: &LogContract<'_>, target: &LogContract<'_>) {
+    target.set_selected_log_index(source.get_selected_log_index());
+    target.set_log_show_info(source.get_log_show_info());
+    target.set_log_show_warn(source.get_log_show_warn());
+    target.set_log_show_error(source.get_log_show_error());
+    target.set_log_collapse_duplicates(source.get_log_collapse_duplicates());
 }
 
 fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {

@@ -17,7 +17,7 @@ use slint::{
     ComponentHandle, Model, SharedString,
 };
 
-use crate::{EditorBridge, MainWindow, WorldHierarchyContract};
+use crate::{EditorBridge, LogContract, MainWindow, WorldHierarchyContract};
 
 use super::{
     projection::{project_command, project_state, WorldMetadata},
@@ -335,7 +335,7 @@ fn hierarchy_rows(ui: &MainWindow) -> Vec<UiHierarchyRowProjection> {
 }
 
 fn diagnostic_rows(ui: &MainWindow) -> Vec<UiDiagnosticProjection> {
-    ui.global::<EditorBridge>()
+    ui.global::<LogContract>()
         .get_log_rows()
         .iter()
         .map(|row| UiDiagnosticProjection {

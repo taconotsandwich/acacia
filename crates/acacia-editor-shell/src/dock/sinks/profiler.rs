@@ -6,7 +6,7 @@ use crate::{FrameSummaryRow, GpuPassRow, PhaseRow, SpanRow, SystemRow};
 
 const FRAME_BUDGET_US: f64 = 16_600.0;
 
-/// Push a profiler snapshot into the bridge's panel models. `follow_live`/
+/// Push a profiler snapshot into the panel's contract models. `follow_live`/
 /// `enabled` re-assert the control checkboxes each tick so they track the
 /// shell's state. The Profiler panel (wherever it is docked) reads these
 /// directly.
@@ -17,29 +17,29 @@ pub fn sync_profiler(
     enabled: bool,
 ) {
     let surfaces = window.panel_surfaces();
-    let bridge = surfaces.bridge();
+    let profiler = surfaces.profiler();
     let selected = snap.selected_detail.as_ref().map(|d| d.frame_number);
-    bridge.set_frame_summary_rows(vec_model(frame_summary_rows(&snap.summaries, selected)));
+    profiler.set_frame_summary_rows(vec_model(frame_summary_rows(&snap.summaries, selected)));
 
     match snap.selected_detail.as_ref() {
         Some(detail) => {
-            bridge.set_phase_rows(vec_model(phase_rows(detail)));
-            bridge.set_system_rows(vec_model(system_rows(detail)));
-            bridge.set_span_rows(vec_model(span_rows(detail)));
-            bridge.set_gpu_pass_rows(vec_model(gpu_pass_rows(detail)));
-            bridge.set_profiler_status(SharedString::from(profiler_status(detail)));
+            profiler.set_phase_rows(vec_model(phase_rows(detail)));
+            profiler.set_system_rows(vec_model(system_rows(detail)));
+            profiler.set_span_rows(vec_model(span_rows(detail)));
+            profiler.set_gpu_pass_rows(vec_model(gpu_pass_rows(detail)));
+            profiler.set_profiler_status(SharedString::from(profiler_status(detail)));
         }
         None => {
-            bridge.set_phase_rows(vec_model(Vec::<PhaseRow>::new()));
-            bridge.set_system_rows(vec_model(Vec::<SystemRow>::new()));
-            bridge.set_span_rows(vec_model(Vec::<SpanRow>::new()));
-            bridge.set_gpu_pass_rows(vec_model(Vec::<GpuPassRow>::new()));
-            bridge.set_profiler_status(SharedString::from("No frames captured"));
+            profiler.set_phase_rows(vec_model(Vec::<PhaseRow>::new()));
+            profiler.set_system_rows(vec_model(Vec::<SystemRow>::new()));
+            profiler.set_span_rows(vec_model(Vec::<SpanRow>::new()));
+            profiler.set_gpu_pass_rows(vec_model(Vec::<GpuPassRow>::new()));
+            profiler.set_profiler_status(SharedString::from("No frames captured"));
         }
     }
 
-    bridge.set_profiler_follow_live(follow_live);
-    bridge.set_profiler_enabled(enabled);
+    profiler.set_profiler_follow_live(follow_live);
+    profiler.set_profiler_enabled(enabled);
 }
 
 /// Format microseconds as a millisecond string (us-precision, so sub-ms systems

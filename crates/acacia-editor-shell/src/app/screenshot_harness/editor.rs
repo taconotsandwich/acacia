@@ -22,6 +22,9 @@ fn render_editor_screenshot() {
     let hierarchy = ui.global::<WorldHierarchyContract>();
     let inspector = ui.global::<InspectorContract>();
     let assets = ui.global::<crate::AssetsContract>();
+    let log = ui.global::<crate::LogContract>();
+    let debugger = ui.global::<crate::DebuggerContract>();
+    let profiler = ui.global::<crate::ProfilerContract>();
     let actions = ui.global::<crate::EditorActions>();
 
     // The dock layout is driven by the real DockState solver below (so the
@@ -287,12 +290,12 @@ fn render_editor_screenshot() {
     bridge.set_selected_asset_kind(s("model"));
     bridge.set_selected_asset_state(s("Imported"));
     bridge.set_selected_asset_path(s("assets/models/King.glb"));
-    bridge.set_selected_log_index(2);
-    bridge.set_selected_log_level(s("Error"));
-    bridge.set_selected_log_summary(s("Script 'Mover.cs' failed to compile"));
-    bridge.set_selected_log_detail(s("Script 'Mover.cs' failed to compile\nCS0103: The name 'speed' does not exist in the current context"));
-    bridge.set_selected_log_source(s("scripts"));
-    bridge.set_log_rows(model(vec![
+    log.set_selected_log_index(2);
+    log.set_selected_log_level(s("Error"));
+    log.set_selected_log_summary(s("Script 'Mover.cs' failed to compile"));
+    log.set_selected_log_detail(s("Script 'Mover.cs' failed to compile\nCS0103: The name 'speed' does not exist in the current context"));
+    log.set_selected_log_source(s("scripts"));
+    log.set_log_rows(model(vec![
             LogRow {
                 index: 0,
                 level: s("Info"),
@@ -318,7 +321,7 @@ fn render_editor_screenshot() {
                 selected: true,
             },
         ]));
-    bridge.set_debugger_rows(model(vec![
+    debugger.set_debugger_rows(model(vec![
         DebuggerRow {
             section: s("Scripts"),
             label: s("Reload state"),
@@ -334,8 +337,8 @@ fn render_editor_screenshot() {
             severity: s("Error"),
         },
     ]));
-    bridge.set_profiler_status(s("Profiling  |  live  |  frame 4127"));
-    bridge.set_frame_summary_rows(model(
+    profiler.set_profiler_status(s("Profiling  |  live  |  frame 4127"));
+    profiler.set_frame_summary_rows(model(
         (0..64)
             .map(|i| FrameSummaryRow {
                 frame: 4064 + i,
@@ -345,7 +348,7 @@ fn render_editor_screenshot() {
             })
             .collect(),
     ));
-    bridge.set_phase_rows(model(vec![
+    profiler.set_phase_rows(model(vec![
         PhaseRow {
             name: s("Update"),
             ms_text: s("4.21 ms"),
@@ -362,7 +365,7 @@ fn render_editor_screenshot() {
             frac: 0.08,
         },
     ]));
-    bridge.set_system_rows(model(vec![
+    profiler.set_system_rows(model(vec![
         SystemRow {
             name: s("PhysicsStep"),
             phase: s("Update"),
@@ -388,7 +391,7 @@ fn render_editor_screenshot() {
             frac: 0.10,
         },
     ]));
-    bridge.set_span_rows(model(vec![
+    profiler.set_span_rows(model(vec![
         SpanRow {
             name: s("frame"),
             depth: 0,
@@ -405,7 +408,7 @@ fn render_editor_screenshot() {
             ms_text: s("2.04 ms"),
         },
     ]));
-    bridge.set_gpu_pass_rows(model(vec![
+    profiler.set_gpu_pass_rows(model(vec![
         GpuPassRow {
             name: s("Shadow"),
             ms_text: s("0.61 ms"),

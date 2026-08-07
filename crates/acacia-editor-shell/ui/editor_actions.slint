@@ -129,10 +129,6 @@ export global EditorActions {
     // Build the project's C# scripts on a background thread, surfacing progress in
     // the Tasks panel. The handler guards against a second concurrent build.
     callback build-scripts();
-    // Cancel a running task by id (kills the in-flight build process).
-    callback cancel-job(int);
-    // Drop every terminal (done/failed/cancelled) row from the Tasks panel.
-    callback clear-finished-jobs();
     // Select the active viewport transform tool (0=Select,1=Move,2=Rotate,3=Scale).
     // Mirrors the W/E/R/Q hotkeys; the Rust handler maps it onto the renderer's
     // gizmo tool + visibility.
@@ -188,18 +184,7 @@ export global EditorActions {
     // Fired by the browser's context menu AND the Inspector's asset rows, like
     // `reimport-asset` above, so it stays shared.
     callback open-asset();
-    callback select-log(int);
-    callback set-log-options(bool, bool, bool, bool);
-    callback clear-log();
-    callback submit-command(string);
     callback dispatch-live-control(string) -> string;
-    // Profiler panel actions wired in main.rs. These bypass the editor command
-    // path — profiler data is live engine telemetry, not an undoable edit.
-    // select-frame pins the detail view to a frame number (and drops Live).
-    callback select-frame(int);
-    callback toggle-profiling(bool);
-    callback toggle-follow-live(bool);
-    callback export-trace();
 
     // --- Dock actions ---
     // Select tab `tab-index` in the leaf at solve-order `leaf-index`.
