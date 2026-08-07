@@ -1,14 +1,17 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo};
+use super::cargo_manifest::{read_target_feature_names, CargoDependencyInfo, CargoManifestInfo};
 use super::contracts::{
     activated_crate_target, activated_engine_dependencies, crate_ownership_map,
     crate_ownership_mismatches, engine_dependency_reachable, package_dependency_closure,
     package_dependency_closure_for_context, package_features_for_context, CrateActivation,
 };
 use super::*;
-use crate::{catalog, editor_build_profile_root, package_spec};
+use crate::{
+    cargo_features_for_package, catalog, editor_build_profile_root,
+    generated_cargo_feature_entries_for_package, package_spec,
+};
 
 fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -565,3 +568,5 @@ fn editor_build_plan_resolves_catalog_package_selection() {
         .managed_defines
         .contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
 }
+
+include!("tests_facade.rs");

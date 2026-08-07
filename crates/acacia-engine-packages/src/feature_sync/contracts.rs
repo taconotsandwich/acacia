@@ -620,6 +620,7 @@ pub(super) fn package_features_for_context(
         CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
         CargoFeatureContext::EditorShell => spec.editor_shell_features,
+        CargoFeatureContext::Facade => spec.facade_features,
     }
 }
 
