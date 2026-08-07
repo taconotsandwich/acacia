@@ -39,6 +39,31 @@ const SCRIPTS_DIR: &str = "build/editor/debug/scripts-native";
 const MANAGED_SCRIPT: &str = "ManagedTicker";
 const NATIVE_SCRIPT: &str = "script_plugin::Ticker";
 
+/// A C# script with no game logic whose only job is to be observable from this
+/// test while a native Rust script runs on the same node: it counts its own
+/// ticks into a public field the play snapshot reports back, and moves its
+/// transform so the effect is visible in two independent places. Namespaceless
+/// so the simple class name is its field-map name.
+const MANAGED_TICKER_CS: &str = r#"using System.Numerics;
+using Acacia.Engine;
+
+public sealed partial class ManagedTicker : AcaciaScript3D, IUpdate
+{
+    // One per Update, so a snapshot after N frames reads exactly N.
+    public int Ticks = 0;
+
+    // Advances with Ticks, so the managed effect also shows up in the transform.
+    public float X = 0f;
+
+    public void Update()
+    {
+        Ticks++;
+        X += 1f;
+        Transform3D.LocalPosition = new Vector3(X, 0f, 0f);
+    }
+}
+"#;
+
 /// One node, two scripts, one written in each language.
 const WORLD: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000cc"
@@ -135,7 +160,7 @@ script_plugin = {{ path = '{}', importers = false }}
     std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
     std::fs::write(
         project.join("assets/scripts/ManagedTicker.cs"),
-        include_str!("fixtures/ManagedTicker.cs"),
+        MANAGED_TICKER_CS,
     )
     .unwrap();
     std::fs::write(project.join("assets/worlds/main.acacia"), WORLD).unwrap();

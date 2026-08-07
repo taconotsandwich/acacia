@@ -9,6 +9,12 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
             "coreclr_script_executes_and_mutates_transform",
         ),
         isolated_coreclr_step(
+            "coreclr.mixed-scripted-play",
+            "CoreCLR mixed-language scripted play",
+            "mixed_scripted_play",
+            "managed_and_native_scripts_run_in_one_session",
+        ),
+        isolated_coreclr_step(
             "coreclr.input-injection",
             "CoreCLR input injection",
             "input_injection",
