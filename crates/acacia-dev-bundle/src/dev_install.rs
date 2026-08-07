@@ -6,7 +6,9 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use crate::{build_bundle, host_target_platform};
+use crate::{
+    build_bundle, host_target_platform, target_platform::TargetPlatform as InstallPlatform,
+};
 
 #[path = "dev_install/activation.rs"]
 mod activation;
@@ -35,41 +37,6 @@ use layout::BundleLayout;
 use named_options::{
     BundleInstallOptions, BundleListOptions, BundleUninstallOptions, BundleUseOptions,
 };
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum InstallPlatform {
-    Fedora,
-    MacOs,
-    SteamOs,
-    Ubuntu,
-}
-
-impl InstallPlatform {
-    fn parse(value: &str) -> Result<Self, String> {
-        match value {
-            "fedora" => Ok(Self::Fedora),
-            "macos" => Ok(Self::MacOs),
-            "steamos" => Ok(Self::SteamOs),
-            "ubuntu" => Ok(Self::Ubuntu),
-            other => Err(format!(
-                "unknown target platform '{other}'; expected fedora, steamos, ubuntu, or macos"
-            )),
-        }
-    }
-
-    fn id(self) -> &'static str {
-        match self {
-            Self::Fedora => "fedora",
-            Self::MacOs => "macos",
-            Self::SteamOs => "steamos",
-            Self::Ubuntu => "ubuntu",
-        }
-    }
-
-    fn is_macos(self) -> bool {
-        self == Self::MacOs
-    }
-}
 
 pub fn cmd_bundle(mut args: Vec<String>) -> Result<(), String> {
     let Some(command) = args.first().cloned() else {
