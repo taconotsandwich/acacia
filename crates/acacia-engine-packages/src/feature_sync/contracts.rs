@@ -624,8 +624,15 @@ pub(super) fn package_features_for_context(
     }
 }
 
+mod edge_feature_purity;
 mod profiles;
 mod server_headless;
 
+pub(super) use edge_feature_purity::edge_feature_purity_contract_report;
 pub(super) use profiles::{editor_build_profile_contract_report, managed_define_contract_report};
 pub(super) use server_headless::managed_server_headlessness_contract_report;
+
+#[cfg(test)]
+pub(super) use edge_feature_purity::{
+    edge_feature_purity_mismatches, first_party_edges, is_tooling_feature, GraphEdge, GraphNode,
+};

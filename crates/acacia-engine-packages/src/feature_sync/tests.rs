@@ -133,6 +133,7 @@ fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
                 optional: true,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         )]),
         build_dependencies: BTreeMap::new(),
@@ -184,6 +185,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
                 optional: false,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         )]),
         build_dependencies: BTreeMap::new(),
@@ -221,6 +223,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
                 optional: true,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         )]),
         build_dependencies: BTreeMap::new(),
@@ -261,6 +264,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
                 optional: true,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         )]),
         build_dependencies: BTreeMap::new(),
@@ -317,6 +321,7 @@ fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
                 optional: true,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         )]),
         build_dependencies: BTreeMap::new(),
@@ -373,6 +378,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
                 optional: true,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         )]),
         build_dependencies: BTreeMap::new(),
@@ -423,6 +429,7 @@ fn crate_ownership_closure_allows_edges_within_reach() {
                 optional: false,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         ),
         (
@@ -431,6 +438,7 @@ fn crate_ownership_closure_allows_edges_within_reach() {
                 optional: false,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         ),
         (
@@ -439,6 +447,7 @@ fn crate_ownership_closure_allows_edges_within_reach() {
                 optional: true,
                 default_features: true,
                 path: None,
+                features: Vec::new(),
             },
         ),
     ]);
@@ -471,6 +480,7 @@ fn crate_ownership_closure_flags_unconditional_edges_outside_reach() {
             optional: false,
             default_features: true,
             path: None,
+            features: Vec::new(),
         },
     )]);
 
@@ -507,6 +517,7 @@ fn crate_ownership_closure_allows_shared_crate_via_any_co_owner() {
             optional: false,
             default_features: true,
             path: None,
+            features: Vec::new(),
         },
     )]);
 
@@ -570,3 +581,4 @@ fn editor_build_plan_resolves_catalog_package_selection() {
 }
 
 include!("tests_facade.rs");
+include!("tests_edge_purity.rs");
