@@ -270,7 +270,10 @@ mod tests {
     #[test]
     fn a_source_newer_than_the_compiled_library_is_stale() {
         let temp = tempfile::tempdir().expect("create project root");
-        let project = temp.path();
+        // The resolver reports canonical paths, and macOS tempdirs sit behind
+        // the `/var` -> `/private/var` symlink.
+        let project = temp.path().canonicalize().expect("canonicalize root");
+        let project = project.as_path();
         write_plugin_project(project, epoch(10));
         write_plugin_source(project, "src/lib.rs", epoch(20));
         write_plugin_artifact(project, epoch(30));
