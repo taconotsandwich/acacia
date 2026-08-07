@@ -3,7 +3,7 @@ use acacia_mesh::{encode_mesh, generate_tangents, BoundingBox, Mesh, VertexForma
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
-use super::{asset_id_from_ptr, with_world};
+use super::{asset_id_from_ptr, read_resource_optional};
 
 /// The vertex channels supplied by a `Mesh.Create`/`Update` call, gathered from
 /// the raw FFI pointers into owned `Vec`s. Each optional channel is either empty
@@ -198,11 +198,7 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
     let encoded = encode_mesh(&mesh);
     let asset_id = unsafe { asset_id_from_ptr(asset_id_ptr) };
 
-    match with_world(|world| {
-        let Some(server) = world.get_resource::<AssetServer>() else {
-            set_last_error("AssetServer resource not found");
-            return StatusCode::InternalError;
-        };
+    match read_resource_optional::<AssetServer, _>(|server| {
         let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);
         if handle.state() == acacia_loader::HandleState::Failed {
             set_last_error("failed to register mesh with AssetServer");
@@ -210,7 +206,11 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -279,11 +279,7 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
     let encoded = encode_mesh(&mesh);
     let asset_id = unsafe { asset_id_from_ptr(asset_id_ptr) };
 
-    match with_world(|world| {
-        let Some(server) = world.get_resource::<AssetServer>() else {
-            set_last_error("AssetServer resource not found");
-            return StatusCode::InternalError;
-        };
+    match read_resource_optional::<AssetServer, _>(|server| {
         // perform_reload silently no-ops on an unknown id, so reject up front to
         // make use-after-release loud.
         if server.get_handle::<Mesh>(asset_id).is_none() {
@@ -298,7 +294,11 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
             }
         }
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -322,18 +322,18 @@ pub unsafe extern "C" fn acacia_mesh_release(asset_id_ptr: *const u8) -> StatusC
     }
     let asset_id = unsafe { asset_id_from_ptr(asset_id_ptr) };
 
-    match with_world(|world| {
-        let Some(server) = world.get_resource::<AssetServer>() else {
-            set_last_error("AssetServer resource not found");
-            return StatusCode::InternalError;
-        };
+    match read_resource_optional::<AssetServer, _>(|server| {
         if !server.release(asset_id) {
             set_last_error("cannot release mesh: asset id is not registered");
             return StatusCode::InvalidArgument;
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError

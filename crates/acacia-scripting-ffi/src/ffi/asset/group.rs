@@ -7,7 +7,7 @@ use acacia_loader::catalog::GroupId;
 use acacia_loader::group_handle::GroupHandle;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::StatusCode;
 
 static GROUP_HANDLES: OnceLock<DashMap<u64, GroupHandle>> = OnceLock::new();
@@ -56,22 +56,18 @@ pub unsafe extern "C" fn acacia_asset_load_label(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return StatusCode::InternalError;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let group = server.load_label(label_str);
         let ffi_handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
         group_handles().insert(ffi_handle, group);
         unsafe { *out_handle = ffi_handle };
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -260,22 +256,18 @@ pub unsafe extern "C" fn acacia_asset_preload(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return StatusCode::InternalError;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let group = server.preload(label_str);
         let ffi_handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
         group_handles().insert(ffi_handle, group);
         unsafe { *out_handle = ffi_handle };
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -299,22 +291,18 @@ pub unsafe extern "C" fn acacia_asset_load_group(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return StatusCode::InternalError;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let group = server.load_group(GroupId(group_id));
         let ffi_handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
         group_handles().insert(ffi_handle, group);
         unsafe { *out_handle = ffi_handle };
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError

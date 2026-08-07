@@ -6,6 +6,7 @@ use acacia_ecs::{
     Resource, World,
 };
 
+use crate::error_buffer::set_last_error;
 use crate::ffi::world_ptr::{with_world, with_world_mut};
 use crate::script_commands::{push_command, CoreCommand};
 use crate::status::StatusCode;
@@ -99,6 +100,36 @@ pub fn write_component<C: 'static, T>(
             .ok_or(StatusCode::ComponentNotFound)
     })
     .unwrap_or(Err(StatusCode::InternalError))
+}
+
+pub fn read_component_or_report<C: 'static, T>(
+    entity: Entity,
+    missing: &str,
+    f: impl FnOnce(&C) -> T,
+) -> Result<T, StatusCode> {
+    let result = read_component(entity, f);
+    match &result {
+        Err(StatusCode::EntityDead) => set_last_error("entity is not alive"),
+        Err(StatusCode::ComponentNotFound) => set_last_error(missing),
+        Err(StatusCode::InternalError) => set_last_error("no world pointer set"),
+        _ => {}
+    }
+    result
+}
+
+pub fn write_component_or_report<C: 'static, T>(
+    entity: Entity,
+    missing: &str,
+    f: impl FnOnce(&mut C) -> T,
+) -> Result<T, StatusCode> {
+    let result = write_component(entity, f);
+    match &result {
+        Err(StatusCode::EntityDead) => set_last_error("entity is not alive"),
+        Err(StatusCode::ComponentNotFound) => set_last_error(missing),
+        Err(StatusCode::InternalError) => set_last_error("no world pointer set"),
+        _ => {}
+    }
+    result
 }
 
 pub fn insert_component<C: 'static>(entity: Entity, component: C) -> StatusCode {

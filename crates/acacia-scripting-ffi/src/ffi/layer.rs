@@ -1,15 +1,9 @@
 use acacia_ecs::tags::LayerNames;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world;
+use acacia_scripting_core::ffi::access::read_resource_or_default;
 
 fn with_layer_names<T>(f: impl FnOnce(&LayerNames) -> T) -> Option<T> {
-    read_world(|world| {
-        if let Some(names) = world.get_resource::<LayerNames>() {
-            f(names)
-        } else {
-            f(&LayerNames::default())
-        }
-    })
+    read_resource_or_default(f)
 }
 
 /// Look up a layer index by name.

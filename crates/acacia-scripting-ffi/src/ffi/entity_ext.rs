@@ -1,5 +1,7 @@
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{
+    read_component, read_world as with_world, write_world as with_world_mut,
+};
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 
@@ -19,24 +21,16 @@ pub unsafe extern "C" fn acacia_entity_get_tag(
     out_buf: *mut u8,
     buf_len: i32,
 ) -> i32 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return 0;
+    let e = acacia_core::Entity::from(entity);
+    read_component::<acacia_ecs::tags::GameTag, _>(e, |tag| {
+        let bytes = tag.0.as_bytes();
+        if out_buf.is_null() || (buf_len as usize) < bytes.len() {
+            return -(bytes.len() as i32);
         }
-        match world.get_component::<acacia_ecs::tags::GameTag>(e) {
-            Some(tag) => {
-                let bytes = tag.0.as_bytes();
-                if out_buf.is_null() || (buf_len as usize) < bytes.len() {
-                    return -(bytes.len() as i32);
-                }
-                unsafe {
-                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-                }
-                bytes.len() as i32
-            }
-            None => 0,
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
         }
+        bytes.len() as i32
     })
     .unwrap_or(0)
 }
@@ -88,17 +82,9 @@ pub unsafe extern "C" fn acacia_entity_set_tag(
 /// `Layers` bitmask, or 0 if no `Layers` component is present.
 #[no_mangle]
 pub extern "C" fn acacia_entity_get_layer(entity: FfiEntity) -> i32 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return 0;
-        }
-        match world.get_component::<acacia_ecs::tags::Layers>(e) {
-            Some(layers) => layers.0.trailing_zeros() as i32,
-            None => 0,
-        }
-    })
-    .unwrap_or_default()
+    let e = acacia_core::Entity::from(entity);
+    read_component::<acacia_ecs::tags::Layers, _>(e, |layers| layers.0.trailing_zeros() as i32)
+        .unwrap_or_default()
 }
 
 /// Set the entity's layer. Replaces the `Layers` bitmask with a single bit

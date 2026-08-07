@@ -1,7 +1,7 @@
 use acacia_loader::binary_catalog::BinaryCatalog;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::StatusCode;
 
 use super::{asset_id_from_ptr, copy_utf8};
@@ -63,15 +63,7 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
         return FFI_ERROR_I32;
     };
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return FFI_ERROR_I32;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let Some(type_name) = server.type_name_for_id(id) else {
             set_last_error(&format!("asset id not found: {id}"));
             return FFI_CATALOG_NOT_FOUND;
@@ -84,7 +76,11 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
 
         unsafe { copy_utf8(&type_name, out_ptr, out_len) }
     }) {
-        Some(len) => len,
+        Some(Some(len)) => len,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            FFI_ERROR_I32
+        }
         None => {
             set_last_error("no world pointer set");
             FFI_ERROR_I32
@@ -133,15 +129,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
         return FFI_ERROR_I32;
     };
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return -1;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let Some(type_name) = server.type_name_for_id(id) else {
             set_last_error(&format!("asset id not found: {id}"));
             return -1;
@@ -153,7 +141,11 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
             0
         }
     }) {
-        Some(result) => result,
+        Some(Some(result)) => result,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            -1
+        }
         None => {
             set_last_error("no world pointer set");
             -1
@@ -198,14 +190,14 @@ pub unsafe extern "C" fn acacia_asset_resident_count(
         return -1;
     }
 
-    match with_world(|world| {
-        let Some(server) = world.get_resource::<AssetServer>() else {
-            set_last_error("AssetServer not found");
-            return -1;
-        };
+    match read_resource_optional::<AssetServer, _>(|server| {
         server.resident_count_by_type_name(requested_type) as i32
     }) {
-        Some(result) => result,
+        Some(Some(result)) => result,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            -1
+        }
         None => {
             set_last_error("no world pointer set");
             -1
@@ -236,15 +228,7 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
         return FFI_ERROR_I32;
     }
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return FFI_ERROR_I32;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let Some(path) = server.id_to_path(id) else {
             set_last_error(&format!("asset id not found: {id}"));
             return FFI_CATALOG_NOT_FOUND;
@@ -252,7 +236,11 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
 
         unsafe { copy_utf8(&path, out_ptr, out_len) }
     }) {
-        Some(len) => len,
+        Some(Some(len)) => len,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            FFI_ERROR_I32
+        }
         None => {
             set_last_error("no world pointer set");
             FFI_ERROR_I32
@@ -271,18 +259,13 @@ pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const 
         return FFI_ERROR_I32;
     };
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return FFI_ERROR_I32;
-            }
-        };
-
-        server.dependencies_of(id).len() as i32
-    }) {
-        Some(count) => count,
+    match read_resource_optional::<AssetServer, _>(|server| server.dependencies_of(id).len() as i32)
+    {
+        Some(Some(count)) => count,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            FFI_ERROR_I32
+        }
         None => {
             set_last_error("no world pointer set");
             FFI_ERROR_I32
@@ -310,15 +293,7 @@ pub unsafe extern "C" fn acacia_asset_dependency_ref(
         return StatusCode::InvalidArgument;
     };
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return StatusCode::InternalError;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let dependencies = server.dependencies_of(id);
         let Some(dependency) = dependencies.get(index as usize) else {
             set_last_error("invalid dependency index");
@@ -334,7 +309,11 @@ pub unsafe extern "C" fn acacia_asset_dependency_ref(
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -353,18 +332,12 @@ pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u
         return FFI_ERROR_I32;
     };
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return FFI_ERROR_I32;
-            }
-        };
-
-        server.dependents_of(id).len() as i32
-    }) {
-        Some(count) => count,
+    match read_resource_optional::<AssetServer, _>(|server| server.dependents_of(id).len() as i32) {
+        Some(Some(count)) => count,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            FFI_ERROR_I32
+        }
         None => {
             set_last_error("no world pointer set");
             FFI_ERROR_I32
@@ -392,15 +365,7 @@ pub unsafe extern "C" fn acacia_asset_dependent_ref(
         return StatusCode::InvalidArgument;
     };
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return StatusCode::InternalError;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let dependents = server.dependents_of(id);
         let Some(dependent) = dependents.get(index as usize) else {
             set_last_error("invalid dependent index");
@@ -416,7 +381,11 @@ pub unsafe extern "C" fn acacia_asset_dependent_ref(
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -450,17 +419,15 @@ pub unsafe extern "C" fn acacia_asset_add_catalog(
         }
     };
 
-    match with_world_mut(|world| match world.get_resource_mut::<AssetServer>() {
-        Some(server) => {
-            server.add_catalog(catalog);
-            StatusCode::Ok
-        }
-        None => {
+    match write_resource_optional::<AssetServer, _>(|server| {
+        server.add_catalog(catalog);
+        StatusCode::Ok
+    }) {
+        Some(Some(status)) => status,
+        Some(None) => {
             set_last_error("AssetServer not found");
             StatusCode::InternalError
         }
-    }) {
-        Some(status) => status,
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -495,18 +462,12 @@ pub unsafe extern "C" fn acacia_asset_unload_label(label_ptr: *const u8, label_l
         return -1;
     }
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return -1;
-            }
-        };
-
-        server.unload_label(label_str) as i32
-    }) {
-        Some(count) => count,
+    match read_resource_optional::<AssetServer, _>(|server| server.unload_label(label_str) as i32) {
+        Some(Some(count)) => count,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            -1
+        }
         None => {
             set_last_error("no world pointer set");
             -1

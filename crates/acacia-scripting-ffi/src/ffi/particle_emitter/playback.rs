@@ -1,6 +1,4 @@
-use acacia_ecs::World;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::access::write_component_or_report;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 #[cfg(feature = "acacia-particles3d")]
 use acacia_vfx::emitter::ParticleEmitter;
@@ -12,25 +10,12 @@ fn with_emitter_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
     F: FnOnce(&mut ParticleEmitter),
 {
-    match with_world_mut(|world: &mut World| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(emitter) = world.get_component_mut::<ParticleEmitter>(e) else {
-            set_last_error("entity has no ParticleEmitter");
-            return StatusCode::ComponentNotFound;
-        };
+    let e = acacia_core::Entity::from(entity);
+    write_component_or_report::<ParticleEmitter, _>(e, "entity has no ParticleEmitter", |emitter| {
         f(emitter);
         StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
+    .unwrap_or_else(|status| status)
 }
 
 #[cfg(feature = "acacia-particles2d")]
@@ -38,25 +23,16 @@ fn with_emitter2d_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
     F: FnOnce(&mut ParticleEmitter2D),
 {
-    match with_world_mut(|world: &mut World| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(emitter) = world.get_component_mut::<ParticleEmitter2D>(e) else {
-            set_last_error("entity has no ParticleEmitter2D");
-            return StatusCode::ComponentNotFound;
-        };
-        f(emitter);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    let e = acacia_core::Entity::from(entity);
+    write_component_or_report::<ParticleEmitter2D, _>(
+        e,
+        "entity has no ParticleEmitter2D",
+        |emitter| {
+            f(emitter);
+            StatusCode::Ok
+        },
+    )
+    .unwrap_or_else(|status| status)
 }
 
 /// Transition the emitter to the playing state.

@@ -54,11 +54,7 @@ pub unsafe extern "C" fn acacia_mesh_create_primitive(
     };
     let encoded = encode_mesh(&mesh);
 
-    match super::with_world(|world| {
-        let Some(server) = world.get_resource::<AssetServer>() else {
-            set_last_error("AssetServer resource not found");
-            return StatusCode::InternalError;
-        };
+    match super::read_resource_optional::<AssetServer, _>(|server| {
         let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);
         if handle.state() == acacia_loader::HandleState::Failed {
             set_last_error("failed to register primitive mesh with AssetServer");
@@ -66,7 +62,11 @@ pub unsafe extern "C" fn acacia_mesh_create_primitive(
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("AssetServer resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError

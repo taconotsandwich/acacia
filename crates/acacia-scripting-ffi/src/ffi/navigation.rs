@@ -8,7 +8,10 @@
 
 use acacia_core::Entity;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{
+    read_resource_optional, read_world as with_world, write_component_or_report,
+    write_resource_optional, write_world as with_world_mut,
+};
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
 use glam::{Vec2, Vec3};
 

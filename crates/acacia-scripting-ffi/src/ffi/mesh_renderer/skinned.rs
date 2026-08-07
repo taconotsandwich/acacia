@@ -1,6 +1,6 @@
 use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 #[cfg(feature = "acacia-animation3d")]
@@ -103,29 +103,16 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<SkinnedMeshRenderer>(e) {
-            Some(renderer) => {
-                unsafe { *out_count = renderer.skin_matrices.len() as u32 };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no SkinnedMeshRenderer");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<SkinnedMeshRenderer, _>(
+        e,
+        "entity has no SkinnedMeshRenderer",
+        |renderer| {
+            unsafe { *out_count = renderer.skin_matrices.len() as u32 };
+            StatusCode::Ok
+        },
+    )
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
@@ -192,29 +179,16 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<SkinnedMeshRenderer>(e) {
-            Some(renderer) => {
-                unsafe { *out_count = renderer.influences.len() as u32 };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no SkinnedMeshRenderer");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<SkinnedMeshRenderer, _>(
+        e,
+        "entity has no SkinnedMeshRenderer",
+        |renderer| {
+            unsafe { *out_count = renderer.influences.len() as u32 };
+            StatusCode::Ok
+        },
+    )
+    .unwrap_or_else(|status| status)
 }
 
 #[cfg(feature = "acacia-animation3d")]

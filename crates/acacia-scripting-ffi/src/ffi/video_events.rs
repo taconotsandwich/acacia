@@ -1,5 +1,5 @@
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::{FfiEntity, FfiVideoEvent};
 use acacia_video::{VideoEventKind, VideoState};
 
@@ -38,10 +38,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
         return 0;
     }
 
-    with_world_mut(|world| {
-        let Some(state) = world.get_resource_mut::<VideoState>() else {
-            return 0;
-        };
+    match write_resource_optional::<VideoState, _>(|state| {
         let count = (out_capacity as usize).min(state.events.len());
         for (index, event) in state.events.drain(0..count).enumerate() {
             let ffi = FfiVideoEvent {
@@ -54,11 +51,14 @@ pub unsafe extern "C" fn acacia_video_events_read(
             }
         }
         count as i32
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        -1
-    })
+    }) {
+        Some(Some(count)) => count,
+        Some(None) => 0,
+        None => {
+            set_last_error("no world pointer set");
+            -1
+        }
+    }
 }
 
 #[cfg(test)]

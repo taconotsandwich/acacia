@@ -1,5 +1,5 @@
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 use acacia_window::{WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID};
 
@@ -70,32 +70,29 @@ pub extern "C" fn acacia_window_primary_id() -> u64 {
 
 #[no_mangle]
 pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
-    read_world(|world| {
-        let id = WindowId(window_id);
-        if let Some(windows) = world.get_resource::<Windows>() {
-            u8::from(windows.contains(id))
-        } else {
-            u8::from(id == PRIMARY_WINDOW_ID)
+    let id = WindowId(window_id);
+    match read_resource_optional::<Windows, _>(|windows| u8::from(windows.contains(id))) {
+        Some(Some(exists)) => exists,
+        Some(None) => u8::from(id == PRIMARY_WINDOW_ID),
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR_BOOL
         }
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        FFI_ERROR_BOOL
-    })
+    }
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_windows_count() -> i32 {
-    read_world(|world| {
-        world
-            .get_resource::<Windows>()
-            .map(|windows| windows.len().min(i32::MAX as usize) as i32)
-            .unwrap_or(1)
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        i32::MIN
-    })
+    match read_resource_optional::<Windows, _>(|windows| {
+        windows.len().min(i32::MAX as usize) as i32
+    }) {
+        Some(Some(count)) => count,
+        Some(None) => 1,
+        None => {
+            set_last_error("no world pointer set");
+            i32::MIN
+        }
+    }
 }
 
 /// # Safety
@@ -109,14 +106,15 @@ pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32)
         return i32::MIN;
     }
 
-    let Some(ids) = read_world(|world| {
-        world
-            .get_resource::<Windows>()
-            .map(|windows| windows.ids().map(|id| id.0).collect::<Vec<_>>())
-            .unwrap_or_else(|| vec![PRIMARY_WINDOW_ID.0])
-    }) else {
-        set_last_error("no world pointer set");
-        return i32::MIN;
+    let ids = match read_resource_optional::<Windows, _>(|windows| {
+        windows.ids().map(|id| id.0).collect::<Vec<_>>()
+    }) {
+        Some(Some(ids)) => ids,
+        Some(None) => vec![PRIMARY_WINDOW_ID.0],
+        None => {
+            set_last_error("no world pointer set");
+            return i32::MIN;
+        }
     };
 
     let required = ids.len().min(i32::MAX as usize) as i32;

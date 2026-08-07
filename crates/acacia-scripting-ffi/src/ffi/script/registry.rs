@@ -1,5 +1,5 @@
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::access::{write_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::managed_lifecycle::{
     ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
@@ -320,16 +320,13 @@ pub extern "C" fn acacia_script_set_execution_order(
         type_id,
         order
     );
-    match with_world_mut(|world| {
+    match write_resource_optional::<ScriptTypeMap, _>(|stm| {
         let tid = ScriptTypeId::from(type_id);
-
-        if let Some(stm) = world.get_resource_mut::<ScriptTypeMap>() {
-            stm.set_execution_order(tid, order);
-        }
-
+        stm.set_execution_order(tid, order);
         StatusCode::Ok
     }) {
-        Some(s) => s,
+        Some(Some(s)) => s,
+        Some(None) => StatusCode::Ok,
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -372,23 +369,20 @@ pub unsafe extern "C" fn acacia_script_set_required_components(
         slice.iter().map(|&id| ScriptTypeId(id)).collect()
     };
 
-    match with_world_mut(|world| {
+    match write_resource_optional::<ScriptTypeMap, _>(|stm| {
         let tid = ScriptTypeId::from(type_id);
-
-        if let Some(stm) = world.get_resource_mut::<ScriptTypeMap>() {
-            if !stm.is_registration_registered(tid) {
-                set_last_error("script type not registered");
-                return StatusCode::ScriptNotFound;
-            }
-            stm.set_required_components(tid, ids);
-        } else {
+        if !stm.is_registration_registered(tid) {
             set_last_error("script type not registered");
             return StatusCode::ScriptNotFound;
         }
-
+        stm.set_required_components(tid, ids);
         StatusCode::Ok
     }) {
-        Some(s) => s,
+        Some(Some(s)) => s,
+        Some(None) => {
+            set_last_error("script type not registered");
+            StatusCode::ScriptNotFound
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError

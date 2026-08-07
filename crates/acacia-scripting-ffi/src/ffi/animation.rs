@@ -25,26 +25,15 @@ pub(super) unsafe fn str_from_raw(ptr: *const u8, len: i32) -> Result<&'static s
 
 macro_rules! with_animator {
     ($entity:expr, |$animator:ident| $body:expr) => {
-        match with_world(|world| {
-            let e = acacia_core::Entity::from($entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            match world.get_component::<acacia_animation3d::components::Animator3D>(e) {
-                Some($animator) => $body,
-                None => {
-                    set_last_error("entity has no Animator3D");
-                    StatusCode::ComponentNotFound
-                }
-            }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        }
+        acacia_scripting_core::ffi::access::read_component_or_report::<
+            acacia_animation3d::components::Animator3D,
+            _,
+        >(
+            acacia_core::Entity::from($entity),
+            "entity has no Animator3D",
+            |$animator| $body,
+        )
+        .unwrap_or_else(|status| status)
     };
 }
 
