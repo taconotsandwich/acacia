@@ -1,5 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+mod qualification;
+
+use qualification::{parse_suite_identities, require_passed_statuses};
+
 use super::inventory::{libtest_passed_digest, PassedInventoryReview};
 use super::{LibtestSuite, LibtestTarget};
 
@@ -190,7 +194,7 @@ fn qualify_required_suites(
                 .copied()
                 .into_iter()
                 .collect::<Vec<_>>();
-            require_passed_statuses(required, &statuses)?;
+            require_passed_statuses(required, &statuses, suite.tests.keys().map(String::as_str))?;
         }
         let passed_names = suite
             .tests
@@ -266,19 +270,6 @@ fn qualify_required_suites(
         }
     }
     Ok(())
-}
-
-fn require_passed_statuses(required: &str, statuses: &[TestStatus]) -> Result<(), String> {
-    match statuses {
-        [] => Err(format!("required libtest `{required}` was not discovered")),
-        statuses if statuses.contains(&TestStatus::Failed) => {
-            Err(format!("required libtest `{required}` failed"))
-        }
-        statuses if statuses.contains(&TestStatus::Ignored) => {
-            Err(format!("required libtest `{required}` was ignored"))
-        }
-        _ => Ok(()),
-    }
 }
 
 impl LibtestObservation {
@@ -402,142 +393,6 @@ fn checked_sum<const N: usize>(values: [usize; N], label: &str) -> Result<usize,
             .checked_add(value)
             .ok_or_else(|| format!("malformed libtest output: {label} overflowed usize"))
     })
-}
-
-struct RawSuiteIdentity {
-    target: String,
-    runner: String,
-}
-
-fn parse_suite_identities(
-    stderr: &str,
-    requirements: &[LibtestSuite],
-) -> Result<Vec<String>, String> {
-    let mut identities = Vec::new();
-    for line in stderr.lines().map(str::trim) {
-        let raw = if let Some(body) = line.strip_prefix("Running ") {
-            let (descriptor, executable) = body
-                .rsplit_once(" (")
-                .ok_or_else(|| format!("malformed cargo test target announcement: {line}"))?;
-            let executable = executable.strip_suffix(')').ok_or_else(|| {
-                format!("malformed cargo test target executable announcement: {line}")
-            })?;
-            Some(RawSuiteIdentity {
-                target: parse_running_target(descriptor)?,
-                runner: runner_target_name(executable)?,
-            })
-        } else {
-            line.strip_prefix("Doc-tests ")
-                .map(|name| RawSuiteIdentity {
-                    target: format!("doc-tests:{name}"),
-                    runner: name.to_string(),
-                })
-        };
-        if let Some(raw) = raw {
-            let identity = resolve_suite_identity(&raw, requirements)?;
-            if identities.contains(&identity) {
-                return Err(format!(
-                    "cargo announced test target `{identity}` more than once"
-                ));
-            }
-            identities.push(identity);
-        }
-    }
-    Ok(identities)
-}
-
-fn parse_running_target(descriptor: &str) -> Result<String, String> {
-    let normalized = descriptor.replace('\\', "/");
-    let source = normalized
-        .strip_prefix("unittests ")
-        .unwrap_or(normalized.as_str());
-    if source == "src/lib.rs" {
-        return Ok("lib".to_string());
-    }
-    if source == "src/main.rs" {
-        return Ok("bin:<main>".to_string());
-    }
-    if let Some(name) = source.strip_prefix("src/bin/").and_then(rust_target_name) {
-        return Ok(format!("bin:{name}"));
-    }
-    if let Some(name) = source.strip_prefix("tests/").and_then(rust_target_name) {
-        return Ok(format!("test:{name}"));
-    }
-    if let Some(name) = source.strip_prefix("examples/").and_then(rust_target_name) {
-        return Ok(format!("example:{name}"));
-    }
-    Err(format!(
-        "unrecognized cargo test target announcement `{descriptor}`"
-    ))
-}
-
-fn runner_target_name(executable: &str) -> Result<String, String> {
-    let normalized = executable.replace('\\', "/");
-    let file_name = std::path::Path::new(&normalized)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| format!("malformed cargo test executable path `{executable}`"))?;
-    let name = file_name.strip_suffix(".exe").unwrap_or(file_name);
-    let target = name
-        .rsplit_once('-')
-        .filter(|(_, hash)| {
-            hash.len() >= 8 && hash.chars().all(|character| character.is_ascii_hexdigit())
-        })
-        .map_or(name, |(target, _)| target);
-    if target.is_empty() {
-        Err(format!("malformed cargo test executable target `{name}`"))
-    } else {
-        Ok(target.to_string())
-    }
-}
-
-fn resolve_suite_identity(
-    raw: &RawSuiteIdentity,
-    requirements: &[LibtestSuite],
-) -> Result<String, String> {
-    let matches = requirements
-        .iter()
-        .filter(|requirement| target_matches(raw, requirement))
-        .collect::<Vec<_>>();
-    match matches.as_slice() {
-        [requirement] => Ok(requirement.descriptor()),
-        [] if requirements.is_empty() => Ok(format!("{}:{}", raw.runner, raw.target)),
-        [] => Ok(format!("<unexpected:{}>:{}", raw.runner, raw.target)),
-        _ => Err(format!(
-            "cargo test target `{}` from runner `{}` is ambiguous across expected packages",
-            raw.target, raw.runner
-        )),
-    }
-}
-
-fn target_matches(raw: &RawSuiteIdentity, requirement: &LibtestSuite) -> bool {
-    match requirement.target {
-        super::CargoTestTarget::Lib => {
-            raw.target == "lib" && raw.runner == requirement.package.replace('-', "_")
-        }
-        super::CargoTestTarget::Bin(name) => {
-            (raw.target == "bin:<main>"
-                || raw.target == format!("bin:{name}")
-                || raw.target == format!("bin:{}", name.replace('-', "_")))
-                && raw.runner == name.replace('-', "_")
-        }
-        super::CargoTestTarget::IntegrationTest(name) => {
-            (raw.target == requirement.target.descriptor()
-                || raw.target == format!("test:{}", name.replace('-', "_")))
-                && raw.runner == name.replace('-', "_")
-        }
-        super::CargoTestTarget::DocTests(name) => {
-            raw.target == requirement.target.descriptor() && raw.runner == name.replace('-', "_")
-        }
-        super::CargoTestTarget::Default => false,
-    }
-}
-
-fn rust_target_name(source: &str) -> Option<&str> {
-    source
-        .strip_suffix("/main.rs")
-        .or_else(|| source.strip_suffix(".rs"))
-        .filter(|name| !name.is_empty() && !name.contains('/'))
 }
 
 fn parse_running_count(line: &str) -> Result<Option<usize>, String> {
