@@ -183,17 +183,17 @@ fn graph_node_drag_defers_refreshing_selection_until_release() {
     let pointer_down = &panel[drag_start..release];
     assert!(pointer_down.contains("root.drag-node-id = node.id;"));
     assert!(
-        !pointer_down.contains("EditorBridge.graph-select-element("),
+        !pointer_down.contains("GraphContract.graph-select-element("),
         "pointer-down selection refreshes the Graph rows and loses capture"
     );
 
     let release = &panel[release..];
-    assert!(release.contains("EditorBridge.graph-move-node("));
-    assert!(release.contains("EditorBridge.graph-select-element("));
+    assert!(release.contains("GraphContract.graph-move-node("));
+    assert!(release.contains("GraphContract.graph-select-element("));
 
     let actions = include_str!("../graph_actions.rs");
     let move_handler = actions
-        .find("bridge.on_graph_move_node")
+        .find("graph.on_graph_move_node")
         .expect("Graph move handler must be wired");
     let move_handler = &actions[move_handler..];
     let move_call = move_handler
@@ -227,27 +227,27 @@ fn graph_drag_preview_snaps_transiently_without_committing() {
         .expect("the port overlay must follow the node drag moved handler");
     let moved = &panel[moved_start..moved_end];
     assert!(
-        moved.contains("EditorBridge.graph-drag-preview("),
+        moved.contains("GraphContract.graph-drag-preview("),
         "the moved handler must stream the transient snap preview"
     );
     assert!(
-        !moved.contains("EditorBridge.graph-move-node("),
+        !moved.contains("GraphContract.graph-move-node("),
         "the moved handler must stay transient (no move commit)"
     );
     assert!(
-        !moved.contains("EditorBridge.graph-select-element("),
+        !moved.contains("GraphContract.graph-select-element("),
         "the moved handler must stay transient (no selection reprojection)"
     );
 
     // The preview streams from exactly one place (the moved handler) and the move
     // commits from exactly one place (the release branch).
     assert_eq!(
-        panel.matches("EditorBridge.graph-drag-preview(").count(),
+        panel.matches("GraphContract.graph-drag-preview(").count(),
         1,
         "the drag preview must stream from the moved handler alone"
     );
     assert_eq!(
-        panel.matches("EditorBridge.graph-move-node(").count(),
+        panel.matches("GraphContract.graph-move-node(").count(),
         1,
         "the node move must commit exactly once, on release"
     );
@@ -256,10 +256,12 @@ fn graph_drag_preview_snaps_transiently_without_committing() {
     // transient preview props -- no session borrow, no committed command.
     let actions = include_str!("../graph_actions.rs");
     let start = actions
-        .find("bridge.on_graph_drag_preview")
+        .find("graph.on_graph_drag_preview")
         .expect("the drag-preview handler must be wired");
-    let rest = &actions[start + "bridge.on_graph_drag_preview".len()..];
-    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let rest = &actions[start + "graph.on_graph_drag_preview".len()..];
+    let end = rest
+        .find("graph.on_graph_connect_ports")
+        .unwrap_or(rest.len());
     let body = &rest[..end];
     assert!(
         !body.contains("run_command"),
@@ -295,7 +297,7 @@ fn graph_node_subtrees_render_their_own_ports_and_property_rows() {
     // guides that follow it (the minimap's own node repeater sits after the guides,
     // so this window excludes it).
     let node_start = panel
-        .find("for node in EditorBridge.graph-node-rows: Rectangle {")
+        .find("for node in GraphContract.graph-node-rows: Rectangle {")
         .expect("the node repeater must be present");
     let node_end = panel[node_start..]
         .find("// Alignment guides")
@@ -311,7 +313,7 @@ fn graph_node_subtrees_render_their_own_ports_and_property_rows() {
         "each node subtree must render its own ports by count"
     );
     assert!(
-        node_block.contains("EditorBridge.graph-port-rows[node.port-start + i]"),
+        node_block.contains("GraphContract.graph-port-rows[node.port-start + i]"),
         "the port cell must index this node's contiguous graph-port-rows slice"
     );
     assert!(
@@ -326,7 +328,7 @@ fn graph_node_subtrees_render_their_own_ports_and_property_rows() {
         "each node subtree must render its own property rows by count"
     );
     assert!(
-        node_block.contains("EditorBridge.graph-property-rows[node.prop-start + i]"),
+        node_block.contains("GraphContract.graph-property-rows[node.prop-start + i]"),
         "the property row must index this node's contiguous graph-property-rows slice"
     );
     assert!(
@@ -380,11 +382,11 @@ fn graph_wire_drag_commits_connection_only_on_release() {
     let pointer_down = &panel[down_start..up_start];
     assert!(pointer_down.contains("root.wire-from-port = port.id;"));
     assert!(
-        !pointer_down.contains("EditorBridge.graph-connect-ports("),
+        !pointer_down.contains("GraphContract.graph-connect-ports("),
         "pointer-down must not commit a connection (it would drop pointer capture)"
     );
     assert!(
-        !pointer_down.contains("EditorBridge.graph-select-element("),
+        !pointer_down.contains("GraphContract.graph-select-element("),
         "pointer-down selection refreshes the port rows and loses capture"
     );
 
@@ -395,7 +397,7 @@ fn graph_wire_drag_commits_connection_only_on_release() {
         .expect("the wire drag must have a moved handler");
     let up_branch = &panel[up_start..moved_start];
     assert!(
-        up_branch.contains("EditorBridge.graph-connect-ports("),
+        up_branch.contains("GraphContract.graph-connect-ports("),
         "the release branch must commit the drag-to-connect through the session gate"
     );
 
@@ -405,11 +407,11 @@ fn graph_wire_drag_commits_connection_only_on_release() {
         .expect("the port dwell Timer must follow the moved handler");
     let moved = &panel[moved_start..moved_end];
     assert!(
-        !moved.contains("EditorBridge.graph-connect-ports("),
+        !moved.contains("GraphContract.graph-connect-ports("),
         "the moved handler must stay transient (no connection commit)"
     );
     assert!(
-        !moved.contains("EditorBridge.graph-select-element("),
+        !moved.contains("GraphContract.graph-select-element("),
         "the moved handler must stay transient (no selection reprojection)"
     );
 }
@@ -439,7 +441,7 @@ fn graph_wire_drag_gates_connect_on_compatibility_and_flashes_rejects() {
     // The connect crosses the bridge exactly once in this branch, and only from
     // behind the compatibility gate -- never on an unconditional port drop.
     assert_eq!(
-        region.matches("EditorBridge.graph-connect-ports(").count(),
+        region.matches("GraphContract.graph-connect-ports(").count(),
         1,
         "the drag-to-connect branch must commit at most one connection"
     );
@@ -447,7 +449,7 @@ fn graph_wire_drag_gates_connect_on_compatibility_and_flashes_rejects() {
         .find("if (root.wire-hover-compatible) {")
         .expect("the connect must sit behind the wire-hover-compatible gate");
     let connect = region
-        .find("EditorBridge.graph-connect-ports(")
+        .find("GraphContract.graph-connect-ports(")
         .expect("the drag-to-connect branch must commit through the session gate");
     assert!(
         gate < connect,
@@ -455,7 +457,7 @@ fn graph_wire_drag_gates_connect_on_compatibility_and_flashes_rejects() {
     );
 
     // The reject branch is purely local feedback: it stamps the transient flash
-    // id on the dropped port and touches nothing on the bridge (no commit, no
+    // id on the dropped port and touches no contract global (no commit, no
     // reprojection, no hit-test) -- the whole point of a Slint-local fix.
     let reject_start = region
         .find("} else if (root.wire-hover-port-id != \"\"")
@@ -466,8 +468,8 @@ fn graph_wire_drag_gates_connect_on_compatibility_and_flashes_rejects() {
         "the reject branch must arm the transient flash on the dropped port"
     );
     assert!(
-        !reject.contains("EditorBridge"),
-        "the reject branch must stay Slint-local -- no bridge calls on an incompatible drop"
+        !reject.contains("EditorBridge") && !reject.contains("GraphContract"),
+        "the reject branch must stay Slint-local -- no contract calls on an incompatible drop"
     );
 
     // The flash is transient (a timer clears wire-reject-port-id so the ring is a
@@ -504,7 +506,7 @@ fn graph_marquee_commits_selection_only_on_release() {
     let pointer_down = &panel[down_start..up_start];
     assert!(pointer_down.contains("root.marquee-armed = true;"));
     assert!(
-        !pointer_down.contains("EditorBridge.graph-marquee-select("),
+        !pointer_down.contains("GraphContract.graph-marquee-select("),
         "pointer-down must not commit the marquee (it would drop pointer capture)"
     );
 
@@ -519,7 +521,7 @@ fn graph_marquee_commits_selection_only_on_release() {
         .expect("the pointer-up branch must precede the idle-move branch");
     let release = &panel[release_start..release_end];
     assert!(
-        release.contains("EditorBridge.graph-marquee-select("),
+        release.contains("GraphContract.graph-marquee-select("),
         "the release branch must commit the set selection through the session gate"
     );
 
@@ -534,13 +536,13 @@ fn graph_marquee_commits_selection_only_on_release() {
         .expect("the scroll-event handler must follow the marquee drag branch");
     let moved = &panel[moved_start..moved_end];
     assert!(
-        !moved.contains("EditorBridge.graph-marquee-select("),
+        !moved.contains("GraphContract.graph-marquee-select("),
         "the moved handler must stay transient (no selection commit)"
     );
 
     // The panel invokes graph-marquee-select exactly once: on release.
     assert_eq!(
-        panel.matches("EditorBridge.graph-marquee-select(").count(),
+        panel.matches("GraphContract.graph-marquee-select(").count(),
         1,
         "the marquee must commit exactly once, on release"
     );
@@ -549,10 +551,12 @@ fn graph_marquee_commits_selection_only_on_release() {
     // single set-selection transaction.
     let actions = include_str!("../graph_actions.rs");
     let handler = actions
-        .find("bridge.on_graph_marquee_select")
+        .find("graph.on_graph_marquee_select")
         .expect("the marquee handler must be wired");
-    let rest = &actions[handler + "bridge.on_graph_marquee_select".len()..];
-    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let rest = &actions[handler + "graph.on_graph_marquee_select".len()..];
+    let end = rest
+        .find("graph.on_graph_delete_selection")
+        .unwrap_or(rest.len());
     let body = &rest[..end];
     assert!(
         body.contains("graph_elements_in_rect_surface"),
@@ -573,11 +577,13 @@ fn graph_marquee_commits_selection_only_on_release() {
 fn graph_hit_test_handler_publishes_hover_without_committing() {
     let actions = include_str!("../graph_actions.rs");
     let start = actions
-        .find("bridge.on_graph_hit_test")
+        .find("graph.on_graph_hit_test")
         .expect("graph-hit-test handler must be wired");
     // Bound the scan to this handler: end at the next callback wiring (or EOF).
-    let rest = &actions[start + "bridge.on_graph_hit_test".len()..];
-    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let rest = &actions[start + "graph.on_graph_hit_test".len()..];
+    let end = rest
+        .find("graph.on_graph_set_viewport")
+        .unwrap_or(rest.len());
     let body = &rest[..end];
 
     assert!(

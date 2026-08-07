@@ -17,8 +17,8 @@ use crate::graph_projection::{
     graph_bounds, GraphGuide, GraphHit, GraphProjection, GraphProjector, GraphRect, GraphSnap,
 };
 use crate::{
-    EditorBridge, GraphCreateRow, GraphEnumRow, GraphGroupRow, GraphGuideRow, GraphNodeRow,
-    GraphNoteRow, GraphPortRow, GraphPropertyRow, GraphWireRow, MainWindow,
+    EditorBridge, GraphContract, GraphCreateRow, GraphEnumRow, GraphGroupRow, GraphGuideRow,
+    GraphNodeRow, GraphNoteRow, GraphPortRow, GraphPropertyRow, GraphWireRow, MainWindow,
 };
 
 use super::floating_windows::FloatingWindows;
@@ -88,7 +88,7 @@ pub(super) fn sync_graph_surface(
     // order). Keeping the source in Rust lets the transient filter handler re-rank
     // without a session borrow.
     state.replace_create_source(create_source);
-    refresh_graph_create_rows(state, &window.global::<EditorBridge>());
+    refresh_graph_create_rows(state, &window.global::<GraphContract>());
 
     let source = window.global::<EditorBridge>();
     // Keep Paste enablement in step with session-owned clipboard state on every
@@ -126,15 +126,16 @@ fn sync_graph_projection(
     snapshot: Option<&GraphEditorSnapshot>,
 ) {
     let bridge = window.global::<EditorBridge>();
+    let graph = window.global::<GraphContract>();
     let Some(snapshot) = snapshot else {
-        clear_graph_surface(state, &bridge);
+        clear_graph_surface(state, &graph);
         return;
     };
     let projection = match project_graph_snapshot(snapshot) {
         Ok(projection) => projection,
         Err(error) => {
-            bridge.set_graph_has_document(true);
-            bridge.set_graph_diagnostic_label(SharedString::from(format!(
+            graph.set_graph_has_document(true);
+            graph.set_graph_diagnostic_label(SharedString::from(format!(
                 "Graph view projection failed: {error}"
             )));
             state.clear_projection();
@@ -148,25 +149,26 @@ fn sync_graph_projection(
         let mut session = session.borrow_mut();
         reconcile_graph_origin_shift(state, &mut session, snapshot, projection.origin)
     };
-    push_graph_projection(&bridge, snapshot, &projection, pan);
+    push_graph_projection(&bridge, &graph, snapshot, &projection, pan);
     state.set_projection(&projection);
 }
 
 fn push_graph_projection(
     bridge: &EditorBridge,
+    graph: &GraphContract,
     snapshot: &GraphEditorSnapshot,
     projection: &GraphProjection,
     pan: [f32; 2],
 ) {
-    bridge.set_graph_has_document(true);
-    bridge.set_graph_asset_name(SharedString::from(graph_asset_name(snapshot)));
-    bridge.set_graph_domain_label(SharedString::from(snapshot.document.domain.key.as_str()));
-    bridge.set_graph_status_label(SharedString::from(graph_status(snapshot)));
-    bridge.set_graph_diagnostic_label(SharedString::from(graph_diagnostic_summary(snapshot)));
-    bridge.set_graph_surface_width(projection.surface_size[0] as f32);
-    bridge.set_graph_surface_height(projection.surface_size[1] as f32);
-    bridge.set_graph_origin_x(projection.origin[0]);
-    bridge.set_graph_origin_y(projection.origin[1]);
+    graph.set_graph_has_document(true);
+    graph.set_graph_asset_name(SharedString::from(graph_asset_name(snapshot)));
+    graph.set_graph_domain_label(SharedString::from(snapshot.document.domain.key.as_str()));
+    graph.set_graph_status_label(SharedString::from(graph_status(snapshot)));
+    graph.set_graph_diagnostic_label(SharedString::from(graph_diagnostic_summary(snapshot)));
+    graph.set_graph_surface_width(projection.surface_size[0] as f32);
+    graph.set_graph_surface_height(projection.surface_size[1] as f32);
+    graph.set_graph_origin_x(projection.origin[0]);
+    graph.set_graph_origin_y(projection.origin[1]);
     // The pan is origin-shift-compensated by `reconcile_graph_origin_shift`, which
     // also persisted it to the session, so bridge and session agree this sync.
     bridge.set_graph_pan_x(pan[0]);
@@ -182,18 +184,18 @@ fn push_graph_projection(
         || !snapshot.document.notes.is_empty();
     if has_content {
         let bounds = graph_bounds(&snapshot.document);
-        bridge.set_graph_content_x(bounds.x + projection.origin[0]);
-        bridge.set_graph_content_y(bounds.y + projection.origin[1]);
-        bridge.set_graph_content_width(bounds.width);
-        bridge.set_graph_content_height(bounds.height);
+        graph.set_graph_content_x(bounds.x + projection.origin[0]);
+        graph.set_graph_content_y(bounds.y + projection.origin[1]);
+        graph.set_graph_content_width(bounds.width);
+        graph.set_graph_content_height(bounds.height);
     } else {
-        bridge.set_graph_content_x(0.0);
-        bridge.set_graph_content_y(0.0);
-        bridge.set_graph_content_width(0.0);
-        bridge.set_graph_content_height(0.0);
+        graph.set_graph_content_x(0.0);
+        graph.set_graph_content_y(0.0);
+        graph.set_graph_content_width(0.0);
+        graph.set_graph_content_height(0.0);
     }
 
-    bridge.set_graph_node_rows(vec_model(
+    graph.set_graph_node_rows(vec_model(
         projection
             .nodes
             .iter()
@@ -213,7 +215,7 @@ fn push_graph_projection(
             })
             .collect(),
     ));
-    bridge.set_graph_port_rows(vec_model(
+    graph.set_graph_port_rows(vec_model(
         projection
             .ports
             .iter()
@@ -239,7 +241,7 @@ fn push_graph_projection(
             })
             .collect(),
     ));
-    bridge.set_graph_wire_rows(vec_model(
+    graph.set_graph_wire_rows(vec_model(
         projection
             .wires
             .iter()
@@ -251,7 +253,7 @@ fn push_graph_projection(
             })
             .collect(),
     ));
-    bridge.set_graph_group_rows(vec_model(
+    graph.set_graph_group_rows(vec_model(
         projection
             .groups
             .iter()
@@ -266,7 +268,7 @@ fn push_graph_projection(
             })
             .collect(),
     ));
-    bridge.set_graph_note_rows(vec_model(
+    graph.set_graph_note_rows(vec_model(
         projection
             .notes
             .iter()
@@ -285,7 +287,7 @@ fn push_graph_projection(
     // Flat property-row data model, populated on every sync. The swatch is straight
     // `[r, g, b, a]` bytes; transparent
     // (alpha 0) for every non-color row.
-    bridge.set_graph_property_rows(vec_model(
+    graph.set_graph_property_rows(vec_model(
         projection
             .properties
             .iter()
@@ -316,29 +318,29 @@ fn push_graph_projection(
     ));
 }
 
-fn clear_graph_surface(state: &GraphSurfaceState, bridge: &EditorBridge) {
-    bridge.set_graph_has_document(false);
-    bridge.set_graph_asset_name(SharedString::new());
-    bridge.set_graph_domain_label(SharedString::new());
-    bridge.set_graph_status_label(SharedString::new());
-    bridge.set_graph_diagnostic_label(SharedString::new());
-    bridge.set_graph_node_rows(vec_model(Vec::<GraphNodeRow>::new()));
-    bridge.set_graph_port_rows(vec_model(Vec::<GraphPortRow>::new()));
-    bridge.set_graph_wire_rows(vec_model(Vec::<GraphWireRow>::new()));
-    bridge.set_graph_group_rows(vec_model(Vec::<GraphGroupRow>::new()));
-    bridge.set_graph_note_rows(vec_model(Vec::<GraphNoteRow>::new()));
-    bridge.set_graph_property_rows(vec_model(Vec::<GraphPropertyRow>::new()));
+fn clear_graph_surface(state: &GraphSurfaceState, graph: &GraphContract) {
+    graph.set_graph_has_document(false);
+    graph.set_graph_asset_name(SharedString::new());
+    graph.set_graph_domain_label(SharedString::new());
+    graph.set_graph_status_label(SharedString::new());
+    graph.set_graph_diagnostic_label(SharedString::new());
+    graph.set_graph_node_rows(vec_model(Vec::<GraphNodeRow>::new()));
+    graph.set_graph_port_rows(vec_model(Vec::<GraphPortRow>::new()));
+    graph.set_graph_wire_rows(vec_model(Vec::<GraphWireRow>::new()));
+    graph.set_graph_group_rows(vec_model(Vec::<GraphGroupRow>::new()));
+    graph.set_graph_note_rows(vec_model(Vec::<GraphNoteRow>::new()));
+    graph.set_graph_property_rows(vec_model(Vec::<GraphPropertyRow>::new()));
     // Reset the minimap content bounds to the empty sentinel so a stale extent
     // never lingers on the next document open.
-    bridge.set_graph_content_x(0.0);
-    bridge.set_graph_content_y(0.0);
-    bridge.set_graph_content_width(0.0);
-    bridge.set_graph_content_height(0.0);
-    bridge.set_graph_create_rows(vec_model(Vec::<GraphCreateRow>::new()));
+    graph.set_graph_content_x(0.0);
+    graph.set_graph_content_y(0.0);
+    graph.set_graph_content_width(0.0);
+    graph.set_graph_content_height(0.0);
+    graph.set_graph_create_rows(vec_model(Vec::<GraphCreateRow>::new()));
     state.clear_document();
-    bridge.set_graph_create_filter(SharedString::new());
-    bridge.set_graph_create_highlight(0);
-    bridge.set_graph_pending_port_id(SharedString::new());
+    graph.set_graph_create_filter(SharedString::new());
+    graph.set_graph_create_highlight(0);
+    graph.set_graph_pending_port_id(SharedString::new());
 }
 
 /// Classify the element under a surface-space graph point using the last pushed
@@ -407,8 +409,8 @@ pub(super) fn graph_guide_rows(guides: &[GraphGuide]) -> ModelRc<GraphGuideRow> 
 /// re-projection: it reads only the application-owned source (never the session) and
 /// writes only the popover's row/highlight props, so the filter handler stays
 /// non-committing and never disturbs the pointer-capture invariant.
-pub(super) fn refresh_graph_create_rows(state: &GraphSurfaceState, bridge: &EditorBridge) {
-    let filter = bridge.get_graph_create_filter();
+pub(super) fn refresh_graph_create_rows(state: &GraphSurfaceState, graph: &GraphContract) {
+    let filter = graph.get_graph_create_filter();
     let rows = state
         .ranked_create_options(filter.as_str())
         .into_iter()
@@ -418,10 +420,10 @@ pub(super) fn refresh_graph_create_rows(state: &GraphSurfaceState, bridge: &Edit
             category: SharedString::from(option.category.as_str()),
         })
         .collect::<Vec<_>>();
-    bridge.set_graph_create_rows(vec_model(rows));
+    graph.set_graph_create_rows(vec_model(rows));
     // A re-rank changes which row is first, so the highlight always returns to the
     // top match; keyboard nav then walks down from a well-defined start.
-    bridge.set_graph_create_highlight(0);
+    graph.set_graph_create_highlight(0);
 }
 
 /// Fill the enum-dropdown popover props from a pure `graph_node_property_options`
@@ -432,17 +434,17 @@ pub(super) fn refresh_graph_create_rows(state: &GraphSurfaceState, bridge: &Edit
 /// through the existing by-text setter. Transient state, so it is deliberately
 /// never mirrored to floating windows.
 pub(super) fn open_graph_enum_popover(
-    bridge: &EditorBridge,
+    graph: &GraphContract,
     node: &str,
     property: &str,
     anchor: [f32; 2],
     options: &[GraphEnumOption],
 ) {
-    bridge.set_graph_enum_field_node(SharedString::from(node));
-    bridge.set_graph_enum_field_property(SharedString::from(property));
-    bridge.set_graph_enum_field_x(anchor[0]);
-    bridge.set_graph_enum_field_y(anchor[1]);
-    bridge.set_graph_enum_field_rows(vec_model(
+    graph.set_graph_enum_field_node(SharedString::from(node));
+    graph.set_graph_enum_field_property(SharedString::from(property));
+    graph.set_graph_enum_field_x(anchor[0]);
+    graph.set_graph_enum_field_y(anchor[1]);
+    graph.set_graph_enum_field_rows(vec_model(
         options
             .iter()
             .map(|option| GraphEnumRow {
@@ -452,7 +454,7 @@ pub(super) fn open_graph_enum_popover(
             })
             .collect(),
     ));
-    bridge.set_graph_enum_field_open(true);
+    graph.set_graph_enum_field_open(true);
 }
 
 fn graph_asset_name(snapshot: &GraphEditorSnapshot) -> String {

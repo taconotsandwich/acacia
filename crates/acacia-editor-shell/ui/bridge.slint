@@ -1,4 +1,3 @@
-import { GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
 import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, SplitterSlot, TabSlot, TemplatePresetRow, ToastEntry, WindowMenuEntry } from "bridge/models.slint";
 
 // The single bridge between the Rust editor and every panel/dock widget. Panel
@@ -7,193 +6,25 @@ import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, Spli
 // dock tree reads its data and emits its actions without prop threading, so
 // moving or re-tabbing a panel needs no per-instance re-sync.
 export global EditorBridge {
-    // --- Graph authoring panel (editor/build only) ---
-    // Rows are projections of the open Graph source, painted natively. Transient
-    // hover/focus/control state lives in the panel's own widgets; no such state
-    // is treated as an authored edit -- every source change travels back through
-    // one of the explicit editor callbacks below.
-    in property <bool> graph-has-document;
-    in property <string> graph-asset-name;
-    in property <string> graph-domain-label;
-    in property <string> graph-status-label;
-    in property <string> graph-diagnostic-label;
-    in property <float> graph-surface-width: 1024;
-    in property <float> graph-surface-height: 720;
-    in property <float> graph-origin-x;
-    in property <float> graph-origin-y;
-    in property <[GraphNodeRow]> graph-node-rows;
-    in property <[GraphPortRow]> graph-port-rows;
-    in property <[GraphWireRow]> graph-wire-rows;
-    in property <[GraphGroupRow]> graph-group-rows;
-    in property <[GraphNoteRow]> graph-note-rows;
-    // Flat per-node property rows (label + control + value + absolute geometry).
-    // A data-model projection like the rows above; nothing consumes it yet.
-    in property <[GraphPropertyRow]> graph-property-rows;
-    in property <[GraphCreateRow]> graph-create-rows;
-    // Searchable create popover. `graph-create-filter` is the live search text
-    // typed into the popover's auto-focused field; `graph-create-highlight` is the
-    // keyboard/hover-highlighted row index into the (already filtered)
-    // `graph-create-rows`. The ranking is done Rust-side against the unfiltered
-    // source options -- Slint strings have no substring/rank search -- so
-    // `graph-create-rows` is re-pushed whenever `graph-create-filter-changed` fires
-    // (or the graph snapshot syncs). Both are transient per-window popover state,
-    // like the hover props, so they are deliberately NOT mirrored to floating
-    // windows.
-    in-out property <string> graph-create-filter;
-    in-out property <int> graph-create-highlight;
-    // Enum-value dropdown popover. Opened by the graph-open-enum handler when a
-    // native node-body enum button is clicked: it fills these from the pure
-    // `graph_node_property_options` query and flips `graph-enum-field-open`.
-    // `-x`/`-y` are the field's bottom-left anchor in surface space (the popover
-    // converts them through pan/zoom, like the wire and guide overlays). `-rows`
-    // are the selectable options with the current one flagged. All transient
-    // per-window popover state -- like the create popover's filter/highlight -- so
-    // deliberately NOT mirrored to floating windows.
-    in-out property <bool> graph-enum-field-open;
-    in-out property <string> graph-enum-field-node;
-    in-out property <string> graph-enum-field-property;
-    in-out property <float> graph-enum-field-x;
-    in-out property <float> graph-enum-field-y;
-    in property <[GraphEnumRow]> graph-enum-field-rows;
+    // --- Shared Graph menu routing + viewport state ---
+    // The panel-only projection, transient state and authoring callbacks live on
+    // GraphContract. These members remain here because the main and floating Edit
+    // menus read or fire them outside the Graph panel subtree.
     in-out property <float> graph-pan-x;
     in-out property <float> graph-pan-y;
     in-out property <float> graph-zoom: 1.0;
-    in-out property <string> graph-pending-port-id;
-    // Wire currently under the pointer during an idle move. The hit-test
-    // pass drives it; until then it stays "" so wire hover styling is inert.
-    in-out property <string> graph-hovered-wire-id;
-    // Transient hover classification from the hit-test pass. `graph-hover-kind` is
-    // one of port/node/edge/group/note (or "" for empty space) and `graph-hover-id`
-    // the hovered element's stable id. Driven purely by idle pointer moves through
-    // `graph-hit-test`; never part of a committed edit, so (like every other
-    // per-window hover) it is NOT mirrored to floating windows.
-    in-out property <string> graph-hover-kind;
-    in-out property <string> graph-hover-id;
     in-out property <length> graph-px-width;
     in-out property <length> graph-px-height;
-    // --- Minimap ---
-    // Content bounds (union of node/group/note extents) in SURFACE space -- the
-    // same space graph-node-rows live in -- pushed on every graph sync from the
-    // graph_bounds helper shifted by the projection origin. Drives the minimap's
-    // uniform fit. An empty graph pushes a zero-size sentinel (width/height 0);
-    // the minimap then frames the viewport rect alone. Mirrored to floating
-    // windows alongside the node rows.
-    in-out property <float> graph-content-x;
-    in-out property <float> graph-content-y;
-    in-out property <float> graph-content-width;
-    in-out property <float> graph-content-height;
-    // Whether the canvas minimap overlay is shown. A view setting (like
-    // graph-snap-enabled), so it is mirrored main->floating and on by default.
-    in-out property <bool> graph-minimap-visible: true;
-    // --- Grid snap + alignment guides (drag preview) ---
-    // Persistent toggle for grid + alignment snapping during a node drag. Mirrored
-    // to floating windows (it is a view setting), unlike the transient preview
-    // state below. On by default.
-    in-out property <bool> graph-snap-enabled: true;
-    // Snapped authored position (pre-origin) the current drag settled on. The moved
-    // handler seeds it to the raw drag; `graph-drag-preview` overwrites it with the
-    // grid/alignment-snapped result. The overlay reads it live and the release
-    // commit forwards it to graph-move-node, so it stays transient (never mirrored,
-    // never committed except through that single release transaction).
-    in-out property <float> graph-snap-authored-x;
-    in-out property <float> graph-snap-authored-y;
-    // Alignment guides to draw for the in-flight snap. Transient: rebuilt every
-    // move and cleared on release, so (like the hover props) it is not mirrored.
-    in-out property <[GraphGuideRow]> graph-guide-rows;
-    // --- Copy / paste / duplicate ---
-    // Whether the editor-internal Graph clipboard holds a fragment. Drives Paste
-    // enablement in the Edit menu and canvas context menu. Refreshed after a copy
-    // or duplicate and on every graph sync. It reflects session-owned clipboard
-    // state (shared across windows), so it IS mirrored main->floating.
+    // Session-owned clipboard availability drives Paste in both Edit menus and the
+    // canvas context menu. It is mirrored from MAIN to floating windows.
     in-out property <bool> graph-clipboard-has-fragment;
-    // Whether the Graph canvas is the active edit context (its FocusScope holds
-    // focus). Gates whether the shared Edit-menu Copy/Paste/Duplicate items and
-    // their key equivalents route to the graph callbacks or keep their existing
-    // node behavior. Per-window focus state, so deliberately NOT mirrored between
-    // windows -- each window reports its own canvas focus.
+    // Per-window canvas focus gates shared Edit-menu routing and is deliberately
+    // not mirrored between windows.
     in-out property <bool> graph-edit-context-active;
-    // --- Graph authoring callbacks ---
-    // Element type is one of node/port/edge/group/note/variable and `id` is the
-    // stable UUID projected in data-acacia-id. Empty type/id clears selection.
-    callback graph-select-element(string, string, bool);
-    // Set-based selection over a marquee band, in authored/surface coordinates
-    // (x, y, w, h). `additive` unions the intersected elements into the current
-    // selection instead of replacing it. Fired on marquee release only.
-    callback graph-marquee-select(
-        float /* surface x */,
-        float /* surface y */,
-        float /* surface w */,
-        float /* surface h */,
-        bool /* additive */);
-    callback graph-delete-selection();
-    // Create at an authored (pre-projection-origin) graph coordinate.
-    callback graph-create-node(string, float, float);
-    // The create popover's search text changed. The handler re-ranks the cached
-    // source options against the new filter, re-pushes `graph-create-rows` with the
-    // surviving rows, and resets `graph-create-highlight` to the first row. Purely
-    // transient: it re-projects the popover row model from graph surface state
-    // (no session borrow, no command, no reprojection), so -- like graph-hit-test --
-    // it never disturbs the pointer-capture invariant.
-    callback graph-create-filter-changed(string);
-    // Commit the chosen enum option and close the popover. The argument is the
-    // option's full descriptor key; the handler reuses set_graph_node_property_by_text
-    // (the existing by-text setter -- no new committing service method), so this is
-    // the single committed transaction the whole dropdown produces.
-    callback graph-enum-field-select(string /* value */);
-    // Commit an absolute authored node position at drag end. Live drag feedback
-    // remains shell-local until this callback fires once.
-    callback graph-move-node(string, float, float);
-    // Transient drag preview: resolve grid + alignment snapping for the dragged
-    // node at a desired surface position (id, surface x, surface y) and publish the
-    // snapped authored position + alignment guides. Writes preview props only --
-    // never a command, never a reprojection -- so it is safe to fire on every move
-    // and preserves the drag TouchArea's pointer capture. The move is committed
-    // separately by graph-move-node on release.
-    callback graph-drag-preview(string /* node id */, float /* surface x */, float /* surface y */);
-    callback graph-connect-ports(string, string);
-    callback graph-disconnect-edge(string);
-    // Disconnect every edge incident to any port of a node (Node context menu).
-    callback graph-node-disconnect-all(string /* node id */);
-    // Disconnect every edge incident to a single port (Port context menu).
-    callback graph-port-disconnect(string /* port id */);
-    // Pure transient hover query: classify the element under the pointer at an
-    // authored/surface graph coordinate (the same space the wire hit-test uses)
-    // and publish it to graph-hover-kind/-id, plus graph-hovered-wire-id when an
-    // edge is under the pointer. Writes transient props only -- never a command,
-    // never a reprojection -- so it is safe to fire on every idle pointer move.
-    callback graph-hit-test(float /* surface x */, float /* surface y */);
-    callback graph-set-viewport(float, float, float);
-    callback graph-frame-selection();
-    // Copy the current Graph selection into the editor-internal clipboard. Pure
-    // capture: no document change, no undo entry.
+    // These callbacks are fired by the Graph panel and both shared Edit menus.
     callback graph-copy();
-    // Paste the clipboard fragment so its bounding box's top-left lands at the
-    // given SURFACE-space target (the handler converts target -> authored offset
-    // via the clipboard bounds). Commits one undo step and selects the copies.
     callback graph-paste(float /* surface x */, float /* surface y */);
-    // Duplicate the current Graph selection in place (fixed [40,40] nudge) in one
-    // undo step, without disturbing the stored clipboard.
     callback graph-duplicate();
-    // Commit a native node-body property control's text. `component` < 0 is a
-    // whole-value edit (scalar / text / bool / slider / enum); `component` >= 0
-    // targets that channel of a multi-component value (vector / color).
-    callback graph-commit-property(
-        string /* node id */,
-        string /* property id */,
-        int /* component, <0 = whole value */,
-        string /* text */);
-    // Open the enum dropdown for a native node-body enum button. `surface-x`/`-y`
-    // are the button's bottom-left anchor in surface coordinates (the same space
-    // the popover positions against, matching the native field's bottom-left
-    // anchor). The handler runs the pure option query and, when it yields options,
-    // opens the existing enum popover anchored there; an empty set never opens, so
-    // a stray click is inert. The popover then commits through
-    // graph-enum-field-select unchanged.
-    callback graph-open-enum(
-        string /* node id */,
-        string /* property id */,
-        float /* surface x */,
-        float /* surface y */);
 
     in property <string> project-name: "No Project";
     in property <string> viewport-status;

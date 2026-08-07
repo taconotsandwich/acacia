@@ -5,8 +5,8 @@ use crate::dock::sinks::BridgeSurface;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
     dock, AnimationContract, AssetPreviewContract, AssetStructureContract, AssetsContract,
-    EditorBridge, FloatingPanelWindow, GameViewContract, InspectorContract, LogContract,
-    MainWindow, TimelineContract, ViewportContract, WorldHierarchyContract,
+    EditorBridge, FloatingPanelWindow, GameViewContract, GraphContract, InspectorContract,
+    LogContract, MainWindow, TimelineContract, ViewportContract, WorldHierarchyContract,
 };
 
 /// Mirror MAIN's UI-owned view state onto one floating panel window.
@@ -39,6 +39,10 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
     copy_game_view_state(source_surfaces.game_view(), target_surfaces.game_view());
     copy_timeline_view_state(source_surfaces.timeline(), target_surfaces.timeline());
     copy_animation_view_state(source_surfaces.animation(), target_surfaces.animation());
+    copy_graph_view_state(
+        &source.global::<GraphContract>(),
+        &target.global::<GraphContract>(),
+    );
 }
 
 fn copy_world_hierarchy_view_state(
@@ -146,12 +150,7 @@ fn copy_animation_view_state(source: &AnimationContract<'_>, target: &AnimationC
     target.set_animation_selected_key_duration_s(source.get_animation_selected_key_duration_s());
 }
 
-fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
-    target.set_viewport_context_kind(source.get_viewport_context_kind());
-    target.set_viewport_context_label(source.get_viewport_context_label());
-    target.set_viewport_context_detail(source.get_viewport_context_detail());
-    target.set_viewport_context_message(source.get_viewport_context_message());
-    target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
+fn copy_graph_view_state(source: &GraphContract<'_>, target: &GraphContract<'_>) {
     target.set_graph_has_document(source.get_graph_has_document());
     target.set_graph_asset_name(source.get_graph_asset_name());
     target.set_graph_domain_label(source.get_graph_domain_label());
@@ -168,9 +167,6 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_graph_note_rows(source.get_graph_note_rows());
     target.set_graph_property_rows(source.get_graph_property_rows());
     target.set_graph_create_rows(source.get_graph_create_rows());
-    target.set_graph_pan_x(source.get_graph_pan_x());
-    target.set_graph_pan_y(source.get_graph_pan_y());
-    target.set_graph_zoom(source.get_graph_zoom());
     target.set_graph_content_x(source.get_graph_content_x());
     target.set_graph_content_y(source.get_graph_content_y());
     target.set_graph_content_width(source.get_graph_content_width());
@@ -178,6 +174,17 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_graph_pending_port_id(source.get_graph_pending_port_id());
     target.set_graph_snap_enabled(source.get_graph_snap_enabled());
     target.set_graph_minimap_visible(source.get_graph_minimap_visible());
+}
+
+fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
+    target.set_viewport_context_kind(source.get_viewport_context_kind());
+    target.set_viewport_context_label(source.get_viewport_context_label());
+    target.set_viewport_context_detail(source.get_viewport_context_detail());
+    target.set_viewport_context_message(source.get_viewport_context_message());
+    target.set_viewport_context_has_preview(source.get_viewport_context_has_preview());
+    target.set_graph_pan_x(source.get_graph_pan_x());
+    target.set_graph_pan_y(source.get_graph_pan_y());
+    target.set_graph_zoom(source.get_graph_zoom());
     target.set_graph_clipboard_has_fragment(source.get_graph_clipboard_has_fragment());
     target.set_can_create_shader_graph(source.get_can_create_shader_graph());
     // The main window owns panel dragging; floating bridges mirror its state.

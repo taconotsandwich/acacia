@@ -258,20 +258,20 @@ fn graph_minimap_navigation_commits_viewport_only_on_release() {
         .find("// Minimap overlay:")
         .expect("the minimap must document its overlay block");
     let end = panel[start..]
-        .find("if !EditorBridge.graph-has-document: PanelEmptyState")
+        .find("if !GraphContract.graph-has-document: PanelEmptyState")
         .map(|offset| start + offset)
         .expect("the empty-state must follow the minimap block");
     let minimap = &panel[start..end];
 
     // The overlay is gated on the (mirrored) visibility flag.
     assert!(
-        minimap.contains("if EditorBridge.graph-minimap-visible: minimap := Rectangle"),
+        minimap.contains("if GraphContract.graph-minimap-visible: minimap := Rectangle"),
         "the minimap must be gated on graph-minimap-visible"
     );
     // The fit is data-driven from the pushed content bounds (mirroring the pure
     // minimap_fit_region / minimap_transform helpers), not a Rust-pushed transform.
     assert!(
-        minimap.contains("EditorBridge.graph-content-width") && minimap.contains("fit-scale"),
+        minimap.contains("GraphContract.graph-content-width") && minimap.contains("fit-scale"),
         "the minimap fit must be computed reactively from the content bounds"
     );
 
@@ -376,11 +376,13 @@ fn graph_minimap_toggle_uses_map_heroicon() {
         "the minimap toggle must use the map icon"
     );
     assert!(
-        panel.contains("active: EditorBridge.graph-minimap-visible;"),
+        panel.contains("active: GraphContract.graph-minimap-visible;"),
         "the toggle's active fill must reflect graph-minimap-visible"
     );
     assert!(
-        panel.contains("EditorBridge.graph-minimap-visible = !EditorBridge.graph-minimap-visible;"),
+        panel.contains(
+            "GraphContract.graph-minimap-visible = !GraphContract.graph-minimap-visible;"
+        ),
         "the toggle must flip graph-minimap-visible"
     );
 
