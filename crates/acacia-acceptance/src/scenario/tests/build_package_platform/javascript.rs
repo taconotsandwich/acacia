@@ -82,11 +82,9 @@ fn first_syntax_error(root: Node<'_>) -> Option<Node<'_>> {
         if node.is_error() || node.is_missing() {
             return Some(node);
         }
-        for child_index in (0..node.child_count()).rev() {
-            if let Some(child) = node.child(child_index) {
-                pending.push(child);
-            }
-        }
+        let mut cursor = node.walk();
+        let children = node.children(&mut cursor).collect::<Vec<_>>();
+        pending.extend(children.into_iter().rev());
     }
     None
 }
@@ -171,11 +169,11 @@ fn is_function_boundary(node: Node<'_>) -> bool {
 }
 
 fn has_default_keyword(statement: Node<'_>) -> bool {
-    (0..statement.child_count()).any(|index| {
-        statement
-            .child(index)
-            .is_some_and(|child| child.kind() == "default")
-    })
+    let mut cursor = statement.walk();
+    let has_default = statement
+        .children(&mut cursor)
+        .any(|child| child.kind() == "default");
+    has_default
 }
 
 #[cfg(test)]
