@@ -17,5 +17,6 @@ mod reviewed_persistence;
 mod reviewed_platform_build;
 mod reviewed_platform_runtime;
 mod reviewed_runtime;
+mod reviewed_rust_facade;
 mod reviewed_semantic_ui;
 mod reviewed_unroutable_script;

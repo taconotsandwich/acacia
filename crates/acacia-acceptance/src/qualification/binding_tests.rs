@@ -116,7 +116,7 @@ fn checked_in_approved_catalog_reviews_to_the_exact_execution_partition() {
 
     let reviewed = review_feature_corpus(&repository_root, snapshot).unwrap();
     let catalog = checked_in_scenario_catalog();
-    assert_eq!(catalog.entries().len(), 44);
+    assert_eq!(catalog.entries().len(), 50);
     for entry in catalog.entries() {
         assert_eq!(entry.review_status(), ScenarioReviewStatus::Approved);
         assert!(entry.reviewed_source_digest().is_some());
