@@ -300,7 +300,7 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
     );
     assert!(
         ui.global::<LogContract>().get_log_rows().iter().any(|row| {
-            row.level.as_str() == "error"
+            row.level.as_str() == "Error"
                 && row.detail.contains("Move failed")
                 && row.detail.contains("2D")
                 && row.detail.contains("3D")
