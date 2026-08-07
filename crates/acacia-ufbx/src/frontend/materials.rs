@@ -196,19 +196,19 @@ impl<'a> Builder<'a> {
                 textures.shade = over
                     .as_ref()
                     .and_then(|o| o.shade_texture)
-                    .map(|id| self.bind_resolved(id));
+                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
                 textures.shade_mask = over
                     .as_ref()
                     .and_then(|o| o.shade_mask_texture)
-                    .map(|id| self.bind_resolved(id));
+                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
                 textures.matcap = over
                     .as_ref()
                     .and_then(|o| o.matcap_texture)
-                    .map(|id| self.bind_resolved(id));
+                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
                 textures.matcap_mask = over
                     .as_ref()
                     .and_then(|o| o.matcap_mask_texture)
-                    .map(|id| self.bind_resolved(id));
+                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
             }
         }
 

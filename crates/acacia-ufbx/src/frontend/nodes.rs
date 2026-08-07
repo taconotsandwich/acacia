@@ -21,7 +21,7 @@ impl<'a> Builder<'a> {
                     // Multi-material meshes become a plain parent node with one
                     // child per material split; `node_build` renders one mesh
                     // per node.
-                    let primary = self.push_node(
+                    let primary = self.doc.push_node(
                         name.clone(),
                         format!("model/{id}"),
                         transform,
@@ -30,7 +30,7 @@ impl<'a> Builder<'a> {
                     );
                     self.node_index.insert(id, primary);
                     for (slot, &mesh_index) in splits.iter().enumerate() {
-                        self.push_node(
+                        self.doc.push_node(
                             format!("{name} Material {slot}"),
                             format!("model/{id}/material/{slot}"),
                             ModelTransform::default(),
@@ -52,29 +52,15 @@ impl<'a> Builder<'a> {
                 NodeAttachment::None
             };
 
-            let primary =
-                self.push_node(name, format!("model/{id}"), transform, parent, attachment);
+            let primary = self.doc.push_node(
+                name,
+                format!("model/{id}"),
+                transform,
+                parent,
+                attachment,
+            );
             self.node_index.insert(id, primary);
         }
-    }
-
-    fn push_node(
-        &mut self,
-        name: String,
-        stable_key: String,
-        transform: ModelTransform,
-        parent: Option<usize>,
-        attachment: NodeAttachment,
-    ) -> usize {
-        let index = self.doc.nodes.len();
-        self.doc.nodes.push(ModelNode {
-            name,
-            stable_key,
-            transform,
-            parent,
-            attachment,
-        });
-        index
     }
 
     // -- Meshes ----------------------------------------------------------
