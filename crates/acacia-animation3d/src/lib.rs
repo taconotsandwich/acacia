@@ -8,8 +8,6 @@ pub mod clip;
 #[cfg(feature = "runtime")]
 pub mod components;
 #[cfg(feature = "runtime")]
-pub mod compression;
-#[cfg(feature = "runtime")]
 pub mod fbik;
 #[cfg(feature = "runtime")]
 pub mod ik;
@@ -23,8 +21,6 @@ pub mod morph;
 pub mod plugin;
 #[cfg(feature = "runtime")]
 pub mod pose;
-#[cfg(feature = "runtime")]
-pub mod retarget;
 #[cfg(feature = "runtime")]
 pub mod root_motion;
 #[cfg(feature = "runtime")]
