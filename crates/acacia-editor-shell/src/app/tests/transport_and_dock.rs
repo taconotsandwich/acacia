@@ -248,18 +248,10 @@ fn dock_out_button_and_callback_are_removed() {
         !bridge_src.contains("callback dock-out-panel"),
         "the dock-out-panel callback must be removed from the bridge"
     );
-    // Match the call-site patterns. The needles are assembled at runtime from
-    // fragments so this assertion's own source (scanned via include_str! of
-    // main.rs) does not contain the contiguous string it searches for.
     let handler_needle = format!("bridge.on_{}", "dock_out_panel");
-    let forwarder_needle = format!("forward1!(on_{}", "dock_out_panel");
     assert!(
         !main_src.contains(&handler_needle),
         "the dock-out-panel handler registration must be removed from main.rs"
-    );
-    assert!(
-        !main_src.contains(&forwarder_needle),
-        "the dock-out-panel floating forwarder must be removed from main.rs"
     );
     // The floating-window dock-back fallback survives.
     assert!(

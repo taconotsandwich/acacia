@@ -137,7 +137,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-editor-shell/src/app/tests/ui_resource_contracts.rs", "app::tests::ui_resource_contracts::editor_application_releases_ui_resources_before_window_and_gpu"),
     ("crates/acacia-editor-shell/src/app/tests/ui_resource_contracts.rs", "app::tests::ui_resource_contracts::ui_lifetime_resources_are_owned_by_the_application_graph"),
     ("crates/acacia-editor-shell/src/app/tests/viewport_presentation.rs", "app::tests::viewport_presentation::editor_viewports_use_the_explicit_wgpu_rhi_context"),
-    ("crates/acacia-editor-shell/src/app/tests/viewport_presentation.rs", "app::tests::viewport_presentation::live_surface_timer_forwards_gpu_images_without_cpu_pixel_buffers"),
     ("crates/acacia-editor-shell/src/app/tests/viewport_presentation.rs", "app::tests::viewport_presentation::viewport_and_asset_preview_compose_authoring_overlays_separately"),
     ("crates/acacia-editor-shell/src/dock/bind/tests/lifecycle.rs", "dock::bind::tests::lifecycle::panel_lifecycle_policy_is_split_from_dock_state_root"),
     ("crates/acacia-editor-shell/src/dock/bind/tests/lifecycle.rs", "dock::bind::tests::lifecycle::project_lifecycle_policy_is_split_from_dock_state_root"),
