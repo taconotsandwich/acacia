@@ -218,3 +218,4 @@ mod toasts_and_assets;
 mod transport_and_dock;
 mod ui_resource_contracts;
 mod use_contract;
+mod wire_signature_contract;
