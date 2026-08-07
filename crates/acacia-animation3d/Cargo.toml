@@ -10,6 +10,7 @@ authoring = [
     "runtime",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
+    "acacia-loader/authoring",
     "acacia-node/authoring",
 ]
 editor = []
