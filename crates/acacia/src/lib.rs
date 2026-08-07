@@ -1,28 +1,96 @@
-//! Acacia engine facade crate. Re-exports the public engine API.
+//! Acacia engine facade: the Rust-library distribution surface for games. The
+//! feature lattice below is generated from the engine-package catalog; every
+//! feature name is an engine package id — the same vocabulary a C# game names
+//! in `acacia.toml`.
 
 pub use acacia_app as app;
 pub use acacia_asset as asset;
 pub use acacia_core as core;
 pub use acacia_ecs as ecs;
-pub use acacia_input as input;
-pub use acacia_light2d as light2d;
-pub use acacia_light3d as light3d;
 pub use acacia_loader as loader;
-/// 2D physics: the backend-agnostic API from `acacia-physics2d`, plus the
-/// rapier-backed [`Physics2DPlugin`] from `acacia-physics2d-rapier`.
-pub mod physics2d {
-    pub use acacia_physics2d::*;
-    pub use acacia_physics2d_rapier::Physics2DPlugin;
+pub use acacia_node as node;
+
+/// Math primitives: glam's linear-algebra types plus the engine's [`Uuid`].
+pub mod math {
+    pub use glam::*;
+    pub use uuid::Uuid;
 }
+
+#[cfg(feature = "acacia-render2d")]
+pub use acacia_animation2d as animation2d;
+#[cfg(feature = "acacia-audio")]
+pub use acacia_audio as audio;
+#[cfg(feature = "acacia-render")]
+pub use acacia_gpu as gpu;
+#[cfg(feature = "acacia-graph")]
+pub use acacia_graph_view_ui as graph;
+#[cfg(feature = "acacia-render")]
+pub use acacia_image as image;
+#[cfg(feature = "acacia-input")]
+pub use acacia_input as input;
+#[cfg(feature = "acacia-light2d")]
+pub use acacia_light2d as light2d;
+#[cfg(feature = "acacia-render3d")]
+pub use acacia_light3d as light3d;
+#[cfg(feature = "acacia-render3d")]
+pub use acacia_line as line;
+#[cfg(feature = "acacia-render3d")]
+pub use acacia_material as material;
+#[cfg(feature = "acacia-render3d")]
+pub use acacia_mesh as mesh;
+#[cfg(feature = "acacia-post")]
+pub use acacia_post as post;
+#[cfg(feature = "acacia-render")]
+pub use acacia_render as render;
+#[cfg(feature = "acacia-render2d")]
+pub use acacia_render2d as render2d;
+#[cfg(feature = "acacia-render3d")]
+pub use acacia_render3d as render3d;
+#[cfg(feature = "acacia-render")]
+pub use acacia_shader as shader;
+#[cfg(feature = "acacia-render3d")]
+pub use acacia_skybox as skybox;
+#[cfg(feature = "acacia-tilemap")]
+pub use acacia_tilemap as tilemap;
+#[cfg(feature = "acacia-ui")]
+pub use acacia_ui as ui;
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+pub use acacia_vfx as vfx;
+#[cfg(feature = "acacia-video")]
+pub use acacia_video as video;
+#[cfg(feature = "acacia-window")]
+pub use acacia_window as window;
 /// 3D physics: the backend-agnostic API from `acacia-physics3d`, plus the
 /// rapier-backed [`Physics3DPlugin`] from `acacia-physics3d-rapier`.
+#[cfg(feature = "acacia-physics3d")]
 pub mod physics {
     pub use acacia_physics3d::*;
     pub use acacia_physics3d_rapier::Physics3DPlugin;
 }
-pub use acacia_render as render;
-pub use acacia_render2d as render2d;
-pub use acacia_render3d as render3d;
-pub use acacia_tilemap as tilemap;
-pub use acacia_vfx as vfx;
-pub use acacia_window as window;
+/// 2D physics: the backend-agnostic API from `acacia-physics2d`, plus the
+/// rapier-backed [`Physics2DPlugin`] from `acacia-physics2d-rapier`.
+#[cfg(feature = "acacia-physics2d")]
+pub mod physics2d {
+    pub use acacia_physics2d::*;
+    pub use acacia_physics2d_rapier::Physics2DPlugin;
+}
+#[cfg(feature = "acacia-animation3d")]
+pub use acacia_animation3d as animation3d;
+#[cfg(feature = "acacia-behavior")]
+pub use acacia_behavior as behavior;
+#[cfg(feature = "acacia-cloth")]
+pub use acacia_cloth_runtime as cloth;
+#[cfg(feature = "acacia-collections")]
+pub use acacia_collections as collections;
+#[cfg(feature = "acacia-http")]
+pub use acacia_http as http;
+#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
+pub use acacia_navigation as navigation;
+#[cfg(feature = "acacia-net")]
+pub use acacia_net as net;
+#[cfg(feature = "acacia-storage")]
+pub use acacia_storage as storage;
+#[cfg(feature = "acacia-terrain")]
+pub use acacia_terrain_runtime as terrain;
+#[cfg(feature = "acacia-camera")]
+pub use acacia_tween as tween;

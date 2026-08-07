@@ -4,38 +4,278 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+# Core tier: the unconditional distribution surface every game links. Feature
+# names below are engine package ids; the lattice is generated from the catalog.
 [dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-# default-features = false keeps the gilrs choice at the game-compile
-# boundary (acacia-runtime's `gamepad` forward); native-plugin scripts consume
-# the provider-agnostic input API.
-acacia-input = { path = "../acacia-input", default-features = false }
-acacia-light2d = { path = "../acacia-light2d" }
-acacia-light3d = { path = "../acacia-light3d" }
 # No codec features here. acacia-runtime's `content-lz4`/`content-zstd` select
 # exactly the one decoder a build packs with, and `none` selects neither; naming
 # a codec on this edge unions it back in for every facade game and defeats that.
 acacia-loader = { path = "../acacia-loader", default-features = false }
-acacia-physics3d = { path = "../acacia-physics3d" }
-acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
-acacia-physics2d = { path = "../acacia-physics2d" }
-acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
-acacia-render = { path = "../acacia-render" }
-acacia-render2d = { path = "../acacia-render2d" }
-acacia-render3d = { path = "../acacia-render3d" }
-acacia-tilemap = { path = "../acacia-tilemap" }
-acacia-vfx = { path = "../acacia-vfx" }
-acacia-window = { path = "../acacia-window" }
-
-[dev-dependencies]
-acacia-audio = { path = "../acacia-audio", features = ["authoring", "dimension-3d"] }
-acacia-material = { path = "../acacia-material" }
-acacia-mesh = { path = "../acacia-mesh" }
-acacia-node = { path = "../acacia-node", features = ["authoring"] }
-acacia-render = { path = "../acacia-render", features = ["authoring"] }
-acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
+acacia-node = { path = "../acacia-node" }
 glam.workspace = true
 uuid.workspace = true
+
+# Optional tier: one crate per `dep:` the catalog's facade projections activate.
+# The [features] lattice gates each behind its engine package id.
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-behavior = { path = "../acacia-behavior", optional = true }
+acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
+acacia-collections = { path = "../acacia-collections", optional = true }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
+acacia-http = { path = "../acacia-http", optional = true }
+acacia-image = { path = "../acacia-image", default-features = false, optional = true }
+# default-features = false keeps the gilrs choice at the game-compile boundary;
+# native-plugin scripts consume the provider-agnostic input API.
+acacia-input = { path = "../acacia-input", default-features = false, optional = true }
+acacia-light2d = { path = "../acacia-light2d", optional = true }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
+acacia-line = { path = "../acacia-line", optional = true }
+acacia-material = { path = "../acacia-material", optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-net = { path = "../acacia-net", optional = true }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
+acacia-post = { path = "../acacia-post", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-skybox = { path = "../acacia-skybox", optional = true }
+acacia-storage = { path = "../acacia-storage", optional = true }
+acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
+acacia-video = { path = "../acacia-video", optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
+acacia-winit = { path = "../acacia-winit", optional = true }
+
+[features]
+# Engine package feature entries are generated by `just engine-package-sync-write` from crates/acacia-engine-packages/catalog/packages.toml.
+# `default` is hand-managed (like acacia-runtime's): the windowed-3D game
+# skeleton. Everything below is generated from the catalog.
+default = ["acacia-input", "acacia-window", "acacia-render3d"]
+acacia-core = []
+acacia-input = [
+    "acacia-core",
+    "dep:acacia-input",
+]
+acacia-render = [
+    "acacia-core",
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-render",
+    "dep:acacia-shader",
+]
+acacia-window = [
+    "acacia-input",
+    "acacia-render",
+    "dep:acacia-window",
+    "dep:acacia-winit",
+]
+acacia-render2d = [
+    "acacia-render",
+    "dep:acacia-render2d",
+    "dep:acacia-animation2d",
+    "acacia-app/dimension-2d",
+    "acacia-ecs/dimension-2d",
+    "acacia-node/dimension-2d",
+    "acacia-audio?/dimension-2d",
+    "acacia-tween?/dimension-2d",
+    "acacia-ui?/dimension-2d",
+]
+acacia-tilemap = [
+    "acacia-render2d",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/render",
+]
+acacia-light2d = [
+    "acacia-render2d",
+    "dep:acacia-light2d",
+    "acacia-render2d/lighting-2d",
+]
+acacia-render3d = [
+    "acacia-render",
+    "acacia-post",
+    "dep:acacia-light3d",
+    "dep:acacia-line",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "acacia-post/post3d",
+    "dep:acacia-render3d",
+    "dep:acacia-skybox",
+    "acacia-app/dimension-3d",
+    "acacia-ecs/dimension-3d",
+    "acacia-node/dimension-3d",
+    "acacia-audio?/dimension-3d",
+    "acacia-net?/dimension-3d",
+    "acacia-tween?/dimension-3d",
+    "acacia-ui?/dimension-3d",
+    "acacia-animation3d?/runtime-render",
+]
+acacia-terrain = [
+    "acacia-render3d",
+    "dep:acacia-terrain-runtime",
+    "acacia-terrain-runtime/runtime-render",
+]
+acacia-ui = [
+    "acacia-window",
+    "dep:acacia-ui",
+    "acacia-render2d?/ui-integration",
+]
+acacia-audio = [
+    "acacia-core",
+    "dep:acacia-audio",
+]
+acacia-graph = [
+    "acacia-ui",
+    "dep:acacia-graph-view-ui",
+]
+acacia-video = [
+    "acacia-ui",
+    "acacia-audio",
+    "dep:acacia-video",
+    "acacia-render",
+]
+acacia-physics2d = [
+    "acacia-core",
+    "dep:acacia-physics2d",
+    "dep:acacia-physics2d-rapier",
+    "acacia-app/dimension-2d",
+    "acacia-ecs/dimension-2d",
+    "acacia-node/dimension-2d",
+    "acacia-audio?/dimension-2d",
+    "acacia-tween?/dimension-2d",
+    "acacia-ui?/dimension-2d",
+    "acacia-tilemap?/physics-2d",
+    "acacia-vfx?/physics-2d",
+]
+acacia-physics3d = [
+    "acacia-core",
+    "dep:acacia-physics3d",
+    "dep:acacia-physics3d-rapier",
+    "acacia-app/dimension-3d",
+    "acacia-ecs/dimension-3d",
+    "acacia-node/dimension-3d",
+    "acacia-audio?/dimension-3d",
+    "acacia-net?/dimension-3d",
+    "acacia-tween?/dimension-3d",
+    "acacia-ui?/dimension-3d",
+    "acacia-animation3d?/physics",
+    "acacia-vfx?/physics-3d",
+    "acacia-terrain-runtime?/physics-3d",
+]
+acacia-cloth = [
+    "acacia-render3d",
+    "acacia-physics3d",
+    "dep:acacia-cloth-runtime",
+    "acacia-cloth-runtime/runtime-render",
+]
+acacia-animation3d = [
+    "acacia-core",
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
+]
+acacia-timeline = [
+    "acacia-animation3d",
+    "acacia-audio",
+]
+acacia-camera = [
+    "acacia-core",
+    "dep:acacia-tween",
+]
+acacia-navigation2d = [
+    "acacia-core",
+    "dep:acacia-navigation",
+    "acacia-app/dimension-2d",
+    "acacia-ecs/dimension-2d",
+    "acacia-node/dimension-2d",
+    "acacia-audio?/dimension-2d",
+    "acacia-tween?/dimension-2d",
+    "acacia-ui?/dimension-2d",
+]
+acacia-navigation3d = [
+    "acacia-core",
+    "dep:acacia-navigation",
+    "acacia-app/dimension-3d",
+    "acacia-ecs/dimension-3d",
+    "acacia-node/dimension-3d",
+    "acacia-audio?/dimension-3d",
+    "acacia-net?/dimension-3d",
+    "acacia-tween?/dimension-3d",
+    "acacia-ui?/dimension-3d",
+]
+acacia-net = [
+    "acacia-core",
+    "dep:acacia-net",
+]
+acacia-http = [
+    "acacia-core",
+    "dep:acacia-http",
+]
+acacia-storage = [
+    "acacia-core",
+    "dep:acacia-storage",
+]
+acacia-behavior = [
+    "acacia-core",
+    "dep:acacia-behavior",
+]
+acacia-collections = [
+    "acacia-core",
+    "dep:acacia-collections",
+]
+acacia-particles2d = [
+    "acacia-render2d",
+    "dep:acacia-vfx",
+    "acacia-render",
+    "acacia-vfx/particles2d",
+]
+acacia-particles3d = [
+    "acacia-render3d",
+    "dep:acacia-vfx",
+    "acacia-render",
+    "acacia-vfx/particles3d",
+]
+acacia-post = [
+    "acacia-render",
+    "dep:acacia-post",
+]
+acacia-compute = [
+    "acacia-render",
+    "acacia-gpu/compute",
+    "acacia-shader/compute",
+]
+
+[dev-dependencies]
+# The verticals prove the facade surface alone. The facade is authoring-free by
+# design, so the save/load round-trip symbols come from dev-deps built with
+# `authoring`: `acacia-node` carries the save/load entry points, and each domain
+# crate contributes the per-component serialize descriptors the boundaries split
+# gated behind its own `authoring` feature (node/authoring alone cannot reach
+# upward into render, physics, or audio).
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
+acacia-physics3d = { path = "../acacia-physics3d", features = ["authoring"] }
+acacia-audio = { path = "../acacia-audio", features = ["authoring"] }
+
+[[test]]
+name = "core_vertical"
+path = "tests/core_vertical.rs"
+required-features = ["acacia-audio", "acacia-input", "acacia-physics3d", "acacia-render3d"]
+
+[[test]]
+name = "physics_2d_3d_parallel"
+path = "tests/physics_2d_3d_parallel.rs"
+required-features = ["acacia-physics2d", "acacia-physics3d"]

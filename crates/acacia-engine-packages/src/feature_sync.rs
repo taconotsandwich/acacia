@@ -88,6 +88,11 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         context: CargoFeatureContext::EditorShell,
         manifest: "crates/acacia-editor-shell/Cargo.toml",
     },
+    EnginePackageFeatureContext {
+        name: "facade",
+        context: CargoFeatureContext::Facade,
+        manifest: "crates/acacia/Cargo.toml",
+    },
 ];
 
 pub fn engine_package_contract_report(

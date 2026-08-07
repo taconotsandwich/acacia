@@ -1,20 +1,20 @@
 use acacia::app::{App, MinimalPlugins, Time};
+use acacia::audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
 use acacia::core::AssetId;
 use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia::input::{InputPlugin, InputResource};
 use acacia::light3d::DirectionalLight;
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
+use acacia::material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
+use acacia::math::Uuid;
+use acacia::mesh::Mesh;
+use acacia::node::{create_node, is_node_entity, NodeComponentRegistry, NodeDimension, NodePlugin};
 use acacia::physics::{Collider3D, ColliderProps3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
 use acacia::render::{RenderGraph, RenderPipeline};
 use acacia::render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Render3DPlugin};
-use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
-use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
-use acacia_mesh::Mesh;
-use acacia_node::{
-    create_node, is_node_entity, load_node_into_world, save_world_node, to_toml_string,
-    NodeComponentRegistry, NodeDimension, NodePlugin,
-};
-use uuid::Uuid;
+// Authoring-only round-trip helpers: the facade surface has no `authoring`
+// feature, so the save/load symbols come from the dev-dep built with it.
+use acacia_node::{load_node_into_world, save_world_node, to_toml_string};
 
 fn install_core_plugins(app: &mut App) {
     app.add_plugins(MinimalPlugins);
