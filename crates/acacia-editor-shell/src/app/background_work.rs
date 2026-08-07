@@ -11,7 +11,7 @@ use slint::ComponentHandle;
 
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::viewport_contract::ViewportRenderer;
-use crate::{EditorBridge, MainWindow};
+use crate::{BuildContract, MainWindow};
 
 use super::console::{log_entry_to_console, push_console_error, push_console_info, sync_console};
 use super::play_actions::presentation::PlayPresentation;
@@ -189,7 +189,7 @@ impl BackgroundWorkCoordinator {
             );
         } else {
             window
-                .global::<EditorBridge>()
+                .global::<BuildContract>()
                 .set_build_window_error("Background work is shut down.".into());
         }
     }

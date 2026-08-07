@@ -5,8 +5,9 @@ use crate::dock::sinks::BridgeSurface;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
     dock, AnimationContract, AssetPreviewContract, AssetStructureContract, AssetsContract,
-    EditorBridge, FloatingPanelWindow, GameViewContract, GraphContract, InspectorContract,
-    LogContract, MainWindow, TimelineContract, ViewportContract, WorldHierarchyContract,
+    BuildContract, EditorBridge, FloatingPanelWindow, GameViewContract, GraphContract,
+    InspectorContract, LogContract, MainWindow, TimelineContract, ViewportContract,
+    WorldHierarchyContract,
 };
 
 /// Mirror MAIN's UI-owned view state onto one floating panel window.
@@ -39,6 +40,7 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
     copy_game_view_state(source_surfaces.game_view(), target_surfaces.game_view());
     copy_timeline_view_state(source_surfaces.timeline(), target_surfaces.timeline());
     copy_animation_view_state(source_surfaces.animation(), target_surfaces.animation());
+    copy_build_view_state(source_surfaces.build(), target_surfaces.build());
     copy_graph_view_state(
         &source.global::<GraphContract>(),
         &target.global::<GraphContract>(),
@@ -148,6 +150,14 @@ fn copy_animation_view_state(source: &AnimationContract<'_>, target: &AnimationC
     target.set_animation_selected_key_source(source.get_animation_selected_key_source());
     target.set_animation_selected_key_time_s(source.get_animation_selected_key_time_s());
     target.set_animation_selected_key_duration_s(source.get_animation_selected_key_duration_s());
+}
+
+fn copy_build_view_state(source: &BuildContract<'_>, target: &BuildContract<'_>) {
+    target.set_build_targets(source.get_build_targets());
+    target.set_build_target_index(source.get_build_target_index());
+    target.set_build_release_mode(source.get_build_release_mode());
+    target.set_build_run_supported(source.get_build_run_supported());
+    target.set_build_window_error(source.get_build_window_error());
 }
 
 fn copy_graph_view_state(source: &GraphContract<'_>, target: &GraphContract<'_>) {

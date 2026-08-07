@@ -15,7 +15,7 @@ use tracing_subscriber::EnvFilter;
 use crate::dock::bind::DockState;
 use crate::dock::sinks::verify_panel_sink_bindings;
 use crate::managed_editor::ManagedEditorDeclarations;
-use crate::{EditorBridge, GameViewContract, MainWindow, ViewportContract};
+use crate::{BuildContract, EditorBridge, GameViewContract, MainWindow, ViewportContract};
 
 use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
@@ -129,6 +129,7 @@ impl EditorApplication {
         {
             let bridge = window.global::<EditorBridge>();
             let viewport = window.global::<ViewportContract>();
+            let build = window.global::<BuildContract>();
             let manifest = session.borrow().component_manifest().cloned();
             let manifest = match manifest {
                 Some(manifest) => manifest,
@@ -138,7 +139,12 @@ impl EditorApplication {
             bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
             bridge.set_managed_menu_items(managed_menu_entries(&declarations));
             drop(declarations);
-            sync_package_capabilities_for_project(&bridge, &viewport, project_root.as_path());
+            sync_package_capabilities_for_project(
+                &bridge,
+                &viewport,
+                &build,
+                project_root.as_path(),
+            );
         }
         let ui = UiResources::new();
         sync_all_surfaces(&window, &snapshot, ui.floating_windows(), ui.thumbnails());
@@ -228,9 +234,11 @@ impl EditorApplication {
             let bridge = window.global::<EditorBridge>();
             let viewport = window.global::<ViewportContract>();
             let game_view = window.global::<GameViewContract>();
+            let build = window.global::<BuildContract>();
             sync_package_capabilities_for_project(
                 &bridge,
                 &viewport,
+                &build,
                 actions.project_root().as_ref(),
             );
             game_view.set_game_view_profile_index(1);

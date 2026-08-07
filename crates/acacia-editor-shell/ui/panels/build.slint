@@ -1,8 +1,8 @@
-import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { ComboField, FlatButton, PanelScopeHeader, ChoiceChip } from "../widgets.slint";
+import { BuildContract } from "build_contract.slint";
 
 export component BuildPanel inherits Rectangle {
     background: Theme.panel-bg;
@@ -12,7 +12,7 @@ export component BuildPanel inherits Rectangle {
         y: 0;
         width: 100%;
         title: "Build";
-        detail: EditorBridge.build-targets.length > 0
+        detail: BuildContract.build-targets.length > 0
             ? "Platform output"
             : "No platform targets";
     }
@@ -37,19 +37,19 @@ export component BuildPanel inherits Rectangle {
             x: Theme.content-inset;
             y: Theme.content-inset + Theme.field-height;
             width: Math.max(0px, parent.width - Theme.content-inset * 2);
-            enabled: EditorBridge.build-targets.length > 0
+            enabled: BuildContract.build-targets.length > 0
                 && !EditorBridge.is-building
                 && !EditorBridge.is-playing;
-            options: EditorBridge.build-targets;
-            selected-index: EditorBridge.build-target-index;
-            current-value: EditorBridge.build-targets.length > 0
-                && EditorBridge.build-target-index >= 0
-                && EditorBridge.build-target-index < EditorBridge.build-targets.length
-                ? EditorBridge.build-targets[EditorBridge.build-target-index]
+            options: BuildContract.build-targets;
+            selected-index: BuildContract.build-target-index;
+            current-value: BuildContract.build-targets.length > 0
+                && BuildContract.build-target-index >= 0
+                && BuildContract.build-target-index < BuildContract.build-targets.length
+                ? BuildContract.build-targets[BuildContract.build-target-index]
                 : "No platform targets enabled";
             tooltip: "Choose the platform to build for";
             selected(value, index) => {
-                EditorActions.set-build-target(index);
+                BuildContract.set-build-target(index);
             }
         }
 
@@ -73,25 +73,25 @@ export component BuildPanel inherits Rectangle {
                 horizontal-stretch: 1;
                 label: "Dev";
                 detail: "Debug, fast iteration";
-                active: !EditorBridge.build-release-mode;
+                active: !BuildContract.build-release-mode;
                 enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
                 clicked => {
-                    EditorBridge.build-release-mode = false;
+                    BuildContract.build-release-mode = false;
                 }
             }
             ChoiceChip {
                 horizontal-stretch: 1;
                 label: "Release";
                 detail: "Optimized shipping build";
-                active: EditorBridge.build-release-mode;
+                active: BuildContract.build-release-mode;
                 enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
                 clicked => {
-                    EditorBridge.build-release-mode = true;
+                    BuildContract.build-release-mode = true;
                 }
             }
         }
 
-        if EditorBridge.build-window-error != "": Rectangle {
+        if BuildContract.build-window-error != "": Rectangle {
             x: Theme.content-inset;
             y: Theme.content-inset + Theme.field-height * 4 + Theme.spacing-loose * 2 + 40px;
             width: Math.max(0px, parent.width - Theme.content-inset * 2);
@@ -105,7 +105,7 @@ export component BuildPanel inherits Rectangle {
                 x: 8px;
                 y: 8px;
                 width: parent.width - 16px;
-                text: EditorBridge.build-window-error;
+                text: BuildContract.build-window-error;
                 color: Theme.error-text;
                 font-size: Theme.font-body;
                 font-family: Theme.ui-font;
@@ -142,26 +142,26 @@ export component BuildPanel inherits Rectangle {
                 text: "Build & Run";
                 icon: Icons.rocket-launch;
                 prominent: true;
-                enabled: EditorBridge.build-run-supported
-                    && EditorBridge.build-targets.length > 0
+                enabled: BuildContract.build-run-supported
+                    && BuildContract.build-targets.length > 0
                     && !EditorBridge.is-building
                     && !EditorBridge.is-playing;
-                tooltip: EditorBridge.build-run-supported
+                tooltip: BuildContract.build-run-supported
                     ? "Build and launch the selected target"
                     : "Build & Run is unavailable for this target";
                 clicked => {
-                    EditorActions.start-build(true);
+                    BuildContract.start-build(true);
                 }
             }
             FlatButton {
                 text: "Build";
                 icon: Icons.wrench-screwdriver;
                 tooltip: "Build for the selected target without launching";
-                enabled: EditorBridge.build-targets.length > 0
+                enabled: BuildContract.build-targets.length > 0
                     && !EditorBridge.is-building
                     && !EditorBridge.is-playing;
                 clicked => {
-                    EditorActions.start-build(false);
+                    BuildContract.start-build(false);
                 }
             }
         }

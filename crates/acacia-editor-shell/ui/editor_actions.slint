@@ -88,26 +88,10 @@ export global EditorActions {
     // Dismiss the dialog without scaffolding.
     callback new-project-cancel();
 
-    // --- File > Build...: platform Build editor window ---
-    // The chosen target index + profile, whether `acacia run` is available for
-    // that target, and inline error text. Rust resets the error and recomputes
-    // `build-run-supported` when the Build panel opens. A running build surfaces
-    // in Tasks + Log; start failures stay visible in the Build panel.
-    // Dropdown options. The shell seeds this from the enabled platform build
-    // packages in acacia.toml, so this empty default is only a pre-startup
-    // placeholder.
-    // Selected target. The shell overrides this with the host platform's index at
-    // startup so a build defaults to this machine, not the first entry.
-    // false = dev (debug), true = release.
-    // Whether `acacia run` (Build & Run) supports the current target.
-    // Open the build window (Rust resets the error + run-supported flag).
+    // --- File > Build...: platform Build panel ---
+    // Open the Build panel. Its target/profile state and launch actions live on
+    // BuildContract; this callback stays shared because the menu bars fire it.
     callback open-build-window();
-    // The target dropdown changed: Rust stores the index + recomputes run-supported.
-    callback set-build-target(int);
-    // Start the build for the current target/profile. `run` => `acacia run` (build
-    // + deploy + launch); otherwise `acacia build`. On a start failure Rust sets
-    // `build-window-error`; on success the job appears in Tasks and streams to Log.
-    callback start-build(bool);
     callback enter-play();
     // The stale-script prompt Play raises before entering: Rebuild runs the same
     // Build Scripts flow the post-failure recovery uses, with play deferred until

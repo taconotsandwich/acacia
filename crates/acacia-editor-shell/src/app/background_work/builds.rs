@@ -13,7 +13,7 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::thumbnails::ThumbnailCache;
-use crate::{EditorBridge, MainWindow};
+use crate::{BuildContract, EditorBridge, MainWindow};
 
 use super::super::console::{push_console_error, push_console_info};
 use super::super::floating_windows::FloatingWindows;
@@ -187,23 +187,24 @@ impl BuildWork {
         run: bool,
     ) {
         let bridge = window.global::<EditorBridge>();
+        let build = window.global::<BuildContract>();
         if !bridge.get_can_open_build_window() {
-            bridge.set_build_window_error("acacia-platform-build is not enabled.".into());
+            build.set_build_window_error("acacia-platform-build is not enabled.".into());
             return;
         }
         if self.active.is_some() {
-            bridge.set_build_window_error("A build is already running.".into());
+            build.set_build_window_error("A build is already running.".into());
             return;
         }
 
-        let target = match build_target_for_project(project_root, bridge.get_build_target_index()) {
+        let target = match build_target_for_project(project_root, build.get_build_target_index()) {
             Ok(target) => *target,
             Err(error) => {
-                bridge.set_build_window_error(SharedString::from(error));
+                build.set_build_window_error(SharedString::from(error));
                 return;
             }
         };
-        let profile = if bridge.get_build_release_mode() {
+        let profile = if build.get_build_release_mode() {
             "release"
         } else {
             "dev"
@@ -248,7 +249,7 @@ impl BuildWork {
                     worker: Some(worker),
                 });
                 set_is_building_surfaces(window, floating_windows, true);
-                bridge.set_build_window_error(SharedString::new());
+                build.set_build_window_error(SharedString::new());
                 sync_hints(
                     window,
                     session,
@@ -263,7 +264,7 @@ impl BuildWork {
                     EditorCommandErrorKind::ExternalTool,
                     "Build failed to start.",
                 );
-                bridge.set_build_window_error(error.to_string().into());
+                build.set_build_window_error(error.to_string().into());
                 sync_jobs(window, session, floating_windows, thumbnails);
             }
         }

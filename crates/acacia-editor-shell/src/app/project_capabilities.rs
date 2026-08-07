@@ -8,7 +8,7 @@ use acacia_engine_packages::{
 };
 use acacia_project::manifest::ProjectManifest;
 
-use crate::{EditorBridge, ViewportContract};
+use crate::{BuildContract, EditorBridge, ViewportContract};
 
 use super::model_helpers::string_model;
 
@@ -93,10 +93,11 @@ pub(super) fn editor_package_capabilities_for_project(
 pub(super) fn sync_package_capabilities_for_project(
     bridge: &EditorBridge,
     viewport: &ViewportContract,
+    build: &BuildContract,
     project_root: &Path,
 ) {
     sync_render_authoring_capabilities_for_project(bridge, viewport, project_root);
-    sync_build_targets_for_project(bridge, project_root);
+    sync_build_targets_for_project(bridge, build, project_root);
 
     let capabilities = editor_package_capabilities_for_project(project_root);
     bridge.set_can_create_material(capabilities.can_create_material);
@@ -107,17 +108,21 @@ pub(super) fn sync_package_capabilities_for_project(
     bridge.set_can_create_primitive_mesh(capabilities.can_create_primitive_mesh);
 }
 
-pub(super) fn sync_build_targets_for_project(bridge: &EditorBridge, project_root: &Path) {
+pub(super) fn sync_build_targets_for_project(
+    bridge: &EditorBridge,
+    build: &BuildContract,
+    project_root: &Path,
+) {
     let capabilities = editor_package_capabilities_for_project(project_root);
     bridge.set_can_open_build_window(capabilities.can_open_build_window);
     let labels = build_target_labels_for_project(project_root).unwrap_or_default();
-    bridge.set_build_targets(string_model(labels));
+    build.set_build_targets(string_model(labels));
     let host_index = host_target_index(project_root).unwrap_or(0);
-    bridge.set_build_target_index(host_index);
+    build.set_build_target_index(host_index);
     let run_supported = build_target_for_project(project_root, host_index)
         .map(|target| target.run_supported)
         .unwrap_or(false);
-    bridge.set_build_run_supported(run_supported);
+    build.set_build_run_supported(run_supported);
 }
 
 fn sync_render_authoring_capabilities_for_project(

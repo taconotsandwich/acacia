@@ -51,7 +51,7 @@ fn floating_menubar_block(region_src: &str) -> &str {
 /// callbacks onto a contract global of its own adds that global to this list,
 /// and the discovery below keeps covering them -- omitting it would let the
 /// moved callbacks vanish from this test instead of being checked.
-const PANEL_CALLBACK_GLOBALS: [&str; 16] = [
+const PANEL_CALLBACK_GLOBALS: [&str; 17] = [
     "EditorActions",
     "EditorBridge",
     "WorldHierarchyContract",
@@ -68,6 +68,7 @@ const PANEL_CALLBACK_GLOBALS: [&str; 16] = [
     "TimelineContract",
     "AnimationContract",
     "GraphContract",
+    "BuildContract",
 ];
 
 fn slint_sources(root: &std::path::Path, sources: &mut Vec<PathBuf>) {
