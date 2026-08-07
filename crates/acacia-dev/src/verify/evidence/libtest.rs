@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) mod error;
 mod qualification;
+#[cfg(test)]
+mod tolerated_failures;
 
 use error::LibtestError;
 use qualification::{parse_suite_identities, require_passed_statuses};
@@ -10,7 +12,7 @@ use super::inventory::{libtest_passed_digest, PassedInventoryReview};
 use super::{LibtestSuite, LibtestTarget};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum TestStatus {
+pub(super) enum TestStatus {
     Passed,
     Failed,
     Ignored,
