@@ -93,13 +93,8 @@ mod tests {
 
     #[test]
     fn parses_set_and_unavailability_constraints() {
-        let options = BenchOptions::parse(strings([
-            "--",
-            "core",
-            "--",
-            "--allow-unavailable=gpu",
-        ]))
-        .unwrap();
+        let options =
+            BenchOptions::parse(strings(["--", "core", "--", "--allow-unavailable=gpu"])).unwrap();
         assert_eq!(options.set, "core");
         assert!(options.allowed_unavailable.contains("gpu"));
         assert!(!options.help);
