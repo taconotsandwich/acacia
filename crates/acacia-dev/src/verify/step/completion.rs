@@ -64,6 +64,7 @@ pub(super) fn assess(
             review::qualify(
                 &step.evidence_policy,
                 review::QualificationInput {
+                    step_id: step.id,
                     repository_root: root,
                     process_success,
                     process_failure,

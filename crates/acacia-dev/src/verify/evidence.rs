@@ -76,6 +76,7 @@ pub(crate) struct EvidenceArtifact<'a> {
 
 #[derive(Clone, Copy)]
 pub(crate) struct CompletedProcessEvidence<'a> {
+    pub(crate) step_id: StepId,
     pub(crate) repository_root: &'a Path,
     pub(crate) process_success: bool,
     pub(crate) stdout: Option<&'a str>,
@@ -397,7 +398,10 @@ impl EvidencePolicy {
     }
 
     pub(crate) fn inspects_failed_process(&self) -> bool {
-        matches!(self, Self::AcceptanceArtifact(_))
+        match self {
+            Self::RequiredCapability(required) => required.oracle.inspects_failed_process(),
+            _ => matches!(self, Self::LibtestTarget(_) | Self::AcceptanceArtifact(_)),
+        }
     }
 
     pub(crate) fn descriptor(&self) -> String {
@@ -513,6 +517,7 @@ impl EvidencePolicy {
         required_artifacts: usize,
     ) -> Result<String, String> {
         self.qualify_completed_process(CompletedProcessEvidence {
+            step_id: StepId::new("test.fixture"),
             repository_root: Path::new("."),
             process_success: true,
             stdout,
@@ -529,6 +534,7 @@ impl EvidencePolicy {
         input: CompletedProcessEvidence<'_>,
     ) -> Result<String, EvidenceError> {
         let CompletedProcessEvidence {
+            step_id,
             repository_root,
             process_success,
             stdout,
@@ -541,7 +547,8 @@ impl EvidencePolicy {
             Self::MaintenanceCommand => Ok("qualified by command exit contract".to_string()),
             Self::CompileOnly => Ok("qualified as compile-only; no tests claimed".to_string()),
             Self::LibtestTarget(target) => {
-                qualify_libtest(target, stdout, stderr).map_err(Into::into)
+                qualify_libtest(step_id, target, process_success, stdout, stderr)
+                    .map_err(Into::into)
             }
             Self::DotnetTestTarget(target) => {
                 qualify_dotnet_test(target, stdout, stderr, artifacts).map_err(Into::into)
@@ -565,6 +572,7 @@ impl EvidencePolicy {
             Self::RequiredCapability(required) => required
                 .oracle
                 .qualify_completed_process(CompletedProcessEvidence {
+                    step_id,
                     repository_root,
                     process_success,
                     stdout,
@@ -579,22 +587,22 @@ impl EvidencePolicy {
 
     pub(crate) fn passed_inventory_review(
         &self,
-        stdout: Option<&str>,
-        stderr: Option<&str>,
-        evidence_artifacts: &[EvidenceArtifact<'_>],
+        input: CompletedProcessEvidence<'_>,
     ) -> Result<Option<PassedInventoryReview>, EvidenceError> {
         match self {
-            Self::LibtestTarget(target) => review_libtest(target, stdout, stderr)
+            Self::LibtestTarget(target) => review_libtest(
+                input.step_id,
+                target,
+                input.process_success,
+                input.stdout,
+                input.stderr,
+            )
+            .map(Some)
+            .map_err(Into::into),
+            Self::DotnetTestTarget(target) => review_dotnet_test(target, input.artifacts)
                 .map(Some)
                 .map_err(Into::into),
-            Self::DotnetTestTarget(target) => review_dotnet_test(target, evidence_artifacts)
-                .map(Some)
-                .map_err(Into::into),
-            Self::RequiredCapability(required) => {
-                required
-                    .oracle
-                    .passed_inventory_review(stdout, stderr, evidence_artifacts)
-            }
+            Self::RequiredCapability(required) => required.oracle.passed_inventory_review(input),
             Self::MaintenanceCommand
             | Self::CompileOnly
             | Self::AcceptanceArtifact(_)

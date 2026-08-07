@@ -2,14 +2,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) mod error;
 mod qualification;
-#[cfg(test)]
 mod tolerated_failures;
 
 use error::LibtestError;
 use qualification::{parse_suite_identities, require_passed_statuses};
+use tolerated_failures::{
+    is_listed, production_ledger, reconcile_with, ObservedTest, ToleratedFailure,
+};
 
 use super::inventory::{libtest_passed_digest, PassedInventoryReview};
-use super::{LibtestSuite, LibtestTarget};
+use super::{LibtestSuite, LibtestTarget, StepId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum TestStatus {
@@ -30,6 +32,7 @@ struct SuiteObservation {
     failed: usize,
     ignored: usize,
     filtered: usize,
+    summary_ok: bool,
     tests: BTreeMap<String, TestStatus>,
     pending_test: Option<String>,
 }
@@ -85,16 +88,38 @@ impl SuiteObservation {
 }
 
 pub(super) fn qualify_libtest(
+    step_id: StepId,
     target: &LibtestTarget,
+    process_success: bool,
     stdout: Option<&str>,
     stderr: Option<&str>,
 ) -> Result<String, LibtestError> {
+    qualify_libtest_with_ledger(
+        step_id,
+        target,
+        process_success,
+        stdout,
+        stderr,
+        production_ledger(),
+    )
+}
+
+fn qualify_libtest_with_ledger(
+    step_id: StepId,
+    target: &LibtestTarget,
+    process_success: bool,
+    stdout: Option<&str>,
+    stderr: Option<&str>,
+    ledger: &[ToleratedFailure],
+) -> Result<String, LibtestError> {
     let (observation, identities) = observe_libtest(target, stdout, stderr)?;
-    qualify_required_suites(
+    let tolerated = qualify_required_suites(
+        step_id,
         &observation,
         &identities,
         &target.required_suites,
         target.selection.filter.is_none() && !target.selection.ignored_only,
+        ledger,
     )?;
     let executed = observation.executed()?;
     let expected_executed = target.current_expected_executed().ok_or_else(|| {
@@ -108,24 +133,40 @@ pub(super) fn qualify_libtest(
             executed, expected_executed
         )));
     }
+    require_success_or_tolerance(step_id, process_success, tolerated)?;
+    let tolerated_detail = match tolerated {
+        0 => String::new(),
+        1 => "; 1 tolerated failure".to_string(),
+        count => format!("; {count} tolerated failures"),
+    };
     Ok(format!(
-        "qualified {} executed tests across {} libtest suite{}",
+        "qualified {} executed tests across {} libtest suite{}{}",
         executed,
         observation.suites.len(),
         if observation.suites.len() == 1 {
             ""
         } else {
             "s"
-        }
+        },
+        tolerated_detail
     ))
 }
 
 pub(super) fn review_libtest(
+    step_id: StepId,
     target: &LibtestTarget,
+    process_success: bool,
     stdout: Option<&str>,
     stderr: Option<&str>,
 ) -> Result<PassedInventoryReview, LibtestError> {
     let (observation, identities) = observe_libtest(target, stdout, stderr)?;
+    let tolerated = reconcile_with(
+        step_id,
+        production_ledger(),
+        observed_tests(&observation, &identities),
+    )?;
+    validate_failed_summaries(&observation)?;
+    require_success_or_tolerance(step_id, process_success, tolerated)?;
     let suites = identities
         .into_iter()
         .zip(observation.suites)
@@ -165,11 +206,13 @@ fn observe_libtest(
 }
 
 fn qualify_required_suites(
+    step_id: StepId,
     observation: &LibtestObservation,
     identities: &[String],
     requirements: &[LibtestSuite],
     broad_selection: bool,
-) -> Result<(), LibtestError> {
+    ledger: &[ToleratedFailure],
+) -> Result<usize, LibtestError> {
     let expected = requirements
         .iter()
         .map(LibtestSuite::descriptor)
@@ -210,13 +253,22 @@ fn qualify_required_suites(
                 .copied()
                 .into_iter()
                 .collect::<Vec<_>>();
-            require_passed_statuses(required, &statuses, suite.tests.keys().map(String::as_str))?;
+            if statuses != [TestStatus::Failed] {
+                require_passed_statuses(
+                    required,
+                    &statuses,
+                    suite.tests.keys().map(String::as_str),
+                )?;
+            }
         }
         let passed_names = suite
             .tests
             .iter()
             .filter_map(|(name, status)| {
-                (*status == TestStatus::Passed).then_some(name.to_string())
+                (*status == TestStatus::Passed
+                    || (*status == TestStatus::Failed
+                        && is_listed(ledger, step_id, &descriptor, name)))
+                .then_some(name.to_string())
             })
             .collect::<Vec<_>>();
         if outcome.required_tests.len() == outcome.expected_executed {
@@ -224,6 +276,10 @@ fn qualify_required_suites(
                 .required_tests
                 .iter()
                 .copied()
+                .filter(|required| {
+                    suite.tests.get(*required) != Some(&TestStatus::Failed)
+                        || is_listed(ledger, step_id, &descriptor, required)
+                })
                 .collect::<BTreeSet<_>>();
             let observed_passed = passed_names
                 .iter()
@@ -285,7 +341,52 @@ fn qualify_required_suites(
             )));
         }
     }
+    let tolerated = reconcile_with(step_id, ledger, observed_tests(observation, identities))?;
+    validate_failed_summaries(observation)?;
+    Ok(tolerated)
+}
+
+fn observed_tests<'a>(
+    observation: &'a LibtestObservation,
+    identities: &'a [String],
+) -> impl Iterator<Item = ObservedTest<'a>> {
+    identities
+        .iter()
+        .zip(&observation.suites)
+        .flat_map(|(suite, observation)| {
+            observation
+                .tests
+                .iter()
+                .map(move |(test, status)| ObservedTest::new(suite, test, *status))
+        })
+}
+
+fn validate_failed_summaries(observation: &LibtestObservation) -> Result<(), LibtestError> {
+    if let Some(suite) = observation
+        .suites
+        .iter()
+        .find(|suite| !suite.summary_ok && suite.failed == 0)
+    {
+        return Err(LibtestError::red(format!(
+            "libtest summary was not successful despite reporting {} failed tests",
+            suite.failed
+        )));
+    }
     Ok(())
+}
+
+fn require_success_or_tolerance(
+    step_id: StepId,
+    process_success: bool,
+    tolerated: usize,
+) -> Result<(), LibtestError> {
+    if process_success || tolerated > 0 {
+        return Ok(());
+    }
+    Err(LibtestError::red(format!(
+        "libtest process for step `{}` failed without a tolerated test failure",
+        step_id.as_str()
+    )))
 }
 
 impl LibtestObservation {
@@ -321,13 +422,9 @@ impl LibtestObservation {
                 })?;
                 let summary = parse_summary(line)?;
                 validate_suite(&observed, &summary)?;
-                if !summary.ok || summary.failed > 0 {
-                    return Err(LibtestError::red(format!(
-                        "libtest summary was not successful: {line}"
-                    )));
-                }
                 observation.suites.push(SuiteObservation {
                     filtered: summary.filtered,
+                    summary_ok: summary.ok,
                     ..observed
                 });
                 continue;

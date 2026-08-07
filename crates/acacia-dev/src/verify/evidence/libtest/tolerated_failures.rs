@@ -4,13 +4,24 @@ use super::{error::LibtestError, TestStatus};
 use crate::verify::evidence::StepId;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-struct ToleratedFailure {
+pub(super) struct ToleratedFailure {
     step: StepId,
     suite: &'static str,
     test: &'static str,
 }
 
 const TOLERATED_FAILURES: &[ToleratedFailure] = &[];
+
+#[cfg(test)]
+impl ToleratedFailure {
+    pub(super) const fn new(step: StepId, suite: &'static str, test: &'static str) -> Self {
+        Self { step, suite, test }
+    }
+}
+
+pub(super) const fn production_ledger() -> &'static [ToleratedFailure] {
+    TOLERATED_FAILURES
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct ObservedTest<'a> {
@@ -29,6 +40,7 @@ impl<'a> ObservedTest<'a> {
     }
 }
 
+#[cfg(test)]
 pub(super) fn reconcile<'a>(
     step: StepId,
     observed: impl IntoIterator<Item = ObservedTest<'a>>,
@@ -36,7 +48,7 @@ pub(super) fn reconcile<'a>(
     reconcile_with(step, TOLERATED_FAILURES, observed)
 }
 
-fn reconcile_with<'a>(
+pub(super) fn reconcile_with<'a>(
     step: StepId,
     ledger: &[ToleratedFailure],
     observed: impl IntoIterator<Item = ObservedTest<'a>>,
@@ -104,6 +116,17 @@ fn reconcile_with<'a>(
     Ok(tolerated)
 }
 
+pub(super) fn is_listed(
+    ledger: &[ToleratedFailure],
+    step: StepId,
+    suite: &str,
+    test: &str,
+) -> bool {
+    ledger
+        .iter()
+        .any(|entry| entry.step == step && entry.suite == suite && entry.test == test)
+}
+
 fn validate_ledger(ledger: &[ToleratedFailure]) -> Result<(), LibtestError> {
     let mut previous = None;
     for entry in ledger {
@@ -131,11 +154,7 @@ mod tests {
     const TEST: &str = "tests::proves_behavior";
 
     fn entry(test: &'static str) -> ToleratedFailure {
-        ToleratedFailure {
-            step: STEP,
-            suite: SUITE,
-            test,
-        }
+        ToleratedFailure::new(STEP, SUITE, test)
     }
 
     fn observed(test: &'static str, status: TestStatus) -> ObservedTest<'static> {

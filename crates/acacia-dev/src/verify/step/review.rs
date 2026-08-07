@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use crate::process_helpers::step_inventory_path;
 
 use super::super::{
-    evidence::{CompletedProcessEvidence, EvidenceArtifact, EvidenceError, EvidencePolicy},
+    evidence::{CompletedProcessEvidence, EvidenceArtifact, EvidenceError, EvidencePolicy, StepId},
     report::StepOutcome,
 };
 use super::{Step, StepRunConfig};
@@ -30,6 +30,7 @@ pub(super) fn prepare(step: &Step, config: &StepRunConfig<'_>) -> Result<Option<
 }
 
 pub(super) struct QualificationInput<'a> {
+    pub(super) step_id: StepId,
     pub(super) repository_root: &'a Path,
     pub(super) process_success: bool,
     pub(super) process_failure: Option<&'a str>,
@@ -46,6 +47,7 @@ pub(super) fn qualify(
     input: QualificationInput<'_>,
 ) -> (StepOutcome, Option<String>) {
     let QualificationInput {
+        step_id,
         process_success,
         repository_root,
         process_failure,
@@ -56,7 +58,8 @@ pub(super) fn qualify(
         required_artifacts,
         review_path,
     } = input;
-    let qualification = policy.qualify_completed_process(CompletedProcessEvidence {
+    let completed_process = CompletedProcessEvidence {
+        step_id,
         repository_root,
         process_success,
         stdout,
@@ -64,8 +67,9 @@ pub(super) fn qualify(
         artifacts,
         produced_artifacts,
         required_artifacts,
-    });
-    let review = policy.passed_inventory_review(stdout, stderr, artifacts);
+    };
+    let qualification = policy.qualify_completed_process(completed_process);
+    let review = policy.passed_inventory_review(completed_process);
     let written_path = match (review, review_path) {
         (Ok(Some(review)), Some(path)) => match std::fs::write(path, review.contents()) {
             Ok(()) => Some(path),
@@ -81,7 +85,7 @@ pub(super) fn qualify(
                             process_failure,
                             &format!("evidence did not qualify: {qualification}; {reason}"),
                         );
-                        (error_outcome(&qualification, reason), None)
+                        (error_outcome(&qualification, reason, process_failure), None)
                     }
                 };
             }
@@ -93,14 +97,14 @@ pub(super) fn qualify(
                     let reason = format!(
                         "evidence qualified but its passed-inventory review could not be derived: {review}"
                     );
-                    (error_outcome(&review, reason), None)
+                    (error_outcome(&review, reason, process_failure), None)
                 }
                 Err(qualification) => {
                     let reason = qualification_failure(
                         process_failure,
                         &format!("evidence did not qualify: {qualification}"),
                     );
-                    (error_outcome(&qualification, reason), None)
+                    (error_outcome(&qualification, reason, process_failure), None)
                 }
             };
         }
@@ -112,6 +116,7 @@ pub(super) fn qualify(
         qualification,
         process_success,
         process_failure,
+        policy.is_libtest(),
         &review_detail,
     )
 }
@@ -120,10 +125,11 @@ fn finish_qualification(
     qualification: Result<String, EvidenceError>,
     process_success: bool,
     process_failure: Option<&str>,
+    qualified_process_failure_allowed: bool,
     review_detail: &str,
 ) -> (StepOutcome, Option<String>) {
     match qualification {
-        Ok(detail) if process_success => (
+        Ok(detail) if process_success || qualified_process_failure_allowed => (
             StepOutcome::Passed,
             Some(format!("{detail}{review_detail}")),
         ),
@@ -139,13 +145,17 @@ fn finish_qualification(
                 process_failure,
                 &format!("evidence did not qualify: {error}{review_detail}"),
             );
-            (error_outcome(&error, reason), None)
+            (error_outcome(&error, reason, process_failure), None)
         }
     }
 }
 
-fn error_outcome(error: &EvidenceError, reason: String) -> StepOutcome {
-    if error.is_malformed_libtest() {
+fn error_outcome(
+    error: &EvidenceError,
+    reason: String,
+    process_failure: Option<&str>,
+) -> StepOutcome {
+    if error.is_malformed_libtest() && process_failure.is_none() {
         StepOutcome::Unreadable(reason)
     } else {
         StepOutcome::Failed(reason)
@@ -164,6 +174,7 @@ mod tests {
     use super::*;
     use crate::verify::evidence::{CargoTestTarget, LibtestSelection, LibtestSuite};
 
+    const STEP_ID: StepId = StepId::new("test.fixture");
     const STDOUT: &str = "\
 running 1 test
 test proves_behavior ... ok
@@ -191,6 +202,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
         let (outcome, evidence) = qualify(
             &policy(1),
             QualificationInput {
+                step_id: STEP_ID,
                 repository_root: Path::new("."),
                 process_success: true,
                 process_failure: None,
@@ -220,6 +232,7 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
         let (outcome, evidence) = qualify(
             &policy(1),
             QualificationInput {
+                step_id: STEP_ID,
                 repository_root: Path::new("."),
                 process_success: false,
                 process_failure: Some("exited with status 1"),
@@ -242,6 +255,7 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
         let (outcome, evidence) = qualify(
             &policy(1),
             QualificationInput {
+                step_id: STEP_ID,
                 repository_root: Path::new("."),
                 process_success: true,
                 process_failure: None,
@@ -263,6 +277,7 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
         let (outcome, evidence) = qualify(
             &policy(2),
             QualificationInput {
+                step_id: STEP_ID,
                 repository_root: Path::new("."),
                 process_success: true,
                 process_failure: None,
@@ -310,7 +325,8 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
                 vec!["tests::proves_behavior"],
                 1,
             )],
-        ));
+        ))
+        .with_workspace_env("CARGO_TARGET_DIR", "target");
 
         let report = step
             .run(
@@ -323,10 +339,102 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
             )
             .unwrap();
 
-        assert_eq!(report.outcome, StepOutcome::Passed);
+        let stdout = report
+            .stdout_log
+            .as_ref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default();
+        let stderr = report
+            .stderr_log
+            .as_ref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default();
+        assert_eq!(
+            report.outcome,
+            StepOutcome::Passed,
+            "stdout:\n{stdout}\nstderr:\n{stderr}"
+        );
         let review = temp.path().join("01-review-step.passed-inventory.json");
         assert!(review.is_file());
         assert!(report.evidence.unwrap().contains(review.to_str().unwrap()));
+    }
+
+    #[test]
+    fn empty_tolerated_failure_ledger_keeps_a_red_step_failed() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join("src")).unwrap();
+        std::fs::write(
+            temp.path().join("Cargo.toml"),
+            "[package]\nname = \"red-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            temp.path().join("src/lib.rs"),
+            "#[cfg(test)]\nmod tests {\n    #[test]\n    fn fails_behavior() { panic!(\"expected failure\"); }\n}\n",
+        )
+        .unwrap();
+        let step = Step::command(
+            "review.red-step",
+            "red review step",
+            "cargo",
+            vec!["test", "-p", "red-fixture", "--lib"],
+        )
+        .with_evidence(EvidencePolicy::libtest(
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "red-fixture",
+                CargoTestTarget::Lib,
+                vec!["tests::fails_behavior"],
+                1,
+            )],
+        ))
+        .with_workspace_env("CARGO_TARGET_DIR", "target");
+
+        let report = step
+            .run(
+                temp.path(),
+                &StepRunConfig {
+                    index: 0,
+                    timeout: std::time::Duration::from_secs(30),
+                    log_dir: Some(temp.path()),
+                },
+            )
+            .unwrap();
+
+        let stdout = report
+            .stdout_log
+            .as_ref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default();
+        let stderr = report
+            .stderr_log
+            .as_ref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default();
+        let StepOutcome::Failed(reason) = report.outcome else {
+            panic!("an unlisted failing test must keep the step red");
+        };
+        assert!(
+            reason.contains("without tolerance"),
+            "{reason}\nstdout:\n{stdout}\nstderr:\n{stderr}"
+        );
+        assert!(report.evidence.is_none());
+        let review = step_inventory_path(temp.path(), 0, "review.red-step");
+        assert!(!review.exists());
+    }
+
+    #[test]
+    fn qualified_nonzero_libtest_passes_the_step() {
+        let (outcome, evidence) = finish_qualification(
+            Ok("qualified 1 executed test; 1 tolerated failure".to_string()),
+            false,
+            Some("exited with status 101"),
+            true,
+            "",
+        );
+
+        assert_eq!(outcome, StepOutcome::Passed);
+        assert!(evidence.unwrap().contains("1 tolerated failure"));
     }
 
     #[test]
@@ -338,6 +446,7 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
             ),
             false,
             Some("exited with status 1"),
+            false,
             "",
         );
         let StepOutcome::Failed(reason) = outcome else {
