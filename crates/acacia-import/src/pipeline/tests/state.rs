@@ -41,7 +41,7 @@ fn registry_construction_rejects_duplicate_extension_ownership() {
 }
 
 #[test]
-fn import_file_unknown_extension_returns_error() {
+fn unsupported_extension_rejection_preserves_source_key() {
     let asset_dir = make_temp_dir();
     let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
@@ -50,8 +50,31 @@ fn import_file_unknown_extension_returns_error() {
 
     let mut pipeline = pipeline_with_importer(&asset_dir, &cache_dir, crate::CopyImporter);
 
-    let result = pipeline.import_file(&source_path);
-    assert!(result.is_err(), "should fail with no matching importer");
+    let failure = pipeline
+        .import_file(&source_path)
+        .expect_err("unsupported extension must return a structured failure");
+
+    assert_eq!(
+        failure.phase(),
+        acacia_import_protocol::ImportFailurePhase::Preparation
+    );
+    assert_eq!(
+        failure.kind(),
+        acacia_import_protocol::ImportFailureKind::InvalidInput
+    );
+    let acacia_import_protocol::ImportFailureContext::Source {
+        source_key,
+        importer_id,
+        ..
+    } = failure.context()
+    else {
+        panic!("unsupported extension must retain source failure context");
+    };
+    assert_eq!(
+        source_key,
+        &Some(acacia_asset::AssetKey::project("assets/model.glb").unwrap())
+    );
+    assert!(importer_id.is_none());
     assert!(
         pipeline
             .registry()
