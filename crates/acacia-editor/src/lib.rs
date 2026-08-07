@@ -14,5 +14,6 @@ pub mod session;
 pub mod settings_fields;
 pub mod state;
 pub mod ui_document;
+pub mod viewport;
 
 pub use history::{EditorHistoryReplay, EditorTransactionId};

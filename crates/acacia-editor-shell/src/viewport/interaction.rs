@@ -25,10 +25,10 @@ impl ViewportRenderer {
         &mut self.editor_camera
     }
 
-    /// Pick the node under viewport pixel `(x, y)` (logical pixels, origin
-    /// top-left) by casting the editor-camera ray against every renderable
-    /// entity's world-space bounds. Returns the authoring node id of the nearest
-    /// hit, or `None` when the ray misses all geometry.
+    /// Pick the node under viewport pixel `(x, y)` (device-pixel render-buffer
+    /// coordinates, origin top-left) by casting the editor-camera ray against
+    /// every renderable entity's world-space bounds. Returns the authoring node
+    /// id of the nearest hit, or `None` when the ray misses all geometry.
     ///
     /// This is the left-click selection path: the shell maps the returned id
     /// straight to `World.Selection.Set`. No GPU is required: it reads world
@@ -181,12 +181,12 @@ impl ViewportRenderer {
         )
     }
 
-    /// Pick the 2D node under render-buffer pixel `(x, y)` by unprojecting the
-    /// point through the editor 2D camera into world space and hit-testing it
-    /// against every visible sprite and tilemap. Returns the authoring node id
-    /// of the visually-topmost hit (highest `(sort_layer, order)` in the shared
-    /// sprite/tilemap draw-order namespace, entity id breaking ties), or `None`
-    /// on a miss.
+    /// Pick the 2D node under device-pixel render-buffer coordinate `(x, y)` by
+    /// unprojecting the point through the editor 2D camera into world space and
+    /// hit-testing it against every visible sprite and tilemap. Returns the
+    /// authoring node id of the visually-topmost hit (highest `(sort_layer,
+    /// order)` in the shared sprite/tilemap draw-order namespace, entity id
+    /// breaking ties), or `None` on a miss.
     ///
     /// The editor 2D camera's zoom is configured during `render`; unit tests
     /// call `configure_editor_camera_2d` directly before picking so the

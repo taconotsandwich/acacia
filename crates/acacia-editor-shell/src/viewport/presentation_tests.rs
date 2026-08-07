@@ -1,4 +1,8 @@
 use acacia_ecs::GlobalTransform3D;
+use acacia_editor::viewport::{
+    ViewportFrameRetention, ViewportOverlayPlane, ViewportPayloadRoute, ViewportPixelFormat,
+    ViewportRowStride, ViewportSurfaceKind, ViewportTextureId,
+};
 use acacia_gpu::TextureStore;
 use acacia_light3d::PointLight;
 use glam::{Quat, Vec3};
@@ -36,6 +40,32 @@ fn live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture() {
     assert_eq!(frame.image.size().width, 32);
     assert_eq!(frame.image.size().height, 16);
     assert_eq!(pixels.as_bytes(), renderer.last_frame);
+    assert_eq!(frame.surface.kind, ViewportSurfaceKind::EditorWorld);
+    assert_eq!(
+        frame.surface.source_texture_id,
+        ViewportTextureId::new(renderer.target.texture.to_bits())
+    );
+    assert_eq!((frame.surface.width, frame.surface.height), (32, 16));
+    assert_eq!(frame.surface.scale_factor, 1.0);
+    assert_eq!(frame.surface.pixel_format, ViewportPixelFormat::Rgba8);
+    assert_eq!(
+        frame.surface.row_stride,
+        ViewportRowStride::PaddedReadbackDepaddedToTight
+    );
+    assert!(frame.surface.readiness.readback_pending);
+    assert_eq!(
+        frame.surface.readiness.completed_readbacks,
+        after.completed_readbacks
+    );
+    assert_eq!(
+        frame.surface.frame_retention,
+        ViewportFrameRetention::LastCompletedOnDeviceLossOrUnavailable
+    );
+    assert_eq!(frame.surface.overlay_plane, ViewportOverlayPlane::Separate);
+    assert_eq!(
+        frame.surface.payload_route,
+        ViewportPayloadRoute::CpuReadbackFrame
+    );
     assert!(
         frame.image.to_wgpu_29_texture().is_none(),
         "a CPU-backed image must not be mistaken for the unimplemented direct GPU-texture path"
@@ -69,6 +99,15 @@ fn device_loss_freezes_the_last_completed_frame_instead_of_black() {
 
     assert_eq!(pixels.as_bytes(), accepted_frame);
     assert_ne!(pixels.as_bytes(), blackout);
+    assert_eq!(
+        fallback.surface.frame_retention,
+        ViewportFrameRetention::LastCompletedOnDeviceLossOrUnavailable
+    );
+    assert!(!fallback.surface.readiness.readback_pending);
+    assert_eq!(
+        fallback.surface.payload_route,
+        ViewportPayloadRoute::CpuReadbackFrame
+    );
     assert!(!renderer.has_pending_readback());
     assert!(!renderer.gpu_ready());
 }

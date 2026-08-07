@@ -1,5 +1,9 @@
 use std::time::Duration;
 
+use acacia_editor::viewport::{
+    ViewportOverlayPlane, ViewportPresentationSurface, ViewportReadiness, ViewportSurfaceKind,
+    ViewportTextureId,
+};
 use acacia_gpu::GpuDevice;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
@@ -58,9 +62,35 @@ impl ViewportRenderer {
             self.height,
         );
         ViewportPresentation {
+            surface: self.presentation_surface(),
             image: Image::from_rgba8(pixels),
             overlay: self.authoring_overlay_image(),
         }
+    }
+
+    fn presentation_surface(&self) -> ViewportPresentationSurface {
+        let (kind, overlay_plane) = match self.current_surface {
+            RenderSurface::Editor => (
+                ViewportSurfaceKind::EditorWorld,
+                ViewportOverlayPlane::Separate,
+            ),
+            RenderSurface::Runtime => (
+                ViewportSurfaceKind::RuntimeGameView,
+                ViewportOverlayPlane::None,
+            ),
+        };
+        ViewportPresentationSurface::cpu_readback(
+            kind,
+            ViewportTextureId::new(self.target.texture.to_bits()),
+            self.width,
+            self.height,
+            self.scale_factor,
+            ViewportReadiness {
+                readback_pending: self.pending_readback.is_some(),
+                completed_readbacks: self.completed_readbacks,
+            },
+            overlay_plane,
+        )
     }
 
     fn authoring_overlay_image(&self) -> Image {

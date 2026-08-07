@@ -118,6 +118,12 @@ fn editor_lib_suite() -> LibtestSuite {
         "project::package_manifest_refresh::process_tests::subprocesses_fail_closed_between_head_and_manifest_recovery",
         "project::package_manifest_refresh::fence_recovery_tests::retired_journal_with_failed_fence_clear_retries_without_replaying_commit",
         "protocol::replay::tests::session_log_records_and_replays_exact_responses",
+        "viewport::tests::completed_readback_count_survives_when_no_readback_is_pending",
+        "viewport::tests::cpu_readback_surface_identifies_its_engine_texture_and_tight_rows",
+        "viewport::tests::editor_and_runtime_surfaces_express_distinct_overlay_planes",
+        "viewport::tests::pending_readback_does_not_claim_a_completed_frame",
+        "viewport::tests::reserved_texture_route_carries_the_texture_store_identity",
+        "viewport::tests::rgba8_format_is_exactly_four_bytes_per_pixel",
     ];
     let mut unix = common.clone();
     unix.extend([
@@ -131,8 +137,8 @@ fn editor_lib_suite() -> LibtestSuite {
         "acacia-editor",
         CargoTestTarget::Lib,
         HostExpectations::unix(
-            LibtestOutcome::new(unix.clone(), 855).with_expected_ignored(ignored.clone()),
-            LibtestOutcome::new(unix, 855).with_expected_ignored(ignored),
+            LibtestOutcome::new(unix.clone(), 861).with_expected_ignored(ignored.clone()),
+            LibtestOutcome::new(unix, 861).with_expected_ignored(ignored),
         ),
     )
 }

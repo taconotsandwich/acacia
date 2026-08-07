@@ -213,7 +213,7 @@ pub(super) fn start_viewport_timer(
                         "asset preview",
                     );
                 }
-                if let Some(ViewportPresentation { image, overlay }) = world_frame_to_sync {
+                if let Some(ViewportPresentation { image, overlay, .. }) = world_frame_to_sync {
                     sync_viewport_frame_surfaces(&window, floating_windows, image, overlay);
                 }
                 if let Some(mode) = viewport_view_mode {
@@ -223,7 +223,7 @@ pub(super) fn start_viewport_timer(
                         mode,
                     );
                 }
-                if let Some(ViewportPresentation { image, overlay }) = asset_preview_frame_to_sync {
+                if let Some(ViewportPresentation { image, overlay, .. }) = asset_preview_frame_to_sync {
                     sync_asset_preview_frame_surfaces(&window, floating_windows, image, overlay);
                 }
                 if let Some(image) = asset_preview_image_to_sync {

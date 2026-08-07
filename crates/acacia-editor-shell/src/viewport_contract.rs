@@ -1,11 +1,14 @@
+use acacia_editor::viewport::ViewportPresentationSurface;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewportViewMode {
     D3,
     D2,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct ViewportPresentation {
+    pub surface: ViewportPresentationSurface,
     pub image: slint::Image,
     pub overlay: slint::Image,
 }
