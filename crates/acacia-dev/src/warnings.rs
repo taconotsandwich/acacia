@@ -200,6 +200,11 @@ const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-tween/ffi",
     "acacia-tween/profiler",
     "acacia-ui-paint/shader-authoring",
+    "acacia/acacia-audio",
+    "acacia/acacia-input",
+    "acacia/acacia-physics2d",
+    "acacia/acacia-physics3d",
+    "acacia/acacia-render3d",
 ];
 
 /// Run C's half of the gated-target projection.

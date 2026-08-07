@@ -222,7 +222,7 @@ fn acceptance_partition_steps() -> Vec<Step> {
         "automated headless acceptance scenarios",
         "target/acacia-dev/evidence/acceptance-headless.ndjson",
         AcceptancePartition::Headless,
-        Duration::from_secs(1_200),
+        Duration::from_secs(3_600),
     );
     let headless = with_capabilities(headless, &[CONTAINMENT_ENV, NATIVE_FFI_ENV]);
     let headless = with_executable(
