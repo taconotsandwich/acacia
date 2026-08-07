@@ -452,6 +452,7 @@ dependencies = [
  "acacia-shader",
  "acacia-validation",
  "cargo_metadata",
+ "clap",
  "fs4",
  "libc",
  "roxmltree 0.21.1",

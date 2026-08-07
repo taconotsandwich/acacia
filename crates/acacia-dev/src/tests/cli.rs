@@ -57,7 +57,10 @@ fn parses_verify_runner_options() {
         "--no-prewarm".into(),
         "--only".into(),
         "snapshot".into(),
+        "--only=shader".into(),
         "--skip=slow".into(),
+        "--skip".into(),
+        "flaky".into(),
         "--timeout=7".into(),
         "--log-dir".into(),
         "target/custom-logs".into(),
@@ -68,10 +71,16 @@ fn parses_verify_runner_options() {
     assert!(options.json);
     assert!(options.keep_going);
     assert!(options.no_prewarm);
-    assert_eq!(options.only, vec!["snapshot"]);
-    assert_eq!(options.skip, vec!["slow"]);
+    assert_eq!(options.only, vec!["snapshot", "shader"]);
+    assert_eq!(options.skip, vec!["slow", "flaky"]);
     assert_eq!(options.timeout_override, Some(Duration::from_secs(7)));
     assert_eq!(options.log_dir, Some(PathBuf::from("target/custom-logs")));
+    assert_eq!(
+        VerifyOptions::parse(vec!["--log-dir=".into()])
+            .unwrap()
+            .log_dir,
+        Some(PathBuf::new())
+    );
 }
 
 #[test]
@@ -104,10 +113,27 @@ fn parses_the_full_run_flag_beside_the_cache_and_filter_options() {
 
 #[test]
 fn rejects_bad_verify_runner_options() {
-    assert!(VerifyOptions::parse(vec!["--timeout=0".into()]).is_err());
-    assert!(VerifyOptions::parse(vec!["--timeout".into()]).is_err());
-    assert!(VerifyOptions::parse(vec!["--only".into()]).is_err());
-    assert!(VerifyOptions::parse(vec!["--log-dir".into()]).is_err());
+    assert_eq!(
+        VerifyOptions::parse(vec!["--timeout=0".into()]).unwrap_err(),
+        "check: invalid value '0' for '--timeout <TIMEOUT_OVERRIDE>': timeout must be at least 1 second"
+    );
+    assert_eq!(
+        VerifyOptions::parse(vec!["--timeout".into()]).unwrap_err(),
+        "check: a value is required for '--timeout <TIMEOUT_OVERRIDE>' but none was supplied"
+    );
+    assert_eq!(
+        VerifyOptions::parse(vec!["--only".into()]).unwrap_err(),
+        "check: a value is required for '--only <ONLY>' but none was supplied"
+    );
+    assert_eq!(
+        VerifyOptions::parse(vec!["--log-dir".into()]).unwrap_err(),
+        "check: a value is required for '--log-dir <LOG_DIR>' but none was supplied"
+    );
+
+    let tier_error = VerifyOptions::parse(vec!["bogus".into()]).unwrap_err();
+    assert!(tier_error.contains("unknown check tier 'bogus'"), "{tier_error}");
+    assert!(!tier_error.contains("Usage:"), "{tier_error}");
+    assert!(VerifyOptions::parse(vec!["--help".into(), "--bogus".into()]).is_err());
 }
 
 #[test]
@@ -128,6 +154,28 @@ fn parses_editor_build_plan_options() {
     assert_eq!(options.format, EditorBuildPlanFormat::Shell);
     assert!(EditorBuildPlanOptions::parse(vec!["--json".into()]).is_err());
     assert!(EditorBuildPlanOptions::parse(vec!["--shell".into()]).is_err());
+
+    let defaults = EditorBuildPlanOptions::parse(Vec::new()).unwrap();
+    assert_eq!(defaults.engine_profile, "full");
+    assert_eq!(defaults.format, EditorBuildPlanFormat::Json);
+
+    let trimmed = EditorBuildPlanOptions::parse(vec![
+        "--engine-profile".into(),
+        "  2d  ".into(),
+        "--manifest-out= target/plan.json ".into(),
+    ])
+    .unwrap();
+    assert_eq!(trimmed.engine_profile, "2d");
+    assert_eq!(trimmed.manifest_out, Some(PathBuf::from("target/plan.json")));
+    assert!(EditorBuildPlanOptions::parse(vec!["help".into()]).unwrap().help);
+
+    let empty = EditorBuildPlanOptions::parse(vec!["--engine-profile= ".into()]).unwrap_err();
+    assert!(empty.contains("--engine-profile requires a non-empty value"));
+    let format = EditorBuildPlanOptions::parse(vec!["--format=yaml".into()]).unwrap_err();
+    assert_eq!(
+        format,
+        "editor-build-plan: invalid value 'yaml' for '--format <FORMAT>'"
+    );
 }
 
 #[test]
@@ -139,6 +187,16 @@ fn parses_engine_package_sync_options() {
     let write = EnginePackageSyncOptions::parse(vec!["--write".into(), "--json".into()]).unwrap();
     assert!(write.write);
     assert!(write.json);
+
+    let last_check =
+        EnginePackageSyncOptions::parse(vec!["--write".into(), "--check".into()]).unwrap();
+    assert!(!last_check.write);
+    let last_write =
+        EnginePackageSyncOptions::parse(vec!["--check".into(), "--write".into()]).unwrap();
+    assert!(last_write.write);
+    assert!(EnginePackageSyncOptions::parse(vec!["help".into()])
+        .unwrap()
+        .help);
     assert!(EnginePackageSyncOptions::parse(vec!["--bogus".into()]).is_err());
 }
 

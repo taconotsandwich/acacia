@@ -1,6 +1,6 @@
 use clap::Parser;
 
-pub(crate) fn prepare_clap_args(args: &[String], value_options: &[&str]) -> Vec<String> {
+pub fn prepare_clap_args(args: &[String], value_options: &[&str]) -> Vec<String> {
     let mut prepared = Vec::with_capacity(args.len());
     let mut args = args.iter();
     while let Some(arg) = args.next() {
@@ -20,7 +20,7 @@ pub(crate) fn prepare_clap_args(args: &[String], value_options: &[&str]) -> Vec<
     prepared
 }
 
-pub(crate) fn parse_clap<P: Parser>(command: &str, args: &[String]) -> Result<P, String> {
+pub fn parse_clap<P: Parser>(command: &str, args: &[String]) -> Result<P, String> {
     if args.iter().any(|arg| arg == "-") {
         return Err(format!("{command}: unexpected argument '-' found"));
     }

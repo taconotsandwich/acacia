@@ -136,25 +136,29 @@ fn print_engine_package_sync_help() {
     println!("  --help   show this help");
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, clap::Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
 pub(crate) struct EnginePackageSyncOptions {
+    #[arg(long, overrides_with = "write")]
+    check: bool,
+    #[arg(long, overrides_with = "check")]
     pub(crate) write: bool,
+    #[arg(long)]
     pub(crate) json: bool,
+    #[arg(long)]
     pub(crate) help: bool,
 }
 
 impl EnginePackageSyncOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let mut options = Self::default();
-        for arg in args {
-            match arg.as_str() {
-                "--check" => options.write = false,
-                "--write" => options.write = true,
-                "--json" => options.json = true,
-                "help" | "-h" | "--help" => options.help = true,
-                other => return Err(format!("unknown engine-package-sync option '{other}'")),
-            }
-        }
+        let clap_args = crate::prepare_help_alias_args("engine-package-sync", &args, &[])?;
+        let mut options = acacia_dev_bundle::parse_clap::<Self>("engine-package-sync", &clap_args)?;
+        options.write &= !options.check;
         Ok(options)
     }
 }
@@ -239,54 +243,44 @@ fn print_editor_build_plan_help() {
     println!("  --help                                    show this help");
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+const EDITOR_BUILD_PLAN_VALUE_OPTIONS: &[&str] =
+    &["--engine-profile", "--manifest-out", "--format"];
+
+#[derive(Clone, Debug, Eq, PartialEq, clap::Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
 pub(crate) struct EditorBuildPlanOptions {
+    #[arg(long, default_value = "full", value_parser = parse_engine_profile)]
     pub(crate) engine_profile: String,
+    #[arg(long, value_parser = parse_manifest_out)]
     pub(crate) manifest_out: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "json")]
     pub(crate) format: EditorBuildPlanFormat,
+    #[arg(long)]
     pub(crate) help: bool,
 }
 
 impl EditorBuildPlanOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let mut options = Self {
-            engine_profile: "full".to_string(),
-            manifest_out: None,
-            format: EditorBuildPlanFormat::Json,
-            help: false,
-        };
-        let mut args = args.into_iter();
-        while let Some(arg) = args.next() {
-            if let Some(value) = arg.strip_prefix("--engine-profile=") {
-                options.engine_profile = non_empty_arg("--engine-profile", value)?;
-            } else if arg == "--engine-profile" {
-                let value = args
-                    .next()
-                    .ok_or_else(|| "--engine-profile requires a value".to_string())?;
-                options.engine_profile = non_empty_arg("--engine-profile", &value)?;
-            } else if let Some(value) = arg.strip_prefix("--manifest-out=") {
-                options.manifest_out = Some(PathBuf::from(non_empty_arg("--manifest-out", value)?));
-            } else if arg == "--manifest-out" {
-                let value = args
-                    .next()
-                    .ok_or_else(|| "--manifest-out requires a value".to_string())?;
-                options.manifest_out =
-                    Some(PathBuf::from(non_empty_arg("--manifest-out", &value)?));
-            } else if let Some(value) = arg.strip_prefix("--format=") {
-                options.format = EditorBuildPlanFormat::parse(value)?;
-            } else if arg == "--format" {
-                let value = args
-                    .next()
-                    .ok_or_else(|| "--format requires a value".to_string())?;
-                options.format = EditorBuildPlanFormat::parse(&value)?;
-            } else if matches!(arg.as_str(), "help" | "-h" | "--help") {
-                options.help = true;
-            } else {
-                return Err(format!("unknown editor-build-plan option '{arg}'"));
-            }
-        }
-        Ok(options)
+        let clap_args = crate::prepare_help_alias_args(
+            "editor-build-plan",
+            &args,
+            EDITOR_BUILD_PLAN_VALUE_OPTIONS,
+        )?;
+        acacia_dev_bundle::parse_clap("editor-build-plan", &clap_args)
     }
+}
+
+fn parse_engine_profile(value: &str) -> Result<String, String> {
+    non_empty_arg("--engine-profile", value)
+}
+
+fn parse_manifest_out(value: &str) -> Result<PathBuf, String> {
+    non_empty_arg("--manifest-out", value).map(PathBuf::from)
 }
 
 fn non_empty_arg(name: &str, value: &str) -> Result<String, String> {
@@ -298,18 +292,8 @@ fn non_empty_arg(name: &str, value: &str) -> Result<String, String> {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, clap::ValueEnum)]
 pub(crate) enum EditorBuildPlanFormat {
     Json,
     Shell,
-}
-
-impl EditorBuildPlanFormat {
-    fn parse(value: &str) -> Result<Self, String> {
-        match value {
-            "json" => Ok(Self::Json),
-            "shell" => Ok(Self::Shell),
-            other => Err(format!("unknown editor-build-plan format '{other}'")),
-        }
-    }
 }

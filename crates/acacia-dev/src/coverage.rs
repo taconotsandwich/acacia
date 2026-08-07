@@ -12,6 +12,7 @@ use crate::{exit_status_label, require_tool_in_path, run_status, workspace_root}
 // never lower it. A run below the floor means a coverage regression to fix, not a
 // number to relax.
 const COVERAGE_FLOOR_PCT: u32 = 71;
+const COVERAGE_VALUE_OPTIONS: &[&str] = &["-p", "--package"];
 
 pub(crate) fn coverage(args: Vec<String>) -> Result<(), String> {
     let options = CoverageOptions::parse(args)?;
@@ -41,15 +42,32 @@ pub(crate) fn coverage(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-#[derive(Debug)]
+#[derive(Debug, clap::Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
 struct CoverageOptions {
+    #[arg(skip)]
     run_rust: bool,
+    #[arg(skip)]
     run_dotnet: bool,
+    #[arg(long = "html")]
     emit_html: bool,
+    #[arg(long = "open")]
     open_html: bool,
+    #[arg(short = 'p', long = "package")]
     rust_package: Option<String>,
+    #[arg(long)]
     check: bool,
+    #[arg(long)]
     help: bool,
+    #[arg(long)]
+    rust_only: bool,
+    #[arg(long)]
+    dotnet_only: bool,
 }
 
 impl Default for CoverageOptions {
@@ -62,38 +80,20 @@ impl Default for CoverageOptions {
             rust_package: None,
             check: false,
             help: false,
+            rust_only: false,
+            dotnet_only: false,
         }
     }
 }
 
 impl CoverageOptions {
     fn parse(args: Vec<String>) -> Result<Self, String> {
-        let mut options = Self::default();
-        let mut index = 0;
-        while index < args.len() {
-            let arg = &args[index];
-            match arg.as_str() {
-                "--rust-only" => options.run_dotnet = false,
-                "--dotnet-only" => options.run_rust = false,
-                "--check" => options.check = true,
-                "--html" => options.emit_html = true,
-                "--open" => {
-                    options.emit_html = true;
-                    options.open_html = true;
-                }
-                "-h" | "--help" | "help" => options.help = true,
-                "-p" | "--package" => {
-                    index += 1;
-                    options.rust_package = Some(
-                        args.get(index)
-                            .ok_or_else(|| "--package needs a crate name".to_string())?
-                            .clone(),
-                    );
-                }
-                other => return Err(format!("unknown coverage option '{other}'")),
-            }
-            index += 1;
-        }
+        reject_attached_coverage_package_values(&args)?;
+        let clap_args = crate::prepare_help_alias_args("coverage", &args, COVERAGE_VALUE_OPTIONS)?;
+        let mut options = acacia_dev_bundle::parse_clap::<Self>("coverage", &clap_args)?;
+        options.run_rust = !options.dotnet_only;
+        options.run_dotnet = !options.rust_only;
+        options.emit_html |= options.open_html;
         if options.check {
             // The floor is defined on the whole Rust workspace, so --check is
             // rust-only and cannot be narrowed or swapped to the C# side.
@@ -112,6 +112,18 @@ impl CoverageOptions {
         }
         Ok(options)
     }
+}
+
+fn reject_attached_coverage_package_values(args: &[String]) -> Result<(), String> {
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        if COVERAGE_VALUE_OPTIONS.contains(&arg.as_str()) {
+            args.next();
+        } else if arg.starts_with("--package=") || (arg.starts_with("-p") && arg != "-p") {
+            return Err(format!("unknown coverage option '{arg}'"));
+        }
+    }
+    Ok(())
 }
 
 fn print_coverage_help() {
@@ -487,12 +499,20 @@ mod tests {
 
     #[test]
     fn parses_coverage_options() {
+        let defaults = CoverageOptions::parse(Vec::new()).unwrap();
+        assert!(defaults.run_rust && defaults.run_dotnet);
         let options = CoverageOptions::parse(vec!["--rust-only".into(), "--html".into()]).unwrap();
 
         assert!(options.run_rust);
         assert!(!options.run_dotnet);
         assert!(options.emit_html);
         assert!(!options.open_html);
+        assert!(CoverageOptions::parse(vec!["help".into()]).unwrap().help);
+
+        let both =
+            CoverageOptions::parse(vec!["--rust-only".into(), "--dotnet-only".into()]).unwrap();
+        assert!(!both.run_rust);
+        assert!(!both.run_dotnet);
     }
 
     #[test]
@@ -505,7 +525,13 @@ mod tests {
 
     #[test]
     fn coverage_package_option_requires_value() {
-        assert!(CoverageOptions::parse(vec!["--package".into()]).is_err());
+        let error = CoverageOptions::parse(vec!["--package".into()]).unwrap_err();
+        assert_eq!(
+            error,
+            "coverage: a value is required for '--package <RUST_PACKAGE>' but none was supplied"
+        );
+        assert!(CoverageOptions::parse(vec!["--package=acacia-node".into()]).is_err());
+        assert!(CoverageOptions::parse(vec!["-pacacia-node".into()]).is_err());
     }
 
     #[test]
@@ -525,14 +551,20 @@ mod tests {
             "acacia-node".into(),
         ]);
 
-        assert!(result.is_err());
+        assert_eq!(
+            result.unwrap_err(),
+            "--check enforces the whole Rust workspace floor; remove --package"
+        );
     }
 
     #[test]
     fn coverage_check_rejects_dotnet_only() {
         let result = CoverageOptions::parse(vec!["--check".into(), "--dotnet-only".into()]);
 
-        assert!(result.is_err());
+        assert_eq!(
+            result.unwrap_err(),
+            "--check enforces the Rust workspace floor; it cannot combine with --dotnet-only"
+        );
     }
 
     const SUMMARY_ABOVE_FLOOR: &str = "\
