@@ -7,6 +7,7 @@ mod acceptance_catalog;
 mod configuration;
 mod dotnet;
 mod dotnet_contract;
+mod error;
 mod inventory;
 mod libtest;
 mod libtest_contract;
@@ -31,6 +32,7 @@ use self::dotnet::{dotnet_test_configuration_error, qualify_dotnet_test, review_
 pub(crate) use self::dotnet_contract::{
     DotnetTestCommand, DotnetTestIdentity, DotnetTestTarget, DotnetTrxArtifact,
 };
+pub(crate) use self::error::EvidenceError;
 use self::inventory::PassedInventoryReview;
 use self::libtest::{qualify_libtest, review_libtest};
 pub(crate) use self::libtest_contract::{
@@ -510,33 +512,22 @@ impl EvidencePolicy {
         produced_artifacts: usize,
         required_artifacts: usize,
     ) -> Result<String, String> {
-        self.qualify_with_artifacts(stdout, stderr, &[], produced_artifacts, required_artifacts)
-    }
-
-    #[cfg(test)]
-    fn qualify_with_artifacts(
-        &self,
-        stdout: Option<&str>,
-        stderr: Option<&str>,
-        evidence_artifacts: &[EvidenceArtifact<'_>],
-        produced_artifacts: usize,
-        required_artifacts: usize,
-    ) -> Result<String, String> {
         self.qualify_completed_process(CompletedProcessEvidence {
             repository_root: Path::new("."),
             process_success: true,
             stdout,
             stderr,
-            artifacts: evidence_artifacts,
+            artifacts: &[],
             produced_artifacts,
             required_artifacts,
         })
+        .map_err(|error| error.to_string())
     }
 
     pub(crate) fn qualify_completed_process(
         &self,
         input: CompletedProcessEvidence<'_>,
-    ) -> Result<String, String> {
+    ) -> Result<String, EvidenceError> {
         let CompletedProcessEvidence {
             repository_root,
             process_success,
@@ -549,9 +540,11 @@ impl EvidencePolicy {
         match self {
             Self::MaintenanceCommand => Ok("qualified by command exit contract".to_string()),
             Self::CompileOnly => Ok("qualified as compile-only; no tests claimed".to_string()),
-            Self::LibtestTarget(target) => qualify_libtest(target, stdout, stderr),
+            Self::LibtestTarget(target) => {
+                qualify_libtest(target, stdout, stderr).map_err(Into::into)
+            }
             Self::DotnetTestTarget(target) => {
-                qualify_dotnet_test(target, stdout, stderr, artifacts)
+                qualify_dotnet_test(target, stdout, stderr, artifacts).map_err(Into::into)
             }
             Self::AcceptanceArtifact(artifact) => qualify_acceptance_artifact(
                 artifact,
@@ -560,12 +553,14 @@ impl EvidencePolicy {
                 stdout,
                 stderr,
                 artifacts,
-            ),
+            )
+            .map_err(Into::into),
             Self::AcceptanceCatalog(catalog) => {
                 qualify_acceptance_catalog(catalog, repository_root, stdout, stderr)
+                    .map_err(Into::into)
             }
             Self::ArtifactInspection(_) => {
-                qualify_artifacts(produced_artifacts, required_artifacts)
+                qualify_artifacts(produced_artifacts, required_artifacts).map_err(Into::into)
             }
             Self::RequiredCapability(required) => required
                 .oracle
@@ -587,12 +582,14 @@ impl EvidencePolicy {
         stdout: Option<&str>,
         stderr: Option<&str>,
         evidence_artifacts: &[EvidenceArtifact<'_>],
-    ) -> Result<Option<PassedInventoryReview>, String> {
+    ) -> Result<Option<PassedInventoryReview>, EvidenceError> {
         match self {
-            Self::LibtestTarget(target) => review_libtest(target, stdout, stderr).map(Some),
-            Self::DotnetTestTarget(target) => {
-                review_dotnet_test(target, evidence_artifacts).map(Some)
-            }
+            Self::LibtestTarget(target) => review_libtest(target, stdout, stderr)
+                .map(Some)
+                .map_err(Into::into),
+            Self::DotnetTestTarget(target) => review_dotnet_test(target, evidence_artifacts)
+                .map(Some)
+                .map_err(Into::into),
             Self::RequiredCapability(required) => {
                 required
                     .oracle

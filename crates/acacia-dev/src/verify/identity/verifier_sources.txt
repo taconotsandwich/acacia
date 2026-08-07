@@ -301,8 +301,10 @@ crates/acacia-dev/src/verify/evidence/dotnet.rs
 crates/acacia-dev/src/verify/evidence/dotnet/configuration.rs
 crates/acacia-dev/src/verify/evidence/dotnet/trx.rs
 crates/acacia-dev/src/verify/evidence/dotnet_contract.rs
+crates/acacia-dev/src/verify/evidence/error.rs
 crates/acacia-dev/src/verify/evidence/inventory.rs
 crates/acacia-dev/src/verify/evidence/libtest.rs
+crates/acacia-dev/src/verify/evidence/libtest/error.rs
 crates/acacia-dev/src/verify/evidence/libtest/qualification.rs
 crates/acacia-dev/src/verify/evidence/libtest_contract.rs
 crates/acacia-dev/src/verify/identity.rs

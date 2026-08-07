@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use crate::process_helpers::step_inventory_path;
 
 use super::super::{
-    evidence::{CompletedProcessEvidence, EvidenceArtifact, EvidencePolicy},
+    evidence::{CompletedProcessEvidence, EvidenceArtifact, EvidenceError, EvidencePolicy},
     report::StepOutcome,
 };
 use super::{Step, StepRunConfig};
@@ -76,32 +76,32 @@ pub(super) fn qualify(
                 );
                 return match qualification {
                     Ok(_) => (StepOutcome::Failed(reason), None),
-                    Err(qualification) => (
-                        StepOutcome::Failed(qualification_failure(
+                    Err(qualification) => {
+                        let reason = qualification_failure(
                             process_failure,
                             &format!("evidence did not qualify: {qualification}; {reason}"),
-                        )),
-                        None,
-                    ),
+                        );
+                        (error_outcome(&qualification, reason), None)
+                    }
                 };
             }
         },
         (Ok(Some(_)), None) | (Ok(None), _) => None,
         (Err(review), _) => {
             return match qualification {
-                Ok(_) => (
-                    StepOutcome::Failed(format!(
+                Ok(_) => {
+                    let reason = format!(
                         "evidence qualified but its passed-inventory review could not be derived: {review}"
-                    )),
-                    None,
-                ),
-                Err(qualification) => (
-                    StepOutcome::Failed(qualification_failure(
+                    );
+                    (error_outcome(&review, reason), None)
+                }
+                Err(qualification) => {
+                    let reason = qualification_failure(
                         process_failure,
                         &format!("evidence did not qualify: {qualification}"),
-                    )),
-                    None,
-                ),
+                    );
+                    (error_outcome(&qualification, reason), None)
+                }
             };
         }
     };
@@ -117,7 +117,7 @@ pub(super) fn qualify(
 }
 
 fn finish_qualification(
-    qualification: Result<String, String>,
+    qualification: Result<String, EvidenceError>,
     process_success: bool,
     process_failure: Option<&str>,
     review_detail: &str,
@@ -134,13 +134,21 @@ fn finish_qualification(
             )),
             Some(format!("{detail}{review_detail}")),
         ),
-        Err(reason) => (
-            StepOutcome::Failed(qualification_failure(
+        Err(error) => {
+            let reason = qualification_failure(
                 process_failure,
-                &format!("evidence did not qualify: {reason}{review_detail}"),
-            )),
-            None,
-        ),
+                &format!("evidence did not qualify: {error}{review_detail}"),
+            );
+            (error_outcome(&error, reason), None)
+        }
+    }
+}
+
+fn error_outcome(error: &EvidenceError, reason: String) -> StepOutcome {
+    if error.is_malformed_libtest() {
+        StepOutcome::Unreadable(reason)
+    } else {
+        StepOutcome::Failed(reason)
     }
 }
 
@@ -174,6 +182,57 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
                 expected_executed,
             )],
         )
+    }
+
+    #[test]
+    fn malformed_libtest_is_unreadable_while_red_remains_failed() {
+        let malformed =
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n";
+        let (outcome, evidence) = qualify(
+            &policy(1),
+            QualificationInput {
+                repository_root: Path::new("."),
+                process_success: true,
+                process_failure: None,
+                stdout: Some(malformed),
+                stderr: Some(STDERR),
+                artifacts: &[],
+                produced_artifacts: 0,
+                required_artifacts: 0,
+                review_path: None,
+            },
+        );
+        let StepOutcome::Unreadable(reason) = outcome else {
+            panic!("malformed libtest output must be unreadable");
+        };
+        assert!(
+            reason.contains("result summary has no running count"),
+            "{reason}"
+        );
+        assert!(evidence.is_none());
+
+        let red = "\
+running 1 test
+test proves_behavior ... FAILED
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+";
+        let (outcome, evidence) = qualify(
+            &policy(1),
+            QualificationInput {
+                repository_root: Path::new("."),
+                process_success: false,
+                process_failure: Some("exited with status 1"),
+                stdout: Some(red),
+                stderr: Some(STDERR),
+                artifacts: &[],
+                produced_artifacts: 0,
+                required_artifacts: 0,
+                review_path: None,
+            },
+        );
+        assert!(matches!(outcome, StepOutcome::Failed(_)), "{outcome:?}");
+        assert!(evidence.is_none());
     }
 
     #[test]

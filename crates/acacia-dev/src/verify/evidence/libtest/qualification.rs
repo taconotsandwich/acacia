@@ -1,5 +1,6 @@
 use super::{
     super::{CargoTestTarget, LibtestSuite},
+    error::LibtestError,
     TestStatus,
 };
 
@@ -11,15 +12,17 @@ struct RawSuiteIdentity {
 pub(super) fn parse_suite_identities(
     stderr: &str,
     requirements: &[LibtestSuite],
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, LibtestError> {
     let mut identities = Vec::new();
     for line in stderr.lines().map(str::trim) {
         let raw = if let Some(body) = line.strip_prefix("Running ") {
-            let (descriptor, executable) = body
-                .rsplit_once(" (")
-                .ok_or_else(|| format!("malformed cargo test target announcement: {line}"))?;
+            let (descriptor, executable) = body.rsplit_once(" (").ok_or_else(|| {
+                LibtestError::malformed(format!("malformed cargo test target announcement: {line}"))
+            })?;
             let executable = executable.strip_suffix(')').ok_or_else(|| {
-                format!("malformed cargo test target executable announcement: {line}")
+                LibtestError::malformed(format!(
+                    "malformed cargo test target executable announcement: {line}"
+                ))
             })?;
             Some(RawSuiteIdentity {
                 target: parse_running_target(descriptor)?,
@@ -35,9 +38,9 @@ pub(super) fn parse_suite_identities(
         if let Some(raw) = raw {
             let identity = resolve_suite_identity(&raw, requirements)?;
             if identities.contains(&identity) {
-                return Err(format!(
+                return Err(LibtestError::malformed(format!(
                     "cargo announced test target `{identity}` more than once"
-                ));
+                )));
             }
             identities.push(identity);
         }
@@ -45,7 +48,7 @@ pub(super) fn parse_suite_identities(
     Ok(identities)
 }
 
-fn parse_running_target(descriptor: &str) -> Result<String, String> {
+fn parse_running_target(descriptor: &str) -> Result<String, LibtestError> {
     let normalized = descriptor.replace('\\', "/");
     let source = normalized
         .strip_prefix("unittests ")
@@ -65,17 +68,21 @@ fn parse_running_target(descriptor: &str) -> Result<String, String> {
     if let Some(name) = source.strip_prefix("examples/").and_then(rust_target_name) {
         return Ok(format!("example:{name}"));
     }
-    Err(format!(
+    Err(LibtestError::malformed(format!(
         "unrecognized cargo test target announcement `{descriptor}`"
-    ))
+    )))
 }
 
-fn runner_target_name(executable: &str) -> Result<String, String> {
+fn runner_target_name(executable: &str) -> Result<String, LibtestError> {
     let normalized = executable.replace('\\', "/");
     let file_name = std::path::Path::new(&normalized)
         .file_name()
         .and_then(|name| name.to_str())
-        .ok_or_else(|| format!("malformed cargo test executable path `{executable}`"))?;
+        .ok_or_else(|| {
+            LibtestError::malformed(format!(
+                "malformed cargo test executable path `{executable}`"
+            ))
+        })?;
     let name = file_name.strip_suffix(".exe").unwrap_or(file_name);
     let target = name
         .rsplit_once('-')
@@ -84,7 +91,9 @@ fn runner_target_name(executable: &str) -> Result<String, String> {
         })
         .map_or(name, |(target, _)| target);
     if target.is_empty() {
-        Err(format!("malformed cargo test executable target `{name}`"))
+        Err(LibtestError::malformed(format!(
+            "malformed cargo test executable target `{name}`"
+        )))
     } else {
         Ok(target.to_string())
     }
@@ -93,7 +102,7 @@ fn runner_target_name(executable: &str) -> Result<String, String> {
 fn resolve_suite_identity(
     raw: &RawSuiteIdentity,
     requirements: &[LibtestSuite],
-) -> Result<String, String> {
+) -> Result<String, LibtestError> {
     let matches = requirements
         .iter()
         .filter(|requirement| target_matches(raw, requirement))
@@ -102,10 +111,10 @@ fn resolve_suite_identity(
         [requirement] => Ok(requirement.descriptor()),
         [] if requirements.is_empty() => Ok(format!("{}:{}", raw.runner, raw.target)),
         [] => Ok(format!("<unexpected:{}>:{}", raw.runner, raw.target)),
-        _ => Err(format!(
+        _ => Err(LibtestError::policy_mismatch(format!(
             "cargo test target `{}` from runner `{}` is ambiguous across expected packages",
             raw.target, raw.runner
-        )),
+        ))),
     }
 }
 
@@ -143,15 +152,17 @@ pub(super) fn require_passed_statuses<'a>(
     required: &str,
     statuses: &[TestStatus],
     discovered: impl Iterator<Item = &'a str>,
-) -> Result<(), String> {
+) -> Result<(), LibtestError> {
     match statuses {
-        [] => Err(missing_required_message(required, discovered)),
-        statuses if statuses.contains(&TestStatus::Failed) => {
-            Err(format!("required libtest `{required}` failed"))
-        }
-        statuses if statuses.contains(&TestStatus::Ignored) => {
-            Err(format!("required libtest `{required}` was ignored"))
-        }
+        [] => Err(LibtestError::policy_mismatch(missing_required_message(
+            required, discovered,
+        ))),
+        statuses if statuses.contains(&TestStatus::Failed) => Err(LibtestError::red(format!(
+            "required libtest `{required}` failed"
+        ))),
+        statuses if statuses.contains(&TestStatus::Ignored) => Err(LibtestError::policy_mismatch(
+            format!("required libtest `{required}` was ignored"),
+        )),
         _ => Ok(()),
     }
 }
@@ -207,9 +218,10 @@ mod tests {
         let error =
             require_passed_statuses("module::renamed_behavior", &[], discovered.into_iter())
                 .expect_err("renamed required test should be missing");
+        let message = error.to_string();
 
         assert!(
-            error.contains("nearest discovered names: `module::original_behavior`"),
+            message.contains("nearest discovered names: `module::original_behavior`"),
             "unexpected diagnostic: {error}"
         );
     }
