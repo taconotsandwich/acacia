@@ -38,6 +38,61 @@ fn wire_signatures(source: &str) -> Vec<&str> {
     signatures
 }
 
+fn wire_parameters(signature: &str) -> Vec<&str> {
+    let open = signature.find('(').expect("wire signature must have `(`");
+    let mut paren_depth = 0;
+    let mut close = None;
+    for (index, character) in signature[open + 1..].char_indices() {
+        match character {
+            '(' => paren_depth += 1,
+            ')' if paren_depth == 0 => {
+                close = Some(open + 1 + index);
+                break;
+            }
+            ')' => paren_depth -= 1,
+            _ => {}
+        }
+    }
+    let close = close.expect("wire signature must have a matching `)`");
+    let parameters = &signature[open + 1..close];
+    let mut split = Vec::new();
+    let mut start = 0;
+    let mut paren_depth = 0;
+    let mut angle_depth = 0;
+
+    for (index, character) in parameters.char_indices() {
+        match character {
+            '(' => paren_depth += 1,
+            ')' => paren_depth -= 1,
+            '<' => angle_depth += 1,
+            '>' if angle_depth > 0 => angle_depth -= 1,
+            ',' if paren_depth == 0 && angle_depth == 0 => {
+                split.push(parameters[start..index].trim());
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    if !parameters[start..].trim().is_empty() {
+        split.push(parameters[start..].trim());
+    }
+    split
+}
+
+fn wire_signature_is_acceptable(signature: &str) -> bool {
+    signature.contains("&ActionContext")
+        || wire_parameters(signature).into_iter().all(|parameter| {
+            if parameter == "&self" {
+                return true;
+            }
+            let Some((_, parameter_type)) = parameter.split_once(':') else {
+                return false;
+            };
+            let parameter_type = parameter_type.trim();
+            parameter_type == "ActionSurface<'_>" || parameter_type.starts_with("impl Fn")
+        })
+}
+
 fn assert_ordered(source: &str, steps: &[&str], contract: &str) {
     let mut cursor = 0;
     for step in steps {
@@ -282,19 +337,24 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
         2,
         "wire scan must cover private and async installers"
     );
+    assert!(wire_signature_is_acceptable(
+        "fn wire_a(surface: ActionSurface<'_>)"
+    ));
+    assert!(wire_signature_is_acceptable(
+        "fn wire_injected(\
+            surface: ActionSurface<'_>, \
+            dispatch: impl Fn(&MainWindow, String, String, DropPosition) + 'static,\
+        )"
+    ));
+    assert!(!wire_signature_is_acceptable(
+        "fn wire_b(session: &EditorSession)"
+    ));
 
     for path in &sources {
         let source = std::fs::read_to_string(path).expect("read app Rust source");
         for signature in wire_signatures(&source) {
-            let stateless = [
-                "wire_game_view_actions",
-                "wire_controls_logic",
-                "fn wire_actions(&self, surface: ActionSurface<'_>)",
-            ]
-            .iter()
-            .any(|name| signature.contains(name));
             assert!(
-                stateless || signature.contains("&ActionContext"),
+                wire_signature_is_acceptable(signature),
                 "{} retained a loose-handle installer `{signature}`",
                 path.display()
             );
