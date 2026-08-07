@@ -190,8 +190,8 @@ impl CommandRegistry {
 
         match self.commands.get(name.as_str()).cloned() {
             Some(cmd) => {
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    match &cmd.handler {
+                let result =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &cmd.handler {
                         CommandHandler::Rust(f) => f(&args),
                         CommandHandler::World(f) => match world {
                             Some(w) => f(&args, w),
@@ -199,8 +199,7 @@ impl CommandRegistry {
                                 "command '{name}' requires engine context"
                             )),
                         },
-                    }
-                }));
+                    }));
                 match result {
                     Ok(r) => r,
                     Err(_) => CommandResult::Error(format!("command '{name}' panicked")),
