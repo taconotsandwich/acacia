@@ -6,13 +6,13 @@ format_version = 1
 [[node]]
 id = "febd67eb-aa32-4fc5-85fe-faea31130695"
 name = "Root"
-dimension = "3d"
+dimension = "general"
 
 [[node]]
 id = "0a464e26-c011-44f1-96fa-7d801c386e1c"
 name = "Ticker"
 parent = "febd67eb-aa32-4fc5-85fe-faea31130695"
-dimension = "3d"
+dimension = "general"
 
 [node.scripts."game_scripts::Ticker"]
 interval = 1.0
