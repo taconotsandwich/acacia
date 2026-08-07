@@ -73,9 +73,10 @@ use crate::thumbnails::ThumbnailCache;
 #[cfg(test)]
 use crate::InspectorRow;
 use crate::{
-    AssetPreviewContract, AssetStructureContract, AssetsContract, DebuggerContract, EditorBridge,
-    FloatingPanelWindow, GameViewContract, InspectorContract, LogContract, MainWindow,
-    ProfilerContract, TasksContract, TimelineContract, ViewportContract, WorldHierarchyContract,
+    AnimationContract, AssetPreviewContract, AssetStructureContract, AssetsContract,
+    DebuggerContract, EditorBridge, FloatingPanelWindow, GameViewContract, InspectorContract,
+    LogContract, MainWindow, ProfilerContract, TasksContract, TimelineContract, ViewportContract,
+    WorldHierarchyContract,
 };
 
 #[cfg(test)]
@@ -166,6 +167,7 @@ pub struct PanelSurfaces<'a> {
     viewport: ViewportContract<'a>,
     game_view: GameViewContract<'a>,
     timeline: TimelineContract<'a>,
+    animation: AnimationContract<'a>,
 }
 
 impl<'a> PanelSurfaces<'a> {
@@ -233,6 +235,11 @@ impl<'a> PanelSurfaces<'a> {
     pub(crate) fn timeline(&self) -> &TimelineContract<'a> {
         &self.timeline
     }
+
+    /// The Animation panel's lane/key rows, status, view-state and actions.
+    pub(crate) fn animation(&self) -> &AnimationContract<'a> {
+        &self.animation
+    }
 }
 
 pub trait BridgeSurface: ComponentHandle {
@@ -255,6 +262,7 @@ impl BridgeSurface for MainWindow {
             viewport: self.global::<ViewportContract>(),
             game_view: self.global::<GameViewContract>(),
             timeline: self.global::<TimelineContract>(),
+            animation: self.global::<AnimationContract>(),
         }
     }
 }
@@ -275,6 +283,7 @@ impl BridgeSurface for FloatingPanelWindow {
             viewport: self.global::<ViewportContract>(),
             game_view: self.global::<GameViewContract>(),
             timeline: self.global::<TimelineContract>(),
+            animation: self.global::<AnimationContract>(),
         }
     }
 }

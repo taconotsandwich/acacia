@@ -1,4 +1,4 @@
-import { AnimationLaneRow, AnimationKeyRow, GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
+import { GraphNodeRow, GraphPortRow, GraphPropertyRow, GraphWireRow, GraphGroupRow, GraphNoteRow, GraphCreateRow, GraphEnumRow, GraphGuideRow } from "theme.slint";
 import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, SplitterSlot, TabSlot, TemplatePresetRow, ToastEntry, WindowMenuEntry } from "bridge/models.slint";
 
 // The single bridge between the Rust editor and every panel/dock widget. Panel
@@ -7,31 +7,6 @@ import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, Spli
 // dock tree reads its data and emits its actions without prop threading, so
 // moving or re-tabbing a panel needs no per-instance re-sync.
 export global EditorBridge {
-    // --- Animation panel data (snapshot-driven) ---
-    // Populated by dock::sinks::set_animation from AnimationClip2D/3D assets.
-    in property <bool> animation-has-selection;
-    in property <string> animation-asset-name;
-    in property <string> animation-context-label;
-    in property <string> animation-status-label;
-    in property <string> animation-clip-kind;
-    in property <bool> animation-editable;
-    in property <float> animation-duration-s;
-    in property <float> animation-frame-duration-s;
-    in property <float> animation-sample-rate;
-    in property <string> animation-loop-mode;
-    in property <string> animation-repeat-count;
-    in property <string> animation-direction;
-    in property <int> animation-key-count;
-    in property <[AnimationLaneRow]> animation-lane-rows;
-    in property <[AnimationKeyRow]> animation-key-rows;
-    in-out property <float> animation-playhead-s;
-    in-out property <int> animation-selected-key-index: -1;
-    in-out property <string> animation-selected-key-label;
-    in-out property <string> animation-selected-key-value;
-    in-out property <string> animation-selected-key-source;
-    in-out property <float> animation-selected-key-time-s;
-    in-out property <float> animation-selected-key-duration-s;
-
     // --- Graph authoring panel (editor/build only) ---
     // Rows are projections of the open Graph source, painted natively. Transient
     // hover/focus/control state lives in the panel's own widgets; no such state

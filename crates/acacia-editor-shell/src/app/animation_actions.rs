@@ -10,9 +10,10 @@ use super::ActionContext;
 
 pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &ActionContext) {
     let window = surface.main_window();
-    let bridge = surface.global::<crate::EditorActions>();
+    let actions = surface.global::<crate::EditorActions>();
+    let animation = surface.global::<crate::AnimationContract>();
 
-    bridge.on_create_animation_clip({
+    actions.on_create_animation_clip({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -40,7 +41,7 @@ pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &Actio
         }
     });
 
-    bridge.on_animation_set_sample_rate({
+    animation.on_animation_set_sample_rate({
         let context = context.clone();
         let weak = window.as_weak();
         move |value| {
@@ -80,7 +81,7 @@ pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &Actio
         }
     });
 
-    bridge.on_animation_set_key_duration({
+    animation.on_animation_set_key_duration({
         let context = context.clone();
         let weak = window.as_weak();
         move |index, value| {

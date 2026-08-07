@@ -4,9 +4,9 @@ use slint::ComponentHandle;
 use crate::dock::sinks::BridgeSurface;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
-    dock, AssetPreviewContract, AssetStructureContract, AssetsContract, EditorBridge,
-    FloatingPanelWindow, GameViewContract, InspectorContract, LogContract, MainWindow,
-    TimelineContract, ViewportContract, WorldHierarchyContract,
+    dock, AnimationContract, AssetPreviewContract, AssetStructureContract, AssetsContract,
+    EditorBridge, FloatingPanelWindow, GameViewContract, InspectorContract, LogContract,
+    MainWindow, TimelineContract, ViewportContract, WorldHierarchyContract,
 };
 
 /// Mirror MAIN's UI-owned view state onto one floating panel window.
@@ -38,6 +38,7 @@ pub(super) fn copy_panel_view_state(source: &MainWindow, target: &FloatingPanelW
     copy_viewport_view_state(source_surfaces.viewport(), target_surfaces.viewport());
     copy_game_view_state(source_surfaces.game_view(), target_surfaces.game_view());
     copy_timeline_view_state(source_surfaces.timeline(), target_surfaces.timeline());
+    copy_animation_view_state(source_surfaces.animation(), target_surfaces.animation());
 }
 
 fn copy_world_hierarchy_view_state(
@@ -133,6 +134,16 @@ fn copy_timeline_view_state(source: &TimelineContract<'_>, target: &TimelineCont
     target.set_timeline_drag_anchor_x(source.get_timeline_drag_anchor_x());
     target.set_timeline_drag_origin_start_s(source.get_timeline_drag_origin_start_s());
     target.set_timeline_drag_origin_duration_s(source.get_timeline_drag_origin_duration_s());
+}
+
+fn copy_animation_view_state(source: &AnimationContract<'_>, target: &AnimationContract<'_>) {
+    target.set_animation_playhead_s(source.get_animation_playhead_s());
+    target.set_animation_selected_key_index(source.get_animation_selected_key_index());
+    target.set_animation_selected_key_label(source.get_animation_selected_key_label());
+    target.set_animation_selected_key_value(source.get_animation_selected_key_value());
+    target.set_animation_selected_key_source(source.get_animation_selected_key_source());
+    target.set_animation_selected_key_time_s(source.get_animation_selected_key_time_s());
+    target.set_animation_selected_key_duration_s(source.get_animation_selected_key_duration_s());
 }
 
 fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
