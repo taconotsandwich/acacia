@@ -1,7 +1,5 @@
 pub mod access;
 pub mod active;
-#[cfg(any(feature = "authoring", test))]
-pub mod asset_database;
 pub mod asset_registry;
 pub mod async_ops;
 #[cfg(feature = "dimension-2d")]
