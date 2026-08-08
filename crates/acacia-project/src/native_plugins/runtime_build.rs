@@ -82,11 +82,15 @@ pub fn build_runtime_plugin_dylibs(
         // an inherited `CARGO_TARGET_DIR`, or a `build.target-dir` in a cargo
         // config above the crate, would otherwise divert the library away from
         // the one path the play backend looks in, and play would keep reporting
-        // an unbuilt plugin after a successful build.
+        // an unbuilt plugin after a successful build. An inherited
+        // `CARGO_BUILD_TARGET` diverts it exactly the same way - it moves the
+        // output under a target triple - so the host build documented above is
+        // restored by clearing it rather than by passing `--target`.
         command
             .arg("build")
             .arg("--target-dir")
             .arg(plugin.crate_dir.join("target"))
+            .env_remove("CARGO_BUILD_TARGET")
             .current_dir(&plugin.crate_dir);
         // Play mode runs the client half of a project, so the plugin must be
         // compiled without the server role's environment and features.
