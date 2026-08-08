@@ -48,8 +48,6 @@ pub use acacia_render2d as render2d;
 pub use acacia_render3d as render3d;
 #[cfg(feature = "acacia-render")]
 pub use acacia_shader as shader;
-#[cfg(feature = "acacia-render3d")]
-pub use acacia_skybox as skybox;
 #[cfg(feature = "acacia-tilemap")]
 pub use acacia_tilemap as tilemap;
 #[cfg(feature = "acacia-ui")]

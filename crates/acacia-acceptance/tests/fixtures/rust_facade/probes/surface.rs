@@ -31,7 +31,6 @@ use acacia::{
     render2d::Camera2D,
     render3d::Camera3D,
     shader::ComputeShaderMetadata,
-    skybox::Skybox,
     storage::PersistenceManager,
     terrain::TerrainData,
     tilemap::Tilemap,

@@ -267,7 +267,7 @@ editor_manifest_feature_entries = ["dep:acacia-render3d", "acacia-render3d/autho
 editor_runtime_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d", "acacia-animation3d?/runtime-render", "acacia-runtime/acacia-render3d"]
 editor_shell_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d", "acacia-post/post3d", "acacia-animation3d?/runtime-render", "acacia-editor?/editor-package-acacia-render3d", "acacia-editor-manifest/editor-package-acacia-render3d", "acacia-editor-runtime/editor-package-acacia-render3d"]
 facade_features = ["acacia-render3d"]
-facade_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-post/post3d", "dep:acacia-render3d", "dep:acacia-skybox", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-animation3d?/runtime-render"]
+facade_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-post/post3d", "dep:acacia-render3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-animation3d?/runtime-render"]
 
 [[packages]]
 id = "acacia-import-gltf"

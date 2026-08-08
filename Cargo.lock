@@ -55,7 +55,6 @@ dependencies = [
  "acacia-render2d",
  "acacia-render3d",
  "acacia-shader",
- "acacia-skybox",
  "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",

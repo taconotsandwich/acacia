@@ -50,7 +50,6 @@ acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
-acacia-skybox = { path = "../acacia-skybox", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
@@ -114,7 +113,6 @@ acacia-render3d = [
     "dep:acacia-mesh",
     "acacia-post/post3d",
     "dep:acacia-render3d",
-    "dep:acacia-skybox",
     "acacia-app/dimension-3d",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",

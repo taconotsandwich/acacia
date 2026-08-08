@@ -45,7 +45,6 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "dep:acacia-mesh",
                 "acacia-post/post3d",
                 "dep:acacia-render3d",
-                "dep:acacia-skybox",
                 "acacia-app/dimension-3d",
                 "acacia-ecs/dimension-3d",
                 "acacia-node/dimension-3d",
