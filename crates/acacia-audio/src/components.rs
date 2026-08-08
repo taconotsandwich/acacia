@@ -79,7 +79,20 @@ impl AudioSourceSettings {
 }
 
 #[derive(Debug, Clone, Default)]
+#[cfg_attr(
+    feature = "dimension-3d",
+    derive(acacia_node::NodeComponent),
+    node_component(
+        key = "acacia.audio.AudioSource3D",
+        category = Audio,
+        dimension = Requires3D
+    )
+)]
 pub struct AudioSource3D {
+    #[cfg_attr(
+        feature = "dimension-3d",
+        node_component(group = crate::node_descriptors::AudioSourceSettingsFields)
+    )]
     pub settings: AudioSourceSettings,
 }
 
@@ -98,7 +111,20 @@ impl std::ops::DerefMut for AudioSource3D {
 }
 
 #[derive(Debug, Clone, Default)]
+#[cfg_attr(
+    feature = "dimension-2d",
+    derive(acacia_node::NodeComponent),
+    node_component(
+        key = "acacia.audio.AudioSource2D",
+        category = Audio,
+        dimension = Requires2D
+    )
+)]
 pub struct AudioSource2D {
+    #[cfg_attr(
+        feature = "dimension-2d",
+        node_component(group = crate::node_descriptors::AudioSourceSettingsFields)
+    )]
     pub settings: AudioSourceSettings,
 }
 
@@ -117,45 +143,27 @@ impl std::ops::DerefMut for AudioSource2D {
 }
 
 pub trait AudioSourceComponent: acacia_ecs::Component + Clone + Default {
-    const COMPONENT_NAME: &'static str;
-    const DISPLAY_NAME: &'static str;
-
     fn settings(&self) -> &AudioSourceSettings;
     fn settings_mut(&mut self) -> &mut AudioSourceSettings;
-    fn from_settings(settings: AudioSourceSettings) -> Self;
 }
 
 impl AudioSourceComponent for AudioSource3D {
-    const COMPONENT_NAME: &'static str = "AudioSource3D";
-    const DISPLAY_NAME: &'static str = "Audio Source 3D";
-
     fn settings(&self) -> &AudioSourceSettings {
         &self.settings
     }
 
     fn settings_mut(&mut self) -> &mut AudioSourceSettings {
         &mut self.settings
-    }
-
-    fn from_settings(settings: AudioSourceSettings) -> Self {
-        Self { settings }
     }
 }
 
 impl AudioSourceComponent for AudioSource2D {
-    const COMPONENT_NAME: &'static str = "AudioSource2D";
-    const DISPLAY_NAME: &'static str = "Audio Source 2D";
-
     fn settings(&self) -> &AudioSourceSettings {
         &self.settings
     }
 
     fn settings_mut(&mut self) -> &mut AudioSourceSettings {
         &mut self.settings
-    }
-
-    fn from_settings(settings: AudioSourceSettings) -> Self {
-        Self { settings }
     }
 }
 
