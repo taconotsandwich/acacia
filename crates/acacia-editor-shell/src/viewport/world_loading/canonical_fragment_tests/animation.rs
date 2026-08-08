@@ -122,18 +122,22 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     for (id, bytes, type_name) in [
         (
             skeleton_id,
-            bincode::serialize(&skeleton).unwrap(),
+            acacia_animation3d::asset_codec::encode(&skeleton).unwrap(),
             "Skeleton",
         ),
-        (skin_id, bincode::serialize(&skin).unwrap(), "Skin"),
+        (
+            skin_id,
+            acacia_animation3d::asset_codec::encode(&skin).unwrap(),
+            "Skin",
+        ),
         (
             morph_id,
-            bincode::serialize(&morph).unwrap(),
+            acacia_animation3d::asset_codec::encode(&morph).unwrap(),
             "MorphTargetData",
         ),
         (
             clip_id,
-            bincode::serialize(&clip).unwrap(),
+            acacia_animation3d::asset_codec::encode(&clip).unwrap(),
             "AnimationClip3D",
         ),
         (
@@ -284,7 +288,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         skeleton_id,
         None,
         "Skeleton",
-        &bincode::serialize(&replacement).unwrap(),
+        &acacia_animation3d::asset_codec::encode(&replacement).unwrap(),
     );
     write_manifest_output(
         project.path(),
@@ -293,7 +297,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         clip_id,
         None,
         "AnimationClip3D",
-        &bincode::serialize(&replacement_clip).unwrap(),
+        &acacia_animation3d::asset_codec::encode(&replacement_clip).unwrap(),
     );
     renderer
         .refresh_imported_assets(&[skeleton_id, clip_id], &[])

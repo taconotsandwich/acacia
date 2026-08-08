@@ -180,7 +180,7 @@ fn server_with_clips(clips: &[AnimationClip3D]) -> AssetServer {
     let mut server = AssetServer::new();
     server.register_loader(AnimationClip3DLoader);
     for clip in clips {
-        let bytes = bincode::serialize(clip).expect("serialize clip");
+        let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
         let handle = server.load_from_bytes::<AnimationClip3D>(clip.skeleton_id, &bytes);
         assert_eq!(handle.state(), HandleState::Loaded);
     }

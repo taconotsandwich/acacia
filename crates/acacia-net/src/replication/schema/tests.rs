@@ -65,25 +65,25 @@ fn rows_must_be_strictly_sorted_unique_and_nonzero() {
 #[test]
 fn wire_rows_reject_an_over_limit_length_before_allocation() {
     let bytes = ((MAX_SCRIPT_SCHEMA_ROWS + 1) as u64).to_le_bytes();
-    assert!(bincode::deserialize::<ScriptSchemaRows>(&bytes).is_err());
+    assert!(crate::core::codec::decode_bounded_str::<ScriptSchemaRows>(&bytes).is_err());
 }
 
 #[test]
 fn offer_deserialization_rejects_a_tampered_digest() {
     let schema = try_schema(rows()).unwrap();
     let offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
-    let mut bytes = bincode::serialize(&offer).unwrap();
+    let mut bytes = crate::core::codec::encode_bounded_str(&offer).unwrap();
     bytes[8] ^= 1;
-    assert!(bincode::deserialize::<ScriptSchemaOffer>(&bytes).is_err());
+    assert!(crate::core::codec::decode_bounded_str::<ScriptSchemaOffer>(&bytes).is_err());
 }
 
 #[test]
 fn offer_deserialization_rejects_a_tampered_reference_schema_digest() {
     let schema = try_schema(rows()).unwrap();
     let offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
-    let mut bytes = bincode::serialize(&offer).unwrap();
+    let mut bytes = crate::core::codec::encode_bounded_str(&offer).unwrap();
     bytes[std::mem::size_of::<u64>() + std::mem::size_of::<u128>()] ^= 1;
-    assert!(bincode::deserialize::<ScriptSchemaOffer>(&bytes).is_err());
+    assert!(crate::core::codec::decode_bounded_str::<ScriptSchemaOffer>(&bytes).is_err());
 }
 
 #[test]

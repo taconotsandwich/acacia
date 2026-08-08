@@ -254,7 +254,6 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optiona
 # types (e.g. `HeightmapFormat`), never the GPU/render half.
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-terrain-import = { path = "../acacia-terrain-import", optional = true }
-bincode.workspace = true
 thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true

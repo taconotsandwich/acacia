@@ -297,7 +297,7 @@ fn typed_decode_is_skipped_when_global_wire_budget_is_full() {
         .store(TYPED_INBOX_GLOBAL_BYTE_CAPACITY, Ordering::Relaxed);
 
     DECODE_CALLS.store(0, Ordering::Relaxed);
-    let payload = bincode::serialize(&DecodeProbe(9)).unwrap();
+    let payload = crate::core::codec::encode_bounded_str(&DecodeProbe(9)).unwrap();
     let header = FrameHeader {
         flags: 0,
         channel: ChannelKind::ReliableOrdered,

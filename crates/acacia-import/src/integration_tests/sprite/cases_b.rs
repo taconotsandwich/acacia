@@ -342,7 +342,7 @@ value = 1.0
         .expect("resolve 3D animation output")
         .expect("3D animation manifest output");
     let bytes = fs::read(animation_output).expect("read animclip");
-    let clip: AnimationClip3D = bincode::deserialize(&bytes).expect("decode AnimationClip3D");
+    let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).expect("decode AnimationClip3D");
 
     assert_eq!(clip.duration, 1.0);
     assert_eq!(clip.sample_rate, 30.0);

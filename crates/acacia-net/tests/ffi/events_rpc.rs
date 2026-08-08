@@ -251,7 +251,7 @@ fn rpc_send_single_round_trip() {
         seq: 1234,
         text: "rpc-via-ffi".into(),
     };
-    let payload = bincode::serialize(&msg).unwrap();
+    let payload = acacia_net::core::codec::encode_bounded_str(&msg).unwrap();
 
     set_world_ptr(&mut client.world as *mut acacia_ecs::World);
     // target_kind = 0 (Single)

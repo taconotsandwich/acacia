@@ -133,8 +133,9 @@ mod tests {
     #[test]
     fn snapshot_round_trip_via_bincode() {
         let snap = ServerSnapshot::new(InputSeq(42), MockState { x: 7 });
-        let bytes = bincode::serialize(&snap).unwrap();
-        let back: ServerSnapshot<MockState> = bincode::deserialize(&bytes).unwrap();
+        let bytes = crate::core::codec::encode_bounded_str(&snap).unwrap();
+        let back: ServerSnapshot<MockState> =
+            crate::core::codec::decode_bounded_str(&bytes).unwrap();
         assert_eq!(snap, back);
     }
 }

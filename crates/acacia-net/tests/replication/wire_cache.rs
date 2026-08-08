@@ -3,12 +3,12 @@ use super::*;
 // ---------------------------------------------------------------------------
 // bincode wire-format size cap on Vec<_> length headers.
 //
-// bincode 1.x's default `deserialize` has no upper bound on declared
-// sequence lengths. A hostile peer can ship a frame whose internal
+// An unlimited bincode config puts no upper bound on declared sequence
+// lengths. A hostile peer can ship a frame whose internal
 // `entries: Vec<DeltaEntry>` length-prefix claims, say, 1e6 -- bincode
 // pre-allocates `Vec::with_capacity(1e6)` before validating that the
 // remaining bytes can actually fill it, which is a cheap DoS amplification
-// vector. Our shared `bounded_bincode_options()` caps total decoded bytes
+// vector. Our shared `bounded_bincode_config()` caps total decoded bytes
 // at MAX_APPLICATION_PAYLOAD_BYTES so the worst case is bounded per frame.
 // ---------------------------------------------------------------------------
 
@@ -32,9 +32,9 @@ fn replication_wire_rejects_oversize_vec_header() {
             payload: vec![],
         }],
     };
-    let mut bytes = bincode::serialize(&msg).expect("serialize");
+    let mut bytes = acacia_net::core::codec::encode_bounded_str(&msg).expect("serialize");
 
-    // Layout (bincode 1.x, fixed-int, little-endian):
+    // Layout (fixed-int, little-endian):
     //   bytes[0..4]   = tick (u32)
     //   bytes[4..12]  = spawns.len() (u64)
     //   bytes[12..20] = spawns[0]

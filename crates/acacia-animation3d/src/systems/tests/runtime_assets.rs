@@ -119,7 +119,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     ))
     .unwrap();
     let mut provider = MemoryProvider::new();
-    provider.insert(clip_id, bincode::serialize(&clip).expect("serialize clip"));
+    provider.insert(clip_id, crate::asset_codec::encode(&clip).expect("serialize clip"));
     let mut server = AssetServer::new();
     server.register_loader(AnimationClip3DLoader);
     server.add_catalog(catalog);
@@ -418,7 +418,7 @@ fn animation_evaluate_adopts_asset_server_skeleton_handle() {
 
     let skeleton = make_test_skeleton(2);
     let skeleton_id = AssetId::new();
-    let bytes = bincode::serialize(&skeleton).unwrap();
+    let bytes = crate::asset_codec::encode(&skeleton).unwrap();
     let loaded = app
         .world
         .resource_mut::<AssetServer>()

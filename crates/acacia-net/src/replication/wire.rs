@@ -220,8 +220,8 @@ mod tests {
             entries: Vec::new(),
         };
 
-        let bytes = bincode::serialize(&message).unwrap();
-        let decoded: ReplicationMessage = bincode::deserialize(&bytes).unwrap();
+        let bytes = crate::core::codec::encode_bounded_str(&message).unwrap();
+        let decoded: ReplicationMessage = crate::core::codec::decode_bounded_str(&bytes).unwrap();
 
         assert_eq!(decoded, message);
     }
@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn network_entity_id_rejects_zero_on_the_wire() {
         let bytes = 0u64.to_le_bytes();
-        assert!(bincode::deserialize::<NetworkEntityId>(&bytes).is_err());
+        assert!(crate::core::codec::decode_bounded_str::<NetworkEntityId>(&bytes).is_err());
     }
 
     #[test]
@@ -260,7 +260,7 @@ mod tests {
                 },
             ],
         };
-        let encoded = bincode::serialize(&message).unwrap();
+        let encoded = crate::core::codec::encode_bounded_str(&message).unwrap();
 
         assert_eq!(message.encoded_payload_len(), encoded.len());
         assert_eq!(

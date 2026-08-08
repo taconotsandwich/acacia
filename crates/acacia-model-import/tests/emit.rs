@@ -435,7 +435,7 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
         .find(|output| output.subasset.as_deref() == Some("skin/0.acskin"))
         .expect("skin output");
     let bytes = std::fs::read(&skin_output.output_path).unwrap();
-    let skin: Skin = bincode::deserialize(&bytes).unwrap();
+    let skin: Skin = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
 
     let influence = &skin.influences[0];
     // Top four weights by magnitude: 0.30, 0.25, 0.20, 0.10 (from joints

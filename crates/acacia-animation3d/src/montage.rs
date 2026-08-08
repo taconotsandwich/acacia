@@ -98,8 +98,8 @@ impl AssetLoader for MontageLoader {
     type Asset = Montage;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Montage, AssetError> {
-        let montage: Montage =
-            bincode::deserialize(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        let montage: Montage = crate::asset_codec::decode(bytes)
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
         for section in &montage.sections {
             if section.clip_id != AssetId::NIL {
                 ctx.add_dependency(section.clip_id);

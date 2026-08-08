@@ -60,7 +60,7 @@ fn test_evaluate_single_entity_samples_loaded_clip() {
     };
     let mut server = AssetServer::new();
     server.register_loader(AnimationClip3DLoader);
-    let bytes = bincode::serialize(&clip).expect("serialize clip");
+    let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
     assert_eq!(handle.state(), HandleState::Loaded);
 
@@ -343,11 +343,11 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
         ],
     );
     for clip in [&source, &montage_clip] {
-        let bytes = bincode::serialize(clip).expect("serialize clip");
+        let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
         let handle = server.load_from_bytes::<AnimationClip3D>(clip.skeleton_id, &bytes);
         assert_eq!(handle.state(), HandleState::Loaded);
     }
-    let montage_bytes = bincode::serialize(&montage).expect("serialize montage");
+    let montage_bytes = crate::asset_codec::encode(&montage).expect("serialize montage");
     let montage_handle = server.load_from_bytes::<Montage>(montage_id, &montage_bytes);
     server.process_dependencies();
     assert_eq!(montage_handle.state(), HandleState::Loaded);
@@ -442,10 +442,10 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
             ),
         ],
     );
-    let clip_bytes = bincode::serialize(&clip).expect("serialize clip");
+    let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
     assert_eq!(clip_handle.state(), HandleState::Loaded);
-    let database_bytes = bincode::serialize(&database).expect("serialize motion database");
+    let database_bytes = crate::asset_codec::encode(&database).expect("serialize motion database");
     let database_handle = server.load_from_bytes::<MotionDatabase>(db_id, &database_bytes);
     server.process_dependencies();
     assert_eq!(database_handle.state(), HandleState::Loaded);
@@ -541,7 +541,7 @@ fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
     };
     let mut server = AssetServer::new();
     server.register_loader(AnimationClip3DLoader);
-    let bytes = bincode::serialize(&clip).expect("serialize clip");
+    let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
     assert_eq!(handle.state(), HandleState::Loaded);
 

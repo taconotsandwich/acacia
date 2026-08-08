@@ -84,7 +84,6 @@ dependencies = [
  "acacia-validation",
  "acacia-window",
  "base64 0.23.1",
- "bincode 1.3.3",
  "cucumber",
  "futures",
  "glam 0.30.10",
@@ -137,7 +136,7 @@ dependencies = [
  "acacia-physics3d",
  "acacia-reflect",
  "acacia-render3d",
- "bincode 1.3.3",
+ "bincode",
  "bytemuck",
  "glam 0.30.10",
  "proptest",
@@ -752,7 +751,6 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "base64 0.23.1",
- "bincode 1.3.3",
  "glam 0.30.10",
  "image",
  "objc2 0.6.4",
@@ -803,7 +801,6 @@ dependencies = [
  "acacia-model-import",
  "acacia-node",
  "acacia-ufbx",
- "bincode 1.3.3",
  "tempfile",
  "toml 0.8.23",
  "ufbx",
@@ -830,7 +827,6 @@ dependencies = [
  "acacia-model-import",
  "acacia-node",
  "base64 0.23.1",
- "bincode 1.3.3",
  "glam 0.30.10",
  "gltf",
  "serde_json",
@@ -990,7 +986,6 @@ dependencies = [
  "acacia-tilemap",
  "acacia-video",
  "base64 0.23.1",
- "bincode 1.3.3",
  "crunch",
  "flate2",
  "flume",
@@ -1247,7 +1242,6 @@ dependencies = [
  "acacia-core",
  "acacia-mesh",
  "acacia-node",
- "bincode 1.3.3",
  "glam 0.30.10",
  "serde",
  "tempfile",
@@ -1295,7 +1289,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-net-derive",
  "acacia-scripting-core",
- "bincode 1.3.3",
+ "bincode",
  "bytes",
  "criterion",
  "flume",
@@ -2977,15 +2971,6 @@ name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
-
-[[package]]
-name = "bincode"
-version = "1.3.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1f45e9417d87227c7a56d22e471c6206462cba514c7590c09aff4cf6d1ddcad"
-dependencies = [
- "serde",
-]
 
 [[package]]
 name = "bincode"
@@ -10754,7 +10739,7 @@ version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "898160f1dfd383b4e92e17f0512a7d62f3c51c44937b23b6ffc3a1614a8eaccd"
 dependencies = [
- "bincode 2.0.1",
+ "bincode",
  "serde",
 ]
 

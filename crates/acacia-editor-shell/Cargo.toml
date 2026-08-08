@@ -113,7 +113,6 @@ raw-window-handle = "=0.6.2"
 acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
-bincode = { workspace = true }
 syn = { version = "=2.0.118", features = ["full", "parsing", "visit"] }
 tempfile = { workspace = true }
 uuid = { workspace = true }
