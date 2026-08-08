@@ -13,7 +13,6 @@
 
 # Acacia
 .acacia-cache/
-**/.acacia/imports/
 
 # Generated
 /images/
