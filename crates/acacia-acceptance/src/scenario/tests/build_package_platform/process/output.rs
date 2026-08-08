@@ -6,7 +6,7 @@ pub(in crate::scenario::tests::build_package_platform) use crate::scenario::proc
 mod tests {
     use std::{
         env,
-        process::Command,
+        process::{Command, Stdio},
         thread,
         time::{Duration, Instant},
     };
@@ -93,6 +93,9 @@ mod tests {
                         "--test-threads=1",
                     ])
                     .env(HELPER_MODE, "descendant")
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::inherit())
+                    .stderr(Stdio::inherit())
                     .spawn()
                     .unwrap();
                 if fail_root {
