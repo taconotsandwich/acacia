@@ -369,6 +369,21 @@ scripts = ["dotnet/{pascal_name}/**/*.cs"]
     Ok(())
 }
 
+/// Run one `git` step inside `package_dir`, inheriting stdio.
+///
+/// Returns whether the command exited successfully rather than erroring on a
+/// non-zero exit, because the publish sequence treats a failed step differently
+/// depending on which one it is: the commit steps abort, the push only warns.
+/// `label` names the step when the process cannot be spawned at all.
+fn run_git(package_dir: &Path, args: &[&str], label: &str) -> Result<bool, CliError> {
+    let status = std::process::Command::new("git")
+        .args(args)
+        .current_dir(package_dir)
+        .status()
+        .map_err(|e| CliError::Other(format!("{label} failed: {e}")))?;
+    Ok(status.success())
+}
+
 pub fn cmd_pkg_publish(package_dir: &Path, version: &str) -> Result<(), CliError> {
     // 1. Validate package.toml
     let manifest = PackageManifest::load(package_dir).map_err(pkg_err)?;
@@ -403,45 +418,29 @@ pub fn cmd_pkg_publish(package_dir: &Path, version: &str) -> Result<(), CliError
     std::fs::write(&toml_path, doc.to_string())?;
 
     // 3. Commit the version bump
-    let status = std::process::Command::new("git")
-        .args(["add", "package.toml"])
-        .current_dir(package_dir)
-        .status()
-        .map_err(|e| CliError::Other(format!("git add failed: {e}")))?;
-    if !status.success() {
+    if !run_git(package_dir, &["add", "package.toml"], "git add")? {
         return Err(CliError::Other("git add package.toml failed".to_string()));
     }
 
     let commit_msg = format!("Release v{version}");
-    let status = std::process::Command::new("git")
-        .args(["commit", "-m", &commit_msg])
-        .current_dir(package_dir)
-        .status()
-        .map_err(|e| CliError::Other(format!("git commit failed: {e}")))?;
-    if !status.success() {
+    if !run_git(package_dir, &["commit", "-m", &commit_msg], "git commit")? {
         return Err(CliError::Other("git commit failed".to_string()));
     }
 
     // 4. Create git tag
     let tag_name = format!("v{version}");
-    let status = std::process::Command::new("git")
-        .args(["tag", &tag_name])
-        .current_dir(package_dir)
-        .status()
-        .map_err(|e| CliError::Other(format!("git tag failed: {e}")))?;
-    if !status.success() {
+    if !run_git(package_dir, &["tag", &tag_name], "git tag")? {
         return Err(CliError::Other(format!(
             "git tag {tag_name} failed (tag may already exist)"
         )));
     }
 
     // 5. Push commit + tag to origin
-    let status = std::process::Command::new("git")
-        .args(["push", "origin", "HEAD", "--tags"])
-        .current_dir(package_dir)
-        .status()
-        .map_err(|e| CliError::Other(format!("git push failed: {e}")))?;
-    if !status.success() {
+    if !run_git(
+        package_dir,
+        &["push", "origin", "HEAD", "--tags"],
+        "git push",
+    )? {
         eprintln!("WARNING: git push failed. Tag {tag_name} created locally but not pushed.");
     }
 
