@@ -41,12 +41,12 @@ fn dev_bin_suite() -> LibtestSuite {
             LibtestOutcome::new(required.clone(), 553)
                 .with_expected_ignored(ignored.clone())
                 .with_passed_inventory_digest(
-                    "c5a10942c02ef80fd697efac4a417fdb9f73a7035d47470e8e563126514078b8",
+                    "fecc1bc3ef4fd93c13725297f657ad2b542d4b915ad0b80182294e0c67f207c6",
                 ),
             LibtestOutcome::new(required, 557)
                 .with_expected_ignored(ignored)
                 .with_passed_inventory_digest(
-                    "65085a9c7565424c4f21058ad05985349ce2c49913971e606de5a5124286b2c3",
+                    "c76c30e2f4b944eece6ed342b273bfc22632b7b5cf3da4633cfde1152d0f5663",
                 ),
         ),
     )
