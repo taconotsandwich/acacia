@@ -78,7 +78,6 @@ fn main() {
     existing_public_symbol::<Camera2D>();
     existing_public_symbol::<Camera3D>();
     existing_public_symbol::<ComputeShaderMetadata>();
-    existing_public_symbol::<Skybox>();
     existing_public_symbol::<PersistenceManager>();
     existing_public_symbol::<TerrainData>();
     existing_public_symbol::<Tilemap>();
