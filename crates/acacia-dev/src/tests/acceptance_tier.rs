@@ -89,7 +89,15 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         .unwrap();
     assert_eq!(
         test_worker.args,
-        vec!["run", "-p", "acacia-dev", "--", "acceptance-test-worker"]
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            "target/acacia-dev/acceptance-producer",
+            "--",
+            "acceptance-test-worker",
+        ]
     );
     let wasm_bindgen = steps
         .iter()
@@ -97,7 +105,15 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         .unwrap();
     assert_eq!(
         wasm_bindgen.args,
-        vec!["run", "-p", "acacia-dev", "--", "acceptance-wasm-bindgen"]
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            "target/acacia-dev/acceptance-producer",
+            "--",
+            "acceptance-wasm-bindgen",
+        ]
     );
 
     let contract = steps
@@ -259,6 +275,7 @@ fn acceptance_partitions_bind_only_the_artifacts_and_capabilities_they_consume()
             AcceptancePartition::Headless,
             vec![
                 ACCEPTANCE_ACACIA_CLI,
+                IMPORT_FIXTURE_WORKER,
                 ACCEPTANCE_TEST_WORKER,
                 ACCEPTANCE_NATIVE_SCRIPT_PROBE,
             ],

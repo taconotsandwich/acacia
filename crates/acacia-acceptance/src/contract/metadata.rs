@@ -407,7 +407,6 @@ fn required_adapter_capabilities(
             adapter,
             ScenarioAdapter::EditorNdjsonProcess
                 | ScenarioAdapter::ImportProcess
-                | ScenarioAdapter::CliProcess
                 | ScenarioAdapter::ManagedCoreclr
                 | ScenarioAdapter::ManagedNativeaot
                 | ScenarioAdapter::GpuReadback
@@ -455,7 +454,7 @@ fn optional_adapter_capabilities(
     if adapters.iter().any(|adapter| {
         matches!(
             adapter,
-            ScenarioAdapter::RuntimePlay | ScenarioAdapter::EditorUi
+            ScenarioAdapter::RuntimePlay | ScenarioAdapter::EditorUi | ScenarioAdapter::CliProcess
         )
     }) {
         optional.insert(ScenarioCapability::CompleteDescendantContainment);

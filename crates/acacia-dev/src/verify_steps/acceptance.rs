@@ -37,6 +37,7 @@ const DOTNET_ENV: &str = "ACACIA_REQUIRE_DOTNET";
 const ANDROID_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_ANDROID_TOOLCHAIN";
 const WEB_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_WEB_TOOLCHAIN";
 const TARGET_DEVICE_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
+const ACCEPTANCE_PRODUCER_TARGET: &str = "target/acacia-dev/acceptance-producer";
 
 fn acceptance_cli_step() -> Step {
     Step::command(
@@ -90,7 +91,15 @@ fn acceptance_test_worker_step() -> Step {
         "acceptance.fixture-test-worker",
         "acceptance libtest worker fixture",
         "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "acceptance-test-worker"],
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            ACCEPTANCE_PRODUCER_TARGET,
+            "--",
+            "acceptance-test-worker",
+        ],
     )
     .with_artifact_evidence()
     .producing_workspace_executable(ACCEPTANCE_TEST_WORKER)
@@ -123,7 +132,15 @@ fn acceptance_wasm_bindgen_step() -> Step {
         "acceptance.fixture-wasm-bindgen",
         "acceptance locked wasm-bindgen fixture",
         "cargo",
-        vec!["run", "-p", "acacia-dev", "--", "acceptance-wasm-bindgen"],
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            ACCEPTANCE_PRODUCER_TARGET,
+            "--",
+            "acceptance-wasm-bindgen",
+        ],
     )
     .with_artifact_evidence()
     .producing_workspace_executable(ACCEPTANCE_WASM_BINDGEN)
@@ -229,6 +246,11 @@ fn acceptance_partition_steps() -> Vec<Step> {
         headless,
         "ACACIA_ACCEPTANCE_ACACIA_PATH",
         ACCEPTANCE_ACACIA_CLI,
+    );
+    let headless = with_executable(
+        headless,
+        "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
+        IMPORT_FIXTURE_WORKER,
     );
     let headless = with_executable(
         headless,

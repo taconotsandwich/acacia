@@ -19,16 +19,28 @@ pub(in crate::scenario) fn prepare_command_environment(
     command: &mut Command,
     filesystem_root: &Path,
 ) -> Result<(), String> {
-    let cargo_home = validated_cargo_home(filesystem_root)?;
     #[cfg(unix)]
     let verify_process_token = std::env::var_os(VERIFY_PROCESS_TOKEN_ENV);
     #[cfg(not(unix))]
     let verify_process_token: Option<OsString> = None;
+    prepare_command_environment_with_verifier_token(
+        command,
+        filesystem_root,
+        verify_process_token.as_deref(),
+    )
+}
+
+pub(in crate::scenario) fn prepare_command_environment_with_verifier_token(
+    command: &mut Command,
+    filesystem_root: &Path,
+    verify_process_token: Option<&OsStr>,
+) -> Result<(), String> {
+    let cargo_home = validated_cargo_home(filesystem_root)?;
     prepare_command_environment_with_cargo_home(
         command,
         filesystem_root,
         &cargo_home,
-        verify_process_token.as_deref(),
+        verify_process_token,
     )
 }
 

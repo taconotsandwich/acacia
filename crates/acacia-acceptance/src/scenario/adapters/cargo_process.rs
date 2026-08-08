@@ -19,7 +19,7 @@ use super::{
 use crate::{CapabilityExecutionDecision, ClockControl, RandomnessControl, ScenarioAdapter};
 
 mod action;
-mod outer_owner;
+pub(super) mod outer_owner;
 mod retained_cache;
 mod retained_toolchain;
 mod scope;
@@ -116,7 +116,7 @@ impl CargoProcessAdapter {
         decision: &CapabilityExecutionDecision,
         resources: &mut ScenarioAdapterResources,
     ) -> Result<Self, String> {
-        let outer_owner = RetainedOuterProcessOwner::capture()?;
+        let outer_owner = RetainedOuterProcessOwner::capture(RESOURCE_NAME)?;
         let toolchain = RetainedRustToolchain::capture_expected(
             PathBuf::from(RETAINED_CARGO_PATH),
             PathBuf::from(RETAINED_RUSTC_PATH),
@@ -170,7 +170,7 @@ impl CargoProcessAdapter {
             cargo_build_jobs,
             cargo_profile_dev_debug,
             toolchain,
-            RetainedOuterProcessOwner::for_test(),
+            RetainedOuterProcessOwner::for_test(RESOURCE_NAME),
         )
     }
 

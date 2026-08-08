@@ -108,21 +108,19 @@ fn capability_free_adapters_reject_every_capability_as_extra() {
 
 #[test]
 fn process_boundary_adapters_require_complete_descendant_containment() {
-    for adapter in [ScenarioAdapter::ImportProcess, ScenarioAdapter::CliProcess] {
-        assert_valid_binding(
-            AcceptanceEnvironment::Headless,
-            None,
-            &[adapter],
-            &[ScenarioCapability::CompleteDescendantContainment],
-        );
-        assert_closed_binding_error(
-            AcceptanceEnvironment::Headless,
-            None,
-            &[adapter],
-            &[],
-            ScenarioCapability::CompleteDescendantContainment.as_str(),
-        );
-    }
+    assert_valid_binding(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::ImportProcess],
+        &[ScenarioCapability::CompleteDescendantContainment],
+    );
+    assert_closed_binding_error(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::ImportProcess],
+        &[],
+        ScenarioCapability::CompleteDescendantContainment.as_str(),
+    );
     assert_valid_binding(
         AcceptanceEnvironment::Editor,
         None,
@@ -142,6 +140,29 @@ fn process_boundary_adapters_require_complete_descendant_containment() {
         ],
         ScenarioCapability::Dotnet.as_str(),
     );
+    assert_valid_binding(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::CliProcess],
+        &[],
+    );
+    assert_valid_binding(
+        AcceptanceEnvironment::Headless,
+        None,
+        &[ScenarioAdapter::CliProcess],
+        &[ScenarioCapability::CompleteDescendantContainment],
+    );
+    for capability in ALL_CAPABILITIES {
+        if capability != ScenarioCapability::CompleteDescendantContainment {
+            assert_closed_binding_error(
+                AcceptanceEnvironment::Headless,
+                None,
+                &[ScenarioAdapter::CliProcess],
+                &[capability],
+                capability.as_str(),
+            );
+        }
+    }
 }
 
 #[test]

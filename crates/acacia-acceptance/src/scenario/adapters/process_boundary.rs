@@ -5,44 +5,6 @@ use crate::{
     ScenarioCapability,
 };
 
-pub(super) fn validate_process_boundary_installation(
-    adapter_name: &str,
-    clock: ClockControl,
-    randomness: RandomnessControl,
-    filesystem_root: &Path,
-    scenario_root: &Path,
-    decision: &CapabilityExecutionDecision,
-) -> Result<CapabilityProbeLease, String> {
-    validate_process_workspace_installation(
-        adapter_name,
-        clock,
-        randomness,
-        filesystem_root,
-        scenario_root,
-    )?;
-    require_available_decision(adapter_name, decision)?;
-    let leases = decision.available_leases().collect::<Vec<_>>();
-    let containment = match leases.as_slice() {
-        [lease] if lease.capability() == ScenarioCapability::CompleteDescendantContainment => {
-            (*lease).clone()
-        }
-        _ => {
-            return Err(format!(
-                "{adapter_name} requires exactly one complete-descendant-containment lease, \
-                 observed {:?}",
-                leases
-                    .iter()
-                    .map(|lease| lease.capability().as_str())
-                    .collect::<Vec<_>>()
-            ))
-        }
-    };
-    containment
-        .validate_complete_descendant_containment()
-        .map_err(|error| format!("validate process-containment lease: {error}"))?;
-    Ok(containment)
-}
-
 pub(super) fn validate_sealed_process_installation(
     adapter_name: &str,
     clock: ClockControl,
@@ -69,6 +31,42 @@ pub(super) fn validate_sealed_process_installation(
                 .map(|lease| lease.capability().as_str())
                 .collect::<Vec<_>>()
         ))
+    }
+}
+
+pub(super) fn validate_optionally_contained_process_installation(
+    adapter_name: &str,
+    clock: ClockControl,
+    randomness: RandomnessControl,
+    filesystem_root: &Path,
+    scenario_root: &Path,
+    decision: &CapabilityExecutionDecision,
+) -> Result<Option<CapabilityProbeLease>, String> {
+    validate_process_workspace_installation(
+        adapter_name,
+        clock,
+        randomness,
+        filesystem_root,
+        scenario_root,
+    )?;
+    require_available_decision(adapter_name, decision)?;
+    let leases = decision.available_leases().collect::<Vec<_>>();
+    match leases.as_slice() {
+        [] => Ok(None),
+        [containment]
+            if containment.capability()
+                == ScenarioCapability::CompleteDescendantContainment =>
+        {
+            containment.validate_complete_descendant_containment()?;
+            Ok(Some((*containment).clone()))
+        }
+        _ => Err(format!(
+            "{adapter_name} accepts only one optional complete-descendant-containment lease, observed {:?}",
+            leases
+                .iter()
+                .map(|lease| lease.capability().as_str())
+                .collect::<Vec<_>>()
+        )),
     }
 }
 

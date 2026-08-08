@@ -117,6 +117,34 @@ fn prewarm_run_step_becomes_a_package_build() {
 }
 
 #[test]
+fn prewarm_run_step_preserves_its_explicit_target_directory() {
+    let commands = derive_all(vec![test_step(
+        "acceptance test-worker producer",
+        "cargo",
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            "target/acacia-dev/acceptance-producer",
+            "--",
+            "acceptance-test-worker",
+        ],
+    )]);
+
+    assert_eq!(
+        args_of(&commands[0]),
+        [
+            "build",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            "target/acacia-dev/acceptance-producer",
+        ]
+    );
+}
+
+#[test]
 fn prewarm_build_and_check_steps_pass_through_unchanged() {
     let commands = derive_all(vec![
         test_step(

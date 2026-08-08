@@ -6,7 +6,8 @@ const VERIFY_PROCESS_TOKEN_ENV: &str = "ACACIA_VERIFY_PROCESS_TOKEN";
 const MAX_ANCESTOR_DEPTH: usize = 256;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct RetainedOuterProcessOwner {
+pub(in crate::scenario::adapters) struct RetainedOuterProcessOwner {
+    boundary: &'static str,
     token: Option<OsString>,
     validate_runtime: bool,
     #[cfg(target_os = "linux")]
@@ -18,7 +19,7 @@ pub(super) struct RetainedOuterProcessOwner {
 }
 
 impl RetainedOuterProcessOwner {
-    pub(super) fn capture() -> Result<Self, String> {
+    pub(in crate::scenario::adapters) fn capture(boundary: &'static str) -> Result<Self, String> {
         #[cfg(target_os = "linux")]
         {
             let token = std::env::var_os(VERIFY_PROCESS_TOKEN_ENV);
@@ -26,11 +27,12 @@ impl RetainedOuterProcessOwner {
             let process_group = unsafe { libc::getpgid(process_pid) };
             if process_group < 0 {
                 return Err(format!(
-                    "inspect verifier-owned process group for process {process_pid}: {}",
+                    "inspect {boundary} verifier-owned process group for process {process_pid}: {}",
                     std::io::Error::last_os_error()
                 ));
             }
             let marker_owner_pid = validate_linux_observation(
+                boundary,
                 token.as_deref(),
                 process_pid,
                 process_group,
@@ -38,6 +40,7 @@ impl RetainedOuterProcessOwner {
                 linux_owner_is_acacia_dev,
             )?;
             return Ok(Self {
+                boundary,
                 token,
                 validate_runtime: true,
                 process_pid,
@@ -47,14 +50,13 @@ impl RetainedOuterProcessOwner {
         }
         #[cfg(not(target_os = "linux"))]
         {
-            Err(
-                "cargo-process requires Linux verifier ancestry proof; this host has no reviewed complete outer containment handshake"
-                    .to_owned(),
-            )
+            Err(format!(
+                "{boundary} requires Linux verifier ancestry proof; this host has no reviewed complete outer containment handshake"
+            ))
         }
     }
 
-    pub(super) fn validate_unchanged(&self) -> Result<(), String> {
+    pub(in crate::scenario::adapters) fn validate_unchanged(&self) -> Result<(), String> {
         if !self.validate_runtime {
             return Ok(());
         }
@@ -62,17 +64,22 @@ impl RetainedOuterProcessOwner {
         {
             let token = std::env::var_os(VERIFY_PROCESS_TOKEN_ENV);
             if token != self.token {
-                return Err("outer verifier process marker changed after installation".to_owned());
+                return Err(format!(
+                    "{} outer verifier process marker changed after installation",
+                    self.boundary
+                ));
             }
             let process_pid = unsafe { libc::getpid() };
             let process_group = unsafe { libc::getpgid(process_pid) };
             if process_group < 0 {
                 return Err(format!(
-                    "reinspect verifier-owned process group for process {process_pid}: {}",
+                    "reinspect {} verifier-owned process group for process {process_pid}: {}",
+                    self.boundary,
                     std::io::Error::last_os_error()
                 ));
             }
             let marker_owner_pid = validate_linux_observation(
+                self.boundary,
                 token.as_deref(),
                 process_pid,
                 process_group,
@@ -84,21 +91,25 @@ impl RetainedOuterProcessOwner {
                 || marker_owner_pid != self.marker_owner_pid
             {
                 return Err(format!(
-                    "outer verifier process ownership changed: expected process {}, group {}, marker owner {}; observed process {process_pid}, group {process_group}, marker owner {marker_owner_pid}",
-                    self.process_pid, self.process_group, self.marker_owner_pid
+                    "{} outer verifier process ownership changed: expected process {}, group {}, marker owner {}; observed process {process_pid}, group {process_group}, marker owner {marker_owner_pid}",
+                    self.boundary,
+                    self.process_pid,
+                    self.process_group,
+                    self.marker_owner_pid
                 ));
             }
         }
         Ok(())
     }
 
-    pub(super) fn token(&self) -> Option<&OsStr> {
+    pub(in crate::scenario::adapters) fn token(&self) -> Option<&OsStr> {
         self.token.as_deref()
     }
 
     #[cfg(test)]
-    pub(super) fn for_test() -> Self {
+    pub(in crate::scenario::adapters) fn for_test(boundary: &'static str) -> Self {
         Self {
+            boundary,
             token: None,
             validate_runtime: false,
             #[cfg(target_os = "linux")]
@@ -113,16 +124,17 @@ impl RetainedOuterProcessOwner {
 
 #[cfg(any(test, target_os = "linux"))]
 fn validate_linux_observation(
+    boundary: &str,
     token: Option<&OsStr>,
     process_pid: i32,
     process_group: i32,
     mut parent_of: impl FnMut(i32) -> Result<i32, String>,
     owner_is_verifier: impl FnOnce(i32) -> Result<bool, String>,
 ) -> Result<i32, String> {
-    let marker_owner_pid = parse_marker_owner(token)?;
+    let marker_owner_pid = parse_marker_owner(boundary, token)?;
     if process_pid <= 1 || process_group <= 1 || marker_owner_pid <= 1 {
         return Err(format!(
-            "cargo-process received invalid process ownership: process {process_pid}, group {process_group}, marker owner {marker_owner_pid}"
+            "{boundary} received invalid process ownership: process {process_pid}, group {process_group}, marker owner {marker_owner_pid}"
         ));
     }
 
@@ -132,7 +144,7 @@ fn validate_linux_observation(
         let parent = parent_of(current)?;
         if parent <= 0 || parent == current {
             return Err(format!(
-                "cargo-process observed invalid parent PID {parent} for process {current}"
+                "{boundary} observed invalid parent PID {parent} for process {current}"
             ));
         }
         lineage.push(parent);
@@ -143,7 +155,7 @@ fn validate_linux_observation(
     }
     if lineage.last() != Some(&1) {
         return Err(format!(
-            "cargo-process process ancestry exceeded {MAX_ANCESTOR_DEPTH} entries"
+            "{boundary} process ancestry exceeded {MAX_ANCESTOR_DEPTH} entries"
         ));
     }
 
@@ -153,12 +165,12 @@ fn validate_linux_observation(
         .map(|position| position + 1)
         .ok_or_else(|| {
             format!(
-                "cargo-process verifier marker owner PID {marker_owner_pid} is not a live ancestor of process {process_pid}"
+                "{boundary} verifier marker owner PID {marker_owner_pid} is not a live ancestor of process {process_pid}"
             )
         })?;
     if !owner_is_verifier(marker_owner_pid)? {
         return Err(format!(
-            "cargo-process verifier marker owner PID {marker_owner_pid} is not the acacia-dev verifier executable"
+            "{boundary} verifier marker owner PID {marker_owner_pid} is not the acacia-dev verifier executable"
         ));
     }
     let group_rank = if process_group == process_pid {
@@ -170,36 +182,38 @@ fn validate_linux_observation(
             .map(|position| position + 1)
             .ok_or_else(|| {
                 format!(
-                    "cargo-process group leader PID {process_group} is not a live ancestor of process {process_pid}"
+                    "{boundary} group leader PID {process_group} is not a live ancestor of process {process_pid}"
                 )
             })?
     };
     if group_rank >= owner_rank {
         return Err(format!(
-            "cargo-process group leader PID {process_group} is not owned below verifier PID {marker_owner_pid}"
+            "{boundary} group leader PID {process_group} is not owned below verifier PID {marker_owner_pid}"
         ));
     }
     Ok(marker_owner_pid)
 }
 
 #[cfg(any(test, target_os = "linux"))]
-fn parse_marker_owner(token: Option<&OsStr>) -> Result<i32, String> {
+fn parse_marker_owner(boundary: &str, token: Option<&OsStr>) -> Result<i32, String> {
     let token = token
         .and_then(OsStr::to_str)
-        .ok_or_else(|| "cargo-process requires the Unix verifier process marker".to_owned())?;
+        .ok_or_else(|| format!("{boundary} requires the Unix verifier process marker"))?;
     let fields = token.split('-').collect::<Vec<_>>();
     let ["acacia", "verify", owner, sequence, timestamp] = fields.as_slice() else {
-        return Err("cargo-process received a malformed Unix verifier process marker".to_owned());
+        return Err(format!(
+            "{boundary} received a malformed Unix verifier process marker"
+        ));
     };
     let owner = owner
         .parse::<i32>()
-        .map_err(|_| "cargo-process verifier marker has an invalid owner PID".to_owned())?;
+        .map_err(|_| format!("{boundary} verifier marker has an invalid owner PID"))?;
     sequence
         .parse::<u64>()
-        .map_err(|_| "cargo-process verifier marker has an invalid sequence".to_owned())?;
+        .map_err(|_| format!("{boundary} verifier marker has an invalid sequence"))?;
     timestamp
         .parse::<u128>()
-        .map_err(|_| "cargo-process verifier marker has an invalid timestamp".to_owned())?;
+        .map_err(|_| format!("{boundary} verifier marker has an invalid timestamp"))?;
     Ok(owner)
 }
 
@@ -231,6 +245,8 @@ fn linux_owner_is_acacia_dev(pid: libc::pid_t) -> Result<bool, String> {
 mod tests {
     use super::*;
 
+    const BOUNDARY: &str = "sealed-process-test";
+
     fn parent_of(pid: i32) -> Result<i32, String> {
         match pid {
             73 => Ok(52),
@@ -245,38 +261,44 @@ mod tests {
     fn linux_owner_requires_marker_ancestor_and_owned_process_group() {
         let valid = OsStr::new("acacia-verify-41-2-3");
         assert_eq!(
-            validate_linux_observation(Some(valid), 73, 52, parent_of, |_| Ok(true)).unwrap(),
+            validate_linux_observation(BOUNDARY, Some(valid), 73, 52, parent_of, |_| Ok(true))
+                .unwrap(),
             41
         );
         assert!(
-            validate_linux_observation(None, 73, 52, parent_of, |_| Ok(true))
+            validate_linux_observation(BOUNDARY, None, 73, 52, parent_of, |_| Ok(true))
                 .unwrap_err()
                 .contains("requires the Unix verifier process marker")
         );
         assert!(
-            validate_linux_observation(Some(valid), 73, 70, parent_of, |_| Ok(true))
+            validate_linux_observation(BOUNDARY, Some(valid), 73, 70, parent_of, |_| Ok(true))
                 .unwrap_err()
                 .contains("group leader PID 70 is not a live ancestor")
         );
         let unrelated = OsStr::new("acacia-verify-99-2-3");
         assert!(
-            validate_linux_observation(Some(unrelated), 73, 52, parent_of, |_| Ok(true))
+            validate_linux_observation(BOUNDARY, Some(unrelated), 73, 52, parent_of, |_| Ok(true))
                 .unwrap_err()
                 .contains("is not a live ancestor")
         );
         assert!(
-            validate_linux_observation(Some(valid), 73, 52, parent_of, |_| Ok(false))
+            validate_linux_observation(BOUNDARY, Some(valid), 73, 52, parent_of, |_| Ok(false))
                 .unwrap_err()
                 .contains("is not the acacia-dev verifier executable")
         );
         let owner_as_group = OsStr::new("acacia-verify-52-2-3");
+        assert!(validate_linux_observation(
+            BOUNDARY,
+            Some(owner_as_group),
+            73,
+            52,
+            parent_of,
+            |_| Ok(true),
+        )
+        .unwrap_err()
+        .contains("is not owned below verifier"));
         assert!(
-            validate_linux_observation(Some(owner_as_group), 73, 52, parent_of, |_| Ok(true))
-                .unwrap_err()
-                .contains("is not owned below verifier")
-        );
-        assert!(
-            validate_linux_observation(Some(valid), 73, 7, parent_of, |_| Ok(true))
+            validate_linux_observation(BOUNDARY, Some(valid), 73, 7, parent_of, |_| Ok(true))
                 .unwrap_err()
                 .contains("is not owned below verifier")
         );
