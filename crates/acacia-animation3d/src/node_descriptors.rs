@@ -1,50 +1,23 @@
-//! Node descriptors and codecs for the animation components.
+//! Derived node descriptors and codecs for the animation components.
 //!
-//! The four components whose authored keys are their own field list —
-//! `SkeletonRef`, `SkinRef`, `MorphTargetRef` and `TransformAnimationTarget3D`
-//! — are described by `#[derive(NodeComponent)]` on the component, and only the
-//! one shape a field's type cannot carry stays here, as [`ImportScaleKey`].
-//!
-//! The other four still hand-write their descriptor, encoder and decoder,
-//! because what they author is not what they store. `Animator3D` authors a
-//! graph asset its decoder turns into a graph instance and a parameter layout;
-//! `PoseOutput` and `SkinningData` author a bone count that is the length of the
-//! buffer they hold, not a field of their own; and `MorphWeights` authors a
-//! nested table keyed by morph target name.
-
-use std::sync::Arc;
+//! All eight animation node components register through
+//! `#[derive(NodeComponent)]`. Field-group adapters keep their authored shapes
+//! intact where those shapes differ from runtime storage: graph instances,
+//! finite scalar inputs, length-authored buffers and name-keyed morph weights.
 
 use acacia_api_desc as desc;
-use acacia_binary::Table;
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_binary::{Table, Value};
+use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_node::node_component::field_error;
-use acacia_node::{
-    DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeComponentRegistry,
-    NodeError,
-};
+use acacia_node::node_component::{field_error, group_key};
+use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, TransformAnimationTarget3D};
+use crate::graph::eval::GraphInstance;
 use crate::graph::node::CompiledAnimationGraph;
-use crate::graph::parameter::ParameterLayout;
 use crate::morph::{MorphTargetRef, MorphWeights};
+use crate::skeleton::BoneTransform;
 use crate::skinning::SkinningData;
-
-macro_rules! animation_descriptor {
-    ($name:expr, $display_name:expr, $classification:expr, $fields:expr $(,)?) => {{
-        let name = $name;
-        let mut descriptor = desc::component_descriptor!(
-            desc::DescriptorKey::new(format!("acacia.animation.{name}")).unwrap(),
-            name,
-            $display_name,
-            desc::ComponentCategory::Animation,
-            $classification,
-            desc::ComponentDimension::Requires3D,
-        );
-        descriptor.fields = $fields;
-        descriptor
-    }};
-}
 
 /// The import scale occupies a single key, but not with the conversion `f32`'s
 /// own leaf gives it: the authored number has to be finite. It multiplies every
@@ -89,6 +62,141 @@ impl DescriptorFieldGroup for ImportScaleKey {
     }
 }
 
+pub(crate) struct FiniteF32Key;
+
+impl DescriptorFieldGroup for FiniteF32Key {
+    type Value = f32;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            desc::FieldType::F32,
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), value.encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(1.0);
+        };
+        let Some(number) = value
+            .as_float()
+            .or_else(|| value.as_integer().map(|value| value as f64))
+        else {
+            return Err(field_error(component, field, "must be a number"));
+        };
+        if !number.is_finite() {
+            return Err(field_error(component, field, "must be finite"));
+        }
+        Ok(number as f32)
+    }
+}
+
+pub(crate) struct AnimatorGraphKey;
+
+impl DescriptorFieldGroup for AnimatorGraphKey {
+    type Value = GraphInstance;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![field_descriptor(
+            field,
+            _display,
+            desc::FieldType::AssetRef { asset_type: None },
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), value.graph_id().encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let graph_id = group_key(component, field, table, AssetId::NIL)?;
+        let mut graph_instance = GraphInstance::new(graph_id, 0);
+        graph_instance.set_graph(Handle::<CompiledAnimationGraph>::new(graph_id));
+        Ok(graph_instance)
+    }
+}
+
+pub(crate) struct PoseBoneCountKey;
+
+impl DescriptorFieldGroup for PoseBoneCountKey {
+    type Value = Vec<BoneTransform>;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![field_descriptor(field, _display, desc::FieldType::U32)]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), Value::Integer(value.len() as i64));
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let bone_count = group_key::<u16>(component, field, table, 0)?;
+        Ok(vec![BoneTransform::IDENTITY; bone_count as usize])
+    }
+}
+
+pub(crate) struct SkinningBoneCountKey;
+
+impl DescriptorFieldGroup for SkinningBoneCountKey {
+    type Value = Vec<glam::Mat4>;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![field_descriptor(field, _display, desc::FieldType::U32)]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(field.to_string(), Value::Integer(value.len() as i64));
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let bone_count = group_key::<u16>(component, field, table, 0)?;
+        Ok(vec![glam::Mat4::IDENTITY; bone_count as usize])
+    }
+}
+
+pub(crate) struct MorphWeightsTable;
+
+impl DescriptorFieldGroup for MorphWeightsTable {
+    type Value = Vec<(String, f32)>;
+
+    fn group_fields(_field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        Vec::new()
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        let mut weights = Table::new();
+        for (name, weight) in value {
+            weights.insert(name.clone(), Value::Float(*weight as f64));
+        }
+        table.insert(field.to_string(), Value::Table(weights));
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(Vec::new());
+        };
+        let entries = value
+            .as_table()
+            .ok_or_else(|| field_error(component, field, "must be a table"))?;
+        let mut weights = Vec::new();
+        for (name, value) in entries {
+            let Some(weight) = value.as_float() else {
+                return Err(NodeError::ComponentDeserialize {
+                    component: component.to_string(),
+                    message: format!("morph weight '{name}' must be a float"),
+                });
+            };
+            weights.push((name.clone(), weight as f32));
+        }
+        Ok(weights)
+    }
+}
+
 pub fn register_animation_node_descriptors(registry: &mut NodeComponentRegistry) {
     register_skeleton_ref_descriptor(registry);
     register_skin_ref_descriptor(registry);
@@ -100,386 +208,40 @@ pub fn register_animation_node_descriptors(registry: &mut NodeComponentRegistry)
     register_transform_animation_target_3d_descriptor(registry);
 }
 
-/// Register the node descriptor and codecs for `SkeletonRef`.
-///
-/// The four derived registrars only hand the registration to the registry;
-/// `#[derive(NodeComponent)]` on the component builds it from the field list.
 pub fn register_skeleton_ref_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(SkeletonRef::node_component_registration());
 }
 
-/// Register the node descriptor and codecs for `SkinRef`.
 pub fn register_skin_ref_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(SkinRef::node_component_registration());
 }
 
-/// Register the node descriptor and codecs for `MorphTargetRef`.
 pub fn register_morph_target_ref_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(MorphTargetRef::node_component_registration());
 }
 
 pub fn register_morph_weights_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name: &'static str = "MorphWeights";
-    let type_id = ComponentTypeId::of::<MorphWeights>();
-
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(component) = world.get_component::<MorphWeights>(entity) else {
-            return Ok(None);
-        };
-        let mut weights = acacia_binary::Table::new();
-        for (name, weight) in &component.weights {
-            weights.insert(name.clone(), acacia_binary::Value::Float(*weight as f64));
-        }
-        let mut table = acacia_binary::Table::new();
-        table.insert("Weights".to_string(), acacia_binary::Value::Table(weights));
-        Ok(Some(acacia_binary::Value::Table(table)))
-    });
-
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
-        let table = table_value(schema_name, value)?;
-        let mut weights = Vec::new();
-        if let Some(value) = table.get("Weights") {
-            let Some(entries) = value.as_table() else {
-                return Err(NodeError::ComponentDeserialize {
-                    component: schema_name.to_string(),
-                    message: "field 'Weights' must be a table".to_string(),
-                });
-            };
-            for (name, value) in entries {
-                let Some(weight) = value.as_float() else {
-                    return Err(NodeError::ComponentDeserialize {
-                        component: schema_name.to_string(),
-                        message: format!("morph weight '{name}' must be a float"),
-                    });
-                };
-                weights.push((name.clone(), weight as f32));
-            }
-        }
-        world.add_component(entity, MorphWeights { weights });
-        Ok(())
-    });
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        schema_name,
-        animation_descriptor!(
-            "MorphWeights",
-            "Morph Weights",
-            desc::ComponentClassification::hidden_serializable(),
-            vec![],
-        ),
-        type_id,
-        deserialize_fn,
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", test))]
-    let descriptor = descriptor.with_authoring(
-        serialize_fn,
-        Some(Arc::new(|| {
-            let mut table = acacia_binary::Table::new();
-            table.insert(
-                "Weights".to_string(),
-                acacia_binary::Value::Table(acacia_binary::Table::new()),
-            );
-            Ok(acacia_binary::Value::Table(table))
-        })),
-    );
-    registry.register_custom(descriptor);
+    registry.register_custom(MorphWeights::node_component_registration());
 }
 
 pub fn register_animator3d_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name: &'static str = "Animator3D";
-    let type_id = ComponentTypeId::of::<Animator3D>();
-
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(animator) = world.get_component::<Animator3D>(entity) else {
-            return Ok(None);
-        };
-        let mut table = acacia_binary::Table::new();
-        table.insert(
-            "Graph".to_string(),
-            acacia_binary::Value::String(animator.graph_instance.graph_id().to_string()),
-        );
-        table.insert(
-            "Speed".to_string(),
-            acacia_binary::Value::Float(animator.speed as f64),
-        );
-        table.insert(
-            "Enabled".to_string(),
-            acacia_binary::Value::Boolean(animator.enabled),
-        );
-        table.insert(
-            "LodLevel".to_string(),
-            acacia_binary::Value::Integer(animator.lod_level as i64),
-        );
-        Ok(Some(acacia_binary::Value::Table(table)))
-    });
-
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
-        let table = table_value(schema_name, value)?;
-        let graph = parse_asset_id_field(schema_name, table, "Graph", AssetId::NIL)?;
-        let speed = f32_field(schema_name, table, "Speed", 1.0)?;
-        let enabled = bool_field(schema_name, table, "Enabled", true)?;
-        let lod_level = integer_field(schema_name, table, "LodLevel", 0, u8::MAX as i64)? as u8;
-        let mut animator = Animator3D::new(graph, 0, &ParameterLayout::default());
-        animator.set_graph_handle(Handle::<CompiledAnimationGraph>::new(graph));
-        animator.speed = speed;
-        animator.enabled = enabled;
-        animator.lod_level = lod_level;
-        world.add_component(entity, animator);
-        Ok(())
-    });
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        schema_name,
-        animation_descriptor!(
-            "Animator3D",
-            "Animator3D",
-            desc::ComponentClassification::authoring(),
-            vec![
-                asset_ref_field("Graph", "Graph"),
-                field("Speed", "Speed", desc::FieldType::F32),
-                field("Enabled", "Enabled", desc::FieldType::Bool),
-                field("LodLevel", "LOD Level", desc::FieldType::U32),
-            ],
-        ),
-        type_id,
-        deserialize_fn,
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", test))]
-    let descriptor = descriptor.with_authoring(
-        serialize_fn,
-        Some(Arc::new(|| Ok(default_animator_table()))),
-    );
-    registry.register_custom(descriptor);
+    registry.register_custom(Animator3D::node_component_registration());
 }
 
 pub fn register_pose_output_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name: &'static str = "PoseOutput";
-    let type_id = ComponentTypeId::of::<PoseOutput>();
-
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(component) = world.get_component::<PoseOutput>(entity) else {
-            return Ok(None);
-        };
-        Ok(Some(bone_count_table(component.local_transforms.len())))
-    });
-
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
-        let table = table_value(schema_name, value)?;
-        let bone_count = integer_field(schema_name, table, "BoneCount", 0, u16::MAX as i64)? as u16;
-        world.add_component(entity, PoseOutput::new(bone_count));
-        Ok(())
-    });
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        schema_name,
-        animation_descriptor!(
-            "PoseOutput",
-            "Pose Output",
-            desc::ComponentClassification::hidden_serializable(),
-            vec![field("BoneCount", "Bone Count", desc::FieldType::U32)],
-        ),
-        type_id,
-        deserialize_fn,
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", test))]
-    let descriptor =
-        descriptor.with_authoring(serialize_fn, Some(Arc::new(|| Ok(bone_count_table(0)))));
-    registry.register_custom(descriptor);
+    registry.register_custom(PoseOutput::node_component_registration());
 }
 
 pub fn register_skinning_data_descriptor(registry: &mut NodeComponentRegistry) {
-    let schema_name: &'static str = "SkinningData";
-    let type_id = ComponentTypeId::of::<SkinningData>();
-
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(component) = world.get_component::<SkinningData>(entity) else {
-            return Ok(None);
-        };
-        Ok(Some(bone_count_table(component.matrices.len())))
-    });
-
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
-        let table = table_value(schema_name, value)?;
-        let bone_count =
-            integer_field(schema_name, table, "BoneCount", 0, u16::MAX as i64)? as usize;
-        world.add_component(
-            entity,
-            SkinningData {
-                matrices: vec![glam::Mat4::IDENTITY; bone_count],
-            },
-        );
-        Ok(())
-    });
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        schema_name,
-        animation_descriptor!(
-            "SkinningData",
-            "Skinning Data",
-            desc::ComponentClassification::hidden_serializable(),
-            vec![field("BoneCount", "Bone Count", desc::FieldType::U32)],
-        ),
-        type_id,
-        deserialize_fn,
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", test))]
-    let descriptor =
-        descriptor.with_authoring(serialize_fn, Some(Arc::new(|| Ok(bone_count_table(0)))));
-    registry.register_custom(descriptor);
+    registry.register_custom(SkinningData::node_component_registration());
 }
 
-/// Register the node descriptor and codecs for `TransformAnimationTarget3D`.
 pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(TransformAnimationTarget3D::node_component_registration());
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
-    desc::field_descriptor!(name, _display_name, ty)
-}
-
-fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    field(
-        name,
-        display_name,
-        desc::FieldType::AssetRef { asset_type: None },
-    )
-}
-
-fn table_value<'a>(
-    component: &'static str,
-    value: &'a acacia_binary::Value,
-) -> Result<&'a acacia_binary::Table, NodeError> {
-    value
-        .as_table()
-        .ok_or_else(|| NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: "expected value table".to_string(),
-        })
-}
-
-fn parse_asset_id_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: AssetId,
-) -> Result<AssetId, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    let Some(text) = value.as_str() else {
-        return Err(NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: format!("field '{name}' must be an asset id string"),
-        });
-    };
-    text.parse::<AssetId>()
-        .map_err(|err| NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: format!("field '{name}' must be a valid asset id: {err}"),
-        })
-}
-
-fn bool_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: bool,
-) -> Result<bool, NodeError> {
-    match table.get(name) {
-        Some(acacia_binary::Value::Boolean(value)) => Ok(*value),
-        Some(_) => Err(NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: format!("field '{name}' must be a boolean"),
-        }),
-        None => Ok(default),
-    }
-}
-
-fn f32_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: f32,
-) -> Result<f32, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    let Some(value) = value
-        .as_float()
-        .or_else(|| value.as_integer().map(|value| value as f64))
-    else {
-        return Err(NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: format!("field '{name}' must be a number"),
-        });
-    };
-    if !value.is_finite() {
-        return Err(NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: format!("field '{name}' must be finite"),
-        });
-    }
-    Ok(value as f32)
-}
-
-fn integer_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: i64,
-    max: i64,
-) -> Result<i64, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    let Some(value) = value.as_integer() else {
-        return Err(NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: format!("field '{name}' must be an integer"),
-        });
-    };
-    if !(0..=max).contains(&value) {
-        return Err(NodeError::ComponentDeserialize {
-            component: component.to_string(),
-            message: format!("field '{name}' must be between 0 and {max}"),
-        });
-    }
-    Ok(value)
-}
-
-#[cfg(any(feature = "authoring", test))]
-fn bone_count_table(bone_count: usize) -> acacia_binary::Value {
-    let mut table = acacia_binary::Table::new();
-    table.insert(
-        "BoneCount".to_string(),
-        acacia_binary::Value::Integer(bone_count as i64),
-    );
-    acacia_binary::Value::Table(table)
-}
-
-#[cfg(any(feature = "authoring", test))]
-fn default_animator_table() -> acacia_binary::Value {
-    let mut table = acacia_binary::Table::new();
-    table.insert(
-        "Graph".to_string(),
-        acacia_binary::Value::String(AssetId::NIL.to_string()),
-    );
-    table.insert("Speed".to_string(), acacia_binary::Value::Float(1.0));
-    table.insert("Enabled".to_string(), acacia_binary::Value::Boolean(true));
-    table.insert("LodLevel".to_string(), acacia_binary::Value::Integer(0));
-    acacia_binary::Value::Table(table)
+fn field_descriptor(name: &str, _display_name: &str, ty: desc::FieldType) -> desc::FieldDescriptor {
+    desc::field_descriptor!(name.to_string(), _display_name.to_string(), ty)
 }
 
 #[cfg(test)]
