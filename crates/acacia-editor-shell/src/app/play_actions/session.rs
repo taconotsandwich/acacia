@@ -7,6 +7,7 @@ use slint::ComponentHandle;
 
 use crate::MainWindow;
 
+use super::super::action_surface::ActionSurface;
 use super::super::background_work::ScriptBuildStart;
 use super::super::console::{push_console_error, push_console_info};
 use super::super::play_runtime::{
@@ -130,8 +131,9 @@ fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
     }
 }
 
-pub(super) fn wire_play_session_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_play_session_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     // What the last raised prompt found out of date, so Rebuild starts exactly
     // those builds. Measured by the raiser and read by the confirm closure, which
@@ -140,7 +142,7 @@ pub(super) fn wire_play_session_actions(window: &MainWindow, context: &ActionCon
     let pending = Rc::new(Cell::new(PendingPlayBuilds::default()));
 
     install_script_rebuild_decisions(
-        window,
+        surface,
         {
             let context = context.clone();
             let pending = Rc::clone(&pending);

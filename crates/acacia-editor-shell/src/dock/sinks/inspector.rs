@@ -8,7 +8,7 @@ use acacia_editor::state::{
 use slint::{Color, Model, ModelRc, SharedString, VecModel};
 
 use crate::dock::projection::replace_model_rows;
-use crate::{EditorBridge, InspectorRow};
+use crate::{InspectorContract, InspectorRow};
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_inspector::css_asset_inspector_rows;
@@ -21,7 +21,7 @@ use super::options::{
 use super::target::{set_inspector_target, UiElementInspectorTarget};
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui_document::ui_document_inspector_rows;
-use super::vec_model;
+use super::{vec_model, PanelSurfaces};
 
 #[path = "inspector/rgba.rs"]
 mod rgba;
@@ -34,7 +34,9 @@ fn id_set(model: &ModelRc<SharedString>) -> HashSet<String> {
     model.iter().map(|value| value.to_string()).collect()
 }
 
-pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_inspector(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
+    let inspector = surfaces.inspector();
     // Build the asset/node option models once per sync; every "asset"/"node"
     // row shares the same picker model via cheap ref-count clones.
     let options = InspectorOptions::from_snapshot(snapshot);
@@ -55,9 +57,15 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
     #[cfg(feature = "editor-package-acacia-ui")]
     let ui_element_focused = ui_rows.as_ref().is_some_and(|ui_rows| {
         ui_rows.focused_element
-            && bridge.get_asset_structure_selected_asset_id().as_str()
+            && surfaces
+                .asset_structure()
+                .get_asset_structure_selected_asset_id()
+                .as_str()
                 == ui_rows.selected_asset_id.as_str()
-            && bridge.get_asset_structure_selected_id().as_str()
+            && surfaces
+                .asset_structure()
+                .get_asset_structure_selected_id()
+                .as_str()
                 == ui_rows.selected_element_id.as_str()
     });
     #[cfg(not(feature = "editor-package-acacia-ui"))]
@@ -81,16 +89,23 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
                 snapshot.inspector_debug,
             ));
         }
-        if let Some(node_rows) =
-            node_asset_inspector_rows(snapshot, bridge.get_asset_structure_selected_id().as_str())
-        {
+        if let Some(node_rows) = node_asset_inspector_rows(
+            snapshot,
+            surfaces
+                .asset_structure()
+                .get_asset_structure_selected_id()
+                .as_str(),
+        ) {
             rows.extend(node_rows);
         }
         #[cfg(feature = "editor-package-acacia-ui")]
         {
             if let Some(css_rows) = css_asset_inspector_rows(
                 snapshot,
-                bridge.get_asset_structure_selected_id().as_str(),
+                surfaces
+                    .asset_structure()
+                    .get_asset_structure_selected_id()
+                    .as_str(),
             ) {
                 rows.extend(css_rows);
             }
@@ -120,37 +135,37 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
     // to render Add Component / the multi-select notice / Open+Reimport, and
     // collapses to a 0px no-op for every non-node/non-asset target.
     rows.push(blank_inspector_row("inspector-actions"));
-    set_inspector_rows_preserving(bridge, rows);
+    set_inspector_rows_preserving(inspector, rows);
     bridge.set_selected_node_id(SharedString::from(snapshot.selected_node_id.as_str()));
     bridge.set_selected_node_name(SharedString::from(snapshot.selected_node_name.as_str()));
     bridge.set_inspector_target_id(SharedString::from(snapshot.inspector_target_id.as_str()));
     bridge.set_inspector_selection_count(snapshot.inspector_selection_count as i32);
-    bridge.set_inspector_locked(snapshot.inspector_locked);
-    bridge.set_inspector_debug(snapshot.inspector_debug);
-    set_inspector_target(bridge, snapshot, focused_ui_element_target.as_ref());
-    bridge.set_is_node_instance(snapshot.selected_is_node_instance);
-    bridge.set_node_asset_name(SharedString::from(
+    inspector.set_inspector_locked(snapshot.inspector_locked);
+    inspector.set_inspector_debug(snapshot.inspector_debug);
+    set_inspector_target(surfaces, snapshot, focused_ui_element_target.as_ref());
+    inspector.set_is_node_instance(snapshot.selected_is_node_instance);
+    inspector.set_node_asset_name(SharedString::from(
         snapshot.selected_node_asset_path.as_deref().unwrap_or(""),
     ));
-    bridge.set_component_options(vec_model(component_options(
+    inspector.set_component_options(vec_model(component_options(
         snapshot,
-        bridge.get_component_filter().as_str(),
+        inspector.get_component_filter().as_str(),
     )));
-    bridge.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
-    bridge.set_component_picker_needs_build(component_picker_needs_build(snapshot));
-    let collapsed = id_set(&bridge.get_reference_collapsed_folders());
-    bridge.set_reference_options(vec_model(reference_options(
+    inspector.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
+    inspector.set_component_picker_needs_build(component_picker_needs_build(snapshot));
+    let collapsed = id_set(&inspector.get_reference_collapsed_folders());
+    inspector.set_reference_options(vec_model(reference_options(
         snapshot,
-        bridge.get_reference_kind().as_str(),
-        bridge.get_reference_asset_kind().as_str(),
-        bridge.get_reference_filter().as_str(),
+        inspector.get_reference_kind().as_str(),
+        inspector.get_reference_asset_kind().as_str(),
+        inspector.get_reference_filter().as_str(),
         &collapsed,
     )));
 }
 
-/// Push the inspector rows while preserving the bridge's backing model handle.
+/// Push the inspector rows while preserving the contract's backing model handle.
 ///
-/// The first sync against a bridge installs a persistent [`VecModel`]; every
+/// The first sync against a contract installs a persistent [`VecModel`]; every
 /// later sync reuses that same model so a same-length refresh updates rows in
 /// place (via [`replace_model_rows`]) instead of recreating the `ModelRc`. That
 /// keeps the `ListView` delegates — and thus keyboard focus on the field being
@@ -158,15 +173,15 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
 /// model still rebuilds wholesale on a length change (selection change, fold
 /// toggle, add/remove component), where dropping focus is expected.
 ///
-/// Each bridge (the main window plus every floating panel window) owns its own
-/// model, installed lazily on its first sync — so this needs no per-window
-/// bookkeeping.
-fn set_inspector_rows_preserving(bridge: &EditorBridge, rows: Vec<InspectorRow>) {
-    let current = bridge.get_inspector_rows();
+/// Each window (the main one plus every floating panel window) carries its own
+/// copy of the contract global and so its own model, installed lazily on its
+/// first sync — this needs no per-window bookkeeping.
+fn set_inspector_rows_preserving(inspector: &InspectorContract, rows: Vec<InspectorRow>) {
+    let current = inspector.get_inspector_rows();
     if let Some(model) = current.as_any().downcast_ref::<VecModel<InspectorRow>>() {
         replace_model_rows(model, rows);
     } else {
-        bridge.set_inspector_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+        inspector.set_inspector_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
     }
 }
 

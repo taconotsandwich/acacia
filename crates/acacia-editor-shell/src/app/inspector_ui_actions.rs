@@ -1,16 +1,22 @@
 use acacia_editor::state::DropPosition;
 use slint::{ComponentHandle, Model, SharedString};
 
-use crate::{EditorBridge, MainWindow};
+use crate::{AssetStructureContract, EditorBridge};
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
 use super::{apply_refresh, ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
-pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_ui_document_inspector_actions(
+    surface: ActionSurface<'_>,
+    context: &ActionContext,
+) {
+    let window = surface.main_window();
+    let inspector = surface.global::<crate::InspectorContract>();
+    let panel = surface.global::<AssetStructureContract>();
 
-    actions.on_select_ui_element({
+    inspector.on_select_ui_element({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, element| {
@@ -18,8 +24,9 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
                 return;
             };
             let bridge = window.global::<EditorBridge>();
-            bridge.set_asset_structure_selected_asset_id(asset.clone());
-            bridge.set_asset_structure_selected_id(element.clone());
+            let panel = window.global::<AssetStructureContract>();
+            panel.set_asset_structure_selected_asset_id(asset.clone());
+            panel.set_asset_structure_selected_id(element.clone());
             bridge.set_ui_document_selected_asset_id(asset);
             bridge.set_ui_document_selected_element_id(element);
             let snapshot = context.session().borrow().snapshot();
@@ -31,7 +38,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_edit_ui_element_field({
+    inspector.on_edit_ui_element_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, element, field, value| {
@@ -39,10 +46,11 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
                 return;
             };
             let bridge = window.global::<EditorBridge>();
+            let panel = window.global::<AssetStructureContract>();
             bridge.set_ui_document_selected_asset_id(asset.clone());
             bridge.set_ui_document_selected_element_id(element.clone());
-            bridge.set_asset_structure_selected_asset_id(asset.clone());
-            bridge.set_asset_structure_selected_id(element.clone());
+            panel.set_asset_structure_selected_asset_id(asset.clone());
+            panel.set_asset_structure_selected_id(element.clone());
             let asset = asset.to_string();
             let element = element.to_string();
             let field = field.to_string();
@@ -53,7 +61,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_edit_ui_stylesheet_field({
+    inspector.on_edit_ui_stylesheet_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, href, field, value| {
@@ -61,8 +69,9 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
                 return;
             };
             let bridge = window.global::<EditorBridge>();
+            let panel = window.global::<AssetStructureContract>();
             bridge.set_ui_document_selected_asset_id(asset.clone());
-            bridge.set_asset_structure_selected_asset_id(asset.clone());
+            panel.set_asset_structure_selected_asset_id(asset.clone());
             let asset = asset.to_string();
             let href = href.to_string();
             let field = field.to_string();
@@ -73,7 +82,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_edit_ui_style_property({
+    inspector.on_edit_ui_style_property({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, element, property, value| {
@@ -81,10 +90,11 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
                 return;
             };
             let bridge = window.global::<EditorBridge>();
+            let panel = window.global::<AssetStructureContract>();
             bridge.set_ui_document_selected_asset_id(asset.clone());
             bridge.set_ui_document_selected_element_id(element.clone());
-            bridge.set_asset_structure_selected_asset_id(asset.clone());
-            bridge.set_asset_structure_selected_id(element.clone());
+            panel.set_asset_structure_selected_asset_id(asset.clone());
+            panel.set_asset_structure_selected_id(element.clone());
             let asset = asset.to_string();
             let element = element.to_string();
             let property = property.to_string();
@@ -95,16 +105,16 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_edit_css_stylesheet_field({
+    inspector.on_edit_css_stylesheet_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, field, value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_asset_structure_selected_asset_id(asset.clone());
-            bridge.set_asset_structure_selected_id(field.clone());
+            let panel = window.global::<AssetStructureContract>();
+            panel.set_asset_structure_selected_asset_id(asset.clone());
+            panel.set_asset_structure_selected_id(field.clone());
             let asset = asset.to_string();
             let field = field.to_string();
             let value = value.to_string();
@@ -114,7 +124,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_insert_ui_template({
+    panel.on_insert_ui_template({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, parent, template| {
@@ -122,6 +132,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
                 return;
             };
             let bridge = window.global::<EditorBridge>();
+            let panel = window.global::<AssetStructureContract>();
             let asset_id = asset.to_string();
             let parent_id = parent.to_string();
             let template_key = template.to_string();
@@ -135,29 +146,28 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
                     bridge.set_ui_document_selected_element_id(SharedString::from(
                         inserted_id.as_str(),
                     ));
-                    bridge.set_asset_structure_selected_asset_id(SharedString::from(
+                    panel.set_asset_structure_selected_asset_id(SharedString::from(
                         asset_id.as_str(),
                     ));
-                    bridge
-                        .set_asset_structure_selected_id(SharedString::from(inserted_id.as_str()));
+                    panel.set_asset_structure_selected_id(SharedString::from(inserted_id.as_str()));
                 }
             }
             apply_refresh(&window, &context, &result.refresh_hints);
         }
     });
 
-    actions.on_drop_ui_element({
+    panel.on_drop_ui_element({
         let context = context.clone();
         let weak = window.as_weak();
         move |source_id, target_index, zone| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_ui_element_drag_active(false);
-            let asset_id = bridge.get_asset_structure_selected_asset_id().to_string();
+            let panel = window.global::<AssetStructureContract>();
+            panel.set_ui_element_drag_active(false);
+            let asset_id = panel.get_asset_structure_selected_asset_id().to_string();
             let source_id = source_id.to_string();
-            let Some(target) = bridge
+            let Some(target) = panel
                 .get_asset_structure_rows()
                 .row_data(target_index.max(0) as usize)
             else {
@@ -178,7 +188,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_delete_ui_element({
+    panel.on_delete_ui_element({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, element| {
@@ -196,7 +206,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_duplicate_ui_element({
+    panel.on_duplicate_ui_element({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, element| {
@@ -204,6 +214,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
                 return;
             };
             let bridge = window.global::<EditorBridge>();
+            let panel = window.global::<AssetStructureContract>();
             let asset_id = asset.to_string();
             let element_id = element.to_string();
             if asset_id.is_empty() || element_id.is_empty() {
@@ -217,26 +228,26 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
                 if let Some(new_id) = new_id {
                     bridge.set_ui_document_selected_asset_id(SharedString::from(asset_id.as_str()));
                     bridge.set_ui_document_selected_element_id(SharedString::from(new_id.as_str()));
-                    bridge.set_asset_structure_selected_asset_id(SharedString::from(
+                    panel.set_asset_structure_selected_asset_id(SharedString::from(
                         asset_id.as_str(),
                     ));
-                    bridge.set_asset_structure_selected_id(SharedString::from(new_id.as_str()));
+                    panel.set_asset_structure_selected_id(SharedString::from(new_id.as_str()));
                 }
             }
             apply_refresh(&window, &context, &result.refresh_hints);
         }
     });
 
-    actions.on_rename_ui_element({
+    panel.on_rename_ui_element({
         let context = context.clone();
         let weak = window.as_weak();
         move |value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let asset = bridge.get_asset_structure_selected_asset_id().to_string();
-            let element = bridge.get_asset_structure_selected_id().to_string();
+            let panel = window.global::<AssetStructureContract>();
+            let asset = panel.get_asset_structure_selected_asset_id().to_string();
+            let element = panel.get_asset_structure_selected_id().to_string();
             if asset.is_empty() || element.is_empty() {
                 return;
             }
@@ -247,7 +258,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_prepare_ui_document_authoring({
+    inspector.on_prepare_ui_document_authoring({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset| {
@@ -261,7 +272,7 @@ pub(super) fn wire_ui_document_inspector_actions(window: &MainWindow, context: &
         }
     });
 
-    actions.on_toggle_ui_document_section({
+    inspector.on_toggle_ui_document_section({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

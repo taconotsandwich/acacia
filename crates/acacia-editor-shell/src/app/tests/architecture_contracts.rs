@@ -1,3 +1,4 @@
+use super::wire_signature_contract::{wire_signature_is_acceptable, wire_signatures};
 use super::*;
 
 fn retained_fields<'a>(source: &'a str, declaration: &str) -> &'a str {
@@ -11,7 +12,7 @@ fn retained_fields<'a>(source: &'a str, declaration: &str) -> &'a str {
     &body[..end]
 }
 
-fn app_rust_sources(root: &std::path::Path, sources: &mut Vec<std::path::PathBuf>) {
+pub(super) fn app_rust_sources(root: &std::path::Path, sources: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(root).expect("read app source directory") {
         let path = entry.expect("read app source entry").path();
         if path.is_dir() {
@@ -22,20 +23,6 @@ fn app_rust_sources(root: &std::path::Path, sources: &mut Vec<std::path::PathBuf
             sources.push(path);
         }
     }
-}
-
-fn wire_signatures(source: &str) -> Vec<&str> {
-    let mut signatures = Vec::new();
-    let mut remaining = source;
-    while let Some(start) = remaining.find("fn wire_") {
-        let function = &remaining[start..];
-        let end = function
-            .find('{')
-            .unwrap_or_else(|| panic!("unterminated wire function signature"));
-        signatures.push(&function[..end]);
-        remaining = &function[end + 1..];
-    }
-    signatures
 }
 
 fn assert_ordered(source: &str, steps: &[&str], contract: &str) {
@@ -125,7 +112,8 @@ fn editor_application_constructs_runs_and_shuts_down_one_owned_graph() {
             "BackgroundWorkCoordinator::new(",
             "PlayPresentation::new(&session, &render, &dock)",
             "ActionContext::compose(ActionState {",
-            "wire_actions(&window, &actions);",
+            "wire_actions(ActionSurface::main(&window), &actions);",
+            "wire_main_window_close_guard(&window, &actions);",
             "start_viewport_timer(&window, &actions, &viewport_input)",
             "LiveDispatcher::new(host, actions.clone())",
         ],
@@ -146,7 +134,7 @@ fn editor_application_constructs_runs_and_shuts_down_one_owned_graph() {
             "live_dispatcher\n                .take()",
             "self.live_endpoint = Some(LiveEndpoint::start(",
             "request_startup_maximize(window)",
-            "actions.ui().floating_windows().restore_panels(",
+            ".floating_windows()\n            .restore_panels(window, actions)",
             ".run()",
         ],
         "interactive run",
@@ -219,12 +207,13 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
             .lines()
             .filter(|line| line.trim_start().starts_with("pub(super) "))
             .count(),
-        10,
-        "ActionState must be the exact ten-handle action aggregate"
+        11,
+        "ActionState must be the exact eleven-handle action aggregate"
     );
 
-    assert!(registry
-        .contains("pub(super) fn wire_actions(window: &MainWindow, actions: &ActionContext)"));
+    assert!(registry.contains(
+        "pub(super) fn wire_actions(surface: ActionSurface<'_>, actions: &ActionContext)"
+    ));
     assert!(!registry.contains("#[allow(clippy::too_many_arguments)]"));
     for loose_handle in [
         "EditorSession",
@@ -270,7 +259,7 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
         "the composition root must compose exactly one ActionContext"
     );
     assert!(application.contains("ActionContext::compose(ActionState {"));
-    assert!(application.contains("wire_actions(&window, &actions);"));
+    assert!(application.contains("wire_actions(ActionSurface::main(&window), &actions);"));
     assert!(application.contains("LiveDispatcher::new(host, actions.clone())"));
     assert_eq!(
         wire_signatures(
@@ -280,20 +269,24 @@ fn one_action_context_is_the_explicit_shell_action_aggregate() {
         2,
         "wire scan must cover private and async installers"
     );
+    assert!(wire_signature_is_acceptable(
+        "fn wire_a(surface: ActionSurface<'_>)"
+    ));
+    assert!(wire_signature_is_acceptable(
+        "fn wire_injected(\
+            surface: ActionSurface<'_>, \
+            dispatch: impl Fn(&MainWindow, String, String, DropPosition) + 'static,\
+        )"
+    ));
+    assert!(!wire_signature_is_acceptable(
+        "fn wire_b(session: &EditorSession)"
+    ));
 
     for path in &sources {
         let source = std::fs::read_to_string(path).expect("read app Rust source");
         for signature in wire_signatures(&source) {
-            let stateless = [
-                "wire_floating_action_forwarders",
-                "wire_game_view_actions",
-                "wire_controls_logic",
-                "fn wire_actions(&self, window: &MainWindow)",
-            ]
-            .iter()
-            .any(|name| signature.contains(name));
             assert!(
-                stateless || signature.contains("&ActionContext"),
+                wire_signature_is_acceptable(signature),
                 "{} retained a loose-handle installer `{signature}`",
                 path.display()
             );
@@ -381,9 +374,9 @@ fn asset_actions_are_split_by_domain() {
     let world_src = include_str!("../asset_actions/world.rs");
 
     for delegate in [
-        "browser::wire_asset_browser_actions(window, actions);",
-        "edit::wire_asset_edit_actions(window, actions);",
-        "world::wire_asset_world_actions(window, actions);",
+        "browser::wire_asset_browser_actions(surface, actions);",
+        "edit::wire_asset_edit_actions(surface, actions);",
+        "world::wire_asset_world_actions(surface, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),
@@ -481,9 +474,9 @@ fn viewport_view_mode_switch_is_owned_by_shared_rendering() {
     let group_source = &source[view_group..];
 
     assert!(
-        source.contains("if EditorBridge.can-use-render-view-mode: Rectangle")
-            && source.contains("EditorBridge.set-viewport-view-mode(0)")
-            && source.contains("EditorBridge.set-viewport-view-mode(1)"),
+        source.contains("if ViewportContract.can-use-render-view-mode: Rectangle")
+            && source.contains("ViewportContract.set-viewport-view-mode(0)")
+            && source.contains("ViewportContract.set-viewport-view-mode(1)"),
         "the 2D/3D viewport view switch must be owned by shared acacia-render"
     );
     assert!(

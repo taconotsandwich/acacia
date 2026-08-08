@@ -2,8 +2,7 @@ use acacia_editor::session::{EditorCommandResult, EditorRefreshHint};
 use acacia_editor::state::{AssetEntry, ConsoleEntry};
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{merge_command_hints, run_command};
 use super::super::console::push_console_entry_synced;
 use super::super::ActionContext;
@@ -84,13 +83,17 @@ pub(super) fn classify_world_asset_drop(assets: &[AssetEntry], asset_id: &str) -
     }
 }
 
-pub(super) fn wire_asset_world_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::WorldHierarchyContract>();
+    let assets = surface.global::<crate::AssetsContract>();
+    let viewport = surface.global::<crate::ViewportContract>();
 
-    bridge.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
+    assets.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
     bridge.on_asset_drag_id(|data| asset_drag_id(&data));
 
-    bridge.on_instantiate_node_asset({
+    assets.on_instantiate_node_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -128,7 +131,7 @@ pub(super) fn wire_asset_world_actions(window: &MainWindow, context: &ActionCont
         }
     });
 
-    bridge.on_drop_asset_onto_node({
+    panel.on_drop_asset_onto_node({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset_id, target_node_id| {
@@ -244,7 +247,7 @@ pub(super) fn wire_asset_world_actions(window: &MainWindow, context: &ActionCont
         }
     });
 
-    bridge.on_drop_asset_onto_viewport({
+    viewport.on_drop_asset_onto_viewport({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset_id, x, y| {

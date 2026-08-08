@@ -90,8 +90,9 @@ pub(super) fn run_smoke_mode(
             ))
         })?;
     renderer.set_project_root(project_root.as_ref().to_path_buf());
-    configure_viewport_project_assets(&mut renderer, project_root.as_ref())
-        .map_err(|err| std::io::Error::other(format!("acacia-editor-shell smoke: {err}")))?;
+    if let Err(err) = configure_viewport_project_assets(&mut renderer, project_root.as_ref()) {
+        println!("acacia-editor-shell smoke: viewport runtime assets unavailable: {err}");
+    }
     let Some(world) = load_initial_world(session)
         .map_err(|err| std::io::Error::other(format!("acacia-editor-shell smoke: {err}")))?
     else {

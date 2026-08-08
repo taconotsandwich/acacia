@@ -50,33 +50,46 @@ fn asset_preview_context_has_real_preview_paths() {
         );
 }
 
+/// Every panel the editor registry knows must reach a real Slint component. The
+/// dispatch clauses are checked against the registry itself, so a panel added to
+/// `acacia_editor::panels` cannot silently fall through to the empty placeholder
+/// body. Slint cannot instantiate a component by name, so those clauses stay --
+/// but membership does not live here twice: the placeholder must key on the
+/// `panel-known` flag the dock model derives from the same registry, never on a
+/// hand-maintained list of id negations that a new panel would be missing from.
 #[test]
 fn panel_body_fallback_excludes_every_known_panel() {
     let region_src = super::dock_region_ui_source();
-    for (id, component) in [
-        ("world-hierarchy", "WorldHierarchyPanel"),
-        ("asset-structure", "AssetStructurePanel"),
-        ("inspector", "InspectorPanel"),
-        ("assets", "AssetsPanel"),
-        ("log", "LogPanel"),
-        ("debugger", "DebuggerPanel"),
-        ("tasks", "TasksPanel"),
-        ("profiler", "ProfilerPanel"),
-        ("timeline", "TimelinePanel"),
-        ("animation", "AnimationPanel"),
-        ("viewport", "ViewportPanel"),
-        ("asset-preview", "AssetPreviewPanel"),
-        ("game-view", "GameViewPanel"),
-    ] {
+    for descriptor in acacia_editor::panels::PANELS {
+        let id = descriptor.id;
+        let component = format!("{}Panel", pascal_case(id));
         assert!(
             region_src.contains(&format!("if panel-id == \"{id}\": {component}")),
             "PanelBody must dispatch `{id}` to `{component}`"
         );
-        assert!(
-            region_src.contains(&format!("panel-id != \"{id}\"")),
-            "PanelBody fallback must not cover the known `{id}` panel"
-        );
     }
+    assert!(
+        region_src.contains("if !panel-known: Rectangle"),
+        "PanelBody's placeholder body must key on the registry-derived `panel-known` flag"
+    );
+    assert!(
+        !region_src.contains("panel-id != "),
+        "PanelBody must not restate panel membership as id negations; `panel-known` carries it"
+    );
+}
+
+/// `asset-preview` -> `AssetPreview`: the naming rule every panel component in
+/// `panel_body.slint` follows.
+fn pascal_case(id: &str) -> String {
+    id.split('-')
+        .map(|word| {
+            let mut characters = word.chars();
+            match characters.next() {
+                Some(first) => first.to_uppercase().chain(characters).collect::<String>(),
+                None => String::new(),
+            }
+        })
+        .collect()
 }
 
 /// `LogPanel` (toolbar, list, and detail pane together) is a single component
@@ -149,7 +162,6 @@ fn ui_document_asset_preview_is_ui_package_gated() {
     .concat();
     let preview_input_src = include_str!("../asset_preview_input.rs");
     let app_src = include_str!("../../app.rs");
-    let application_src = include_str!("../application.rs");
 
     for token in [
         "#[cfg(feature = \"editor-package-acacia-ui\")]\npub(super) fn is_ui_document_preview_asset",
@@ -168,13 +180,14 @@ fn ui_document_asset_preview_is_ui_package_gated() {
             .contains("#[cfg(feature = \"editor-package-acacia-ui\")]\nmod asset_preview_input;"),
         "asset preview input must compile only with the UI editor package"
     );
+    let action_registry_src = include_str!("../action_registry.rs");
     assert!(
-        application_src.contains(
+        action_registry_src.contains(
             "#[cfg(feature = \"editor-package-acacia-ui\")]\nuse super::asset_preview_input::wire_asset_preview_input;"
-        ) && application_src.contains(
-            "#[cfg(feature = \"editor-package-acacia-ui\")]\n        wire_asset_preview_input(&window, &actions);"
+        ) && action_registry_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-ui\")]\n    wire_asset_preview_input(surface, actions);"
         ),
-        "both the asset preview input import and composition-root wiring must be UI-gated"
+        "both the asset preview input import and its registry wiring must be UI-gated"
     );
     assert!(
         preview_input_src.contains("use super::action_context::ActionContext;")
@@ -351,7 +364,7 @@ fn ui_document_selection_preserves_asset_preview_content_and_transform() {
         .find(|line| line.contains("property <string> preview-key:"))
         .expect("Asset Preview must declare its transform-reset content key");
     assert!(preview_key_line.contains("EditorBridge.selected-asset-path"));
-    assert!(preview_key_line.contains("EditorBridge.asset-preview-label"));
+    assert!(preview_key_line.contains("AssetPreviewContract.asset-preview-label"));
     assert!(
         !preview_key_line.contains("asset-structure-selected-id"),
         "element selection must not reset Asset Preview zoom/pan"

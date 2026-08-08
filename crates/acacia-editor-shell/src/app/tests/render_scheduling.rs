@@ -123,6 +123,7 @@ fn startup_render_predicate_preserves_loading_and_readiness_behavior() {
 fn render_and_viewport_modules_keep_one_directional_ownership() {
     let app_root = include_str!("../../app.rs");
     let application = include_str!("../application.rs");
+    let action_registry = include_str!("../action_registry.rs");
     let dock_layout = include_str!("../dock_actions/layout.rs");
     let live_editor_control = include_str!("../live_editor_control.rs");
     let coordinator = include_str!("../render_coordinator.rs");
@@ -142,7 +143,7 @@ fn render_and_viewport_modules_keep_one_directional_ownership() {
     );
     assert!(live_editor_control
         .contains("use super::viewport_context::sync_viewport_context_from_dock;"));
-    assert!(application.contains("use super::asset_preview_input::wire_asset_preview_input;"));
+    assert!(action_registry.contains("use super::asset_preview_input::wire_asset_preview_input;"));
 
     for (name, source) in [
         ("render_coordinator.rs", coordinator),

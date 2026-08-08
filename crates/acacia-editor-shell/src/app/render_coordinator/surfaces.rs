@@ -2,6 +2,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::session::EditorSession;
+use acacia_editor::viewport::{
+    ViewportOverlayPlane, ViewportPayloadRoute, ViewportPixelFormat, ViewportRowStride,
+    ViewportSurfaceKind,
+};
 use glam::Vec3;
 use slint::Image;
 
@@ -141,6 +145,15 @@ impl RenderCoordinator {
             game_view_requests,
             timeline_scrub.is_active(),
         );
+        assert_live_surface_projection(
+            world.frame.as_ref(),
+            Some(ViewportSurfaceKind::EditorWorld),
+        );
+        assert_live_surface_projection(asset.frame.as_ref(), None);
+        assert_live_surface_projection(
+            game.frame.as_ref(),
+            Some(ViewportSurfaceKind::RuntimeGameView),
+        );
         VisibleSurfaceTick {
             world_frame: world.frame,
             viewport_view_mode: world.view_mode,
@@ -154,6 +167,34 @@ impl RenderCoordinator {
             renderer_advanced: world.advanced || asset.advanced || game.advanced,
         }
     }
+}
+
+fn assert_live_surface_projection(
+    frame: Option<&ViewportPresentation>,
+    expected_kind: Option<ViewportSurfaceKind>,
+) {
+    let Some(frame) = frame else {
+        return;
+    };
+    if let Some(expected_kind) = expected_kind {
+        debug_assert_eq!(frame.surface.kind, expected_kind);
+    }
+    debug_assert_eq!(frame.surface.pixel_format, ViewportPixelFormat::Rgba8);
+    debug_assert_eq!(
+        frame.surface.row_stride,
+        ViewportRowStride::PaddedReadbackDepaddedToTight
+    );
+    debug_assert_eq!(
+        frame.surface.payload_route,
+        ViewportPayloadRoute::CpuReadbackFrame
+    );
+    let expected_overlay = match frame.surface.kind {
+        ViewportSurfaceKind::EditorWorld => ViewportOverlayPlane::Separate,
+        ViewportSurfaceKind::RuntimeGameView => ViewportOverlayPlane::None,
+    };
+    debug_assert_eq!(frame.surface.overlay_plane, expected_overlay);
+    debug_assert_eq!(frame.surface.width, frame.image.size().width);
+    debug_assert_eq!(frame.surface.height, frame.image.size().height);
 }
 
 fn drive_world_viewport_surface(

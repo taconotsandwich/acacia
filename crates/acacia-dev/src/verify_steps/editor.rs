@@ -158,6 +158,10 @@ pub(crate) fn replay_steps() -> Vec<Step> {
                     "acacia-editor",
                     CargoTestTarget::IntegrationTest("hud_corpus_round_trip"),
                 ),
+                empty_libtest_suite(
+                    "acacia-editor",
+                    CargoTestTarget::IntegrationTest("headless_panel_consumer"),
+                ),
             ],
         )
         .requiring_host(HostPlatform::UnixDesktop)

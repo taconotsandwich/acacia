@@ -1,9 +1,9 @@
-import { EditorActions } from "../../editor_actions.slint";
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../../widgets.slint";
 import { Tooltips, TooltipBubble } from "../../tooltip.slint";
 import { EditorBridge } from "../../bridge.slint";
+import { InspectorContract } from "../inspector_contract.slint";
 import { ListView } from "std-widgets.slint";
 import { InspectorText, ReadOnlyValue } from "primitives.slint";
 import { ObjectReferenceField } from "references.slint";
@@ -52,9 +52,9 @@ export component FieldValueEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.target-type == "asset") {
-                    EditorActions.edit-asset-field(root.item.field-key, value);
+                    InspectorContract.edit-asset-field(root.item.field-key, value);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, value);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, value);
                 }
             }
         }
@@ -80,17 +80,17 @@ export component FieldValueEditors inherits Rectangle {
         tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
         selected(value) => {
             if (root.item.script) {
-                EditorActions.edit-script-field(root.item.component, root.item.field-key, value);
+                InspectorContract.edit-script-field(root.item.component, root.item.field-key, value);
             } else if (root.target-type == "asset") {
-                EditorActions.edit-asset-field(root.item.field-key, value);
+                InspectorContract.edit-asset-field(root.item.field-key, value);
             } else if (root.target-type == "project-settings") {
-                EditorActions.edit-project-setting(root.item.field-key, value);
+                InspectorContract.edit-project-setting(root.item.field-key, value);
             } else {
-                EditorActions.edit-component-field(root.item.component, root.item.field-key, value);
+                InspectorContract.edit-component-field(root.item.component, root.item.field-key, value);
             }
         }
         open-requested(value) => {
-            EditorActions.open-reference-asset(value);
+            InspectorContract.open-reference-asset(value);
         }
     }
 
@@ -132,7 +132,7 @@ export component FieldValueEditors inherits Rectangle {
             tooltip: "Add " + root.item.name + " element";
             enabled: root.row-editable;
             clicked => {
-                EditorActions.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "insert", -1);
+                InspectorContract.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "insert", -1);
             }
         }
     }
@@ -156,7 +156,7 @@ export component FieldValueEditors inherits Rectangle {
             tooltip: "Move up";
             enabled: root.row-editable && root.item.array-index > 0;
             clicked => {
-                EditorActions.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-up", root.item.array-index);
+                InspectorContract.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-up", root.item.array-index);
             }
         }
         RowStructureButton {
@@ -167,7 +167,7 @@ export component FieldValueEditors inherits Rectangle {
             tooltip: "Move down";
             enabled: root.row-editable;
             clicked => {
-                EditorActions.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-down", root.item.array-index);
+                InspectorContract.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-down", root.item.array-index);
             }
         }
         RowStructureButton {
@@ -179,7 +179,7 @@ export component FieldValueEditors inherits Rectangle {
             enabled: root.row-editable;
             destructive: true;
             clicked => {
-                EditorActions.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "remove", root.item.array-index);
+                InspectorContract.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "remove", root.item.array-index);
             }
         }
     }
@@ -190,7 +190,7 @@ export component FieldValueEditors inherits Rectangle {
         icon: Icons.undo;
         tooltip: "Revert " + root.item.name;
         clicked => {
-            EditorActions.revert-field(root.item.component, root.item.field-key);
+            InspectorContract.revert-field(root.item.component, root.item.field-key);
         }
     }
 }

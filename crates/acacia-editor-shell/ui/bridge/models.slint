@@ -16,6 +16,11 @@ export struct LeafSlot {
     // The panel id currently shown (the selected tab); empty when the leaf holds
     // no panels.
     selected-panel: string,
+    // Whether `selected-panel` is a registered panel, computed by the dock model
+    // from `acacia_editor::panels`. `PanelBody` has one dispatch arm per
+    // registered panel and cannot query the registry itself, so this flag is what
+    // tells it whether a body exists for the id.
+    selected-panel-known: bool,
     empty: bool,
 }
 

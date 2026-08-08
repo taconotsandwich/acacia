@@ -1,33 +1,19 @@
-//! The panel registry: the finite, known set of editor panels and the default
-//! dock layout. Panel ids are stable string keys shared by the dock tree, the
-//! Slint content dispatch (`PanelBody`), the sink table, and persistence.
+//! Dock-side panel policy: placement regions, role sizing floors, tab labels and
+//! the factory layout.
+//!
+//! Panel identity and metadata -- ids, titles, short titles, roles, home regions,
+//! closability and package ownership -- live in [`acacia_editor::panels`]. This
+//! module only derives dock and Slint behavior from that registry; it does not
+//! restate any of it.
 
-use std::collections::BTreeSet;
-
-use acacia_engine_packages::{ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE};
+use acacia_editor::panels::{self, PanelAvailability, PanelDescriptor, PanelRegion, PanelRole};
 
 use super::model::{DockChild, DockNode, DockTree, Orientation};
 
-pub const WORLD_HIERARCHY: &str = "world-hierarchy";
-pub const ASSET_STRUCTURE: &str = "asset-structure";
-pub const VIEWPORT: &str = "viewport";
-pub const ASSET_PREVIEW: &str = "asset-preview";
-pub const GAME_VIEW: &str = "game-view";
-/// Editor/build Graph authoring surface. The source model remains package-owned
-/// and editor-only; this panel is only the projection/manipulation host.
-pub const GRAPH: &str = "graph";
-pub const INSPECTOR: &str = "inspector";
-pub const ASSETS: &str = "assets";
-pub const LOG: &str = "log";
-pub const DEBUGGER: &str = "debugger";
-pub const PROFILER: &str = "profiler";
-pub const TIMELINE: &str = "timeline";
-pub const ANIMATION: &str = "animation";
-pub const BUILD: &str = "build";
-pub const TASKS: &str = "tasks";
-
 /// A coarse home region, used to place a panel when it is opened from the Window
-/// menu without an explicit drop target.
+/// menu without an explicit drop target. Wider than the registry's
+/// [`PanelRegion`]: managed (project-declared) windows may ask to land at the
+/// top, which no built-in panel does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Region {
     Left,
@@ -37,256 +23,54 @@ pub enum Region {
     Bottom,
 }
 
-/// The functional class of a dock panel. Only same-role panels may share a tab
-/// leaf in the v1 dock model.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum PanelRole {
-    Structure,
-    Render,
-    Tool,
-    Inspector,
-}
-
-/// Which layer owns a built-in panel.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum PanelOwner {
-    /// Editor shell UI, available for every project the editor can open.
-    Editor,
-    /// Project package feature, available only when the opened project resolves
-    /// the package id.
-    ProjectPackage(&'static str),
-}
-
-/// Static metadata for one panel kind.
-pub struct PanelDescriptor {
-    pub id: &'static str,
-    pub title: &'static str,
-    /// Whether the user may close the panel (the viewport is permanent).
-    pub closable: bool,
-    /// Which leaf role this panel can tab with.
-    pub role: PanelRole,
-    /// Where the panel lands when opened without a drop target.
-    pub default_region: Region,
-    /// The editor or project package layer that owns this panel.
-    pub owner: PanelOwner,
-}
-
-const DESCRIPTORS: &[PanelDescriptor] = &[
-    PanelDescriptor {
-        id: WORLD_HIERARCHY,
-        title: "World Hierarchy",
-        closable: true,
-        role: PanelRole::Structure,
-        default_region: Region::Left,
-        owner: PanelOwner::Editor,
-    },
-    PanelDescriptor {
-        id: ASSET_STRUCTURE,
-        title: "Asset Structure",
-        closable: true,
-        role: PanelRole::Structure,
-        default_region: Region::Left,
-        owner: PanelOwner::Editor,
-    },
-    PanelDescriptor {
-        id: VIEWPORT,
-        title: "Viewport",
-        closable: false,
-        role: PanelRole::Render,
-        default_region: Region::Center,
-        owner: PanelOwner::ProjectPackage("acacia-render"),
-    },
-    PanelDescriptor {
-        id: ASSET_PREVIEW,
-        title: "Asset Preview",
-        closable: true,
-        role: PanelRole::Render,
-        default_region: Region::Center,
-        owner: PanelOwner::ProjectPackage("acacia-render"),
-    },
-    PanelDescriptor {
-        id: GAME_VIEW,
-        title: "Game View",
-        closable: true,
-        role: PanelRole::Render,
-        default_region: Region::Center,
-        owner: PanelOwner::ProjectPackage("acacia-render"),
-    },
-    PanelDescriptor {
-        id: GRAPH,
-        title: "Graph",
-        closable: true,
-        role: PanelRole::Render,
-        default_region: Region::Center,
-        owner: PanelOwner::ProjectPackage("acacia-graph"),
-    },
-    PanelDescriptor {
-        id: INSPECTOR,
-        title: "Inspector",
-        closable: true,
-        role: PanelRole::Inspector,
-        default_region: Region::Right,
-        owner: PanelOwner::Editor,
-    },
-    PanelDescriptor {
-        id: ASSETS,
-        title: "Assets",
-        closable: true,
-        role: PanelRole::Tool,
-        default_region: Region::Bottom,
-        owner: PanelOwner::Editor,
-    },
-    PanelDescriptor {
-        id: LOG,
-        title: "Log",
-        closable: true,
-        role: PanelRole::Tool,
-        default_region: Region::Bottom,
-        owner: PanelOwner::Editor,
-    },
-    PanelDescriptor {
-        id: DEBUGGER,
-        title: "Debugger",
-        closable: true,
-        role: PanelRole::Tool,
-        default_region: Region::Bottom,
-        owner: PanelOwner::Editor,
-    },
-    PanelDescriptor {
-        id: PROFILER,
-        title: "Profiler",
-        closable: true,
-        role: PanelRole::Tool,
-        default_region: Region::Bottom,
-        owner: PanelOwner::Editor,
-    },
-    PanelDescriptor {
-        id: TIMELINE,
-        title: "Timeline",
-        closable: true,
-        role: PanelRole::Tool,
-        default_region: Region::Bottom,
-        owner: PanelOwner::ProjectPackage("acacia-timeline"),
-    },
-    PanelDescriptor {
-        id: ANIMATION,
-        title: "Animation",
-        closable: true,
-        role: PanelRole::Tool,
-        default_region: Region::Bottom,
-        owner: PanelOwner::ProjectPackage("acacia-animation3d"),
-    },
-    PanelDescriptor {
-        id: BUILD,
-        title: "Build",
-        closable: true,
-        role: PanelRole::Tool,
-        default_region: Region::Bottom,
-        owner: PanelOwner::ProjectPackage(PLATFORM_BUILD_PACKAGE),
-    },
-    PanelDescriptor {
-        id: TASKS,
-        title: "Tasks",
-        closable: true,
-        role: PanelRole::Tool,
-        default_region: Region::Bottom,
-        owner: PanelOwner::Editor,
-    },
-];
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PanelAvailability {
-    ids: BTreeSet<String>,
-}
-
-impl PanelAvailability {
-    pub fn all() -> Self {
-        Self {
-            ids: DESCRIPTORS
-                .iter()
-                .map(|descriptor| descriptor.id.to_string())
-                .collect(),
+impl From<PanelRegion> for Region {
+    fn from(region: PanelRegion) -> Self {
+        match region {
+            PanelRegion::Left => Region::Left,
+            PanelRegion::Center => Region::Center,
+            PanelRegion::Right => Region::Right,
+            PanelRegion::Bottom => Region::Bottom,
         }
     }
-
-    pub fn for_packages(packages: &ResolvedEnginePackages) -> Self {
-        Self {
-            ids: DESCRIPTORS
-                .iter()
-                .filter(|descriptor| match descriptor.owner {
-                    PanelOwner::Editor => true,
-                    PanelOwner::ProjectPackage(package) => packages.contains(package),
-                })
-                .map(|descriptor| descriptor.id.to_string())
-                .collect(),
-        }
-    }
-
-    pub fn contains(&self, id: &str) -> bool {
-        self.ids.contains(id)
-    }
-
-    pub fn descriptor_ids(&self) -> impl Iterator<Item = &str> {
-        self.ids.iter().map(String::as_str)
-    }
 }
 
-/// Every registered panel descriptor, in menu order.
-#[cfg(test)]
-pub fn descriptors() -> &'static [PanelDescriptor] {
-    DESCRIPTORS
-}
-
+/// The registered panels this project can show, in registry (Window menu) order.
 pub fn descriptors_for_availability(
     availability: &PanelAvailability,
 ) -> Vec<&'static PanelDescriptor> {
-    DESCRIPTORS
+    panels::PANELS
         .iter()
         .filter(|descriptor| availability.contains(descriptor.id))
         .collect()
 }
 
-/// Look up a descriptor by id.
-pub fn descriptor(id: &str) -> Option<&'static PanelDescriptor> {
-    DESCRIPTORS.iter().find(|d| d.id == id)
-}
-
-/// True when `id` names a registered panel.
-pub fn is_known(id: &str) -> bool {
-    descriptor(id).is_some()
-}
-
 /// Display title for a panel id, falling back to the id itself.
 pub fn title_for(id: &str) -> &str {
-    descriptor(id).map(|d| d.title).unwrap_or(id)
+    panels::descriptor(id)
+        .map(|descriptor| descriptor.title)
+        .unwrap_or(id)
 }
 
 /// Short label for cramped dock tabs. Full titles are still used in tooltips and
 /// menus; this only keeps tab strips readable when a tiled window is narrow.
 pub fn short_title_for(id: &str) -> &str {
-    match id {
-        WORLD_HIERARCHY => "World",
-        ASSET_STRUCTURE => "Struct",
-        VIEWPORT => "View",
-        ASSET_PREVIEW => "Preview",
-        GAME_VIEW => "Game",
-        GRAPH => "Graph",
-        INSPECTOR => "Inspect",
-        ASSETS => "Assets",
-        LOG => "Log",
-        DEBUGGER => "Debug",
-        PROFILER => "Prof",
-        TIMELINE => "Time",
-        ANIMATION => "Anim",
-        BUILD => "Build",
-        TASKS => "Tasks",
-        _ => title_for(id),
-    }
+    panels::descriptor(id)
+        .map(|descriptor| descriptor.short_title)
+        .unwrap_or(id)
+}
+
+/// Whether `id` is a registered panel. `PanelBody` carries one dispatch arm per
+/// registered panel and cannot query the registry from Slint, so this is what
+/// decides between a real panel body and the id-only placeholder: a
+/// project-declared panel, or a panel id left over in a persisted layout, has no
+/// component of its own.
+pub fn is_registered_panel(id: &str) -> bool {
+    panels::descriptor(id).is_some()
 }
 
 #[cfg(test)]
 pub fn role_for(id: &str) -> Option<PanelRole> {
-    descriptor(id).map(|d| d.role)
+    panels::descriptor(id).map(|descriptor| descriptor.role)
 }
 
 pub fn role_for_region(region: Region) -> PanelRole {
@@ -320,17 +104,30 @@ fn child(weight: f32, node: DockNode) -> DockChild {
     DockChild { weight, node }
 }
 
-fn leaf_for_available_tabs(availability: &PanelAvailability, tabs: &[&str]) -> Option<DockNode> {
-    let tabs: Vec<String> = tabs
+/// Panels pinned to the front of their region's factory tab strip. Tab order
+/// otherwise follows registry order, which lists Graph after Game View; the
+/// factory layout instead tabs Graph directly after the Viewport.
+const LEADING_TABS: &[&str] = &[panels::VIEWPORT, panels::GRAPH];
+
+/// The available panels whose home is `region`, as one tab leaf.
+fn region_leaf(availability: &PanelAvailability, region: PanelRegion) -> Option<DockNode> {
+    let mut tabs: Vec<&'static str> = panels::PANELS
         .iter()
-        .copied()
-        .filter(|id| availability.contains(id))
-        .map(str::to_string)
+        .filter(|descriptor| descriptor.region == region && availability.contains(descriptor.id))
+        .map(|descriptor| descriptor.id)
         .collect();
+    tabs.sort_by_key(|id| {
+        LEADING_TABS
+            .iter()
+            .position(|leading| leading == id)
+            .unwrap_or(LEADING_TABS.len())
+    });
     if tabs.is_empty() {
         None
     } else {
-        Some(DockNode::leaf_tabs(tabs))
+        Some(DockNode::leaf_tabs(
+            tabs.into_iter().map(str::to_string).collect(),
+        ))
     }
 }
 
@@ -345,24 +142,18 @@ fn horizontal_root(children: Vec<DockChild>) -> DockTree {
     }
 }
 
-/// The factory layout: world and asset structure on the left, Viewport/Asset
-/// Preview/Game View over Assets/Log/Debugger/Profiler/Timeline/Animation/Build/
-/// Tasks in the center, Inspector on the right.
+/// The factory layout: the left-home panels stacked on the left, the center-home
+/// render panels over the bottom-home tool panels in the middle, and the
+/// right-home Inspector on the right.
 pub fn default_tree() -> DockTree {
     default_tree_for_availability(&PanelAvailability::all())
 }
 
 pub fn default_tree_for_availability(availability: &PanelAvailability) -> DockTree {
-    let left = leaf_for_available_tabs(availability, &[WORLD_HIERARCHY, ASSET_STRUCTURE]);
-    let render =
-        leaf_for_available_tabs(availability, &[VIEWPORT, GRAPH, ASSET_PREVIEW, GAME_VIEW]);
-    let tools = leaf_for_available_tabs(
-        availability,
-        &[
-            ASSETS, LOG, DEBUGGER, PROFILER, TIMELINE, ANIMATION, BUILD, TASKS,
-        ],
-    );
-    let right = leaf_for_available_tabs(availability, &[INSPECTOR]);
+    let left = region_leaf(availability, PanelRegion::Left);
+    let render = region_leaf(availability, PanelRegion::Center);
+    let tools = region_leaf(availability, PanelRegion::Bottom);
+    let right = region_leaf(availability, PanelRegion::Right);
 
     let center = match (render, tools) {
         (Some(render), Some(tools)) => Some(DockNode::Split {
@@ -389,6 +180,11 @@ pub fn default_tree_for_availability(availability: &PanelAvailability) -> DockTr
 
 #[cfg(test)]
 mod tests {
+    use acacia_editor::panels::{
+        PanelOwner, ANIMATION, ASSETS, ASSET_PREVIEW, ASSET_STRUCTURE, BUILD, DEBUGGER, GAME_VIEW,
+        GRAPH, INSPECTOR, PROFILER, TIMELINE, VIEWPORT, WORLD_HIERARCHY,
+    };
+
     use super::*;
 
     #[test]
@@ -396,7 +192,10 @@ mod tests {
         let tree = default_tree();
         let mut mounted = tree.mounted_panels();
         mounted.sort();
-        let mut known: Vec<String> = descriptors().iter().map(|d| d.id.to_string()).collect();
+        let mut known: Vec<String> = panels::PANELS
+            .iter()
+            .map(|descriptor| descriptor.id.to_string())
+            .collect();
         known.sort();
         assert_eq!(mounted, known);
     }
@@ -433,7 +232,7 @@ mod tests {
         assert!(mounted.contains(&PROFILER.to_string()));
         assert!(mounted.contains(&WORLD_HIERARCHY.to_string()));
         assert!(mounted.contains(&INSPECTOR.to_string()));
-        assert!(mounted.contains(&TASKS.to_string()));
+        assert!(mounted.contains(&panels::TASKS.to_string()));
     }
 
     #[test]
@@ -459,10 +258,10 @@ mod tests {
 
     #[test]
     fn graph_is_a_package_owned_render_panel() {
-        let descriptor = descriptor(GRAPH).expect("Graph descriptor");
+        let descriptor = panels::descriptor(GRAPH).expect("Graph descriptor");
         assert_eq!(descriptor.title, "Graph");
         assert_eq!(descriptor.role, PanelRole::Render);
-        assert_eq!(descriptor.default_region, Region::Center);
+        assert_eq!(Region::from(descriptor.region), Region::Center);
         assert_eq!(descriptor.owner, PanelOwner::ProjectPackage("acacia-graph"));
 
         let tree = default_tree();
@@ -499,13 +298,19 @@ mod tests {
         else {
             panic!("bottom default layout child must be a tab leaf");
         };
-        assert!(
-            bottom_tabs.contains(&TIMELINE.to_string()),
-            "Timeline must default to the bottom tool stack"
-        );
-        assert!(
-            !bottom_tabs.contains(&INSPECTOR.to_string()),
-            "Inspector must not default to the bottom tool stack"
+        assert_eq!(
+            bottom_tabs,
+            &vec![
+                ASSETS.to_string(),
+                panels::LOG.to_string(),
+                DEBUGGER.to_string(),
+                PROFILER.to_string(),
+                TIMELINE.to_string(),
+                ANIMATION.to_string(),
+                BUILD.to_string(),
+                panels::TASKS.to_string(),
+            ],
+            "the bottom tool stack keeps registry order, Timeline included and Inspector out"
         );
 
         let DockNode::Leaf {
@@ -535,27 +340,33 @@ mod tests {
         assert_eq!(short_title_for(ASSET_STRUCTURE), "Struct");
         assert_eq!(short_title_for(INSPECTOR), "Inspect");
         assert_eq!(short_title_for("nope"), "nope");
-        assert!(is_known(VIEWPORT));
-        assert!(is_known(ASSET_PREVIEW));
-        assert!(!is_known("nope"));
-        assert!(!descriptor(VIEWPORT).unwrap().closable);
-        assert!(descriptor(INSPECTOR).unwrap().closable);
+        assert!(panels::descriptor(VIEWPORT).is_some());
+        assert!(panels::descriptor(ASSET_PREVIEW).is_some());
+        assert!(panels::descriptor("nope").is_none());
+        assert!(!panels::descriptor(VIEWPORT).unwrap().closable);
+        assert!(panels::descriptor(INSPECTOR).unwrap().closable);
     }
 
     #[test]
     fn debugger_and_profiler_are_editor_owned_panels() {
-        assert_eq!(descriptor(DEBUGGER).unwrap().owner, PanelOwner::Editor);
-        assert_eq!(descriptor(PROFILER).unwrap().owner, PanelOwner::Editor);
         assert_eq!(
-            descriptor(VIEWPORT).unwrap().owner,
+            panels::descriptor(DEBUGGER).unwrap().owner,
+            PanelOwner::Editor
+        );
+        assert_eq!(
+            panels::descriptor(PROFILER).unwrap().owner,
+            PanelOwner::Editor
+        );
+        assert_eq!(
+            panels::descriptor(VIEWPORT).unwrap().owner,
             PanelOwner::ProjectPackage("acacia-render")
         );
         assert_eq!(
-            descriptor(GAME_VIEW).unwrap().owner,
+            panels::descriptor(GAME_VIEW).unwrap().owner,
             PanelOwner::ProjectPackage("acacia-render")
         );
         assert_eq!(
-            descriptor(ASSET_PREVIEW).unwrap().owner,
+            panels::descriptor(ASSET_PREVIEW).unwrap().owner,
             PanelOwner::ProjectPackage("acacia-render")
         );
     }

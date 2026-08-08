@@ -6,7 +6,7 @@ use glam::Vec3;
 use slint::ComponentHandle;
 
 use crate::viewport_contract::ViewportPresentation;
-use crate::{EditorBridge, MainWindow};
+use crate::{GameViewContract, MainWindow};
 
 use super::action_context::ActionContext;
 use super::background_work::BackgroundWorkTick;
@@ -97,8 +97,8 @@ pub(super) fn start_viewport_timer(
                     ViewportSurfaceMetrics::from_logical(asset_w_log, asset_h_log, scale);
                 let play_surface =
                     ViewportSurfaceMetrics::from_logical(play_w_log, play_h_log, scale);
-                let bridge = window.global::<EditorBridge>();
-                let game_view_profile_index = bridge.get_game_view_profile_index();
+                let game_view = window.global::<GameViewContract>();
+                let game_view_profile_index = game_view.get_game_view_profile_index();
                 let play_render_surface =
                     game_view_render_metrics(play_surface, game_view_profile_index, scale);
                 let shared_game_view_render_surface = game_view_render_metrics_with_fallback(
@@ -213,7 +213,7 @@ pub(super) fn start_viewport_timer(
                         "asset preview",
                     );
                 }
-                if let Some(ViewportPresentation { image, overlay }) = world_frame_to_sync {
+                if let Some(ViewportPresentation { image, overlay, .. }) = world_frame_to_sync {
                     sync_viewport_frame_surfaces(&window, floating_windows, image, overlay);
                 }
                 if let Some(mode) = viewport_view_mode {
@@ -223,7 +223,7 @@ pub(super) fn start_viewport_timer(
                         mode,
                     );
                 }
-                if let Some(ViewportPresentation { image, overlay }) = asset_preview_frame_to_sync {
+                if let Some(ViewportPresentation { image, overlay, .. }) = asset_preview_frame_to_sync {
                     sync_asset_preview_frame_surfaces(&window, floating_windows, image, overlay);
                 }
                 if let Some(image) = asset_preview_image_to_sync {

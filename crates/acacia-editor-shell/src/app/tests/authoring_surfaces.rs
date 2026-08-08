@@ -3,7 +3,6 @@
 /// stylesheets, so the old split Node/UI hierarchy panel ids must not return.
 #[test]
 fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
-    let registry_src = include_str!("../../dock/registry.rs");
     let region_src = super::dock_region_ui_source();
     let bridge_src = super::bridge_ui_source();
     let hierarchy_src = super::hierarchy_ui_source();
@@ -17,31 +16,41 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
     let css_stylesheet_asset_sink_src =
         include_str!("../../dock/sinks/asset_structure/css_stylesheet.rs");
 
-    for (id, title, component, rows) in [
+    for (id, title, component, rows, contract, contract_src) in [
         (
             "world-hierarchy",
             "World Hierarchy",
             "WorldHierarchyPanel",
             "world-hierarchy-rows",
+            "WorldHierarchyContract",
+            include_str!("../../../ui/panels/world_hierarchy_contract.slint"),
         ),
         (
             "asset-structure",
             "Asset Structure",
             "AssetStructurePanel",
             "asset-structure-rows",
+            "AssetStructureContract",
+            include_str!("../../../ui/panels/asset_structure_contract.slint"),
         ),
     ] {
-        assert!(
-            registry_src.contains(&format!("title: \"{title}\"")),
-            "dock registry must expose the `{title}` title"
+        assert_eq!(
+            acacia_editor::panels::descriptor(id).map(|descriptor| descriptor.title),
+            Some(title),
+            "the editor panel registry must title `{id}` `{title}`"
         );
         assert!(
             region_src.contains(&format!("if panel-id == \"{id}\": {component}")),
             "PanelBody must dispatch `{id}` to `{component}`"
         );
         assert!(
-            bridge_src.contains(rows),
-            "EditorBridge must keep separate `{rows}` state"
+            contract_src.contains(&format!("export global {contract}"))
+                && contract_src.contains(rows),
+            "`{contract}` must keep separate `{rows}` state"
+        );
+        assert!(
+            !bridge_src.contains(rows),
+            "`{rows}` belongs to `{contract}`, not to the shared EditorBridge"
         );
     }
 
@@ -52,7 +61,7 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
     assert!(
         hierarchy_src.contains("title: \"World\";")
             && hierarchy_src.contains("title: \"Asset Structure\";")
-            && hierarchy_src.contains("EditorBridge.asset-structure-kind + \" | \""),
+            && hierarchy_src.contains("AssetStructureContract.asset-structure-kind + \" | \""),
         "hierarchy scope headers must visibly distinguish live world nodes from opened asset structure"
     );
     assert!(
@@ -60,8 +69,8 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
         "Asset Structure filter must use the exact panel name"
     );
     assert!(
-        sinks_src.contains("set_world_hierarchy(&bridge, snapshot);")
-            && sinks_src.contains("set_asset_structure(&bridge, snapshot);")
+        sinks_src.contains("set_world_hierarchy(&surfaces, snapshot);")
+            && sinks_src.contains("set_asset_structure(&surfaces, snapshot);")
             && hierarchy_sink_src.contains("fn set_world_hierarchy")
             && asset_structure_sink_src.contains("fn set_asset_structure")
             && node_asset_sink_src.contains("fn set_node_asset_structure")
@@ -70,8 +79,8 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
         "sink code must keep one world builder and one typed Asset Structure dispatcher"
     );
     assert!(
-        !registry_src.contains("node-hierarchy")
-            && !registry_src.contains("ui-hierarchy")
+        acacia_editor::panels::descriptor("node-hierarchy").is_none()
+            && acacia_editor::panels::descriptor("ui-hierarchy").is_none()
             && !region_src.contains("NodeHierarchyPanel")
             && !region_src.contains("UiHierarchyPanel")
             && !bridge_src.contains("node-hierarchy-rows")
@@ -79,7 +88,9 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
         "old split Node/UI hierarchy panels must not remain as hidden compatibility surfaces"
     );
     assert!(
-        !registry_src.contains("UI Node") && !hierarchy_src.contains("UI Node"),
+        acacia_editor::panels::PANELS.iter().all(|descriptor| {
+            !descriptor.title.contains("UI Node") && !descriptor.short_title.contains("UI Node")
+        }) && !hierarchy_src.contains("UI Node"),
         "UI must remain General-node authoring, not a fourth node dimension"
     );
     for src in [main_ui_src, region_src, hierarchy_src] {
@@ -101,8 +112,10 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     let region_src = super::dock_region_ui_source();
     let hierarchy_src = super::hierarchy_ui_source();
     let viewport_src = include_str!("../../../ui/panels/viewport.slint");
+    let viewport_contract_src = include_str!("../../../ui/panels/viewport_contract.slint");
     let asset_preview_src = include_str!("../../../ui/panels/asset_preview.slint");
-    let floating_forwarders_src = include_str!("../floating_forwarders.rs");
+    let asset_preview_contract_src =
+        include_str!("../../../ui/panels/asset_preview_contract.slint");
     let asset_structure_actions_src = include_str!("../asset_structure_actions.rs");
     let viewport_preview_src = [
         include_str!("../viewport_preview.rs"),
@@ -111,6 +124,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     .concat();
     let viewport_input_src = include_str!("../viewport_input.rs");
     let viewport_context_src = include_str!("../viewport_context.rs");
+    let world_context_src = include_str!("../world_actions/context.rs");
     let viewport_surfaces_src = include_str!("../viewport_surfaces.rs");
     let sinks_src = include_str!("../../dock/sinks.rs");
     let preview_sink_src = include_str!("../../dock/sinks/preview.rs");
@@ -122,8 +136,6 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
         "viewport-context-message",
         "viewport-context-has-preview",
         "callback set-viewport-context(string)",
-        "viewport-view-mode",
-        "callback set-viewport-view-mode(int)",
     ] {
         assert!(
             bridge_src.contains(token),
@@ -142,16 +154,19 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     );
     assert!(
         viewport_src.contains("property <bool> world-context")
-            && viewport_src.contains("source: EditorBridge.viewport-frame")
+            && viewport_src.contains("source: ViewportContract.viewport-frame")
             && viewport_src.contains("if root.world-context: Rectangle")
             && viewport_src.contains("enabled: root.world-context && EditorBridge.has-selection"),
         "ViewportPanel must remain the world authoring surface with world input/actions"
     );
     assert!(
-        viewport_src.contains("EditorBridge.set-viewport-view-mode(0)")
-            && viewport_src.contains("EditorBridge.set-viewport-view-mode(1)")
-            && viewport_src.contains("active: EditorBridge.viewport-view-mode == 0")
-            && viewport_src.contains("active: EditorBridge.viewport-view-mode == 1")
+        viewport_contract_src.contains("export global ViewportContract")
+            && viewport_contract_src.contains("viewport-view-mode")
+            && viewport_contract_src.contains("callback set-viewport-view-mode(int)")
+            && viewport_src.contains("ViewportContract.set-viewport-view-mode(0)")
+            && viewport_src.contains("ViewportContract.set-viewport-view-mode(1)")
+            && viewport_src.contains("active: ViewportContract.viewport-view-mode == 0")
+            && viewport_src.contains("active: ViewportContract.viewport-view-mode == 1")
             && viewport_src.contains("icon: Icons.cube")
             && viewport_src.contains("icon: Icons.grid")
             && viewport_input_src.contains("on_set_viewport_view_mode")
@@ -159,11 +174,15 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
         "Viewport must expose an explicit 3D/2D authoring view switch wired to the renderer"
     );
     assert!(
-        asset_preview_src.contains("source: EditorBridge.asset-preview-frame")
-            && asset_preview_src.contains("EditorBridge.asset-preview-has-preview")
-            && asset_preview_src.contains("EditorBridge.asset-preview-label")
-            && asset_preview_src.contains("EditorBridge.asset-preview-detail"),
+        asset_preview_src.contains("source: AssetPreviewContract.asset-preview-frame")
+            && asset_preview_src.contains("AssetPreviewContract.asset-preview-has-preview")
+            && asset_preview_src.contains("AssetPreviewContract.asset-preview-label")
+            && asset_preview_src.contains("AssetPreviewContract.asset-preview-detail"),
         "AssetPreviewPanel must own asset-local preview frame and status"
+    );
+    assert!(
+        asset_preview_contract_src.contains("export global AssetPreviewContract"),
+        "the Asset Preview panel must declare its own contract global"
     );
     for token in [
         "asset-preview-frame",
@@ -178,16 +197,20 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
         "set-asset-preview-ui-mode",
     ] {
         assert!(
-            bridge_src.contains(token),
-            "EditorBridge must expose `{token}` for Asset Preview"
+            asset_preview_contract_src.contains(token),
+            "AssetPreviewContract must expose `{token}` for Asset Preview"
+        );
+        assert!(
+            !bridge_src.contains(token),
+            "`{token}` belongs to AssetPreviewContract, not to the shared EditorBridge"
         );
     }
     assert!(
-        asset_preview_src.contains("EditorBridge.asset-preview-ui-document")
-            && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(0)")
-            && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(1)")
-            && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(2)")
-            && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(3)")
+        asset_preview_src.contains("AssetPreviewContract.asset-preview-ui-document")
+            && asset_preview_src.contains("AssetPreviewContract.set-asset-preview-ui-mode(0)")
+            && asset_preview_src.contains("AssetPreviewContract.set-asset-preview-ui-mode(1)")
+            && asset_preview_src.contains("AssetPreviewContract.set-asset-preview-ui-mode(2)")
+            && asset_preview_src.contains("AssetPreviewContract.set-asset-preview-ui-mode(3)")
             && asset_structure_actions_src.contains("on_set_asset_preview_ui_mode")
             && viewport_preview_src.contains("get_asset_preview_ui_mode"),
         "UIDocument Asset Preview must expose explicit document/overlay/camera/world modes"
@@ -197,7 +220,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
         "PanelBody must dispatch the Asset Preview panel"
     );
     assert!(
-        !viewport_src.contains("EditorBridge.asset-preview-frame"),
+        !viewport_src.contains("asset-preview-frame"),
         "ViewportPanel must not consume Asset Preview frame state"
     );
     for token in [
@@ -216,7 +239,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
             && viewport_surfaces_src.contains("kind == \"world\"")
             && viewport_context_src
                 .contains("sync_hierarchies_surfaces(window, floating_windows, &snapshot);")
-            && floating_forwarders_src.contains("forward_state1!(on_set_viewport_context"),
+            && world_context_src.contains("bridge.on_set_viewport_context({"),
         "Viewport presentation must validate the world-only context while context orchestration rebuilds hierarchy targets"
     );
     assert!(
@@ -240,7 +263,7 @@ fn game_view_input_is_split_from_world_viewport_input() {
         "Game View input forwarding must have a focused app module"
     );
     assert!(
-        viewport_input_src.contains("wire_game_view_input(window, context, input);"),
+        viewport_input_src.contains("wire_game_view_input(surface, context, input);"),
         "world viewport input wiring must delegate Game View input forwarding"
     );
     assert!(
@@ -278,7 +301,7 @@ fn asset_structure_actions_are_split_from_world_hierarchy_actions() {
         "Asset Structure callbacks must have a focused app module"
     );
     assert!(
-        world_actions_src.contains("wire_asset_structure_actions(window, actions);"),
+        world_actions_src.contains("wire_asset_structure_actions(surface, actions);"),
         "world action wiring must delegate Asset Structure callbacks"
     );
     for callback in [
@@ -306,10 +329,10 @@ fn world_actions_are_split_by_domain() {
     let nodes_src = include_str!("../world_actions/nodes.rs");
 
     for delegate in [
-        "context::wire_world_context_actions(window, actions);",
-        "nodes::wire_world_node_actions(window, actions);",
-        "hierarchy::wire_world_hierarchy_actions(window, actions);",
-        "wire_asset_structure_actions(window, actions);",
+        "context::wire_world_context_actions(surface, actions);",
+        "nodes::wire_world_node_actions(surface, actions);",
+        "hierarchy::wire_world_hierarchy_actions(surface, actions);",
+        "wire_asset_structure_actions(surface, actions);",
     ] {
         assert!(
             coordinator_src.contains(delegate),

@@ -1,4 +1,6 @@
-use super::fixture::seed_editor_bridge;
+use super::fixture::{
+    seed_editor_bridge, seed_material_asset_target, seed_project_settings_target,
+};
 use super::*;
 
 #[test]
@@ -17,6 +19,12 @@ fn render_editor_screenshot() {
     let ui = MainWindow::new().expect("construct MainWindow");
     seed_editor_bridge(&ui);
     let bridge = ui.global::<EditorBridge>();
+    let hierarchy = ui.global::<WorldHierarchyContract>();
+    let inspector = ui.global::<InspectorContract>();
+    let assets = ui.global::<crate::AssetsContract>();
+    let log = ui.global::<crate::LogContract>();
+    let debugger = ui.global::<crate::DebuggerContract>();
+    let profiler = ui.global::<crate::ProfilerContract>();
     let actions = ui.global::<crate::EditorActions>();
 
     // The dock layout is driven by the real DockState solver below (so the
@@ -25,10 +33,8 @@ fn render_editor_screenshot() {
     // initial estimate (window minus menu/toolbar/status chrome) is already
     // close.
     let dock_area = Rc::new(std::cell::Cell::new((W as f32, H as f32 - 94.0)));
-    {
-        let dock_area = dock_area.clone();
-        actions.on_dock_area_resized(move |w, h| dock_area.set((w, h)));
-    }
+    let resized_area = dock_area.clone();
+    actions.on_dock_area_resized(move |w, h| resized_area.set((w, h)));
 
     let hrow = |id: &str, name: &str, depth: i32, sel: bool, idx: i32, kids: bool| HierarchyRow {
         id: s(id),
@@ -44,7 +50,7 @@ fn render_editor_screenshot() {
         issue_tooltip: slint::SharedString::new(),
         icon_token: slint::SharedString::new(),
     };
-    bridge.set_world_hierarchy_rows(model(vec![
+    hierarchy.set_world_hierarchy_rows(model(vec![
         hrow("0", "Chessboard", 0, false, 0, true),
         hrow("1", "Board", 1, false, 1, false),
         hrow("2", "Pieces", 1, false, 2, true),
@@ -108,7 +114,7 @@ fn render_editor_screenshot() {
         row.array_index = index;
         row
     };
-    bridge.set_inspector_rows(model(vec![
+    inspector.set_inspector_rows(model(vec![
         header("Transform", "transform"),
         vec_field(
             "Transform",
@@ -217,7 +223,7 @@ fn render_editor_screenshot() {
 
     // Seed the lower-dock panels (Project / Console / Profiler) so the real
     // factory layout renders populated.
-    bridge.set_folder_rows(model(vec![
+    assets.set_folder_rows(model(vec![
         FolderRow {
             path: s(""),
             name: s("Assets"),
@@ -240,7 +246,7 @@ fn render_editor_screenshot() {
             selected: false,
         },
     ]));
-    bridge.set_asset_child_folder_rows(model(vec![
+    assets.set_asset_child_folder_rows(model(vec![
         FolderRow {
             path: s("models"),
             name: s("models"),
@@ -270,7 +276,7 @@ fn render_editor_screenshot() {
         selected: sel,
         ..Default::default()
     };
-    bridge.set_asset_rows(model(vec![
+    assets.set_asset_rows(model(vec![
         arow("a", "King.glb", "model", true),
         arow("b", "Queen.glb", "model", false),
         arow("c", "Marble.acaciadata", "material", false),
@@ -284,12 +290,12 @@ fn render_editor_screenshot() {
     bridge.set_selected_asset_kind(s("model"));
     bridge.set_selected_asset_state(s("Imported"));
     bridge.set_selected_asset_path(s("assets/models/King.glb"));
-    bridge.set_selected_log_index(2);
-    bridge.set_selected_log_level(s("Error"));
-    bridge.set_selected_log_summary(s("Script 'Mover.cs' failed to compile"));
-    bridge.set_selected_log_detail(s("Script 'Mover.cs' failed to compile\nCS0103: The name 'speed' does not exist in the current context"));
-    bridge.set_selected_log_source(s("scripts"));
-    bridge.set_log_rows(model(vec![
+    log.set_selected_log_index(2);
+    log.set_selected_log_level(s("Error"));
+    log.set_selected_log_summary(s("Script 'Mover.cs' failed to compile"));
+    log.set_selected_log_detail(s("Script 'Mover.cs' failed to compile\nCS0103: The name 'speed' does not exist in the current context"));
+    log.set_selected_log_source(s("scripts"));
+    log.set_log_rows(model(vec![
             LogRow {
                 index: 0,
                 level: s("Info"),
@@ -315,7 +321,7 @@ fn render_editor_screenshot() {
                 selected: true,
             },
         ]));
-    bridge.set_debugger_rows(model(vec![
+    debugger.set_debugger_rows(model(vec![
         DebuggerRow {
             section: s("Scripts"),
             label: s("Reload state"),
@@ -331,8 +337,8 @@ fn render_editor_screenshot() {
             severity: s("Error"),
         },
     ]));
-    bridge.set_profiler_status(s("Profiling  |  live  |  frame 4127"));
-    bridge.set_frame_summary_rows(model(
+    profiler.set_profiler_status(s("Profiling  |  live  |  frame 4127"));
+    profiler.set_frame_summary_rows(model(
         (0..64)
             .map(|i| FrameSummaryRow {
                 frame: 4064 + i,
@@ -342,7 +348,7 @@ fn render_editor_screenshot() {
             })
             .collect(),
     ));
-    bridge.set_phase_rows(model(vec![
+    profiler.set_phase_rows(model(vec![
         PhaseRow {
             name: s("Update"),
             ms_text: s("4.21 ms"),
@@ -359,7 +365,7 @@ fn render_editor_screenshot() {
             frac: 0.08,
         },
     ]));
-    bridge.set_system_rows(model(vec![
+    profiler.set_system_rows(model(vec![
         SystemRow {
             name: s("PhysicsStep"),
             phase: s("Update"),
@@ -385,7 +391,7 @@ fn render_editor_screenshot() {
             frac: 0.10,
         },
     ]));
-    bridge.set_span_rows(model(vec![
+    profiler.set_span_rows(model(vec![
         SpanRow {
             name: s("frame"),
             depth: 0,
@@ -402,7 +408,7 @@ fn render_editor_screenshot() {
             ms_text: s("2.04 ms"),
         },
     ]));
-    bridge.set_gpu_pass_rows(model(vec![
+    profiler.set_gpu_pass_rows(model(vec![
         GpuPassRow {
             name: s("Shadow"),
             ms_text: s("0.61 ms"),
@@ -461,10 +467,10 @@ fn render_editor_screenshot() {
     // Select by panel id, not tab ordinal: the bottom leaf gained tabs
     // (Debugger/Timeline/Animation/Build/Tasks) so a fixed ordinal no longer
     // lands on the intended panel.
-    dock.select_panel(crate::dock::registry::LOG);
+    dock.select_panel(acacia_editor::panels::LOG);
     dock.push_models(&ui);
     capture("editor-console.png");
-    dock.select_panel(crate::dock::registry::PROFILER);
+    dock.select_panel(acacia_editor::panels::PROFILER);
     dock.push_models(&ui);
     capture("editor-profiler.png");
 
@@ -487,15 +493,7 @@ fn render_editor_screenshot() {
     bridge.set_is_playing(false);
     bridge.set_is_paused(false);
     dock.select_tab(1, 0);
-    bridge.set_inspector_target_id(s("mat-marble"));
-    bridge.set_inspector_target_name(s("Marble"));
-    bridge.set_inspector_target_kind(s("material"));
-    bridge.set_inspector_target_icon(s(crate::dock::sinks::asset_kind_icon("material")));
-    bridge.set_inspector_target_source(s("Asset"));
-    bridge.set_inspector_target_type(s("asset"));
-    bridge.set_inspector_selection_count(1);
-    bridge.set_inspector_can_rename(true);
-    bridge.set_inspector_has_enabled_toggle(false);
+    seed_material_asset_target(&ui);
     let mat_field = |name: &str, key: &str, value: &str, kind: &str| InspectorRow {
         group: s("Material"),
         name: s(name),
@@ -528,7 +526,7 @@ fn render_editor_screenshot() {
     let mut tiling = mat_field("Tiling", "tiling", "1, 1", "vec2");
     tiling.value_x = s("1");
     tiling.value_y = s("1");
-    bridge.set_inspector_rows(model(vec![
+    inspector.set_inspector_rows(model(vec![
         header("Material", "material"),
         mat_color("Base Color", "base_color", [0.8, 0.2, 0.2, 1.0]),
         mat_field("Metallic", "metallic", "0.5", "text"),
@@ -553,14 +551,7 @@ fn render_editor_screenshot() {
     // enum). Field keys are category-qualified, component empty, editable, so
     // the rows route their commits to `edit-project-setting` because
     // `inspector-target-type == "project-settings"`.
-    bridge.set_inspector_target_id(s(""));
-    bridge.set_inspector_target_name(s("Project Settings"));
-    bridge.set_inspector_target_kind(s(""));
-    bridge.set_inspector_target_source(s("Project"));
-    bridge.set_inspector_target_type(s("project-settings"));
-    bridge.set_inspector_selection_count(0);
-    bridge.set_inspector_can_rename(false);
-    bridge.set_inspector_has_enabled_toggle(false);
+    seed_project_settings_target(&ui);
     let set_field = |group: &str, name: &str, key: &str, value: &str, kind: &str| InspectorRow {
         group: s(group),
         name: s(name),
@@ -588,7 +579,7 @@ fn render_editor_screenshot() {
     gravity.value_x = s("0");
     gravity.value_y = s("-9.81");
     gravity.value_z = s("0");
-    bridge.set_inspector_rows(model(vec![
+    inspector.set_inspector_rows(model(vec![
         header("Player", "player"),
         set_field(
             "Player",

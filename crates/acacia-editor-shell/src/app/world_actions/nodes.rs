@@ -1,7 +1,8 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{
     apply_live_node_edit, asset_id_for_path, reveal_created_asset, run_command,
 };
@@ -10,8 +11,11 @@ use super::super::project_paths::{node_asset_stem, unique_asset_stem};
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::ActionContext;
 
-pub(super) fn wire_world_node_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::WorldHierarchyContract>();
+    let inspector = surface.global::<crate::InspectorContract>();
 
     bridge.on_create_node_preset({
         let context = context.clone();
@@ -135,7 +139,7 @@ pub(super) fn wire_world_node_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_save_node_asset({
+    panel.on_save_node_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -164,7 +168,7 @@ pub(super) fn wire_world_node_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_apply_node_asset({
+    inspector.on_apply_node_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -184,7 +188,7 @@ pub(super) fn wire_world_node_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_unpack_node_instance({
+    inspector.on_unpack_node_instance({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -229,7 +233,7 @@ pub(super) fn wire_world_node_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_set_node_active({
+    inspector.on_set_node_active({
         let context = context.clone();
         let weak = window.as_weak();
         move |id, active| {

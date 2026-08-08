@@ -84,6 +84,7 @@ fn assets_ui_source() -> &'static str {
         &SOURCE,
         &[
             include_str!("../../../ui/panels/assets.slint"),
+            include_str!("../../../ui/panels/assets_contract.slint"),
             include_str!("../../../ui/panels/asset_content.slint"),
             include_str!("../../../ui/panels/asset_list.slint"),
             include_str!("../../../ui/panels/asset_grid.slint"),
@@ -100,7 +101,9 @@ fn hierarchy_ui_source() -> &'static str {
             include_str!("../../../ui/panels/hierarchy_drag.slint"),
             include_str!("../../../ui/panels/hierarchy_header.slint"),
             include_str!("../../../ui/panels/world_hierarchy.slint"),
+            include_str!("../../../ui/panels/world_hierarchy_contract.slint"),
             include_str!("../../../ui/panels/asset_structure.slint"),
+            include_str!("../../../ui/panels/asset_structure_contract.slint"),
         ],
     )
 }
@@ -111,6 +114,7 @@ fn inspector_ui_source() -> &'static str {
         &SOURCE,
         &[
             include_str!("../../../ui/panels/inspector.slint"),
+            include_str!("../../../ui/panels/inspector_contract.slint"),
             include_str!("../../../ui/panels/inspector/primitives.slint"),
             include_str!("../../../ui/panels/inspector/references.slint"),
             include_str!("../../../ui/panels/inspector/headers.slint"),
@@ -214,3 +218,4 @@ mod toasts_and_assets;
 mod transport_and_dock;
 mod ui_resource_contracts;
 mod use_contract;
+mod wire_signature_contract;

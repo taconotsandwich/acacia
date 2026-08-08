@@ -1,18 +1,20 @@
 use acacia_editor::session::EditorCommandResult;
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::{note_settings_apply_on_next_play, run_command};
 use super::inspector_helpers::layer_mask_bit_set;
 use super::ActionContext;
 
-pub(super) fn wire_layer_mask_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_layer_mask_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let panel = surface.global::<crate::InspectorContract>();
 
-    bridge.on_layer_mask_bit_set(|raw_mask, bit| layer_mask_bit_set(raw_mask.as_str(), bit));
+    panel.on_layer_mask_bit_set(|raw_mask, bit| layer_mask_bit_set(raw_mask.as_str(), bit));
 
-    bridge.on_edit_layer_mask_bit({
+    panel.on_edit_layer_mask_bit({
         let context = context.clone();
         let weak = window.as_weak();
         move |route, component, field_key, raw_mask, bit, checked| {

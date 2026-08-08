@@ -4,6 +4,7 @@ import { Icons } from "../icons.slint";
 import { ComboField, FlatButton, PanelEmptyState } from "../widgets.slint";
 import { TooltipBubble } from "../tooltip.slint";
 import { TransportCluster } from "../transport.slint";
+import { GameViewContract } from "game_view_contract.slint";
 
 component Separator inherits Rectangle {
     width: 1px;
@@ -17,9 +18,9 @@ export component GameViewPanel inherits Rectangle {
     border-color: Theme.border;
     border-width: 1px;
 
-    property <string> camera-status-text: EditorBridge.game-view-camera-status == ""
+    property <string> camera-status-text: GameViewContract.game-view-camera-status == ""
         ? (EditorBridge.is-playing ? "Play preview waiting for a frame" : "Edit preview waiting for a frame")
-        : EditorBridge.game-view-camera-status;
+        : GameViewContract.game-view-camera-status;
 
     Rectangle {
         x: 0;
@@ -46,29 +47,29 @@ export component GameViewPanel inherits Rectangle {
                     width: 168px;
                     control-height: Theme.field-height;
                     text-size: Theme.font-body;
-                    options: EditorBridge.game-view-profiles;
-                    selected-index: EditorBridge.game-view-profile-index;
-                    current-value: EditorBridge.game-view-profiles.length > 0
-                            && EditorBridge.game-view-profile-index >= 0
-                            && EditorBridge.game-view-profile-index < EditorBridge.game-view-profiles.length
-                        ? EditorBridge.game-view-profiles[EditorBridge.game-view-profile-index]
+                    options: GameViewContract.game-view-profiles;
+                    selected-index: GameViewContract.game-view-profile-index;
+                    current-value: GameViewContract.game-view-profiles.length > 0
+                            && GameViewContract.game-view-profile-index >= 0
+                            && GameViewContract.game-view-profile-index < GameViewContract.game-view-profiles.length
+                        ? GameViewContract.game-view-profiles[GameViewContract.game-view-profile-index]
                         : "";
                     tooltip: "Choose Game View preview profile";
                     selected(value, index) => {
-                        EditorBridge.set-game-view-profile(index);
+                        GameViewContract.set-game-view-profile(index);
                     }
                 }
                 Separator {}
                 FlatButton {
                     icon: Icons.chart-bar;
-                    active: EditorBridge.game-view-stats;
+                    active: GameViewContract.game-view-stats;
                     // Strip controls share Theme.field-height (the profile
                     // ComboField and camera-status text alongside it), so the
                     // toggle lines up edge-to-edge instead of riding tall.
                     control-height: Theme.field-height;
                     tooltip: "Show camera stats";
                     clicked => {
-                        EditorBridge.game-view-stats = !EditorBridge.game-view-stats;
+                        GameViewContract.game-view-stats = !GameViewContract.game-view-stats;
                     }
                 }
                 camera-status := Rectangle {
@@ -110,7 +111,7 @@ export component GameViewPanel inherits Rectangle {
             background: #000000;
             clip: true;
 
-            property <float> aspect: EditorBridge.game-view-profile-aspect;
+            property <float> aspect: GameViewContract.game-view-profile-aspect;
             property <bool> aspect-locked: self.aspect > 0.0;
             property <length> frame-w: !self.aspect-locked
                 ? self.width
@@ -130,24 +131,24 @@ export component GameViewPanel inherits Rectangle {
                 clip: true;
 
                 init => {
-                    EditorBridge.game-view-px-width = self.width;
-                    EditorBridge.game-view-px-height = self.height;
+                    GameViewContract.game-view-px-width = self.width;
+                    GameViewContract.game-view-px-height = self.height;
                 }
                 changed width => {
-                    EditorBridge.game-view-px-width = self.width;
+                    GameViewContract.game-view-px-width = self.width;
                 }
                 changed height => {
-                    EditorBridge.game-view-px-height = self.height;
+                    GameViewContract.game-view-px-height = self.height;
                 }
 
                 Image {
-                    source: EditorBridge.game-view-frame;
+                    source: GameViewContract.game-view-frame;
                     image-fit: contain;
                     width: 100%;
                     height: 100%;
                 }
 
-                if EditorBridge.game-view-camera-status == "": PanelEmptyState {
+                if GameViewContract.game-view-camera-status == "": PanelEmptyState {
                     width: 100%;
                     height: 100%;
                     message: EditorBridge.is-playing
@@ -159,11 +160,11 @@ export component GameViewPanel inherits Rectangle {
                     width: 100%;
                     height: 100%;
                     key-pressed(event) => {
-                        EditorBridge.game-view-key(event.text, true);
+                        GameViewContract.game-view-key(event.text, true);
                         accept
                     }
                     key-released(event) => {
-                        EditorBridge.game-view-key(event.text, false);
+                        GameViewContract.game-view-key(event.text, false);
                         accept
                     }
                 }
@@ -176,7 +177,7 @@ export component GameViewPanel inherits Rectangle {
                             focus-scope.focus();
                         }
                         if (EditorBridge.is-playing && event.kind != PointerEventKind.move) {
-                            EditorBridge.game-view-pointer(
+                            GameViewContract.game-view-pointer(
                                 event.button == PointerEventButton.left ? "left"
                                     : event.button == PointerEventButton.right ? "right"
                                     : event.button == PointerEventButton.middle ? "middle"
@@ -190,13 +191,13 @@ export component GameViewPanel inherits Rectangle {
                     }
                     moved => {
                         if (EditorBridge.is-playing) {
-                            EditorBridge.game-view-moved(self.mouse-x, self.mouse-y);
+                            GameViewContract.game-view-moved(self.mouse-x, self.mouse-y);
                         }
                     }
                 }
             }
 
-            if EditorBridge.game-view-stats: Rectangle {
+            if GameViewContract.game-view-stats: Rectangle {
                 x: frame.x + 8px;
                 y: frame.y + frame.height - self.height - 8px;
                 width: Math.min(frame.width - 16px, 460px);
@@ -208,7 +209,7 @@ export component GameViewPanel inherits Rectangle {
                     padding-left: 8px;
                     padding-right: 8px;
                     Text {
-                        text: EditorBridge.game-view-camera-status;
+                        text: GameViewContract.game-view-camera-status;
                         color: Theme.text;
                         font-size: Theme.font-body;
                         font-family: Theme.ui-font;

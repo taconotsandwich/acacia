@@ -51,6 +51,7 @@ pub(crate) fn open_graph_asset_source(
     Ok((id, source_file, source))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn commit_graph_edit_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,

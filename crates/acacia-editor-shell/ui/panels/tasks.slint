@@ -2,8 +2,8 @@ import { Theme, TaskRow } from "../theme.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader, RowIconButton } from "../widgets.slint";
 import { Tooltips } from "../tooltip.slint";
 import { Icons } from "../icons.slint";
-import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
+import { TasksContract } from "tasks_contract.slint";
 
 // Background-task panel: queued/running imports, builds, and saves list here,
 // fed from the editor job queue. When there are no rows the body shows the
@@ -24,10 +24,7 @@ import { ListView } from "std-widgets.slint";
 export component TasksPanel inherits Rectangle {
     background: Theme.panel-bg;
 
-    in property <[TaskRow]> rows;
-
-    callback cancel-job(int);
-    callback clear-finished-jobs();
+    property <[TaskRow]> rows: TasksContract.task-rows;
 
     // Every jobs sync replaces the whole rows model (activity.rs builds a fresh
     // ModelRc), which tears down and rebuilds all row delegates. A hovered
@@ -151,7 +148,7 @@ export component TasksPanel inherits Rectangle {
                         icon: Icons.cancel;
                         tooltip: "Cancel task";
                         clicked => {
-                            root.cancel-job(row.id);
+                            TasksContract.cancel-job(row.id);
                         }
                     }
                 }
@@ -188,7 +185,7 @@ export component TasksPanel inherits Rectangle {
                 destructive: true;
                 control-height: Theme.field-height;
                 clicked => {
-                    root.clear-finished-jobs();
+                    TasksContract.clear-finished-jobs();
                 }
             }
         }

@@ -4,6 +4,7 @@ import { Icons } from "../../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../../widgets.slint";
 import { Tooltips, TooltipBubble } from "../../tooltip.slint";
 import { EditorBridge } from "../../bridge.slint";
+import { InspectorContract } from "../inspector_contract.slint";
 import { ListView } from "std-widgets.slint";
 import { InspectorBadge, InspectorText, ReadOnlyValue } from "primitives.slint";
 
@@ -21,7 +22,7 @@ export component InspectorHeader inherits Rectangle {
     // Name-row controls are centered in the shared toolbar-height band the same
     // way every other panel header pins its strip: (32 - 26) / 2 = 3px.
     property <length> field-y: (Theme.toolbar-height - Theme.field-height) / 2;
-    property <bool> show-overrides-menu: root.node-target && root.has-target && EditorBridge.is-node-instance;
+    property <bool> show-overrides-menu: root.node-target && root.has-target && InspectorContract.is-node-instance;
     property <length> overrides-button-width: root.show-overrides-menu ? 92px : 0px;
     property <length> overrides-gap: root.show-overrides-menu ? 6px : 0px;
     property <length> header-action-width: root.has-target ? 66px + root.overrides-button-width + root.overrides-gap : 0px;
@@ -44,27 +45,27 @@ export component InspectorHeader inherits Rectangle {
         enabled: false;
         Menu {
             MenuItem {
-                title: "Source: " + EditorBridge.node-asset-name;
+                title: "Source: " + InspectorContract.node-asset-name;
                 enabled: false;
             }
             MenuSeparator { }
             MenuItem {
                 title: "Apply All to Asset";
                 activated => {
-                    EditorActions.apply-node-asset();
+                    InspectorContract.apply-node-asset();
                 }
             }
             MenuItem {
                 title: "Revert All";
                 activated => {
-                    EditorActions.revert-all();
+                    InspectorContract.revert-all();
                 }
             }
             MenuSeparator { }
             MenuItem {
                 title: "Unpack Instance";
                 activated => {
-                    EditorActions.unpack-node-instance();
+                    InspectorContract.unpack-node-instance();
                 }
             }
         }
@@ -81,13 +82,13 @@ export component InspectorHeader inherits Rectangle {
         y: root.field-y;
         width: 18px;
         control-height: Theme.field-height;
-        checked: EditorBridge.inspector-target-enabled;
+        checked: InspectorContract.inspector-target-enabled;
         enabled: root.has-target && EditorBridge.inspector-target-id != "" && !root.multi-node-target;
         tooltip: root.multi-node-target
             ? "Multiple nodes selected"
-            : (EditorBridge.inspector-target-enabled ? "Selected node is enabled" : "Selected node is disabled");
+            : (InspectorContract.inspector-target-enabled ? "Selected node is enabled" : "Selected node is disabled");
         toggled(value) => {
-            EditorActions.set-node-active(EditorBridge.inspector-target-id, value);
+            InspectorContract.set-node-active(EditorBridge.inspector-target-id, value);
         }
     }
 
@@ -121,7 +122,7 @@ export component InspectorHeader inherits Rectangle {
         AlignedIcon {
             // Per-kind glyph (data = circle-stack, mesh = cube, ...) so the asset
             // header reads as its type, mirroring the browser-row icons.
-            source: Icons.kind-icon(EditorBridge.inspector-target-icon);
+            source: Icons.kind-icon(InspectorContract.inspector-target-icon);
             tint: Theme.text;
             width: parent.width;
             height: parent.height;
@@ -169,7 +170,7 @@ export component InspectorHeader inherits Rectangle {
         accepted(value) => {
             if (EditorBridge.inspector-can-rename && !root.multi-node-target) {
                 if (root.asset-target) {
-                    EditorActions.rename-asset(value);
+                    InspectorContract.rename-asset(value);
                 } else {
                     EditorActions.rename-node(value);
                 }
@@ -202,10 +203,10 @@ export component InspectorHeader inherits Rectangle {
         width: Theme.field-height;
         control-height: Theme.field-height;
         icon: Icons.lock;
-        active: EditorBridge.inspector-locked;
-        tooltip: EditorBridge.inspector-locked ? "Unlock Inspector" : "Lock Inspector to this target";
+        active: InspectorContract.inspector-locked;
+        tooltip: InspectorContract.inspector-locked ? "Unlock Inspector" : "Lock Inspector to this target";
         clicked => {
-            EditorActions.set-inspector-locked(!EditorBridge.inspector-locked);
+            InspectorContract.set-inspector-locked(!InspectorContract.inspector-locked);
         }
     }
 
@@ -215,10 +216,10 @@ export component InspectorHeader inherits Rectangle {
         width: Theme.field-height;
         control-height: Theme.field-height;
         icon: Icons.info;
-        active: EditorBridge.inspector-debug;
-        tooltip: EditorBridge.inspector-debug ? "Show normal Inspector" : "Show Debug Inspector";
+        active: InspectorContract.inspector-debug;
+        tooltip: InspectorContract.inspector-debug ? "Show normal Inspector" : "Show Debug Inspector";
         clicked => {
-            EditorActions.set-inspector-debug(!EditorBridge.inspector-debug);
+            InspectorContract.set-inspector-debug(!InspectorContract.inspector-debug);
         }
     }
 
@@ -245,9 +246,9 @@ export component InspectorHeader inherits Rectangle {
         // parentheses (Unity's ScriptableObject class line), e.g.
         // "WeaponStatsData (Data)" — composed sink-side so the kind never
         // repeats itself; every other asset shows its kind alone.
-        text: EditorBridge.inspector-target-data-type != ""
-            ? EditorBridge.inspector-target-data-type
-            : EditorBridge.inspector-target-kind;
+        text: InspectorContract.inspector-target-data-type != ""
+            ? InspectorContract.inspector-target-data-type
+            : InspectorContract.inspector-target-kind;
     }
 
     // Labels row: the asset's comma-separated labels are editable inline (the
@@ -275,7 +276,7 @@ export component InspectorHeader inherits Rectangle {
         placeholder: "comma-separated";
         commit-stamp: EditorBridge.selected-asset-path;
         accepted(value) => {
-            EditorActions.set-asset-labels(value);
+            InspectorContract.set-asset-labels(value);
         }
     }
 
@@ -355,7 +356,7 @@ export component SectionHeader inherits Rectangle {
         expanded: !root.item.collapsed;
         tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
         toggled => {
-            EditorActions.toggle-section-fold(root.item.field-key);
+            InspectorContract.toggle-section-fold(root.item.field-key);
         }
     }
 
@@ -368,7 +369,7 @@ export component SectionHeader inherits Rectangle {
         enabled: !root.multi-node-target;
         tooltip: root.multi-node-target ? "Multiple nodes selected" : (root.item.enabled ? "Disable script" : "Enable script");
         toggled(value) => {
-            EditorActions.set-script-enabled(root.item.component, value);
+            InspectorContract.set-script-enabled(root.item.component, value);
         }
     }
 
@@ -425,19 +426,19 @@ export component SectionHeader inherits Rectangle {
             if !root.item.script: MenuItem {
                 title: "Reset Component";
                 activated => {
-                    EditorActions.reset-component(root.item.component);
+                    InspectorContract.reset-component(root.item.component);
                 }
             }
             if !root.item.script: MenuItem {
                 title: "Remove Component";
                 activated => {
-                    EditorActions.remove-component(root.item.component);
+                    InspectorContract.remove-component(root.item.component);
                 }
             }
             if root.item.script: MenuItem {
                 title: "Remove Script";
                 activated => {
-                    EditorActions.detach-script(root.item.component);
+                    InspectorContract.detach-script(root.item.component);
                 }
             }
         }
@@ -477,7 +478,7 @@ export component SectionHeader inherits Rectangle {
         mouse-cursor: MouseCursor.pointer;
         pointer-event(event) => {
             if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
-                EditorActions.toggle-section-fold(root.item.field-key);
+                InspectorContract.toggle-section-fold(root.item.field-key);
             } else if (root.node-target
                 && root.item.is-removable
                 && !root.multi-node-target

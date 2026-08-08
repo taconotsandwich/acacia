@@ -162,11 +162,10 @@ fn graph_open_enum_handler_queries_options_and_opens_popover() {
     // surface coords.
     let actions = include_str!("../graph_actions.rs");
     let start = actions
-        .find("bridge.on_graph_open_enum")
+        .find("graph.on_graph_open_enum")
         .expect("graph-open-enum handler must be wired");
-    let rest = &actions[start + "bridge.on_graph_open_enum".len()..];
-    let end = rest.find("bridge.on_").unwrap_or(rest.len());
-    let body = &rest[..end];
+    let rest = &actions[start + "graph.on_graph_open_enum".len()..];
+    let body = rest;
     assert!(
         body.contains("graph_node_property_options"),
         "graph-open-enum must query the option set through the pure read-only query"
@@ -200,11 +199,11 @@ fn graph_native_nav_selects_group_note_edge_only_on_release() {
         .expect("the down branch must precede the pointer-up branch");
     let down = &panel[native_down..native_down_end];
     assert!(
-        down.contains("root.native-down-kind = EditorBridge.graph-hover-kind;"),
+        down.contains("root.native-down-kind = GraphContract.graph-hover-kind;"),
         "the down branch must record the classified target locally"
     );
     assert!(
-        !down.contains("EditorBridge.graph-select-element("),
+        !down.contains("GraphContract.graph-select-element("),
         "the down branch must not commit a selection on press"
     );
 
@@ -218,7 +217,7 @@ fn graph_native_nav_selects_group_note_edge_only_on_release() {
         .expect("the release branch must precede the idle-move branch");
     let up = &panel[native_up..native_up_end];
     assert!(
-        up.contains("EditorBridge.graph-select-element(")
+        up.contains("GraphContract.graph-select-element(")
             && up.contains("root.native-down-kind")
             && up.contains("event.modifiers.shift"),
         "the release must fire the additive-aware selection from the recorded target"
@@ -231,11 +230,11 @@ fn graph_native_nav_selects_group_note_edge_only_on_release() {
     // The HTML raster pointer/key path and its frame-ready gate are gone: native
     // rendering is the panel's only pipeline.
     assert!(
-        !panel.contains("EditorBridge.graph-html-pointer("),
+        !panel.contains("GraphContract.graph-html-pointer("),
         "the raster pointer dispatch must be gone"
     );
     assert!(
-        !panel.contains("EditorBridge.graph-html-key("),
+        !panel.contains("GraphContract.graph-html-key("),
         "the raster key dispatch must be gone"
     );
     assert!(
@@ -253,16 +252,16 @@ fn graph_native_nav_selects_group_note_edge_only_on_release() {
 /// A `run_command` here would rebuild the graph row model on every keystroke and
 /// reproject the surface mid-popover. Every create route (a row click and the
 /// Enter/`+` fallback) must funnel through `create-node`, which is the sole caller
-/// of `EditorBridge.graph-create-node`, so the search adds no second commit path.
+/// of `GraphContract.graph-create-node`, so the search adds no second commit path.
 #[test]
 fn graph_create_search_filters_transiently_and_creates_through_the_existing_path() {
     let actions = include_str!("../graph_actions.rs");
     let start = actions
-        .find("bridge.on_graph_create_filter_changed")
+        .find("graph.on_graph_create_filter_changed")
         .expect("the create-filter handler must be wired");
     // Bound the scan to this handler: end at the next callback wiring.
-    let rest = &actions[start + "bridge.on_graph_create_filter_changed".len()..];
-    let end = rest.find("bridge.on_").unwrap_or(rest.len());
+    let rest = &actions[start + "graph.on_graph_create_filter_changed".len()..];
+    let end = rest.find("graph.on_graph_move_node").unwrap_or(rest.len());
     let body = &rest[..end];
     assert!(
         !body.contains("run_command"),
@@ -295,12 +294,12 @@ fn graph_create_search_filters_transiently_and_creates_through_the_existing_path
     // the search field only ever fires the transient filter callback.
     let panel = include_str!("../../../ui/panels/graph.slint");
     assert_eq!(
-        panel.matches("EditorBridge.graph-create-node(").count(),
+        panel.matches("GraphContract.graph-create-node(").count(),
         1,
         "node creation must commit through exactly one graph-create-node call site"
     );
     assert!(
-        panel.contains("EditorBridge.graph-create-filter-changed(value)"),
+        panel.contains("GraphContract.graph-create-filter-changed(value)"),
         "typing must drive the live filter through graph-create-filter-changed"
     );
     assert!(
@@ -315,7 +314,7 @@ fn graph_create_search_filters_transiently_and_creates_through_the_existing_path
     let field = &panel[field_start..];
     assert!(
         !field[..field.find("FlatButton").unwrap_or(field.len())]
-            .contains("EditorBridge.graph-create-node("),
+            .contains("GraphContract.graph-create-node("),
         "the search field must not commit a node directly -- it routes through create-node"
     );
 }
@@ -500,11 +499,11 @@ fn graph_popover_close_paths_restore_window_focus() {
     // FocusScope holds focus, so it too parks on nothing without a re-home).
     let enum_scrim = between(
         panel,
-        "if EditorBridge.graph-enum-field-open: Rectangle {",
+        "if GraphContract.graph-enum-field-open: Rectangle {",
         "enum-nav := FocusScope",
     );
     assert!(
-        enum_scrim.contains("EditorBridge.graph-enum-field-open = false;")
+        enum_scrim.contains("GraphContract.graph-enum-field-open = false;")
             && enum_scrim.contains("EditorActions.focus-window-root();"),
         "the enum scrim's click-outside close must re-home window focus"
     );
@@ -514,7 +513,7 @@ fn graph_popover_close_paths_restore_window_focus() {
     let enum_nav = between(
         panel,
         "enum-nav := FocusScope {",
-        "for option[index] in EditorBridge.graph-enum-field-rows:",
+        "for option[index] in GraphContract.graph-enum-field-rows:",
     );
     let esc_at = enum_nav
         .find("event.text == Key.Escape")
@@ -524,7 +523,7 @@ fn graph_popover_close_paths_restore_window_focus() {
         .find("return accept;")
         .expect("the enum-nav Escape branch must return accept")];
     assert!(
-        enum_escape.contains("EditorBridge.graph-enum-field-open = false;")
+        enum_escape.contains("GraphContract.graph-enum-field-open = false;")
             && enum_escape.contains("EditorActions.focus-window-root();"),
         "the enum-nav Escape close must re-home window focus"
     );
@@ -560,7 +559,7 @@ fn graph_popover_close_paths_restore_window_focus() {
     // covers both. It must run after the close and before the commit reprojects.
     let actions = include_str!("../graph_actions.rs");
     let close_at = actions
-        .find("bridge.set_graph_enum_field_open(false);")
+        .find("graph.set_graph_enum_field_open(false);")
         .expect("the enum-select handler must close the popover");
     let after_close = &actions[close_at..];
     let commit_at = after_close

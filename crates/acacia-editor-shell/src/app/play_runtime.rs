@@ -4,7 +4,7 @@ use std::rc::Rc;
 use acacia_editor::session::{EditorCommandResult, EditorSession, PlayFrame};
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::{GameViewContract, MainWindow};
 
 use super::floating_windows::FloatingWindows;
 use super::game_view::{
@@ -67,11 +67,11 @@ pub(super) fn enter_play(
         let fallback_surface =
             ViewportSurfaceMetrics::from_logical(world_w_log, world_h_log, scale);
         let visible_surface = ViewportSurfaceMetrics::from_logical(w_log, h_log, scale);
-        let bridge = window.global::<EditorBridge>();
+        let game_view = window.global::<GameViewContract>();
         let (width, height) = game_view_render_metrics_with_fallback(
             visible_surface,
             fallback_surface,
-            bridge.get_game_view_profile_index(),
+            game_view.get_game_view_profile_index(),
             scale,
         )
         .map(RenderBufferMetrics::size)

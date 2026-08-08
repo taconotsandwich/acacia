@@ -1,8 +1,7 @@
-import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
-import { EditorBridge } from "../bridge.slint";
 import { ControlLogic } from "../logic.slint";
 import { FlatButton, FlatField, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
+import { AnimationContract } from "animation_contract.slint";
 
 // Animation panel: one selected clip, shown as property lanes and keys.
 // Timeline/Sequencer-style clip blocks belong in the Timeline panel.
@@ -18,7 +17,7 @@ export component AnimationPanel inherits Rectangle {
     property <length> lanes-height:
         max(root.height - root.lanes-top - root.footer-height, 0px);
     property <length> lane-width: max(root.width - root.gutter-width, 1px);
-    property <float> duration-floor: max(EditorBridge.animation-duration-s, 0.001);
+    property <float> duration-floor: max(AnimationContract.animation-duration-s, 0.001);
     property <length> px-per-second: root.lane-width / root.duration-floor;
     property <length> key-width: 8px;
     property <length> key-height: 16px;
@@ -36,11 +35,11 @@ export component AnimationPanel inherits Rectangle {
             x: 0;
             y: 0;
             width: 100%;
-            title: EditorBridge.animation-has-selection
-                ? EditorBridge.animation-asset-name
+            title: AnimationContract.animation-has-selection
+                ? AnimationContract.animation-asset-name
                 : "Animation";
-            detail: EditorBridge.animation-has-selection
-                ? EditorBridge.animation-context-label
+            detail: AnimationContract.animation-has-selection
+                ? AnimationContract.animation-context-label
                 : "Clip keys and property lanes";
         }
 
@@ -55,7 +54,7 @@ export component AnimationPanel inherits Rectangle {
             spacing: Theme.spacing-norm;
 
             Text {
-                text: EditorBridge.animation-status-label;
+                text: AnimationContract.animation-status-label;
                 color: Theme.dim-text;
                 font-size: Theme.font-body;
                 font-family: Theme.ui-font;
@@ -64,8 +63,8 @@ export component AnimationPanel inherits Rectangle {
                 overflow: elide;
             }
 
-            if EditorBridge.animation-has-selection: Text {
-                text: "\{EditorBridge.animation-key-count} keys";
+            if AnimationContract.animation-has-selection: Text {
+                text: "\{AnimationContract.animation-key-count} keys";
                 color: Theme.dim-text;
                 font-size: Theme.font-caption;
                 font-family: Theme.ui-font;
@@ -74,7 +73,7 @@ export component AnimationPanel inherits Rectangle {
                 width: 54px;
                 overflow: elide;
             }
-            if EditorBridge.animation-has-selection: Text {
+            if AnimationContract.animation-has-selection: Text {
                 text: "FPS";
                 color: Theme.dim-text;
                 font-size: Theme.font-caption;
@@ -84,24 +83,24 @@ export component AnimationPanel inherits Rectangle {
                 width: 28px;
                 overflow: elide;
             }
-            if EditorBridge.animation-has-selection: FlatField {
+            if AnimationContract.animation-has-selection: FlatField {
                 width: 64px;
-                text: "\{EditorBridge.animation-sample-rate}";
-                enabled: EditorBridge.animation-editable
-                    && (EditorBridge.animation-clip-kind == "AnimationClip2D"
-                        || EditorBridge.animation-clip-kind == "AnimationClip3D");
+                text: "\{AnimationContract.animation-sample-rate}";
+                enabled: AnimationContract.animation-editable
+                    && (AnimationContract.animation-clip-kind == "AnimationClip2D"
+                        || AnimationContract.animation-clip-kind == "AnimationClip3D");
                 control-height: Theme.field-height;
                 text-size: Theme.font-caption;
                 alignment: right;
-                commit-stamp: EditorBridge.animation-asset-name + ":fps";
+                commit-stamp: AnimationContract.animation-asset-name + ":fps";
                 accepted(value) => {
-                    EditorActions.animation-set-sample-rate(value);
+                    AnimationContract.animation-set-sample-rate(value);
                 }
             }
         }
     }
 
-    if !EditorBridge.animation-has-selection: Rectangle {
+    if !AnimationContract.animation-has-selection: Rectangle {
         x: 0;
         y: root.header-height;
         width: 100%;
@@ -114,7 +113,7 @@ export component AnimationPanel inherits Rectangle {
         }
     }
 
-    if EditorBridge.animation-has-selection: Rectangle {
+    if AnimationContract.animation-has-selection: Rectangle {
         x: 0;
         y: root.header-height;
         width: 100%;
@@ -154,17 +153,17 @@ export component AnimationPanel inherits Rectangle {
             mouse-cursor: MouseCursor.ew-resize;
             moved => {
                 if (self.pressed) {
-                    EditorBridge.animation-playhead-s = ControlLogic.linear-value(
+                    AnimationContract.animation-playhead-s = ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, EditorBridge.animation-duration-s);
+                        0, AnimationContract.animation-duration-s);
                 }
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down) {
-                    EditorBridge.animation-playhead-s = ControlLogic.linear-value(
+                    AnimationContract.animation-playhead-s = ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, EditorBridge.animation-duration-s);
+                        0, AnimationContract.animation-duration-s);
                 }
             }
         }
@@ -195,7 +194,7 @@ export component AnimationPanel inherits Rectangle {
             x: root.gutter-width + root.lane-width / 2 + 5px;
             width: 72px;
             height: parent.height;
-            text: "\{EditorBridge.animation-duration-s / 2}s";
+            text: "\{AnimationContract.animation-duration-s / 2}s";
             color: Theme.dim-text;
             font-size: Theme.font-caption;
             font-family: Theme.ui-font;
@@ -212,7 +211,7 @@ export component AnimationPanel inherits Rectangle {
             x: root.width - 78px;
             width: 72px;
             height: parent.height;
-            text: "\{EditorBridge.animation-duration-s}s";
+            text: "\{AnimationContract.animation-duration-s}s";
             color: Theme.dim-text;
             font-size: Theme.font-caption;
             font-family: Theme.ui-font;
@@ -221,7 +220,7 @@ export component AnimationPanel inherits Rectangle {
             overflow: elide;
         }
         Rectangle {
-            x: root.gutter-width + EditorBridge.animation-playhead-s * root.px-per-second - self.width / 2;
+            x: root.gutter-width + AnimationContract.animation-playhead-s * root.px-per-second - self.width / 2;
             y: 3px;
             width: 9px;
             height: 9px;
@@ -235,7 +234,7 @@ export component AnimationPanel inherits Rectangle {
         }
     }
 
-    if EditorBridge.animation-has-selection && EditorBridge.animation-lane-rows.length > 0: Rectangle {
+    if AnimationContract.animation-has-selection && AnimationContract.animation-lane-rows.length > 0: Rectangle {
         x: 0;
         y: root.lanes-top;
         width: 100%;
@@ -243,7 +242,7 @@ export component AnimationPanel inherits Rectangle {
         background: Theme.panel-bg;
         clip: true;
 
-        for lane[lane-idx] in EditorBridge.animation-lane-rows: Rectangle {
+        for lane[lane-idx] in AnimationContract.animation-lane-rows: Rectangle {
             y: lane-idx * root.lane-height;
             width: parent.width;
             height: root.lane-height;
@@ -314,7 +313,7 @@ export component AnimationPanel inherits Rectangle {
             background: Theme.soft-border;
         }
         Rectangle {
-            x: root.gutter-width + EditorBridge.animation-playhead-s * root.px-per-second;
+            x: root.gutter-width + AnimationContract.animation-playhead-s * root.px-per-second;
             width: 1px;
             height: parent.height;
             background: Theme.accent;
@@ -328,23 +327,23 @@ export component AnimationPanel inherits Rectangle {
             mouse-cursor: MouseCursor.ew-resize;
             moved => {
                 if (self.pressed) {
-                    EditorBridge.animation-playhead-s = ControlLogic.linear-value(
+                    AnimationContract.animation-playhead-s = ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, EditorBridge.animation-duration-s);
+                        0, AnimationContract.animation-duration-s);
                 }
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
                     && event.kind == PointerEventKind.down) {
-                    EditorBridge.animation-playhead-s = ControlLogic.linear-value(
+                    AnimationContract.animation-playhead-s = ControlLogic.linear-value(
                         self.mouse-x, 0px, root.px-per-second,
-                        0, EditorBridge.animation-duration-s);
+                        0, AnimationContract.animation-duration-s);
                 }
             }
         }
 
-        for key in EditorBridge.animation-key-rows: Rectangle {
-            property <bool> selected: EditorBridge.animation-selected-key-index == key.index;
+        for key in AnimationContract.animation-key-rows: Rectangle {
+            property <bool> selected: AnimationContract.animation-selected-key-index == key.index;
 
             x: root.gutter-width + key.time-s * root.px-per-second;
             y: key.lane-index * root.lane-height + root.lane-height / 2 - 1px;
@@ -381,19 +380,19 @@ export component AnimationPanel inherits Rectangle {
                 width: max(key.duration-s * root.px-per-second, root.key-hit-width);
                 height: root.lane-height;
                 clicked => {
-                    EditorBridge.animation-selected-key-index = key.index;
-                    EditorBridge.animation-selected-key-label = key.label;
-                    EditorBridge.animation-selected-key-value = key.value;
-                    EditorBridge.animation-selected-key-source = key.source;
-                    EditorBridge.animation-selected-key-time-s = key.time-s;
-                    EditorBridge.animation-selected-key-duration-s = key.duration-s;
-                    EditorBridge.animation-playhead-s = key.time-s;
+                    AnimationContract.animation-selected-key-index = key.index;
+                    AnimationContract.animation-selected-key-label = key.label;
+                    AnimationContract.animation-selected-key-value = key.value;
+                    AnimationContract.animation-selected-key-source = key.source;
+                    AnimationContract.animation-selected-key-time-s = key.time-s;
+                    AnimationContract.animation-selected-key-duration-s = key.duration-s;
+                    AnimationContract.animation-playhead-s = key.time-s;
                 }
             }
         }
     }
 
-    if EditorBridge.animation-has-selection && EditorBridge.animation-lane-rows.length == 0: Rectangle {
+    if AnimationContract.animation-has-selection && AnimationContract.animation-lane-rows.length == 0: Rectangle {
         x: 0;
         y: root.lanes-top;
         width: 100%;
@@ -403,7 +402,7 @@ export component AnimationPanel inherits Rectangle {
             x: Theme.content-inset;
             width: max(parent.width - Theme.content-inset * 2, 0px);
             height: 100%;
-            text: EditorBridge.animation-status-label;
+            text: AnimationContract.animation-status-label;
             color: Theme.dim-text;
             font-size: Theme.font-label;
             font-family: Theme.ui-font;
@@ -413,7 +412,7 @@ export component AnimationPanel inherits Rectangle {
         }
     }
 
-    if EditorBridge.animation-has-selection: Rectangle {
+    if AnimationContract.animation-has-selection: Rectangle {
         x: 0;
         y: root.height - root.footer-height;
         width: 100%;
@@ -423,7 +422,7 @@ export component AnimationPanel inherits Rectangle {
         border-width: 1px;
         clip: true;
 
-        if EditorBridge.animation-key-count > 0: HorizontalLayout {
+        if AnimationContract.animation-key-count > 0: HorizontalLayout {
             padding-left: Theme.content-inset;
             padding-right: Theme.content-inset;
             spacing: Theme.spacing-norm;
@@ -438,7 +437,7 @@ export component AnimationPanel inherits Rectangle {
                     overflow: elide;
                 }
                 Text {
-                    text: EditorBridge.animation-selected-key-label;
+                    text: AnimationContract.animation-selected-key-label;
                     color: Theme.text;
                     font-size: Theme.font-label;
                     font-family: Theme.ui-font;
@@ -457,7 +456,7 @@ export component AnimationPanel inherits Rectangle {
                     overflow: elide;
                 }
                 Text {
-                    text: "\{EditorBridge.animation-selected-key-time-s}s";
+                    text: "\{AnimationContract.animation-selected-key-time-s}s";
                     color: Theme.text;
                     font-size: Theme.font-label;
                     font-family: Theme.ui-font;
@@ -474,26 +473,26 @@ export component AnimationPanel inherits Rectangle {
                     font-family: Theme.ui-font;
                     overflow: elide;
                 }
-                if EditorBridge.animation-editable
-                    && EditorBridge.animation-clip-kind == "AnimationClip2D": FlatField {
+                if AnimationContract.animation-editable
+                    && AnimationContract.animation-clip-kind == "AnimationClip2D": FlatField {
                     width: 86px;
-                    text: "\{EditorBridge.animation-selected-key-duration-s}";
+                    text: "\{AnimationContract.animation-selected-key-duration-s}";
                     enabled: true;
                     control-height: Theme.inspector-field-height;
                     text-size: Theme.font-body;
                     alignment: right;
-                    commit-stamp: EditorBridge.animation-asset-name
+                    commit-stamp: AnimationContract.animation-asset-name
                         + ":key:"
-                        + "\{EditorBridge.animation-selected-key-index}";
+                        + "\{AnimationContract.animation-selected-key-index}";
                     accepted(value) => {
-                        EditorActions.animation-set-key-duration(
-                            EditorBridge.animation-selected-key-index,
+                        AnimationContract.animation-set-key-duration(
+                            AnimationContract.animation-selected-key-index,
                             value);
                     }
                 }
-                if !EditorBridge.animation-editable
-                    || EditorBridge.animation-clip-kind != "AnimationClip2D": Text {
-                    text: "\{EditorBridge.animation-selected-key-duration-s}s";
+                if !AnimationContract.animation-editable
+                    || AnimationContract.animation-clip-kind != "AnimationClip2D": Text {
+                    text: "\{AnimationContract.animation-selected-key-duration-s}s";
                     color: Theme.text;
                     font-size: Theme.font-label;
                     font-family: Theme.ui-font;
@@ -511,8 +510,8 @@ export component AnimationPanel inherits Rectangle {
                     overflow: elide;
                 }
                 Text {
-                    text: EditorBridge.animation-selected-key-value
-                        + "  |  " + EditorBridge.animation-selected-key-source;
+                    text: AnimationContract.animation-selected-key-value
+                        + "  |  " + AnimationContract.animation-selected-key-source;
                     color: Theme.text;
                     font-size: Theme.font-label;
                     font-family: Theme.ui-font;
@@ -521,11 +520,11 @@ export component AnimationPanel inherits Rectangle {
             }
         }
 
-        if EditorBridge.animation-key-count == 0: Text {
+        if AnimationContract.animation-key-count == 0: Text {
             x: Theme.content-inset;
             width: parent.width - Theme.content-inset * 2;
             height: parent.height;
-            text: "\{EditorBridge.animation-lane-rows.length} lanes · \{EditorBridge.animation-status-label}";
+            text: "\{AnimationContract.animation-lane-rows.length} lanes · \{AnimationContract.animation-status-label}";
             color: Theme.dim-text;
             font-size: Theme.font-caption;
             font-family: Theme.ui-font;

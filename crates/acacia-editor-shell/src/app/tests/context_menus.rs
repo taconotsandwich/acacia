@@ -64,9 +64,9 @@ fn component_actions_use_native_context_menu() {
 
     // Each item fires the same callback the popup row fired.
     for call in [
-        "EditorActions.reset-component(root.item.component);",
-        "EditorActions.remove-component(root.item.component);",
-        "EditorActions.detach-script(root.item.component);",
+        "InspectorContract.reset-component(root.item.component);",
+        "InspectorContract.remove-component(root.item.component);",
+        "InspectorContract.detach-script(root.item.component);",
     ] {
         assert!(
             inspector_src.contains(call),
@@ -91,7 +91,7 @@ fn component_actions_use_native_context_menu() {
     // condition the old button used (node-target, is-removable, not
     // multi-node-selection).
     assert!(
-        inspector_src.contains("EditorActions.toggle-section-fold(root.item.field-key);"),
+        inspector_src.contains("InspectorContract.toggle-section-fold(root.item.field-key);"),
         "the section title TouchArea must toggle inspector section fold state"
     );
     for token in [
@@ -116,7 +116,7 @@ fn component_actions_use_native_context_menu() {
     for token in [
         "event.button == PointerEventButton.left",
         "event.kind == PointerEventKind.up",
-        "EditorActions.toggle-section-fold(root.item.field-key);",
+        "InspectorContract.toggle-section-fold(root.item.field-key);",
     ] {
         assert!(
             title_left_branch.contains(token),
@@ -185,7 +185,7 @@ fn popup_search_fields_park_root_focus_before_show() {
 /// blurs the field at the swap and re-arms the shortcut roots. It does NOT by
 /// itself decide where the in-flight edit goes — `changed has-focus` runs
 /// deferred, after the sinks — which is why the blur commit is additionally
-/// identity-stamped (see `blur_commits_are_identity_stamped`).
+/// identity-stamped (see `equal_value_selection_swap_keeps_edits_on_the_captured_identity`).
 #[test]
 fn refresh_funnels_park_text_focus_before_target_swaps() {
     let surface_sync_src = include_str!("../surface_sync.rs");

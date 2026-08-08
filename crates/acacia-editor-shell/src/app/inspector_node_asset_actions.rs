@@ -1,23 +1,28 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::AssetStructureContract;
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::ActionContext;
 
-pub(super) fn wire_node_asset_inspector_actions(window: &MainWindow, context: &ActionContext) {
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_node_asset_inspector_actions(
+    surface: ActionSurface<'_>,
+    context: &ActionContext,
+) {
+    let window = surface.main_window();
+    let inspector = surface.global::<crate::InspectorContract>();
 
-    actions.on_edit_node_asset_field({
+    inspector.on_edit_node_asset_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |asset, node, field, value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_asset_structure_selected_asset_id(asset.clone());
-            bridge.set_asset_structure_selected_id(node.clone());
+            let panel = window.global::<AssetStructureContract>();
+            panel.set_asset_structure_selected_asset_id(asset.clone());
+            panel.set_asset_structure_selected_id(node.clone());
             let asset = asset.to_string();
             let node = node.to_string();
             let field = field.to_string();

@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use acacia_editor::panels::PanelAvailability;
+
 use super::{DockState, ManagedPanelDescriptor};
 use crate::dock::{persist, registry};
 
@@ -30,7 +32,7 @@ impl DockState {
         self.layout_root = Some(project_root);
     }
 
-    pub fn set_panel_availability(&mut self, availability: registry::PanelAvailability) {
+    pub fn set_panel_availability(&mut self, availability: PanelAvailability) {
         self.available_builtin_panels = availability;
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
@@ -40,7 +42,7 @@ impl DockState {
     pub fn set_managed_panels(&mut self, panels: Vec<ManagedPanelDescriptor>) {
         self.managed_panels = panels
             .into_iter()
-            .filter(|panel| !registry::is_known(panel.id.as_str()))
+            .filter(|panel| acacia_editor::panels::descriptor(panel.id.as_str()).is_none())
             .collect();
     }
 

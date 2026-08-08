@@ -91,15 +91,8 @@ impl NodeInstanceResolver for EditorResolver<'_> {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
         let mut node_file = if let Some(existing) = self.cache.get(source_path) {
             existing.clone()
-        } else if self.source_resolver.is_none() {
-            return Err(NodeError::Io(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("no open project to resolve node asset '{source_path}'"),
-            )));
-        } else {
-            let source = self
-                .source_resolver
-                .expect("checked project source resolver")
+        } else if let Some(source_resolver) = self.source_resolver {
+            let source = source_resolver
                 .resolve(source_path)
                 .map_err(NodeError::Io)?;
             match source {
@@ -110,6 +103,11 @@ impl NodeInstanceResolver for EditorResolver<'_> {
                     acacia_node::binary::read_binary(&bytes)?
                 }
             }
+        } else {
+            return Err(NodeError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("no open project to resolve node asset '{source_path}'"),
+            )));
         };
         if let Some(field_map) = self.field_map {
             normalize_node_file_script_fields(&mut node_file, field_map)?;

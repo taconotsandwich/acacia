@@ -1,6 +1,7 @@
-use crate::{EditorBridge, MainWindow};
+use crate::{GameViewContract, MainWindow};
 use slint::ComponentHandle;
 
+use super::action_surface::ActionSurface;
 use super::model_helpers::string_model;
 use super::MAX_VIEWPORT_DEVICE_SIZE;
 
@@ -136,36 +137,37 @@ pub(super) fn game_view_profile(index: i32) -> Option<GameViewProfile> {
         .and_then(|i| GAME_VIEW_PROFILES.get(i).copied())
 }
 
-pub(super) fn seed_game_view_profiles(bridge: &EditorBridge) {
-    let index = if game_view_profile(bridge.get_game_view_profile_index()).is_some() {
-        bridge.get_game_view_profile_index()
+pub(super) fn seed_game_view_profiles(game_view: &GameViewContract) {
+    let index = if game_view_profile(game_view.get_game_view_profile_index()).is_some() {
+        game_view.get_game_view_profile_index()
     } else {
         0
     };
     let profile = game_view_profile(index).expect("startup Game View profile must exist");
-    bridge.set_game_view_profiles(string_model(game_view_profile_labels()));
-    bridge.set_game_view_profile_index(index);
-    bridge.set_game_view_profile_aspect(profile.target.aspect());
+    game_view.set_game_view_profiles(string_model(game_view_profile_labels()));
+    game_view.set_game_view_profile_index(index);
+    game_view.set_game_view_profile_aspect(profile.target.aspect());
 }
 
-pub(super) fn set_game_view_profile(bridge: &EditorBridge, index: i32) {
+pub(super) fn set_game_view_profile(game_view: &GameViewContract, index: i32) {
     let Some(profile) = game_view_profile(index) else {
         return;
     };
-    bridge.set_game_view_profile_index(index);
-    bridge.set_game_view_profile_aspect(profile.target.aspect());
+    game_view.set_game_view_profile_index(index);
+    game_view.set_game_view_profile_aspect(profile.target.aspect());
 }
 
-pub(super) fn wire_game_view_actions(window: &MainWindow) {
-    let bridge = window.global::<EditorBridge>();
-    bridge.on_set_game_view_profile({
+pub(super) fn wire_game_view_actions(surface: ActionSurface<'_>) {
+    let window = surface.main_window();
+    let game_view = surface.global::<GameViewContract>();
+    game_view.on_set_game_view_profile({
         let weak = window.as_weak();
         move |index| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            set_game_view_profile(&bridge, index);
+            let game_view = window.global::<GameViewContract>();
+            set_game_view_profile(&game_view, index);
         }
     });
 }
@@ -203,12 +205,12 @@ pub(super) fn panel_point_to_buffer_px(
 /// as the screen size. Falls back to the raw position when the panel has no
 /// usable size yet.
 pub(super) fn game_view_point_to_buffer_px(window: &MainWindow, x: f32, y: f32) -> (f32, f32) {
-    let bridge = window.global::<EditorBridge>();
+    let game_view = window.global::<GameViewContract>();
     let scale = window.window().scale_factor();
-    let panel_w = bridge.get_game_view_px_width();
-    let panel_h = bridge.get_game_view_px_height();
+    let panel_w = game_view.get_game_view_px_width();
+    let panel_h = game_view.get_game_view_px_height();
     let surface = ViewportSurfaceMetrics::from_logical(panel_w, panel_h, scale);
-    match game_view_render_metrics(surface, bridge.get_game_view_profile_index(), scale) {
+    match game_view_render_metrics(surface, game_view.get_game_view_profile_index(), scale) {
         Some(buffer) => panel_point_to_buffer_px(
             panel_w,
             panel_h,

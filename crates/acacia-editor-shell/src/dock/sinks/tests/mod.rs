@@ -90,6 +90,7 @@ mod animation;
 mod asset_rows;
 mod component_options;
 mod hierarchy;
+mod hint_dispatch;
 mod inspector_rows;
 mod models_and_status;
 mod profiler;

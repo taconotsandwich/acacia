@@ -19,6 +19,7 @@ fn render_build_panel_screenshot() {
 
     let ui = MainWindow::new().expect("construct MainWindow");
     let bridge = ui.global::<EditorBridge>();
+    let build = ui.global::<BuildContract>();
     let actions = ui.global::<crate::EditorActions>();
     bridge.set_project_name(s("chess"));
     let dock_area = Rc::new(std::cell::Cell::new((W as f32, H as f32 - 94.0)));
@@ -39,9 +40,9 @@ fn render_build_panel_screenshot() {
 
     // Seed the dropdown exactly as the shell does at startup, then select the
     // docked Build panel so the capture shows the live ComboField.
-    sync_build_targets_for_project(&bridge, project.path());
+    sync_build_targets_for_project(&bridge, &build, project.path());
 
-    assert_eq!(bridge.get_build_targets().row_count(), 3);
+    assert_eq!(build.get_build_targets().row_count(), 3);
 
     window.set_size(slint::PhysicalSize::new(W, H));
     ui.show().expect("show MainWindow");
@@ -56,7 +57,7 @@ fn render_build_panel_screenshot() {
     let (dock_w, dock_h) = dock_area.get();
     let mut dock = DockState::new();
     dock.set_area(dock_w, dock_h);
-    assert!(dock.select_panel(crate::dock::registry::BUILD));
+    assert!(dock.select_panel(acacia_editor::panels::BUILD));
     dock.push_models(&ui);
 
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../screenshots");

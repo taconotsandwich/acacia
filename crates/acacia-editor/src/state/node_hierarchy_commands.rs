@@ -86,7 +86,7 @@ impl EditorState {
             })
             .map(|node| (node.order, node.id.clone()))
             .collect::<Vec<_>>();
-        siblings.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
+        siblings.sort_by_key(|(order, _)| *order);
         let mut ordered_ids = siblings.into_iter().map(|(_, id)| id).collect::<Vec<_>>();
 
         let insert_at = match position {
@@ -227,7 +227,7 @@ impl EditorState {
             .filter(|node| node.parent_id == parent_id && node.id != node_id)
             .map(|node| (node.order, node.id.clone()))
             .collect::<Vec<_>>();
-        sibling_ids.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
+        sibling_ids.sort_by_key(|(order, _)| *order);
 
         let insert_at = usize::try_from(sibling_index.max(0))
             .unwrap_or_default()

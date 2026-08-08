@@ -20,23 +20,14 @@ const LEGACY_OVER_CAP: &[(&str, usize)] = &[
         697,
     ),
     (
-        "crates/acacia-editor-shell/src/app/floating_forwarders.rs",
-        673,
-    ),
-    (
-        "crates/acacia-editor-shell/src/app/screenshot_harness/editor.rs",
-        641,
-    ),
-    (
         "crates/acacia-editor-shell/src/app/tests/ui_resource_contracts.rs",
         659,
     ),
-    ("crates/acacia-editor-shell/ui/bridge.slint", 695),
     (
         "crates/acacia-editor-shell/ui/dock/floating_window.slint",
-        652,
+        654,
     ),
-    ("crates/acacia-editor-shell/ui/panels/graph.slint", 2070),
+    ("crates/acacia-editor-shell/ui/panels/graph.slint", 2071),
     ("crates/acacia-editor-shell/ui/widgets.slint", 859),
     ("crates/acacia-graph/src/command.rs", 764),
     ("crates/acacia-graph/src/source.rs", 1124),

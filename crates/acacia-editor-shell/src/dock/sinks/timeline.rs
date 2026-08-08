@@ -1,35 +1,38 @@
 use acacia_editor::state::{AnimationPanelView, EditorPanelSnapshot};
 use slint::SharedString;
 
-use super::{vec_model, EditorBridge};
-use crate::{AnimationKeyRow, AnimationLaneRow, TimelineClipRow, TimelineTrackRow};
+use super::{vec_model, PanelSurfaces};
+use crate::{
+    AnimationContract, AnimationKeyRow, AnimationLaneRow, TimelineClipRow, TimelineTrackRow,
+};
 
 /// Mirror the selected timeline into the Timeline panel models. `timeline_panel`
 /// is `Some` only when the active asset selection is a timeline `.acaciadata`;
 /// otherwise the panel shows its empty state. Refreshed on selection/asset
 /// changes (the Inspector and Assets hints) so the panel tracks the selection.
-pub(super) fn set_timeline(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_timeline(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let timeline = surfaces.timeline();
     let Some(view) = snapshot.timeline_panel.as_ref() else {
-        bridge.set_timeline_has_selection(false);
-        bridge.set_timeline_asset_name(SharedString::new());
-        bridge.set_timeline_context_label(SharedString::new());
-        bridge.set_timeline_status_label(SharedString::new());
-        bridge.set_timeline_editable(false);
-        bridge.set_timeline_playback_enabled(false);
-        bridge.set_timeline_duration_s(0.0);
-        bridge.set_timeline_track_rows(vec_model(Vec::<TimelineTrackRow>::new()));
-        bridge.set_timeline_clip_rows(vec_model(Vec::<TimelineClipRow>::new()));
-        bridge.set_timeline_ruler_ticks(vec_model(Vec::<f32>::new()));
+        timeline.set_timeline_has_selection(false);
+        timeline.set_timeline_asset_name(SharedString::new());
+        timeline.set_timeline_context_label(SharedString::new());
+        timeline.set_timeline_status_label(SharedString::new());
+        timeline.set_timeline_editable(false);
+        timeline.set_timeline_playback_enabled(false);
+        timeline.set_timeline_duration_s(0.0);
+        timeline.set_timeline_track_rows(vec_model(Vec::<TimelineTrackRow>::new()));
+        timeline.set_timeline_clip_rows(vec_model(Vec::<TimelineClipRow>::new()));
+        timeline.set_timeline_ruler_ticks(vec_model(Vec::<f32>::new()));
         return;
     };
-    bridge.set_timeline_has_selection(true);
-    bridge.set_timeline_asset_name(SharedString::from(view.asset_name.as_str()));
-    bridge.set_timeline_context_label(SharedString::from(view.context_label.as_str()));
-    bridge.set_timeline_status_label(SharedString::from(view.status_label.as_str()));
-    bridge.set_timeline_editable(view.editable);
-    bridge.set_timeline_playback_enabled(view.playback_enabled);
-    bridge.set_timeline_duration_s(view.duration);
-    bridge.set_timeline_ruler_ticks(vec_model(timeline_ruler_ticks(view.duration)));
+    timeline.set_timeline_has_selection(true);
+    timeline.set_timeline_asset_name(SharedString::from(view.asset_name.as_str()));
+    timeline.set_timeline_context_label(SharedString::from(view.context_label.as_str()));
+    timeline.set_timeline_status_label(SharedString::from(view.status_label.as_str()));
+    timeline.set_timeline_editable(view.editable);
+    timeline.set_timeline_playback_enabled(view.playback_enabled);
+    timeline.set_timeline_duration_s(view.duration);
+    timeline.set_timeline_ruler_ticks(vec_model(timeline_ruler_ticks(view.duration)));
     let track_rows: Vec<TimelineTrackRow> = view
         .tracks
         .iter()
@@ -58,55 +61,56 @@ pub(super) fn set_timeline(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot
                 .map_or(-1, |index| index as i32),
         })
         .collect();
-    bridge.set_timeline_track_rows(vec_model(track_rows));
-    bridge.set_timeline_clip_rows(vec_model(clip_rows));
+    timeline.set_timeline_track_rows(vec_model(track_rows));
+    timeline.set_timeline_clip_rows(vec_model(clip_rows));
 }
 
 /// Mirror the selected animation clip into the Animation panel models. Animation
 /// clips are not Timeline assets and must never be represented as empty Timeline
 /// sequences.
-pub(super) fn set_animation(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_animation(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let animation = surfaces.animation();
     let Some(view) = snapshot.animation_panel.as_ref() else {
-        bridge.set_animation_has_selection(false);
-        bridge.set_animation_asset_name(SharedString::new());
-        bridge.set_animation_context_label(SharedString::new());
-        bridge.set_animation_status_label(SharedString::new());
-        bridge.set_animation_clip_kind(SharedString::new());
-        bridge.set_animation_editable(false);
-        bridge.set_animation_duration_s(0.0);
-        bridge.set_animation_frame_duration_s(0.0);
-        bridge.set_animation_sample_rate(0.0);
-        bridge.set_animation_loop_mode(SharedString::new());
-        bridge.set_animation_repeat_count(SharedString::new());
-        bridge.set_animation_direction(SharedString::new());
-        bridge.set_animation_key_count(0);
-        bridge.set_animation_lane_rows(vec_model(Vec::<AnimationLaneRow>::new()));
-        bridge.set_animation_key_rows(vec_model(Vec::<AnimationKeyRow>::new()));
-        bridge.set_animation_selected_key_index(-1);
-        clear_animation_selected_key(bridge);
+        animation.set_animation_has_selection(false);
+        animation.set_animation_asset_name(SharedString::new());
+        animation.set_animation_context_label(SharedString::new());
+        animation.set_animation_status_label(SharedString::new());
+        animation.set_animation_clip_kind(SharedString::new());
+        animation.set_animation_editable(false);
+        animation.set_animation_duration_s(0.0);
+        animation.set_animation_frame_duration_s(0.0);
+        animation.set_animation_sample_rate(0.0);
+        animation.set_animation_loop_mode(SharedString::new());
+        animation.set_animation_repeat_count(SharedString::new());
+        animation.set_animation_direction(SharedString::new());
+        animation.set_animation_key_count(0);
+        animation.set_animation_lane_rows(vec_model(Vec::<AnimationLaneRow>::new()));
+        animation.set_animation_key_rows(vec_model(Vec::<AnimationKeyRow>::new()));
+        animation.set_animation_selected_key_index(-1);
+        clear_animation_selected_key(animation);
         return;
     };
 
-    bridge.set_animation_has_selection(true);
-    bridge.set_animation_asset_name(SharedString::from(view.asset_name.as_str()));
-    bridge.set_animation_context_label(SharedString::from(view.context_label.as_str()));
-    bridge.set_animation_status_label(SharedString::from(view.status_label.as_str()));
-    bridge.set_animation_clip_kind(SharedString::from(view.clip_kind.as_str()));
-    bridge.set_animation_editable(view.editable);
-    bridge.set_animation_duration_s(view.duration);
-    bridge.set_animation_frame_duration_s(view.frame_duration);
-    bridge.set_animation_sample_rate(view.sample_rate);
-    bridge.set_animation_loop_mode(SharedString::from(view.loop_mode.as_str()));
-    bridge.set_animation_repeat_count(SharedString::from(view.repeat_count.as_str()));
-    bridge.set_animation_direction(SharedString::from(view.direction.as_str()));
+    animation.set_animation_has_selection(true);
+    animation.set_animation_asset_name(SharedString::from(view.asset_name.as_str()));
+    animation.set_animation_context_label(SharedString::from(view.context_label.as_str()));
+    animation.set_animation_status_label(SharedString::from(view.status_label.as_str()));
+    animation.set_animation_clip_kind(SharedString::from(view.clip_kind.as_str()));
+    animation.set_animation_editable(view.editable);
+    animation.set_animation_duration_s(view.duration);
+    animation.set_animation_frame_duration_s(view.frame_duration);
+    animation.set_animation_sample_rate(view.sample_rate);
+    animation.set_animation_loop_mode(SharedString::from(view.loop_mode.as_str()));
+    animation.set_animation_repeat_count(SharedString::from(view.repeat_count.as_str()));
+    animation.set_animation_direction(SharedString::from(view.direction.as_str()));
     let (lane_rows, key_rows) = animation_rows(view);
-    let requested = bridge.get_animation_selected_key_index();
+    let requested = animation.get_animation_selected_key_index();
     let selected = animation_selected_key_index(&key_rows, requested);
-    bridge.set_animation_key_count(key_rows.len() as i32);
-    bridge.set_animation_selected_key_index(selected);
-    set_animation_selected_key(bridge, &key_rows, selected);
-    bridge.set_animation_lane_rows(vec_model(lane_rows));
-    bridge.set_animation_key_rows(vec_model(key_rows));
+    animation.set_animation_key_count(key_rows.len() as i32);
+    animation.set_animation_selected_key_index(selected);
+    set_animation_selected_key(animation, &key_rows, selected);
+    animation.set_animation_lane_rows(vec_model(lane_rows));
+    animation.set_animation_key_rows(vec_model(key_rows));
 }
 
 pub(super) fn animation_rows(
@@ -151,16 +155,20 @@ pub(super) fn animation_selected_key_index(key_rows: &[AnimationKeyRow], request
     }
 }
 
-fn set_animation_selected_key(bridge: &EditorBridge, key_rows: &[AnimationKeyRow], selected: i32) {
+fn set_animation_selected_key(
+    animation: &AnimationContract,
+    key_rows: &[AnimationKeyRow],
+    selected: i32,
+) {
     let Some(key) = animation_selected_key(key_rows, selected) else {
-        clear_animation_selected_key(bridge);
+        clear_animation_selected_key(animation);
         return;
     };
-    bridge.set_animation_selected_key_label(key.label.clone());
-    bridge.set_animation_selected_key_value(key.value.clone());
-    bridge.set_animation_selected_key_source(key.source.clone());
-    bridge.set_animation_selected_key_time_s(key.time_s);
-    bridge.set_animation_selected_key_duration_s(key.duration_s);
+    animation.set_animation_selected_key_label(key.label.clone());
+    animation.set_animation_selected_key_value(key.value.clone());
+    animation.set_animation_selected_key_source(key.source.clone());
+    animation.set_animation_selected_key_time_s(key.time_s);
+    animation.set_animation_selected_key_duration_s(key.duration_s);
 }
 
 pub(super) fn animation_selected_key(
@@ -170,12 +178,12 @@ pub(super) fn animation_selected_key(
     key_rows.iter().find(|key| key.index == selected)
 }
 
-fn clear_animation_selected_key(bridge: &EditorBridge) {
-    bridge.set_animation_selected_key_label(SharedString::new());
-    bridge.set_animation_selected_key_value(SharedString::new());
-    bridge.set_animation_selected_key_source(SharedString::new());
-    bridge.set_animation_selected_key_time_s(0.0);
-    bridge.set_animation_selected_key_duration_s(0.0);
+fn clear_animation_selected_key(animation: &AnimationContract) {
+    animation.set_animation_selected_key_label(SharedString::new());
+    animation.set_animation_selected_key_value(SharedString::new());
+    animation.set_animation_selected_key_source(SharedString::new());
+    animation.set_animation_selected_key_time_s(0.0);
+    animation.set_animation_selected_key_duration_s(0.0);
 }
 
 /// "Nice" ruler tick positions (in seconds) spanning `[0, duration]`. Picks the

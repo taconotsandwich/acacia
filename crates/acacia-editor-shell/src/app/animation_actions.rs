@@ -1,16 +1,19 @@
 use acacia_editor::session::EditorCommandResult;
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::{asset_id_for_path, reveal_created_asset, run_command};
 use super::project_paths::unique_asset_stem;
 use super::ActionContext;
 
-pub(super) fn wire_animation_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
+    let animation = surface.global::<crate::AnimationContract>();
 
-    bridge.on_create_animation_clip({
+    actions.on_create_animation_clip({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -38,7 +41,7 @@ pub(super) fn wire_animation_actions(window: &MainWindow, context: &ActionContex
         }
     });
 
-    bridge.on_animation_set_sample_rate({
+    animation.on_animation_set_sample_rate({
         let context = context.clone();
         let weak = window.as_weak();
         move |value| {
@@ -78,7 +81,7 @@ pub(super) fn wire_animation_actions(window: &MainWindow, context: &ActionContex
         }
     });
 
-    bridge.on_animation_set_key_duration({
+    animation.on_animation_set_key_duration({
         let context = context.clone();
         let weak = window.as_weak();
         move |index, value| {

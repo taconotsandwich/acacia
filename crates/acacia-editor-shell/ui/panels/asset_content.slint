@@ -4,6 +4,7 @@ import { Icons, Icon } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
+import { AssetsContract } from "assets_contract.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 
 import { AssetListView } from "asset_list.slint";
@@ -135,22 +136,22 @@ export component AssetContent inherits Rectangle {
                     title: "View";
                     MenuItem {
                         title: "Thumbnail Grid";
-                        enabled: EditorBridge.assets-list-view;
+                        enabled: AssetsContract.assets-list-view;
                         // Normalize the zoom alongside the mode so the footer slider
                         // and the browser density stay consistent (grid = 1.0).
                         activated => {
-                            EditorBridge.assets-list-view = false;
-                            EditorBridge.asset-thumb-zoom = 1.0;
+                            AssetsContract.assets-list-view = false;
+                            AssetsContract.asset-thumb-zoom = 1.0;
                         }
                     }
                     MenuItem {
                         title: "Dense List";
-                        enabled: !EditorBridge.assets-list-view;
+                        enabled: !AssetsContract.assets-list-view;
                         // Snap the zoom to the slider minimum so the footer slider
                         // sits at its left end, matching the dense list (0.7).
                         activated => {
-                            EditorBridge.assets-list-view = true;
-                            EditorBridge.asset-thumb-zoom = 0.7;
+                            AssetsContract.assets-list-view = true;
+                            AssetsContract.asset-thumb-zoom = 0.7;
                         }
                     }
                 }
@@ -174,14 +175,14 @@ export component AssetContent inherits Rectangle {
                     MenuItem {
                         title: "Reveal in File Manager";
                         activated => {
-                            EditorActions.reveal-asset();
+                            AssetsContract.reveal-asset();
                         }
                     }
                     MenuItem {
                         title: "Instantiate";
                         enabled: EditorBridge.selected-asset-kind == "Node";
                         activated => {
-                            EditorActions.instantiate-node-asset();
+                            AssetsContract.instantiate-node-asset();
                         }
                     }
                     MenuItem {
@@ -193,18 +194,18 @@ export component AssetContent inherits Rectangle {
                     MenuItem {
                         title: "Move";
                         activated => {
-                            EditorActions.move-asset();
+                            AssetsContract.move-asset();
                         }
                     }
                     MenuItem {
                         title: "Delete";
                         activated => {
-                            EditorActions.delete-asset();
+                            AssetsContract.delete-asset();
                         }
                     }
                 }
 
-                if EditorBridge.assets-list-view: AssetListView {
+                if AssetsContract.assets-list-view: AssetListView {
                     width: 100%;
                     height: 100%;
                     show-browser-menu(abs-x, abs-y) => {
@@ -220,7 +221,7 @@ export component AssetContent inherits Rectangle {
                         });
                     }
                 }
-                if !EditorBridge.assets-list-view: AssetGridView {
+                if !AssetsContract.assets-list-view: AssetGridView {
                     width: 100%;
                     height: 100%;
                     show-browser-menu(abs-x, abs-y) => {

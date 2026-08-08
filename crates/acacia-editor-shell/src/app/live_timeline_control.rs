@@ -3,9 +3,9 @@ use base64::Engine as _;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use slint::ComponentHandle;
 
-#[cfg(feature = "editor-package-acacia-timeline")]
-use crate::EditorBridge;
 use crate::MainWindow;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use crate::TimelineContract;
 use acacia_editor_protocol::routes::TimelineScrubAction;
 use acacia_editor_protocol::EditorHostResponse;
 
@@ -66,7 +66,7 @@ fn render_timeline_scrub_frame(
     time: f32,
 ) -> EditorHostResponse {
     window
-        .global::<EditorBridge>()
+        .global::<TimelineContract>()
         .set_timeline_playhead_s(time);
     let scene = match actions.session().borrow().preview_timeline_scene(time) {
         Ok(scene) => scene,

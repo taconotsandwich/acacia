@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
-use crate::{EditorBridge, HierarchyRow};
+use crate::{AssetStructureContract, HierarchyRow};
 
-use super::vec_model;
+use super::{vec_model, PanelSurfaces};
 
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "asset_structure/css_stylesheet.rs"]
@@ -24,9 +24,10 @@ pub(super) use css_stylesheet::{
     css_structure_id_exists, is_css_stylesheet_asset, read_css_asset_source,
     set_css_stylesheet_structure,
 };
+pub(crate) use node_asset::is_node_asset;
 #[allow(unused_imports)]
 pub(super) use node_asset::selected_node_asset_row;
-pub(super) use node_asset::{is_node_asset, read_node_asset_nodes, set_node_asset_structure};
+pub(super) use node_asset::{read_node_asset_nodes, set_node_asset_structure};
 #[cfg(feature = "editor-package-acacia-ui")]
 #[allow(unused_imports)]
 pub(super) use ui_document::flatten_ui_structure;
@@ -38,22 +39,25 @@ use css_stylesheet::is_css_stylesheet_asset_cfg;
 #[cfg(feature = "editor-package-acacia-ui")]
 use ui_document::is_ui_document_asset_cfg;
 
-pub(super) fn set_asset_structure(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_asset_structure(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
     let Some(asset) = selected_asset(snapshot) else {
-        clear_asset_structure(bridge, "Select an asset to inspect its structure.");
+        clear_asset_structure(
+            surfaces.asset_structure(),
+            "Select an asset to inspect its structure.",
+        );
         return;
     };
 
     if is_node_asset(asset) {
-        set_node_asset_structure(bridge, snapshot, asset);
+        set_node_asset_structure(surfaces, snapshot, asset);
     } else if cfg!(feature = "editor-package-acacia-ui") && is_ui_document_asset_cfg(asset) {
         #[cfg(feature = "editor-package-acacia-ui")]
-        set_ui_document_structure(bridge, snapshot, asset);
+        set_ui_document_structure(surfaces, snapshot, asset);
     } else if cfg!(feature = "editor-package-acacia-ui") && is_css_stylesheet_asset_cfg(asset) {
         #[cfg(feature = "editor-package-acacia-ui")]
-        set_css_stylesheet_structure(bridge, snapshot, asset);
+        set_css_stylesheet_structure(surfaces, snapshot, asset);
     } else {
-        clear_asset_structure(bridge, asset_structure_empty_message());
+        clear_asset_structure(surfaces.asset_structure(), asset_structure_empty_message());
     }
 }
 
@@ -77,15 +81,15 @@ fn asset_structure_empty_message() -> &'static str {
     "Select a Node asset to inspect its structure."
 }
 
-fn clear_asset_structure(bridge: &EditorBridge, status: &str) {
-    bridge.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
-    bridge.set_asset_structure_target_name(SharedString::new());
-    bridge.set_asset_structure_status(SharedString::from(status));
-    bridge.set_asset_structure_kind(SharedString::new());
-    bridge.set_asset_structure_selected_asset_id(SharedString::new());
-    bridge.set_asset_structure_selected_id(SharedString::new());
-    bridge.set_asset_structure_selected_html_id(SharedString::new());
-    bridge.set_asset_structure_authorable(false);
+fn clear_asset_structure(structure: &AssetStructureContract, status: &str) {
+    structure.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
+    structure.set_asset_structure_target_name(SharedString::new());
+    structure.set_asset_structure_status(SharedString::from(status));
+    structure.set_asset_structure_kind(SharedString::new());
+    structure.set_asset_structure_selected_asset_id(SharedString::new());
+    structure.set_asset_structure_selected_id(SharedString::new());
+    structure.set_asset_structure_selected_html_id(SharedString::new());
+    structure.set_asset_structure_authorable(false);
 }
 
 pub(super) fn selected_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {

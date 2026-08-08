@@ -1,15 +1,15 @@
 use acacia_editor::session::EditorCommandResult;
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::ActionContext;
 
-pub(super) fn wire_timeline_edit_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_timeline_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let timeline = surface.global::<crate::TimelineContract>();
 
-    bridge.on_timeline_add_track({
+    timeline.on_timeline_add_track({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -37,7 +37,7 @@ pub(super) fn wire_timeline_edit_actions(window: &MainWindow, context: &ActionCo
         }
     });
 
-    bridge.on_timeline_add_clip({
+    timeline.on_timeline_add_clip({
         let context = context.clone();
         let weak = window.as_weak();
         move |track_id| {
@@ -71,7 +71,7 @@ pub(super) fn wire_timeline_edit_actions(window: &MainWindow, context: &ActionCo
         }
     });
 
-    bridge.on_timeline_remove_clip({
+    timeline.on_timeline_remove_clip({
         let context = context.clone();
         let weak = window.as_weak();
         move |track_id, clip_id| {
@@ -100,7 +100,7 @@ pub(super) fn wire_timeline_edit_actions(window: &MainWindow, context: &ActionCo
         }
     });
 
-    bridge.on_timeline_move_clip({
+    timeline.on_timeline_move_clip({
         let context = context.clone();
         let weak = window.as_weak();
         move |track_id, clip_id, start| {
@@ -129,7 +129,7 @@ pub(super) fn wire_timeline_edit_actions(window: &MainWindow, context: &ActionCo
         }
     });
 
-    bridge.on_timeline_trim_clip({
+    timeline.on_timeline_trim_clip({
         let context = context.clone();
         let weak = window.as_weak();
         move |track_id, clip_id, start, duration| {

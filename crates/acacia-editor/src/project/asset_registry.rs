@@ -277,7 +277,7 @@ fn move_project_asset_with_write(
     )?);
     state.report_info(format!("Moved asset to {target_path}"), "assets");
     report_script_rename_outcome(state, &script_rename);
-    if is_csharp_source_move(&source_file_path, &target_path) {
+    if is_csharp_source_move(&source_file_path, target_path) {
         state.mark_scripts_dirty();
     }
     Ok(())

@@ -7,6 +7,7 @@ import { Tooltips, TooltipBubble, TooltipLayer } from "../tooltip.slint";
 import { PanelBody } from "panel_body.slint";
 export component FloatingPanelWindow inherits Window {
     in property <string> panel-id;
+    in property <bool> panel-known;
     in property <string> panel-title;
     title: panel-title;
     // `preferred-` (not fixed `width`/`height`) so min != max and the winit
@@ -184,8 +185,8 @@ export component FloatingPanelWindow inherits Window {
             }
             MenuSeparator { }
             // Copy/Paste exist only while this window's Graph canvas is the active
-            // edit context; the callbacks fire on the floating bridge and the
-            // forwarders route them to MAIN. KEEP IN SYNC WITH ui/main.slint.
+            // edit context; Rust wires the same shared handler set directly on each
+            // window's globals. KEEP IN SYNC WITH ui/main.slint.
             if EditorBridge.graph-edit-context-active: MenuItem {
                 title: "Copy";
                 shortcut: @keys(Control + C);
@@ -544,10 +545,10 @@ export component FloatingPanelWindow inherits Window {
                     // dock-area-origin report (meaningless in a floating window's own
                     // coordinate space — MAIN's dock-area origin is already fixed
                     // relative to MAIN's own client area and does not depend on where
-                    // this floating window sits). floating_forwarders.rs translates the
-                    // reported floating-window-relative point into MAIN's window-
-                    // relative space before forwarding, so MainWindow's existing
-                    // drop-zone hit-test can redock on release. Declared BEFORE the
+                    // this floating window sits). `floating_point_to_main_window` in
+                    // app/action_surface.rs translates the reported point to MAIN's
+                    // window-relative space before app/dock_actions/drag.rs runs the
+                    // drop-zone hit-test and redocks on release. Declared BEFORE the
                     // label/button layout so the FlatButton below still wins input
                     // priority for its own plain click. This only covers drags that
                     // start on this Slint tab label, not the native OS title bar.
@@ -638,6 +639,7 @@ export component FloatingPanelWindow inherits Window {
             width: root.width;
             height: Math.max(0px, root.height - Theme.tab-height);
             panel-id: root.panel-id;
+            panel-known: root.panel-known;
         }
 
         // Window-root tooltip painter, declared LAST so it draws over the panel

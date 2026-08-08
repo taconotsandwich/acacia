@@ -1,14 +1,16 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::ActionContext;
 
-pub(super) fn wire_instance_override_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_instance_override_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let panel = surface.global::<crate::InspectorContract>();
 
-    bridge.on_revert_field({
+    panel.on_revert_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |component, field| {
@@ -30,7 +32,7 @@ pub(super) fn wire_instance_override_actions(window: &MainWindow, context: &Acti
         }
     });
 
-    bridge.on_revert_all({
+    panel.on_revert_all({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

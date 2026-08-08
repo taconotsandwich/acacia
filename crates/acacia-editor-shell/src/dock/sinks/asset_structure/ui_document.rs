@@ -3,33 +3,40 @@ use std::collections::HashSet;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
-use crate::{EditorBridge, HierarchyRow};
+use crate::HierarchyRow;
 
 use super::super::ui_document::{is_ui_document_asset, read_ui_document_outline};
-use super::super::{id_set, vec_model};
+use super::super::{id_set, vec_model, PanelSurfaces};
 
 pub fn set_ui_document_structure(
-    bridge: &EditorBridge,
+    surfaces: &PanelSurfaces,
     snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,
 ) {
-    let requested_asset_id = bridge.get_asset_structure_selected_asset_id().to_string();
-    bridge.set_asset_structure_selected_asset_id(SharedString::from(asset.id.as_str()));
-    bridge.set_asset_structure_target_name(SharedString::from(asset.name.as_str()));
-    bridge.set_asset_structure_kind(SharedString::from("UI Document"));
+    let structure = surfaces.asset_structure();
+    let requested_asset_id = structure
+        .get_asset_structure_selected_asset_id()
+        .to_string();
+    structure.set_asset_structure_selected_asset_id(SharedString::from(asset.id.as_str()));
+    structure.set_asset_structure_target_name(SharedString::from(asset.name.as_str()));
+    structure.set_asset_structure_kind(SharedString::from("UI Document"));
 
     match read_ui_document_outline(snapshot, asset) {
         Ok(outline) => {
-            bridge.set_asset_structure_authorable(true);
+            structure.set_asset_structure_authorable(true);
             let selected = selected_ui_structure_row(
                 &outline,
                 requested_asset_id.as_str(),
                 asset.id.as_str(),
-                bridge.get_asset_structure_selected_id().as_str(),
+                structure.get_asset_structure_selected_id().as_str(),
             );
-            bridge.set_asset_structure_selected_id(SharedString::from(selected.as_str()));
-            bridge.set_ui_document_selected_asset_id(SharedString::from(asset.id.as_str()));
-            bridge.set_ui_document_selected_element_id(SharedString::from(selected.as_str()));
+            structure.set_asset_structure_selected_id(SharedString::from(selected.as_str()));
+            surfaces
+                .bridge()
+                .set_ui_document_selected_asset_id(SharedString::from(asset.id.as_str()));
+            surfaces
+                .bridge()
+                .set_ui_document_selected_element_id(SharedString::from(selected.as_str()));
             // The selected element's current HTML `id`, seeding the outline's
             // inline id-rename field (empty when nothing is selected or the
             // element carries no `id`).
@@ -38,28 +45,28 @@ pub fn set_ui_document_structure(
                 .find(|row| row.id == selected)
                 .map(|row| row.html_id.clone())
                 .unwrap_or_default();
-            bridge.set_asset_structure_selected_html_id(SharedString::from(
+            structure.set_asset_structure_selected_html_id(SharedString::from(
                 selected_html_id.as_str(),
             ));
             let rows = flatten_ui_structure(
                 &outline,
                 selected.as_str(),
-                &id_set(&bridge.get_asset_structure_collapsed()),
-                bridge.get_asset_structure_filter().as_str(),
+                &id_set(&structure.get_asset_structure_collapsed()),
+                structure.get_asset_structure_filter().as_str(),
             );
-            bridge.set_asset_structure_rows(vec_model(rows));
-            bridge.set_asset_structure_status(SharedString::from(if outline.is_empty() {
+            structure.set_asset_structure_rows(vec_model(rows));
+            structure.set_asset_structure_status(SharedString::from(if outline.is_empty() {
                 "UI document contains no authored elements."
             } else {
                 ""
             }));
         }
         Err(message) => {
-            bridge.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
-            bridge.set_asset_structure_selected_id(SharedString::new());
-            bridge.set_asset_structure_selected_html_id(SharedString::new());
-            bridge.set_asset_structure_authorable(false);
-            bridge.set_asset_structure_status(SharedString::from(message.as_str()));
+            structure.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
+            structure.set_asset_structure_selected_id(SharedString::new());
+            structure.set_asset_structure_selected_html_id(SharedString::new());
+            structure.set_asset_structure_authorable(false);
+            structure.set_asset_structure_status(SharedString::from(message.as_str()));
         }
     }
 }

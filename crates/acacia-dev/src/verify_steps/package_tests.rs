@@ -118,6 +118,12 @@ fn editor_lib_suite() -> LibtestSuite {
         "project::package_manifest_refresh::process_tests::subprocesses_fail_closed_between_head_and_manifest_recovery",
         "project::package_manifest_refresh::fence_recovery_tests::retired_journal_with_failed_fence_clear_retries_without_replaying_commit",
         "protocol::replay::tests::session_log_records_and_replays_exact_responses",
+        "viewport::tests::completed_readback_count_survives_when_no_readback_is_pending",
+        "viewport::tests::cpu_readback_surface_identifies_its_engine_texture_and_tight_rows",
+        "viewport::tests::editor_and_runtime_surfaces_express_distinct_overlay_planes",
+        "viewport::tests::pending_readback_does_not_claim_a_completed_frame",
+        "viewport::tests::reserved_texture_route_carries_the_texture_store_identity",
+        "viewport::tests::rgba8_format_is_exactly_four_bytes_per_pixel",
     ];
     let mut unix = common.clone();
     unix.extend([
@@ -131,8 +137,8 @@ fn editor_lib_suite() -> LibtestSuite {
         "acacia-editor",
         CargoTestTarget::Lib,
         HostExpectations::unix(
-            LibtestOutcome::new(unix.clone(), 845).with_expected_ignored(ignored.clone()),
-            LibtestOutcome::new(unix, 845).with_expected_ignored(ignored),
+            LibtestOutcome::new(unix.clone(), 862).with_expected_ignored(ignored.clone()),
+            LibtestOutcome::new(unix, 862).with_expected_ignored(ignored),
         ),
     )
 }
@@ -158,6 +164,18 @@ fn editor_package_test_step() -> Step {
                 CargoTestTarget::IntegrationTest("control_parity"),
                 vec!["direct_host_and_ndjson_session_have_world_authoring_parity"],
                 1,
+            )
+            .unix_only(),
+            LibtestSuite::new(
+                "acacia-editor",
+                CargoTestTarget::IntegrationTest("headless_panel_consumer"),
+                vec![
+                    "binds_every_registry_descriptor_to_owned_headless_state",
+                    "presentation_panels_hold_both_public_surface_kinds",
+                    "registration_rejects_each_single_missing_panel",
+                    "route_actions_drive_hint_scoped_panel_projections",
+                ],
+                4,
             )
             .unix_only(),
             LibtestSuite::new(
@@ -430,6 +448,10 @@ fn editor_filtered_suites(
         empty_libtest_suite(
             "acacia-editor",
             CargoTestTarget::IntegrationTest("hud_corpus_round_trip"),
+        ),
+        empty_libtest_suite(
+            "acacia-editor",
+            CargoTestTarget::IntegrationTest("headless_panel_consumer"),
         ),
     ]
 }

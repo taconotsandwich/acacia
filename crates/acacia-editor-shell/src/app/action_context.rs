@@ -12,6 +12,7 @@ use super::background_work::BackgroundWorkCoordinator;
 use super::play_actions::presentation::PlayPresentation;
 use super::project_window::ProjectWindowCoordinator;
 use super::ui_resources::UiResources;
+use super::viewport_input::ViewportInput;
 use super::RenderCoordinator;
 
 #[derive(Clone)]
@@ -28,6 +29,7 @@ pub(super) struct ActionState {
     pub(super) profiler_ui: Rc<RefCell<ProfilerUiState>>,
     pub(super) managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     pub(super) ui: UiResources,
+    pub(super) viewport_input: Rc<RefCell<ViewportInput>>,
 }
 
 impl ActionContext {
@@ -73,5 +75,11 @@ impl ActionContext {
 
     pub(super) fn ui(&self) -> &UiResources {
         &self.0.ui
+    }
+
+    /// Transient viewport pointer/key state, shared by the world viewport and
+    /// the game view so every window's input callbacks drive one camera.
+    pub(super) fn viewport_input(&self) -> &Rc<RefCell<ViewportInput>> {
+        &self.0.viewport_input
     }
 }

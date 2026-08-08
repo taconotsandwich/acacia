@@ -185,6 +185,10 @@ fn register_acaciadata_importer(
     #[cfg(feature = "acacia-graph")]
     let importer = {
         let mut graph_compilers = GraphCompilerRegistry::new();
+        #[cfg(feature = "import-worker-fixtures")]
+        graph_compilers
+            .register(Arc::new(crate::worker::test_importers::EditorGraphCompiler))
+            .expect("the editor fixture Graph compiler domain is unique and valid");
         #[cfg(feature = "acacia-render")]
         if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
             graph_compilers

@@ -1,13 +1,15 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::EditorBridge;
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{asset_id_for_path, reveal_created_asset, run_command};
 use super::super::project_paths::unique_asset_stem;
 use super::super::ActionContext;
 
-pub(super) fn wire_timeline_create_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_timeline_create_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_create_timeline({
         let context = context.clone();

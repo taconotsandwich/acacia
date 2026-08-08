@@ -3,27 +3,14 @@ import { Icons } from "../icons.slint";
 import { AlignedIcon, FlatField, FlatButton, MonoCheck } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { ListView } from "std-widgets.slint";
+import { LogContract } from "log_contract.slint";
 
 // Log panel: a compact event list with a selected-entry detail pane. Tasks stay
 // status-only; long diagnostics, stdout/stderr, and stack traces live here.
 export component LogPanel inherits Rectangle {
     background: Theme.panel-bg;
 
-    in property <[LogRow]> rows;
-    in property <int> selected-index: -1;
-    in property <string> selected-level;
-    in property <string> selected-summary;
-    in property <string> selected-detail;
-    in property <string> selected-source;
-    in-out property <bool> show-info: true;
-    in-out property <bool> show-warn: true;
-    in-out property <bool> show-error: true;
-    in-out property <bool> collapse-duplicates: false;
-
-    callback select-log(int);
-    callback clear-log();
-    callback log-options-changed(bool, bool, bool, bool);
-    callback submit-command(string);
+    property <[LogRow]> rows: LogContract.log-rows;
 
     // Whether the user is currently scrolled to (or within 4px of) the
     // bottom of the list. Maintained from `log-list`'s own `changed
@@ -78,7 +65,7 @@ export component LogPanel inherits Rectangle {
                         destructive: true;
                         control-height: Theme.field-height;
                         clicked => {
-                            root.clear-log();
+                            LogContract.clear-log();
                         }
                     }
                     FlatButton {
@@ -86,7 +73,7 @@ export component LogPanel inherits Rectangle {
                         tooltip: "List available commands";
                         control-height: Theme.field-height;
                         clicked => {
-                            root.submit-command("help");
+                            LogContract.submit-command("help");
                         }
                     }
                     Text {
@@ -101,40 +88,40 @@ export component LogPanel inherits Rectangle {
                         icon: Icons.info;
                         tooltip: "Show info messages";
                         control-height: Theme.field-height;
-                        active: root.show-info;
+                        active: LogContract.log-show-info;
                         clicked => {
-                            root.show-info = !root.show-info;
-                            root.log-options-changed(root.show-info, root.show-warn, root.show-error, root.collapse-duplicates);
+                            LogContract.log-show-info = !LogContract.log-show-info;
+                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
                         }
                     }
                     FlatButton {
                         icon: Icons.warn;
                         tooltip: "Show warning messages";
                         control-height: Theme.field-height;
-                        active: root.show-warn;
+                        active: LogContract.log-show-warn;
                         clicked => {
-                            root.show-warn = !root.show-warn;
-                            root.log-options-changed(root.show-info, root.show-warn, root.show-error, root.collapse-duplicates);
+                            LogContract.log-show-warn = !LogContract.log-show-warn;
+                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
                         }
                     }
                     FlatButton {
                         icon: Icons.error;
                         tooltip: "Show error messages";
                         control-height: Theme.field-height;
-                        active: root.show-error;
+                        active: LogContract.log-show-error;
                         clicked => {
-                            root.show-error = !root.show-error;
-                            root.log-options-changed(root.show-info, root.show-warn, root.show-error, root.collapse-duplicates);
+                            LogContract.log-show-error = !LogContract.log-show-error;
+                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
                         }
                     }
                     MonoCheck {
                         text: "Collapse";
                         tooltip: "Collapse duplicate entries";
                         control-height: Theme.field-height;
-                        checked: root.collapse-duplicates;
+                        checked: LogContract.log-collapse-duplicates;
                         toggled(value) => {
-                            root.collapse-duplicates = value;
-                            root.log-options-changed(root.show-info, root.show-warn, root.show-error, root.collapse-duplicates);
+                            LogContract.log-collapse-duplicates = value;
+                            LogContract.set-log-options(LogContract.log-show-info, LogContract.log-show-warn, LogContract.log-show-error, LogContract.log-collapse-duplicates);
                         }
                     }
                     FlatField {
@@ -150,7 +137,7 @@ export component LogPanel inherits Rectangle {
                             self.focus();
                         }
                         accepted(text) => {
-                            root.submit-command(text);
+                            LogContract.submit-command(text);
                         }
                     }
                 }
@@ -227,7 +214,7 @@ export component LogPanel inherits Rectangle {
                 row-touch := TouchArea {
                     mouse-cursor: MouseCursor.pointer;
                     clicked => {
-                        root.select-log(row.index);
+                        LogContract.select-log(row.index);
                     }
                 }
                 TooltipBubble {
@@ -258,10 +245,10 @@ export component LogPanel inherits Rectangle {
                     height: Theme.row-height * 2;
                     spacing: Theme.spacing-norm;
                     Text {
-                        text: root.selected-level == "" ? "No log selected" : root.selected-level;
-                        color: root.selected-level == "Error"
+                        text: LogContract.selected-log-level == "" ? "No log selected" : LogContract.selected-log-level;
+                        color: LogContract.selected-log-level == "Error"
                             ? Theme.error-text
-                            : (root.selected-level == "Warn" ? Theme.warn-text : Theme.text);
+                            : (LogContract.selected-log-level == "Warn" ? Theme.warn-text : Theme.text);
                         font-size: Theme.font-label;
                         font-family: Theme.ui-font;
                         font-weight: 700;
@@ -269,7 +256,7 @@ export component LogPanel inherits Rectangle {
                         width: 56px;
                     }
                     Text {
-                        text: root.selected-summary;
+                        text: LogContract.selected-log-summary;
                         color: Theme.text;
                         font-size: Theme.font-label;
                         font-family: Theme.ui-font;
@@ -279,7 +266,7 @@ export component LogPanel inherits Rectangle {
                         horizontal-stretch: 1;
                     }
                     Text {
-                        text: root.selected-source;
+                        text: LogContract.selected-log-source;
                         color: Theme.dim-text;
                         font-size: Theme.font-label;
                         font-family: Theme.ui-font;
@@ -290,7 +277,7 @@ export component LogPanel inherits Rectangle {
                     }
                 }
                 Text {
-                    text: root.selected-detail;
+                    text: LogContract.selected-log-detail;
                     color: Theme.dim-text;
                     font-size: Theme.font-body;
                     font-family: Theme.ui-font;

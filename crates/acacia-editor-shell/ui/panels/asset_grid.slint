@@ -1,9 +1,8 @@
-import { EditorActions } from "../editor_actions.slint";
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
-import { EditorBridge } from "../bridge.slint";
+import { AssetsContract } from "assets_contract.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 
 export component AssetGridView inherits ScrollView {
@@ -14,11 +13,11 @@ export component AssetGridView inherits ScrollView {
                     // Thumbnail-zoom drives tile width and preview height; the caption
                     // rows and their inter-child gaps stay fixed, so at zoom 1.0 every
                     // size equals the former 96x116 tile exactly.
-                    property <length> tile-w: Theme.asset-tile-w * EditorBridge.asset-thumb-zoom;
-                    property <length> tile-preview: Theme.asset-tile-preview * EditorBridge.asset-thumb-zoom;
+                    property <length> tile-w: Theme.asset-tile-w * AssetsContract.asset-thumb-zoom;
+                    property <length> tile-preview: Theme.asset-tile-preview * AssetsContract.asset-thumb-zoom;
                     property <length> tile-h: self.tile-preview + (2 * Theme.spacing-tight) + Theme.asset-tile-caption-block;
-                    property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
-                    property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+                    property <int> folder-count: AssetsContract.asset-child-folder-rows.length;
+                    property <int> item-count: AssetsContract.asset-child-folder-rows.length + AssetsContract.asset-rows.length;
                     property <float> columns: Math.max(1, Math.floor(self.visible-width / self.tile-w));
                     property <float> row-count: Math.ceil(self.item-count / self.columns);
                     property <length> content-height: self.row-count * self.tile-h;
@@ -55,7 +54,7 @@ export component AssetGridView inherits ScrollView {
                             }
                         }
 
-                        for folder[idx] in EditorBridge.asset-child-folder-rows: Rectangle {
+                        for folder[idx] in AssetsContract.asset-child-folder-rows: Rectangle {
                             width: grid-canvas.tile-w;
                             height: grid-canvas.tile-h;
                             x: Math.mod(idx, grid-canvas.columns) * grid-canvas.tile-w;
@@ -66,7 +65,7 @@ export component AssetGridView inherits ScrollView {
                             border-width: 1px;
                             folder-grid-touch := TouchArea {
                                 clicked => {
-                                    EditorActions.select-folder(folder.path);
+                                    AssetsContract.select-folder(folder.path);
                                 }
                                 VerticalLayout {
                                     padding: 6px;
@@ -107,7 +106,7 @@ export component AssetGridView inherits ScrollView {
                             }
                         }
 
-                    for tile[idx] in EditorBridge.asset-rows: Rectangle {
+                    for tile[idx] in AssetsContract.asset-rows: Rectangle {
                         property <int> item-index: idx + grid-canvas.folder-count;
                         width: grid-canvas.tile-w;
                         height: grid-canvas.tile-h;
@@ -126,12 +125,12 @@ export component AssetGridView inherits ScrollView {
                         // reach grid-touch.
                         DragArea {
                             allow-copy: true;
-                            data: EditorActions.asset-drag-payload(tile.id);
+                            data: AssetsContract.asset-drag-payload(tile.id);
                             grid-touch := TouchArea {
                                 pointer-event(event) => {
                                     if (event.button == PointerEventButton.left
                                         && event.kind == PointerEventKind.up) {
-                                        EditorActions.select-asset(tile.id);
+                                        AssetsContract.select-asset(tile.id);
                                     } else if (event.button == PointerEventButton.right
                                         && event.kind == PointerEventKind.down) {
                                         // Right-down: clear the overlay tooltip so it does not
@@ -139,7 +138,7 @@ export component AssetGridView inherits ScrollView {
                                         // act on the selection), then show the per-asset context
                                         // menu. show() blocks synchronously, so it is last.
                                         Tooltips.tooltip-text = "";
-                                        EditorActions.select-asset(tile.id);
+                                        AssetsContract.select-asset(tile.id);
                                         root.show-item-menu(
                                             self.absolute-position.x + self.mouse-x,
                                             self.absolute-position.y + self.mouse-y);

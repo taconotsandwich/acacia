@@ -1,7 +1,8 @@
+use acacia_editor::panels::{self, PanelRole};
 use slint::SharedString;
 
 use super::{DockState, WindowMenuEntry};
-use crate::dock::registry::{self, PanelRole, Region};
+use crate::dock::registry::{self, Region};
 
 #[derive(Clone, Copy)]
 pub(super) struct PanelDescriptorView<'a> {
@@ -19,14 +20,14 @@ impl DockState {
     }
 
     pub(super) fn descriptor_for<'a>(&'a self, id: &str) -> Option<PanelDescriptorView<'a>> {
-        registry::descriptor(id)
+        panels::descriptor(id)
             .filter(|descriptor| self.available_builtin_panels.contains(descriptor.id))
             .map(|descriptor| PanelDescriptorView {
                 id: descriptor.id,
                 title: descriptor.title,
                 closable: descriptor.closable,
                 role: descriptor.role,
-                default_region: descriptor.default_region,
+                default_region: descriptor.region.into(),
                 default_floating: false,
             })
             .or_else(|| {
@@ -66,7 +67,7 @@ impl DockState {
                     title: descriptor.title,
                     closable: descriptor.closable,
                     role: descriptor.role,
-                    default_region: descriptor.default_region,
+                    default_region: descriptor.region.into(),
                     default_floating: false,
                 })
                 .collect::<Vec<_>>();

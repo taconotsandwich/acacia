@@ -46,6 +46,17 @@ impl ProjectImportStore {
         result
     }
 
+    /// Open an immutable store without creating its writer-lock file.
+    ///
+    /// The caller must guarantee that no writer can mutate the store for the
+    /// lifetime of the returned snapshot. This is intended for structurally
+    /// validated resources embedded in signed application bundles.
+    pub fn open_immutable(project_root: impl AsRef<Path>) -> Result<Self, AssetRegistryError> {
+        let layout = layout::StoreLayout::resolve(project_root.as_ref())?;
+        fence::reject_pending_marker(&layout)?;
+        read::load_current(&layout)
+    }
+
     pub fn open_generation(
         project_root: impl AsRef<Path>,
         generation_sha256: &Sha256Digest,

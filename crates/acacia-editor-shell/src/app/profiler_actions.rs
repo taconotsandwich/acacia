@@ -1,14 +1,11 @@
-use slint::ComponentHandle;
-
-use crate::MainWindow;
-
+use super::action_surface::ActionSurface;
 use super::ActionContext;
 
-pub(super) fn wire_profiler_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_profiler_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let profiler = surface.global::<crate::ProfilerContract>();
 
     // Pin the detail view to the clicked frame and stop following live.
-    bridge.on_select_frame({
+    profiler.on_select_frame({
         let context = context.clone();
         move |frame| {
             let mut ui = context.profiler_ui().borrow_mut();
@@ -17,14 +14,14 @@ pub(super) fn wire_profiler_actions(window: &MainWindow, context: &ActionContext
         }
     });
 
-    bridge.on_toggle_follow_live({
+    profiler.on_toggle_follow_live({
         let context = context.clone();
         move |on| {
             context.profiler_ui().borrow_mut().follow_live = on;
         }
     });
 
-    bridge.on_toggle_profiling({
+    profiler.on_toggle_profiling({
         let context = context.clone();
         move |on| {
             context.profiler_ui().borrow_mut().enabled = on;
@@ -34,7 +31,7 @@ pub(super) fn wire_profiler_actions(window: &MainWindow, context: &ActionContext
 
     // Export the captured frames as a Chrome/Perfetto trace via a native save
     // dialog, mirroring the asset Move flow.
-    bridge.on_export_trace({
+    profiler.on_export_trace({
         let context = context.clone();
         move || {
             let Some(picked) = rfd::FileDialog::new()

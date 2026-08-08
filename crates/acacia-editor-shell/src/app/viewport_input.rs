@@ -9,8 +9,9 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::viewport_contract::{GizmoTool, TransformValues, ViewportRenderer, ViewportViewMode};
 
-use crate::{EditorBridge, MainWindow};
+use crate::{EditorBridge, MainWindow, ViewportContract};
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::floating_windows::FloatingWindows;
 use super::game_view::panel_point_to_buffer_px;
@@ -112,21 +113,19 @@ fn frame_viewport_selection(context: &ActionContext) {
 }
 
 /// Wire the viewport's pointer/scroll/key callbacks (declared on the
-/// [`EditorBridge`] global) to the editor camera, using the Unity world-view
+/// [`ViewportContract`] global) to the editor camera, using the Unity world-view
 /// bindings: Alt+LMB orbit, MMB pan, wheel zoom, RMB look, RMB+WASD/QE fly, F
 /// frame.
-pub(super) fn wire_viewport_input(
-    window: &MainWindow,
-    context: &ActionContext,
-    input: &Rc<RefCell<ViewportInput>>,
-) {
-    let bridge = window.global::<EditorBridge>();
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let input = context.viewport_input();
+    let bridge = surface.global::<EditorBridge>();
+    let viewport = surface.global::<ViewportContract>();
 
     // Toolbar transform-tool segmented group -> the session command model. The
     // renderer and all toolbar surfaces are projections of the resulting
     // snapshot, so undo/redo and shortcuts share one source of truth.
-    actions.on_set_tool({
+    viewport.on_set_tool({
         let context = context.clone();
         let weak = window.as_weak();
         move |tool| {
@@ -140,7 +139,7 @@ pub(super) fn wire_viewport_input(
         }
     });
 
-    bridge.on_set_viewport_view_mode({
+    viewport.on_set_viewport_view_mode({
         let context = context.clone();
         let weak = window.as_weak();
         move |mode| {
@@ -148,7 +147,8 @@ pub(super) fn wire_viewport_input(
                 return;
             };
             let bridge = window.global::<EditorBridge>();
-            if !bridge.get_can_use_render_view_mode() {
+            let viewport = window.global::<ViewportContract>();
+            if !viewport.get_can_use_render_view_mode() {
                 bridge.set_viewport_status(SharedString::from(
                     "Viewport view mode failed: project packages do not enable acacia-render.",
                 ));
@@ -168,24 +168,24 @@ pub(super) fn wire_viewport_input(
         }
     });
 
-    bridge.on_set_navigation_overlay_visible({
+    viewport.on_set_navigation_overlay_visible({
         let context = context.clone();
         let weak = window.as_weak();
         move |visible| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let visible = visible && bridge.get_can_use_navigation_overlay();
+            let viewport = window.global::<ViewportContract>();
+            let visible = visible && viewport.get_can_use_navigation_overlay();
             context.render().set_navigation_overlay_visible(visible);
-            bridge.set_navigation_overlay_visible(visible);
+            viewport.set_navigation_overlay_visible(visible);
             context
                 .render()
                 .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
     });
 
-    bridge.on_viewport_pointer({
+    viewport.on_viewport_pointer({
         let input = Rc::clone(input);
         let context = context.clone();
         let weak = window.as_weak();
@@ -197,11 +197,11 @@ pub(super) fn wire_viewport_input(
             // sensitivity is display-independent.
             let (bx, by) = match weak.upgrade() {
                 Some(window) => {
-                    let bridge = window.global::<EditorBridge>();
+                    let viewport = window.global::<ViewportContract>();
                     let (width, height) = context.render().viewport_size();
                     panel_point_to_buffer_px(
-                        bridge.get_viewport_px_width(),
-                        bridge.get_viewport_px_height(),
+                        viewport.get_viewport_px_width(),
+                        viewport.get_viewport_px_height(),
                         window.window().scale_factor(),
                         width,
                         height,
@@ -315,7 +315,7 @@ pub(super) fn wire_viewport_input(
         }
     });
 
-    bridge.on_viewport_moved({
+    viewport.on_viewport_moved({
         let input = Rc::clone(input);
         let context = context.clone();
         let weak = window.as_weak();
@@ -325,11 +325,11 @@ pub(super) fn wire_viewport_input(
             // while the camera-drag deltas below stay in logical pixels.
             let (bx, by) = match weak.upgrade() {
                 Some(window) => {
-                    let bridge = window.global::<EditorBridge>();
+                    let viewport = window.global::<ViewportContract>();
                     let (width, height) = context.render().viewport_size();
                     panel_point_to_buffer_px(
-                        bridge.get_viewport_px_width(),
-                        bridge.get_viewport_px_height(),
+                        viewport.get_viewport_px_width(),
+                        viewport.get_viewport_px_height(),
                         window.window().scale_factor(),
                         width,
                         height,
@@ -390,7 +390,7 @@ pub(super) fn wire_viewport_input(
         }
     });
 
-    bridge.on_viewport_scroll({
+    viewport.on_viewport_scroll({
         let context = context.clone();
         move |dy| {
             context.render().zoom_viewport(dy);
@@ -407,7 +407,7 @@ pub(super) fn wire_viewport_input(
         }
     });
 
-    bridge.on_viewport_key({
+    viewport.on_viewport_key({
         let context = context.clone();
         let input = Rc::clone(input);
         let weak = window.as_weak();
@@ -450,7 +450,7 @@ pub(super) fn wire_viewport_input(
         }
     });
 
-    wire_game_view_input(window, context, input);
+    wire_game_view_input(surface, context, input);
 }
 
 /// The selected node's local transform (for seeding a gizmo drag), read from the

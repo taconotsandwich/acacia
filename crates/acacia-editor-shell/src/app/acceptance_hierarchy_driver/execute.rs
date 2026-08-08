@@ -17,7 +17,7 @@ use slint::{
     ComponentHandle, Model, SharedString,
 };
 
-use crate::{EditorBridge, MainWindow};
+use crate::{EditorBridge, LogContract, MainWindow, WorldHierarchyContract};
 
 use super::{
     projection::{project_command, project_state, WorldMetadata},
@@ -95,29 +95,32 @@ pub(super) fn execute(
     let invocation = Rc::new(RefCell::new(None));
     let command = Rc::new(RefCell::new(None));
 
-    super::super::world_actions::install_drop_node_dispatch(&ui, {
-        let session = Rc::clone(&session);
-        let invocation_count = Rc::clone(&invocation_count);
-        let invocation = Rc::clone(&invocation);
-        let command = Rc::clone(&command);
-        move |window, source_id, target_id, position| {
-            invocation_count.set(invocation_count.get().saturating_add(1));
-            invocation.replace(Some(DropInvocation {
-                source_id: source_id.clone(),
-                target_id: target_id.clone(),
-                drop_zone: callback_zone(position),
-            }));
-            let result = session
-                .borrow_mut()
-                .move_node(&source_id, &target_id, position);
-            sync_callback_surfaces(window, &session);
-            command.replace(Some(result));
-        }
-    });
+    super::super::world_actions::install_drop_node_dispatch(
+        crate::app::action_surface::ActionSurface::main(&ui),
+        {
+            let session = Rc::clone(&session);
+            let invocation_count = Rc::clone(&invocation_count);
+            let invocation = Rc::clone(&invocation);
+            let command = Rc::clone(&command);
+            move |window, source_id, target_id, position| {
+                invocation_count.set(invocation_count.get().saturating_add(1));
+                invocation.replace(Some(DropInvocation {
+                    source_id: source_id.clone(),
+                    target_id: target_id.clone(),
+                    drop_zone: callback_zone(position),
+                }));
+                let result = session
+                    .borrow_mut()
+                    .move_node(&source_id, &target_id, position);
+                sync_callback_surfaces(window, &session);
+                command.replace(Some(result));
+            }
+        },
+    );
 
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .set_world_hierarchy_drag_active(true);
-    ui.global::<crate::EditorActions>().invoke_drop_node(
+    ui.global::<WorldHierarchyContract>().invoke_drop_node(
         SharedString::from(request.source_id.as_str()),
         target_index,
         zone_code(request.drop_zone),
@@ -126,13 +129,13 @@ pub(super) fn execute(
     let invocation = invocation.borrow_mut().take().ok_or_else(|| {
         fault(
             DriverErrorCode::CallbackNotDispatched,
-            "EditorActions.drop-node did not dispatch",
+            "WorldHierarchyContract.drop-node did not dispatch",
         )
     })?;
     let command = command.borrow_mut().take().ok_or_else(|| {
         fault(
             DriverErrorCode::CallbackNotDispatched,
-            "EditorActions.drop-node dispatched without a command result",
+            "WorldHierarchyContract.drop-node dispatched without a command result",
         )
     })?;
     let after_snapshot = session.borrow().snapshot();
@@ -152,7 +155,7 @@ pub(super) fn execute(
         appended_diagnostics,
         command: project_command(command),
         drag_active_after: ui
-            .global::<EditorBridge>()
+            .global::<WorldHierarchyContract>()
             .get_world_hierarchy_drag_active(),
     })
 }
@@ -297,7 +300,7 @@ fn sync_callback_surfaces(ui: &MainWindow, session: &Rc<RefCell<EditorSession>>)
 }
 
 fn hierarchy_row_index(ui: &MainWindow, target_id: &str) -> Result<i32, DriverErrorProjection> {
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .get_world_hierarchy_rows()
         .iter()
         .find(|row| row.id.as_str() == target_id)
@@ -311,7 +314,7 @@ fn hierarchy_row_index(ui: &MainWindow, target_id: &str) -> Result<i32, DriverEr
 }
 
 fn hierarchy_rows(ui: &MainWindow) -> Vec<UiHierarchyRowProjection> {
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .get_world_hierarchy_rows()
         .iter()
         .map(|row| UiHierarchyRowProjection {
@@ -332,7 +335,7 @@ fn hierarchy_rows(ui: &MainWindow) -> Vec<UiHierarchyRowProjection> {
 }
 
 fn diagnostic_rows(ui: &MainWindow) -> Vec<UiDiagnosticProjection> {
-    ui.global::<EditorBridge>()
+    ui.global::<LogContract>()
         .get_log_rows()
         .iter()
         .map(|row| UiDiagnosticProjection {

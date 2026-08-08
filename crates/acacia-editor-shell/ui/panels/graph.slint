@@ -1,6 +1,7 @@
 import { Theme, GraphPortRow, GraphPropertyRow } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { EditorActions } from "../editor_actions.slint";
+import { GraphContract } from "graph_contract.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, FlatField, FlatSlider, MonoCheck, AlignedText, AlignedIcon, PanelEmptyState } from "../widgets.slint";
 import { TooltipBubble } from "../tooltip.slint";
@@ -57,7 +58,7 @@ component GridDots inherits Rectangle {
 // Editor-only Graph authoring surface. Node bodies, ports, wires and property
 // controls are painted natively from the projected row models; Slint owns the
 // whole surface. It never serializes Graph source -- every edit travels back
-// through an explicit EditorBridge callback.
+// through an explicit GraphContract callback (or a shared Edit-menu callback).
 export component GraphPanel inherits Rectangle {
     property <length> toolbar-height: Theme.toolbar-height;
     property <length> status-height: Theme.row-height;
@@ -204,14 +205,14 @@ export component GraphPanel inherits Rectangle {
     property <length> menu-anchor-y;
 
     function commit-viewport() {
-        EditorBridge.graph-set-viewport(
+        GraphContract.graph-set-viewport(
             EditorBridge.graph-pan-x,
             EditorBridge.graph-pan-y,
             EditorBridge.graph-zoom);
     }
 
     function set-zoom-at(value: float, sx: length, sy: length) {
-        if (!EditorBridge.graph-has-document) {
+        if (!GraphContract.graph-has-document) {
             return;
         }
         if (Math.clamp(value, 0.2, 4.0) == root.zoom) {
@@ -231,8 +232,8 @@ export component GraphPanel inherits Rectangle {
         // source into the full categorized list (the handler resets the highlight to
         // the first row). The search field auto-focuses on init, so typing filters
         // immediately.
-        EditorBridge.graph-create-filter = "";
-        EditorBridge.graph-create-filter-changed("");
+        GraphContract.graph-create-filter = "";
+        GraphContract.graph-create-filter-changed("");
         root.create-open = true;
     }
 
@@ -249,23 +250,23 @@ export component GraphPanel inherits Rectangle {
     function open-context-menu(sx: length, sy: length, abs-x: length, abs-y: length) {
         root.menu-anchor-x = sx;
         root.menu-anchor-y = sy;
-        EditorBridge.graph-hit-test(
+        GraphContract.graph-hit-test(
             (sx - root.pan-x) / root.zoom / 1px,
             (sy - root.pan-y) / root.zoom / 1px);
-        if (EditorBridge.graph-hover-kind == "node") {
-            EditorBridge.graph-select-element("node", EditorBridge.graph-hover-id, false);
+        if (GraphContract.graph-hover-kind == "node") {
+            GraphContract.graph-select-element("node", GraphContract.graph-hover-id, false);
             node-ctx.show({
                 x: abs-x - node-ctx.absolute-position.x,
                 y: abs-y - node-ctx.absolute-position.y,
             });
-        } else if (EditorBridge.graph-hover-kind == "edge") {
-            EditorBridge.graph-select-element("edge", EditorBridge.graph-hover-id, false);
+        } else if (GraphContract.graph-hover-kind == "edge") {
+            GraphContract.graph-select-element("edge", GraphContract.graph-hover-id, false);
             wire-ctx.show({
                 x: abs-x - wire-ctx.absolute-position.x,
                 y: abs-y - wire-ctx.absolute-position.y,
             });
-        } else if (EditorBridge.graph-hover-kind == "port") {
-            EditorBridge.graph-select-element("port", EditorBridge.graph-hover-id, false);
+        } else if (GraphContract.graph-hover-kind == "port") {
+            GraphContract.graph-select-element("port", GraphContract.graph-hover-id, false);
             port-ctx.show({
                 x: abs-x - port-ctx.absolute-position.x,
                 y: abs-y - port-ctx.absolute-position.y,
@@ -284,12 +285,12 @@ export component GraphPanel inherits Rectangle {
         if (kind == "") {
             return;
         }
-        EditorBridge.graph-create-node(
+        GraphContract.graph-create-node(
             kind,
-            (root.create-screen-x - root.pan-x) / root.zoom / 1px - EditorBridge.graph-origin-x,
-            (root.create-screen-y - root.pan-y) / root.zoom / 1px - EditorBridge.graph-origin-y);
+            (root.create-screen-x - root.pan-x) / root.zoom / 1px - GraphContract.graph-origin-x,
+            (root.create-screen-y - root.pan-y) / root.zoom / 1px - GraphContract.graph-origin-y);
         root.create-open = false;
-        EditorBridge.graph-create-filter = "";
+        GraphContract.graph-create-filter = "";
         // Closing destroys the search FlatField before its deferred `changed
         // has-focus` blur can run, so the field's set-text-focus(false) +
         // restore-root-focus() never fire and the shared text-input-focused gate
@@ -310,12 +311,12 @@ export component GraphPanel inherits Rectangle {
     // present in the graph (non-shader palettes list only kinds already in use).
     // Either branch routes through the same create-node commit a row click uses.
     function create-highlighted() {
-        if (EditorBridge.graph-create-rows.length > 0) {
-            root.create-node(EditorBridge.graph-create-rows[
-                Math.clamp(EditorBridge.graph-create-highlight, 0,
-                    EditorBridge.graph-create-rows.length - 1)].kind);
-        } else if (EditorBridge.graph-create-filter != "") {
-            root.create-node(EditorBridge.graph-create-filter);
+        if (GraphContract.graph-create-rows.length > 0) {
+            root.create-node(GraphContract.graph-create-rows[
+                Math.clamp(GraphContract.graph-create-highlight, 0,
+                    GraphContract.graph-create-rows.length - 1)].kind);
+        } else if (GraphContract.graph-create-filter != "") {
+            root.create-node(GraphContract.graph-create-filter);
         }
     }
 
@@ -342,21 +343,21 @@ export component GraphPanel inherits Rectangle {
                 icon: Icons.plus;
                 text: "Node";
                 prominent: true;
-                enabled: EditorBridge.graph-has-document;
+                enabled: GraphContract.graph-has-document;
                 tooltip: "Create a node at the view centre (Space)";
                 clicked => { root.open-create-at(root.width / 2, root.canvas-height / 2); }
             }
             FlatButton {
                 icon: Icons.trash;
                 destructive: true;
-                enabled: EditorBridge.graph-has-document;
+                enabled: GraphContract.graph-has-document;
                 tooltip: "Delete selected graph elements";
-                clicked => { EditorBridge.graph-delete-selection(); }
+                clicked => { GraphContract.graph-delete-selection(); }
             }
             Rectangle { width: 1px; background: Theme.border; }
             FlatButton {
                 icon: Icons.minus;
-                enabled: EditorBridge.graph-has-document;
+                enabled: GraphContract.graph-has-document;
                 tooltip: "Zoom out";
                 clicked => { root.set-zoom-at(root.zoom / 1.2, root.width / 2, root.canvas-height / 2); }
             }
@@ -371,16 +372,16 @@ export component GraphPanel inherits Rectangle {
             }
             FlatButton {
                 icon: Icons.plus;
-                enabled: EditorBridge.graph-has-document;
+                enabled: GraphContract.graph-has-document;
                 tooltip: "Zoom in";
                 clicked => { root.set-zoom-at(root.zoom * 1.2, root.width / 2, root.canvas-height / 2); }
             }
             FlatButton {
                 icon: Icons.scale;
                 text: "Frame";
-                enabled: EditorBridge.graph-has-document;
+                enabled: GraphContract.graph-has-document;
                 tooltip: "Frame selection (F)";
-                clicked => { EditorBridge.graph-frame-selection(); }
+                clicked => { GraphContract.graph-frame-selection(); }
             }
             Rectangle { width: 1px; background: Theme.border; }
             FlatButton {
@@ -388,28 +389,28 @@ export component GraphPanel inherits Rectangle {
                 // The inherited `active` fill shows the toggle state at a glance;
                 // clicking flips the persistent snap flag that gates the drag
                 // preview's grid + alignment snapping.
-                active: EditorBridge.graph-snap-enabled;
-                enabled: EditorBridge.graph-has-document;
+                active: GraphContract.graph-snap-enabled;
+                enabled: GraphContract.graph-has-document;
                 tooltip: "Snap to grid";
                 clicked => {
-                    EditorBridge.graph-snap-enabled = !EditorBridge.graph-snap-enabled;
+                    GraphContract.graph-snap-enabled = !GraphContract.graph-snap-enabled;
                 }
             }
             FlatButton {
                 icon: Icons.map;
                 // Toggles the bottom-right minimap overlay. The inherited `active`
                 // fill mirrors the persistent (view-mirrored) visibility flag.
-                active: EditorBridge.graph-minimap-visible;
-                enabled: EditorBridge.graph-has-document;
+                active: GraphContract.graph-minimap-visible;
+                enabled: GraphContract.graph-has-document;
                 tooltip: "Minimap";
                 clicked => {
-                    EditorBridge.graph-minimap-visible = !EditorBridge.graph-minimap-visible;
+                    GraphContract.graph-minimap-visible = !GraphContract.graph-minimap-visible;
                 }
             }
             Rectangle { horizontal-stretch: 1; }
             Text {
                 width: Math.min(260px, self.preferred-width);
-                text: EditorBridge.graph-domain-label;
+                text: GraphContract.graph-domain-label;
                 color: Theme.dim-text;
                 font-size: Theme.font-caption;
                 font-family: Theme.ui-font;
@@ -460,7 +461,7 @@ export component GraphPanel inherits Rectangle {
                 MenuItem {
                     title: "Frame Selection";
                     activated => {
-                        EditorBridge.graph-frame-selection();
+                        GraphContract.graph-frame-selection();
                     }
                 }
                 // Paste at the recorded right-click point: menu-anchor is captured
@@ -506,13 +507,13 @@ export component GraphPanel inherits Rectangle {
                     activated => {
                         // The node was selected before the menu opened, so this
                         // deletes exactly the right-clicked node.
-                        EditorBridge.graph-delete-selection();
+                        GraphContract.graph-delete-selection();
                     }
                 }
                 MenuItem {
                     title: "Disconnect All";
                     activated => {
-                        EditorBridge.graph-node-disconnect-all(EditorBridge.graph-hover-id);
+                        GraphContract.graph-node-disconnect-all(GraphContract.graph-hover-id);
                     }
                 }
             }
@@ -523,7 +524,7 @@ export component GraphPanel inherits Rectangle {
                 MenuItem {
                     title: "Delete Wire";
                     activated => {
-                        EditorBridge.graph-disconnect-edge(EditorBridge.graph-hover-id);
+                        GraphContract.graph-disconnect-edge(GraphContract.graph-hover-id);
                     }
                 }
             }
@@ -534,13 +535,13 @@ export component GraphPanel inherits Rectangle {
                 MenuItem {
                     title: "Disconnect";
                     activated => {
-                        EditorBridge.graph-port-disconnect(EditorBridge.graph-hover-id);
+                        GraphContract.graph-port-disconnect(GraphContract.graph-hover-id);
                     }
                 }
             }
         }
 
-        if EditorBridge.graph-has-document: Rectangle {
+        if GraphContract.graph-has-document: Rectangle {
             width: 100%;
             height: 100%;
 
@@ -576,7 +577,7 @@ export component GraphPanel inherits Rectangle {
             Rectangle {
                 width: 100%;
                 height: 100%;
-                for group in EditorBridge.graph-group-rows: Rectangle {
+                for group in GraphContract.graph-group-rows: Rectangle {
                     x: root.pan-x + group.x * root.zoom * 1px;
                     y: root.pan-y + group.y * root.zoom * 1px;
                     width: group.width * root.zoom * 1px;
@@ -596,7 +597,7 @@ export component GraphPanel inherits Rectangle {
                         overflow: elide;
                     }
                 }
-                for note in EditorBridge.graph-note-rows: Rectangle {
+                for note in GraphContract.graph-note-rows: Rectangle {
                     x: root.pan-x + note.x * root.zoom * 1px;
                     y: root.pan-y + note.y * root.zoom * 1px;
                     width: note.width * root.zoom * 1px;
@@ -633,15 +634,15 @@ export component GraphPanel inherits Rectangle {
 
             // Wires are stable-id Path overlays that scale and pan in the same
             // authored (viewbox) coordinate space as the node bodies.
-            for wire in EditorBridge.graph-wire-rows: Path {
+            for wire in GraphContract.graph-wire-rows: Path {
                 // Inert until commit 7's hit-test drives graph-hovered-wire-id.
-                property <bool> hovered: EditorBridge.graph-hovered-wire-id == wire.id;
+                property <bool> hovered: GraphContract.graph-hovered-wire-id == wire.id;
                 x: root.pan-x;
                 y: root.pan-y;
-                width: EditorBridge.graph-surface-width * root.zoom * 1px;
-                height: EditorBridge.graph-surface-height * root.zoom * 1px;
-                viewbox-width: EditorBridge.graph-surface-width;
-                viewbox-height: EditorBridge.graph-surface-height;
+                width: GraphContract.graph-surface-width * root.zoom * 1px;
+                height: GraphContract.graph-surface-height * root.zoom * 1px;
+                viewbox-width: GraphContract.graph-surface-width;
+                viewbox-height: GraphContract.graph-surface-height;
                 commands: wire.commands;
                 fill: transparent;
                 // Resting wires carry the source port's muted type tint; hover
@@ -667,10 +668,10 @@ export component GraphPanel inherits Rectangle {
             if root.wire-drag-active: Path {
                 x: root.pan-x;
                 y: root.pan-y;
-                width: EditorBridge.graph-surface-width * root.zoom * 1px;
-                height: EditorBridge.graph-surface-height * root.zoom * 1px;
-                viewbox-width: EditorBridge.graph-surface-width;
-                viewbox-height: EditorBridge.graph-surface-height;
+                width: GraphContract.graph-surface-width * root.zoom * 1px;
+                height: GraphContract.graph-surface-height * root.zoom * 1px;
+                viewbox-width: GraphContract.graph-surface-width;
+                viewbox-height: GraphContract.graph-surface-height;
                 fill: transparent;
                 stroke: root.wire-from-tint.brighter(0.4);
                 stroke-width: 2px;
@@ -702,10 +703,10 @@ export component GraphPanel inherits Rectangle {
                 }
                 key-pressed(event) => {
                     if (event.text == Key.Delete || event.text == Key.Backspace) {
-                        EditorBridge.graph-delete-selection();
+                        GraphContract.graph-delete-selection();
                         accept
                     } else if (event.text == "f" || event.text == "F") {
-                        EditorBridge.graph-frame-selection();
+                        GraphContract.graph-frame-selection();
                         accept
                     } else if (event.text == " ") {
                         root.open-create-at(root.width / 2, root.canvas-height / 2);
@@ -719,7 +720,7 @@ export component GraphPanel inherits Rectangle {
                         // adding one would steal canvas focus and break the
                         // F/Space/Delete keys after merely clearing a pending port.
                         root.create-open = false;
-                        EditorBridge.graph-pending-port-id = "";
+                        GraphContract.graph-pending-port-id = "";
                         accept
                     } else {
                         reject
@@ -767,10 +768,10 @@ export component GraphPanel inherits Rectangle {
                             // as a selection only on an un-dragged release. Nodes and
                             // ports own their own TouchAreas above nav, so nav never
                             // sees those presses.
-                            EditorBridge.graph-hit-test(
+                            GraphContract.graph-hit-test(
                                 (self.mouse-x - root.pan-x) / root.zoom / 1px,
                                 (self.mouse-y - root.pan-y) / root.zoom / 1px);
-                            if (EditorBridge.graph-hover-kind == ""
+                            if (GraphContract.graph-hover-kind == ""
                                 && !root.wire-drag-active) {
                                 root.marquee-armed = true;
                                 root.marquee-active = false;
@@ -785,8 +786,8 @@ export component GraphPanel inherits Rectangle {
                                 // un-dragged release. This stays purely local -- no
                                 // dispatch, no commit -- so the capture invariant holds
                                 // exactly as the node drag and marquee do.
-                                root.native-down-kind = EditorBridge.graph-hover-kind;
-                                root.native-down-id = EditorBridge.graph-hover-id;
+                                root.native-down-kind = GraphContract.graph-hover-kind;
+                                root.native-down-id = GraphContract.graph-hover-id;
                                 root.native-down-x = self.mouse-x;
                                 root.native-down-y = self.mouse-y;
                                 root.native-down-moved = false;
@@ -825,14 +826,14 @@ export component GraphPanel inherits Rectangle {
                                 && event.kind == PointerEventKind.up) {
                                 root.marquee-cursor-x = self.mouse-x;
                                 root.marquee-cursor-y = self.mouse-y;
-                                EditorBridge.graph-marquee-select(
+                                GraphContract.graph-marquee-select(
                                     (root.marquee-min-x - root.pan-x) / root.zoom / 1px,
                                     (root.marquee-min-y - root.pan-y) / root.zoom / 1px,
                                     (root.marquee-max-x - root.marquee-min-x) / root.zoom / 1px,
                                     (root.marquee-max-y - root.marquee-min-y) / root.zoom / 1px,
                                     root.marquee-additive);
                             } else if (event.kind == PointerEventKind.up) {
-                                EditorBridge.graph-select-element("", "", false);
+                                GraphContract.graph-select-element("", "", false);
                             }
                             root.marquee-armed = false;
                             root.marquee-active = false;
@@ -846,7 +847,7 @@ export component GraphPanel inherits Rectangle {
                             if (event.kind == PointerEventKind.up
                                 && event.button == PointerEventButton.left
                                 && !root.native-down-moved) {
-                                EditorBridge.graph-select-element(
+                                GraphContract.graph-select-element(
                                     root.native-down-kind,
                                     root.native-down-id,
                                     event.modifiers.shift);
@@ -865,7 +866,7 @@ export component GraphPanel inherits Rectangle {
                         // belt-and-suspenders). Surface (authored) coordinates match
                         // the wire hit-test's space.
                         if (!root.pan-active && !self.pressed && !root.wire-drag-active) {
-                            EditorBridge.graph-hit-test(
+                            GraphContract.graph-hit-test(
                                 (self.mouse-x - root.pan-x) / root.zoom / 1px,
                                 (self.mouse-y - root.pan-y) / root.zoom / 1px);
                         }
@@ -923,17 +924,17 @@ export component GraphPanel inherits Rectangle {
             // agree. The body is the authoritative node visual; its ports and property
             // rows are its children (positioned node-relatively), so they follow the
             // body's live snapped position mid-drag without any per-row follow delta.
-            for node in EditorBridge.graph-node-rows: Rectangle {
+            for node in GraphContract.graph-node-rows: Rectangle {
                 // While dragging, follow the snapped authored position published by
                 // the preview handler (surface = authored + origin). Off-drag it
                 // tracks the projected surface x/y. The snapped-authored fallback is
                 // reseeded to the raw drag each move, so with snapping off (or the
                 // preview callback unwired) this reduces to the old raw follow.
                 x: root.pan-x + (root.drag-node-id == node.id
-                    ? EditorBridge.graph-snap-authored-x + EditorBridge.graph-origin-x
+                    ? GraphContract.graph-snap-authored-x + GraphContract.graph-origin-x
                     : node.x) * root.zoom * 1px;
                 y: root.pan-y + (root.drag-node-id == node.id
-                    ? EditorBridge.graph-snap-authored-y + EditorBridge.graph-origin-y
+                    ? GraphContract.graph-snap-authored-y + GraphContract.graph-origin-y
                     : node.y) * root.zoom * 1px;
                 width: node.width * root.zoom * 1px;
                 height: node.height * root.zoom * 1px;
@@ -1023,9 +1024,9 @@ export component GraphPanel inherits Rectangle {
                             // Seed the snapped-authored preview to the node's
                             // resting authored position and clear any stale guides;
                             // the moved handler refreshes both as the drag streams.
-                            EditorBridge.graph-snap-authored-x = node.x - EditorBridge.graph-origin-x;
-                            EditorBridge.graph-snap-authored-y = node.y - EditorBridge.graph-origin-y;
-                            EditorBridge.graph-guide-rows = [];
+                            GraphContract.graph-snap-authored-x = node.x - GraphContract.graph-origin-x;
+                            GraphContract.graph-snap-authored-y = node.y - GraphContract.graph-origin-y;
+                            GraphContract.graph-guide-rows = [];
                             root.drag-anchor-x = self.absolute-position.x + self.mouse-x;
                             root.drag-anchor-y = self.absolute-position.y + self.mouse-y;
                             root.drag-dx = 0px;
@@ -1037,7 +1038,7 @@ export component GraphPanel inherits Rectangle {
                             && (event.kind == PointerEventKind.up
                                 || event.kind == PointerEventKind.cancel)) {
                             // Every release path retires the transient guides.
-                            EditorBridge.graph-guide-rows = [];
+                            GraphContract.graph-guide-rows = [];
                             if (event.kind == PointerEventKind.up && root.drag-moved) {
                                 root.drag-node-id = "";
                                 root.drag-dx = 0px;
@@ -1045,16 +1046,16 @@ export component GraphPanel inherits Rectangle {
                                 root.drag-moved = false;
                                 // Commit the final SNAPPED authored position the
                                 // preview settled on (raw drag when snapping is off).
-                                EditorBridge.graph-move-node(
+                                GraphContract.graph-move-node(
                                     node.id,
-                                    EditorBridge.graph-snap-authored-x,
-                                    EditorBridge.graph-snap-authored-y);
+                                    GraphContract.graph-snap-authored-x,
+                                    GraphContract.graph-snap-authored-y);
                             } else if (event.kind == PointerEventKind.up) {
                                 root.drag-node-id = "";
                                 root.drag-dx = 0px;
                                 root.drag-dy = 0px;
                                 root.drag-moved = false;
-                                EditorBridge.graph-select-element(
+                                GraphContract.graph-select-element(
                                     "node", node.id, root.drag-select-additive);
                             } else {
                                 root.drag-node-id = "";
@@ -1077,20 +1078,20 @@ export component GraphPanel inherits Rectangle {
                             // Raw authored fallback: used verbatim when snapping is
                             // off, or when the preview callback is unwired (e.g. in a
                             // floating window). The callback below overwrites it.
-                            EditorBridge.graph-snap-authored-x =
-                                node.x - EditorBridge.graph-origin-x + root.drag-dx / root.zoom / 1px;
-                            EditorBridge.graph-snap-authored-y =
-                                node.y - EditorBridge.graph-origin-y + root.drag-dy / root.zoom / 1px;
-                            if (EditorBridge.graph-snap-enabled) {
+                            GraphContract.graph-snap-authored-x =
+                                node.x - GraphContract.graph-origin-x + root.drag-dx / root.zoom / 1px;
+                            GraphContract.graph-snap-authored-y =
+                                node.y - GraphContract.graph-origin-y + root.drag-dy / root.zoom / 1px;
+                            if (GraphContract.graph-snap-enabled) {
                                 // Resolves grid + alignment snapping and publishes
                                 // the guides. Desired position is passed in surface
                                 // space (authored + origin).
-                                EditorBridge.graph-drag-preview(
+                                GraphContract.graph-drag-preview(
                                     node.id,
                                     node.x + root.drag-dx / root.zoom / 1px,
                                     node.y + root.drag-dy / root.zoom / 1px);
                             } else {
-                                EditorBridge.graph-guide-rows = [];
+                                GraphContract.graph-guide-rows = [];
                             }
                         }
                     }
@@ -1102,7 +1103,7 @@ export component GraphPanel inherits Rectangle {
                 // drag TouchArea so ports paint above it and capture their own input;
                 // one iteration per row of THIS node's contiguous graph-port-rows slice.
                 for i in node.port-count: port-cell := Rectangle {
-                    property <GraphPortRow> port: EditorBridge.graph-port-rows[node.port-start + i];
+                    property <GraphPortRow> port: GraphContract.graph-port-rows[node.port-start + i];
                     // Mirror the hover so a `changed` handler can drop the dwell when
                     // the pointer leaves; a bare `port-touch.has-hover` cannot host one.
                     property <bool> port-hovered: port-touch.has-hover;
@@ -1160,7 +1161,7 @@ export component GraphPanel inherits Rectangle {
                     // the live drag's source port) fills accent, else a connected port
                     // fills its type tint, else it rests with the field-bg. The border
                     // prefers the accent for hover/selected/drag-compatible over the tint.
-                    background: EditorBridge.graph-pending-port-id == port.id || self.wire-source
+                    background: GraphContract.graph-pending-port-id == port.id || self.wire-source
                         ? Theme.accent
                         : port.connected
                             ? port.tint
@@ -1239,7 +1240,7 @@ export component GraphPanel inherits Rectangle {
                                     // committing happens on THIS release.
                                     if (root.wire-hover-compatible) {
                                         // Compatible target: commit the connection.
-                                        EditorBridge.graph-connect-ports(
+                                        GraphContract.graph-connect-ports(
                                             root.wire-from-port, root.wire-hover-port-id);
                                     } else if (root.wire-hover-port-id != ""
                                         && root.wire-hover-port-id != root.wire-from-port) {
@@ -1255,15 +1256,15 @@ export component GraphPanel inherits Rectangle {
                                     // Sub-threshold release: keep the accessible
                                     // click-then-click arming exactly as before.
                                     root.wire-drag-armed = false;
-                                    EditorBridge.graph-select-element("port", port.id, false);
-                                    if (EditorBridge.graph-pending-port-id == "") {
-                                        EditorBridge.graph-pending-port-id = port.id;
-                                    } else if (EditorBridge.graph-pending-port-id == port.id) {
-                                        EditorBridge.graph-pending-port-id = "";
+                                    GraphContract.graph-select-element("port", port.id, false);
+                                    if (GraphContract.graph-pending-port-id == "") {
+                                        GraphContract.graph-pending-port-id = port.id;
+                                    } else if (GraphContract.graph-pending-port-id == port.id) {
+                                        GraphContract.graph-pending-port-id = "";
                                     } else {
-                                        EditorBridge.graph-connect-ports(
-                                            EditorBridge.graph-pending-port-id, port.id);
-                                        EditorBridge.graph-pending-port-id = "";
+                                        GraphContract.graph-connect-ports(
+                                            GraphContract.graph-pending-port-id, port.id);
+                                        GraphContract.graph-pending-port-id = "";
                                     }
                                 } else {
                                     // Cancel: drop the transient drag without committing.
@@ -1319,7 +1320,7 @@ export component GraphPanel inherits Rectangle {
                 // reads coherently across the 0.3x-3x range. Real kit widgets only
                 // (FlatField / FlatSlider / MonoCheck / AlignedText+chevron).
                 for i in node.prop-count: prop-row := Rectangle {
-                    property <GraphPropertyRow> prop: EditorBridge.graph-property-rows[node.prop-start + i];
+                    property <GraphPropertyRow> prop: GraphContract.graph-property-rows[node.prop-start + i];
                     // Node-relative placement, like the ports above: the row is a child
                     // of the node body, so it rides the body's live snapped drag position.
                     x: (prop.x - node.x) * root.zoom * 1px;
@@ -1379,7 +1380,7 @@ export component GraphPanel inherits Rectangle {
                         // Enter and blur-commit both fire `accepted`; Escape reverts
                         // via the kit default. Scalar -> whole-value commit (-1).
                         accepted(value) => {
-                            EditorBridge.graph-commit-property(
+                            GraphContract.graph-commit-property(
                                 prop.node-id, prop.property-id, -1, value);
                         }
                     }
@@ -1396,7 +1397,7 @@ export component GraphPanel inherits Rectangle {
                         // clamped value to fixed decimals so the f64 by-text parser
                         // round-trips it. Whole-value commit (-1).
                         edited(v) => {
-                            EditorBridge.graph-commit-property(
+                            GraphContract.graph-commit-property(
                                 prop.node-id, prop.property-id, -1, v.to-fixed(6));
                         }
                     }
@@ -1410,7 +1411,7 @@ export component GraphPanel inherits Rectangle {
                         // The by-text bool parser accepts "true"/"false". Whole-value
                         // commit (-1).
                         toggled(value) => {
-                            EditorBridge.graph-commit-property(
+                            GraphContract.graph-commit-property(
                                 prop.node-id, prop.property-id, -1, value ? "true" : "false");
                         }
                     }
@@ -1450,7 +1451,7 @@ export component GraphPanel inherits Rectangle {
                         if root.graph-body-interactive: TouchArea {
                             mouse-cursor: MouseCursor.pointer;
                             clicked => {
-                                EditorBridge.graph-open-enum(
+                                GraphContract.graph-open-enum(
                                     prop.node-id,
                                     prop.property-id,
                                     prop.x + 86,
@@ -1486,7 +1487,7 @@ export component GraphPanel inherits Rectangle {
                         interactive: root.graph-body-interactive;
                         // Per-channel commit: component index 0.
                         accepted(value) => {
-                            EditorBridge.graph-commit-property(
+                            GraphContract.graph-commit-property(
                                 prop.node-id, prop.property-id, 0, value);
                         }
                     }
@@ -1502,7 +1503,7 @@ export component GraphPanel inherits Rectangle {
                         commit-stamp: prop.node-id + "\n" + prop.property-id;
                         interactive: root.graph-body-interactive;
                         accepted(value) => {
-                            EditorBridge.graph-commit-property(
+                            GraphContract.graph-commit-property(
                                 prop.node-id, prop.property-id, 1, value);
                         }
                     }
@@ -1518,7 +1519,7 @@ export component GraphPanel inherits Rectangle {
                         commit-stamp: prop.node-id + "\n" + prop.property-id;
                         interactive: root.graph-body-interactive;
                         accepted(value) => {
-                            EditorBridge.graph-commit-property(
+                            GraphContract.graph-commit-property(
                                 prop.node-id, prop.property-id, 2, value);
                         }
                     }
@@ -1534,7 +1535,7 @@ export component GraphPanel inherits Rectangle {
                         commit-stamp: prop.node-id + "\n" + prop.property-id;
                         interactive: root.graph-body-interactive;
                         accepted(value) => {
-                            EditorBridge.graph-commit-property(
+                            GraphContract.graph-commit-property(
                                 prop.node-id, prop.property-id, 3, value);
                         }
                     }
@@ -1549,8 +1550,8 @@ export component GraphPanel inherits Rectangle {
             // the hairline stays crisp at any zoom. The transparent container fills
             // the canvas so the child lines share the node coordinate space; it is
             // non-interactive (no TouchArea), so it never steals the drag's capture.
-            if root.drag-node-id != "" && EditorBridge.graph-snap-enabled: Rectangle {
-                for guide in EditorBridge.graph-guide-rows: Rectangle {
+            if root.drag-node-id != "" && GraphContract.graph-snap-enabled: Rectangle {
+                for guide in GraphContract.graph-guide-rows: Rectangle {
                     x: guide.orientation == "vertical"
                         ? root.pan-x + guide.position * root.zoom * 1px
                         : root.pan-x + guide.span-from * root.zoom * 1px;
@@ -1589,7 +1590,7 @@ export component GraphPanel inherits Rectangle {
             // minimap_fit_region / minimap_transform helpers in graph_projection.rs.
             // Declared last so its TouchArea sits atop the other overlays, but only
             // within its own 160x108 bounds -- it never steals gestures elsewhere.
-            if EditorBridge.graph-minimap-visible: minimap := Rectangle {
+            if GraphContract.graph-minimap-visible: minimap := Rectangle {
                 width: 160px;
                 height: 108px;
                 x: parent.width - self.width - 12px;
@@ -1615,18 +1616,18 @@ export component GraphPanel inherits Rectangle {
                 // Framed region: content bounds unioned with the viewport, or the
                 // viewport alone when the graph is empty (zero-size content
                 // sentinel). Mirrors minimap_fit_region.
-                property <bool> has-content: EditorBridge.graph-content-width > 0
-                    && EditorBridge.graph-content-height > 0;
+                property <bool> has-content: GraphContract.graph-content-width > 0
+                    && GraphContract.graph-content-height > 0;
                 property <float> region-x: self.has-content
-                    ? Math.min(EditorBridge.graph-content-x, self.vp-x) : self.vp-x;
+                    ? Math.min(GraphContract.graph-content-x, self.vp-x) : self.vp-x;
                 property <float> region-y: self.has-content
-                    ? Math.min(EditorBridge.graph-content-y, self.vp-y) : self.vp-y;
+                    ? Math.min(GraphContract.graph-content-y, self.vp-y) : self.vp-y;
                 property <float> region-r: self.has-content
-                    ? Math.max(EditorBridge.graph-content-x + EditorBridge.graph-content-width,
+                    ? Math.max(GraphContract.graph-content-x + GraphContract.graph-content-width,
                         self.vp-x + self.vp-w)
                     : self.vp-x + self.vp-w;
                 property <float> region-b: self.has-content
-                    ? Math.max(EditorBridge.graph-content-y + EditorBridge.graph-content-height,
+                    ? Math.max(GraphContract.graph-content-y + GraphContract.graph-content-height,
                         self.vp-y + self.vp-h)
                     : self.vp-y + self.vp-h;
                 property <float> region-w: Math.max(0.0001, self.region-r - self.region-x);
@@ -1641,7 +1642,7 @@ export component GraphPanel inherits Rectangle {
                 property <length> off-y: self.pad + (self.box-h - self.region-h * self.fit-scale) / 2;
 
                 // Node blips: soft-border gray at rest, white accent when selected.
-                for node in EditorBridge.graph-node-rows: Rectangle {
+                for node in GraphContract.graph-node-rows: Rectangle {
                     x: minimap.off-x + (node.x - minimap.region-x) * minimap.fit-scale;
                     y: minimap.off-y + (node.y - minimap.region-y) * minimap.fit-scale;
                     width: Math.max(2px, node.width * minimap.fit-scale);
@@ -1704,7 +1705,7 @@ export component GraphPanel inherits Rectangle {
             }
         }
 
-        if !EditorBridge.graph-has-document: PanelEmptyState {
+        if !GraphContract.graph-has-document: PanelEmptyState {
             width: 100%;
             height: 100%;
             message: "Select a type = \"Graph\" .acaciadata asset to begin authoring.";
@@ -1724,8 +1725,8 @@ export component GraphPanel inherits Rectangle {
             height: 100%;
             spacing: Theme.spacing-norm;
             Text {
-                text: EditorBridge.graph-has-document
-                    ? EditorBridge.graph-asset-name : "No Graph selected";
+                text: GraphContract.graph-has-document
+                    ? GraphContract.graph-asset-name : "No Graph selected";
                 color: Theme.text;
                 font-size: Theme.font-body;
                 font-family: Theme.ui-font;
@@ -1735,10 +1736,10 @@ export component GraphPanel inherits Rectangle {
             Rectangle { horizontal-stretch: 1; }
             Text {
                 width: Math.min(420px, self.preferred-width);
-                text: EditorBridge.graph-diagnostic-label != ""
-                    ? EditorBridge.graph-diagnostic-label
-                    : EditorBridge.graph-status-label;
-                color: EditorBridge.graph-diagnostic-label != ""
+                text: GraphContract.graph-diagnostic-label != ""
+                    ? GraphContract.graph-diagnostic-label
+                    : GraphContract.graph-status-label;
+                color: GraphContract.graph-diagnostic-label != ""
                     ? Theme.warn-text : Theme.dim-text;
                 font-size: Theme.font-caption;
                 font-family: Theme.ui-font;
@@ -1773,7 +1774,7 @@ export component GraphPanel inherits Rectangle {
             // once. Clearing the pending port matches the canvas Escape close site.
             clicked => {
                 root.create-open = false;
-                EditorBridge.graph-pending-port-id = "";
+                GraphContract.graph-pending-port-id = "";
                 EditorActions.focus-window-root();
                 root.canvas-refocus-request += 1;
             }
@@ -1783,7 +1784,7 @@ export component GraphPanel inherits Rectangle {
             y: Math.clamp(root.toolbar-height + root.create-screen-y, root.toolbar-height + 8px,
                 Math.max(root.toolbar-height + 8px, root.height - self.height - root.status-height - 8px));
             width: 300px;
-            height: Math.min(360px, 76px + EditorBridge.graph-create-rows.length * Theme.row-height);
+            height: Math.min(360px, 76px + GraphContract.graph-create-rows.length * Theme.row-height);
             background: Theme.popup-bg;
             border-width: 1px;
             border-color: Theme.loud-border;
@@ -1811,13 +1812,13 @@ export component GraphPanel inherits Rectangle {
                 height: 100%;
                 capture-key-pressed(event) => {
                     if (event.text == Key.DownArrow) {
-                        EditorBridge.graph-create-highlight = Math.min(
-                            EditorBridge.graph-create-highlight + 1,
-                            Math.max(0, EditorBridge.graph-create-rows.length - 1));
+                        GraphContract.graph-create-highlight = Math.min(
+                            GraphContract.graph-create-highlight + 1,
+                            Math.max(0, GraphContract.graph-create-rows.length - 1));
                         return accept;
                     } else if (event.text == Key.UpArrow) {
-                        EditorBridge.graph-create-highlight =
-                            Math.max(0, EditorBridge.graph-create-highlight - 1);
+                        GraphContract.graph-create-highlight =
+                            Math.max(0, GraphContract.graph-create-highlight - 1);
                         return accept;
                     }
                     return reject;
@@ -1828,7 +1829,7 @@ export component GraphPanel inherits Rectangle {
                     y: 8px;
                     width: parent.width - 52px;
                     height: Theme.field-height;
-                    text: EditorBridge.graph-create-filter;
+                    text: GraphContract.graph-create-filter;
                     placeholder: "Search or type a node kind";
                     // Live filter: `edited` already drives the ranked list, so clicking
                     // away must not fire a commit.
@@ -1845,8 +1846,8 @@ export component GraphPanel inherits Rectangle {
                         self.focus();
                     }
                     edited(value) => {
-                        EditorBridge.graph-create-filter = value;
-                        EditorBridge.graph-create-filter-changed(value);
+                        GraphContract.graph-create-filter = value;
+                        GraphContract.graph-create-filter-changed(value);
                     }
                     // Enter commits the highlighted entry (or the exact typed kind when
                     // nothing matches) through the shared create-node path.
@@ -1871,9 +1872,9 @@ export component GraphPanel inherits Rectangle {
                     width: 30px;
                     icon: Icons.plus;
                     prominent: true;
-                    enabled: EditorBridge.graph-create-filter != "";
+                    enabled: GraphContract.graph-create-filter != "";
                     tooltip: "Create exact descriptor kind";
-                    clicked => { root.create-node(EditorBridge.graph-create-filter); }
+                    clicked => { root.create-node(GraphContract.graph-create-filter); }
                 }
                 Rectangle {
                     x: 8px;
@@ -1882,7 +1883,7 @@ export component GraphPanel inherits Rectangle {
                     height: 1px;
                     background: Theme.border;
                 }
-                for option[index] in EditorBridge.graph-create-rows: Rectangle {
+                for option[index] in GraphContract.graph-create-rows: Rectangle {
                     x: 8px;
                     y: 44px + index * Theme.row-height;
                     width: parent.width - 16px;
@@ -1892,7 +1893,7 @@ export component GraphPanel inherits Rectangle {
                     // shared highlight so the mouse and keyboard share one cursor.
                     background: option-touch.pressed
                         ? Theme.selection-bg
-                        : (index == EditorBridge.graph-create-highlight ? Theme.hover-bg : transparent);
+                        : (index == GraphContract.graph-create-highlight ? Theme.hover-bg : transparent);
                     Text {
                         x: 4px;
                         width: parent.width * 0.62;
@@ -1922,7 +1923,7 @@ export component GraphPanel inherits Rectangle {
                         // Mouse hover moves the shared highlight onto this row.
                         changed has-hover => {
                             if (self.has-hover) {
-                                EditorBridge.graph-create-highlight = index;
+                                GraphContract.graph-create-highlight = index;
                             }
                         }
                     }
@@ -1938,7 +1939,7 @@ export component GraphPanel inherits Rectangle {
     // and a white accent on the current value. Clicking a row commits through
     // graph-enum-field-select (the existing by-text setter) and closes; Escape or a
     // click outside closes without committing.
-    if EditorBridge.graph-enum-field-open: Rectangle {
+    if GraphContract.graph-enum-field-open: Rectangle {
         width: 100%;
         height: 100%;
         // Full-panel scrim: a click anywhere outside the popover closes it without
@@ -1953,20 +1954,20 @@ export component GraphPanel inherits Rectangle {
             // returns key focus to the canvas scope so F/Space/Delete stay live -- the user
             // clicked ON the canvas, so it should be key-live at once.
             clicked => {
-                EditorBridge.graph-enum-field-open = false;
+                GraphContract.graph-enum-field-open = false;
                 EditorActions.focus-window-root();
                 root.canvas-refocus-request += 1;
             }
         }
         Rectangle {
-            property <length> anchor-x: root.pan-x + EditorBridge.graph-enum-field-x * root.zoom * 1px;
+            property <length> anchor-x: root.pan-x + GraphContract.graph-enum-field-x * root.zoom * 1px;
             property <length> anchor-y: root.toolbar-height + root.pan-y
-                + EditorBridge.graph-enum-field-y * root.zoom * 1px;
+                + GraphContract.graph-enum-field-y * root.zoom * 1px;
             x: Math.clamp(self.anchor-x, 8px, Math.max(8px, root.width - self.width - 8px));
             y: Math.clamp(self.anchor-y, root.toolbar-height + 8px,
                 Math.max(root.toolbar-height + 8px, root.height - self.height - root.status-height - 8px));
             width: 200px;
-            height: Math.min(320px, 8px + EditorBridge.graph-enum-field-rows.length * Theme.row-height);
+            height: Math.min(320px, 8px + GraphContract.graph-enum-field-rows.length * Theme.row-height);
             background: Theme.popup-bg;
             border-width: 1px;
             border-color: Theme.loud-border;
@@ -1994,21 +1995,21 @@ export component GraphPanel inherits Rectangle {
                 key-pressed(event) => {
                     if (event.text == Key.DownArrow) {
                         self.highlight = Math.min(self.highlight + 1,
-                            Math.max(0, EditorBridge.graph-enum-field-rows.length - 1));
+                            Math.max(0, GraphContract.graph-enum-field-rows.length - 1));
                         return accept;
                     } else if (event.text == Key.UpArrow) {
                         self.highlight = Math.max(0, self.highlight - 1);
                         return accept;
                     } else if (event.text == Key.Return) {
-                        if (EditorBridge.graph-enum-field-rows.length > 0) {
-                            EditorBridge.graph-enum-field-select(
-                                EditorBridge.graph-enum-field-rows[
+                        if (GraphContract.graph-enum-field-rows.length > 0) {
+                            GraphContract.graph-enum-field-select(
+                                GraphContract.graph-enum-field-rows[
                                     Math.clamp(self.highlight, 0,
-                                        EditorBridge.graph-enum-field-rows.length - 1)].value);
+                                        GraphContract.graph-enum-field-rows.length - 1)].value);
                         }
                         return accept;
                     } else if (event.text == Key.Escape) {
-                        EditorBridge.graph-enum-field-open = false;
+                        GraphContract.graph-enum-field-open = false;
                         // enum-nav (the popover's focus holder) is torn down on close, so
                         // the pair re-homes the window root -- or focus is left parked on
                         // nothing and the canvas keys go dead until the next click -- THEN
@@ -2021,7 +2022,7 @@ export component GraphPanel inherits Rectangle {
                     return reject;
                 }
 
-                for option[index] in EditorBridge.graph-enum-field-rows: Rectangle {
+                for option[index] in GraphContract.graph-enum-field-rows: Rectangle {
                     x: 4px;
                     y: 4px + index * Theme.row-height;
                     width: parent.width - 8px;
@@ -2046,7 +2047,7 @@ export component GraphPanel inherits Rectangle {
                     }
                     enum-option-touch := TouchArea {
                         mouse-cursor: MouseCursor.pointer;
-                        clicked => { EditorBridge.graph-enum-field-select(option.value); }
+                        clicked => { GraphContract.graph-enum-field-select(option.value); }
                         changed has-hover => {
                             if (self.has-hover) {
                                 enum-nav.highlight = index;

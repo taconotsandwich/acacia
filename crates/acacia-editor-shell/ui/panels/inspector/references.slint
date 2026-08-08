@@ -3,7 +3,7 @@ import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../
 import { Icons } from "../../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../../widgets.slint";
 import { Tooltips, TooltipBubble } from "../../tooltip.slint";
-import { EditorBridge } from "../../bridge.slint";
+import { InspectorContract } from "../inspector_contract.slint";
 import { ListView } from "std-widgets.slint";
 
 export component ReferenceOptionItem inherits Rectangle {
@@ -213,7 +213,7 @@ export component LayerMaskField inherits Rectangle {
                     text: name;
                     // Decoded in the host (u32-safe); re-reads `raw-mask` after
                     // each toggle commits and the row refreshes.
-                    checked: EditorActions.layer-mask-bit-set(root.raw-mask, index);
+                    checked: InspectorContract.layer-mask-bit-set(root.raw-mask, index);
                     toggled(value) => {
                         root.toggled(index, value);
                     }
@@ -346,7 +346,7 @@ export component ObjectReferenceField inherits Rectangle {
                 // mirrors the kind/asset-kind back to this window before its sink
                 // runs (so a floating picker is not clobbered by the view-state
                 // mirror). See reference-picker-opened.
-                EditorActions.reference-picker-opened(root.editor-kind, root.expected-asset-kind);
+                InspectorContract.reference-picker-opened(root.editor-kind, root.expected-asset-kind);
                 picker.show();
             }
         }
@@ -407,7 +407,7 @@ export component ObjectReferenceField inherits Rectangle {
                 y: 8px;
                 width: Math.max(0px, parent.width - Theme.content-inset * 2);
                 placeholder: "Search " + (root.editor-kind == "asset" ? "assets" : "nodes");
-                text: EditorBridge.reference-filter;
+                text: InspectorContract.reference-filter;
                 control-height: Theme.field-height;
                 text-size: Theme.font-body;
                 // Each `show()` on the enclosing PopupWindow constructs a
@@ -422,12 +422,12 @@ export component ObjectReferenceField inherits Rectangle {
                 // away must not fire a commit.
                 commit-on-blur: false;
                 edited(value) => {
-                    EditorBridge.reference-filter = value;
-                    EditorActions.reference-filter-changed(value);
+                    InspectorContract.reference-filter = value;
+                    InspectorContract.reference-filter-changed(value);
                 }
                 accepted(value) => {
-                    EditorBridge.reference-filter = value;
-                    EditorActions.reference-filter-changed(value);
+                    InspectorContract.reference-filter = value;
+                    InspectorContract.reference-filter-changed(value);
                 }
             }
 
@@ -450,7 +450,7 @@ export component ObjectReferenceField inherits Rectangle {
                     width: 100%;
                     height: 100%;
 
-                    for option in EditorBridge.reference-options: ReferenceOptionItem {
+                    for option in InspectorContract.reference-options: ReferenceOptionItem {
                         width: parent.width;
                         option: option;
                         // Only a selectable leaf highlights as the current value;
@@ -461,7 +461,7 @@ export component ObjectReferenceField inherits Rectangle {
                             picker.close();
                         }
                         toggled => {
-                            EditorActions.reference-toggle-folder(option.value);
+                            InspectorContract.reference-toggle-folder(option.value);
                         }
                     }
                 }

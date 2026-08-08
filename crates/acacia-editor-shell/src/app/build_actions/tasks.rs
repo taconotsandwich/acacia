@@ -1,14 +1,15 @@
 use acacia_editor::session::EditorJobId;
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::run_command;
 use super::super::console::push_console_error;
 use super::super::ActionContext;
 
-pub(super) fn wire_build_task_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_build_task_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
+    let tasks = surface.global::<crate::TasksContract>();
 
     bridge.on_build_scripts({
         let context = context.clone();
@@ -33,7 +34,7 @@ pub(super) fn wire_build_task_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_cancel_job({
+    tasks.on_cancel_job({
         let context = context.clone();
         let weak = window.as_weak();
         move |id| {
@@ -49,7 +50,7 @@ pub(super) fn wire_build_task_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_clear_finished_jobs({
+    tasks.on_clear_finished_jobs({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

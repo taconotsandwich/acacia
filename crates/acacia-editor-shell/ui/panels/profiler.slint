@@ -1,15 +1,14 @@
-import { EditorActions } from "../editor_actions.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, PanelScopeHeader } from "../widgets.slint";
-import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
+import { ProfilerContract } from "profiler_contract.slint";
 
 // Profiler panel: a controls strip (Profiling/Live toggles + Export Trace +
 // status), a frame-time sparkline (click a bar to pin its detail and drop Live),
 // and a 4-column detail area (Phases, Systems, Spans, GPU Passes). The panel
-// reads its data/actions from the EditorBridge global directly — profiler data is
-// live engine telemetry pushed each tick by dock::sinks::sync_profiler, so no
+// reads its data/actions from ProfilerContract directly — profiler data is live
+// engine telemetry pushed each tick by dock::sinks::sync_profiler, so no
 // per-instance bindings. Content only.
 //
 // Layout: the header, controls strip, sparkline, and detail area are positioned
@@ -37,7 +36,7 @@ export component ProfilerPanel inherits Rectangle {
         y: 0;
         width: root.width;
         title: "Profiler";
-        detail: EditorBridge.profiler-status;
+        detail: ProfilerContract.profiler-status;
     }
 
     // Controls: toggle collection, follow-latest vs pinned, and export a
@@ -64,18 +63,18 @@ export component ProfilerPanel inherits Rectangle {
                     icon: Icons.video-camera;
                     tooltip: "Record profiling samples";
                     control-height: Theme.field-height;
-                    active: EditorBridge.profiler-enabled;
+                    active: ProfilerContract.profiler-enabled;
                     clicked => {
-                        EditorActions.toggle-profiling(!EditorBridge.profiler-enabled);
+                        ProfilerContract.toggle-profiling(!ProfilerContract.profiler-enabled);
                     }
                 }
                 FlatButton {
                     icon: Icons.signal;
                     tooltip: "Follow live frames";
                     control-height: Theme.field-height;
-                    active: EditorBridge.profiler-follow-live;
+                    active: ProfilerContract.profiler-follow-live;
                     clicked => {
-                        EditorActions.toggle-follow-live(!EditorBridge.profiler-follow-live);
+                        ProfilerContract.toggle-follow-live(!ProfilerContract.profiler-follow-live);
                     }
                 }
                 FlatButton {
@@ -83,7 +82,7 @@ export component ProfilerPanel inherits Rectangle {
                     tooltip: "Export profiler trace";
                     control-height: Theme.field-height;
                     clicked => {
-                        EditorActions.export-trace();
+                        ProfilerContract.export-trace();
                     }
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -104,7 +103,7 @@ export component ProfilerPanel inherits Rectangle {
         HorizontalLayout {
             padding: 2px;
             spacing: 0px;
-            for row in EditorBridge.frame-summary-rows: Rectangle {
+            for row in ProfilerContract.frame-summary-rows: Rectangle {
                 Rectangle {
                     width: parent.width;
                     height: parent.height * row.height-frac;
@@ -115,12 +114,12 @@ export component ProfilerPanel inherits Rectangle {
                 }
                 TouchArea {
                     clicked => {
-                        EditorActions.select-frame(row.frame);
+                        ProfilerContract.select-frame(row.frame);
                     }
                 }
             }
         }
-        if EditorBridge.frame-summary-rows.length == 0: Text {
+        if ProfilerContract.frame-summary-rows.length == 0: Text {
             width: 100%;
             height: 100%;
             text: "No frames captured. Enable Profiling and run or render a frame.";
@@ -159,7 +158,7 @@ export component ProfilerPanel inherits Rectangle {
             }
             phase-list := ListView {
                 vertical-stretch: 1;
-                for row in EditorBridge.phase-rows: Rectangle {
+                for row in ProfilerContract.phase-rows: Rectangle {
                     width: parent.width;
                     height: Theme.row-height;
                     HorizontalLayout {
@@ -221,7 +220,7 @@ export component ProfilerPanel inherits Rectangle {
                 }
                 system-list := ListView {
                     vertical-stretch: 1;
-                    for row in EditorBridge.system-rows: Rectangle {
+                    for row in ProfilerContract.system-rows: Rectangle {
                         width: parent.width;
                         height: Theme.row-height;
                         HorizontalLayout {
@@ -279,7 +278,7 @@ export component ProfilerPanel inherits Rectangle {
                 }
                 span-list := ListView {
                     vertical-stretch: 1;
-                    for row in EditorBridge.span-rows: Rectangle {
+                    for row in ProfilerContract.span-rows: Rectangle {
                         width: parent.width;
                         height: Theme.row-height;
                         HorizontalLayout {
@@ -308,11 +307,11 @@ export component ProfilerPanel inherits Rectangle {
                     }
                 }
                 Text {
-                    text: EditorBridge.span-rows.length == 0 ? "No spans recorded" : "";
+                    text: ProfilerContract.span-rows.length == 0 ? "No spans recorded" : "";
                     color: Theme.dim-text;
                     font-size: Theme.font-caption;
                     font-family: Theme.ui-font;
-                    height: EditorBridge.span-rows.length == 0 ? Theme.row-height : 0px;
+                    height: ProfilerContract.span-rows.length == 0 ? Theme.row-height : 0px;
                     vertical-alignment: center;
                     // Share the rows' left inset; elide keeps the caption from
                     // inflating the now-stretchy column's minimum width.
@@ -340,7 +339,7 @@ export component ProfilerPanel inherits Rectangle {
                 }
                 gpu-pass-list := ListView {
                     vertical-stretch: 1;
-                    for row in EditorBridge.gpu-pass-rows: Rectangle {
+                    for row in ProfilerContract.gpu-pass-rows: Rectangle {
                         width: parent.width;
                         height: Theme.row-height;
                         HorizontalLayout {
@@ -369,11 +368,11 @@ export component ProfilerPanel inherits Rectangle {
                     }
                 }
                 Text {
-                    text: EditorBridge.gpu-pass-rows.length == 0 ? "No GPU timing captured" : "";
+                    text: ProfilerContract.gpu-pass-rows.length == 0 ? "No GPU timing captured" : "";
                     color: Theme.dim-text;
                     font-size: Theme.font-caption;
                     font-family: Theme.ui-font;
-                    height: EditorBridge.gpu-pass-rows.length == 0 ? Theme.row-height : 0px;
+                    height: ProfilerContract.gpu-pass-rows.length == 0 ? Theme.row-height : 0px;
                     vertical-alignment: center;
                     // Share the rows' left inset; elide keeps the caption from
                     // inflating the now-stretchy column's minimum width.

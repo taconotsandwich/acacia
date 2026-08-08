@@ -1,9 +1,8 @@
-import { EditorActions } from "../editor_actions.slint";
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
-import { EditorBridge } from "../bridge.slint";
+import { AssetsContract } from "assets_contract.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 
 export component AssetListView inherits ScrollView {
@@ -12,8 +11,8 @@ export component AssetListView inherits ScrollView {
                     width: 100%;
                     height: 100%;
                     property <length> row-h: Theme.asset-grid-row-height;
-                    property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
-                    property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+                    property <int> folder-count: AssetsContract.asset-child-folder-rows.length;
+                    property <int> item-count: AssetsContract.asset-child-folder-rows.length + AssetsContract.asset-rows.length;
                     property <length> content-height: self.item-count * self.row-h;
                     viewport-width: self.visible-width;
                     viewport-height: Math.max(self.visible-height, self.content-height);
@@ -52,7 +51,7 @@ export component AssetListView inherits ScrollView {
                             }
                         }
 
-                        for folder[folder-index] in EditorBridge.asset-child-folder-rows: Rectangle {
+                        for folder[folder-index] in AssetsContract.asset-child-folder-rows: Rectangle {
                             width: list-canvas.width;
                             height: list-canvas.row-h;
                             y: folder-index * list-canvas.row-h;
@@ -64,7 +63,7 @@ export component AssetListView inherits ScrollView {
                             }
                             folder-list-touch := TouchArea {
                                 clicked => {
-                                    EditorActions.select-folder(folder.path);
+                                    AssetsContract.select-folder(folder.path);
                                 }
                                 HorizontalLayout {
                                     padding-left: Theme.content-inset;
@@ -105,7 +104,7 @@ export component AssetListView inherits ScrollView {
                             }
                         }
 
-                    for tile[tile-index] in EditorBridge.asset-rows: Rectangle {
+                    for tile[tile-index] in AssetsContract.asset-rows: Rectangle {
                         width: list-canvas.width;
                         height: list-canvas.row-h;
                         y: (tile-index + list-canvas.folder-count) * list-canvas.row-h;
@@ -128,12 +127,12 @@ export component AssetListView inherits ScrollView {
                         // is the one allowed action.
                         DragArea {
                             allow-copy: true;
-                            data: EditorActions.asset-drag-payload(tile.id);
+                            data: AssetsContract.asset-drag-payload(tile.id);
                             list-touch := TouchArea {
                                 pointer-event(event) => {
                                     if (event.button == PointerEventButton.left
                                         && event.kind == PointerEventKind.up) {
-                                        EditorActions.select-asset(tile.id);
+                                        AssetsContract.select-asset(tile.id);
                                     } else if (event.button == PointerEventButton.right
                                         && event.kind == PointerEventKind.down) {
                                         // Right-down: clear the overlay tooltip so it does not
@@ -142,7 +141,7 @@ export component AssetListView inherits ScrollView {
                                         // menu. show() enters a nested AppKit tracking loop and
                                         // blocks synchronously, so it is the LAST statement here.
                                         Tooltips.tooltip-text = "";
-                                        EditorActions.select-asset(tile.id);
+                                        AssetsContract.select-asset(tile.id);
                                         root.show-item-menu(
                                             self.absolute-position.x + self.mouse-x,
                                             self.absolute-position.y + self.mouse-y);

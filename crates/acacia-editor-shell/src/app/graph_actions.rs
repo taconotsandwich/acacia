@@ -7,8 +7,9 @@
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use slint::{ComponentHandle, SharedString};
 
-use crate::{EditorBridge, MainWindow};
+use crate::{EditorBridge, GraphContract};
 
+use super::action_surface::ActionSurface;
 use super::command_helpers::run_command;
 use super::graph_surface::{
     graph_drag_snap_surface, graph_elements_in_rect_surface, graph_guide_rows,
@@ -16,10 +17,12 @@ use super::graph_surface::{
 };
 use super::ActionContext;
 
-pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
-    let bridge = window.global::<EditorBridge>();
+pub(super) fn wire_graph_actions(surface: ActionSurface<'_>, actions: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<EditorBridge>();
+    let graph = surface.global::<GraphContract>();
 
-    bridge.on_graph_select_element({
+    graph.on_graph_select_element({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |kind, id, additive| {
@@ -32,7 +35,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_marquee_select({
+    graph.on_graph_marquee_select({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |x, y, w, h, additive| {
@@ -50,7 +53,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_delete_selection({
+    graph.on_graph_delete_selection({
         let weak = window.as_weak();
         let actions = actions.clone();
         move || {
@@ -63,7 +66,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_create_node({
+    graph.on_graph_create_node({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |kind, x, y| {
@@ -76,7 +79,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_create_filter_changed({
+    graph.on_graph_create_filter_changed({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |value| {
@@ -88,13 +91,13 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
             // borrow, no command, no reprojection -- the create itself still commits
             // only through graph-create-node, so this never disturbs the capture
             // invariant (the same discipline as graph-hit-test / graph-drag-preview).
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_graph_create_filter(value);
-            refresh_graph_create_rows(actions.ui().graph_surface(), &bridge);
+            let graph = window.global::<GraphContract>();
+            graph.set_graph_create_filter(value);
+            refresh_graph_create_rows(actions.ui().graph_surface(), &graph);
         }
     });
 
-    bridge.on_graph_move_node({
+    graph.on_graph_move_node({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |id, x, y| {
@@ -111,7 +114,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_drag_preview({
+    graph.on_graph_drag_preview({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |id, x, y| {
@@ -125,16 +128,16 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
             // drag TouchArea keeps its pointer capture. The move itself is committed
             // by graph-move-node on release.
             let snap = graph_drag_snap_surface(actions.ui().graph_surface(), id.as_str(), [x, y]);
-            let bridge = window.global::<EditorBridge>();
+            let graph = window.global::<GraphContract>();
             // The snap is computed in surface space; convert to authored (pre-origin)
             // coords, the space graph-move-node and the drag overlay both expect.
-            bridge.set_graph_snap_authored_x(snap.position[0] - bridge.get_graph_origin_x());
-            bridge.set_graph_snap_authored_y(snap.position[1] - bridge.get_graph_origin_y());
-            bridge.set_graph_guide_rows(graph_guide_rows(&snap.guides));
+            graph.set_graph_snap_authored_x(snap.position[0] - graph.get_graph_origin_x());
+            graph.set_graph_snap_authored_y(snap.position[1] - graph.get_graph_origin_y());
+            graph.set_graph_guide_rows(graph_guide_rows(&snap.guides));
         }
     });
 
-    bridge.on_graph_connect_ports({
+    graph.on_graph_connect_ports({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |from, to| {
@@ -147,7 +150,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_disconnect_edge({
+    graph.on_graph_disconnect_edge({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |id| {
@@ -160,7 +163,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_node_disconnect_all({
+    graph.on_graph_node_disconnect_all({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |id| {
@@ -173,7 +176,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_port_disconnect({
+    graph.on_graph_port_disconnect({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |id| {
@@ -186,7 +189,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_hit_test({
+    graph.on_graph_hit_test({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |x, y| {
@@ -197,10 +200,10 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
             // publish the classification. No session borrow, no committed edit, no
             // reprojection, so this is safe to fire on every idle pointer move.
             let hit = graph_hit_at_surface(actions.ui().graph_surface(), [x, y]);
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_graph_hover_kind(SharedString::from(hit.kind));
-            bridge.set_graph_hover_id(SharedString::from(hit.id.as_str()));
-            bridge.set_graph_hovered_wire_id(SharedString::from(if hit.kind == "edge" {
+            let graph = window.global::<GraphContract>();
+            graph.set_graph_hover_kind(SharedString::from(hit.kind));
+            graph.set_graph_hover_id(SharedString::from(hit.id.as_str()));
+            graph.set_graph_hovered_wire_id(SharedString::from(if hit.kind == "edge" {
                 hit.id.as_str()
             } else {
                 ""
@@ -208,7 +211,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_set_viewport({
+    graph.on_graph_set_viewport({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |x, y, zoom| {
@@ -221,7 +224,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_frame_selection({
+    graph.on_graph_frame_selection({
         let weak = window.as_weak();
         let actions = actions.clone();
         move || {
@@ -229,8 +232,9 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
                 return;
             };
             let bridge = window.global::<EditorBridge>();
+            let graph = window.global::<GraphContract>();
             let viewport_size = [bridge.get_graph_px_width(), bridge.get_graph_px_height()];
-            let projection_origin = [bridge.get_graph_origin_x(), bridge.get_graph_origin_y()];
+            let projection_origin = [graph.get_graph_origin_x(), graph.get_graph_origin_y()];
             run_command(&actions, &window, |session| {
                 session.frame_graph_selection_in_viewport(viewport_size, projection_origin)
             });
@@ -261,13 +265,13 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
+            let graph = window.global::<GraphContract>();
             // The target is a SURFACE-space point; the document stores authored
             // (pre-origin) positions, so convert, then derive the offset that lands
             // the fragment's bounding-box top-left at that point (document rule).
             let authored = [
-                sx - bridge.get_graph_origin_x(),
-                sy - bridge.get_graph_origin_y(),
+                sx - graph.get_graph_origin_x(),
+                sy - graph.get_graph_origin_y(),
             ];
             let offset = match actions.session().borrow().graph_clipboard_bounds() {
                 Some(bounds) => [authored[0] - bounds[0], authored[1] - bounds[1]],
@@ -302,21 +306,21 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_enum_field_select({
+    graph.on_graph_enum_field_select({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |value| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
-            let node = bridge.get_graph_enum_field_node().to_string();
-            let property = bridge.get_graph_enum_field_property().to_string();
+            let graph = window.global::<GraphContract>();
+            let node = graph.get_graph_enum_field_node().to_string();
+            let property = graph.get_graph_enum_field_property().to_string();
             // Close the transient popover before committing: the commit reprojects
             // the surface, and leaving the dropdown open would float it over stale
             // geometry. The commit itself reuses the existing by-text property
             // setter (no new committing session method), exactly once per select.
-            bridge.set_graph_enum_field_open(false);
+            graph.set_graph_enum_field_open(false);
             // Closing tears down the popover's enum-nav FocusScope (its keyboard
             // focus holder) with window focus parked on nothing, killing the canvas
             // F/Space/Delete keys until the next click. Re-home the window root here
@@ -334,7 +338,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_commit_property({
+    graph.on_graph_commit_property({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |node, property, component, text| {
@@ -356,7 +360,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
         }
     });
 
-    bridge.on_graph_open_enum({
+    graph.on_graph_open_enum({
         let weak = window.as_weak();
         let actions = actions.clone();
         move |node, property, surface_x, surface_y| {
@@ -373,7 +377,7 @@ pub(super) fn wire_graph_actions(window: &MainWindow, actions: &ActionContext) {
                 .graph_node_property_options(node.as_str(), property.as_str());
             if !options.is_empty() {
                 open_graph_enum_popover(
-                    &window.global::<EditorBridge>(),
+                    &window.global::<GraphContract>(),
                     node.as_str(),
                     property.as_str(),
                     [surface_x, surface_y],

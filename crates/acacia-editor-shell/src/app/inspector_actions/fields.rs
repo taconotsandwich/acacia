@@ -3,6 +3,7 @@ use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{
     apply_live_node_edit, note_settings_apply_on_next_play, run_command,
 };
@@ -100,10 +101,12 @@ fn report_field_commit(
     }
 }
 
-pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_inspector_field_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let actions = surface.global::<crate::EditorActions>();
+    let panel = surface.global::<crate::InspectorContract>();
 
-    bridge.on_rename_node({
+    actions.on_rename_node({
         let context = context.clone();
         let weak = window.as_weak();
         move |name| {
@@ -124,7 +127,7 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
         }
     });
 
-    bridge.on_edit_transform_field({
+    panel.on_edit_transform_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |field, value| {
@@ -158,7 +161,7 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
         }
     });
 
-    bridge.on_edit_component_field({
+    panel.on_edit_component_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |component, field, value| {
@@ -194,7 +197,7 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
         }
     });
 
-    bridge.on_edit_array({
+    panel.on_edit_array({
         let context = context.clone();
         let weak = window.as_weak();
         move |route, node_id, component, field_key, op, index| {
@@ -223,7 +226,7 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
         }
     });
 
-    bridge.on_edit_script_field({
+    panel.on_edit_script_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |script, field, value| {
@@ -259,7 +262,7 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
         }
     });
 
-    bridge.on_edit_reference_type({
+    panel.on_edit_reference_type({
         let context = context.clone();
         let weak = window.as_weak();
         move |owner, field, type_id, script| {
@@ -297,7 +300,7 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
         }
     });
 
-    bridge.on_edit_asset_field({
+    panel.on_edit_asset_field({
         let context = context.clone();
         let weak = window.as_weak();
         move |field, value| {
@@ -330,7 +333,7 @@ pub(super) fn wire_inspector_field_actions(window: &MainWindow, context: &Action
         }
     });
 
-    bridge.on_edit_project_setting({
+    panel.on_edit_project_setting({
         let context = context.clone();
         let weak = window.as_weak();
         move |field, value| {

@@ -13,18 +13,17 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
 
 use crate::dock::bind::DockState;
+use crate::dock::sinks::verify_panel_sink_bindings;
 use crate::managed_editor::ManagedEditorDeclarations;
-use crate::{EditorBridge, MainWindow};
+use crate::{BuildContract, EditorBridge, GameViewContract, MainWindow, ViewportContract};
 
 use super::action_context::{ActionContext, ActionState};
 use super::action_registry::wire_actions;
+use super::action_surface::ActionSurface;
 use super::app_state::{
     ProfilerUiState, INITIAL_DOCK_H, INITIAL_DOCK_W, VIEWPORT_SETTLE_FRAME_REQUESTS,
 };
-#[cfg(feature = "editor-package-acacia-ui")]
-use super::asset_preview_input::wire_asset_preview_input;
 use super::background_work::BackgroundWorkCoordinator;
-use super::dock_actions::wire_dock;
 use super::game_view::seed_game_view_profiles;
 use super::gpu_context::EditorGpuContext;
 use super::live_control::LiveDispatcher;
@@ -43,6 +42,7 @@ use super::project_window::ProjectWindowCoordinator;
 use super::recent_projects::refresh_recent_project_rows;
 use super::render_coordinator::RenderCoordinator;
 use super::render_timer::start_viewport_timer;
+use super::shell_actions::wire_main_window_close_guard;
 use super::smoke_mode::run_smoke_mode;
 use super::startup_host::{build_startup_editor, startup_project_path};
 use super::startup_packages::validate_startup_editor_package_support;
@@ -50,7 +50,7 @@ use super::surface_sync::sync_all_surfaces;
 use super::template_presets::seed_new_project_template_presets;
 use super::ui_resources::UiResources;
 use super::viewport_context::sync_viewport_context_from_dock;
-use super::viewport_input::{wire_viewport_input, ViewportInput};
+use super::viewport_input::ViewportInput;
 use super::viewport_startup::create_startup_renderers;
 use super::wheel_scroll::install_wheel_scroll_hook;
 use super::window_lifecycle::request_startup_maximize;
@@ -80,6 +80,12 @@ pub(super) struct EditorApplication {
 
 impl EditorApplication {
     pub(super) fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        // Panel refreshes are dispatched from the editor's panel registry, so a
+        // registry panel with no sink binding (or a binding for a panel that no
+        // longer exists) would silently stop refreshing. Fail here instead.
+        verify_panel_sink_bindings()
+            .map_err(|err| std::io::Error::other(format!("panel sink check failed: {err}")))?;
+
         // Route engine events into both the editor console and the launcher's
         // per-project stderr log. `try_init` keeps repeated test setup harmless.
         let (log_tx, log_rx) = LogCollector::channel();
@@ -122,6 +128,8 @@ impl EditorApplication {
         install_wheel_scroll_hook(window.window());
         {
             let bridge = window.global::<EditorBridge>();
+            let viewport = window.global::<ViewportContract>();
+            let build = window.global::<BuildContract>();
             let manifest = session.borrow().component_manifest().cloned();
             let manifest = match manifest {
                 Some(manifest) => manifest,
@@ -131,7 +139,12 @@ impl EditorApplication {
             bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
             bridge.set_managed_menu_items(managed_menu_entries(&declarations));
             drop(declarations);
-            sync_package_capabilities_for_project(&bridge, project_root.as_path());
+            sync_package_capabilities_for_project(
+                &bridge,
+                &viewport,
+                &build,
+                project_root.as_path(),
+            );
         }
         let ui = UiResources::new();
         sync_all_surfaces(&window, &snapshot, ui.floating_windows(), ui.thumbnails());
@@ -202,6 +215,7 @@ impl EditorApplication {
         }
 
         let play_presentation = PlayPresentation::new(&session, &render, &dock);
+        let viewport_input = Rc::new(RefCell::new(ViewportInput::default()));
         let actions = ActionContext::compose(ActionState {
             session,
             project_root,
@@ -213,22 +227,31 @@ impl EditorApplication {
             profiler_ui,
             managed_editor,
             ui,
+            viewport_input: Rc::clone(&viewport_input),
         });
 
         {
             let bridge = window.global::<EditorBridge>();
-            sync_package_capabilities_for_project(&bridge, actions.project_root().as_ref());
-            bridge.set_game_view_profile_index(1);
-            seed_game_view_profiles(&bridge);
+            let viewport = window.global::<ViewportContract>();
+            let game_view = window.global::<GameViewContract>();
+            let build = window.global::<BuildContract>();
+            sync_package_capabilities_for_project(
+                &bridge,
+                &viewport,
+                &build,
+                actions.project_root().as_ref(),
+            );
+            game_view.set_game_view_profile_index(1);
+            seed_game_view_profiles(&game_view);
             seed_new_project_template_presets(&bridge);
         }
-        wire_actions(&window, &actions);
+        wire_actions(ActionSurface::main(&window), &actions);
+        wire_main_window_close_guard(&window, &actions);
         refresh_recent_project_rows(
             &window,
             actions.ui().floating_windows(),
             &actions.session().borrow(),
         );
-        wire_dock(&window, &actions);
         {
             let mut dock_state = actions.dock().borrow_mut();
             if let Some(open_project_root) = loaded_project_root(actions.session()) {
@@ -247,10 +270,6 @@ impl EditorApplication {
             actions.ui().floating_windows(),
         );
 
-        let viewport_input = Rc::new(RefCell::new(ViewportInput::default()));
-        wire_viewport_input(&window, &actions, &viewport_input);
-        #[cfg(feature = "editor-package-acacia-ui")]
-        wire_asset_preview_input(&window, &actions);
         let viewport_timer = start_viewport_timer(&window, &actions, &viewport_input);
         let live_dispatcher = LiveDispatcher::new(host, actions.clone());
 
@@ -320,12 +339,10 @@ impl EditorApplication {
             unreachable!("interactive runner requires interactive state");
         };
         request_startup_maximize(window);
-        let floating_restore_errors = actions.ui().floating_windows().restore_panels(
-            window,
-            actions.dock(),
-            actions.session(),
-            actions.ui().thumbnails(),
-        );
+        let floating_restore_errors = actions
+            .ui()
+            .floating_windows()
+            .restore_panels(window, actions);
         for (panel, error) in floating_restore_errors {
             super::dock_actions::rollback_failed_float(window, actions, panel.as_str(), error);
         }

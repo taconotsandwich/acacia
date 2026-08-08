@@ -436,6 +436,60 @@ fn move_node_inside_reparents_as_last_child() {
 }
 
 #[test]
+fn renumbering_keeps_tied_sibling_order_stable() {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    let root = Uuid::new_v4().to_string();
+    let parent = Uuid::new_v4().to_string();
+    let a = "ffffffff-ffff-4fff-8fff-ffffffffffff".to_string();
+    let b = "00000000-0000-4000-8000-000000000001".to_string();
+    let moved = Uuid::new_v4().to_string();
+    state.set_nodes(vec![
+        Node::new(root.clone(), "Root"),
+        Node::new(parent.clone(), "Parent")
+            .with_parent_id(Some(root.clone()))
+            .with_order(0),
+        Node::new(a.clone(), "A")
+            .with_parent_id(Some(parent.clone()))
+            .with_order(0),
+        Node::new(b.clone(), "B")
+            .with_parent_id(Some(parent.clone()))
+            .with_order(0),
+        Node::new(moved.clone(), "Moved")
+            .with_parent_id(Some(root.clone()))
+            .with_order(1),
+    ]);
+
+    state
+        .move_node(&moved, &parent, DropPosition::Inside)
+        .unwrap();
+    let snapshot = state.snapshot();
+    let order = |id: &str| {
+        snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == id)
+            .unwrap()
+            .order
+    };
+    assert!(order(&a) < order(&b));
+    assert!(order(&b) < order(&moved));
+
+    state.reorder_node(&moved, 0).unwrap();
+    let snapshot = state.snapshot();
+    let order = |id: &str| {
+        snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == id)
+            .unwrap()
+            .order
+    };
+    assert!(order(&moved) < order(&a));
+    assert!(order(&a) < order(&b));
+}
+
+#[test]
 fn move_node_into_own_descendant_is_rejected_as_cycle() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);

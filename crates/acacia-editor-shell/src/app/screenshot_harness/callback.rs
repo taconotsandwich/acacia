@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::action_surface::ActionSurface;
 use crate::app::play_actions::script_prompt::{
     install_script_rebuild_decisions, prompt_play_rebuild_if_needed,
 };
@@ -12,7 +13,7 @@ fn sync_hierarchy_callback_surfaces(ui: &MainWindow, session: &Rc<RefCell<Editor
 }
 
 fn hierarchy_rows(ui: &MainWindow) -> Vec<(String, i32, bool)> {
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .get_world_hierarchy_rows()
         .iter()
         .map(|row| (row.id.to_string(), row.depth, row.selected))
@@ -20,7 +21,7 @@ fn hierarchy_rows(ui: &MainWindow) -> Vec<(String, i32, bool)> {
 }
 
 fn hierarchy_row_index(ui: &MainWindow, id: &str) -> i32 {
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .get_world_hierarchy_rows()
         .iter()
         .find(|row| row.id.as_str() == id)
@@ -30,15 +31,15 @@ fn hierarchy_row_index(ui: &MainWindow, id: &str) -> i32 {
 
 fn invoke_hierarchy_drop(ui: &MainWindow, source_id: &str, target_id: &str, zone: i32) {
     let target_index = hierarchy_row_index(ui, target_id);
-    ui.global::<EditorBridge>()
+    ui.global::<WorldHierarchyContract>()
         .set_world_hierarchy_drag_active(true);
-    ui.global::<crate::EditorActions>().invoke_drop_node(
+    ui.global::<WorldHierarchyContract>().invoke_drop_node(
         SharedString::from(source_id),
         target_index,
         zone,
     );
     assert!(
-        !ui.global::<EditorBridge>()
+        !ui.global::<WorldHierarchyContract>()
             .get_world_hierarchy_drag_active(),
         "the generated drop callback must clear the visible drag state"
     );
@@ -51,7 +52,7 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
         .expect("install the headless Slint software platform");
     let ui = MainWindow::new().expect("construct MainWindow on the headless platform");
 
-    crate::app::controls_logic::wire_controls_logic(&ui);
+    crate::app::controls_logic::wire_controls_logic(ActionSurface::main(&ui));
     let logic = ui.global::<crate::ControlLogic>();
     let value = Cell::new(40.0_f32);
 
@@ -110,7 +111,7 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
     let editor_session = Rc::new(RefCell::new(editor_session));
     let last_drop_result = Rc::new(RefCell::new(None));
 
-    crate::app::world_actions::install_drop_node_dispatch(&ui, {
+    crate::app::world_actions::install_drop_node_dispatch(ActionSurface::main(&ui), {
         let editor_session = Rc::clone(&editor_session);
         let last_drop_result = Rc::clone(&last_drop_result);
         move |window, source_id, target_id, position| {
@@ -298,15 +299,12 @@ fn headless_slint_callbacks_drive_exact_product_state_transitions() {
         "a rejected drop must leave every rendered hierarchy row unchanged"
     );
     assert!(
-        ui.global::<EditorBridge>()
-            .get_log_rows()
-            .iter()
-            .any(|row| {
-                row.level.as_str() == "error"
-                    && row.detail.contains("Move failed")
-                    && row.detail.contains("2D")
-                    && row.detail.contains("3D")
-            }),
+        ui.global::<LogContract>().get_log_rows().iter().any(|row| {
+            row.level.as_str() == "Error"
+                && row.detail.contains("Move failed")
+                && row.detail.contains("2D")
+                && row.detail.contains("3D")
+        }),
         "the rejected UI drop must publish a visible 2D/3D validation error"
     );
 }
@@ -326,7 +324,7 @@ fn headless_stale_script_prompt_gates_play_entry() {
 
     let decisions = Rc::new(RefCell::new(Vec::<&'static str>::new()));
     install_script_rebuild_decisions(
-        &ui,
+        ActionSurface::main(&ui),
         {
             let decisions = Rc::clone(&decisions);
             move |_| decisions.borrow_mut().push("rebuild")

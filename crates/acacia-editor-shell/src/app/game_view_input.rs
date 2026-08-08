@@ -3,21 +3,23 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::GameViewContract;
 
+use super::action_surface::ActionSurface;
 use super::game_view::game_view_point_to_buffer_px;
 use super::viewport_input::ViewportInput;
 use super::viewport_play_input::{play_key_name, play_text_input, update_play_buttons};
 use super::ActionContext;
 
 pub(super) fn wire_game_view_input(
-    window: &MainWindow,
+    surface: ActionSurface<'_>,
     context: &ActionContext,
     input: &Rc<RefCell<ViewportInput>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
+    let window = surface.main_window();
+    let game_view = surface.global::<GameViewContract>();
 
-    bridge.on_game_view_pointer({
+    game_view.on_game_view_pointer({
         let input = Rc::clone(input);
         let context = context.clone();
         let weak = window.as_weak();
@@ -40,7 +42,7 @@ pub(super) fn wire_game_view_input(
         }
     });
 
-    bridge.on_game_view_moved({
+    game_view.on_game_view_moved({
         let input = Rc::clone(input);
         let context = context.clone();
         let weak = window.as_weak();
@@ -60,7 +62,7 @@ pub(super) fn wire_game_view_input(
         }
     });
 
-    bridge.on_game_view_key({
+    game_view.on_game_view_key({
         let input = Rc::clone(input);
         let context = context.clone();
         move |text, pressed| {

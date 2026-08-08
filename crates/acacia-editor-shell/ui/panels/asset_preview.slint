@@ -1,5 +1,6 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
+import { AssetPreviewContract } from "asset_preview_contract.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 import { ScrollView } from "std-widgets.slint";
@@ -13,7 +14,7 @@ export component AssetPreviewPanel inherits Rectangle {
     property <length> last-pan-y: 0px;
     // Content identity only: selecting an element updates the renderer's
     // highlight in place and must not reset the user's zoom/pan transform.
-    property <string> preview-key: EditorBridge.selected-asset-path + "|" + EditorBridge.asset-preview-label;
+    property <string> preview-key: EditorBridge.selected-asset-path + "|" + AssetPreviewContract.asset-preview-label;
     property <string> last-preview-key: root.preview-key;
     property <length> preview-image-width: preview-cell.width * root.preview-scale;
     property <length> preview-image-height: preview-cell.height * root.preview-scale;
@@ -27,8 +28,8 @@ export component AssetPreviewPanel inherits Rectangle {
     // (preview-image-width/height at origin img-origin), leaving equal letterbox
     // bars; a click maps to texture space by subtracting the origin and bar, then
     // dividing by the drawn size.
-    property <length> preview-render-w: EditorBridge.asset-preview-render-width;
-    property <length> preview-render-h: EditorBridge.asset-preview-render-height;
+    property <length> preview-render-w: AssetPreviewContract.asset-preview-render-width;
+    property <length> preview-render-h: AssetPreviewContract.asset-preview-render-height;
     property <float> preview-contain-fit: Math.min(
         root.preview-image-width / Math.max(1px, root.preview-render-w),
         root.preview-image-height / Math.max(1px, root.preview-render-h));
@@ -38,10 +39,10 @@ export component AssetPreviewPanel inherits Rectangle {
     property <length> preview-img-origin-y: (preview-cell.height - root.preview-image-height) / 2 + root.pan-y;
     property <length> preview-letterbox-x: (root.preview-image-width - root.preview-drawn-w) / 2;
     property <length> preview-letterbox-y: (root.preview-image-height - root.preview-drawn-h) / 2;
-    property <length> mode-strip-height: EditorBridge.asset-preview-ui-document
+    property <length> mode-strip-height: AssetPreviewContract.asset-preview-ui-document
         ? Theme.toolbar-height
         : 0px;
-    property <length> info-strip-height: (EditorBridge.asset-preview-detail != "" || EditorBridge.asset-preview-message != "")
+    property <length> info-strip-height: (AssetPreviewContract.asset-preview-detail != "" || AssetPreviewContract.asset-preview-message != "")
         ? 44px
         : 0px;
 
@@ -70,7 +71,7 @@ export component AssetPreviewPanel inherits Rectangle {
     // previews; clicks in the letterbox bars (outside the drawn texture) are
     // ignored so they neither select nor clear.
     function pick-preview-element(mx: length, my: length) {
-        if (!EditorBridge.asset-preview-ui-document
+        if (!AssetPreviewContract.asset-preview-ui-document
             || root.preview-drawn-w <= 0px
             || root.preview-drawn-h <= 0px) {
             return;
@@ -79,7 +80,7 @@ export component AssetPreviewPanel inherits Rectangle {
             && (mx - root.preview-img-origin-x - root.preview-letterbox-x) <= root.preview-drawn-w
             && (my - root.preview-img-origin-y - root.preview-letterbox-y) >= 0px
             && (my - root.preview-img-origin-y - root.preview-letterbox-y) <= root.preview-drawn-h) {
-            EditorBridge.preview-pick-element(
+            AssetPreviewContract.preview-pick-element(
                 (mx - root.preview-img-origin-x - root.preview-letterbox-x) / root.preview-drawn-w,
                 (my - root.preview-img-origin-y - root.preview-letterbox-y) / root.preview-drawn-h);
         }
@@ -97,10 +98,10 @@ export component AssetPreviewPanel inherits Rectangle {
         y: 0;
         width: 100%;
         title: "Asset Preview";
-        detail: EditorBridge.asset-preview-has-preview ? EditorBridge.asset-preview-label : "";
+        detail: AssetPreviewContract.asset-preview-has-preview ? AssetPreviewContract.asset-preview-label : "";
     }
 
-    if EditorBridge.asset-preview-ui-document: Rectangle {
+    if AssetPreviewContract.asset-preview-ui-document: Rectangle {
         x: 0;
         y: Theme.row-height;
         width: root.width;
@@ -120,31 +121,31 @@ export component AssetPreviewPanel inherits Rectangle {
 
             FlatButton {
                 icon: Icons.ui-document;
-                active: EditorBridge.asset-preview-ui-mode == 0;
+                active: AssetPreviewContract.asset-preview-ui-mode == 0;
                 control-height: Theme.field-height;
                 tooltip: "Document — preview the UI document in isolation";
-                clicked => { EditorBridge.set-asset-preview-ui-mode(0); }
+                clicked => { AssetPreviewContract.set-asset-preview-ui-mode(0); }
             }
             FlatButton {
                 icon: Icons.square-2-stack;
-                active: EditorBridge.asset-preview-ui-mode == 1;
+                active: AssetPreviewContract.asset-preview-ui-mode == 1;
                 control-height: Theme.field-height;
                 tooltip: "Overlay — preview as a screen-space overlay";
-                clicked => { EditorBridge.set-asset-preview-ui-mode(1); }
+                clicked => { AssetPreviewContract.set-asset-preview-ui-mode(1); }
             }
             FlatButton {
                 icon: Icons.camera;
-                active: EditorBridge.asset-preview-ui-mode == 2;
+                active: AssetPreviewContract.asset-preview-ui-mode == 2;
                 control-height: Theme.field-height;
                 tooltip: "Camera — preview with a synthetic Camera2D target";
-                clicked => { EditorBridge.set-asset-preview-ui-mode(2); }
+                clicked => { AssetPreviewContract.set-asset-preview-ui-mode(2); }
             }
             FlatButton {
                 icon: Icons.world;
-                active: EditorBridge.asset-preview-ui-mode == 3;
+                active: AssetPreviewContract.asset-preview-ui-mode == 3;
                 control-height: Theme.field-height;
                 tooltip: "World — preview with a synthetic 2D world placement";
-                clicked => { EditorBridge.set-asset-preview-ui-mode(3); }
+                clicked => { AssetPreviewContract.set-asset-preview-ui-mode(3); }
             }
         }
 
@@ -168,7 +169,7 @@ export component AssetPreviewPanel inherits Rectangle {
             y: 4px;
             width: Math.max(0px, parent.width - Theme.content-inset * 2);
             height: 18px;
-            text: EditorBridge.asset-preview-detail;
+            text: AssetPreviewContract.asset-preview-detail;
             color: Theme.text;
             font-size: Theme.font-body;
             font-family: Theme.ui-font;
@@ -180,7 +181,7 @@ export component AssetPreviewPanel inherits Rectangle {
             y: 23px;
             width: Math.max(0px, parent.width - Theme.content-inset * 2);
             height: 16px;
-            text: EditorBridge.asset-preview-message;
+            text: AssetPreviewContract.asset-preview-message;
             color: Theme.dim-text;
             font-size: Theme.font-caption;
             font-family: Theme.ui-font;
@@ -205,19 +206,19 @@ export component AssetPreviewPanel inherits Rectangle {
         clip: true;
 
         init => {
-            EditorBridge.asset-preview-px-width = self.width;
-            EditorBridge.asset-preview-px-height = self.height;
+            AssetPreviewContract.asset-preview-px-width = self.width;
+            AssetPreviewContract.asset-preview-px-height = self.height;
         }
         changed width => {
-            EditorBridge.asset-preview-px-width = self.width;
+            AssetPreviewContract.asset-preview-px-width = self.width;
         }
         changed height => {
-            EditorBridge.asset-preview-px-height = self.height;
+            AssetPreviewContract.asset-preview-px-height = self.height;
         }
 
         Image {
-            visible: EditorBridge.asset-preview-has-preview && !EditorBridge.asset-preview-source;
-            source: EditorBridge.asset-preview-frame;
+            visible: AssetPreviewContract.asset-preview-has-preview && !AssetPreviewContract.asset-preview-source;
+            source: AssetPreviewContract.asset-preview-frame;
             image-fit: contain;
             width: root.preview-image-width;
             height: root.preview-image-height;
@@ -225,8 +226,8 @@ export component AssetPreviewPanel inherits Rectangle {
             y: (parent.height - self.height) / 2 + root.pan-y;
         }
         Image {
-            visible: EditorBridge.asset-preview-has-preview && !EditorBridge.asset-preview-source;
-            source: EditorBridge.asset-preview-overlay-frame;
+            visible: AssetPreviewContract.asset-preview-has-preview && !AssetPreviewContract.asset-preview-source;
+            source: AssetPreviewContract.asset-preview-overlay-frame;
             image-fit: contain;
             width: root.preview-image-width;
             height: root.preview-image-height;
@@ -240,7 +241,7 @@ export component AssetPreviewPanel inherits Rectangle {
         // is shown. Vertical and horizontal scrolling follow the panel's own
         // ScrollView idiom (assets.slint): the viewport is sized to the text's
         // natural extent so long lines and long files both scroll.
-        if EditorBridge.asset-preview-source: Rectangle {
+        if AssetPreviewContract.asset-preview-source: Rectangle {
             width: 100%;
             height: 100%;
             background: Theme.panel-bg;
@@ -254,7 +255,7 @@ export component AssetPreviewPanel inherits Rectangle {
                 source-text := Text {
                     x: Theme.content-inset;
                     y: Theme.content-inset;
-                    text: EditorBridge.asset-preview-source-text;
+                    text: AssetPreviewContract.asset-preview-source-text;
                     color: Theme.text;
                     font-size: Theme.font-body;
                     font-family: Theme.ui-font;
@@ -263,7 +264,7 @@ export component AssetPreviewPanel inherits Rectangle {
             }
         }
 
-        if EditorBridge.asset-preview-has-preview && !EditorBridge.asset-preview-source: TouchArea {
+        if AssetPreviewContract.asset-preview-has-preview && !AssetPreviewContract.asset-preview-source: TouchArea {
             width: 100%;
             height: 100%;
             mouse-cursor: root.preview-scale > 1.0 ? MouseCursor.grab : MouseCursor.default;
@@ -307,7 +308,7 @@ export component AssetPreviewPanel inherits Rectangle {
             }
         }
 
-        if EditorBridge.asset-preview-has-preview && !EditorBridge.asset-preview-source: Rectangle {
+        if AssetPreviewContract.asset-preview-has-preview && !AssetPreviewContract.asset-preview-source: Rectangle {
             x: Math.max(Theme.content-inset, parent.width - self.width - Theme.content-inset);
             y: Theme.content-inset;
             width: controls.preferred-width + 8px;
@@ -352,15 +353,15 @@ export component AssetPreviewPanel inherits Rectangle {
             }
         }
 
-        if !EditorBridge.asset-preview-has-preview: Rectangle {
+        if !AssetPreviewContract.asset-preview-has-preview: Rectangle {
             width: 100%;
             height: 100%;
             background: #111111;
             PanelEmptyState {
                 width: 100%;
                 height: 100%;
-                message: EditorBridge.asset-preview-detail != ""
-                    ? EditorBridge.asset-preview-detail
+                message: AssetPreviewContract.asset-preview-detail != ""
+                    ? AssetPreviewContract.asset-preview-detail
                     : "Select a structured asset to preview.";
             }
         }

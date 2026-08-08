@@ -2,7 +2,8 @@ use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
 use crate::thumbnails::is_image_path;
-use crate::EditorBridge;
+
+use super::PanelSurfaces;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_structure::{is_css_stylesheet_asset, read_css_asset_source};
@@ -11,7 +12,8 @@ use super::hierarchy::{hierarchy_row_name, preorder_indices};
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::ui_document::is_ui_document_asset;
 
-pub(super) fn set_viewport_context(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+pub(super) fn set_viewport_context(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let bridge = surfaces.bridge();
     bridge.set_viewport_context_kind(SharedString::from("world"));
     let (label, detail, message, has_preview) = world_viewport_context(snapshot);
     bridge.set_viewport_context_label(SharedString::from(label.as_str()));
@@ -20,23 +22,24 @@ pub(super) fn set_viewport_context(bridge: &EditorBridge, snapshot: &EditorPanel
     bridge.set_viewport_context_has_preview(has_preview);
 }
 
-pub(super) fn set_asset_preview_context(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
-    let (label, detail, message, has_preview) = asset_preview_context(bridge, snapshot);
-    bridge.set_asset_preview_label(SharedString::from(label.as_str()));
-    bridge.set_asset_preview_detail(SharedString::from(detail.as_str()));
-    bridge.set_asset_preview_message(SharedString::from(message.as_str()));
-    bridge.set_asset_preview_has_preview(has_preview);
+pub(super) fn set_asset_preview_context(surfaces: &PanelSurfaces, snapshot: &EditorPanelSnapshot) {
+    let panel = surfaces.asset_preview();
+    let (label, detail, message, has_preview) = asset_preview_context(surfaces, snapshot);
+    panel.set_asset_preview_label(SharedString::from(label.as_str()));
+    panel.set_asset_preview_detail(SharedString::from(detail.as_str()));
+    panel.set_asset_preview_message(SharedString::from(message.as_str()));
+    panel.set_asset_preview_has_preview(has_preview);
     #[cfg(feature = "editor-package-acacia-ui")]
     let ui_document = selected_asset(snapshot).is_some_and(is_ui_document_asset);
     #[cfg(not(feature = "editor-package-acacia-ui"))]
     let ui_document = false;
-    bridge.set_asset_preview_ui_document(ui_document);
+    panel.set_asset_preview_ui_document(ui_document);
 
     // Plain-text source preview (CSS today): fed straight from the asset file
     // into the read-only monospace text view, never through the GPU frame.
     let source_text = css_source_preview_cfg(snapshot);
-    bridge.set_asset_preview_source(source_text.is_some());
-    bridge.set_asset_preview_source_text(SharedString::from(
+    panel.set_asset_preview_source(source_text.is_some());
+    panel.set_asset_preview_source_text(SharedString::from(
         source_text.unwrap_or_default().as_str(),
     ));
 }
@@ -74,9 +77,11 @@ pub(super) fn world_viewport_context(
 }
 
 fn asset_preview_context(
-    bridge: &EditorBridge,
+    surfaces: &PanelSurfaces,
     snapshot: &EditorPanelSnapshot,
 ) -> (String, String, String, bool) {
+    let panel = surfaces.asset_preview();
+    let structure = surfaces.asset_structure();
     let Some(asset) = selected_asset(snapshot) else {
         return (
             "Asset Preview".to_string(),
@@ -86,11 +91,11 @@ fn asset_preview_context(
         );
     };
 
-    let selected_id = bridge.get_asset_structure_selected_id().to_string();
+    let selected_id = structure.get_asset_structure_selected_id().to_string();
     let selected_name =
-        hierarchy_row_name(&bridge.get_asset_structure_rows(), selected_id.as_str());
-    let status = bridge.get_asset_structure_status().to_string();
-    let structure_kind = bridge.get_asset_structure_kind().to_string();
+        hierarchy_row_name(&structure.get_asset_structure_rows(), selected_id.as_str());
+    let status = structure.get_asset_structure_status().to_string();
+    let structure_kind = structure.get_asset_structure_kind().to_string();
     let kind = if structure_kind.is_empty() {
         asset.kind.clone()
     } else {
@@ -101,7 +106,7 @@ fn asset_preview_context(
         node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());
     #[cfg(feature = "editor-package-acacia-ui")]
     let ui_preview_message = if is_ui_document_asset(asset) {
-        ui_preview_mode_message(bridge.get_asset_preview_ui_mode())
+        ui_preview_mode_message(panel.get_asset_preview_ui_mode())
     } else {
         String::new()
     };

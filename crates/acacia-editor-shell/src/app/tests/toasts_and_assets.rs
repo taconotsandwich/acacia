@@ -223,8 +223,8 @@ fn assets_browser_context_menu_groups_create_import_and_view_as_separate_submenu
         "EditorActions.import-asset();",
         "EditorActions.refresh-assets();",
         "EditorActions.reimport-stale-assets();",
-        "EditorBridge.assets-list-view = false;",
-        "EditorBridge.assets-list-view = true;",
+        "AssetsContract.assets-list-view = false;",
+        "AssetsContract.assets-list-view = true;",
     ] {
         assert!(
             assets_src.contains(callback),
@@ -408,8 +408,8 @@ fn zoom_slider_is_the_single_grid_list_control() {
         "the header Dense List toggle button must be removed"
     );
     assert!(
-        !assets_src.contains("active: !EditorBridge.assets-list-view")
-            && !assets_src.contains("active: EditorBridge.assets-list-view"),
+        !assets_src.contains("active: !AssetsContract.assets-list-view")
+            && !assets_src.contains("active: AssetsContract.assets-list-view"),
         "no header active-state view toggle may remain -- density is the slider's job"
     );
 
@@ -417,24 +417,24 @@ fn zoom_slider_is_the_single_grid_list_control() {
     // is the single grid/list control, list-at-minimum (0.7 after the clamp).
     assert_eq!(
         assets_src
-            .matches("EditorBridge.assets-list-view = v <= 0.7;")
+            .matches("AssetsContract.assets-list-view = v <= 0.7;")
             .count(),
         2,
         "both the moved() and edited() slider handlers must derive list mode from \
          the scrub value (list at the clamped 0.7 minimum)"
     );
     assert!(
-        assets_src.contains("EditorBridge.asset-thumb-zoom = v;"),
+        assets_src.contains("AssetsContract.asset-thumb-zoom = v;"),
         "the slider handlers must still stream the zoom value"
     );
 
     // The footer band is unconditional now: it is no longer gated on the list
     // view, and footer-height is a flat status-strip band in both modes. (The
-    // `if EditorBridge.assets-list-view: AssetListView` content switcher in
+    // `if AssetsContract.assets-list-view: AssetListView` content switcher in
     // asset_content.slint is a different gate and stays -- so this asserts the
     // specific `... : Rectangle` footer band, not the general substring.)
     assert!(
-        !assets_src.contains("if !EditorBridge.assets-list-view: Rectangle {"),
+        !assets_src.contains("if !AssetsContract.assets-list-view: Rectangle {"),
         "the zoom footer Rectangle must not be gated on assets-list-view anymore \
          -- it is visible in both grid and list mode"
     );
@@ -446,11 +446,11 @@ fn zoom_slider_is_the_single_grid_list_control() {
 
     // The View menu items normalize the zoom so the footer slider tracks the mode.
     assert!(
-        assets_src.contains("EditorBridge.asset-thumb-zoom = 1.0;"),
+        assets_src.contains("AssetsContract.asset-thumb-zoom = 1.0;"),
         "the Thumbnail Grid menu item must reset the zoom to 1.0"
     );
     assert!(
-        assets_src.contains("EditorBridge.asset-thumb-zoom = 0.7;"),
+        assets_src.contains("AssetsContract.asset-thumb-zoom = 0.7;"),
         "the Dense List menu item must snap the zoom to the 0.7 slider minimum"
     );
 }
@@ -477,7 +477,7 @@ fn footer_path_caption_shows_selection_then_folder_fallback() {
     );
     // Its fallback is the current folder scope with a spaceless slash.
     assert!(
-        assets_src.contains("\"Assets/\" + EditorBridge.asset-browser-folder"),
+        assets_src.contains("\"Assets/\" + AssetsContract.asset-browser-folder"),
         "the footer caption must fall back to Assets/<folder> with no spaces around \
          the slash"
     );

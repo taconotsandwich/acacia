@@ -1,17 +1,19 @@
 use acacia_editor::state::ConsoleEntry;
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::super::command_helpers::{parse_labels, run_command};
 use super::super::console::{push_console_entry_synced, push_console_info};
 use super::super::project_paths::{project_relative_path, selected_asset_paths};
 use super::super::ActionContext;
 
-pub(super) fn wire_asset_edit_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_asset_edit_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
+    let inspector = surface.global::<crate::InspectorContract>();
+    let assets = surface.global::<crate::AssetsContract>();
 
-    bridge.on_rename_asset({
+    inspector.on_rename_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move |new_name| {
@@ -29,7 +31,7 @@ pub(super) fn wire_asset_edit_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_set_asset_labels({
+    inspector.on_set_asset_labels({
         let context = context.clone();
         let weak = window.as_weak();
         move |labels| {
@@ -47,7 +49,7 @@ pub(super) fn wire_asset_edit_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_move_asset({
+    assets.on_move_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -84,7 +86,7 @@ pub(super) fn wire_asset_edit_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_delete_asset({
+    assets.on_delete_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {
@@ -125,7 +127,7 @@ pub(super) fn wire_asset_edit_actions(window: &MainWindow, context: &ActionConte
         }
     });
 
-    bridge.on_reveal_asset({
+    assets.on_reveal_asset({
         let context = context.clone();
         let weak = window.as_weak();
         move || {

@@ -221,25 +221,21 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 vec![
                     "tests::help_text_is_stable",
                     "app::screenshot_harness::callback::headless_slint_callbacks_drive_exact_product_state_transitions",
-                    "app::screenshot_harness::callback::deferred_inspector_blur_never_commits_to_an_equal_value_replacement_target",
-                    "app::screenshot_harness::package_forwarding::floating_package_forwarders_match_the_compiled_action_surface_inventory",
-                    "app::screenshot_harness::surface_placement::node_active_toggle_is_reachable_only_from_the_inspector_header",
+                    "app::tests::floating_wiring::every_panel_action_is_installed_through_the_shared_action_surface",
                     "app::tests::inspector_wiring::equal_value_selection_swap_keeps_edits_on_the_captured_identity",
                     "app::tests::inspector_wiring::inspector_authoring_matches_the_shared_world_driver_contract",
                     "app::tests::inspector_wiring::missing_inspector_target_fails_without_mutating_the_live_selection",
-                    "app::tests::package_action_surfaces::compiled_package_action_surfaces_match_exact_editor_features",
-                    "app::tests::package_action_surfaces::node_asset_inspector_capability_is_core_owned_and_always_compiled",
                     "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
                     "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
                 ],
-                735,
+                739,
             )
             .with_expected_ignored(vec![
                 "app::screenshot_harness::build::render_build_panel_screenshot",
                 "app::screenshot_harness::editor::render_editor_screenshot",
             ])
             .with_passed_inventory_digest(
-                "046ea014ba0c234804e0a0c04aada9095fda0298d966df146982140d00ae42ba",
+                "a64eb27d0c39f442e4b6c4fca7c275a967527e57a80657b68629a7978a17ce49",
             )
             .unix_only(),
             ],

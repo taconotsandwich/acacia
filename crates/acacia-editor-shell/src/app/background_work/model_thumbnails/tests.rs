@@ -183,6 +183,7 @@ mod gpu_tests {
         );
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn write_manifest_output(
         project_root: &std::path::Path,
         source_path: &str,

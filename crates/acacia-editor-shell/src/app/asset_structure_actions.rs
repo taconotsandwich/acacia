@@ -1,7 +1,8 @@
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+use crate::{AssetStructureContract, EditorBridge};
 
+use super::action_surface::ActionSurface;
 use super::model_helpers::{id_vec, string_model};
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -10,11 +11,11 @@ use super::viewport_preview::is_ui_document_preview_asset;
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
 use super::{ActionContext, VIEWPORT_SINGLE_FRAME_REQUEST};
 
-pub(super) fn wire_asset_structure_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<EditorBridge>();
-    let actions = window.global::<crate::EditorActions>();
+pub(super) fn wire_asset_structure_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let panel = surface.global::<AssetStructureContract>();
 
-    actions.on_asset_structure_filter_changed({
+    panel.on_asset_structure_filter_changed({
         let context = context.clone();
         let weak = window.as_weak();
         move |value| {
@@ -22,7 +23,7 @@ pub(super) fn wire_asset_structure_actions(window: &MainWindow, context: &Action
                 return;
             };
             window
-                .global::<EditorBridge>()
+                .global::<AssetStructureContract>()
                 .set_asset_structure_filter(value);
             let snapshot = context.session().borrow().snapshot();
             sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
@@ -32,22 +33,22 @@ pub(super) fn wire_asset_structure_actions(window: &MainWindow, context: &Action
         }
     });
 
-    actions.on_toggle_asset_structure_expand({
+    panel.on_toggle_asset_structure_expand({
         let context = context.clone();
         let weak = window.as_weak();
         move |id| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
+            let panel = window.global::<AssetStructureContract>();
             let id = id.to_string();
-            let mut collapsed = id_vec(&bridge.get_asset_structure_collapsed());
+            let mut collapsed = id_vec(&panel.get_asset_structure_collapsed());
             if let Some(pos) = collapsed.iter().position(|existing| *existing == id) {
                 collapsed.remove(pos);
             } else {
                 collapsed.push(id);
             }
-            bridge.set_asset_structure_collapsed(string_model(collapsed));
+            panel.set_asset_structure_collapsed(string_model(collapsed));
             let snapshot = context.session().borrow().snapshot();
             sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
             context
@@ -56,17 +57,17 @@ pub(super) fn wire_asset_structure_actions(window: &MainWindow, context: &Action
         }
     });
 
-    actions.on_select_asset_structure_row({
+    panel.on_select_asset_structure_row({
         let context = context.clone();
         let weak = window.as_weak();
         move |id| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let bridge = window.global::<EditorBridge>();
+            let panel = window.global::<AssetStructureContract>();
             #[cfg(feature = "editor-package-acacia-ui")]
-            let asset = bridge.get_asset_structure_selected_asset_id();
-            bridge.set_asset_structure_selected_id(id.clone());
+            let asset = panel.get_asset_structure_selected_asset_id();
+            panel.set_asset_structure_selected_id(id.clone());
             let snapshot = context.session().borrow().snapshot();
             #[cfg(feature = "editor-package-acacia-ui")]
             if snapshot
@@ -74,6 +75,7 @@ pub(super) fn wire_asset_structure_actions(window: &MainWindow, context: &Action
                 .iter()
                 .any(|entry| entry.id == asset.as_str() && is_ui_document_preview_asset(entry))
             {
+                let bridge = window.global::<EditorBridge>();
                 bridge.set_ui_document_selected_asset_id(asset);
                 bridge.set_ui_document_selected_element_id(id);
             }
@@ -86,21 +88,24 @@ pub(super) fn wire_asset_structure_actions(window: &MainWindow, context: &Action
     });
 
     #[cfg(feature = "editor-package-acacia-ui")]
-    bridge.on_set_asset_preview_ui_mode({
-        let context = context.clone();
-        let weak = window.as_weak();
-        move |mode| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let mode = mode.clamp(0, 3);
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_asset_preview_ui_mode(mode);
-            let snapshot = context.session().borrow().snapshot();
-            sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
-            context
-                .render()
-                .request_asset_preview(VIEWPORT_SETTLE_FRAME_REQUESTS);
-        }
-    });
+    {
+        let preview = surface.global::<crate::AssetPreviewContract>();
+        preview.on_set_asset_preview_ui_mode({
+            let context = context.clone();
+            let weak = window.as_weak();
+            move |mode| {
+                let Some(window) = weak.upgrade() else {
+                    return;
+                };
+                let mode = mode.clamp(0, 3);
+                let preview = window.global::<crate::AssetPreviewContract>();
+                preview.set_asset_preview_ui_mode(mode);
+                let snapshot = context.session().borrow().snapshot();
+                sync_hierarchies_surfaces(&window, context.ui().floating_windows(), &snapshot);
+                context
+                    .render()
+                    .request_asset_preview(VIEWPORT_SETTLE_FRAME_REQUESTS);
+            }
+        });
+    }
 }

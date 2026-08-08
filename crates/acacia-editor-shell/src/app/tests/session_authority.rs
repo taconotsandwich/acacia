@@ -67,12 +67,12 @@ fn shell_production_never_wraps_the_stateless_host_in_interior_mutability() {
 
 #[test]
 fn active_tool_is_a_one_way_projection_from_session_to_ui_and_renderer() {
-    let bridge = include_str!("../../../ui/bridge.slint");
+    let viewport_contract = include_str!("../../../ui/panels/viewport_contract.slint");
     let refresh = include_str!("../refresh.rs");
     let application = include_str!("../application.rs");
 
-    assert!(bridge.contains("in property <int> active-tool: 0;"));
-    assert!(!bridge.contains("in-out property <int> active-tool"));
+    assert!(viewport_contract.contains("in property <int> active-tool: 0;"));
+    assert!(!viewport_contract.contains("in-out property <int> active-tool"));
     assert!(refresh.contains("render.set_viewport_tool(&snapshot.active_tool)"));
     for duplicate in [
         "Rc::new(RefCell::new(PlaySessionState::Stopped))",

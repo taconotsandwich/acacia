@@ -1,14 +1,14 @@
 use slint::ComponentHandle;
 
-use crate::MainWindow;
-
+use super::super::action_surface::ActionSurface;
 use super::{rollback_failed_float, with_dock_save, with_dock_save_result};
 use crate::app::console::push_console_error;
 use crate::app::managed_declarations::is_managed_window_id;
 use crate::app::ActionContext;
 
-pub(super) fn wire_dock_panel_actions(window: &MainWindow, context: &ActionContext) {
-    let bridge = window.global::<crate::EditorActions>();
+pub(super) fn wire_dock_panel_actions(surface: ActionSurface<'_>, context: &ActionContext) {
+    let window = surface.main_window();
+    let bridge = surface.global::<crate::EditorActions>();
 
     bridge.on_toggle_panel({
         let context = context.clone();
@@ -27,13 +27,12 @@ pub(super) fn wire_dock_panel_actions(window: &MainWindow, context: &ActionConte
                 context.ui().floating_windows().remove_panel(&panel);
             }
             if !was_floating && is_floating {
-                if let Err(error) = context.ui().floating_windows().show_panel(
-                    &window,
-                    context.dock(),
-                    context.session(),
-                    context.ui().thumbnails(),
-                    panel.as_str(),
-                ) {
+                if let Err(error) =
+                    context
+                        .ui()
+                        .floating_windows()
+                        .show_panel(&window, &context, panel.as_str())
+                {
                     rollback_failed_float(&window, &context, panel.as_str(), error);
                 }
             }

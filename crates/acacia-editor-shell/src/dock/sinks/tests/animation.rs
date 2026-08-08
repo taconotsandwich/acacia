@@ -166,13 +166,13 @@ fn animation_panel_key_click_wires_selected_key_detail_and_playhead() {
     let body = &branch[clicked..];
 
     for token in [
-        "EditorBridge.animation-selected-key-index = key.index;",
-        "EditorBridge.animation-selected-key-label = key.label;",
-        "EditorBridge.animation-selected-key-value = key.value;",
-        "EditorBridge.animation-selected-key-source = key.source;",
-        "EditorBridge.animation-selected-key-time-s = key.time-s;",
-        "EditorBridge.animation-selected-key-duration-s = key.duration-s;",
-        "EditorBridge.animation-playhead-s = key.time-s;",
+        "AnimationContract.animation-selected-key-index = key.index;",
+        "AnimationContract.animation-selected-key-label = key.label;",
+        "AnimationContract.animation-selected-key-value = key.value;",
+        "AnimationContract.animation-selected-key-source = key.source;",
+        "AnimationContract.animation-selected-key-time-s = key.time-s;",
+        "AnimationContract.animation-selected-key-duration-s = key.duration-s;",
+        "AnimationContract.animation-playhead-s = key.time-s;",
     ] {
         assert!(
             body.contains(token),

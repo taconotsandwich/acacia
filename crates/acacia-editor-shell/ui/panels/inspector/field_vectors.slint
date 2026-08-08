@@ -1,9 +1,8 @@
-import { EditorActions } from "../../editor_actions.slint";
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../../widgets.slint";
 import { Tooltips, TooltipBubble } from "../../tooltip.slint";
-import { EditorBridge } from "../../bridge.slint";
+import { InspectorContract } from "../inspector_contract.slint";
 import { ListView } from "std-widgets.slint";
 import { ChannelField } from "primitives.slint";
 
@@ -42,15 +41,15 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
                 } else if (root.target-type == "asset") {
-                    EditorActions.edit-asset-field(root.item.field-key, value + ", " + root.item.value-y);
+                    InspectorContract.edit-asset-field(root.item.field-key, value + ", " + root.item.value-y);
                 } else if (root.target-type == "project-settings") {
-                    EditorActions.edit-project-setting(root.item.field-key, value + ", " + root.item.value-y);
+                    InspectorContract.edit-project-setting(root.item.field-key, value + ", " + root.item.value-y);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y);
+                    InspectorContract.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
                 }
             }
         }
@@ -63,15 +62,15 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
                 } else if (root.target-type == "asset") {
-                    EditorActions.edit-asset-field(root.item.field-key, root.item.value-x + ", " + value);
+                    InspectorContract.edit-asset-field(root.item.field-key, root.item.value-x + ", " + value);
                 } else if (root.target-type == "project-settings") {
-                    EditorActions.edit-project-setting(root.item.field-key, root.item.value-x + ", " + value);
+                    InspectorContract.edit-project-setting(root.item.field-key, root.item.value-x + ", " + value);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value);
+                    InspectorContract.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
                 }
             }
         }
@@ -92,13 +91,13 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
                 } else if (root.target-type == "project-settings") {
-                    EditorActions.edit-project-setting(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                    InspectorContract.edit-project-setting(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                    InspectorContract.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
                 }
             }
         }
@@ -111,13 +110,13 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
                 } else if (root.target-type == "project-settings") {
-                    EditorActions.edit-project-setting(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                    InspectorContract.edit-project-setting(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                    InspectorContract.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
                 }
             }
         }
@@ -130,13 +129,13 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
                 } else if (root.target-type == "project-settings") {
-                    EditorActions.edit-project-setting(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                    InspectorContract.edit-project-setting(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                    InspectorContract.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
                 }
             }
         }
@@ -157,11 +156,11 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    InspectorContract.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
                 }
             }
         }
@@ -174,11 +173,11 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    InspectorContract.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
                 }
             }
         }
@@ -191,11 +190,11 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    InspectorContract.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
                 }
             }
         }
@@ -208,11 +207,11 @@ export component FieldVectorEditors inherits Rectangle {
             commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
                 } else if (root.item.component == "") {
-                    EditorActions.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    InspectorContract.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
                 }
             }
         }
@@ -243,16 +242,16 @@ export component FieldVectorEditors inherits Rectangle {
             accepted(value) => {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
-                        EditorActions.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                        InspectorContract.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
                     } else if (root.target-type == "asset") {
-                        EditorActions.edit-asset-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                        InspectorContract.edit-asset-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
                     } else {
-                        EditorActions.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                        InspectorContract.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
                     }
                 } else if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key-x, value);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key-x, value);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key-x, value);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key-x, value);
                 }
             }
         }
@@ -266,16 +265,16 @@ export component FieldVectorEditors inherits Rectangle {
             accepted(value) => {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
-                        EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                        InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
                     } else if (root.target-type == "asset") {
-                        EditorActions.edit-asset-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                        InspectorContract.edit-asset-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
                     } else {
-                        EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                        InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
                     }
                 } else if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key-y, value);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key-y, value);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key-y, value);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key-y, value);
                 }
             }
         }
@@ -289,16 +288,16 @@ export component FieldVectorEditors inherits Rectangle {
             accepted(value) => {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
-                        EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                        InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
                     } else if (root.target-type == "asset") {
-                        EditorActions.edit-asset-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                        InspectorContract.edit-asset-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
                     } else {
-                        EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                        InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
                     }
                 } else if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key-z, value);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key-z, value);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key-z, value);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key-z, value);
                 }
             }
         }
@@ -312,16 +311,16 @@ export component FieldVectorEditors inherits Rectangle {
             accepted(value) => {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
-                        EditorActions.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                        InspectorContract.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
                     } else if (root.target-type == "asset") {
-                        EditorActions.edit-asset-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                        InspectorContract.edit-asset-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
                     } else {
-                        EditorActions.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                        InspectorContract.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
                     }
                 } else if (root.item.script) {
-                    EditorActions.edit-script-field(root.item.component, root.item.field-key-w, value);
+                    InspectorContract.edit-script-field(root.item.component, root.item.field-key-w, value);
                 } else {
-                    EditorActions.edit-component-field(root.item.component, root.item.field-key-w, value);
+                    InspectorContract.edit-component-field(root.item.component, root.item.field-key-w, value);
                 }
             }
         }

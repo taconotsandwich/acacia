@@ -1,9 +1,8 @@
-import { EditorActions } from "../../editor_actions.slint";
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../../widgets.slint";
 import { Tooltips, TooltipBubble } from "../../tooltip.slint";
-import { EditorBridge } from "../../bridge.slint";
+import { InspectorContract } from "../inspector_contract.slint";
 import { ListView } from "std-widgets.slint";
 import { InspectorText } from "primitives.slint";
 
@@ -60,7 +59,7 @@ export component UiDocumentSectionHeader inherits Rectangle {
         height: 100%;
         mouse-cursor: MouseCursor.pointer;
         clicked => {
-            EditorActions.toggle-ui-document-section();
+            InspectorContract.toggle-ui-document-section();
         }
     }
 
@@ -138,7 +137,7 @@ export component UiElementRow inherits Rectangle {
         height: 100%;
         mouse-cursor: MouseCursor.pointer;
         clicked => {
-            EditorActions.select-ui-element(root.item.raw-value, root.item.field-key);
+            InspectorContract.select-ui-element(root.item.raw-value, root.item.field-key);
         }
     }
 }
@@ -167,7 +166,7 @@ export component UiAuthoringActionRow inherits Rectangle {
         icon: Icons.identification;
         tooltip: "Write stable data-acacia-id attributes into this UIDocument";
         clicked => {
-            EditorActions.prepare-ui-document-authoring(root.item.raw-value);
+            InspectorContract.prepare-ui-document-authoring(root.item.raw-value);
         }
     }
 }

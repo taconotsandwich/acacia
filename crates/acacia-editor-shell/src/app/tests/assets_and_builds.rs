@@ -174,8 +174,18 @@ fn component_picker_button_requires_an_attachable_action() {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    let attachable_gate =
-        "EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build";
+    let attachable_gate = "InspectorContract.component-options.length > 0 \
+         || InspectorContract.component-picker-needs-build";
+    // The gate's two halves are the Inspector's own state: they must be read
+    // off the panel's contract global, not off the shell-wide EditorBridge that
+    // every other panel also binds to.
+    let bridge_src = super::bridge_ui_source();
+    for member in ["component-options", "component-picker-needs-build"] {
+        assert!(
+            !bridge_src.contains(member),
+            "`{member}` belongs to InspectorContract, not to the shared EditorBridge"
+        );
+    }
     assert!(
         inspector.contains(&format!(
             "enabled: EditorBridge.has-selection && ({attachable_gate});"
@@ -254,13 +264,14 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
     let asset_create_core_src = include_str!("../asset_create_actions/core.rs");
     let asset_create_packages_src = include_str!("../asset_create_actions/packages.rs");
     assert!(
-        asset_actions_src.contains("wire_asset_create_actions(window, actions);"),
+        asset_actions_src.contains("wire_asset_create_actions(surface, actions);"),
         "generic asset actions must delegate create-menu wiring to asset_create_actions"
     );
     assert!(
-        asset_create_actions_src.contains("core::wire_core_asset_create_actions(window, actions);")
+        asset_create_actions_src
+            .contains("core::wire_core_asset_create_actions(surface, actions);")
             && asset_create_actions_src
-                .contains("packages::wire_package_asset_create_actions(window, actions);"),
+                .contains("packages::wire_package_asset_create_actions(surface, actions);"),
         "asset create coordinator must delegate core and package create callbacks"
     );
     assert!(
@@ -286,7 +297,6 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
             "asset create coordinator must not own `{callback}`"
         );
     }
-    let floating_forwarders_src = include_str!("../floating_forwarders.rs");
     for (feature, callback) in [
         ("editor-package-acacia-render", "on_create_material"),
         ("editor-package-acacia-render3d", "on_create_primitive_mesh"),
@@ -309,14 +319,12 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
                 .contains(&format!("#[cfg(feature = \"{feature}\")]")),
             "asset create action `{callback}` must be gated by `{feature}`"
         );
-        let forwarder_callback_index = floating_forwarders_src
-            .find(callback)
-            .unwrap_or_else(|| panic!("floating forwarders must mention `{callback}`"));
-        let forwarder_prefix_start = forwarder_callback_index.saturating_sub(90);
-        assert!(
-            floating_forwarders_src[forwarder_prefix_start..forwarder_callback_index]
-                .contains(&format!("#[cfg(feature = \"{feature}\")]")),
-            "floating forwarder `{callback}` must be gated by `{feature}`"
+        // The gated install above is now the ONLY one: every window runs the same
+        // registry, so a second install site would be a second, ungated gate.
+        assert_eq!(
+            asset_create_packages_src.matches(callback).count(),
+            1,
+            "package-gated create callback `{callback}` must have exactly one install site"
         );
     }
 }
