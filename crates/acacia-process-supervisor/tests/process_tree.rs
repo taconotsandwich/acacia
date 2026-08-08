@@ -74,6 +74,9 @@ fn process_tree_helper() {
     let mut leaf = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", HELPER_TEST, "--ignored", "--nocapture"])
         .env(HELPER_ROLE_ENV, "leaf")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .spawn()
         .unwrap();
     fs::write(pid_file, format!("{} {}", std::process::id(), leaf.id())).unwrap();

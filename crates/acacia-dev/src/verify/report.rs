@@ -102,6 +102,13 @@ pub(crate) fn format_step_report(report: &StepReport, index: usize, total: usize
                 report.name, report.duration
             );
         }
+        StepOutcome::Unreadable(reason) => {
+            let _ = writeln!(
+                output,
+                "[{index}/{total}] unreadable {} ({:.1?}): {reason}",
+                report.name, report.duration
+            );
+        }
         StepOutcome::TimedOut(timeout) => {
             let _ = writeln!(
                 output,
@@ -115,7 +122,7 @@ pub(crate) fn format_step_report(report: &StepReport, index: usize, total: usize
 
     if matches!(
         &report.outcome,
-        StepOutcome::Failed(_) | StepOutcome::TimedOut(_)
+        StepOutcome::Failed(_) | StepOutcome::Unreadable(_) | StepOutcome::TimedOut(_)
     ) {
         if let Some(path) = &report.stdout_log {
             let _ = writeln!(output, "  stdout: {}", path.display());
@@ -200,6 +207,7 @@ pub(crate) enum StepOutcome {
     Passed,
     Cached,
     Failed(String),
+    Unreadable(String),
     TimedOut(Duration),
     Unavailable(String),
 }
@@ -210,6 +218,7 @@ impl StepOutcome {
             Self::Passed => "passed",
             Self::Cached => "cached",
             Self::Failed(_) => "failed",
+            Self::Unreadable(_) => "unreadable",
             Self::TimedOut(_) => "timed-out",
             Self::Unavailable(_) => "unavailable",
         }
@@ -218,7 +227,9 @@ impl StepOutcome {
     fn detail(&self) -> Option<String> {
         match self {
             Self::Passed | Self::Cached => None,
-            Self::Failed(reason) | Self::Unavailable(reason) => Some(reason.clone()),
+            Self::Failed(reason) | Self::Unreadable(reason) | Self::Unavailable(reason) => {
+                Some(reason.clone())
+            }
             Self::TimedOut(timeout) => Some(format!("timeout after {}s", timeout.as_secs())),
         }
     }
@@ -227,7 +238,9 @@ impl StepOutcome {
         match self {
             Self::Passed | Self::Cached => false,
             Self::Unavailable(_) if tier.tolerates_unavailable_requirements() => false,
-            Self::Unavailable(_) | Self::Failed(_) | Self::TimedOut(_) => true,
+            Self::Unavailable(_) | Self::Failed(_) | Self::Unreadable(_) | Self::TimedOut(_) => {
+                true
+            }
         }
     }
 }

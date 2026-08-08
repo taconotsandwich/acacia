@@ -282,6 +282,7 @@ mod tests {
             .args(["--exact", test_name, "--nocapture"])
             .env(HELPER_MODE_ENV, mode)
             .env(HELPER_ROOT_ENV, root)
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()

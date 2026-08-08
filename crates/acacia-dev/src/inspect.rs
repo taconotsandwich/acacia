@@ -427,6 +427,7 @@ mod tests {
                 "--nocapture",
             ])
             .env(SIGNAL_PARENT_ENV, &pid_path)
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -466,6 +467,7 @@ mod tests {
                 "--nocapture",
             ])
             .env(PROCESS_GROUP_ENV, pid_path)
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         isolate_process_group(&mut command);
@@ -489,6 +491,7 @@ mod tests {
                 "--nocapture",
             ])
             .env(SLEEP_ENV, "1")
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()

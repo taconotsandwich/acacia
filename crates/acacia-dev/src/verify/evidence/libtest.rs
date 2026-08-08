@@ -1,10 +1,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) mod error;
+mod qualification;
+mod tolerated_failures;
+
+use error::LibtestError;
+use qualification::{parse_suite_identities, require_passed_statuses};
+use tolerated_failures::{
+    is_listed, production_ledger, reconcile_with, ObservedTest, ToleratedFailure,
+};
+
 use super::inventory::{libtest_passed_digest, PassedInventoryReview};
-use super::{LibtestSuite, LibtestTarget};
+use super::{LibtestSuite, LibtestTarget, StepId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum TestStatus {
+pub(super) enum TestStatus {
     Passed,
     Failed,
     Ignored,
@@ -22,6 +32,7 @@ struct SuiteObservation {
     failed: usize,
     ignored: usize,
     filtered: usize,
+    summary_ok: bool,
     tests: BTreeMap<String, TestStatus>,
     pending_test: Option<String>,
 }
@@ -34,86 +45,128 @@ impl SuiteObservation {
         }
     }
 
-    fn record(&mut self, status: TestStatus) -> Result<(), String> {
+    fn record(&mut self, status: TestStatus) -> Result<(), LibtestError> {
         let field = match status {
             TestStatus::Passed => &mut self.passed,
             TestStatus::Failed => &mut self.failed,
             TestStatus::Ignored => &mut self.ignored,
         };
-        *field = field
-            .checked_add(1)
-            .ok_or_else(|| "malformed libtest output: status count overflowed usize".to_string())?;
+        *field = field.checked_add(1).ok_or_else(|| {
+            LibtestError::malformed("malformed libtest output: status count overflowed usize")
+        })?;
         Ok(())
     }
 
-    fn record_named(&mut self, name: &str, status: TestStatus) -> Result<(), String> {
+    fn record_named(&mut self, name: &str, status: TestStatus) -> Result<(), LibtestError> {
         if self.tests.insert(name.to_string(), status).is_some() {
-            return Err(format!(
+            return Err(LibtestError::malformed(format!(
                 "malformed libtest output: duplicate test name `{name}` within one suite"
-            ));
+            )));
         }
         self.record(status)
     }
 
-    fn finish_pending(&mut self, status: TestStatus) -> Result<(), String> {
+    fn finish_pending(&mut self, status: TestStatus) -> Result<(), LibtestError> {
         let name = self.pending_test.take().ok_or_else(|| {
-            "malformed libtest output: standalone status has no pending test".to_string()
+            LibtestError::malformed(
+                "malformed libtest output: standalone status has no pending test",
+            )
         })?;
         self.record_named(&name, status)
     }
 
-    fn emitted(&self) -> Result<usize, String> {
+    fn emitted(&self) -> Result<usize, LibtestError> {
         checked_sum(
             [self.passed, self.failed, self.ignored],
             "emitted test status count",
         )
     }
 
-    fn executed(&self) -> Result<usize, String> {
+    fn executed(&self) -> Result<usize, LibtestError> {
         checked_sum([self.passed, self.failed], "executed test count")
     }
 }
 
 pub(super) fn qualify_libtest(
+    step_id: StepId,
     target: &LibtestTarget,
+    process_success: bool,
     stdout: Option<&str>,
     stderr: Option<&str>,
-) -> Result<String, String> {
+) -> Result<String, LibtestError> {
+    qualify_libtest_with_ledger(
+        step_id,
+        target,
+        process_success,
+        stdout,
+        stderr,
+        production_ledger(),
+    )
+}
+
+fn qualify_libtest_with_ledger(
+    step_id: StepId,
+    target: &LibtestTarget,
+    process_success: bool,
+    stdout: Option<&str>,
+    stderr: Option<&str>,
+    ledger: &[ToleratedFailure],
+) -> Result<String, LibtestError> {
     let (observation, identities) = observe_libtest(target, stdout, stderr)?;
-    qualify_required_suites(
+    let tolerated = qualify_required_suites(
+        step_id,
         &observation,
         &identities,
         &target.required_suites,
         target.selection.filter.is_none() && !target.selection.ignored_only,
+        ledger,
     )?;
     let executed = observation.executed()?;
     let expected_executed = target.current_expected_executed().ok_or_else(|| {
-        "libtest-target has no exact expectation for the current desktop host".to_string()
+        LibtestError::policy_mismatch(
+            "libtest-target has no exact expectation for the current desktop host",
+        )
     })?;
     if executed != expected_executed {
-        return Err(format!(
+        return Err(LibtestError::policy_mismatch(format!(
             "libtest executed {} tests; expected exactly {}",
             executed, expected_executed
-        ));
+        )));
     }
+    require_success_or_tolerance(step_id, process_success, tolerated)?;
+    let tolerated_detail = match tolerated {
+        0 => String::new(),
+        1 => "; 1 tolerated failure".to_string(),
+        count => format!("; {count} tolerated failures"),
+    };
     Ok(format!(
-        "qualified {} executed tests across {} libtest suite{}",
+        "qualified {} executed tests across {} libtest suite{}{}",
         executed,
         observation.suites.len(),
         if observation.suites.len() == 1 {
             ""
         } else {
             "s"
-        }
+        },
+        tolerated_detail
     ))
 }
 
 pub(super) fn review_libtest(
+    step_id: StepId,
     target: &LibtestTarget,
+    process_success: bool,
     stdout: Option<&str>,
     stderr: Option<&str>,
-) -> Result<PassedInventoryReview, String> {
+) -> Result<PassedInventoryReview, LibtestError> {
     let (observation, identities) = observe_libtest(target, stdout, stderr)?;
+    let tolerated = reconcile_with(
+        step_id,
+        production_ledger(),
+        observed_tests(&observation, &identities),
+    )?;
+    validate_failed_summaries(&observation)?;
+    require_success_or_tolerance(step_id, process_success, tolerated)?;
     let suites = identities
         .into_iter()
         .zip(observation.suites)
@@ -133,55 +186,66 @@ fn observe_libtest(
     target: &LibtestTarget,
     stdout: Option<&str>,
     stderr: Option<&str>,
-) -> Result<(LibtestObservation, Vec<String>), String> {
-    let stdout = stdout
-        .ok_or_else(|| "evidence policy requires captured stdout and stderr logs".to_string())?;
-    let stderr = stderr
-        .ok_or_else(|| "evidence policy requires captured stdout and stderr logs".to_string())?;
+) -> Result<(LibtestObservation, Vec<String>), LibtestError> {
+    let stdout = stdout.ok_or_else(|| {
+        LibtestError::malformed("evidence policy requires captured stdout and stderr logs")
+    })?;
+    let stderr = stderr.ok_or_else(|| {
+        LibtestError::malformed("evidence policy requires captured stdout and stderr logs")
+    })?;
     let observation = LibtestObservation::parse(stdout)?;
     let identities = parse_suite_identities(stderr, &target.required_suites)?;
     if identities.len() != observation.suites.len() {
-        return Err(format!(
+        return Err(LibtestError::malformed(format!(
             "cargo announced {} test targets but libtest emitted {} suites",
             identities.len(),
             observation.suites.len()
-        ));
+        )));
     }
     Ok((observation, identities))
 }
 
 fn qualify_required_suites(
+    step_id: StepId,
     observation: &LibtestObservation,
     identities: &[String],
     requirements: &[LibtestSuite],
     broad_selection: bool,
-) -> Result<(), String> {
+    ledger: &[ToleratedFailure],
+) -> Result<usize, LibtestError> {
     let expected = requirements
         .iter()
         .map(LibtestSuite::descriptor)
         .collect::<BTreeSet<_>>();
     let observed = identities.iter().cloned().collect::<BTreeSet<_>>();
     if expected != observed || identities.len() != observed.len() {
-        return Err(format!(
+        return Err(LibtestError::policy_mismatch(format!(
             "cargo test target identity mismatch: expected {expected:?}, observed {observed:?}"
-        ));
+        )));
     }
+    let tolerance = reconcile_with(step_id, ledger, observed_tests(observation, identities));
     for requirement in requirements {
         let outcome = requirement.current_outcome().ok_or_else(|| {
-            "libtest suite has no exact expectation for the current desktop host".to_string()
+            LibtestError::policy_mismatch(
+                "libtest suite has no exact expectation for the current desktop host",
+            )
         })?;
         let descriptor = requirement.descriptor();
         let index = identities
             .iter()
             .position(|identity| identity == &descriptor)
-            .ok_or_else(|| format!("required cargo test target `{descriptor}` was not executed"))?;
+            .ok_or_else(|| {
+                LibtestError::policy_mismatch(format!(
+                    "required cargo test target `{descriptor}` was not executed"
+                ))
+            })?;
         let suite = &observation.suites[index];
         let executed = suite.executed()?;
         if executed != outcome.expected_executed {
-            return Err(format!(
+            return Err(LibtestError::policy_mismatch(format!(
                 "cargo test target `{descriptor}` executed {executed} tests; expected exactly {}",
                 outcome.expected_executed
-            ));
+            )));
         }
         for required in &outcome.required_tests {
             let statuses = suite
@@ -190,51 +254,63 @@ fn qualify_required_suites(
                 .copied()
                 .into_iter()
                 .collect::<Vec<_>>();
-            require_passed_statuses(required, &statuses)?;
-        }
-        let passed_names = suite
-            .tests
-            .iter()
-            .filter_map(|(name, status)| {
-                (*status == TestStatus::Passed).then_some(name.to_string())
-            })
-            .collect::<Vec<_>>();
-        if outcome.required_tests.len() == outcome.expected_executed {
-            let expected_passed = outcome
-                .required_tests
-                .iter()
-                .copied()
-                .collect::<BTreeSet<_>>();
-            let observed_passed = passed_names
-                .iter()
-                .map(String::as_str)
-                .collect::<BTreeSet<_>>();
-            if observed_passed != expected_passed {
-                return Err(format!(
-                    "cargo test target `{descriptor}` passed names {observed_passed:?}; expected exactly {expected_passed:?}"
-                ));
+            let is_tolerated_failure = statuses == [TestStatus::Failed]
+                && is_listed(ledger, step_id, &descriptor, required);
+            let defer_unlisted_failure = statuses == [TestStatus::Failed] && tolerance.is_err();
+            if !is_tolerated_failure && !defer_unlisted_failure {
+                require_passed_statuses(
+                    required,
+                    &statuses,
+                    suite.tests.keys().map(String::as_str),
+                )?;
             }
         }
-        let actual_digest = libtest_passed_digest(&passed_names);
-        match outcome.passed_inventory_digest {
-            Some(expected_digest)
-                if expected_digest == super::PENDING_PASSED_INVENTORY_DIGEST =>
-            {
-                return Err(format!(
-                    "cargo test target `{descriptor}` still has a pending passed-inventory SHA-256; actual `{actual_digest}`"
-                ))
+        if tolerance.is_ok() {
+            let passed_names = suite
+                .tests
+                .iter()
+                .filter_map(|(name, status)| {
+                    (*status == TestStatus::Passed).then_some(name.to_string())
+                })
+                .collect::<Vec<_>>();
+            if outcome.required_tests.len() == outcome.expected_executed {
+                let expected_passed = outcome
+                    .required_tests
+                    .iter()
+                    .copied()
+                    .filter(|required| suite.tests.get(*required) == Some(&TestStatus::Passed))
+                    .collect::<BTreeSet<_>>();
+                let observed_passed = passed_names
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<BTreeSet<_>>();
+                if observed_passed != expected_passed {
+                    return Err(LibtestError::policy_mismatch(format!(
+                        "cargo test target `{descriptor}` passed names {observed_passed:?}; expected exactly {expected_passed:?}"
+                    )));
+                }
             }
-            Some(expected_digest) if actual_digest != expected_digest => {
-                return Err(format!(
-                    "cargo test target `{descriptor}` passed-inventory SHA-256 was `{actual_digest}`; expected `{expected_digest}`"
-                ))
+            let actual_digest = libtest_passed_digest(&passed_names);
+            match outcome.passed_inventory_digest {
+                Some(expected_digest)
+                    if expected_digest == super::PENDING_PASSED_INVENTORY_DIGEST =>
+                {
+                    return Err(LibtestError::policy_mismatch(format!(
+                        "cargo test target `{descriptor}` still has a pending passed-inventory SHA-256; actual `{actual_digest}`"
+                    )))
+                }
+                Some(expected_digest) if actual_digest != expected_digest => {
+                    return Err(LibtestError::policy_mismatch(format!(
+                        "cargo test target `{descriptor}` passed-inventory SHA-256 was `{actual_digest}`; expected `{expected_digest}`"
+                    )))
+                }
+                None if outcome.required_tests.len() != outcome.expected_executed => {
+                    return Err(LibtestError::policy_mismatch(format!(
+                        "cargo test target `{descriptor}` omitted the required passed-inventory SHA-256; actual `{actual_digest}`"
+                    )))
+                }
+                _ => {}
             }
-            None if outcome.required_tests.len() != outcome.expected_executed => {
-                return Err(format!(
-                    "cargo test target `{descriptor}` omitted the required passed-inventory SHA-256; actual `{actual_digest}`"
-                ))
-            }
-            _ => {}
         }
         let ignored = suite
             .tests
@@ -247,42 +323,74 @@ fn qualify_required_suites(
             .copied()
             .collect::<BTreeSet<_>>();
         if ignored != expected_ignored {
-            return Err(format!(
+            return Err(LibtestError::policy_mismatch(format!(
                 "cargo test target `{descriptor}` ignored tests {ignored:?}; expected exactly {expected_ignored:?}"
-            ));
+            )));
         }
         let expected_filtered = outcome.expected_skipped.len();
         if broad_selection && suite.filtered != expected_filtered {
-            return Err(format!(
+            return Err(LibtestError::policy_mismatch(format!(
                 "cargo test target `{descriptor}` filtered out {} tests; expected exactly {expected_filtered} declared skips",
                 suite.filtered
-            ));
+            )));
         }
         if !broad_selection && suite.filtered < expected_filtered {
-            return Err(format!(
+            return Err(LibtestError::policy_mismatch(format!(
                 "cargo test target `{descriptor}` filtered out {} tests; expected at least {expected_filtered} declared skips",
                 suite.filtered
-            ));
+            )));
         }
+    }
+    let tolerated = tolerance?;
+    validate_failed_summaries(observation)?;
+    Ok(tolerated)
+}
+
+fn observed_tests<'a>(
+    observation: &'a LibtestObservation,
+    identities: &'a [String],
+) -> impl Iterator<Item = ObservedTest<'a>> {
+    identities
+        .iter()
+        .zip(&observation.suites)
+        .flat_map(|(suite, observation)| {
+            observation
+                .tests
+                .iter()
+                .map(move |(test, status)| ObservedTest::new(suite, test, *status))
+        })
+}
+
+fn validate_failed_summaries(observation: &LibtestObservation) -> Result<(), LibtestError> {
+    if let Some(suite) = observation
+        .suites
+        .iter()
+        .find(|suite| !suite.summary_ok && suite.failed == 0)
+    {
+        return Err(LibtestError::red(format!(
+            "libtest summary was not successful despite reporting {} failed tests",
+            suite.failed
+        )));
     }
     Ok(())
 }
 
-fn require_passed_statuses(required: &str, statuses: &[TestStatus]) -> Result<(), String> {
-    match statuses {
-        [] => Err(format!("required libtest `{required}` was not discovered")),
-        statuses if statuses.contains(&TestStatus::Failed) => {
-            Err(format!("required libtest `{required}` failed"))
-        }
-        statuses if statuses.contains(&TestStatus::Ignored) => {
-            Err(format!("required libtest `{required}` was ignored"))
-        }
-        _ => Ok(()),
+fn require_success_or_tolerance(
+    step_id: StepId,
+    process_success: bool,
+    tolerated: usize,
+) -> Result<(), LibtestError> {
+    if process_success || tolerated > 0 {
+        return Ok(());
     }
+    Err(LibtestError::red(format!(
+        "libtest process for step `{}` failed without a tolerated test failure",
+        step_id.as_str()
+    )))
 }
 
 impl LibtestObservation {
-    fn parse(output: &str) -> Result<Self, String> {
+    fn parse(output: &str) -> Result<Self, LibtestError> {
         let mut observation = Self::default();
         let mut suite: Option<SuiteObservation> = None;
         for line in output.lines().map(str::trim) {
@@ -300,23 +408,23 @@ impl LibtestObservation {
             }
             if let Some(count) = parse_running_count(line)? {
                 if suite.replace(SuiteObservation::new(count)).is_some() {
-                    return Err(
-                        "malformed libtest output: suite started before prior summary".to_string(),
-                    );
+                    return Err(LibtestError::malformed(
+                        "malformed libtest output: suite started before prior summary",
+                    ));
                 }
                 continue;
             }
             if line.starts_with("test result:") {
                 let observed = suite.take().ok_or_else(|| {
-                    "malformed libtest output: result summary has no running count".to_string()
+                    LibtestError::malformed(
+                        "malformed libtest output: result summary has no running count",
+                    )
                 })?;
                 let summary = parse_summary(line)?;
                 validate_suite(&observed, &summary)?;
-                if !summary.ok || summary.failed > 0 {
-                    return Err(format!("libtest summary was not successful: {line}"));
-                }
                 observation.suites.push(SuiteObservation {
                     filtered: summary.filtered,
+                    summary_ok: summary.ok,
                     ..observed
                 });
                 continue;
@@ -324,7 +432,9 @@ impl LibtestObservation {
             if line.starts_with("test ") && line.contains(" ... ") {
                 let (name, status) = parse_test_status(line)?;
                 let active = suite.as_mut().ok_or_else(|| {
-                    format!("malformed libtest output: test status outside a suite: {line}")
+                    LibtestError::malformed(format!(
+                        "malformed libtest output: test status outside a suite: {line}"
+                    ))
                 })?;
                 if let Some(status) = status {
                     active.record_named(name, status)?;
@@ -334,31 +444,38 @@ impl LibtestObservation {
             }
         }
         if suite.is_some() {
-            return Err(
-                "malformed libtest output: running count has no result summary".to_string(),
-            );
+            return Err(LibtestError::malformed(
+                "malformed libtest output: running count has no result summary",
+            ));
         }
         if observation.suites.is_empty() {
-            return Err("libtest output contained no test result summary".to_string());
+            return Err(LibtestError::malformed(
+                "libtest output contained no test result summary",
+            ));
         }
         Ok(observation)
     }
 
-    fn executed(&self) -> Result<usize, String> {
+    fn executed(&self) -> Result<usize, LibtestError> {
         self.suites.iter().try_fold(0usize, |total, suite| {
             total.checked_add(suite.executed()?).ok_or_else(|| {
-                "malformed libtest output: executed test count overflowed usize".to_string()
+                LibtestError::malformed(
+                    "malformed libtest output: executed test count overflowed usize",
+                )
             })
         })
     }
 }
 
-fn validate_suite(observed: &SuiteObservation, summary: &LibtestSummary) -> Result<(), String> {
+fn validate_suite(
+    observed: &SuiteObservation,
+    summary: &LibtestSummary,
+) -> Result<(), LibtestError> {
     if summary.measured != 0 {
-        return Err(format!(
+        return Err(LibtestError::malformed(format!(
             "malformed libtest output: measured tests are unsupported, found {}",
             summary.measured
-        ));
+        )));
     }
     let summarized = checked_sum(
         [
@@ -370,17 +487,17 @@ fn validate_suite(observed: &SuiteObservation, summary: &LibtestSummary) -> Resu
         "summary test count",
     )?;
     if summarized != observed.announced {
-        return Err(format!(
+        return Err(LibtestError::malformed(format!(
             "malformed libtest output: announced {} tests but summary accounted for {summarized}",
             observed.announced
-        ));
+        )));
     }
     let emitted = observed.emitted()?;
     if emitted != observed.announced {
-        return Err(format!(
+        return Err(LibtestError::malformed(format!(
             "malformed libtest output: announced {} tests but emitted {emitted} test status lines",
             observed.announced
-        ));
+        )));
     }
     for (label, emitted, summarized) in [
         ("passed", observed.passed, summary.passed),
@@ -388,159 +505,25 @@ fn validate_suite(observed: &SuiteObservation, summary: &LibtestSummary) -> Resu
         ("ignored", observed.ignored, summary.ignored),
     ] {
         if emitted != summarized {
-            return Err(format!(
+            return Err(LibtestError::malformed(format!(
                 "malformed libtest output: emitted {emitted} {label} statuses but summary reported {summarized}"
-            ));
+            )));
         }
     }
     Ok(())
 }
 
-fn checked_sum<const N: usize>(values: [usize; N], label: &str) -> Result<usize, String> {
+fn checked_sum<const N: usize>(values: [usize; N], label: &str) -> Result<usize, LibtestError> {
     values.into_iter().try_fold(0usize, |total, value| {
-        total
-            .checked_add(value)
-            .ok_or_else(|| format!("malformed libtest output: {label} overflowed usize"))
+        total.checked_add(value).ok_or_else(|| {
+            LibtestError::malformed(format!(
+                "malformed libtest output: {label} overflowed usize"
+            ))
+        })
     })
 }
 
-struct RawSuiteIdentity {
-    target: String,
-    runner: String,
-}
-
-fn parse_suite_identities(
-    stderr: &str,
-    requirements: &[LibtestSuite],
-) -> Result<Vec<String>, String> {
-    let mut identities = Vec::new();
-    for line in stderr.lines().map(str::trim) {
-        let raw = if let Some(body) = line.strip_prefix("Running ") {
-            let (descriptor, executable) = body
-                .rsplit_once(" (")
-                .ok_or_else(|| format!("malformed cargo test target announcement: {line}"))?;
-            let executable = executable.strip_suffix(')').ok_or_else(|| {
-                format!("malformed cargo test target executable announcement: {line}")
-            })?;
-            Some(RawSuiteIdentity {
-                target: parse_running_target(descriptor)?,
-                runner: runner_target_name(executable)?,
-            })
-        } else {
-            line.strip_prefix("Doc-tests ")
-                .map(|name| RawSuiteIdentity {
-                    target: format!("doc-tests:{name}"),
-                    runner: name.to_string(),
-                })
-        };
-        if let Some(raw) = raw {
-            let identity = resolve_suite_identity(&raw, requirements)?;
-            if identities.contains(&identity) {
-                return Err(format!(
-                    "cargo announced test target `{identity}` more than once"
-                ));
-            }
-            identities.push(identity);
-        }
-    }
-    Ok(identities)
-}
-
-fn parse_running_target(descriptor: &str) -> Result<String, String> {
-    let normalized = descriptor.replace('\\', "/");
-    let source = normalized
-        .strip_prefix("unittests ")
-        .unwrap_or(normalized.as_str());
-    if source == "src/lib.rs" {
-        return Ok("lib".to_string());
-    }
-    if source == "src/main.rs" {
-        return Ok("bin:<main>".to_string());
-    }
-    if let Some(name) = source.strip_prefix("src/bin/").and_then(rust_target_name) {
-        return Ok(format!("bin:{name}"));
-    }
-    if let Some(name) = source.strip_prefix("tests/").and_then(rust_target_name) {
-        return Ok(format!("test:{name}"));
-    }
-    if let Some(name) = source.strip_prefix("examples/").and_then(rust_target_name) {
-        return Ok(format!("example:{name}"));
-    }
-    Err(format!(
-        "unrecognized cargo test target announcement `{descriptor}`"
-    ))
-}
-
-fn runner_target_name(executable: &str) -> Result<String, String> {
-    let normalized = executable.replace('\\', "/");
-    let file_name = std::path::Path::new(&normalized)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| format!("malformed cargo test executable path `{executable}`"))?;
-    let name = file_name.strip_suffix(".exe").unwrap_or(file_name);
-    let target = name
-        .rsplit_once('-')
-        .filter(|(_, hash)| {
-            hash.len() >= 8 && hash.chars().all(|character| character.is_ascii_hexdigit())
-        })
-        .map_or(name, |(target, _)| target);
-    if target.is_empty() {
-        Err(format!("malformed cargo test executable target `{name}`"))
-    } else {
-        Ok(target.to_string())
-    }
-}
-
-fn resolve_suite_identity(
-    raw: &RawSuiteIdentity,
-    requirements: &[LibtestSuite],
-) -> Result<String, String> {
-    let matches = requirements
-        .iter()
-        .filter(|requirement| target_matches(raw, requirement))
-        .collect::<Vec<_>>();
-    match matches.as_slice() {
-        [requirement] => Ok(requirement.descriptor()),
-        [] if requirements.is_empty() => Ok(format!("{}:{}", raw.runner, raw.target)),
-        [] => Ok(format!("<unexpected:{}>:{}", raw.runner, raw.target)),
-        _ => Err(format!(
-            "cargo test target `{}` from runner `{}` is ambiguous across expected packages",
-            raw.target, raw.runner
-        )),
-    }
-}
-
-fn target_matches(raw: &RawSuiteIdentity, requirement: &LibtestSuite) -> bool {
-    match requirement.target {
-        super::CargoTestTarget::Lib => {
-            raw.target == "lib" && raw.runner == requirement.package.replace('-', "_")
-        }
-        super::CargoTestTarget::Bin(name) => {
-            (raw.target == "bin:<main>"
-                || raw.target == format!("bin:{name}")
-                || raw.target == format!("bin:{}", name.replace('-', "_")))
-                && raw.runner == name.replace('-', "_")
-        }
-        super::CargoTestTarget::IntegrationTest(name) => {
-            (raw.target == requirement.target.descriptor()
-                || raw.target == format!("test:{}", name.replace('-', "_")))
-                && raw.runner == name.replace('-', "_")
-        }
-        super::CargoTestTarget::DocTests(name) => {
-            raw.target == requirement.target.descriptor() && raw.runner == name.replace('-', "_")
-        }
-        super::CargoTestTarget::Default => false,
-    }
-}
-
-fn rust_target_name(source: &str) -> Option<&str> {
-    source
-        .strip_suffix("/main.rs")
-        .or_else(|| source.strip_suffix(".rs"))
-        .filter(|name| !name.is_empty() && !name.contains('/'))
-}
-
-fn parse_running_count(line: &str) -> Result<Option<usize>, String> {
+fn parse_running_count(line: &str) -> Result<Option<usize>, LibtestError> {
     let Some(rest) = line.strip_prefix("running ") else {
         return Ok(None);
     };
@@ -548,23 +531,28 @@ fn parse_running_count(line: &str) -> Result<Option<usize>, String> {
         .strip_suffix(" tests")
         .or_else(|| rest.strip_suffix(" test"))
     else {
-        return Err(format!("malformed libtest running count: {line}"));
+        return Err(LibtestError::malformed(format!(
+            "malformed libtest running count: {line}"
+        )));
     };
-    number
-        .parse()
-        .map(Some)
-        .map_err(|error| format!("malformed libtest running count `{number}`: {error}"))
+    number.parse().map(Some).map_err(|error| {
+        LibtestError::malformed(format!(
+            "malformed libtest running count `{number}`: {error}"
+        ))
+    })
 }
 
-fn parse_test_status(line: &str) -> Result<(&str, Option<TestStatus>), String> {
+fn parse_test_status(line: &str) -> Result<(&str, Option<TestStatus>), LibtestError> {
     let body = line
         .strip_prefix("test ")
-        .ok_or_else(|| format!("malformed libtest status: {line}"))?;
+        .ok_or_else(|| LibtestError::malformed(format!("malformed libtest status: {line}")))?;
     let (name, status) = body
         .rsplit_once(" ... ")
-        .ok_or_else(|| format!("malformed libtest status: {line}"))?;
+        .ok_or_else(|| LibtestError::malformed(format!("malformed libtest status: {line}")))?;
     if name.is_empty() {
-        return Err(format!("malformed libtest status with empty name: {line}"));
+        return Err(LibtestError::malformed(format!(
+            "malformed libtest status with empty name: {line}"
+        )));
     }
     Ok((name, parse_inline_test_status(status)))
 }
@@ -592,15 +580,17 @@ struct LibtestSummary {
     filtered: usize,
 }
 
-fn parse_summary(line: &str) -> Result<LibtestSummary, String> {
+fn parse_summary(line: &str) -> Result<LibtestSummary, LibtestError> {
     let body = line
         .strip_prefix("test result: ")
-        .ok_or_else(|| format!("malformed libtest summary: {line}"))?;
+        .ok_or_else(|| LibtestError::malformed(format!("malformed libtest summary: {line}")))?;
     let (status, counts) = body
         .split_once(". ")
-        .ok_or_else(|| format!("malformed libtest summary: {line}"))?;
+        .ok_or_else(|| LibtestError::malformed(format!("malformed libtest summary: {line}")))?;
     if !matches!(status, "ok" | "FAILED") {
-        return Err(format!("malformed libtest summary status `{status}`"));
+        return Err(LibtestError::malformed(format!(
+            "malformed libtest summary status `{status}`"
+        )));
     }
     let mut fields = BTreeMap::new();
     for field in counts.split(';').map(str::trim) {
@@ -611,21 +601,24 @@ fn parse_summary(line: &str) -> Result<LibtestSummary, String> {
             label,
             "passed" | "failed" | "ignored" | "measured" | "filtered out"
         ) {
-            let count = number
-                .parse::<usize>()
-                .map_err(|error| format!("malformed libtest summary count `{number}`: {error}"))?;
+            let count = number.parse::<usize>().map_err(|error| {
+                LibtestError::malformed(format!(
+                    "malformed libtest summary count `{number}`: {error}"
+                ))
+            })?;
             if fields.insert(label, count).is_some() {
-                return Err(format!(
+                return Err(LibtestError::malformed(format!(
                     "malformed libtest summary duplicated `{label}`: {line}"
-                ));
+                )));
             }
         }
     }
     let required = |label| {
-        fields
-            .get(label)
-            .copied()
-            .ok_or_else(|| format!("malformed libtest summary missing `{label}`: {line}"))
+        fields.get(label).copied().ok_or_else(|| {
+            LibtestError::malformed(format!(
+                "malformed libtest summary missing `{label}`: {line}"
+            ))
+        })
     };
     Ok(LibtestSummary {
         ok: status == "ok",

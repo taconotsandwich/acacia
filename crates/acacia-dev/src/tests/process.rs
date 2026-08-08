@@ -286,6 +286,7 @@ fn termination_signals_stop_descendant_processes() {
                 .env(HELPER_ENV, "1")
                 .env(ROOT_ENV, temp.path())
                 .env(PID_FILE_ENV, &pid_file)
+                .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .spawn()
@@ -387,6 +388,7 @@ fn nested_session_process_helper() {
         ])
         .env(NESTED_ROLE_ENV, "child")
         .env(NESTED_PID_FILE_ENV, &pid_file)
+        .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     use std::os::unix::process::CommandExt;

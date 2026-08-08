@@ -1,7 +1,7 @@
 use std::{
     env,
     io::{self, Write},
-    process::Command,
+    process::{Command, Stdio},
     sync::{
         atomic::{AtomicUsize, Ordering},
         Arc,
@@ -103,6 +103,9 @@ fn c11_bounded_subprocess_child() {
                 "--test-threads=1",
             ])
             .env(CHILD_MODE, "timeout")
+            .stdin(Stdio::null())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::inherit())
             .spawn()
             .expect("spawn bounded descendant");
         return;
