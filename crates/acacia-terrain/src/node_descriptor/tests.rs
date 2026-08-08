@@ -1,7 +1,7 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_loader::Handle;
+use acacia_loader::{Handle, HandleState};
 use acacia_node::node_component::equivalence::{descriptor_report, value_report};
 use acacia_node::NodeComponent;
 use glam::{UVec2, Vec2};
@@ -54,6 +54,68 @@ fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);
     (world, registry)
+}
+
+fn terrain_value(data_id: AssetId) -> Value {
+    let mut table = Table::new();
+    table.insert(
+        "TerrainData".to_string(),
+        Value::String(data_id.to_string()),
+    );
+    Value::Table(table)
+}
+
+#[test]
+fn deserialize_resolves_terrain_data_through_asset_server() {
+    let mut world = World::new();
+    world.register_component::<Terrain>("Terrain");
+    world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
+    world.insert_resource(acacia_loader::AssetServer::new());
+    let mut registry = NodeComponentRegistry::new();
+    register_terrain_descriptor(&mut registry);
+
+    let data_id = AssetId::new();
+    let entity = world.spawn();
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+
+    (descriptor.deserialize_fn)(&mut world, entity, &terrain_value(data_id)).unwrap();
+
+    let terrain = world.get_component::<Terrain>(entity).unwrap();
+    assert_eq!(terrain.terrain_data.id(), data_id);
+    assert_ne!(terrain.terrain_data.state(), HandleState::NotLoaded);
+}
+
+#[test]
+fn deserialize_keeps_plain_terrain_data_handle_without_asset_server() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let data_id = AssetId::new();
+    let entity = world.spawn();
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+
+    (descriptor.deserialize_fn)(&mut world, entity, &terrain_value(data_id)).unwrap();
+
+    let terrain = world.get_component::<Terrain>(entity).unwrap();
+    assert_eq!(terrain.terrain_data.id(), data_id);
+    assert_eq!(terrain.terrain_data.state(), HandleState::NotLoaded);
+}
+
+#[test]
+fn deserialize_does_not_load_nil_terrain_data_through_asset_server() {
+    let mut world = World::new();
+    world.register_component::<Terrain>("Terrain");
+    world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
+    world.insert_resource(acacia_loader::AssetServer::new());
+    let mut registry = NodeComponentRegistry::new();
+    register_terrain_descriptor(&mut registry);
+
+    let entity = world.spawn();
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+
+    (descriptor.deserialize_fn)(&mut world, entity, &terrain_value(AssetId::NIL)).unwrap();
+
+    let terrain = world.get_component::<Terrain>(entity).unwrap();
+    assert_eq!(terrain.terrain_data.id(), AssetId::NIL);
+    assert_eq!(terrain.terrain_data.state(), HandleState::NotLoaded);
 }
 
 #[test]

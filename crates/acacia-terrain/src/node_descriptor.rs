@@ -38,13 +38,20 @@
 //! the [`Terrain`] component the same way [`crate::plugin::TerrainPlugin`]
 //! tests do when spawning by hand.
 
+use std::sync::Arc;
+
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
+use acacia_core::{AssetId, ComponentTypeId};
 use acacia_node::node_component::group_key;
-use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
+use acacia_node::{
+    DescriptorField, DescriptorFieldGroup, DeserializeFn, NodeComponent, NodeComponentDescriptor,
+    NodeComponentRegistry, NodeError,
+};
 use glam::{UVec2, Vec2};
 
 use crate::components::{StreamingConfig, Terrain, TerrainStreamingSource};
+use crate::data::TerrainData;
 
 /// The two authored scalar keys that cache a terrain's tile-grid dimensions.
 pub(crate) struct GridSizeKeys;
@@ -212,7 +219,31 @@ impl DescriptorFieldGroup for StreamingConfigTable {
 /// so the public entry point remains idempotent.
 pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(TerrainStreamingSource::node_component_registration());
-    registry.register_custom(Terrain::node_component_registration());
+
+    let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
+        let mut terrain = Terrain::decode_component(value)?;
+
+        // Server resolution starts the asset and its transitive dependencies at node
+        // activation; the decoded handle remains the fallback for serverless test fixtures.
+        if terrain.terrain_data.id() != AssetId::NIL {
+            if let Some(server) = world.get_resource::<acacia_loader::AssetServer>() {
+                terrain.terrain_data = server.load::<TerrainData>(terrain.terrain_data.id());
+            }
+        }
+
+        world.add_component(entity, terrain);
+        Ok(())
+    });
+    let registration = NodeComponentDescriptor::with_component_descriptor(
+        Terrain::COMPONENT_NAME,
+        Terrain::component_descriptor(),
+        ComponentTypeId::of::<Terrain>(),
+        deserialize_fn,
+        Vec::new(),
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let registration = acacia_node::node_component::with_authoring_codecs::<Terrain>(registration);
+    registry.register_custom(registration);
 }
 
 #[cfg(test)]
