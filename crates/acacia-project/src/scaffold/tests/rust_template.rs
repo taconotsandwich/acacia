@@ -50,6 +50,44 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
 }
 
 #[test]
+fn template_rust_minimal_plugin_links_into_the_embedded_host() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("template-rust-crate-type");
+
+    create_project(
+        &project_path,
+        "template-rust-crate-type",
+        ScaffoldOptions {
+            template_id: "rust-minimal".to_string(),
+            skip_git_init: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    let crate_manifest = toml::from_str::<toml::Value>(
+        &std::fs::read_to_string(project_path.join("game-scripts/Cargo.toml")).unwrap(),
+    )
+    .unwrap();
+    let crate_types = crate_manifest["lib"]["crate-type"]
+        .as_array()
+        .expect("the plugin crate must declare its crate types")
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect::<Vec<_>>();
+
+    assert!(
+        crate_types.contains(&"cdylib"),
+        "a dev/editor build loads the plugin as a dynamic library: {crate_types:?}"
+    );
+    assert!(
+        crate_types.contains(&"rlib"),
+        "a release build reaches the plugin through `extern crate`, which a \
+         cdylib alone cannot satisfy: {crate_types:?}"
+    );
+}
+
+#[test]
 fn package_driven_script_rs_scaffold_keeps_the_plugin_crate() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("package-driven-rust");
