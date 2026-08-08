@@ -4,6 +4,7 @@ use super::browser_wasm::{
     clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime,
     stage_relinked_browser_native_assets,
 };
+use super::dotnet_command::build_failure;
 use super::managed::managed_engine_package_defines;
 use super::managed_metadata::reset_metadata_assembly_list;
 use super::managed_msbuild::msbuild_property_arg;
@@ -165,14 +166,7 @@ pub(super) fn build_browser_engine_dll(
         })?;
 
     if !output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "browser Acacia.Engine build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
-            output.status.code(),
-            stdout,
-            stderr,
-        )));
+        return Err(build_failure("browser Acacia.Engine", &output));
     }
 
     let dll = output_dir.join("Acacia.Engine.dll");

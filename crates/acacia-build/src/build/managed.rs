@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use super::dotnet_command::{build_failure, build_project};
 use super::managed_coreclr::{build_coreclr_project, publish_coreclr_self_contained};
 use super::managed_metadata::{emit_script_metadata, reset_metadata_assembly_list};
 use super::managed_packages::{
@@ -350,12 +351,7 @@ fn build_player_engine_dll(
             ))
         })?;
     if !output.status.success() {
-        return Err(CliError::Other(format!(
-            "player Acacia.Engine build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
-            output.status.code(),
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )));
+        return Err(build_failure("player Acacia.Engine", &output));
     }
 
     let dll = output_dir.join("Acacia.Engine.dll");
@@ -381,29 +377,5 @@ fn ensure_engine_dll_for_scripts() -> Result<(), CliError> {
     if !csproj.exists() {
         return Ok(());
     }
-    let output = std::process::Command::new("dotnet")
-        .arg("build")
-        .arg(&csproj)
-        .arg("-c")
-        .arg("Debug")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .output()
-        .map_err(|err| {
-            CliError::Other(format!(
-                "failed to invoke `dotnet build` for Acacia.Engine: {err}"
-            ))
-        })?;
-    if !output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "Acacia.Engine build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
-            output.status.code(),
-            stdout,
-            stderr,
-        )));
-    }
-    Ok(())
+    build_project(&csproj, "Debug", "Acacia.Engine", "Acacia.Engine")
 }

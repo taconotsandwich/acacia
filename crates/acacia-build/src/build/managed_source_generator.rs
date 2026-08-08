@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use super::dotnet_command::build_project;
 use super::{workspace_root, CliError};
 
 fn xml_attribute_escape(value: &str) -> String {
@@ -55,31 +56,12 @@ impl InjectedTargets {
 pub(super) fn ensure_source_generator_dll() -> Result<(), CliError> {
     let csproj =
         workspace_root().join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
-    let output = std::process::Command::new("dotnet")
-        .arg("build")
-        .arg(&csproj)
-        .arg("-c")
-        .arg("Release")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .output()
-        .map_err(|err| {
-            CliError::Other(format!(
-                "failed to invoke `dotnet build` for the Acacia source generator: {err}"
-            ))
-        })?;
-    if !output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "Acacia source generator build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
-            output.status.code(),
-            stdout,
-            stderr,
-        )));
-    }
-    Ok(())
+    build_project(
+        &csproj,
+        "Release",
+        "the Acacia source generator",
+        "Acacia source generator",
+    )
 }
 
 /// Write a temporary `Directory.Build.targets` next to the user's script

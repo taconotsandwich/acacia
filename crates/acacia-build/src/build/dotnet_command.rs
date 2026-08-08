@@ -1,0 +1,58 @@
+//! Shared shapes for the `dotnet` child processes the build driver spawns.
+//!
+//! Argument lists stay at the call sites, because they diverge everywhere:
+//! output directories, MSBuild properties, RIDs and publish-vs-build all differ
+//! per target. What is genuinely shared is the diagnosis: every site reports a
+//! non-zero exit with the same exit-code-plus-captured-streams block, and the
+//! plain `dotnet build <csproj> -c <configuration>` invocation appears verbatim
+//! at three sites.
+
+use std::path::Path;
+
+use super::CliError;
+
+/// Report a `dotnet` invocation that started but exited non-zero.
+///
+/// `label` names the thing that failed to build, e.g. `"Acacia.Engine"`.
+pub(super) fn build_failure(label: &str, output: &std::process::Output) -> CliError {
+    CliError::Other(format!(
+        "{label} build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    ))
+}
+
+/// Run `dotnet build <csproj> -c <configuration> --nologo -v quiet` and map
+/// both failure modes onto [`CliError`].
+///
+/// `invoke_label` names the project when the process cannot be spawned at all
+/// and `failure_label` when it runs and fails; the existing call sites word the
+/// two differently, so they stay separate parameters rather than one label.
+pub(super) fn build_project(
+    csproj: &Path,
+    configuration: &str,
+    invoke_label: &str,
+    failure_label: &str,
+) -> Result<(), CliError> {
+    let output = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(csproj)
+        .arg("-c")
+        .arg(configuration)
+        .arg("--nologo")
+        .arg("-v")
+        .arg("quiet")
+        .output()
+        .map_err(|err| {
+            CliError::Other(format!(
+                "failed to invoke `dotnet build` for {invoke_label}: {err}"
+            ))
+        })?;
+
+    if !output.status.success() {
+        return Err(build_failure(failure_label, &output));
+    }
+
+    Ok(())
+}

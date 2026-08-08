@@ -28,6 +28,8 @@ mod content_group_format;
 mod content_groups;
 #[path = "build/context.rs"]
 mod context;
+#[path = "build/dotnet_command.rs"]
+mod dotnet_command;
 #[path = "build/embedded_host.rs"]
 mod embedded_host;
 #[path = "build/engine_paths.rs"]

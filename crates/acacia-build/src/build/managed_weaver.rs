@@ -1,3 +1,4 @@
+use super::dotnet_command::build_project;
 use super::{workspace_root, CliError};
 
 /// Build the Acacia IL weaver host tool so the weave target injected into the
@@ -19,31 +20,10 @@ pub(super) fn ensure_weaver_dll() -> Result<(), CliError> {
         return Ok(());
     }
 
-    let output = std::process::Command::new("dotnet")
-        .arg("build")
-        .arg(&csproj)
-        .arg("-c")
-        .arg("Release")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .output()
-        .map_err(|err| {
-            CliError::Other(format!(
-                "failed to invoke `dotnet build` for the Acacia IL weaver: {err}"
-            ))
-        })?;
-
-    if !output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "Acacia IL weaver build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
-            output.status.code(),
-            stdout,
-            stderr,
-        )));
-    }
-
-    Ok(())
+    build_project(
+        &csproj,
+        "Release",
+        "the Acacia IL weaver",
+        "Acacia IL weaver",
+    )
 }
