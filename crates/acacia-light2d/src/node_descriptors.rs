@@ -8,11 +8,10 @@
 //! The three lights share one module, as `acacia-light3d` groups its own three
 //! for the same reason: they are described by one field-group pair rather than
 //! by three hand-written registrations. The shadow caster keeps its own module
-//! and its own codec, because its shape is an array of points.
+//! for the one-key field group that preserves its array-of-points shape.
 
 pub mod lights;
-mod serde_helpers;
-mod shadowcaster2d;
+pub(crate) mod shadowcaster2d;
 
 pub use lights::{
     register_ambientlight2d_descriptor, register_directionallight2d_descriptor,
