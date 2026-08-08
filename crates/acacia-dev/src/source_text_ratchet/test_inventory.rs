@@ -64,7 +64,9 @@ fn source_modules(
         .unwrap_or_else(|| vec![default_module.to_vec()])
 }
 
-fn include_module_overrides(sources: &[ParsedSource]) -> BTreeMap<PathBuf, Vec<Vec<String>>> {
+pub(super) fn include_module_overrides(
+    sources: &[ParsedSource],
+) -> BTreeMap<PathBuf, Vec<Vec<String>>> {
     let mut overrides = BTreeMap::new();
     let source_paths = sources
         .iter()

@@ -10,7 +10,7 @@ use syn::{
     Attribute, Expr, ExprPath, Item, ItemFn, Macro, Token,
 };
 
-#[path = "source_text_ratchet/file_walk.rs"]
+mod child_stdio;
 mod file_walk;
 #[path = "source_text_ratchet/ledger.rs"]
 mod ledger;
@@ -115,7 +115,6 @@ fn ratchet_rejects_new_files_and_call_sites_but_allows_shrink() {
         ("crates/example/src/tests.rs", "first_contract"),
         ("crates/example/src/tests.rs", "second_contract"),
     ];
-
     assert!(violations_against(&baseline, &baseline).is_empty());
     assert!(violations_against(&baseline, &baseline[..1]).is_empty());
     assert_eq!(
