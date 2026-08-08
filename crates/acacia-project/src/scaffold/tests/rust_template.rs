@@ -47,6 +47,16 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
         !project_path.join("game-scripts/target").exists(),
         "the scaffold must not copy a plugin crate's build directory"
     );
+
+    assert!(
+        !project_path.join(".acacia/imports").exists(),
+        "the scaffold must not copy the sample's import cache: its manifests \
+         name objects that do not exist in the new project"
+    );
+    assert!(
+        project_path.join(".acacia/hooks/pre-commit").is_file(),
+        "skipping the import cache must not take the rest of .acacia with it"
+    );
 }
 
 #[test]

@@ -210,7 +210,7 @@ fn copy_sample_dir(source_dir: &Path, dest_dir: &Path) -> Result<(), ProjectErro
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let file_name = entry.file_name();
-        if should_skip_sample_entry(&file_name) {
+        if should_skip_sample_entry(source_dir, &file_name) {
             continue;
         }
         let source = entry.path();
@@ -226,11 +226,23 @@ fn copy_sample_dir(source_dir: &Path, dest_dir: &Path) -> Result<(), ProjectErro
     Ok(())
 }
 
-fn should_skip_sample_entry(file_name: &OsStr) -> bool {
-    matches!(
+/// Entries a scaffolded project must not inherit from the sample it is copied
+/// from.
+///
+/// `.acacia/imports` joins the fixed names because it is the sample's own
+/// import cache. Its manifests name content-addressed objects that live outside
+/// the copied tree, so a project that inherits the cache resolves recorded
+/// outputs to blobs it does not have and fails its first import. Only the
+/// `imports` directory directly under `.acacia` is skipped; a project asset
+/// directory that happens to be named `imports` is copied as usual.
+fn should_skip_sample_entry(parent_dir: &Path, file_name: &OsStr) -> bool {
+    if matches!(
         file_name.to_str(),
         Some(".git" | ".acacia-cache" | "target" | "build")
-    )
+    ) {
+        return true;
+    }
+    file_name == OsStr::new("imports") && parent_dir.file_name() == Some(OsStr::new(".acacia"))
 }
 
 fn finalize_sample_project(
