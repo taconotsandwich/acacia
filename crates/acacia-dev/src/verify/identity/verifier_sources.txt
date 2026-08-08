@@ -16,9 +16,9 @@ crates/acacia-acceptance/src/contract/catalog/checked_in/editor.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/managed_gpu.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/managed_sdk.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/navigation.rs
-crates/acacia-acceptance/src/contract/catalog/checked_in/rust_facade.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_core.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_io.rs
+crates/acacia-acceptance/src/contract/catalog/checked_in/rust_facade.rs
 crates/acacia-acceptance/src/contract/catalog/evidence_authority.rs
 crates/acacia-acceptance/src/contract/catalog/policy.rs
 crates/acacia-acceptance/src/contract/catalog/reviewed_corpus.rs
