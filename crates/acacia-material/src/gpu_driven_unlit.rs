@@ -78,8 +78,8 @@ use std::hash::Hash;
 
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{
-    BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
-    MultiBatchDraw,
+    BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw,
+    MaterialBindGroupStore, MultiBatchDraw,
 };
 use crate::material::{
     AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore, TextureSampler,
@@ -92,6 +92,10 @@ mod live;
 pub(crate) use builder::build_batch_resources;
 use builder::DedupIndex;
 pub use builder::{build_unlit_batches, GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches};
+pub(crate) use live::{
+    build_eligible_entity_indices, cached_lod_gpu_mesh, representative_material_bind_group,
+    stable_key,
+};
 pub use live::{
     build_gpu_driven_unlit_batches, BindlessInstanceSlots, UnlitGpuCullFeature, UnlitGpuDrivenState,
 };

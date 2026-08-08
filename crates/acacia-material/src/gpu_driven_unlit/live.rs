@@ -93,7 +93,7 @@ impl RenderFeature for UnlitGpuCullFeature {
 /// full bytes (rather than truncating to 64 bits) keeps distinct meshes /
 /// materials in distinct batches; two inputs share a batch only when their
 /// source UUIDs are identical.
-fn stable_key(bytes: &[u8; 16]) -> u64 {
+pub(crate) fn stable_key(bytes: &[u8; 16]) -> u64 {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
     let mut hasher = DefaultHasher::new();
@@ -138,7 +138,7 @@ fn is_bindless_material_compatible(material: &UnlitMaterial) -> bool {
 /// Read-only LOD-aware lookup of the GPU mesh `collect_draw_lists` already
 /// uploaded for this entity this frame. Mirrors `resolve_lod_gpu_mesh`'s
 /// selection (LOD slot, then primary fallback) without mutating the store.
-fn cached_lod_gpu_mesh(
+pub(crate) fn cached_lod_gpu_mesh(
     mesh_filter: &MeshFilter,
     level: u8,
     mesh_gpu_store: &MeshGpuStore,
@@ -148,6 +148,35 @@ fn cached_lod_gpu_mesh(
         return Some(mesh.clone());
     }
     mesh_gpu_store.get(mesh_filter.mesh.id()).cloned()
+}
+
+/// Build the input-index set reported as ineligible and the corresponding set
+/// of eligible draw-command entity indices.
+pub(crate) fn build_eligible_entity_indices(
+    ineligible: &[usize],
+    entity_indices: &[u32],
+) -> (HashSet<usize>, HashSet<u32>) {
+    let ineligible_set: HashSet<usize> = ineligible.iter().copied().collect();
+    let eligible_entity_indices: HashSet<u32> = entity_indices
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !ineligible_set.contains(i))
+        .map(|(_, &entity_index)| entity_index)
+        .collect();
+    (ineligible_set, eligible_entity_indices)
+}
+
+/// Capture the first forward material bind group from an eligible,
+/// non-transparent draw command, preserving draw-list order.
+pub(crate) fn representative_material_bind_group(
+    draw_commands: &[DrawCommand],
+    eligible_entity_indices: &HashSet<u32>,
+) -> Option<BindGroupHandle> {
+    draw_commands
+        .iter()
+        .filter(|cmd| !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT))
+        .filter(|cmd| eligible_entity_indices.contains(&cmd.entity_index))
+        .find_map(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD))
 }
 
 /// PreRender (exclusive) producer for the live GPU-driven unlit forward pass.
@@ -274,13 +303,8 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     // bindless path no longer reads group 3; it derives colour per-instance from
     // the group-5 `MaterialParams`) and (b) remove only the eligible commands
     // from the legacy list, leaving the ineligible leftovers for the legacy loop.
-    let ineligible_set: HashSet<usize> = batches.ineligible.iter().copied().collect();
-    let eligible_entity_indices: HashSet<u32> = entity_indices
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| !ineligible_set.contains(i))
-        .map(|(_, &entity_index)| entity_index)
-        .collect();
+    let (ineligible_set, eligible_entity_indices) =
+        build_eligible_entity_indices(&batches.ineligible, &entity_indices);
 
     // `entity_index -> bindless slot` for every eligible draw, reusing the same
     // `dedup_index` over `material_key` that `build_batch_resources` uses for the
@@ -309,12 +333,7 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     // slot unbound.
     let representative_material_bg = {
         let draw_lists = world.resource::<DrawLists>();
-        draw_lists
-            .unlit
-            .iter()
-            .filter(|cmd| !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT))
-            .filter(|cmd| eligible_entity_indices.contains(&cmd.entity_index))
-            .find_map(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD))
+        representative_material_bind_group(&draw_lists.unlit, &eligible_entity_indices)
     };
     let Some(representative_material_bg) = representative_material_bg else {
         clear_gpu_driven_unlit_resources(world);
