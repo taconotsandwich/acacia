@@ -32,5 +32,4 @@ acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
-bincode = { workspace = true }
 tempfile = { workspace = true }

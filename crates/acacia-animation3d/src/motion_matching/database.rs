@@ -62,8 +62,8 @@ impl AssetLoader for MotionDatabaseLoader {
     type Asset = MotionDatabase;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<MotionDatabase, AssetError> {
-        let database: MotionDatabase =
-            bincode::deserialize(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        let database: MotionDatabase = crate::asset_codec::decode(bytes)
+            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
         if database.skeleton_id != AssetId::NIL {
             ctx.add_dependency(database.skeleton_id);
         }

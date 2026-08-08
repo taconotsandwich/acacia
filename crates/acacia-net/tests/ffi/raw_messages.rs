@@ -179,7 +179,7 @@ fn send_recv_raw_bytes_round_trip() {
         seq: 42,
         text: "x".repeat(4_096),
     };
-    let payload = bincode::serialize(&msg).unwrap();
+    let payload = acacia_net::core::codec::encode_bounded_str(&msg).unwrap();
 
     // Send via the FFI.
     set_world_ptr(&mut client.world as *mut acacia_ecs::World);
@@ -279,7 +279,7 @@ fn send_recv_raw_bytes_round_trip() {
     );
 
     // Decoding the payload on the receiver side yields the original.
-    let decoded: ProbeMsg = bincode::deserialize(&got).expect("decode");
+    let decoded: ProbeMsg = acacia_net::core::codec::decode_bounded_str(&got).expect("decode");
     assert_eq!(decoded, msg);
 }
 
@@ -295,12 +295,12 @@ fn raw_bytes_match_typed_bincode() {
         text: "compat".into(),
     };
     // The bytes the typed Sender produces inside its frame's payload are
-    // exactly `bincode::serialize(&msg)` (see `core/codec.rs::encode`).
-    let typed_payload = bincode::serialize(&msg).expect("bincode");
+    // exactly `encode_bounded_str(&msg)` (see `core/codec.rs::encode`).
+    let typed_payload = acacia_net::core::codec::encode_bounded_str(&msg).expect("bincode");
     // The raw-bytes path takes that same `typed_payload` directly.
     // No equivalence wrapper to test here beyond constructing both ways
     // and asserting they're equal — the only thing the FFI changes is
     // *who* does the bincode call.
-    let raw_payload = bincode::serialize(&msg).expect("bincode");
+    let raw_payload = acacia_net::core::codec::encode_bounded_str(&msg).expect("bincode");
     assert_eq!(typed_payload, raw_payload);
 }

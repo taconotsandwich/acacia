@@ -43,10 +43,22 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     };
     let first_clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     let cache = RefCell::new(HashMap::from([
-        (skeleton_id, bincode::serialize(&first_skeleton).unwrap()),
-        (skin_id, bincode::serialize(&skin).unwrap()),
-        (morph_id, bincode::serialize(&morph).unwrap()),
-        (clip_id, bincode::serialize(&first_clip).unwrap()),
+        (
+            skeleton_id,
+            acacia_animation3d::asset_codec::encode(&first_skeleton).unwrap(),
+        ),
+        (
+            skin_id,
+            acacia_animation3d::asset_codec::encode(&skin).unwrap(),
+        ),
+        (
+            morph_id,
+            acacia_animation3d::asset_codec::encode(&morph).unwrap(),
+        ),
+        (
+            clip_id,
+            acacia_animation3d::asset_codec::encode(&first_clip).unwrap(),
+        ),
         (graph_id, encode_clip_graph_descriptor(skeleton_id, clip_id)),
     ]));
 
@@ -58,7 +70,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         server
             .load_from_bytes::<AnimationClip3D>(
                 runtime_clip_id,
-                &bincode::serialize(&runtime_clip).unwrap(),
+                &acacia_animation3d::asset_codec::encode(&runtime_clip).unwrap(),
             )
             .state(),
         HandleState::Loaded
@@ -195,12 +207,14 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
 
     let second_skeleton = skeleton(&["root", "child"]);
     let second_clip = AnimationClip3D::new(skeleton_id, 2.0, 30.0);
-    cache
-        .borrow_mut()
-        .insert(skeleton_id, bincode::serialize(&second_skeleton).unwrap());
-    cache
-        .borrow_mut()
-        .insert(clip_id, bincode::serialize(&second_clip).unwrap());
+    cache.borrow_mut().insert(
+        skeleton_id,
+        acacia_animation3d::asset_codec::encode(&second_skeleton).unwrap(),
+    );
+    cache.borrow_mut().insert(
+        clip_id,
+        acacia_animation3d::asset_codec::encode(&second_clip).unwrap(),
+    );
 
     refresh_animation_assets(
         &mut world,
@@ -240,7 +254,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     let replacement_clip = AnimationClip3D::new(skeleton_id, 4.0, 30.0);
     cache.borrow_mut().insert(
         replacement_clip_id,
-        bincode::serialize(&replacement_clip).unwrap(),
+        acacia_animation3d::asset_codec::encode(&replacement_clip).unwrap(),
     );
     cache.borrow_mut().insert(
         graph_id,
@@ -365,9 +379,10 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
         .ids
         .contains(&clip_id));
 
-    cache
-        .borrow_mut()
-        .insert(clip_id, bincode::serialize(&valid_clip).unwrap());
+    cache.borrow_mut().insert(
+        clip_id,
+        acacia_animation3d::asset_codec::encode(&valid_clip).unwrap(),
+    );
     hydrate_animation_assets(&mut world, |id| cache.borrow().get(&id).cloned());
     assert_eq!(
         world
@@ -397,9 +412,10 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
         .ids
         .contains(&clip_id));
 
-    cache
-        .borrow_mut()
-        .insert(clip_id, bincode::serialize(&valid_clip).unwrap());
+    cache.borrow_mut().insert(
+        clip_id,
+        acacia_animation3d::asset_codec::encode(&valid_clip).unwrap(),
+    );
     refresh_animation_assets(
         &mut world,
         &HashSet::from([clip_id]),
@@ -425,7 +441,8 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
     let cache = HashMap::from([
         (
             clip_id,
-            bincode::serialize(&AnimationClip3D::new(skeleton_id, 2.0, 30.0)).unwrap(),
+            acacia_animation3d::asset_codec::encode(&AnimationClip3D::new(skeleton_id, 2.0, 30.0))
+                .unwrap(),
         ),
         (graph_id, encode_clip_graph_descriptor(skeleton_id, clip_id)),
     ]);

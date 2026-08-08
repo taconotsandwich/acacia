@@ -1,8 +1,6 @@
 use std::collections::HashSet;
 use std::num::NonZeroU64;
 
-use bincode::Options;
-
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::replication::entity::NetworkEntityId;
 use crate::replication::schema::{ScriptSchemaAccept, ScriptSchemaOffer};
@@ -229,8 +227,7 @@ fn encode_schema<T: serde::Serialize>(
     output: &mut Vec<u8>,
     value: &T,
 ) -> Result<(), EcsIrWireError> {
-    let bytes = bincode_options()
-        .serialize(value)
+    let bytes = bincode::serde::encode_to_vec(value, bincode_config())
         .map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
     checked_extend(output, &bytes)
 }
@@ -239,16 +236,21 @@ fn decode_schema<T>(bytes: &[u8]) -> Result<T, EcsIrWireError>
 where
     T: serde::de::DeserializeOwned,
 {
-    bincode_options()
-        .deserialize(bytes)
-        .map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))
+    let (value, read) = bincode::serde::decode_from_slice::<T, _>(bytes, bincode_config())
+        .map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
+    // bincode 2.x reports how much it consumed instead of offering a
+    // `reject_trailing_bytes` switch; schema payloads must be exact.
+    if read != bytes.len() {
+        return Err(EcsIrWireError::InvalidSchema(format!(
+            "schema payload has {} trailing byte(s)",
+            bytes.len() - read
+        )));
+    }
+    Ok(value)
 }
 
-fn bincode_options() -> impl Options {
-    bincode::DefaultOptions::new()
-        .with_fixint_encoding()
-        .with_limit(MAX_APPLICATION_PAYLOAD_BYTES as u64)
-        .reject_trailing_bytes()
+fn bincode_config() -> impl bincode::config::Config {
+    bincode::config::legacy().with_limit::<MAX_APPLICATION_PAYLOAD_BYTES>()
 }
 
 fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(), EcsIrWireError> {

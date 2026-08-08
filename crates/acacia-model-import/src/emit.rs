@@ -198,7 +198,7 @@ pub fn emit_model(
         };
         let skeleton = build_skeleton(model_skeleton);
         let bone_count = skeleton.bone_count;
-        let bytes = bincode::serialize(&skeleton)
+        let bytes = acacia_animation3d::asset_codec::encode(&skeleton)
             .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
         let (asset_id, subasset) = if primary_written {
             (skeleton_id, Some("skeleton.acskeleton".to_string()))
@@ -219,7 +219,7 @@ pub fn emit_model(
         for (index, animation) in doc.animations.iter().enumerate() {
             let fragment = format!("animation/{index}.animclip");
             let clip = build_clip(animation, skeleton_id);
-            let bytes = bincode::serialize(&clip)
+            let bytes = acacia_animation3d::asset_codec::encode(&clip)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
             let clip_id = ctx.subasset_id(&fragment)?;
             if first_clip_id.is_none() {
@@ -279,7 +279,7 @@ pub fn emit_model(
                     .map(truncate_influence)
                     .collect(),
             };
-            let bytes = bincode::serialize(&skin)
+            let bytes = acacia_animation3d::asset_codec::encode(&skin)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
             skin_ids_by_mesh.insert(index, skin_id);
             outputs.push(write_output(
@@ -320,8 +320,8 @@ pub fn emit_model(
         };
         let fragment = format!("morph/{index}.acmorph");
         let morph_id = ctx.subasset_id(&fragment)?;
-        let bytes =
-            bincode::serialize(&data).map_err(|err| AssetRegistryError::Import(err.to_string()))?;
+        let bytes = acacia_animation3d::asset_codec::encode(&data)
+            .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
         morph_ids_by_mesh.insert(index, morph_id);
         outputs.push(write_output(
             ctx,

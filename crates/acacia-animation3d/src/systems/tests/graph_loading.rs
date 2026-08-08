@@ -31,7 +31,7 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
         add_test_graph_catalog(server, graph_id);
         let graph_handle = server.load_from_bytes::<CompiledAnimationGraph>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), HandleState::Loaded);
-        let clip_bytes = bincode::serialize(&clip).expect("serialize clip");
+        let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
         let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
         assert_eq!(clip_handle.state(), HandleState::Loaded);
     }

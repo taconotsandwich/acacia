@@ -266,7 +266,7 @@ impl AssetLoader for MirrorMappingLoader {
     type Asset = MirrorMapping;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<MirrorMapping, AssetError> {
-        bincode::deserialize(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
+        crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

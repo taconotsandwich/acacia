@@ -324,7 +324,8 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .find(|output| output.type_name == "Skeleton")
         .expect("synthetic animation skeleton");
     let skeleton: Skeleton =
-        bincode::deserialize(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
+            .unwrap();
     assert_eq!(skeleton.bone_count, 1);
     assert_eq!(skeleton.bone_names, vec!["AnimatedNode"]);
     assert_close(&skeleton.rest_pose[0].scale.to_array(), &[2.0, 3.0, 4.0]);
@@ -335,7 +336,8 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .find(|output| output.type_name == "AnimationClip3D")
         .expect("node animation clip");
     let clip: AnimationClip3D =
-        bincode::deserialize(&fs::read(&clip_output.output_path).unwrap()).unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&clip_output.output_path).unwrap())
+            .unwrap();
     assert_eq!(clip.tracks.len(), 1);
     assert_eq!(clip.tracks[0].bone_index, 0);
 

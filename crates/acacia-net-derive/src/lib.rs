@@ -182,7 +182,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
     // Decode branches per field. We emit a sequential match on the bitmask bits.
     //
     // W10 M4 hardening: per-field decode goes through the shared
-    // `decode_bounded_from_str` helper (which uses `bounded_bincode_options`
+    // `decode_bounded_from_str` helper (which uses `bounded_bincode_config`
     // with `with_limit(MAX_FRAME_BYTES)`) instead of bincode's standalone
     // `deserialize_from`, which has no upper bound on declared sequence
     // lengths. Crafted `Vec<_>` field headers can no longer drive a
@@ -232,7 +232,8 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
             }
 
             fn encode_full(&self) -> ::std::vec::Vec<u8> {
-                ::bincode::serialize(self).expect("Replicated::encode_full: bincode")
+                ::acacia_net::core::codec::encode_bounded_str(self)
+                    .expect("Replicated::encode_full: bincode")
             }
 
             fn decode_full(bytes: &[u8]) -> ::std::result::Result<Self, ::std::string::String> {
@@ -250,8 +251,11 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                 #(
                     if self.#field_names != baseline.#field_names {
                         mask[#field_byte_idx] |= 1u8 << #field_bit_idx;
-                        ::bincode::serialize_into(&mut payload, &self.#field_names)
-                            .expect("Replicated::encode_delta: bincode");
+                        ::acacia_net::core::codec::encode_bounded_into_str(
+                            &self.#field_names,
+                            &mut payload,
+                        )
+                        .expect("Replicated::encode_delta: bincode");
                         any = true;
                     }
                 )*

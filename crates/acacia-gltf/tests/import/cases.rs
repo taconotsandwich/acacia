@@ -44,7 +44,8 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .find(|output| output.type_name == "Skeleton")
         .expect("synthetic animation skeleton");
     let skeleton: Skeleton =
-        bincode::deserialize(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
+            .unwrap();
     assert_eq!(skeleton.bone_count, 1);
     assert_eq!(skeleton.bone_names, vec!["AnimatedNode"]);
     assert_eq!(
@@ -53,7 +54,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
     );
     assert_eq!(skeleton.rest_pose[0].scale.to_array(), [2.0, 3.0, 4.0]);
 
-    let clip: AnimationClip3D = bincode::deserialize(
+    let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
     )
     .unwrap();
@@ -116,7 +117,8 @@ fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
         .find(|output| output.type_name == "Skeleton")
         .unwrap();
     let skeleton: Skeleton =
-        bincode::deserialize(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
+            .unwrap();
     assert_eq!(skeleton.bone_names, vec!["Armature", "Pivot", "Joint"]);
     assert_eq!(skeleton.parent_indices, vec![-1, 0, 1]);
     assert!(skeleton.validate_parent_ordering());
@@ -135,7 +137,8 @@ fn out_of_scene_child_first_skin_keeps_parent_ordering() {
         .find(|output| output.type_name == "Skeleton")
         .unwrap();
     let skeleton: Skeleton =
-        bincode::deserialize(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
+        acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
+            .unwrap();
     assert_eq!(skeleton.bone_names, vec!["Parent", "Child"]);
     assert_eq!(skeleton.parent_indices, vec![-1, 0]);
     assert!(skeleton.validate_parent_ordering());
@@ -343,7 +346,7 @@ mod mesh_feature {
         let imported = import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf"))
             .expect("SimpleSkin import");
 
-        let skeleton: Skeleton = bincode::deserialize(
+        let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "skeleton.acskeleton").output_path).unwrap(),
         )
         .unwrap();
@@ -368,13 +371,13 @@ mod mesh_feature {
         use acacia_animation3d::{parse_scoped_morph_target_name, AnimationClip3D};
 
         let imported = import_bytes("morph.glb", &unskinned_morph_animation_glb());
-        let skeleton: Skeleton = bincode::deserialize(
+        let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "skeleton.acskeleton").output_path).unwrap(),
         )
         .unwrap();
         assert_eq!(skeleton.bone_count, 1);
 
-        let clip: AnimationClip3D = bincode::deserialize(
+        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
         )
         .unwrap();
@@ -401,7 +404,7 @@ mod mesh_feature {
         use acacia_animation3d::{parse_scoped_morph_target_name, AnimationClip3D};
 
         let imported = import_bytes("two-faces.glb", &same_named_morphs_on_two_nodes_glb());
-        let clip: AnimationClip3D = bincode::deserialize(
+        let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
         )
         .unwrap();

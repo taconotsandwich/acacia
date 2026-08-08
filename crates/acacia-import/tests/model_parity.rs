@@ -118,13 +118,16 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
     let twin = Twin {
         label,
         node_file: read_node_file(&outcome.artifacts),
-        skeleton: bincode::deserialize(&read_typed(&outcome.artifacts, "Skeleton"))
-            .expect("deserialize skeleton"),
+        skeleton: acacia_animation3d::asset_codec::decode(&read_typed(
+            &outcome.artifacts,
+            "Skeleton",
+        ))
+        .expect("deserialize skeleton"),
         clip_durations: {
             let mut d: Vec<f32> = read_all_typed(&outcome.artifacts, "AnimationClip3D")
                 .iter()
                 .map(|bytes| {
-                    bincode::deserialize::<AnimationClip3D>(bytes)
+                    acacia_animation3d::asset_codec::decode::<AnimationClip3D>(bytes)
                         .expect("deserialize clip")
                         .duration
                 })
@@ -136,7 +139,7 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
             let mut names: Vec<String> = read_all_typed(&outcome.artifacts, "MorphTargetData")
                 .iter()
                 .flat_map(|bytes| {
-                    bincode::deserialize::<MorphTargetData>(bytes)
+                    acacia_animation3d::asset_codec::decode::<MorphTargetData>(bytes)
                         .expect("deserialize morph")
                         .targets
                         .into_iter()

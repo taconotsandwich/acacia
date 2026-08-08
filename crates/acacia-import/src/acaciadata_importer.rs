@@ -561,7 +561,7 @@ fn import_animation_clip_3d(
             )?,
         });
     }
-    let bytes = bincode::serialize(&clip).map_err(|err| {
+    let bytes = acacia_animation3d::asset_codec::encode(&clip).map_err(|err| {
         AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}"))
     })?;
     let dependencies = ctx

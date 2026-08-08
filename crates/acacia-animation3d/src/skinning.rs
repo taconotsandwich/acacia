@@ -38,7 +38,7 @@ impl AssetLoader for SkinLoader {
     type Asset = Skin;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Skin, AssetError> {
-        bincode::deserialize(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
+        crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

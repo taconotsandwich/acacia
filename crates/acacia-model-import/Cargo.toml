@@ -31,7 +31,6 @@ acacia-animation3d = { path = "../acacia-animation3d", default-features = false,
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
-bincode = { workspace = true }
 glam = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 toml = { workspace = true }
@@ -43,6 +42,5 @@ acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
-bincode = { workspace = true }
 glam = { workspace = true }
 tempfile = { workspace = true }

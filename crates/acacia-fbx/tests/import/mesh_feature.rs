@@ -73,7 +73,7 @@ fn skinned_skeleton_skin_and_clips() {
     // Mesh is primary under the mesh feature.
     assert_eq!(result.outputs[0].type_name, "Mesh");
 
-    let skeleton: Skeleton = bincode::deserialize(
+    let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "skeleton.acskeleton").output_path).unwrap(),
     )
     .unwrap();
@@ -82,11 +82,11 @@ fn skinned_skeleton_skin_and_clips() {
     assert_eq!(skeleton.parent_indices, vec![-1, 0]);
 
     // Two clips with the two takes' durations.
-    let clip0: AnimationClip3D = bincode::deserialize(
+    let clip0: AnimationClip3D = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "animation/0.animclip").output_path).unwrap(),
     )
     .unwrap();
-    let clip1: AnimationClip3D = bincode::deserialize(
+    let clip1: AnimationClip3D = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "animation/1.animclip").output_path).unwrap(),
     )
     .unwrap();
@@ -111,7 +111,7 @@ fn skinned_skeleton_skin_and_clips() {
     // The skin's shared vertex (control point 2) is influenced by both bones
     // with weights that renormalize to 0.5 / 0.5, while a corner welded to a
     // single bone stays fully weighted.
-    let skin: Skin = bincode::deserialize(
+    let skin: Skin = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "skin/0.acskin").output_path).unwrap(),
     )
     .unwrap();

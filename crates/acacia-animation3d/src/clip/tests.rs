@@ -178,7 +178,7 @@ fn test_animation_clip_loader_round_trip() {
             InterpolationMode::Linear,
         ),
     });
-    let bytes = bincode::serialize(&clip).expect("serialize clip");
+    let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
 
     let loader = AnimationClip3DLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -370,7 +370,7 @@ fn new_empty_clip_bincode_round_trips_through_the_loader() {
     // The editor's "New Clip" writes exactly these bytes; they must load back
     // as a valid, empty clip with the requested timing.
     let clip = AnimationClip3D::new(AssetId::NIL, 2.0, 24.0);
-    let bytes = bincode::serialize(&clip).expect("serialize clip");
+    let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = AnimationClip3DLoader
         .load(&bytes, &mut ctx)
