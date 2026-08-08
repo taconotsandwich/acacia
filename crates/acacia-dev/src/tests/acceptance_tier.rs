@@ -80,7 +80,7 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             "--target-dir",
             "target/acacia-dev/acceptance-cli",
             "--features",
-            "full,acacia-editor-cli/import-worker-fixtures",
+            "full,acacia-editor-cli/import-worker-fixtures,dotnet-sdk-acceptance",
         ]
     );
     let test_worker = steps

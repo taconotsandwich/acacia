@@ -53,7 +53,7 @@ fn acceptance_cli_step() -> Step {
             "--target-dir",
             "target/acacia-dev/acceptance-cli",
             "--features",
-            "full,acacia-editor-cli/import-worker-fixtures",
+            "full,acacia-editor-cli/import-worker-fixtures,dotnet-sdk-acceptance",
         ],
     )
     .with_artifact_evidence()

@@ -14,6 +14,7 @@ crates/acacia-acceptance/src/contract/catalog/checked_in.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/build_platform.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/editor.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/managed_gpu.rs
+crates/acacia-acceptance/src/contract/catalog/checked_in/managed_sdk.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/navigation.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/rust_facade.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_core.rs
@@ -226,6 +227,10 @@ crates/acacia-acceptance/src/scenario/reviewed_managed/field.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed/lifecycle.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed/protocol.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/fixture.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/negative_control.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/artifact.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/fixture.rs
