@@ -478,6 +478,16 @@ fn generates_directory_build_props_when_paths_provided() {
     assert!(content.contains("AfterTargets=\"ResolveAssemblyReferences\""));
     assert!(content.contains("--import-references"));
     assert!(content.contains("--metadata-out"));
+    let exec_nodes = content
+        .split("<Exec")
+        .skip(1)
+        .map(|tail| tail.split_once("/>").expect("generated Exec must close").0)
+        .collect::<Vec<_>>();
+    assert_eq!(exec_nodes.len(), 2, "generated props must contain both Exec nodes");
+    assert!(exec_nodes.iter().all(|node| node.contains(
+        "Command=\"&quot;$(DotNetHostPath)&quot; &quot;"
+    )));
+    assert!(!content.contains("Command=\"dotnet"));
     assert!(!content.contains("'%(ReferencePath.HintPath)' != ''"));
     assert!(content.contains("Name=\"AcaciaWriteMetadataAssemblyList\""));
     assert!(content.contains("$(AcaciaMetadataAssemblyList)"));

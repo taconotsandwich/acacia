@@ -28,17 +28,22 @@ pub struct CoreClrHost {
 
 impl CoreClrHost {
     pub fn init(runtime_config: &Path, host_kind: ManagedHostKind) -> Result<Self, ScriptingError> {
+        let hostfxr_path = discover_hostfxr(runtime_config.parent())?;
+        Self::init_with_hostfxr(runtime_config, &hostfxr_path, host_kind)
+    }
+
+    /// Initialize CoreCLR through one exact hostfxr library without consulting
+    /// bundle, marker, environment, or machine-wide discovery.
+    pub fn init_with_hostfxr(
+        runtime_config: &Path,
+        hostfxr_path: &Path,
+        host_kind: ManagedHostKind,
+    ) -> Result<Self, ScriptingError> {
         // Enable hot-reload metadata updates in dev mode.
         // Safety: single-threaded at this point; no other thread reads this env var.
         unsafe { std::env::set_var("DOTNET_MODIFIABLE_ASSEMBLIES", "debug") };
 
-        // Prefer a `libhostfxr` bundled next to the runtime config (a
-        // self-contained desktop release) so a shipped game hosts through its
-        // own bundled CoreCLR rather than whatever runtime is installed on the
-        // player's machine. Falls back to a host-installed runtime when no
-        // bundled host is present (the framework-dependent dev/editor layout).
-        let hostfxr_path = discover_hostfxr(runtime_config.parent())?;
-        let hostfxr = Hostfxr::load(&hostfxr_path)?;
+        let hostfxr = Hostfxr::load(hostfxr_path)?;
         let runtime = CoreClrRuntime::init(&hostfxr, runtime_config)?;
         Ok(Self {
             _hostfxr: hostfxr,

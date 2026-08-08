@@ -248,91 +248,85 @@ fn path_to_cstring(path: &Path) -> CString {
 ///    assemblies — next to its runtime config, and must host through that
 ///    bundled runtime, never a host-installed one. `app_dir` is the directory
 ///    holding the game's `*.runtimeconfig.json`.
-/// 2. `DOTNET_ROOT` environment variable.
-/// 3. Well-known platform-specific installation directories.
+/// 2. The exact Acacia-owned hostfxr path recorded beside a framework-dependent
+///    runtime config when its managed project was built.
+///
+/// Tooling probes that have no application directory may pass `None`; only in
+/// that mode, an explicit `DOTNET_ROOT` is consulted. Runtime callers always
+/// pass the runtime-config directory, so they never fall back to process or
+/// machine-wide SDK discovery.
 pub fn discover_hostfxr(app_dir: Option<&Path>) -> Result<PathBuf, HostfxrError> {
     if let Some(dir) = app_dir {
         let bundled = dir.join(hostfxr_lib_name());
         if bundled.is_file() {
             return Ok(bundled);
         }
-    }
-
-    if let Ok(root) = std::env::var("DOTNET_ROOT") {
-        let fxr_dir = PathBuf::from(&root).join("host").join("fxr");
-        if let Some(path) = find_latest_hostfxr(&fxr_dir) {
-            return Ok(path);
+        let marker = dir.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE);
+        if marker.is_file() {
+            return read_hostfxr_marker(&marker);
         }
+        return Err(HostfxrError::NotFound(
+            "no bundled hostfxr or Acacia hostfxr marker was found beside the runtime config"
+                .to_owned(),
+        ));
     }
 
-    for root in well_known_dotnet_roots() {
-        let fxr_dir = root.join("host").join("fxr");
-        if let Some(path) = find_latest_hostfxr(&fxr_dir) {
-            return Ok(path);
+    if let Some(root) = std::env::var_os("DOTNET_ROOT") {
+        let fxr_dir = PathBuf::from(root).join("host").join("fxr");
+        if let Some(hostfxr) = find_latest_hostfxr(&fxr_dir) {
+            return Ok(hostfxr);
         }
     }
 
     Err(HostfxrError::NotFound(
-        "could not find hostfxr; set DOTNET_ROOT or install .NET SDK".to_owned(),
+        "no hostfxr was found under the explicit DOTNET_ROOT tooling capability".to_owned(),
     ))
 }
 
 fn find_latest_hostfxr(fxr_dir: &Path) -> Option<PathBuf> {
-    let entries = std::fs::read_dir(fxr_dir).ok()?;
-
-    let mut versions: Vec<PathBuf> = entries
-        .filter_map(|e| e.ok())
-        .filter(|e| e.file_type().ok().is_some_and(|ft| ft.is_dir()))
-        .map(|e| e.path())
-        .collect();
-
+    let mut versions = std::fs::read_dir(fxr_dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().ok().is_some_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .collect::<Vec<_>>();
     versions.sort();
     versions.reverse();
-
-    for version_dir in versions {
-        let lib_path = version_dir.join(hostfxr_lib_name());
-        if lib_path.exists() {
-            return Some(lib_path);
-        }
-    }
-
-    None
+    versions
+        .into_iter()
+        .map(|directory| directory.join(hostfxr_lib_name()))
+        .find(|path| path.is_file())
 }
 
-fn well_known_dotnet_roots() -> Vec<PathBuf> {
-    let mut roots = Vec::new();
-
-    #[cfg(target_os = "macos")]
-    {
-        for base in &["/opt/homebrew/Cellar/dotnet", "/usr/local/Cellar/dotnet"] {
-            if let Ok(entries) = std::fs::read_dir(base) {
-                let mut versions: Vec<PathBuf> = entries
-                    .filter_map(|e| e.ok())
-                    .map(|e| e.path().join("libexec"))
-                    .collect();
-                versions.sort();
-                versions.reverse();
-                roots.extend(versions);
-            }
-        }
-        roots.push(PathBuf::from("/usr/local/share/dotnet"));
+fn read_hostfxr_marker(marker: &Path) -> Result<PathBuf, HostfxrError> {
+    let text = std::fs::read_to_string(marker).map_err(|error| {
+        HostfxrError::NotFound(format!("read hostfxr marker {}: {error}", marker.display()))
+    })?;
+    let mut lines = text.lines();
+    let value = lines.next().unwrap_or_default().trim();
+    if value.is_empty() || lines.next().is_some() {
+        return Err(HostfxrError::NotFound(format!(
+            "hostfxr marker {} must contain exactly one absolute path",
+            marker.display()
+        )));
     }
-
-    #[cfg(target_os = "linux")]
+    let recorded = PathBuf::from(value);
+    if !recorded.is_absolute()
+        || recorded.file_name() != Some(std::ffi::OsStr::new(hostfxr_lib_name()))
     {
-        roots.push(PathBuf::from("/usr/share/dotnet"));
-        roots.push(PathBuf::from("/usr/local/share/dotnet"));
-        if let Ok(home) = std::env::var("HOME") {
-            roots.push(PathBuf::from(home).join(".dotnet"));
-        }
+        return Err(HostfxrError::NotFound(format!(
+            "hostfxr marker {} does not name an absolute {} path",
+            marker.display(),
+            hostfxr_lib_name()
+        )));
     }
-
-    #[cfg(target_os = "windows")]
-    {
-        roots.push(PathBuf::from(r"C:\Program Files\dotnet"));
-    }
-
-    roots
+    recorded.canonicalize().map_err(|error| {
+        HostfxrError::NotFound(format!(
+            "hostfxr path {} recorded by {} is unavailable: {error}",
+            recorded.display(),
+            marker.display()
+        ))
+    })
 }
 
 fn hostfxr_lib_name() -> &'static str {

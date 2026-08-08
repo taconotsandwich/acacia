@@ -64,6 +64,7 @@ impl BuiltManagedFixture {
             root: root.to_owned(),
             toolchain,
         };
+        built.write_hostfxr_marker();
         built.extract_metadata(&repository_root, &cli_home);
         for (_, relative) in PRODUCER_FILES {
             built.assert_regular_file(relative);
@@ -142,6 +143,19 @@ impl BuiltManagedFixture {
         );
     }
 
+    fn write_hostfxr_marker(&self) {
+        let marker = self
+            .scripts_dir()
+            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE);
+        let hostfxr = self
+            .toolchain
+            .hostfxr
+            .to_str()
+            .expect("managed fixture hostfxr path must be UTF-8");
+        fs::write(&marker, format!("{hostfxr}\n"))
+            .unwrap_or_else(|error| panic!("write hostfxr marker {}: {error}", marker.display()));
+    }
+
     fn producer_file(&self, role: &str, relative: &str) -> ManagedProducerFileArtifact {
         let absolute = self.root.join(relative);
         let bytes = fs::read(&absolute).expect("read managed producer artifact");
@@ -169,6 +183,7 @@ struct DotnetToolchain {
     dotnet: PathBuf,
     sdk_version: String,
     sdk_path: PathBuf,
+    hostfxr: PathBuf,
     hostfxr_version: String,
     runtime_version: String,
     runtime_path: PathBuf,
@@ -222,7 +237,7 @@ impl DotnetToolchain {
             sdk_path.join("dotnet.dll"),
             sdk_path.join("MSBuild.dll"),
             sdk_path.join("Roslyn/bincore/csc.dll"),
-            hostfxr,
+            hostfxr.clone(),
             runtime_path.join(coreclr_library_name()),
             runtime_path.join("System.Private.CoreLib.dll"),
         ]
@@ -237,6 +252,7 @@ impl DotnetToolchain {
             dotnet,
             sdk_version,
             sdk_path,
+            hostfxr,
             hostfxr_version,
             runtime_version,
             runtime_path,

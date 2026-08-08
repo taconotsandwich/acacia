@@ -7,6 +7,7 @@ fn rename_project_script_asset_renames_matching_csharp_class() {
     let (_, service) =
         create_project_into_state(&mut state, &project_dir, Some("2d-minimal".to_string()))
             .unwrap();
+    enable_test_engine_package(&project_dir, "acacia-script-cs");
     create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
     state.mark_scripts_saved();
     let asset_id = state

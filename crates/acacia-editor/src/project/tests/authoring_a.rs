@@ -86,6 +86,7 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
     let mut state = EditorState::default();
 
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    enable_test_engine_package(&project_dir, "acacia-script-cs");
     create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
     let script_path = project_dir.join("assets/scripts/PlayerController.cs");
 
@@ -99,6 +100,23 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
         .iter()
         .any(|asset| asset.path == "assets/scripts/PlayerController.cs"));
     assert!(state.snapshot().are_scripts_dirty);
+}
+
+#[test]
+fn create_project_script_asset_rejects_rust_only_project_before_scaffolding() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let result = create_project_script_asset(&service, &mut state, "PlayerController");
+
+    assert!(matches!(
+        result,
+        Err(EditorProjectError::EnginePackageDisabled("acacia-script-cs"))
+    ));
+    assert!(!project_dir.join("global.json").exists());
+    assert!(!project_dir.join("assets/scripts").exists());
 }
 
 #[test]

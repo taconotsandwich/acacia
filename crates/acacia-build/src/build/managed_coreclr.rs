@@ -13,6 +13,7 @@ pub(super) fn build_coreclr_project(
     directory_build_props: Option<&Path>,
     package_defines: &str,
 ) -> Result<(), CliError> {
+    let working_directory = managed_project_directory(csproj)?;
     std::fs::create_dir_all(output_dir)?;
     reset_metadata_assembly_list(metadata_assembly_list)?;
     let metadata_assembly_list = msbuild_absolute_path(metadata_assembly_list)?;
@@ -26,7 +27,8 @@ pub(super) fn build_coreclr_project(
     // consumes the generated manifests embedded in the final woven assemblies.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
-    let mut command = std::process::Command::new("dotnet");
+    let dotnet = super::dotnet_sdk()?;
+    let mut command = dotnet.command_in(working_directory);
     command
         .arg("build")
         .arg(csproj)
@@ -69,6 +71,19 @@ pub(super) fn build_coreclr_project(
         )));
     }
 
+    let runtime_config = output_dir.join(format!(
+        "{}.runtimeconfig.json",
+        acacia_project::scaffold::csproj_assembly_name(csproj)
+    ));
+    dotnet
+        .write_hostfxr_marker(&runtime_config)
+        .map_err(|error| {
+            CliError::Other(format!(
+                "record pinned hostfxr for {}: {error}",
+                runtime_config.display()
+            ))
+        })?;
+
     Ok(())
 }
 
@@ -109,6 +124,7 @@ pub(super) fn publish_coreclr_self_contained(
     directory_build_props: Option<&Path>,
     package_defines: &str,
 ) -> Result<(), CliError> {
+    let working_directory = managed_project_directory(csproj)?;
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }
@@ -124,7 +140,8 @@ pub(super) fn publish_coreclr_self_contained(
     // does. Without it the user assembly has no managed hosting surface.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
-    let mut command = std::process::Command::new("dotnet");
+    let dotnet = super::dotnet_sdk()?;
+    let mut command = dotnet.command_in(working_directory);
     command
         .arg("publish")
         .arg(csproj)
@@ -182,4 +199,16 @@ pub(super) fn publish_coreclr_self_contained(
     }
 
     Ok(())
+}
+
+fn managed_project_directory(csproj: &Path) -> Result<&Path, CliError> {
+    csproj
+        .parent()
+        .filter(|directory| !directory.as_os_str().is_empty())
+        .ok_or_else(|| {
+            CliError::Other(format!(
+                "managed project has no owning directory: {}",
+                csproj.display()
+            ))
+        })
 }

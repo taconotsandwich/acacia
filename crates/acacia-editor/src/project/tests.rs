@@ -19,4 +19,5 @@ include!("tests/components.rs");
 include!("tests/import_settings.rs");
 include!("tests/aseprite_import.rs");
 include!("tests/lifecycle.rs");
+include!("tests/managed_sdk.rs");
 include!("tests/final.rs");

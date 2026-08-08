@@ -491,6 +491,8 @@ name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
  "acacia-engine-packages",
+ "acacia-scripting-build",
+ "acacia-scripting-core",
  "clap",
  "serde_json",
  "tempfile",
@@ -558,6 +560,7 @@ dependencies = [
  "acacia-paths",
  "acacia-pkg",
  "acacia-project",
+ "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-video",
@@ -764,6 +767,7 @@ dependencies = [
  "acacia-rhi-wgpu",
  "acacia-runtime",
  "acacia-script-cs",
+ "acacia-scripting-build",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-tilemap",
@@ -1740,6 +1744,7 @@ dependencies = [
  "acacia-render3d",
  "acacia-script-cs",
  "acacia-script-rs",
+ "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-storage",

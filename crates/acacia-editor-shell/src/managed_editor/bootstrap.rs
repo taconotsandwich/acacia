@@ -3,7 +3,7 @@ use std::path::Path;
 
 use super::declarations::{validate_declarations, ManagedEditorDeclarations};
 use super::paths::{editor_plugin_paths, resolve_dotnet_dir};
-use super::{required_file, ManagedEditorLoadError};
+use super::{required_file, shared_managed_editor_host, ManagedEditorLoadError};
 
 pub(super) type LoadStartupDeclarationsFn =
     unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
@@ -18,7 +18,7 @@ pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Ac
 /// pass the open project's compiled script assembly to pick up any `EditorPlugin`
 /// subclass it defines. Calling this again after the initial startup load is a
 /// supported reload: the CoreCLR host is a process-wide singleton (see
-/// `acacia_runtime::shared_coreclr_host`), and the managed
+/// `acacia_runtime::shared_coreclr_host_with_hostfxr`), and the managed
 /// `EditorPluginBootstrap.LoadStartupDeclarations` entry point disposes the
 /// previous startup session (running every loaded plugin's `OnDisable`) before
 /// re-registering builtins and re-discovering plugin types from the new path list.
@@ -32,10 +32,7 @@ pub fn load_startup_declarations(
     let plugin_paths_json =
         serde_json::to_string(&plugin_paths).map_err(ManagedEditorLoadError::PluginListEncode)?;
 
-    let host = acacia_runtime::shared_coreclr_host(
-        &runtime_config,
-        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
-    )?;
+    let host = shared_managed_editor_host(&runtime_config)?;
     let load = resolve_callback::<LoadStartupDeclarationsFn>(
         host.runtime(),
         &editor_dll,

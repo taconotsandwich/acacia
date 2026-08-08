@@ -158,6 +158,41 @@ pub fn shared_coreclr_host(
     &'static acacia_script_cs::hosting::bridge::CoreClrHost,
     acacia_script_cs::hosting::runtime::ScriptingError,
 > {
+    shared_coreclr_host_from(runtime_config, host_kind, || {
+        acacia_script_cs::hosting::bridge::CoreClrHost::init(runtime_config, host_kind)
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn shared_coreclr_host_with_hostfxr(
+    runtime_config: &std::path::Path,
+    hostfxr_path: &std::path::Path,
+    host_kind: acacia_script_cs::hosting::abi::ManagedHostKind,
+) -> Result<
+    &'static acacia_script_cs::hosting::bridge::CoreClrHost,
+    acacia_script_cs::hosting::runtime::ScriptingError,
+> {
+    shared_coreclr_host_from(runtime_config, host_kind, || {
+        acacia_script_cs::hosting::bridge::CoreClrHost::init_with_hostfxr(
+            runtime_config,
+            hostfxr_path,
+            host_kind,
+        )
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn shared_coreclr_host_from(
+    runtime_config: &std::path::Path,
+    host_kind: acacia_script_cs::hosting::abi::ManagedHostKind,
+    initialize: impl FnOnce() -> Result<
+        acacia_script_cs::hosting::bridge::CoreClrHost,
+        acacia_script_cs::hosting::runtime::ScriptingError,
+    >,
+) -> Result<
+    &'static acacia_script_cs::hosting::bridge::CoreClrHost,
+    acacia_script_cs::hosting::runtime::ScriptingError,
+> {
     let mut state = SHARED_CORECLR_HOST.lock().map_err(|_| {
         acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
             "CoreCLR host slot is poisoned".to_string(),
@@ -177,8 +212,7 @@ pub fn shared_coreclr_host(
         return Ok(state.host);
     }
 
-    let initialized =
-        acacia_script_cs::hosting::bridge::CoreClrHost::init(runtime_config, host_kind)?;
+    let initialized = initialize()?;
     let initialized = Box::leak(Box::new(initialized));
     *state = Some(SharedCoreClrHostState {
         host: initialized,

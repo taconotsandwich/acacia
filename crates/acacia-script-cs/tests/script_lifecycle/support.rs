@@ -18,12 +18,14 @@ fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let dir = fixture_dir();
-    let status = std::process::Command::new("dotnet")
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+        .expect("prepare pinned .NET SDK for ScriptTestAssembly");
+    let status = dotnet
+        .command_in(&dir)
         .arg("build")
         .arg("-c")
         .arg("Release")
         .arg("-p:AcaciaEditor=true")
-        .current_dir(&dir)
         .status()
         .expect("failed to run dotnet build");
     assert!(
@@ -34,6 +36,9 @@ fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
     let bin = dir.join("bin").join("Release").join("net10.0");
     let dll = bin.join("ScriptTestAssembly.dll");
     let config = bin.join("ScriptTestAssembly.runtimeconfig.json");
+    dotnet
+        .write_hostfxr_marker(&config)
+        .expect("record pinned hostfxr for ScriptTestAssembly");
     (dll, config)
 }
 
@@ -63,7 +68,9 @@ fn emit_woven_metadata_for_assemblies(
     let output = fixture_dir().join("obj").join(output_name);
     let rust_output = output.join("rust");
     let bin_output = output.join("bin");
-    let mut command = std::process::Command::new("dotnet");
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+        .expect("prepare pinned .NET SDK for Weaver metadata extraction");
+    let mut command = dotnet.command_in(&workspace);
     command
         .arg("run")
         .arg("-c")

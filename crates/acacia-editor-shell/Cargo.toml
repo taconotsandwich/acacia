@@ -77,6 +77,7 @@ acacia-render3d = { path = "../acacia-render3d", optional = true }
 # play mode loads native plugins + their Rust scripts.
 acacia-runtime = { path = "../acacia-runtime", features = ["scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }

@@ -118,7 +118,9 @@ mod world_boot;
 
 pub(crate) use config::RuntimeConfig;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-pub use coreclr_host::{shared_coreclr_engine_bridge_dll, shared_coreclr_host};
+pub use coreclr_host::{
+    shared_coreclr_engine_bridge_dll, shared_coreclr_host, shared_coreclr_host_with_hostfxr,
+};
 pub(crate) use error::RuntimeError;
 #[cfg(feature = "scripting")]
 pub use ffi_exports::retain_managed_pinvoke_exports;

@@ -42,7 +42,7 @@
       Lines="@(ReferencePath)"
       Overwrite="true" />
     <Exec
-      Command="dotnet &quot;@(AcaciaWeaverTool)&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
+      Command="&quot;$(DotNetHostPath)&quot; &quot;@(AcaciaWeaverTool)&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
     <Touch
       Files="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')"
       AlwaysCreate="true" />

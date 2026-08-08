@@ -12,16 +12,25 @@ pub(super) fn require_tool_in_path(tool: &str) -> Result<(), String> {
 }
 
 pub(super) fn run_status(root: &Path, program: &str, args: &[String]) -> Result<(), String> {
-    let status = Command::new(program)
-        .current_dir(root)
+    let mut command = Command::new(program);
+    command.current_dir(root);
+    run_prepared_status(program, command, args)
+}
+
+pub(super) fn run_prepared_status(
+    label: &str,
+    mut command: Command,
+    args: &[String],
+) -> Result<(), String> {
+    let status = command
         .args(args)
         .status()
-        .map_err(|err| format!("failed to start {program}: {err}"))?;
+        .map_err(|err| format!("failed to start {label}: {err}"))?;
     if status.success() {
         Ok(())
     } else {
         Err(format!(
-            "{program} {} failed with {}",
+            "{label} {} failed with {}",
             args.join(" "),
             exit_status_label(status)
         ))

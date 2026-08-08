@@ -183,9 +183,6 @@ fn build_bundle_with_options(
     }
 
     require_tool_in_path("cargo")?;
-    if requires_dotnet(&plan.artifacts) {
-        require_tool_in_path("dotnet")?;
-    }
     let headed = requires_headed_app(&plan.artifacts);
     validate_packaging_options(&options, platform, headed)?;
     let app_dir = root.join("target/dev-app/acacia.app");

@@ -19,6 +19,9 @@ use acacia_editor_play::{PlayLogLevel, PlayModeBackend};
 use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
+#[path = "support/managed_project.rs"]
+mod managed_project_support;
+
 fn copy_dir_all(src: &Path, dst: &Path) {
     std::fs::create_dir_all(dst).unwrap();
     for entry in std::fs::read_dir(src).unwrap() {
@@ -36,6 +39,7 @@ fn copy_dir_all(src: &Path, dst: &Path) {
 fn copy_scaffold_project(dst: &Path) {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/3d-minimal");
     copy_dir_all(&fixture, dst);
+    managed_project_support::enable_csharp_scripting(dst);
 }
 
 /// Engine output dir, from `ACACIA_ENGINE_DIR` or the workspace debug build.

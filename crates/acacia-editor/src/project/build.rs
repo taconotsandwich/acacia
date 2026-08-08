@@ -7,7 +7,7 @@ use crate::state::{EditorState, ScriptBehaviorEntry};
 
 use super::{
     descriptor_status_console, load_reference_editor_metadata, load_script_behavior_manifest,
-    EditorProjectError, EDITOR_SCRIPT_OUTPUT_DIR,
+    scripts::require_csharp_scripting_package, EditorProjectError, EDITOR_SCRIPT_OUTPUT_DIR,
 };
 
 #[path = "build/managed.rs"]
@@ -38,6 +38,11 @@ pub use platform::{
 pub(super) use platform::{run_streaming_command, which_on_path};
 pub(in crate::project) use process::run_cancellable_command;
 pub use process::BuildCancelHandle;
+
+fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, EditorProjectError> {
+    acacia_scripting_build::ensure_pinned_dotnet_sdk()
+        .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))
+}
 
 /// Options for a player (game) build, mapped onto the `acacia build` CLI flags.
 #[derive(Debug, Clone)]
@@ -192,6 +197,7 @@ pub fn run_build_scripts_blocking(
         return Err(EditorProjectError::BuildCancelled);
     }
     let manifest = ProjectManifest::load(project_dir)?;
+    require_csharp_scripting_package(&manifest)?;
     let package_defines = managed_package_defines_for_manifest(&manifest)?;
     // Raw workspace runs rebuild the editor-side .NET projects before compiling
     // user scripts. Bundled app runs consume the bundled DLLs instead; rebuilding
@@ -202,11 +208,11 @@ pub fn run_build_scripts_blocking(
         .as_ref()
         .is_none_or(EditorDotnetTools::can_rebuild_workspace_projects)
     {
-        ensure_source_generator_dll(cancel, project_dir)?;
-        ensure_editor_engine_dll(cancel, project_dir)?;
+        ensure_source_generator_dll(cancel)?;
+        ensure_editor_engine_dll(cancel)?;
         // Build the IL weaver before re-resolving tools so the refreshed
         // Directory.Build.props picks up its path and wires the weave target.
-        ensure_weaver_dll(cancel, project_dir)?;
+        ensure_weaver_dll(cancel)?;
         editor_dotnet_tools = resolve_editor_dotnet_tools();
     }
     // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
@@ -237,7 +243,8 @@ pub fn run_build_scripts_blocking(
         project_dir.join(".acacia-cache/script-metadata/editor-assemblies.txt");
     reset_metadata_assembly_list(&metadata_assembly_list)?;
 
-    let mut command = Command::new("dotnet");
+    let dotnet = dotnet_sdk()?;
+    let mut command = dotnet.command_in(project_dir);
     command
         .arg("build")
         .arg(&csproj)
@@ -259,7 +266,6 @@ pub fn run_build_scripts_blocking(
             "DirectoryBuildPropsPath",
             &project_dir.join("Directory.Build.props").to_string_lossy(),
         ))
-        .current_dir(project_dir)
         .env("PWD", project_dir);
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
@@ -274,6 +280,14 @@ pub fn run_build_scripts_blocking(
             stderr.trim()
         )));
     }
+
+    let runtime_config = output_dir.join(format!(
+        "{}.runtimeconfig.json",
+        scaffold::csproj_assembly_name(&csproj)
+    ));
+    dotnet
+        .write_hostfxr_marker(&runtime_config)
+        .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))?;
 
     let script_assembly_path = run_script_metadata_extraction(
         &csproj,

@@ -239,7 +239,7 @@ pub fn generate_directory_build_props(
     <WriteLinesToFile File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
                       Lines="@(ReferencePath)"
                       Overwrite="true" />
-    <Exec Command="dotnet &quot;{weaver_dll}&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
+    <Exec Command="&quot;$(DotNetHostPath)&quot; &quot;{weaver_dll}&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
     <Touch Files="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')" AlwaysCreate="true" />
   </Target>"#,
             weaver_dll = xml_escape(&weaver_dll.to_string_lossy()),
@@ -301,7 +301,7 @@ pub fn generate_directory_build_props(
                       Overwrite="true"
                       Condition="'@(_AcaciaImportCandidate)' != ''" />
     <Exec Condition="'@(_AcaciaImportCandidate)' != ''"
-          Command="dotnet &quot;{weaver_dll}&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --metadata-out &quot;$(IntermediateOutputPath)acacia-import-metadata.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;" />
+          Command="&quot;$(DotNetHostPath)&quot; &quot;{weaver_dll}&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --metadata-out &quot;$(IntermediateOutputPath)acacia-import-metadata.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;" />
     <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-originals.txt">
       <Output TaskParameter="Lines" ItemName="_AcaciaImportOriginal" />
     </ReadLinesFromFile>
