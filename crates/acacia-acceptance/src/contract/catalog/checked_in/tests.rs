@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn closed_catalog_is_approved_and_has_exact_policy_cardinality() {
     let entries = checked_in_scenario_catalog().entries();
-    assert_eq!(entries.len(), 50);
+    assert_eq!(entries.len(), 54);
     assert_eq!(
         entries
             .iter()
@@ -13,14 +13,14 @@ fn closed_catalog_is_approved_and_has_exact_policy_cardinality() {
                 .contracts()
                 .len())
             .sum::<usize>(),
-        204
+        220
     );
     assert_eq!(
         entries
             .iter()
             .map(|entry| entry.evidence_policy.negative_control_bindings().len())
             .sum::<usize>(),
-        9
+        11
     );
     for entry in entries {
         let source = reviewed_source(entry.scenario_id().as_str());
@@ -82,6 +82,10 @@ fn assert_checked_in_fixture_authority() {
         "managed-abi-marker-001|local|managed_runtime|project",
         "managed-field-boundary-001|local|managed_runtime|project",
         "managed-lifecycle-001|local|managed_runtime|project",
+        "managed-sdk-project-pin-001|local|managed_sdk|directory",
+        "managed-sdk-provision-001|local|managed_sdk|directory",
+        "managed-sdk-rejection-001|local|managed_sdk|directory",
+        "managed-sdk-rust-inert-001|local|managed_sdk|directory",
         "package-cycle-rejection-001|local|c11_package_registry|project",
         "package-diamond-resolution-001|local|c11_package_registry|project",
         "runtime-persistence-corrupt-rollback-001|local|persistence_state|project",
@@ -105,7 +109,7 @@ fn assert_checked_in_fixture_authority() {
     .collect::<BTreeSet<_>>();
 
     assert_eq!(actual, expected);
-    assert_eq!(actual.len(), 34);
+    assert_eq!(actual.len(), 38);
     assert_eq!(
         checked_in_scenario_catalog()
             .entries()
@@ -229,6 +233,18 @@ fn critical_negative_control_bindings_match_the_closed_review_packet() {
             "managed-abi-marker-001",
             "wrong-assembly-provenance",
             "assembly.provenance",
+        ),
+        (
+            "managed-sdk-provision",
+            "managed-sdk-provision-001",
+            "uses-poison-host",
+            "managed-host.executable",
+        ),
+        (
+            "managed-sdk-rejection",
+            "managed-sdk-rejection-001",
+            "publishes-untrusted-archive",
+            "provisioning.rejection",
         ),
     ]
     .map(|(scope, oracle, suffix, observation)| {

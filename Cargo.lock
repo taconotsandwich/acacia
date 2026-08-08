@@ -106,6 +106,7 @@ dependencies = [
  "acacia-window",
  "base64 0.23.1",
  "cucumber",
+ "flate2",
  "futures",
  "glam 0.30.10",
  "goblin",

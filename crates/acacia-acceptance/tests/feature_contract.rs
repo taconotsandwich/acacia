@@ -80,7 +80,7 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         &default_shared_samples_path(),
     )
     .unwrap();
-    assert_eq!(fixtures.len(), 34);
+    assert_eq!(fixtures.len(), 38);
     assert_eq!(fixtures["runtime-play-reset-001"].name, "falling_body");
     assert_eq!(fixtures["runtime-play-lifecycle-001"].name, "core");
     assert_eq!(
@@ -96,6 +96,25 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         .files
         .iter()
         .any(|file| file.relative_path == "Cargo.toml.template"));
+    assert_eq!(fixtures["managed-sdk-project-pin-001"].name, "managed_sdk");
+    assert!(fixtures["managed-sdk-project-pin-001"]
+        .files
+        .iter()
+        .any(|file| file.relative_path == "dotnet-10.0.302.sh"));
+    assert!(fixtures["managed-sdk-provision-001"]
+        .files
+        .iter()
+        .any(|file| file.relative_path == "managed-project/acacia.toml"));
+    assert!(fixtures["managed-sdk-provision-001"]
+        .files
+        .iter()
+        .any(|file| {
+            file.relative_path == "managed-project/assets/scripts/ManagedSdkFixture.csproj"
+        }));
+    assert!(fixtures["managed-sdk-provision-001"]
+        .files
+        .iter()
+        .any(|file| file.relative_path == "managed-project/assets/scripts/FixtureEntry.cs"));
     for target in targets {
         let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
         assert_eq!(partition.target(), target);
@@ -242,6 +261,19 @@ fn scenario_catalog_and_feature_inventory_match() {
             "managed-field-boundary-001",
             "managed.runtime.field-boundary",
         ),
+        ("managed-sdk-project-pin-001", "managed.sdk.project-pin"),
+        (
+            "managed-sdk-provision-001",
+            "managed.sdk.acacia-owned-provisioning",
+        ),
+        (
+            "managed-sdk-rejection-001",
+            "managed.sdk.untrusted-archive-rejection",
+        ),
+        (
+            "managed-sdk-rust-inert-001",
+            "managed.sdk.rust-project-inert",
+        ),
         ("gpu-quadrant-readback-001", "render.gpu.quadrant-readback"),
         ("gpu-resize-integrity-001", "render.gpu.resize-integrity"),
         (
@@ -299,14 +331,14 @@ fn scenario_catalog_and_feature_inventory_match() {
         catalog.entries().len(),
         "the feature inventory and closed scenario catalog must have the same cardinality"
     );
-    assert_eq!(metadata.len(), 50);
+    assert_eq!(metadata.len(), 54);
     assert_eq!(
         metadata
             .iter()
             .map(|scenario| scenario.execution_ids().len())
             .sum::<usize>(),
-        69,
-        "the 50 scenario definitions must expand to exactly 69 executable cases"
+        75,
+        "the 54 scenario definitions must expand to exactly 75 executable cases"
     );
 }
 

@@ -46,6 +46,7 @@ acacia-validation = { path = "../acacia-validation" }
 acacia-window = { path = "../acacia-window", default-features = false }
 base64.workspace = true
 cucumber = { workspace = true }
+flate2 = "=1.1.9"
 futures = { workspace = true }
 glam.workspace = true
 serde.workspace = true

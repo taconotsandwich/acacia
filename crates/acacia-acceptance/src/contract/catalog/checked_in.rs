@@ -25,6 +25,7 @@ use crate::{
 mod build_platform;
 mod editor;
 mod managed_gpu;
+mod managed_sdk;
 mod navigation;
 mod runtime_core;
 mod runtime_io;
@@ -40,12 +41,13 @@ pub fn checked_in_scenario_catalog() -> &'static ScenarioCatalog {
         entries.extend(runtime_io::entries());
         entries.extend(editor::entries());
         entries.extend(managed_gpu::entries());
+        entries.extend(managed_sdk::entries());
         entries.extend(build_platform::entries());
         entries.extend(rust_facade::entries());
         assert_eq!(
             entries.len(),
-            50,
-            "the closed Gherkin catalog has exactly 50 scenario definitions"
+            54,
+            "the closed Gherkin catalog has exactly 54 scenario definitions"
         );
         ScenarioCatalog::new(entries).expect("checked-in acceptance scenario catalog is valid")
     })
@@ -206,6 +208,12 @@ fn reviewed_input(scenario: &str) -> ScenarioInputAuthority {
         | "rust-facade-dual-dimension-001" => {
             ScenarioInputAuthority::directory(FixtureSourceKind::Local, "rust_facade")
         }
+        "managed-sdk-project-pin-001"
+        | "managed-sdk-provision-001"
+        | "managed-sdk-rejection-001"
+        | "managed-sdk-rust-inert-001" => {
+            ScenarioInputAuthority::directory(FixtureSourceKind::Local, "managed_sdk")
+        }
         _ => ScenarioInputAuthority::constructed(),
     }
 }
@@ -284,6 +292,10 @@ fn reviewed_source(scenario: &str) -> ReviewedSource {
         | "rust-facade-prerequisites-001"
         | "rust-facade-surface-001"
         | "rust-facade-dual-dimension-001" => reviewed_feature!("rust_facade.feature"),
+        "managed-sdk-project-pin-001"
+        | "managed-sdk-provision-001"
+        | "managed-sdk-rejection-001"
+        | "managed-sdk-rust-inert-001" => reviewed_feature!("managed_sdk.feature"),
         _ => panic!("checked-in scenario `{scenario}` has no reviewed feature source"),
     }
 }

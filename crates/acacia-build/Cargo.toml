@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+dotnet-sdk-acceptance = ["acacia-scripting-build/dotnet-sdk-acceptance"]
+
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-api-desc = { path = "../acacia-api-desc" }

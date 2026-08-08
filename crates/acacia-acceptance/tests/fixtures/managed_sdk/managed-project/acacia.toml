@@ -1,0 +1,9 @@
+[project]
+name = "managed-sdk-fixture"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-script-cs"]

@@ -11,6 +11,7 @@ mod reviewed_imports;
 mod reviewed_input;
 mod reviewed_loopback;
 mod reviewed_managed;
+mod reviewed_managed_sdk;
 mod reviewed_native_scripts;
 mod reviewed_navigation;
 mod reviewed_persistence;
