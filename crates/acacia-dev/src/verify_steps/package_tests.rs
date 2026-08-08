@@ -46,7 +46,7 @@ fn dev_bin_suite() -> LibtestSuite {
             LibtestOutcome::new(required, 536)
                 .with_expected_ignored(ignored)
                 .with_passed_inventory_digest(
-                    "76160217301dd236e12d2f075b0419f0b1e0a88d04a8cce2f080d7f0f0e62116",
+                    "e32c87969c6e375300bcf869652dfc126f7c437b5c8af86e0d9a61faa5f4f68e",
                 ),
         ),
     )
