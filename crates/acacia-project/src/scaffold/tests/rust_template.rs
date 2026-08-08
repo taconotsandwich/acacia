@@ -47,6 +47,7 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
         !project_path.join("game-scripts/target").exists(),
         "the scaffold must not copy a plugin crate's build directory"
     );
+    assert!(!project_path.join("global.json").exists());
 
     assert!(
         project_path.join(".acacia/imports/assets.registry").is_file(),
@@ -113,6 +114,7 @@ fn package_driven_script_rs_scaffold_keeps_the_plugin_crate() {
     assert_eq!(manifest.native_plugins["game-scripts"].path, "game-scripts");
     assert!(project_path.join("game-scripts/src/lib.rs").is_file());
     assert!(!project_path.join("assets/scripts").exists());
+    assert!(!project_path.join("global.json").exists());
 }
 
 #[test]

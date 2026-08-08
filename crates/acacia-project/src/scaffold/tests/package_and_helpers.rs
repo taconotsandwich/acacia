@@ -150,6 +150,10 @@ fn ensure_csproj_creates_when_missing() {
     assert!(project_path
         .join("assets/scripts/SampleBehaviour.cs")
         .exists());
+    assert_eq!(
+        std::fs::read(project_path.join("global.json")).unwrap(),
+        include_bytes!("../../../../../global.json")
+    );
 }
 
 #[test]
@@ -167,6 +171,65 @@ fn ensure_csproj_noop_when_exists() {
 
     let content = std::fs::read_to_string(&path).unwrap();
     assert_eq!(content, "<Project>custom</Project>");
+}
+
+#[test]
+fn exact_dotnet_global_json_is_accepted_without_replacement() {
+    for expected in [
+        include_bytes!("../../../../../global.json").as_slice(),
+        b"{\r\n  \"sdk\" : {\r\n    \"allowPrerelease\" : false,\r\n    \"rollForward\" : \"disable\",\r\n    \"version\" : \"10.0.302\"\r\n  }\r\n}\r\n".as_slice(),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("global.json");
+        std::fs::write(&path, expected).unwrap();
+
+        write_dotnet_global_json(dir.path()).unwrap();
+
+        assert_eq!(std::fs::read(path).unwrap(), expected);
+    }
+}
+
+#[test]
+fn mismatched_dotnet_global_json_is_rejected_and_preserved() {
+    let cases = [
+        (
+            "missing policy",
+            r#"{"sdk":{"version":"user-selected"}}"#,
+        ),
+        (
+            "conflicting version",
+            r#"{"sdk":{"version":"10.0.301","rollForward":"disable","allowPrerelease":false}}"#,
+        ),
+        (
+            "conflicting roll-forward policy",
+            r#"{"sdk":{"version":"10.0.302","rollForward":"latestPatch","allowPrerelease":false}}"#,
+        ),
+        (
+            "conflicting prerelease policy",
+            r#"{"sdk":{"version":"10.0.302","rollForward":"disable","allowPrerelease":true}}"#,
+        ),
+        (
+            "extra SDK policy",
+            r#"{"sdk":{"version":"10.0.302","rollForward":"disable","allowPrerelease":false,"paths":[]}}"#,
+        ),
+        (
+            "extra root policy",
+            r#"{"sdk":{"version":"10.0.302","rollForward":"disable","allowPrerelease":false},"msbuild-sdks":{}}"#,
+        ),
+    ];
+
+    for (case, custom) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("global.json");
+        std::fs::write(&path, custom).unwrap();
+
+        let error = write_dotnet_global_json(dir.path()).expect_err(case);
+
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), custom, "{case}");
+        let message = error.to_string();
+        assert!(message.contains("10.0.302"), "{case}");
+        assert!(message.contains("\"rollForward\": \"disable\""), "{case}");
+    }
 }
 
 #[test]

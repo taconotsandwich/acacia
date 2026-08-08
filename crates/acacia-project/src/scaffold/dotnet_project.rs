@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 use super::csharp_project_namespace;
 use super::templates::*;
@@ -426,6 +429,7 @@ pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectE
     let scripts_dir = project_dir.join("assets/scripts");
     let namespace = csharp_project_namespace(name);
     let csproj_path = scripts_dir.join(format!("{}.csproj", namespace));
+    write_dotnet_global_json(project_dir)?;
 
     if csproj_path.exists() {
         return Ok(csproj_path);
@@ -451,6 +455,29 @@ pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectE
     }
 
     Ok(csproj_path)
+}
+
+pub fn write_dotnet_global_json(project_dir: &Path) -> Result<(), ProjectError> {
+    let path = project_dir.join("global.json");
+    match std::fs::read(&path) {
+        Ok(contents) if has_pinned_dotnet_sdk_policy(&contents) => return Ok(()),
+        Ok(_) => {
+            return Err(ProjectError::Other(format!(
+                "existing {} does not match Acacia's pinned .NET SDK configuration; expected:\n{}",
+                path.display(),
+                PINNED_GLOBAL_JSON.trim_end()
+            )))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)?;
+    file.write_all(PINNED_GLOBAL_JSON.as_bytes())?;
+    Ok(())
 }
 
 /// Generate the project-specific audio bus ID surface from settings/project/audio_mixer.toml.

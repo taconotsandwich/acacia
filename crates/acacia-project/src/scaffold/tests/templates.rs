@@ -370,6 +370,14 @@ fn package_driven_scaffold_writes_managed_package_defines() {
     )
     .unwrap();
 
+    let global_json_path = project_path.join("global.json");
+    let generated_pin = std::fs::read(&global_json_path).unwrap();
+    write_dotnet_global_json(&project_path).unwrap();
+    assert_eq!(
+        std::fs::read(global_json_path).unwrap(),
+        generated_pin,
+        "the generated managed SDK pin must be semantically accepted without replacement"
+    );
     let content = std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap();
     assert!(content.contains("<AcaciaEnginePackageDefines>"));
     assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));

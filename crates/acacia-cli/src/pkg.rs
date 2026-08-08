@@ -317,6 +317,8 @@ pub fn cmd_pkg_new(name: &str) -> Result<(), CliError> {
     std::fs::create_dir_all(dir.join("assets"))?;
     std::fs::create_dir_all(dir.join("node_assets"))?;
     std::fs::create_dir_all(dir.join(format!("dotnet/{pascal_name}")))?;
+    acacia_project::scaffold::write_dotnet_global_json(dir)
+        .map_err(|error| CliError::Other(error.to_string()))?;
 
     std::fs::write(
         dir.join("package.toml"),

@@ -31,6 +31,14 @@ fn cmd_pkg_new_creates_scaffold() {
     assert!(pkg_path.join("assets").is_dir());
     assert!(pkg_path.join("node_assets").is_dir());
     assert!(pkg_path.join("dotnet/MyPackage/MyPackage.csproj").exists());
+    let global_json_path = pkg_path.join("global.json");
+    let generated_pin = std::fs::read(&global_json_path).unwrap();
+    acacia_project::scaffold::write_dotnet_global_json(&pkg_path).unwrap();
+    assert_eq!(
+        std::fs::read(global_json_path).unwrap(),
+        generated_pin,
+        "the generated managed SDK pin must be semantically accepted without replacement"
+    );
     assert!(pkg_path.join(".gitignore").exists());
 
     let manifest_str = std::fs::read_to_string(pkg_path.join("package.toml")).unwrap();

@@ -15,7 +15,7 @@ mod templates;
 pub use dotnet_project::{
     collect_csprojs, csproj_assembly_name, ensure_csproj, ensure_sln,
     generate_directory_build_props, generate_project_audio_buses, resolve_entry_csproj,
-    EntryProjectError,
+    write_dotnet_global_json, EntryProjectError,
 };
 pub use sample_templates::{
     bundled_template_presets, default_template_id, sample_project_path, template_project_packages,
@@ -244,6 +244,7 @@ fn finalize_sample_project(
     rust_project::rewrite_native_plugin_dependency_paths(project_dir, template_dir)?;
 
     if project_has_csharp(project_dir)? {
+        write_dotnet_global_json(project_dir)?;
         let namespace = csharp_project_namespace(name);
         if project_dir
             .join("settings/project/audio_mixer.toml")
@@ -420,6 +421,7 @@ fn create_project_package_driven(
 
     let namespace = csharp_project_namespace(name);
     if scaffold_csharp {
+        write_dotnet_global_json(project_dir)?;
         std::fs::write(
             project_dir.join(format!("assets/scripts/{}.csproj", namespace)),
             DEFAULT_CSPROJ.replace("{namespace}", &namespace),

@@ -1556,6 +1556,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-engine-packages",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.19",
  "toml 0.8.23",
