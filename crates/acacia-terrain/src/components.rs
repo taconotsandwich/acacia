@@ -70,15 +70,30 @@ impl Default for TerrainStreamingSource {
 /// `grid_size` and `tile_world_size` mirror fields from the referenced
 /// [`TerrainData`] asset so streaming/distance code does not have to
 /// dereference the handle on every tick.
-#[derive(Debug, Clone, Component)]
+///
+/// The authored keys come from this field list. Fields whose Rust value spans
+/// several keys name their node-file adapter explicitly, so the descriptor,
+/// encoder and decoder cannot drift apart.
+#[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.terrain.Terrain",
+    category = Rendering,
+    dimension = Requires3D
+)]
 pub struct Terrain {
     /// Asset handle resolved against the loader catalog. Until the
     /// asset is loaded, cached fields default to placeholders supplied
     /// by the loader (next slice).
+    #[node_component(rename = "TerrainData")]
     pub terrain_data: Handle<TerrainData>,
     /// Cached copy of [`TerrainData::grid_size`].
+    #[node_component(
+        rename = "GridSize",
+        group = crate::node_descriptor::GridSizeKeys
+    )]
     pub grid_size: UVec2,
     /// Cached copy of [`TerrainData::tile_world_size`].
+    #[node_component(rename = "TileWorldSize")]
     pub tile_world_size: f32,
     /// World-space XZ offset for the `(0, 0)` tile corner. Defaults
     /// to `Vec2::ZERO` so existing scenes keep their behaviour;
@@ -88,13 +103,17 @@ pub struct Terrain {
     /// math — every world-coordinate consumer subtracts (for
     /// streaming + sampling) or adds (for physics + rendering) this
     /// offset internally.
+    #[node_component(
+        rename = "WorldOrigin",
+        group = crate::node_descriptor::WorldOriginKeys
+    )]
     pub world_origin_xz: glam::Vec2,
-    /// Streaming distances and memory budget.
-    pub streaming_config: StreamingConfig,
     /// Number of clipmap LOD rings (spec default: 6).
+    #[node_component(rename = "ClipmapLevels", default = 6)]
     pub clipmap_levels: u32,
     /// Vertices per ring edge for the shared clipmap grid mesh
     /// (spec default: 64).
+    #[node_component(rename = "ClipmapBaseResolution", default = 64)]
     pub clipmap_base_resolution: u32,
     /// Vertices per tile edge for the Rapier heightfield collider.
     ///
@@ -107,7 +126,14 @@ pub struct Terrain {
     /// itself as the floor when halving would underflow). A value
     /// greater than the source `heightmap_resolution` is clamped down
     /// to it so the collider never oversamples.
+    #[node_component(rename = "CollisionResolution")]
     pub collision_resolution: u32,
+    /// Streaming distances and memory budget.
+    #[node_component(
+        rename = "Streaming",
+        group = crate::node_descriptor::StreamingConfigTable
+    )]
+    pub streaming_config: StreamingConfig,
 }
 
 /// Inputs to the [`crate::TileState`] machine driven by the streaming

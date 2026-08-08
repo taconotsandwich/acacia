@@ -1,7 +1,14 @@
 use super::*;
+use acacia_core::AssetId;
 use acacia_ecs::World;
+use acacia_loader::Handle;
 use acacia_node::node_component::equivalence::{descriptor_report, value_report};
 use acacia_node::NodeComponent;
+use glam::{UVec2, Vec2};
+
+use crate::data::TerrainData;
+
+const SCHEMA_NAME: &str = Terrain::COMPONENT_NAME;
 
 /// The registry name for the streaming source now lives on the derive.
 const SOURCE_SCHEMA_NAME: &str = TerrainStreamingSource::COMPONENT_NAME;

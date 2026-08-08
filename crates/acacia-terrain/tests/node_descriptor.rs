@@ -8,11 +8,40 @@
 //! a correct `Terrain` component that the rest of the engine then
 //! drives as normal.
 
+use std::collections::BTreeSet;
+
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::NodeComponentRegistry;
 use acacia_terrain::{register_terrain_descriptor, StreamingConfig, Terrain};
 use glam::{UVec2, Vec2};
+
+const TERRAIN_KEYS: &[&str] = &[
+    "TerrainData",
+    "GridSizeX",
+    "GridSizeY",
+    "TileWorldSize",
+    "WorldOriginX",
+    "WorldOriginZ",
+    "ClipmapLevels",
+    "ClipmapBaseResolution",
+    "CollisionResolution",
+    "Streaming",
+];
+
+const STREAMING_KEYS: &[&str] = &[
+    "LoadDistance",
+    "HysteresisMargin",
+    "MemoryBudgetMb",
+    "MaxConcurrentLoads",
+    "MipStreaming",
+];
+
+fn assert_exact_keys(table: &acacia_binary::Table, expected: &[&str]) {
+    let actual = table.keys().map(String::as_str).collect::<BTreeSet<_>>();
+    let expected = expected.iter().copied().collect::<BTreeSet<_>>();
+    assert_eq!(actual, expected);
+}
 
 /// Parses the inner table value of a `[node.components.Terrain]` block.
 /// In a real node-file load this is what `acacia_node::load_node`
@@ -62,10 +91,18 @@ LoadDistance = 2000.0
 HysteresisMargin = 256.0
 MemoryBudgetMb = 768
 MaxConcurrentLoads = 6
+MipStreaming = false
 "#
     );
 
     let value = parse_terrain_component_table(&toml_text);
+    let authored_table = value.as_table().expect("Terrain value is a table");
+    assert_exact_keys(authored_table, TERRAIN_KEYS);
+    let authored_streaming = authored_table
+        .get("Streaming")
+        .and_then(acacia_binary::Value::as_table)
+        .expect("Streaming value is a table");
+    assert_exact_keys(authored_streaming, STREAMING_KEYS);
 
     let (mut world, registry) = fresh_world_and_registry();
     let entity = world.spawn();
@@ -98,6 +135,22 @@ MaxConcurrentLoads = 6
     assert!((terrain.streaming_config.hysteresis_margin - 256.0).abs() < 1e-5);
     assert_eq!(terrain.streaming_config.memory_budget_mb, 768);
     assert_eq!(terrain.streaming_config.max_concurrent_loads, 6);
+    assert!(!terrain.streaming_config.mip_streaming);
+
+    let encoded = (descriptor
+        .serialize_fn
+        .as_ref()
+        .expect("authoring encoder is registered"))(&world, entity)
+    .expect("Terrain encodes")
+    .expect("entity carries Terrain");
+    let encoded_table = encoded.as_table().expect("encoded Terrain is a table");
+    assert_exact_keys(encoded_table, TERRAIN_KEYS);
+    let encoded_streaming = encoded_table
+        .get("Streaming")
+        .and_then(acacia_binary::Value::as_table)
+        .expect("encoded Streaming value is a table");
+    assert_exact_keys(encoded_streaming, STREAMING_KEYS);
+    assert_eq!(encoded, value, "every authored key and value round-trips");
 }
 
 #[test]
