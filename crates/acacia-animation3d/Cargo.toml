@@ -10,6 +10,7 @@ authoring = [
     "runtime",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
+    "acacia-loader/authoring",
     "acacia-node/authoring",
 ]
 editor = []
@@ -51,7 +52,6 @@ glam = { workspace = true }
 serde = { workspace = true }
 bytemuck = { workspace = true }
 thiserror = { workspace = true }
-half = { workspace = true }
 bincode = { workspace = true }
 uuid = { workspace = true }
 

@@ -46,8 +46,18 @@ impl AssetLoader for SkinLoader {
     }
 }
 
-#[derive(Debug, Clone, Component, Serialize, Deserialize)]
+#[derive(Debug, Clone, Component, Serialize, Deserialize, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.SkinningData",
+    category = Animation,
+    classification = hidden_serializable,
+    dimension = Requires3D
+)]
 pub struct SkinningData {
+    #[node_component(
+        rename = "BoneCount",
+        group = crate::node_descriptors::SkinningBoneCountKey
+    )]
     pub matrices: Vec<Mat4>,
 }
 

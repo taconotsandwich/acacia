@@ -46,7 +46,10 @@ impl<'a> Builder<'a> {
         color_space: ColorSpace,
     ) -> (Option<TextureBinding>, Option<TextureSampler>) {
         if let Some(id) = override_id {
-            return (Some(self.bind_resolved(id)), None);
+            return (
+                Some(self.doc.bind_resolved(&mut self.texture_by_asset, id)),
+                None,
+            );
         }
         self.bind_map_texture(map, color_space)
     }
@@ -76,7 +79,7 @@ impl<'a> Builder<'a> {
         let sampler = texture_sampler(texture);
         let reference = texture_reference(texture);
         if let Some(id) = settings.texture_asset_id(&reference) {
-            let index = self.intern_resolved(id);
+            let index = self.doc.intern_resolved(&mut self.texture_by_asset, id);
             self.doc.textures[index].sampler = Some(sampler);
             return (Some(TextureBinding::Texture(index)), Some(sampler));
         }
@@ -143,24 +146,6 @@ impl<'a> Builder<'a> {
                 divergent.join(", ")
             ));
         }
-    }
-
-    fn bind_resolved(&mut self, id: AssetId) -> TextureBinding {
-        TextureBinding::Texture(self.intern_resolved(id))
-    }
-
-    fn intern_resolved(&mut self, id: AssetId) -> usize {
-        if let Some(&index) = self.texture_by_asset.get(&id) {
-            return index;
-        }
-        let index = self.doc.textures.len();
-        self.doc.textures.push(ModelTexture {
-            source: TextureSource::Asset { asset_id: id },
-            sampler: None,
-            color_space: ColorSpace::Srgb,
-        });
-        self.texture_by_asset.insert(id, index);
-        index
     }
 
     fn intern_embedded(

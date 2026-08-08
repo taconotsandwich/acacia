@@ -1,6 +1,6 @@
 use acacia_navigation::NavigationWorld;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::FfiVec3;
 
 use super::FfiNavMeshStats;
@@ -20,11 +20,7 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
     out_ids: *mut u32,
     out_capacity: u32,
 ) -> i32 {
-    let ids = match with_world(|world| {
-        world
-            .get_resource::<NavigationWorld>()
-            .map(|nav| nav.loaded_agent_types())
-    }) {
+    let ids = match read_resource_optional::<NavigationWorld, _>(|nav| nav.loaded_agent_types()) {
         Some(Some(ids)) => ids,
         Some(None) => {
             set_last_error("NavigationWorld resource not found");
@@ -64,13 +60,11 @@ pub unsafe extern "C" fn acacia_nav_debug_get_stats(
     if out_stats.is_null() {
         return 0;
     }
-    let stats = match with_world(|world| {
-        world
-            .get_resource::<NavigationWorld>()
-            .and_then(|nav| nav.navmesh_stats(agent_type_id))
+    let stats = match read_resource_optional::<NavigationWorld, _>(|nav| {
+        nav.navmesh_stats(agent_type_id)
     }) {
-        Some(Some(stats)) => stats,
-        Some(None) => return 0,
+        Some(Some(Some(stats))) => stats,
+        Some(Some(None)) | Some(None) => return 0,
         None => {
             set_last_error("no world pointer set");
             return 255;

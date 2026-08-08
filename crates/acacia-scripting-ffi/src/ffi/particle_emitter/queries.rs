@@ -1,5 +1,5 @@
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::ffi::access::read_component_or_report;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 #[cfg(feature = "acacia-particles3d")]
 use acacia_vfx::emitter::ParticleEmitter;
@@ -20,25 +20,12 @@ pub unsafe extern "C" fn acacia_particle_emitter_is_playing(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(emitter) = world.get_component::<ParticleEmitter>(e) else {
-            set_last_error("entity has no ParticleEmitter");
-            return StatusCode::ComponentNotFound;
-        };
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<ParticleEmitter, _>(e, "entity has no ParticleEmitter", |emitter| {
         unsafe { *out_playing = FfiBool::from(emitter.is_playing()) };
         StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
@@ -55,25 +42,16 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_is_playing(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(emitter) = world.get_component::<ParticleEmitter2D>(e) else {
-            set_last_error("entity has no ParticleEmitter2D");
-            return StatusCode::ComponentNotFound;
-        };
-        unsafe { *out_playing = FfiBool::from(emitter.is_playing()) };
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<ParticleEmitter2D, _>(
+        e,
+        "entity has no ParticleEmitter2D",
+        |emitter| {
+            unsafe { *out_playing = FfiBool::from(emitter.is_playing()) };
+            StatusCode::Ok
+        },
+    )
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
@@ -90,25 +68,12 @@ pub unsafe extern "C" fn acacia_particle_emitter_get_particle_count(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(emitter) = world.get_component::<ParticleEmitter>(e) else {
-            set_last_error("entity has no ParticleEmitter");
-            return StatusCode::ComponentNotFound;
-        };
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<ParticleEmitter, _>(e, "entity has no ParticleEmitter", |emitter| {
         unsafe { *out_count = emitter.particle_count() };
         StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
@@ -125,23 +90,14 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_get_particle_count(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(emitter) = world.get_component::<ParticleEmitter2D>(e) else {
-            set_last_error("entity has no ParticleEmitter2D");
-            return StatusCode::ComponentNotFound;
-        };
-        unsafe { *out_count = emitter.particle_count() };
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<ParticleEmitter2D, _>(
+        e,
+        "entity has no ParticleEmitter2D",
+        |emitter| {
+            unsafe { *out_count = emitter.particle_count() };
+            StatusCode::Ok
+        },
+    )
+    .unwrap_or_else(|status| status)
 }

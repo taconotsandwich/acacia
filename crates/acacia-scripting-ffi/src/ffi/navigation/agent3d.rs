@@ -8,51 +8,21 @@ use super::*;
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_set_destination(entity: FfiEntity, target: FfiVec3) -> u8 {
     let e = entity_or_default(entity);
-    with_world_mut(|world| {
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return FFI_ERROR;
-        }
-        match world.get_component_mut::<NavMeshAgent>(e) {
-            Some(agent) => ffi_bool(agent.set_destination(vec3_from_ffi(target))),
-            None => {
-                set_last_error("entity has no NavMeshAgent");
-                FFI_ERROR
-            }
-        }
+    write_component_or_report::<NavMeshAgent, _>(e, "entity has no NavMeshAgent", |agent| {
+        ffi_bool(agent.set_destination(vec3_from_ffi(target)))
     })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        FFI_ERROR
-    })
+    .unwrap_or(FFI_ERROR)
 }
 
 /// Cancel the active path on the entity's NavMeshAgent.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
-    match with_world_mut(|world| {
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<NavMeshAgent>(e) {
-            Some(agent) => {
-                agent.reset_path();
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no NavMeshAgent");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    write_component_or_report::<NavMeshAgent, _>(e, "entity has no NavMeshAgent", |agent| {
+        agent.reset_path();
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// Move the entity by a relative offset, without touching its
@@ -95,28 +65,11 @@ pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> S
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
     let e = entity_or_default(entity);
-    match with_world_mut(|world| {
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<NavMeshAgent>(e) {
-            Some(agent) => {
-                agent.warp(vec3_from_ffi(position));
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no NavMeshAgent");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    write_component_or_report::<NavMeshAgent, _>(e, "entity has no NavMeshAgent", |agent| {
+        agent.warp(vec3_from_ffi(position));
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// Mark the active off-mesh link traversal complete on the entity's
@@ -124,28 +77,11 @@ pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) ->
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
-    match with_world_mut(|world| {
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<NavMeshAgent>(e) {
-            Some(agent) => {
-                agent.complete_off_mesh_link();
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no NavMeshAgent");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    write_component_or_report::<NavMeshAgent, _>(e, "entity has no NavMeshAgent", |agent| {
+        agent.complete_off_mesh_link();
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// Read the current velocity of the entity's NavMeshAgent.

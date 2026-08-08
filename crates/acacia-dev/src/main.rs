@@ -17,6 +17,7 @@ mod coverage;
 mod deny;
 mod engine_packages;
 mod formal;
+mod git_source_files;
 mod import_artifacts;
 mod inspect;
 mod line_cap;
@@ -109,6 +110,31 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         other => Err(format!("unknown command '{other}'")),
     }
+}
+
+fn prepare_help_alias_args(
+    command: &str,
+    args: &[String],
+    value_options: &[&str],
+) -> Result<Vec<String>, String> {
+    let mut args_to_check = args.iter();
+    while let Some(arg) = args_to_check.next() {
+        if value_options.contains(&arg.as_str()) {
+            args_to_check.next();
+        } else if arg == "--" {
+            return Err(format!("unknown {command} option '--'"));
+        }
+    }
+    Ok(acacia_dev_bundle::prepare_clap_args(args, value_options)
+        .into_iter()
+        .map(|arg| {
+            if arg == "help" {
+                "--help".to_string()
+            } else {
+                arg
+            }
+        })
+        .collect())
 }
 
 fn workspace_root() -> Result<PathBuf, String> {
@@ -302,7 +328,11 @@ fn collect_generated_csharp_files(
             continue;
         };
         let path = entry.path();
-        if path.is_dir() {
+        if entry
+            .file_type()
+            .map_err(|err| format!("read dir {}: {err}", dir.display()))?
+            .is_dir()
+        {
             if name == "bin" || name == "obj" {
                 continue;
             }
@@ -351,25 +381,26 @@ fn print_actions_help() {
     println!("  --help      show this help");
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, clap::Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
 struct ActionOptions {
+    #[arg(long)]
     coverage: bool,
+    #[arg(long)]
     json: bool,
+    #[arg(long)]
     help: bool,
 }
 
 impl ActionOptions {
     fn parse(args: Vec<String>) -> Result<Self, String> {
-        let mut options = Self::default();
-        for arg in args {
-            match arg.as_str() {
-                "--coverage" => options.coverage = true,
-                "--json" => options.json = true,
-                "help" | "-h" | "--help" => options.help = true,
-                other => return Err(format!("unknown actions option '{other}'")),
-            }
-        }
-        Ok(options)
+        let clap_args = prepare_help_alias_args("actions", &args, &[])?;
+        acacia_dev_bundle::parse_clap("actions", &clap_args)
     }
 }
 

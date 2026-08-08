@@ -3,7 +3,7 @@ use acacia_loader::handle::UntypedHandle;
 use acacia_loader::{AssetServer, HandleState};
 
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiTransform3D, StatusCode};
 
 fn loaded_node_asset(handle: u64) -> Result<acacia_node::NodeFile, String> {
@@ -47,20 +47,16 @@ pub unsafe extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: *const u8) -> 
     let bytes = std::slice::from_raw_parts(asset_id_ptr, 16);
     let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
 
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(server) => server,
-            None => {
-                set_last_error("AssetServer not found");
-                return 0;
-            }
-        };
-
+    match read_resource_optional::<AssetServer, _>(|server| {
         let handle = server.load::<acacia_node::NodeAsset>(id);
         let untyped = UntypedHandle::from_typed(&handle);
         crate::ffi::asset::alloc_asset_handle(untyped)
     }) {
-        Some(handle) => handle,
+        Some(Some(handle)) => handle,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            0
+        }
         None => {
             set_last_error("no world pointer set");
             0

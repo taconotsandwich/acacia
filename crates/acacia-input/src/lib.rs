@@ -1,5 +1,4 @@
 pub mod accessibility;
-pub mod action;
 pub mod config;
 pub mod context;
 pub mod control_path;
@@ -64,6 +63,33 @@ impl Default for InputSettings {
     }
 }
 
+#[derive(Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(default)]
+struct InputSettingsFields {
+    default_scheme: Option<String>,
+    log_capacity: usize,
+}
+
+impl Default for InputSettingsFields {
+    fn default() -> Self {
+        let settings = InputSettings::default();
+        Self {
+            default_scheme: settings.default_scheme,
+            log_capacity: settings.log_capacity,
+        }
+    }
+}
+
+impl From<&InputSettings> for InputSettingsFields {
+    fn from(settings: &InputSettings) -> Self {
+        Self {
+            default_scheme: settings.default_scheme.clone(),
+            log_capacity: settings.log_capacity,
+        }
+    }
+}
+
 impl Resource for InputSettings {}
 
 impl InputSettings {
@@ -96,28 +122,20 @@ impl InputSettings {
         let Some(map_table) = self.action_map.as_ref() else {
             return Ok(None);
         };
-        let mut input_table = map_table.clone();
-        if !input_table.contains_key("default_scheme") {
-            if let Some(scheme) = &self.default_scheme {
-                input_table.insert("default_scheme".to_string(), Value::String(scheme.clone()));
-            }
+        let mut config: crate::config::InputConfig =
+            acacia_binary::from_value(Value::Table(map_table.clone())).map_err(|error| {
+                SettingsError::InvalidValue {
+                    field: "input".to_string(),
+                    message: crate::config::InputConfigError::from(error).to_string(),
+                }
+            })?;
+        if config.default_scheme.is_none() {
+            config.default_scheme.clone_from(&self.default_scheme);
         }
-        if !input_table.contains_key("log_capacity") {
-            let capacity =
-                i64::try_from(self.log_capacity).map_err(|_| SettingsError::InvalidValue {
-                    field: "log_capacity".to_string(),
-                    message: format!("{} is outside the i64 range", self.log_capacity),
-                })?;
-            input_table.insert("log_capacity".to_string(), Value::Integer(capacity));
+        if config.log_capacity.is_none() {
+            config.log_capacity = Some(self.log_capacity);
         }
-        let mut wrapped = Table::new();
-        wrapped.insert("input".to_string(), Value::Table(input_table));
-        crate::config::InputConfig::from_value(Value::Table(wrapped))
-            .map(Some)
-            .map_err(|error| SettingsError::InvalidValue {
-                field: "input".to_string(),
-                message: error.to_string(),
-            })
+        Ok(Some(config))
     }
 }
 
@@ -125,47 +143,32 @@ impl SettingsProvider for InputSettings {
     const KEY: &'static str = "input";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        let defaults = Self::default();
-
-        let default_scheme = match table.get("default_scheme") {
-            None => defaults.default_scheme,
-            Some(value) => {
-                let scheme = value.as_str().ok_or_else(|| SettingsError::InvalidValue {
+        if let Some(value) = table.get("default_scheme") {
+            let Value::String(scheme) = value else {
+                return Err(SettingsError::InvalidValue {
                     field: "default_scheme".to_string(),
                     message: "expected a string".to_string(),
-                })?;
-                if scheme.trim().is_empty() {
-                    return Err(SettingsError::InvalidValue {
-                        field: "default_scheme".to_string(),
-                        message: "scheme name cannot be empty".to_string(),
-                    });
-                }
-                Some(scheme.to_string())
+                });
+            };
+            if scheme.trim().is_empty() {
+                return Err(SettingsError::InvalidValue {
+                    field: "default_scheme".to_string(),
+                    message: "scheme name cannot be empty".to_string(),
+                });
             }
-        };
+        }
 
-        let log_capacity = match table.get("log_capacity") {
-            None => defaults.log_capacity,
-            Some(value) => {
-                let raw = value
-                    .as_integer()
-                    .ok_or_else(|| SettingsError::InvalidValue {
-                        field: "log_capacity".to_string(),
-                        message: "expected an integer".to_string(),
-                    })?;
-                let capacity = usize::try_from(raw).map_err(|_| SettingsError::InvalidValue {
-                    field: "log_capacity".to_string(),
-                    message: format!("{raw} is outside the usize range"),
-                })?;
-                if capacity == 0 {
-                    return Err(SettingsError::InvalidValue {
-                        field: "log_capacity".to_string(),
-                        message: "must be greater than zero".to_string(),
-                    });
-                }
-                capacity
-            }
-        };
+        let fields = acacia_binary::from_value::<InputSettingsFields>(Value::Table(table.clone()))
+            .map_err(|error| SettingsError::InvalidValue {
+                field: "log_capacity".to_string(),
+                message: error.to_string(),
+            })?;
+        if fields.log_capacity == 0 {
+            return Err(SettingsError::InvalidValue {
+                field: "log_capacity".to_string(),
+                message: "must be greater than zero".to_string(),
+            });
+        }
 
         let action_map = match table.get("input") {
             None => None,
@@ -181,8 +184,8 @@ impl SettingsProvider for InputSettings {
         };
 
         Ok(Self {
-            default_scheme,
-            log_capacity,
+            default_scheme: fields.default_scheme,
+            log_capacity: fields.log_capacity,
             action_map,
         })
     }
@@ -224,18 +227,10 @@ impl AuthoringSettingsProvider for InputSettings {
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         self.validate()?;
-        let mut table = Table::new();
-
-        if let Some(scheme) = &self.default_scheme {
-            table.insert("default_scheme".to_string(), Value::String(scheme.clone()));
-        }
-
-        let log_capacity =
-            i64::try_from(self.log_capacity).map_err(|_| SettingsError::InvalidValue {
-                field: "log_capacity".to_string(),
-                message: format!("{} is outside the i64 range", self.log_capacity),
-            })?;
-        table.insert("log_capacity".to_string(), Value::Integer(log_capacity));
+        let Value::Table(mut table) = acacia_binary::to_value(InputSettingsFields::from(self))?
+        else {
+            unreachable!("a serialized settings struct is always a table")
+        };
 
         if let Some(map) = &self.action_map {
             table.insert("input".to_string(), Value::Table(map.clone()));

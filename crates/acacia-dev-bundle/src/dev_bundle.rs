@@ -28,12 +28,14 @@ mod stage;
 
 use acacia_engine_packages::BundleArtifact;
 
+use crate::target_platform::TargetPlatform;
+
 #[cfg(test)]
 use cargo::bundle_cargo_args;
 use cargo::{binary_name, build_bundle_bins, cargo_target_dir};
 use dotnet::{build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
-use options::{print_build_bundle_help, BuildBundleOptions, DesktopTargetPlatform};
+use options::{print_build_bundle_help, BuildBundleOptions};
 use package::{package_macos_app, package_tarball, MacosPackageOptions};
 use plan::prepare_bundle_plan;
 pub use plan::BuildSelectorSource;
@@ -192,10 +194,10 @@ fn build_bundle_with_options(
         remove_dir_if_exists(&app_dir)?;
         remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher.app"))?;
         for target in [
-            DesktopTargetPlatform::Fedora,
-            DesktopTargetPlatform::MacOs,
-            DesktopTargetPlatform::SteamOs,
-            DesktopTargetPlatform::Ubuntu,
+            TargetPlatform::Fedora,
+            TargetPlatform::MacOs,
+            TargetPlatform::SteamOs,
+            TargetPlatform::Ubuntu,
         ] {
             remove_dir_if_exists(&target_bundle_dir(&root, target))?;
         }
@@ -242,7 +244,7 @@ fn build_bundle_with_options(
             artifacts: &plan.artifacts,
         };
         match target {
-            DesktopTargetPlatform::MacOs => {
+            TargetPlatform::MacOs => {
                 stage_macos_acacia_bundle(&app_dir, stage)?;
                 // TCC keys an app's grant on (CFBundleIdentifier, designated
                 // requirement). `dev.acacia` matches the launcher bundle's
@@ -277,7 +279,7 @@ fn build_bundle_with_options(
             dotnet_config,
             &plan.artifacts,
         )?;
-        if target == DesktopTargetPlatform::MacOs {
+        if target == TargetPlatform::MacOs {
             // Same stable-identity signing for the headless macOS CLI bundle so
             // its TCC grants survive rebuilds.
             sign_dev_binaries(
@@ -318,7 +320,7 @@ fn build_bundle_with_options(
     })
 }
 
-fn target_bundle_dir(root: &std::path::Path, target: DesktopTargetPlatform) -> PathBuf {
+fn target_bundle_dir(root: &std::path::Path, target: TargetPlatform) -> PathBuf {
     root.join("target/dev-bundle")
         .join(format!("acacia-{}", target.id()))
 }
@@ -326,10 +328,10 @@ fn target_bundle_dir(root: &std::path::Path, target: DesktopTargetPlatform) -> P
 fn remove_alternate_macos_stage(
     root: &std::path::Path,
     app_dir: &std::path::Path,
-    target: DesktopTargetPlatform,
+    target: TargetPlatform,
     headed: bool,
 ) -> Result<(), String> {
-    if target != DesktopTargetPlatform::MacOs {
+    if target != TargetPlatform::MacOs {
         return Ok(());
     }
     if headed {

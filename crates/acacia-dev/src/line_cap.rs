@@ -1,8 +1,4 @@
-use std::{
-    collections::BTreeSet,
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::path::{Path, PathBuf};
 
 const LINE_CAP: usize = 640;
 const GENERATED_EXEMPTIONS: [&str; 5] = [
@@ -169,37 +165,17 @@ fn legacy_index(path: &Path) -> Option<usize> {
 }
 
 fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let output = Command::new("git")
-        .current_dir(root)
-        .args([
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-        ])
-        .output()
-        .map_err(|err| format!("list workspace files: {err}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "list workspace files failed with {}",
-            output.status
-        ));
-    }
-
-    let mut files = BTreeSet::new();
-    for bytes in output.stdout.split(|byte| *byte == 0) {
-        if bytes.is_empty() {
-            continue;
-        }
-        let relative = PathBuf::from(
-            std::str::from_utf8(bytes)
-                .map_err(|_| "git returned a non-UTF-8 workspace path".to_string())?,
-        );
-        if root.join(&relative).is_file() && is_source(&relative) {
-            files.insert(relative);
-        }
-    }
+    let files = crate::git_source_files::enumerate(
+        root,
+        [],
+        "list workspace files",
+        "git returned a non-UTF-8 workspace path",
+        |command| command.output(),
+        |relative| {
+            let relative = PathBuf::from(relative);
+            (root.join(&relative).is_file() && is_source(&relative)).then_some(relative)
+        },
+    )?;
     Ok(files.into_iter().collect())
 }
 

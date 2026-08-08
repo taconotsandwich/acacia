@@ -277,6 +277,8 @@ toml = { workspace = true, features = ["parse", "display"] }
 ureq.workspace = true
 
 [dev-dependencies]
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["native-importer"] }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-mesh = { path = "../acacia-mesh" }
 insta = { workspace = true }

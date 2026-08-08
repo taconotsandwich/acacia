@@ -7,7 +7,10 @@ fn parses_actions_options() {
     let help = ActionOptions::parse(vec!["help".into()]).unwrap();
     assert!(help.help);
 
-    assert!(ActionOptions::parse(vec!["--bad".into()]).is_err());
+    let error = ActionOptions::parse(vec!["--bad".into()]).unwrap_err();
+    assert_eq!(error, "actions: unexpected argument '--bad' found");
+    assert!(!error.contains("Usage:"));
+    assert!(ActionOptions::parse(vec!["--help".into(), "--bad".into()]).is_err());
 }
 
 #[test]
@@ -25,12 +28,25 @@ fn rejects_command_alias_flags() {
 
 #[test]
 fn plan_rejects_check_only_options() {
-    assert!(VerifyOptions::parse_plan(vec!["--keep-going".into()]).is_err());
-    assert!(VerifyOptions::parse_plan(vec!["--all".into()]).is_err());
-    assert!(VerifyOptions::parse_plan(vec!["--no-cache".into()]).is_err());
-    assert!(VerifyOptions::parse_plan(vec!["--no-prewarm".into()]).is_err());
-    assert!(VerifyOptions::parse_plan(vec!["--log-dir=target/logs".into()]).is_err());
+    for option in [
+        "--keep-going",
+        "--all",
+        "--no-cache",
+        "--no-prewarm",
+        "--log-dir=target/logs",
+    ] {
+        assert_eq!(
+            VerifyOptions::parse_plan(vec![option.into()]).unwrap_err(),
+            format!("unknown plan option '{option}'")
+        );
+    }
     assert!(VerifyOptions::parse_plan(vec!["--only=rustfmt".into()]).is_ok());
+    assert_eq!(
+        VerifyOptions::parse_plan(vec!["--only".into(), "--keep-going".into()])
+            .unwrap()
+            .only,
+        ["--keep-going"]
+    );
 }
 
 #[test]
@@ -46,7 +62,11 @@ fn verify_options_accept_the_just_argument_separator() {
 fn verify_options_reject_multiple_tiers() {
     let error = VerifyOptions::parse(vec!["fast".into(), "gpu".into()]).unwrap_err();
 
-    assert!(error.contains("at most one tier"));
+    assert_eq!(error, "check accepts at most one tier; unexpected 'gpu'");
+    assert_eq!(
+        VerifyOptions::parse_plan(vec!["fast".into(), "gpu".into()]).unwrap_err(),
+        "plan accepts at most one tier; unexpected 'gpu'"
+    );
 }
 
 #[test]

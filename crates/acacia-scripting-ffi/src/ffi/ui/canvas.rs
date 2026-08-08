@@ -17,49 +17,32 @@ pub unsafe extern "C" fn acacia_ui_canvas_get(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<acacia_ui::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
+        let doc_id = *canvas.document.id().uuid().as_bytes();
+        unsafe {
+            *out_data = FfiUiCanvas {
+                document_id: doc_id,
+                render_mode: render_mode_to_u8(canvas.mode),
+                scale_mode: scale_mode_to_u8(canvas.scale_mode),
+                target_window: canvas.target_window.0,
+                sort_order: canvas.sort_order,
+                target_camera: optional_entity_to_bits(canvas.target_camera),
+                world_placement: optional_entity_to_bits(canvas.world_placement),
+                reference_resolution_x: canvas.reference_resolution[0],
+                reference_resolution_y: canvas.reference_resolution[1],
+                screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
+                match_width_or_height: canvas.match_width_or_height,
+                pixels_per_unit: canvas.pixels_per_unit,
+                world_size_x: canvas.world_size[0],
+                world_size_y: canvas.world_size[1],
+                depth_test: u8::from(canvas.depth_test),
+                face_camera: u8::from(canvas.face_camera),
+            };
         }
-        match world.get_component::<acacia_ui::UICanvas>(e) {
-            Some(canvas) => {
-                let doc_id = *canvas.document.id().uuid().as_bytes();
-                unsafe {
-                    *out_data = FfiUiCanvas {
-                        document_id: doc_id,
-                        render_mode: render_mode_to_u8(canvas.mode),
-                        scale_mode: scale_mode_to_u8(canvas.scale_mode),
-                        target_window: canvas.target_window.0,
-                        sort_order: canvas.sort_order,
-                        target_camera: optional_entity_to_bits(canvas.target_camera),
-                        world_placement: optional_entity_to_bits(canvas.world_placement),
-                        reference_resolution_x: canvas.reference_resolution[0],
-                        reference_resolution_y: canvas.reference_resolution[1],
-                        screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
-                        match_width_or_height: canvas.match_width_or_height,
-                        pixels_per_unit: canvas.pixels_per_unit,
-                        world_size_x: canvas.world_size[0],
-                        world_size_y: canvas.world_size[1],
-                        depth_test: u8::from(canvas.depth_test),
-                        face_camera: u8::from(canvas.face_camera),
-                    };
-                }
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no UICanvas");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety

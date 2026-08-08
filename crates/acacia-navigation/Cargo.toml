@@ -11,6 +11,7 @@ authoring = [
     "acacia-app/authoring",
     "acacia-binary/authoring",
     "acacia-node/authoring",
+    "dep:serde_json",
 ]
 # The navigation domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on so the tiled-navmesh exports reach the
@@ -35,7 +36,7 @@ glam.workspace = true
 hashbrown.workspace = true
 smallvec = { workspace = true, features = ["serde"] }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, optional = true }
 bitflags.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

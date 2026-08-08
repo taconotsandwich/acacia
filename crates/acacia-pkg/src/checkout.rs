@@ -131,9 +131,12 @@ impl Checkout {
 fn mark_readonly_recursive(dir: &Path) -> Result<(), std::io::Error> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
+        let file_type = entry.file_type()?;
         let path = entry.path();
-        if path.is_dir() {
+        if file_type.is_dir() {
             mark_readonly_recursive(&path)?;
+        } else if file_type.is_symlink() {
+            continue;
         } else {
             let metadata = std::fs::metadata(&path)?;
             let mut perms = metadata.permissions();
@@ -147,9 +150,12 @@ fn mark_readonly_recursive(dir: &Path) -> Result<(), std::io::Error> {
 fn make_writable_recursive(dir: &Path) -> Result<(), std::io::Error> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
+        let file_type = entry.file_type()?;
         let path = entry.path();
-        if path.is_dir() {
+        if file_type.is_dir() {
             make_writable_recursive(&path)?;
+        } else if file_type.is_symlink() {
+            continue;
         } else {
             let metadata = std::fs::metadata(&path)?;
             let mut perms = metadata.permissions();

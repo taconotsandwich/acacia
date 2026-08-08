@@ -12,11 +12,7 @@ unsafe fn acacia_material_get_pbr_texture_slot(
     }
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    match with_world(|world| {
-        let Some(store) = world.get_resource::<MaterialStore>() else {
-            set_last_error("MaterialStore resource not found");
-            return StatusCode::InternalError;
-        };
+    match read_resource_optional::<MaterialStore, _>(|store| {
         if store.get::<PbrMaterial>(mat_id).is_none() {
             set_last_error("PBR material not found in store");
             return StatusCode::InternalError;
@@ -29,7 +25,11 @@ unsafe fn acacia_material_get_pbr_texture_slot(
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("MaterialStore resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -52,18 +52,18 @@ unsafe fn acacia_material_set_pbr_texture_slot(
     };
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    match with_world_mut(|world| {
-        let Some(store) = world.get_resource_mut::<MaterialStore>() else {
-            set_last_error("MaterialStore resource not found");
-            return StatusCode::InternalError;
-        };
+    match write_resource_optional::<MaterialStore, _>(|store| {
         if !set_pbr_texture_slot(store, mat_id, slot, texture) {
             set_last_error("PBR material not found in store");
             return StatusCode::InternalError;
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("MaterialStore resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError

@@ -27,8 +27,6 @@
 //! loop uses `try_recv` (non-blocking) so a single `tick_streaming` call
 //! returns promptly even when work is still in flight.
 
-use std::error::Error;
-use std::fmt;
 use std::future::Future;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
@@ -67,27 +65,18 @@ pub trait TileSource: Send + Sync + 'static {
 /// types so the trait surface stays free of crate-specific dependencies
 /// (e.g. `std::io::Error` for filesystem sources, network errors for
 /// remote sources) -- callers stringify on the way in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TileSourceError {
     /// The requested tile has no backing data in this source.
+    #[error("tile not found")]
     NotFound,
     /// The underlying I/O subsystem failed.
+    #[error("tile I/O error: {0}")]
     Io(String),
     /// The bytes were read but did not decode as a valid ATIL blob.
+    #[error("tile decode error: {0}")]
     Decode(String),
 }
-
-impl fmt::Display for TileSourceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            TileSourceError::NotFound => write!(f, "tile not found"),
-            TileSourceError::Io(msg) => write!(f, "tile I/O error: {msg}"),
-            TileSourceError::Decode(msg) => write!(f, "tile decode error: {msg}"),
-        }
-    }
-}
-
-impl Error for TileSourceError {}
 
 /// Filesystem-backed [`TileSource`]. Looks up tiles on disk under a fixed
 /// directory using a configurable filename pattern. The default pattern is

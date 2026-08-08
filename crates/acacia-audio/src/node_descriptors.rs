@@ -1,29 +1,25 @@
-//! Node descriptors and codecs for the audio components.
+//! Derived node descriptors and codecs for the audio components.
 //!
 //! The listeners author their own field list, so `#[derive(NodeComponent)]` on
 //! the component describes them, and only the one key whose accepted input the
 //! leaf conversion does not reproduce stays written out, in [`listener`].
 //!
-//! The sources still hand-write their descriptor, encoder and decoder, because
-//! what they author is not their field list. `AudioSource3D` and
-//! `AudioSource2D` each hold one `AudioSourceSettings`, and it is that struct's
-//! fields the wire keys name; three of them are not authored at all — the
-//! playing voices, the play-on-start clip, and the clip handle, which the
-//! decoder mints from the authored asset id rather than reading from a key of
-//! its own.
-
-use std::sync::Arc;
+//! Each source is a one-field wrapper around [`AudioSourceSettings`]. The
+//! shared [`AudioSourceSettingsFields`] adapter flattens the authored settings
+//! directly into the component table and reconstructs the runtime-only fields
+//! while decoding.
 
 use acacia_api_desc as desc;
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_binary::{Table, Value};
+use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+use acacia_node::{DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 
 #[cfg(feature = "dimension-2d")]
 use crate::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use crate::components::AudioSource3D;
-use crate::components::{AudioSourceComponent, AudioSourceSettings};
+use crate::components::AudioSourceSettings;
 use crate::spatial::attenuation::AttenuationModel;
 use crate::{AudioClip, BusId};
 
@@ -36,225 +32,101 @@ pub use listener::register_audio_listener3d_descriptor;
 
 #[cfg(feature = "dimension-3d")]
 pub fn register_audio_source3d_descriptor(registry: &mut NodeComponentRegistry) {
-    register_audio_source_descriptor::<AudioSource3D>(registry);
+    registry.register_custom(AudioSource3D::node_component_registration());
 }
 
 #[cfg(feature = "dimension-2d")]
 pub fn register_audio_source2d_descriptor(registry: &mut NodeComponentRegistry) {
-    register_audio_source_descriptor::<AudioSource2D>(registry);
+    registry.register_custom(AudioSource2D::node_component_registration());
 }
 
-fn register_audio_source_descriptor<T>(registry: &mut NodeComponentRegistry)
-where
-    T: AudioSourceComponent,
-{
-    let component_name = T::COMPONENT_NAME;
-    if registry.get_by_name(component_name).is_some() {
-        return;
+/// The authored keys flattened out of an [`AudioSourceSettings`] value.
+pub(crate) struct AudioSourceSettingsFields;
+
+impl DescriptorFieldGroup for AudioSourceSettingsFields {
+    type Value = AudioSourceSettings;
+
+    fn group_fields(_field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![
+            field(
+                "Sound",
+                "Sound",
+                desc::FieldType::AssetRef { asset_type: None },
+            ),
+            field("Bus", "Bus", desc::FieldType::U32),
+            field("Volume", "Volume", desc::FieldType::F32),
+            field("Pitch", "Pitch", desc::FieldType::F32),
+            field("Pan", "Pan", desc::FieldType::F32),
+            field("MinDistance", "Min Distance", desc::FieldType::F32),
+            field("MaxDistance", "Max Distance", desc::FieldType::F32),
+            field(
+                "AttenuationModel",
+                "Attenuation Model",
+                desc::enum_field_type!(vec![
+                    "Linear".to_string(),
+                    "Inverse".to_string(),
+                    "InverseSquared".to_string(),
+                    "Logarithmic".to_string(),
+                    "Custom".to_string(),
+                ]),
+            ),
+            field("LoopEnabled", "Loop Enabled", desc::FieldType::Bool),
+            field("PlayOnStart", "Play On Start", desc::FieldType::Bool),
+        ]
     }
 
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(component) = world.get_component::<T>(entity) else {
-            return Ok(None);
-        };
-        let component = component.settings();
-        let mut table = acacia_binary::Table::new();
-        if let Some(sound_id) = component.sound_id {
-            table.insert(
-                "Sound".to_string(),
-                acacia_binary::Value::String(sound_id.to_string()),
-            );
+    fn encode_group(value: &Self::Value, _field: &str, table: &mut Table) {
+        if let Some(sound_id) = value.sound_id {
+            table.insert("Sound".to_string(), Value::String(sound_id.to_string()));
         }
-        table.insert(
-            "Bus".to_string(),
-            acacia_binary::Value::Integer(component.bus.0 as i64),
-        );
-        table.insert(
-            "Volume".to_string(),
-            acacia_binary::Value::Float(component.volume as f64),
-        );
-        table.insert(
-            "Pitch".to_string(),
-            acacia_binary::Value::Float(component.pitch as f64),
-        );
-        table.insert(
-            "Pan".to_string(),
-            acacia_binary::Value::Float(component.pan as f64),
-        );
+        table.insert("Bus".to_string(), Value::Integer(value.bus.0 as i64));
+        table.insert("Volume".to_string(), Value::Float(value.volume as f64));
+        table.insert("Pitch".to_string(), Value::Float(value.pitch as f64));
+        table.insert("Pan".to_string(), Value::Float(value.pan as f64));
         table.insert(
             "MinDistance".to_string(),
-            acacia_binary::Value::Float(component.min_distance as f64),
+            Value::Float(value.min_distance as f64),
         );
         table.insert(
             "MaxDistance".to_string(),
-            acacia_binary::Value::Float(component.max_distance as f64),
+            Value::Float(value.max_distance as f64),
         );
         table.insert(
             "AttenuationModel".to_string(),
-            acacia_binary::Value::String(
-                attenuation_model_to_str(&component.attenuation_model).to_string(),
-            ),
+            Value::String(attenuation_model_to_str(&value.attenuation_model).to_string()),
         );
         table.insert(
             "LoopEnabled".to_string(),
-            acacia_binary::Value::Boolean(component.loop_enabled),
+            Value::Boolean(value.loop_enabled),
         );
         table.insert(
             "PlayOnStart".to_string(),
-            acacia_binary::Value::Boolean(component.play_on_start),
+            Value::Boolean(value.play_on_start),
         );
-        Ok(Some(acacia_binary::Value::Table(table)))
-    });
+    }
 
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
-        let table = value
-            .as_table()
-            .ok_or_else(|| component_error(component_name, "expected value table"))?;
-
-        let sound_id = optional_asset_id_field(component_name, table, "Sound")?;
+    fn decode_group(
+        component: &str,
+        _field: &str,
+        table: &Table,
+    ) -> Result<Self::Value, NodeError> {
+        let sound_id = optional_asset_id_field(component, table, "Sound")?;
         let sound = sound_id.map(Handle::<AudioClip>::new);
-        let settings = AudioSourceSettings {
+        Ok(AudioSourceSettings {
             sound_id,
             sound,
             instances: Vec::new(),
-            bus: BusId(u32_field(component_name, table, "Bus", 0)?),
-            volume: f32_field(component_name, table, "Volume", 1.0)?,
-            pitch: f32_field(component_name, table, "Pitch", 1.0)?,
-            pan: f32_field(component_name, table, "Pan", 0.0)?,
-            min_distance: f32_field(component_name, table, "MinDistance", 1.0)?,
-            max_distance: f32_field(component_name, table, "MaxDistance", 100.0)?,
-            attenuation_model: attenuation_model_field(component_name, table)?,
-            loop_enabled: bool_field(component_name, table, "LoopEnabled", false)?,
-            play_on_start: bool_field(component_name, table, "PlayOnStart", false)?,
+            bus: BusId(u32_field(component, table, "Bus", 0)?),
+            volume: f32_field(component, table, "Volume", 1.0)?,
+            pitch: f32_field(component, table, "Pitch", 1.0)?,
+            pan: f32_field(component, table, "Pan", 0.0)?,
+            min_distance: f32_field(component, table, "MinDistance", 1.0)?,
+            max_distance: f32_field(component, table, "MaxDistance", 100.0)?,
+            attenuation_model: attenuation_model_field(component, table)?,
+            loop_enabled: bool_field(component, table, "LoopEnabled", false)?,
+            play_on_start: bool_field(component, table, "PlayOnStart", false)?,
             play_on_start_clip: None,
-        };
-        world.add_component(entity, T::from_settings(settings));
-        Ok(())
-    });
-
-    #[cfg(any(feature = "authoring", test))]
-    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let component = AudioSourceSettings::default();
-        let mut table = acacia_binary::Table::new();
-        table.insert(
-            "Bus".to_string(),
-            acacia_binary::Value::Integer(component.bus.0 as i64),
-        );
-        table.insert(
-            "Volume".to_string(),
-            acacia_binary::Value::Float(component.volume as f64),
-        );
-        table.insert(
-            "Pitch".to_string(),
-            acacia_binary::Value::Float(component.pitch as f64),
-        );
-        table.insert(
-            "Pan".to_string(),
-            acacia_binary::Value::Float(component.pan as f64),
-        );
-        table.insert(
-            "MinDistance".to_string(),
-            acacia_binary::Value::Float(component.min_distance as f64),
-        );
-        table.insert(
-            "MaxDistance".to_string(),
-            acacia_binary::Value::Float(component.max_distance as f64),
-        );
-        table.insert(
-            "AttenuationModel".to_string(),
-            acacia_binary::Value::String(
-                attenuation_model_to_str(&component.attenuation_model).to_string(),
-            ),
-        );
-        table.insert(
-            "LoopEnabled".to_string(),
-            acacia_binary::Value::Boolean(component.loop_enabled),
-        );
-        table.insert(
-            "PlayOnStart".to_string(),
-            acacia_binary::Value::Boolean(component.play_on_start),
-        );
-        Ok(acacia_binary::Value::Table(table))
-    }));
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        component_name,
-        audio_descriptor(
-            component_name,
-            T::DISPLAY_NAME,
-            vec![
-                field(
-                    "Sound",
-                    "Sound",
-                    desc::FieldType::AssetRef { asset_type: None },
-                ),
-                field("Bus", "Bus", desc::FieldType::U32),
-                field("Volume", "Volume", desc::FieldType::F32),
-                field("Pitch", "Pitch", desc::FieldType::F32),
-                field("Pan", "Pan", desc::FieldType::F32),
-                field("MinDistance", "Min Distance", desc::FieldType::F32),
-                field("MaxDistance", "Max Distance", desc::FieldType::F32),
-                field(
-                    "AttenuationModel",
-                    "Attenuation Model",
-                    desc::enum_field_type!(vec![
-                        "Linear".to_string(),
-                        "Inverse".to_string(),
-                        "InverseSquared".to_string(),
-                        "Logarithmic".to_string(),
-                        "Custom".to_string(),
-                    ]),
-                ),
-                field("LoopEnabled", "Loop Enabled", desc::FieldType::Bool),
-                field("PlayOnStart", "Play On Start", desc::FieldType::Bool),
-            ],
-        ),
-        ComponentTypeId::of::<T>(),
-        deserialize_fn,
-        Vec::new(),
-    );
-    #[cfg(any(feature = "authoring", test))]
-    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
-    registry.register_custom(descriptor);
-}
-
-fn audio_descriptor(
-    name: &'static str,
-    display_name: &'static str,
-    fields: Vec<desc::FieldDescriptor>,
-) -> desc::ComponentDescriptor {
-    // Spatial audio sources and listeners are positional, so they require a node
-    // of their dimension. The `3D`/`2D` suffix in the component name is the
-    // authoritative split (`AudioSource3D`/`AudioListener3D` vs the 2D pair).
-    let dimension = if name.ends_with("2D") {
-        desc::ComponentDimension::Requires2D
-    } else {
-        desc::ComponentDimension::Requires3D
-    };
-    #[cfg(feature = "authoring")]
-    let display_name = dimensioned_component_display_name(name, display_name);
-    let mut descriptor = desc::component_descriptor!(
-        desc::DescriptorKey::new(format!("acacia.audio.{name}")).unwrap(),
-        name,
-        display_name,
-        desc::ComponentCategory::Audio,
-        desc::ComponentClassification::authoring(),
-        dimension,
-    );
-    descriptor.fields = fields;
-    descriptor
-}
-
-#[cfg(feature = "authoring")]
-fn dimensioned_component_display_name(
-    name: &'static str,
-    display_name: &'static str,
-) -> &'static str {
-    if name.ends_with("2D") || name.ends_with("3D") {
-        name
-    } else {
-        display_name
+        })
     }
 }
 
@@ -266,7 +138,6 @@ fn field(
     desc::field_descriptor!(name, _display_name, ty)
 }
 
-#[cfg(any(feature = "authoring", test))]
 fn attenuation_model_to_str(model: &AttenuationModel) -> &'static str {
     match model {
         AttenuationModel::Linear => "Linear",
@@ -288,10 +159,7 @@ fn attenuation_model_from_str(value: &str) -> Option<AttenuationModel> {
     }
 }
 
-fn attenuation_model_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
-) -> Result<AttenuationModel, NodeError> {
+fn attenuation_model_field(component: &str, table: &Table) -> Result<AttenuationModel, NodeError> {
     let value = string_field(component, table, "AttenuationModel", "InverseSquared")?;
     attenuation_model_from_str(value).ok_or_else(|| {
         component_error(
@@ -302,8 +170,8 @@ fn attenuation_model_field(
 }
 
 fn optional_asset_id_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
+    component: &str,
+    table: &Table,
     name: &str,
 ) -> Result<Option<AssetId>, NodeError> {
     let Some(value) = table.get(name) else {
@@ -324,8 +192,8 @@ fn optional_asset_id_field(
 }
 
 fn string_field<'a>(
-    component: &'static str,
-    table: &'a acacia_binary::Table,
+    component: &str,
+    table: &'a Table,
     name: &str,
     default: &'a str,
 ) -> Result<&'a str, NodeError> {
@@ -338,13 +206,13 @@ fn string_field<'a>(
 }
 
 fn bool_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
+    component: &str,
+    table: &Table,
     name: &str,
     default: bool,
 ) -> Result<bool, NodeError> {
     match table.get(name) {
-        Some(acacia_binary::Value::Boolean(value)) => Ok(*value),
+        Some(Value::Boolean(value)) => Ok(*value),
         Some(_) => Err(component_error(
             component,
             format!("field '{name}' must be a boolean"),
@@ -353,12 +221,7 @@ fn bool_field(
     }
 }
 
-fn f32_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: f32,
-) -> Result<f32, NodeError> {
+fn f32_field(component: &str, table: &Table, name: &str, default: f32) -> Result<f32, NodeError> {
     match table.get(name) {
         Some(value) => value
             .as_float()
@@ -368,12 +231,7 @@ fn f32_field(
     }
 }
 
-fn u32_field(
-    component: &'static str,
-    table: &acacia_binary::Table,
-    name: &str,
-    default: u32,
-) -> Result<u32, NodeError> {
+fn u32_field(component: &str, table: &Table, name: &str, default: u32) -> Result<u32, NodeError> {
     let Some(value) = table.get(name) else {
         return Ok(default);
     };
@@ -392,9 +250,12 @@ fn u32_field(
     Ok(value as u32)
 }
 
-fn component_error(component: &'static str, message: impl Into<String>) -> NodeError {
+fn component_error(component: &str, message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {
         component: component.to_string(),
         message: message.into(),
     }
 }
+
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
+mod tests;

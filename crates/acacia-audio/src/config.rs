@@ -5,13 +5,12 @@ use acacia_app::{
     AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
 };
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
-use acacia_binary::Table;
-#[cfg(any(feature = "authoring", test))]
-use acacia_binary::Value;
+use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
-use serde::Deserialize;
+use serde::de::Error as _;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
+use serde::{Deserialize, Deserializer};
 
 /// Convert decibels to linear gain. 0 dB = 1.0, -inf dB = 0.0.
 pub fn db_to_linear(db: f32) -> f32 {
@@ -70,40 +69,75 @@ impl Default for AudioConfig {
     }
 }
 
-fn unsigned_field(table: &Table, key: &str, default: u32) -> Result<u32, SettingsError> {
-    let Some(value) = table.get(key) else {
-        return Ok(default);
-    };
-    let raw = value
-        .as_integer()
-        .ok_or_else(|| SettingsError::InvalidValue {
-            field: key.to_string(),
-            message: "expected an integer".to_string(),
-        })?;
-    u32::try_from(raw).map_err(|_| SettingsError::InvalidValue {
-        field: key.to_string(),
-        message: format!("{raw} is outside the u32 range"),
-    })
+#[derive(Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(default)]
+struct AudioConfigTable {
+    sample_rate: u32,
+    buffer_size: u32,
+    physical_voices: u32,
+    virtual_voices: u32,
+    #[serde(deserialize_with = "deserialize_finite_float")]
+    speed_of_sound: f32,
+    buses: Vec<BusConfig>,
 }
 
-fn float_field(table: &Table, key: &str, default: f32) -> Result<f32, SettingsError> {
-    let Some(value) = table.get(key) else {
-        return Ok(default);
-    };
-    let raw = value
-        .as_float()
-        .ok_or_else(|| SettingsError::InvalidValue {
-            field: key.to_string(),
-            message: "expected a float".to_string(),
-        })?;
-    let converted = raw as f32;
-    if !converted.is_finite() {
-        return Err(SettingsError::InvalidValue {
-            field: key.to_string(),
-            message: format!("{raw} is outside the finite f32 range"),
-        });
+impl Default for AudioConfigTable {
+    fn default() -> Self {
+        let config = AudioConfig::default();
+        Self {
+            sample_rate: config.sample_rate,
+            buffer_size: config.buffer_size,
+            physical_voices: config.physical_voices,
+            virtual_voices: config.virtual_voices,
+            speed_of_sound: config.speed_of_sound,
+            buses: config.buses,
+        }
     }
-    Ok(converted)
+}
+
+impl From<AudioConfigTable> for AudioConfig {
+    fn from(table: AudioConfigTable) -> Self {
+        Self {
+            sample_rate: table.sample_rate,
+            buffer_size: table.buffer_size,
+            physical_voices: table.physical_voices,
+            virtual_voices: table.virtual_voices,
+            speed_of_sound: table.speed_of_sound,
+            buses: table.buses,
+        }
+    }
+}
+
+impl From<&AudioConfig> for AudioConfigTable {
+    fn from(config: &AudioConfig) -> Self {
+        Self {
+            sample_rate: config.sample_rate,
+            buffer_size: config.buffer_size,
+            physical_voices: config.physical_voices,
+            virtual_voices: config.virtual_voices,
+            speed_of_sound: config.speed_of_sound,
+            buses: config.buses.clone(),
+        }
+    }
+}
+
+fn deserialize_finite_float<'de, D>(deserializer: D) -> Result<f32, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = Value::deserialize(deserializer)?;
+    let Value::Float(raw) = value else {
+        return Err(D::Error::custom("expected a float"));
+    };
+    let converted = raw as f32;
+    if converted.is_finite() {
+        Ok(converted)
+    } else {
+        Err(D::Error::custom(format!(
+            "{raw} is outside the finite f32 range"
+        )))
+    }
 }
 
 impl AudioConfig {
@@ -181,26 +215,12 @@ impl SettingsProvider for AudioConfig {
     const KEY: &'static str = "audio_mixer";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        let defaults = Self::default();
-        let buses = match table.get("buses") {
-            None => defaults.buses,
-            Some(value) => {
-                acacia_binary::from_value::<Vec<BusConfig>>(value.clone()).map_err(|error| {
-                    SettingsError::InvalidValue {
-                        field: "buses".to_string(),
-                        message: error.to_string(),
-                    }
-                })?
-            }
-        };
-        let config = Self {
-            sample_rate: unsigned_field(table, "sample_rate", defaults.sample_rate)?,
-            buffer_size: unsigned_field(table, "buffer_size", defaults.buffer_size)?,
-            physical_voices: unsigned_field(table, "physical_voices", defaults.physical_voices)?,
-            virtual_voices: unsigned_field(table, "virtual_voices", defaults.virtual_voices)?,
-            speed_of_sound: float_field(table, "speed_of_sound", defaults.speed_of_sound)?,
-            buses,
-        };
+        let config = acacia_binary::from_value::<AudioConfigTable>(Value::Table(table.clone()))
+            .map(Self::from)
+            .map_err(|error| SettingsError::InvalidValue {
+                field: Self::KEY.to_string(),
+                message: error.to_string(),
+            })?;
         config.validate()?;
         Ok(config)
     }
@@ -222,28 +242,9 @@ impl AuthoringSettingsProvider for AudioConfig {
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         self.validate()?;
-        let mut table = Table::new();
-        table.insert(
-            "sample_rate".to_string(),
-            Value::Integer(self.sample_rate as i64),
-        );
-        table.insert(
-            "buffer_size".to_string(),
-            Value::Integer(self.buffer_size as i64),
-        );
-        table.insert(
-            "physical_voices".to_string(),
-            Value::Integer(self.physical_voices as i64),
-        );
-        table.insert(
-            "virtual_voices".to_string(),
-            Value::Integer(self.virtual_voices as i64),
-        );
-        table.insert(
-            "speed_of_sound".to_string(),
-            Value::Float(self.speed_of_sound as f64),
-        );
-        table.insert("buses".to_string(), acacia_binary::to_value(&self.buses)?);
+        let Value::Table(table) = acacia_binary::to_value(AudioConfigTable::from(self))? else {
+            unreachable!("a serialized config struct is always a table")
+        };
         Ok(table)
     }
 

@@ -26,7 +26,7 @@ impl<'a> Builder<'a> {
                     // A multi-primitive mesh becomes a plain parent node with
                     // one child per primitive; `node_build` renders one mesh
                     // per node.
-                    let parent_idx = self.push_node(
+                    let parent_idx = self.doc.push_node(
                         name.clone(),
                         format!("node/{node_idx}"),
                         transform,
@@ -35,7 +35,7 @@ impl<'a> Builder<'a> {
                     );
                     self.node_index.insert(node_idx, parent_idx);
                     for (p, &mesh_index) in meshes.iter().enumerate() {
-                        self.push_node(
+                        self.doc.push_node(
                             format!("{name} Primitive {p}"),
                             format!("node/{node_idx}/primitive/{p}"),
                             ModelTransform::default(),
@@ -57,7 +57,7 @@ impl<'a> Builder<'a> {
                 NodeAttachment::None
             };
 
-            let doc_index = self.push_node(
+            let doc_index = self.doc.push_node(
                 name,
                 format!("node/{node_idx}"),
                 transform,
@@ -66,25 +66,6 @@ impl<'a> Builder<'a> {
             );
             self.node_index.insert(node_idx, doc_index);
         }
-    }
-
-    fn push_node(
-        &mut self,
-        name: String,
-        stable_key: String,
-        transform: ModelTransform,
-        parent: Option<usize>,
-        attachment: NodeAttachment,
-    ) -> usize {
-        let index = self.doc.nodes.len();
-        self.doc.nodes.push(ModelNode {
-            name,
-            stable_key,
-            transform,
-            parent,
-            attachment,
-        });
-        index
     }
 
     // -- Meshes ----------------------------------------------------------

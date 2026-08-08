@@ -1,8 +1,7 @@
-//! `NodeComponentDescriptor` registration for [`Terrain`], and the hand-off
-//! that hands the registry the one `#[derive(NodeComponent)]` builds for
+//! Derived `NodeComponentDescriptor` registration for [`Terrain`] and
 //! [`TerrainStreamingSource`].
 //!
-//! value representation (mirrors the spec's the design notes §10 node-file
+//! Value representation (mirrors the spec's the design notes §10 node-file
 //! example):
 //!
 //! ```toml
@@ -42,408 +41,210 @@
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
+use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, ComponentTypeId};
-use acacia_loader::Handle;
-use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+use acacia_node::node_component::group_key;
+use acacia_node::{
+    DescriptorField, DescriptorFieldGroup, DeserializeFn, NodeComponent, NodeComponentDescriptor,
+    NodeComponentRegistry, NodeError,
+};
 use glam::{UVec2, Vec2};
 
 use crate::components::{StreamingConfig, Terrain, TerrainStreamingSource};
 use crate::data::TerrainData;
 
-const SCHEMA_NAME: &str = "Terrain";
-const DESCRIPTOR_KEY: &str = "acacia.terrain.Terrain";
+/// The two authored scalar keys that cache a terrain's tile-grid dimensions.
+pub(crate) struct GridSizeKeys;
 
-/// Register the [`Terrain`] component with the given
-/// [`NodeComponentRegistry`] so it can be authored in `.node` TOML
-/// files via `[node.components.Terrain]`.
-///
-/// Idempotent: a second call with the same registry is a no-op (mirrors
-/// the early-out used by `register_sprite_renderer_descriptor` and the
-/// other engine-side descriptors).
-pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
-    register_terrain_streaming_source_descriptor(registry);
-    if registry.get_by_name(SCHEMA_NAME).is_some() {
-        return;
+impl DescriptorFieldGroup for GridSizeKeys {
+    type Value = UVec2;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        ["X", "Y"]
+            .into_iter()
+            .map(|axis| {
+                desc::field_descriptor!(
+                    format!("{field}{axis}"),
+                    format!("{_display} {axis}"),
+                    desc::FieldType::U32,
+                )
+            })
+            .collect()
     }
 
-    let type_id = ComponentTypeId::of::<Terrain>();
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(format!("{field}X"), value.x.encode_field());
+        table.insert(format!("{field}Y"), value.y.encode_field());
+    }
 
-    #[cfg(any(feature = "authoring", test))]
-    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(t) = world.get_component::<Terrain>(entity) else {
-            return Ok(None);
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        Ok(UVec2::new(
+            group_key(component, &format!("{field}X"), table, 0)?,
+            group_key(component, &format!("{field}Y"), table, 0)?,
+        ))
+    }
+}
+
+/// The X/Z node-file scalars stored in the component's X/Y `Vec2`.
+pub(crate) struct WorldOriginKeys;
+
+impl DescriptorFieldGroup for WorldOriginKeys {
+    type Value = Vec2;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        ["X", "Z"]
+            .into_iter()
+            .map(|axis| {
+                desc::field_descriptor!(
+                    format!("{field}{axis}"),
+                    format!("{_display} {axis}"),
+                    desc::FieldType::F32,
+                )
+            })
+            .collect()
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        table.insert(format!("{field}X"), value.x.encode_field());
+        table.insert(format!("{field}Z"), value.y.encode_field());
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        Ok(Vec2::new(
+            group_key(component, &format!("{field}X"), table, 0.0)?,
+            group_key(component, &format!("{field}Z"), table, 0.0)?,
+        ))
+    }
+}
+
+/// The nested `[Streaming]` table and its per-key defaults.
+pub(crate) struct StreamingConfigTable;
+
+impl DescriptorFieldGroup for StreamingConfigTable {
+    type Value = StreamingConfig;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            desc::FieldType::Table {
+                fields: vec![
+                    desc::field_descriptor!("LoadDistance", "Load Distance", desc::FieldType::F32),
+                    desc::field_descriptor!(
+                        "HysteresisMargin",
+                        "Hysteresis Margin",
+                        desc::FieldType::F32,
+                    ),
+                    desc::field_descriptor!(
+                        "MemoryBudgetMb",
+                        "Memory Budget (MB)",
+                        desc::FieldType::U32,
+                    ),
+                    desc::field_descriptor!(
+                        "MaxConcurrentLoads",
+                        "Max Concurrent Loads",
+                        desc::FieldType::U32,
+                    ),
+                    desc::field_descriptor!("MipStreaming", "Mip Streaming", desc::FieldType::Bool),
+                ],
+            },
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        let mut streaming = Table::new();
+        streaming.insert(
+            "LoadDistance".to_string(),
+            value.load_distance.encode_field(),
+        );
+        streaming.insert(
+            "HysteresisMargin".to_string(),
+            value.hysteresis_margin.encode_field(),
+        );
+        streaming.insert(
+            "MemoryBudgetMb".to_string(),
+            value.memory_budget_mb.encode_field(),
+        );
+        streaming.insert(
+            "MaxConcurrentLoads".to_string(),
+            value.max_concurrent_loads.encode_field(),
+        );
+        streaming.insert(
+            "MipStreaming".to_string(),
+            value.mip_streaming.encode_field(),
+        );
+        table.insert(field.to_string(), Value::Table(streaming));
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let defaults = StreamingConfig::default();
+        let Some(value) = table.get(field) else {
+            return Ok(defaults);
         };
-        let mut table = acacia_binary::Table::new();
-        table.insert(
-            "TerrainData".into(),
-            acacia_binary::Value::String(t.terrain_data.id().to_string()),
-        );
-        table.insert(
-            "GridSizeX".into(),
-            acacia_binary::Value::Integer(t.grid_size.x as i64),
-        );
-        table.insert(
-            "GridSizeY".into(),
-            acacia_binary::Value::Integer(t.grid_size.y as i64),
-        );
-        table.insert(
-            "TileWorldSize".into(),
-            acacia_binary::Value::Float(t.tile_world_size as f64),
-        );
-        table.insert(
-            "WorldOriginX".into(),
-            acacia_binary::Value::Float(t.world_origin_xz.x as f64),
-        );
-        table.insert(
-            "WorldOriginZ".into(),
-            acacia_binary::Value::Float(t.world_origin_xz.y as f64),
-        );
-        table.insert(
-            "ClipmapLevels".into(),
-            acacia_binary::Value::Integer(t.clipmap_levels as i64),
-        );
-        table.insert(
-            "ClipmapBaseResolution".into(),
-            acacia_binary::Value::Integer(t.clipmap_base_resolution as i64),
-        );
-        table.insert(
-            "CollisionResolution".into(),
-            acacia_binary::Value::Integer(t.collision_resolution as i64),
-        );
+        let streaming = value.as_table().ok_or_else(|| {
+            acacia_node::node_component::field_error(component, field, "must be a value table")
+        })?;
 
-        let mut streaming = acacia_binary::Table::new();
-        streaming.insert(
-            "LoadDistance".into(),
-            acacia_binary::Value::Float(t.streaming_config.load_distance as f64),
-        );
-        streaming.insert(
-            "HysteresisMargin".into(),
-            acacia_binary::Value::Float(t.streaming_config.hysteresis_margin as f64),
-        );
-        streaming.insert(
-            "MemoryBudgetMb".into(),
-            acacia_binary::Value::Integer(t.streaming_config.memory_budget_mb as i64),
-        );
-        streaming.insert(
-            "MaxConcurrentLoads".into(),
-            acacia_binary::Value::Integer(t.streaming_config.max_concurrent_loads as i64),
-        );
-        streaming.insert(
-            "MipStreaming".into(),
-            acacia_binary::Value::Boolean(t.streaming_config.mip_streaming),
-        );
-        table.insert("Streaming".into(), acacia_binary::Value::Table(streaming));
+        Ok(StreamingConfig {
+            load_distance: group_key(component, "LoadDistance", streaming, defaults.load_distance)?,
+            hysteresis_margin: group_key(
+                component,
+                "HysteresisMargin",
+                streaming,
+                defaults.hysteresis_margin,
+            )?,
+            memory_budget_mb: group_key(
+                component,
+                "MemoryBudgetMb",
+                streaming,
+                defaults.memory_budget_mb,
+            )?,
+            max_concurrent_loads: group_key(
+                component,
+                "MaxConcurrentLoads",
+                streaming,
+                defaults.max_concurrent_loads,
+            )?,
+            mip_streaming: group_key(component, "MipStreaming", streaming, defaults.mip_streaming)?,
+            auto_save: group_key(component, "AutoSave", streaming, defaults.auto_save)?,
+        })
+    }
+}
 
-        Ok(Some(acacia_binary::Value::Table(table)))
-    });
+/// Register the [`Terrain`] and [`TerrainStreamingSource`] components with the
+/// given [`NodeComponentRegistry`].
+///
+/// Both registrations are generated from their component field lists. Calling
+/// this function again replaces each entry with an equivalent registration,
+/// so the public entry point remains idempotent.
+pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_custom(TerrainStreamingSource::node_component_registration());
 
-    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
-        let table = value
-            .as_table()
-            .ok_or_else(|| NodeError::ComponentDeserialize {
-                component: SCHEMA_NAME.to_string(),
-                message: "expected value table".to_string(),
-            })?;
+    let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
+        let mut terrain = Terrain::decode_component(value)?;
 
-        let terrain_data_id = parse_asset_id_field(table, "TerrainData", AssetId::NIL)?;
-        let grid_x = int_field(table, "GridSizeX", 0, 0, u32::MAX as i64)? as u32;
-        let grid_y = int_field(table, "GridSizeY", 0, 0, u32::MAX as i64)? as u32;
-        let tile_world_size = float_field(table, "TileWorldSize", 0.0)?;
-        let world_origin_x = float_field(table, "WorldOriginX", 0.0)?;
-        let world_origin_z = float_field(table, "WorldOriginZ", 0.0)?;
-        let clipmap_levels = int_field(table, "ClipmapLevels", 6, 0, u32::MAX as i64)? as u32;
-        let clipmap_base_resolution =
-            int_field(table, "ClipmapBaseResolution", 64, 0, u32::MAX as i64)? as u32;
-        let collision_resolution =
-            int_field(table, "CollisionResolution", 0, 0, u32::MAX as i64)? as u32;
-
-        let streaming_config = parse_streaming_table(table)?;
-
-        // Resolve the terrain-data handle through the `AssetServer` when
-        // present so the asset (and its transitive deps — layer textures,
-        // tile blobs streamed on demand) start loading. Falling back to
-        // `Handle::new` when no server is wired preserves test fixtures
-        // that hand-populate handles. Mirrors the pattern used by
-        // `acacia_render2d::sprite_renderer_serde::deserialize_fn`.
-        let terrain_data = if terrain_data_id != AssetId::NIL {
+        // Server resolution starts the asset and its transitive dependencies at node
+        // activation; the decoded handle remains the fallback for serverless test fixtures.
+        if terrain.terrain_data.id() != AssetId::NIL {
             if let Some(server) = world.get_resource::<acacia_loader::AssetServer>() {
-                server.load::<TerrainData>(terrain_data_id)
-            } else {
-                Handle::<TerrainData>::new(terrain_data_id)
+                terrain.terrain_data = server.load::<TerrainData>(terrain.terrain_data.id());
             }
-        } else {
-            Handle::<TerrainData>::new(terrain_data_id)
-        };
+        }
 
-        let terrain = Terrain {
-            terrain_data,
-            grid_size: UVec2::new(grid_x, grid_y),
-            tile_world_size,
-            world_origin_xz: Vec2::new(world_origin_x, world_origin_z),
-            streaming_config,
-            clipmap_levels,
-            clipmap_base_resolution,
-            collision_resolution,
-        };
         world.add_component(entity, terrain);
         Ok(())
     });
-
-    #[cfg(any(feature = "authoring", test))]
-    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
-        let mut table = acacia_binary::Table::new();
-        table.insert(
-            "TerrainData".into(),
-            acacia_binary::Value::String(AssetId::NIL.to_string()),
-        );
-        table.insert("GridSizeX".into(), acacia_binary::Value::Integer(0));
-        table.insert("GridSizeY".into(), acacia_binary::Value::Integer(0));
-        table.insert("TileWorldSize".into(), acacia_binary::Value::Float(0.0));
-        table.insert("WorldOriginX".into(), acacia_binary::Value::Float(0.0));
-        table.insert("WorldOriginZ".into(), acacia_binary::Value::Float(0.0));
-        table.insert("ClipmapLevels".into(), acacia_binary::Value::Integer(6));
-        table.insert(
-            "ClipmapBaseResolution".into(),
-            acacia_binary::Value::Integer(64),
-        );
-        table.insert(
-            "CollisionResolution".into(),
-            acacia_binary::Value::Integer(0),
-        );
-
-        let defaults = StreamingConfig::default();
-        let mut streaming = acacia_binary::Table::new();
-        streaming.insert(
-            "LoadDistance".into(),
-            acacia_binary::Value::Float(defaults.load_distance as f64),
-        );
-        streaming.insert(
-            "HysteresisMargin".into(),
-            acacia_binary::Value::Float(defaults.hysteresis_margin as f64),
-        );
-        streaming.insert(
-            "MemoryBudgetMb".into(),
-            acacia_binary::Value::Integer(defaults.memory_budget_mb as i64),
-        );
-        streaming.insert(
-            "MaxConcurrentLoads".into(),
-            acacia_binary::Value::Integer(defaults.max_concurrent_loads as i64),
-        );
-        streaming.insert(
-            "MipStreaming".into(),
-            acacia_binary::Value::Boolean(defaults.mip_streaming),
-        );
-        table.insert("Streaming".into(), acacia_binary::Value::Table(streaming));
-
-        Ok(acacia_binary::Value::Table(table))
-    }));
-
-    let mut cd = desc::component_descriptor!(
-        desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
-        SCHEMA_NAME,
-        "Terrain",
-        desc::ComponentCategory::Rendering,
-        desc::ComponentClassification::authoring(),
-        desc::ComponentDimension::Requires3D,
-    );
-    cd.fields.push(desc::field_descriptor!(
-        "TerrainData",
-        "Terrain Data",
-        desc::FieldType::AssetRef { asset_type: None },
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "GridSizeX",
-        "Grid Size X",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "GridSizeY",
-        "Grid Size Y",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "TileWorldSize",
-        "Tile World Size",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "WorldOriginX",
-        "World Origin X",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "WorldOriginZ",
-        "World Origin Z",
-        desc::FieldType::F32,
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "ClipmapLevels",
-        "Clipmap Levels",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "ClipmapBaseResolution",
-        "Clipmap Base Resolution",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "CollisionResolution",
-        "Collision Resolution",
-        desc::FieldType::U32,
-    ));
-    cd.fields.push(desc::field_descriptor!(
-        "Streaming",
-        "Streaming",
-        desc::FieldType::Table {
-            fields: vec![
-                desc::field_descriptor!("LoadDistance", "Load Distance", desc::FieldType::F32),
-                desc::field_descriptor!(
-                    "HysteresisMargin",
-                    "Hysteresis Margin",
-                    desc::FieldType::F32,
-                ),
-                desc::field_descriptor!(
-                    "MemoryBudgetMb",
-                    "Memory Budget (MB)",
-                    desc::FieldType::U32,
-                ),
-                desc::field_descriptor!(
-                    "MaxConcurrentLoads",
-                    "Max Concurrent Loads",
-                    desc::FieldType::U32,
-                ),
-                desc::field_descriptor!("MipStreaming", "Mip Streaming", desc::FieldType::Bool),
-            ],
-        },
-    ));
-
-    let descriptor = NodeComponentDescriptor::with_component_descriptor(
-        SCHEMA_NAME,
-        cd,
-        type_id,
+    let registration = NodeComponentDescriptor::with_component_descriptor(
+        Terrain::COMPONENT_NAME,
+        Terrain::component_descriptor(),
+        ComponentTypeId::of::<Terrain>(),
         deserialize_fn,
         Vec::new(),
     );
     #[cfg(any(feature = "authoring", test))]
-    let descriptor = descriptor.with_authoring(serialize_fn, default_fn);
-    registry.register_custom(descriptor);
+    let registration = acacia_node::node_component::with_authoring_codecs::<Terrain>(registration);
+    registry.register_custom(registration);
 }
-
-/// Register the node descriptor and codecs for [`TerrainStreamingSource`].
-///
-/// `#[derive(NodeComponent)]` on the component builds the registration from its
-/// field list; this only hands it to the registry. Registering twice overwrites
-/// with a value built from the same type, so the call stays idempotent without
-/// an early return of its own.
-fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_custom(TerrainStreamingSource::node_component_registration());
-}
-
-// ---------------------------------------------------------------------------
-// Field helpers
-// ---------------------------------------------------------------------------
-//
-// Inline copies of the same helpers used by `mesh_filter_serde.rs` — keeps
-// `acacia-terrain` from taking a dependency on `acacia-render2d::serde_helpers`
-// just for parsing.
-
-fn field_error(name: &str, message: impl Into<String>) -> NodeError {
-    NodeError::ComponentDeserialize {
-        component: SCHEMA_NAME.to_string(),
-        message: format!("field '{name}' {}", message.into()),
-    }
-}
-
-fn float_field(table: &acacia_binary::Table, name: &str, default: f32) -> Result<f32, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    value
-        .as_float()
-        .map(|v| v as f32)
-        .or_else(|| value.as_integer().map(|i| i as f32))
-        .ok_or_else(|| field_error(name, "must be a float"))
-}
-
-fn int_field(
-    table: &acacia_binary::Table,
-    name: &str,
-    default: i64,
-    min: i64,
-    max: i64,
-) -> Result<i64, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    let value = value
-        .as_integer()
-        .ok_or_else(|| field_error(name, "must be an integer"))?;
-    if !(min..=max).contains(&value) {
-        return Err(field_error(
-            name,
-            format!("must be between {min} and {max}"),
-        ));
-    }
-    Ok(value)
-}
-
-fn bool_field(table: &acacia_binary::Table, name: &str, default: bool) -> Result<bool, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    value
-        .as_bool()
-        .ok_or_else(|| field_error(name, "must be a boolean"))
-}
-
-fn parse_asset_id_field(
-    table: &acacia_binary::Table,
-    name: &str,
-    default: AssetId,
-) -> Result<AssetId, NodeError> {
-    let Some(value) = table.get(name) else {
-        return Ok(default);
-    };
-    let Some(text) = value.as_str() else {
-        return Err(field_error(name, "must be an asset id string"));
-    };
-    text.parse::<AssetId>()
-        .map_err(|err| field_error(name, format!("must be a valid asset id: {err}")))
-}
-
-fn parse_streaming_table(table: &acacia_binary::Table) -> Result<StreamingConfig, NodeError> {
-    let defaults = StreamingConfig::default();
-    let Some(value) = table.get("Streaming") else {
-        return Ok(defaults);
-    };
-    let streaming = value
-        .as_table()
-        .ok_or_else(|| field_error("Streaming", "must be a value table"))?;
-    Ok(StreamingConfig {
-        load_distance: float_field(streaming, "LoadDistance", defaults.load_distance)?,
-        hysteresis_margin: float_field(streaming, "HysteresisMargin", defaults.hysteresis_margin)?,
-        memory_budget_mb: int_field(
-            streaming,
-            "MemoryBudgetMb",
-            defaults.memory_budget_mb as i64,
-            0,
-            u32::MAX as i64,
-        )? as u32,
-        max_concurrent_loads: int_field(
-            streaming,
-            "MaxConcurrentLoads",
-            defaults.max_concurrent_loads as i64,
-            0,
-            u32::MAX as i64,
-        )? as u32,
-        mip_streaming: bool_field(streaming, "MipStreaming", defaults.mip_streaming)?,
-        auto_save: bool_field(streaming, "AutoSave", defaults.auto_save)?,
-    })
-}
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests;

@@ -1,6 +1,8 @@
 use acacia_material::{AlphaMode, MaterialStore};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{
+    read_resource, read_resource_optional, write_resource_optional,
+};
 use acacia_scripting_core::StatusCode;
 
 use super::helpers::{
@@ -25,11 +27,7 @@ pub unsafe extern "C" fn acacia_material_get_color(
         return StatusCode::InvalidArgument;
     }
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    match with_world(|world| {
-        let Some(store) = world.get_resource::<MaterialStore>() else {
-            set_last_error("MaterialStore resource not found");
-            return StatusCode::InternalError;
-        };
+    match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(base_color) = material_base_color(store, mat_id) else {
             set_last_error("material not found in store");
             return StatusCode::InternalError;
@@ -42,7 +40,11 @@ pub unsafe extern "C" fn acacia_material_get_color(
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("MaterialStore resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -63,18 +65,18 @@ pub unsafe extern "C" fn acacia_material_set_color(
     a: f32,
 ) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    match with_world_mut(|world| {
-        let Some(store) = world.get_resource_mut::<MaterialStore>() else {
-            set_last_error("MaterialStore resource not found");
-            return StatusCode::InternalError;
-        };
+    match write_resource_optional::<MaterialStore, _>(|store| {
         if !set_material_base_color(store, mat_id, [r, g, b, a]) {
             set_last_error("material not found in store");
             return StatusCode::InternalError;
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("MaterialStore resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -97,11 +99,7 @@ pub unsafe extern "C" fn acacia_material_get_alpha_mode(
         return StatusCode::InvalidArgument;
     }
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    match with_world(|world| {
-        let Some(store) = world.get_resource::<MaterialStore>() else {
-            set_last_error("MaterialStore resource not found");
-            return StatusCode::InternalError;
-        };
+    match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(info) = store.pass_info(mat_id) else {
             set_last_error("material not found in store");
             return StatusCode::InternalError;
@@ -124,7 +122,11 @@ pub unsafe extern "C" fn acacia_material_get_alpha_mode(
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("MaterialStore resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -152,18 +154,18 @@ pub unsafe extern "C" fn acacia_material_set_alpha_mode(
             return StatusCode::InvalidArgument;
         }
     };
-    match with_world_mut(|world| {
-        let Some(store) = world.get_resource_mut::<MaterialStore>() else {
-            set_last_error("MaterialStore resource not found");
-            return StatusCode::InternalError;
-        };
+    match write_resource_optional::<MaterialStore, _>(|store| {
         if !set_material_alpha_mode(store, mat_id, alpha_mode) {
             set_last_error("material not found in store");
             return StatusCode::InternalError;
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("MaterialStore resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -174,17 +176,8 @@ pub unsafe extern "C" fn acacia_material_set_alpha_mode(
 #[no_mangle]
 pub extern "C" fn acacia_material_exists(id_lo: u64, id_hi: u64) -> u8 {
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    with_world(|world| {
-        let Some(store) = world.get_resource::<MaterialStore>() else {
-            return 0u8;
-        };
-        if store.contains(mat_id) {
-            1u8
-        } else {
-            0u8
-        }
-    })
-    .unwrap_or_default()
+    read_resource::<MaterialStore, _>(|store| if store.contains(mat_id) { 1u8 } else { 0u8 })
+        .unwrap_or_default()
 }
 
 /// # Safety
@@ -202,11 +195,7 @@ pub unsafe extern "C" fn acacia_material_get_pipeline_kind(
     }
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    match with_world(|world| {
-        let Some(store) = world.get_resource::<MaterialStore>() else {
-            set_last_error("MaterialStore resource not found");
-            return StatusCode::InternalError;
-        };
+    match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(info) = store.pass_info(mat_id) else {
             set_last_error("material not found in store");
             return StatusCode::InternalError;
@@ -216,7 +205,11 @@ pub unsafe extern "C" fn acacia_material_get_pipeline_kind(
         }
         StatusCode::Ok
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("MaterialStore resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
@@ -230,11 +223,7 @@ pub unsafe extern "C" fn acacia_material_get_pipeline_kind(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_material_destroy(id_lo: u64, id_hi: u64) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    match with_world_mut(|world| {
-        let Some(store) = world.get_resource_mut::<MaterialStore>() else {
-            set_last_error("MaterialStore resource not found");
-            return StatusCode::InternalError;
-        };
+    match write_resource_optional::<MaterialStore, _>(|store| {
         if store.remove(mat_id) {
             StatusCode::Ok
         } else {
@@ -242,7 +231,11 @@ pub unsafe extern "C" fn acacia_material_destroy(id_lo: u64, id_hi: u64) -> Stat
             StatusCode::InternalError
         }
     }) {
-        Some(status) => status,
+        Some(Some(status)) => status,
+        Some(None) => {
+            set_last_error("MaterialStore resource not found");
+            StatusCode::InternalError
+        }
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError

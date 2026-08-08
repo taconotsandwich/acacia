@@ -144,8 +144,26 @@ impl Default for AmbientLight2D {
 /// each frame. Concave polygons are supported — the shadow ray-cast operates
 /// on all edges. An empty `shape` disables shadow casting without removing
 /// the component.
-#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[derive(
+    Debug,
+    Clone,
+    Default,
+    PartialEq,
+    serde::Serialize,
+    serde::Deserialize,
+    Component,
+    acacia_node::NodeComponent,
+)]
+#[node_component(
+    key = "acacia.render2d.ShadowCaster2D",
+    category = Rendering,
+    dimension = Requires2D
+)]
 pub struct ShadowCaster2D {
+    #[node_component(
+        rename = "Shape",
+        group = crate::node_descriptors::shadowcaster2d::ShadowShapeKey
+    )]
     pub shape: Vec<Vec2>,
 }
 

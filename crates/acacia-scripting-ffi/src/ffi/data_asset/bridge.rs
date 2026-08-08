@@ -4,8 +4,7 @@ use acacia_input::InputResource;
 use acacia_scripting_core::data_dispatch::DataDispatcher;
 use acacia_scripting_core::data_store::{DataAssetEntry, DataAssetStore};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world_read;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 
 #[cfg(feature = "acacia-input")]
@@ -137,10 +136,8 @@ pub unsafe extern "C" fn acacia_data_load_ref(asset_id_ptr: *const u8) -> Status
     let id_string = uuid.to_string();
     let asset_id = acacia_core::AssetId::from_uuid(uuid);
 
-    let payload = match with_world_read(|world| {
-        world
-            .get_resource::<acacia_loader::AssetServer>()
-            .map(|server| server.fetch_raw_bytes(asset_id))
+    let payload = match read_resource_optional::<acacia_loader::AssetServer, _>(|server| {
+        server.fetch_raw_bytes(asset_id)
     }) {
         Some(Some(Ok(bytes))) => bytes,
         Some(Some(Err(err))) => {

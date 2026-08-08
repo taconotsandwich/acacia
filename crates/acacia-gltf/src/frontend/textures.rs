@@ -124,7 +124,10 @@ impl<'a> Builder<'a> {
         color_space: ColorSpace,
     ) -> (Option<TextureBinding>, Option<TextureSampler>) {
         if let Some(id) = override_id {
-            return (Some(self.bind_resolved(id)), None);
+            return (
+                Some(self.doc.bind_resolved(&mut self.texture_by_asset, id)),
+                None,
+            );
         }
         if let Some(texture) = texture {
             let sampler = gltf_sampler_to_model(&texture.sampler());
@@ -219,7 +222,9 @@ impl<'a> Builder<'a> {
         if let Some(image) = resolved {
             if !image.reference.is_empty() {
                 if let Some(id) = self.settings.texture_asset_id(&image.reference) {
-                    return Some(TextureBinding::Texture(self.intern_resolved(id)));
+                    return Some(TextureBinding::Texture(
+                        self.doc.intern_resolved(&mut self.texture_by_asset, id),
+                    ));
                 }
             }
         }
@@ -267,24 +272,6 @@ impl<'a> Builder<'a> {
         self.texture_by_gltf
             .insert(texture_index, (doc_index, effective));
         Some(TextureBinding::Texture(doc_index))
-    }
-
-    fn bind_resolved(&mut self, id: AssetId) -> TextureBinding {
-        TextureBinding::Texture(self.intern_resolved(id))
-    }
-
-    fn intern_resolved(&mut self, id: AssetId) -> usize {
-        if let Some(&index) = self.texture_by_asset.get(&id) {
-            return index;
-        }
-        let index = self.doc.textures.len();
-        self.doc.textures.push(ModelTexture {
-            source: TextureSource::Asset { asset_id: id },
-            sampler: None,
-            color_space: ColorSpace::Srgb,
-        });
-        self.texture_by_asset.insert(id, index);
-        index
     }
 }
 

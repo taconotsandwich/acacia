@@ -73,7 +73,6 @@ const E10_PACKAGE_WIDE_STEPS: &[&str] = &[
     "breadth.e10.acacia-rhi-wgpu",
     "breadth.e10.acacia-shader",
     "breadth.e10.acacia-shader-aot",
-    "breadth.e10.acacia-skybox",
     "breadth.e10.acacia-terrain-import",
     "breadth.e10.acacia-terrain.runtime",
     "breadth.e10.acacia-tilemap",
@@ -219,7 +218,6 @@ const E10_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     ("breadth.e10.acacia-rhi-wgpu", "acacia_rhi_wgpu"),
     ("breadth.e10.acacia-shader", "acacia_shader"),
     ("breadth.e10.acacia-shader-aot", "acacia_shader_aot"),
-    ("breadth.e10.acacia-skybox", "acacia_skybox"),
     (
         "breadth.e10.acacia-terrain-import",
         "acacia_terrain_import",

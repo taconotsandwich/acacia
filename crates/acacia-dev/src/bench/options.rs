@@ -1,5 +1,23 @@
 use std::collections::BTreeSet;
 
+const BENCH_VALUE_OPTIONS: &[&str] = &["--allow-unavailable"];
+
+#[derive(Debug, clap::Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
+struct BenchArgs {
+    #[arg(long = "allow-unavailable")]
+    allowed_unavailable: Vec<String>,
+    #[arg(long)]
+    help: bool,
+    #[arg(value_name = "SET")]
+    sets: Vec<String>,
+}
+
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct BenchOptions {
     pub(super) set: String,
@@ -19,41 +37,21 @@ impl BenchOptions {
                 help: true,
             });
         }
-        let mut set = None;
+        let clap_args = acacia_dev_bundle::prepare_clap_args(&args, BENCH_VALUE_OPTIONS);
+        let parsed = acacia_dev_bundle::parse_clap::<BenchArgs>("bench", &clap_args)?;
+        let mut sets = parsed.sets.into_iter();
+        let set = sets.next();
+        if let Some(unexpected) = sets.next() {
+            return Err(format!("unexpected bench argument '{unexpected}'"));
+        }
         let mut allowed_unavailable = BTreeSet::new();
-        let mut index = 0;
-        while index < args.len() {
-            let arg = &args[index];
-            match arg.as_str() {
-                "--allow-unavailable" => {
-                    index += 1;
-                    let capability = args
-                        .get(index)
-                        .ok_or_else(|| "--allow-unavailable requires a capability".to_string())?;
-                    allow_capability(capability, &mut allowed_unavailable)?;
-                }
-                value if value.starts_with("--allow-unavailable=") => {
-                    allow_capability(
-                        &value["--allow-unavailable=".len()..],
-                        &mut allowed_unavailable,
-                    )?;
-                }
-                "--" => {}
-                value if value.starts_with('-') => {
-                    return Err(format!("unknown bench option '{value}'"));
-                }
-                value => {
-                    if set.replace(value.to_string()).is_some() {
-                        return Err(format!("unexpected bench argument '{value}'"));
-                    }
-                }
-            }
-            index += 1;
+        for capability in parsed.allowed_unavailable {
+            allow_capability(&capability, &mut allowed_unavailable)?;
         }
         Ok(Self {
             set: set.unwrap_or_else(|| "all".to_string()),
             allowed_unavailable,
-            help: false,
+            help: parsed.help,
         })
     }
 }
@@ -89,25 +87,44 @@ fn allow_capability(capability: &str, allowed: &mut BTreeSet<String>) -> Result<
 mod tests {
     use super::*;
 
+    fn strings<const N: usize>(args: [&str; N]) -> Vec<String> {
+        args.into_iter().map(str::to_string).collect()
+    }
+
     #[test]
-    fn parses_only_explicit_gpu_unavailability() {
-        let options = BenchOptions::parse(vec![
-            "core".to_string(),
-            "--allow-unavailable=gpu".to_string(),
-        ])
-        .unwrap();
+    fn parses_set_and_unavailability_constraints() {
+        let options =
+            BenchOptions::parse(strings(["--", "core", "--", "--allow-unavailable=gpu"])).unwrap();
         assert_eq!(options.set, "core");
         assert!(options.allowed_unavailable.contains("gpu"));
         assert!(!options.help);
-        assert!(BenchOptions::parse(vec!["--allow-unavailable=cpu".to_string()]).is_err());
+        assert_eq!(
+            BenchOptions::parse(strings(["--allow-unavailable=cpu"])).unwrap_err(),
+            "unknown unavailable capability 'cpu'; expected gpu"
+        );
+        assert_eq!(
+            BenchOptions::parse(strings([
+                "--allow-unavailable",
+                "gpu",
+                "--allow-unavailable=gpu",
+            ]))
+            .unwrap_err(),
+            "duplicate --allow-unavailable gpu"
+        );
+        assert_eq!(
+            BenchOptions::parse(strings(["core", "network"])).unwrap_err(),
+            "unexpected bench argument 'network'"
+        );
     }
 
     #[test]
     fn help_flags_short_circuit_benchmark_parsing() {
         for flag in ["-h", "--help"] {
-            assert!(BenchOptions::parse(vec![flag.to_string()]).unwrap().help);
+            let options = BenchOptions::parse(strings(["--bogus", flag]))
+                .expect("help must short-circuit invalid arguments");
+            assert!(options.help);
             assert_eq!(
-                parse_single_set(vec![flag.to_string()], "bench-list").unwrap(),
+                parse_single_set(strings([flag]), "bench-list").unwrap(),
                 SetSelection::Help
             );
         }

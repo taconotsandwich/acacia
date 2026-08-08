@@ -53,6 +53,7 @@ acacia-ui = { path = "../acacia-ui" }
 acacia-vfx = { path = "../acacia-vfx", features = ["particles2d", "particles3d"] }
 acacia-storage = { path = "../acacia-storage" }
 acacia-ui-core = { path = "../acacia-ui-core" }
+cargo_metadata = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 semver = { workspace = true }

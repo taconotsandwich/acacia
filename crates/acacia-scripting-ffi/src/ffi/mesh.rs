@@ -18,7 +18,7 @@
 //! `Removed` event the GPU mesh cache already evicts on; using a released id
 //! afterwards fails loudly.
 
-use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::ffi::access::read_resource_optional;
 
 use acacia_core::AssetId;
 

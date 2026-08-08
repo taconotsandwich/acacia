@@ -49,8 +49,18 @@ pub struct SkinRef {
 
 /// Final local-space bone transforms produced by the animation system each
 /// frame. Consumed by the skinning system to drive the mesh.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.PoseOutput",
+    category = Animation,
+    classification = hidden_serializable,
+    dimension = Requires3D
+)]
 pub struct PoseOutput {
+    #[node_component(
+        rename = "BoneCount",
+        group = crate::node_descriptors::PoseBoneCountKey
+    )]
     pub local_transforms: Vec<BoneTransform>,
 }
 
@@ -99,17 +109,41 @@ pub struct TransformAnimationTarget3D {
 /// Contains the per-entity graph instance state, parameter storage, montage
 /// instances, and tag tracking. Game code interacts with this component to
 /// drive parameters, play montages, and query active tags.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.Animator3D",
+    category = Animation,
+    dimension = Requires3D
+)]
 pub struct Animator3D {
+    #[node_component(
+        rename = "Graph",
+        group = crate::node_descriptors::AnimatorGraphKey
+    )]
     pub graph_instance: GraphInstance,
+    #[node_component(
+        skip,
+        default = AnimationParameters::new(&ParameterLayout::default())
+    )]
     pub parameters: AnimationParameters,
+    #[node_component(skip, default = ParameterLayout::default())]
     pub parameter_layout: ParameterLayout,
+    #[node_component(skip, default = RootMotionMode::default())]
     pub root_motion_mode: RootMotionMode,
+    #[node_component(
+        rename = "Speed",
+        group = crate::node_descriptors::FiniteF32Key
+    )]
     pub speed: f32,
+    #[node_component(rename = "Enabled", default = true)]
     pub enabled: bool,
+    #[node_component(rename = "LodLevel", display = "LOD Level")]
     pub lod_level: u8,
+    #[node_component(skip, default = HashMap::new())]
     montage_instances: HashMap<String, MontageInstance>,
+    #[node_component(skip, default = ActiveTagTracker::new())]
     tag_tracker: ActiveTagTracker,
+    #[node_component(skip, default = 1)]
     next_montage_id: u64,
 }
 

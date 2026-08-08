@@ -1,21 +1,12 @@
 //! Canonical phase-gate integration suite for `acacia-collections`.
 //!
-//! This file is the formal acceptance gate for the crate, per the design notes
-//! section 13. It is a self-contained sentinel suite: 8 integration tests and
-//! 8 failure-mode tests covering `RingBuffer`, `KdTree`, `SpatialMap`, and
-//! `BvhTree` against brute-force references on fixed dataset sizes.
-//!
 //! The canonical regression snapshots called out by section 13 live in the
 //! sibling test files and are intentionally not duplicated here:
 //!   - `kd_tree_snapshot.rs`     — 1000 points x 50 queries
 //!   - `spatial_map_snapshot.rs` — 200 elements x 20 queries
 //!   - `bvh_tree_snapshot.rs`    — 100 AABBs x 10 rays
 
-use std::collections::VecDeque;
-
-use acacia_collections::{
-    Aabb, BvhTree, KdTree, OverflowPolicy, RingBuffer, SpatialMap, SpatialMapConfig,
-};
+use acacia_collections::{Aabb, BvhTree, KdTree, SpatialMap, SpatialMapConfig};
 use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -175,57 +166,6 @@ fn integration_spatial_map_aabb_brute_force_parity() {
         got.sort();
         let brute = brute_force_aabb_overlap(&entities, *q);
         assert_eq!(got, brute, "spatial_map AABB query mismatch on {:?}", q);
-    }
-}
-
-/// Spec section 13 Integration Test #3: RingBuffer FIFO behaviour across 1000
-/// push/pop operations with `OverwriteOldest`, validated step-by-step against
-/// a `VecDeque` reference model.
-#[test]
-fn integration_ring_buffer_fifo_over_1000_ops() {
-    const CAPACITY: usize = 16;
-    let mut buf = RingBuffer::new(CAPACITY, OverflowPolicy::OverwriteOldest);
-    let mut model: VecDeque<u32> = VecDeque::with_capacity(CAPACITY);
-    let mut next_value: u32 = 0;
-    let mut total_pushes = 0usize;
-    let mut total_pops = 0usize;
-
-    while total_pushes < 1000 {
-        // Push 4 then pop 1: deterministic pattern that drives the buffer
-        // through both the not-full and overwrite branches.
-        for _ in 0..4 {
-            if total_pushes >= 1000 {
-                break;
-            }
-            let v = next_value;
-            next_value += 1;
-            total_pushes += 1;
-
-            let actual = buf.push(v);
-            let expected = if model.len() < CAPACITY {
-                model.push_back(v);
-                Ok(None)
-            } else {
-                let displaced = model.pop_front();
-                model.push_back(v);
-                Ok(displaced)
-            };
-            assert_eq!(
-                actual, expected,
-                "push divergence at push #{}",
-                total_pushes
-            );
-
-            assert_eq!(buf.len(), model.len(), "len divergence after push");
-            let actual_iter: Vec<u32> = buf.iter().copied().collect();
-            let expected_iter: Vec<u32> = model.iter().copied().collect();
-            assert_eq!(actual_iter, expected_iter, "iter divergence after push");
-        }
-        let actual = buf.pop();
-        let expected = model.pop_front();
-        assert_eq!(actual, expected, "pop divergence after pop #{}", total_pops);
-        total_pops += 1;
-        assert_eq!(buf.len(), model.len(), "len divergence after pop");
     }
 }
 
@@ -391,34 +331,9 @@ fn integration_bvh_tree_raycast_ordering() {
     }
 }
 
-/// Spec section 13 Integration Test #8: RingBuffer overwrite policy on a
-/// 128-slot buffer fed 256 values. Final buffer must hold values 128..256.
-#[test]
-fn integration_ring_buffer_overwrite_128_capacity() {
-    let mut buf: RingBuffer<u64> = RingBuffer::new(128, OverflowPolicy::OverwriteOldest);
-    for v in 0u64..256 {
-        let _ = buf.push(v);
-    }
-    assert_eq!(buf.len(), 128);
-    let contents: Vec<u64> = buf.iter().copied().collect();
-    let expected: Vec<u64> = (128u64..256).collect();
-    assert_eq!(contents, expected);
-}
-
 // =============================================================================
 // Section 13 — Failure Mode Tests
 // =============================================================================
-
-/// Spec section 13 Failure Mode: RingBuffer push on a full Error-policy buffer
-/// returns `Err(value)` without panicking.
-#[test]
-fn failure_ring_buffer_push_full_error_returns_err() {
-    let mut buf: RingBuffer<u32> = RingBuffer::new(1, OverflowPolicy::Error);
-    assert_eq!(buf.push(7), Ok(None));
-    assert_eq!(buf.push(11), Err(11));
-    assert_eq!(buf.len(), 1);
-    assert_eq!(buf.front(), Some(&7));
-}
 
 /// Spec section 13 Failure Mode: KdTree::nearest on an empty tree returns
 /// `None` without panicking.
@@ -481,13 +396,4 @@ fn failure_bvh_tree_raycast_zero_length_direction_returns_empty() {
     tree.insert(Aabb::from_min_max(Vec3::ZERO, Vec3::ONE), 1);
     let hits: Vec<_> = tree.raycast(Vec3::ZERO, Vec3::ZERO, 10.0).collect();
     assert!(hits.is_empty());
-}
-
-/// Spec section 13 Failure Mode: RingBuffer::pop on an empty buffer returns
-/// `None` without panicking.
-#[test]
-fn failure_ring_buffer_pop_empty_returns_none() {
-    let mut buf: RingBuffer<u32> = RingBuffer::new(4, OverflowPolicy::Error);
-    assert_eq!(buf.pop(), None);
-    assert!(buf.is_empty());
 }

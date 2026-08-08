@@ -90,7 +90,6 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-scripting-ffi",
     "acacia-shader",
     "acacia-shader-aot",
-    "acacia-skybox",
     "acacia-storage",
     "acacia-terrain",
     "acacia-terrain-import",

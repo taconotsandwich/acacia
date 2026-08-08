@@ -1,4 +1,3 @@
-use std::fmt;
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, AppExit, ShutdownFailure, TickPanic, Time};
@@ -18,54 +17,26 @@ pub(crate) struct ServerLoopReport {
     pub(crate) exit_code: i32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub(crate) enum ServerLoopError {
+    #[error("dedicated-server startup failed: {0}")]
     Startup(String),
-    InvalidFixedTimestep {
-        fixed_delta_secs: f32,
-    },
+    #[error("fixed timestep must be finite and greater than zero, got {fixed_delta_secs}")]
+    InvalidFixedTimestep { fixed_delta_secs: f32 },
+    #[error("fixed timestep max_iterations must be greater than zero")]
     FixedUpdateDisabled,
-    SignalHandler(ctrlc::Error),
-    Tick(TickPanic),
-    Shutdown(ShutdownFailure),
+    #[error("failed to install signal handler: {0}")]
+    SignalHandler(#[source] ctrlc::Error),
+    #[error("{0}")]
+    Tick(#[source] TickPanic),
+    #[error("dedicated-server shutdown failed: {0}")]
+    Shutdown(#[source] ShutdownFailure),
+    #[error("dedicated-server run failed: {run}; shutdown also failed: {shutdown}")]
     RunAndShutdown {
+        #[source]
         run: Box<ServerLoopError>,
         shutdown: ShutdownFailure,
     },
-}
-
-impl fmt::Display for ServerLoopError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Startup(message) => write!(f, "dedicated-server startup failed: {message}"),
-            Self::InvalidFixedTimestep { fixed_delta_secs } => write!(
-                f,
-                "fixed timestep must be finite and greater than zero, got {fixed_delta_secs}"
-            ),
-            Self::FixedUpdateDisabled => {
-                write!(f, "fixed timestep max_iterations must be greater than zero")
-            }
-            Self::SignalHandler(err) => write!(f, "failed to install signal handler: {err}"),
-            Self::Tick(err) => err.fmt(f),
-            Self::Shutdown(err) => write!(f, "dedicated-server shutdown failed: {err}"),
-            Self::RunAndShutdown { run, shutdown } => write!(
-                f,
-                "dedicated-server run failed: {run}; shutdown also failed: {shutdown}"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for ServerLoopError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::SignalHandler(err) => Some(err),
-            Self::Tick(err) => Some(err),
-            Self::Shutdown(err) => Some(err),
-            Self::RunAndShutdown { run, .. } => Some(run.as_ref()),
-            _ => None,
-        }
-    }
 }
 
 trait ServerClock {

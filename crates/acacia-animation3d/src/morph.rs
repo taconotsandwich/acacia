@@ -69,8 +69,18 @@ pub struct MorphTrack {
 
 /// ECS component holding active morph target weights for an entity.
 /// Stores only non-zero weights as `(target_name, weight)` pairs.
-#[derive(Debug, Clone, Component, Serialize, Deserialize)]
+#[derive(Debug, Clone, Component, Serialize, Deserialize, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.animation.MorphWeights",
+    category = Animation,
+    classification = hidden_serializable,
+    dimension = Requires3D
+)]
 pub struct MorphWeights {
+    #[node_component(
+        rename = "Weights",
+        group = crate::node_descriptors::MorphWeightsTable
+    )]
     pub weights: Vec<(String, f32)>,
 }
 

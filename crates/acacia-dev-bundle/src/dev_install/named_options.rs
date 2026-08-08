@@ -1,12 +1,60 @@
 use std::path::PathBuf;
 
-use super::{bundle_id::BundleId, parse_prefix, InstallPlatform};
+use clap::Parser;
+
+use crate::{
+    arguments::{parse_clap, prepare_clap_args},
+    target_platform::TargetPlatform,
+};
+
+use super::{bundle_id::BundleId, parse_prefix};
+
+const INSTALL_VALUE_OPTIONS: &[&str] = &["--prefix", "--target-platform"];
+const MANAGEMENT_VALUE_OPTIONS: &[&str] = &["--prefix"];
+
+#[derive(Debug, Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
+struct BundleInstallArgs {
+    #[arg(long, value_parser = parse_prefix)]
+    prefix: Option<PathBuf>,
+    #[arg(long, value_parser = TargetPlatform::parse)]
+    target_platform: Option<TargetPlatform>,
+    #[arg(long)]
+    clean: bool,
+    #[arg(long)]
+    release: bool,
+    #[arg(long)]
+    help: bool,
+    #[arg(value_name = "ARGUMENT")]
+    positional: Vec<String>,
+}
+
+#[derive(Debug, Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
+struct ManagementArgs {
+    #[arg(long, value_parser = parse_prefix)]
+    prefix: Option<PathBuf>,
+    #[arg(long)]
+    help: bool,
+    #[arg(value_name = "ID")]
+    positional: Vec<String>,
+}
 
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct BundleInstallOptions {
     pub(super) id: BundleId,
     pub(super) prefix: Option<PathBuf>,
-    pub(super) target_platform: Option<InstallPlatform>,
+    pub(super) target_platform: Option<TargetPlatform>,
     pub(super) build_args: Vec<String>,
     pub(super) help: bool,
 }
@@ -20,25 +68,26 @@ pub(super) struct BundleUseOptions {
 
 impl BundleUseOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let (positional, prefix, help) = parse_management_args(args, "use")?;
-        if help {
+        let parsed = parse_management_args(args, "use")?;
+        if parsed.help {
             return Ok(Self {
-                id: positional
+                id: parsed
+                    .positional
                     .first()
                     .map(|value| BundleId::parse(value))
                     .transpose()?
                     .unwrap_or(BundleId::parse("help")?),
-                prefix,
-                help,
+                prefix: parsed.prefix,
+                help: parsed.help,
             });
         }
-        if positional.len() != 1 {
+        if parsed.positional.len() != 1 {
             return Err("bundle use requires exactly one id".to_string());
         }
         Ok(Self {
-            id: BundleId::parse(&positional[0])?,
-            prefix,
-            help,
+            id: BundleId::parse(&parsed.positional[0])?,
+            prefix: parsed.prefix,
+            help: parsed.help,
         })
     }
 }
@@ -58,116 +107,85 @@ pub(super) struct BundleUninstallOptions {
 
 impl BundleUninstallOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let (positional, prefix, help) = parse_management_args(args, "uninstall")?;
-        if help {
+        let parsed = parse_management_args(args, "uninstall")?;
+        if parsed.help {
             return Ok(Self {
-                id: positional
+                id: parsed
+                    .positional
                     .first()
                     .map(|value| BundleId::parse(value))
                     .transpose()?
                     .unwrap_or(BundleId::parse("help")?),
-                prefix,
-                help,
+                prefix: parsed.prefix,
+                help: parsed.help,
             });
         }
-        if positional.len() != 1 {
+        if parsed.positional.len() != 1 {
             return Err("bundle uninstall requires exactly one id".to_string());
         }
         Ok(Self {
-            id: BundleId::parse(&positional[0])?,
-            prefix,
-            help,
+            id: BundleId::parse(&parsed.positional[0])?,
+            prefix: parsed.prefix,
+            help: parsed.help,
         })
     }
 }
 
 impl BundleListOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let (positional, prefix, help) = parse_management_args(args, "list")?;
-        if !positional.is_empty() {
+        let parsed = parse_management_args(args, "list")?;
+        if !parsed.positional.is_empty() {
             return Err(format!(
                 "bundle list accepts no positional arguments; unexpected '{}'",
-                positional[0]
+                parsed.positional[0]
             ));
         }
-        Ok(Self { prefix, help })
+        Ok(Self {
+            prefix: parsed.prefix,
+            help: parsed.help,
+        })
     }
 }
 
 impl BundleInstallOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let mut id = None;
-        let mut selector = None;
-        let mut prefix = None;
-        let mut target_platform = None;
-        let mut build_flags = Vec::new();
-        let mut help = false;
-        let mut index = 0;
-        while index < args.len() {
-            let arg = &args[index];
-            match arg.as_str() {
-                "-h" | "--help" => help = true,
-                "--" => {}
-                "--prefix" => {
-                    index += 1;
-                    let value = args
-                        .get(index)
-                        .ok_or_else(|| "--prefix requires a value".to_string())?;
-                    prefix = Some(parse_prefix(value)?);
-                }
-                value if value.starts_with("--prefix=") => {
-                    prefix = Some(parse_prefix(&value["--prefix=".len()..])?);
-                }
-                "--target-platform" => {
-                    index += 1;
-                    let value = args
-                        .get(index)
-                        .ok_or_else(|| "--target-platform requires a value".to_string())?;
-                    target_platform = Some(InstallPlatform::parse(value)?);
-                    build_flags.push("--target-platform".to_string());
-                    build_flags.push(value.clone());
-                }
-                value if value.starts_with("--target-platform=") => {
-                    target_platform = Some(InstallPlatform::parse(
-                        &value["--target-platform=".len()..],
-                    )?);
-                    build_flags.push(value.to_string());
-                }
-                "--clean" | "--release" => build_flags.push(arg.clone()),
-                value if value.starts_with('-') => {
-                    return Err(format!("unknown bundle install option '{value}'"));
-                }
-                value if id.is_none() => id = Some(BundleId::parse(value)?),
-                value if selector.is_none() => selector = Some(value.to_string()),
-                value => return Err(format!("unexpected bundle install argument '{value}'")),
-            }
-            index += 1;
+        let clap_args = prepare_clap_args(&args, INSTALL_VALUE_OPTIONS);
+        let parsed = parse_clap::<BundleInstallArgs>("bundle install", &clap_args)?;
+        let mut positional = parsed.positional.into_iter();
+        let id = positional
+            .next()
+            .map(|value| BundleId::parse(&value))
+            .transpose()?;
+        let selector = positional.next();
+        if let Some(unexpected) = positional.next() {
+            return Err(format!("unexpected bundle install argument '{unexpected}'"));
         }
-        if help {
+        if parsed.help {
             return Ok(Self {
                 id: id.unwrap_or(BundleId::parse("help")?),
-                prefix,
-                target_platform,
+                prefix: parsed.prefix,
+                target_platform: parsed.target_platform,
                 build_args: Vec::new(),
-                help,
+                help: parsed.help,
             });
         }
         let id = id.ok_or_else(|| "bundle install requires an id".to_string())?;
         let selector =
             selector.ok_or_else(|| "bundle install requires a build selector".to_string())?;
+        let build_flags = forwarded_build_args(&args);
         let mut build_args = Vec::with_capacity(build_flags.len() + 1);
         build_args.push(selector);
         build_args.extend(build_flags);
         Ok(Self {
             id,
-            prefix,
-            target_platform,
+            prefix: parsed.prefix,
+            target_platform: parsed.target_platform,
             build_args,
-            help,
+            help: parsed.help,
         })
     }
 
-    pub(super) fn validate_host_target(&self, host: InstallPlatform) -> Result<(), String> {
+    pub(super) fn validate_host_target(&self, host: TargetPlatform) -> Result<(), String> {
         if let Some(target) = self.target_platform {
             if target != host {
                 return Err(format!(
@@ -217,37 +235,33 @@ pub(super) fn print_bundle_uninstall_help() {
     );
 }
 
-fn parse_management_args(
-    args: Vec<String>,
-    command: &str,
-) -> Result<(Vec<String>, Option<PathBuf>, bool), String> {
-    let mut positional = Vec::new();
-    let mut prefix = None;
-    let mut help = false;
-    let mut index = 0;
-    while index < args.len() {
-        let arg = &args[index];
+fn parse_management_args(args: Vec<String>, command: &str) -> Result<ManagementArgs, String> {
+    let clap_args = prepare_clap_args(&args, MANAGEMENT_VALUE_OPTIONS);
+    parse_clap(&format!("bundle {command}"), &clap_args)
+}
+
+fn forwarded_build_args(args: &[String]) -> Vec<String> {
+    let mut forwarded = Vec::new();
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--" => {}
-            "-h" | "--help" => help = true,
             "--prefix" => {
-                index += 1;
-                let value = args
-                    .get(index)
-                    .ok_or_else(|| "--prefix requires a value".to_string())?;
-                prefix = Some(parse_prefix(value)?);
+                args.next();
             }
-            value if value.starts_with("--prefix=") => {
-                prefix = Some(parse_prefix(&value["--prefix=".len()..])?);
+            "--target-platform" => {
+                forwarded.push(arg.clone());
+                if let Some(value) = args.next() {
+                    forwarded.push(value.clone());
+                }
             }
-            value if value.starts_with('-') => {
-                return Err(format!("unknown bundle {command} option '{value}'"));
+            "--clean" | "--release" => forwarded.push(arg.clone()),
+            value if value.starts_with("--target-platform=") => {
+                forwarded.push(arg.clone());
             }
-            value => positional.push(value.to_string()),
+            _ => {}
         }
-        index += 1;
     }
-    Ok((positional, prefix, help))
+    forwarded
 }
 
 #[cfg(test)]
@@ -267,7 +281,7 @@ mod tests {
 
         assert_eq!(options.id.as_str(), "nightly");
         assert_eq!(options.prefix, Some(PathBuf::from("/opt/acacia-dev")));
-        assert_eq!(options.target_platform, Some(InstallPlatform::Ubuntu));
+        assert_eq!(options.target_platform, Some(TargetPlatform::Ubuntu));
         assert_eq!(
             options.build_args,
             ["acacia-ui", "--release", "--target-platform=ubuntu"]

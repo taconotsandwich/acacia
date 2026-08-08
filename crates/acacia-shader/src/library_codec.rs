@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::sync::Arc;
 
 use acacia_gpu::{ShaderArtifactPackage, ShaderEntryPoint, ShaderOverride};
@@ -14,7 +13,8 @@ const MAGIC: &[u8; 4] = b"ACSL";
 const MAJOR: u16 = 1;
 const MINOR: u16 = 0;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid baked shader library: {reason}")]
 pub struct ShaderLibraryCodecError {
     reason: String,
 }
@@ -26,14 +26,6 @@ impl ShaderLibraryCodecError {
         }
     }
 }
-
-impl fmt::Display for ShaderLibraryCodecError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "invalid baked shader library: {}", self.reason)
-    }
-}
-
-impl std::error::Error for ShaderLibraryCodecError {}
 
 impl ShaderLibrary {
     #[cfg(any(feature = "authoring", test))]

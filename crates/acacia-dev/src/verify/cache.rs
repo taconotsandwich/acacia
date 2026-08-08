@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     ffi::{OsStr, OsString},
     fmt::Write as FmtWrite,
     io::Read,
@@ -51,13 +51,6 @@ impl FingerprintMemo {
 
 fn scope_digest(root: &Path, pathspecs: &[String]) -> Option<String> {
     source_identity(root, pathspecs).ok()
-}
-
-fn scoped_args<'a>(args: &[&'a str], pathspecs: &'a [String]) -> Vec<&'a str> {
-    let mut scoped = args.to_vec();
-    scoped.push("--");
-    scoped.extend(pathspecs.iter().map(String::as_str));
-    scoped
 }
 
 #[derive(Debug, Default)]
@@ -232,36 +225,14 @@ pub(crate) fn whole_tree_source_identity(root: &Path) -> Result<String, String> 
 }
 
 fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> {
-    let args = scoped_args(
-        &[
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-        ],
-        pathspecs,
-    );
-    let mut command = Command::new("git");
-    command.current_dir(root).args(args);
-    let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT)
-        .map_err(|error| format!("list Git-visible source inputs: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "list Git-visible source inputs failed with {}",
-            output.status
-        ));
-    }
-
-    let mut paths = BTreeSet::new();
-    for bytes in output.stdout.split(|byte| *byte == 0) {
-        if bytes.is_empty() {
-            continue;
-        }
-        let path = std::str::from_utf8(bytes)
-            .map_err(|_| "Git-visible source path is not UTF-8".to_string())?;
-        paths.insert(path.to_string());
-    }
+    let paths = crate::git_source_files::enumerate(
+        root,
+        std::iter::once("--").chain(pathspecs.iter().map(String::as_str)),
+        "list Git-visible source inputs",
+        "Git-visible source path is not UTF-8",
+        |command| run_captured_command(command, None, VERIFIER_HELPER_TIMEOUT),
+        |relative| Some(relative),
+    )?;
 
     let mut hasher = Sha256::new();
     hasher.update(b"acacia-whole-tree-source-v1\0");

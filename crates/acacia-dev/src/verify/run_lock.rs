@@ -5,11 +5,13 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
+use fs4::{FileExt, TryLockError};
+
 const LOCK_FILE_NAME: &str = "acacia-dev-verify-run.lock";
 
 pub(super) struct VerifyRunLock {
     file: Option<File>,
-    reservation: LocalReservation,
+    _reservation: LocalReservation,
 }
 
 impl VerifyRunLock {
@@ -19,7 +21,7 @@ impl VerifyRunLock {
         let file = acquire_os_lock(&path)?;
         Ok(Self {
             file: Some(file),
-            reservation,
+            _reservation: reservation,
         })
     }
 }
@@ -85,9 +87,7 @@ fn lock_path(root: &Path) -> Result<PathBuf, String> {
 
 impl Drop for VerifyRunLock {
     fn drop(&mut self) {
-        if let Some(file) = self.file.take() {
-            release_os_lock(file, self.reservation.path());
-        }
+        drop(self.file.take());
     }
 }
 
@@ -105,10 +105,6 @@ impl LocalReservation {
         }
         Ok(Self { path })
     }
-
-    fn path(&self) -> &Path {
-        &self.path
-    }
 }
 
 impl Drop for LocalReservation {
@@ -124,10 +120,7 @@ fn held_locks() -> &'static Mutex<BTreeSet<PathBuf>> {
     HELD_LOCKS.get_or_init(|| Mutex::new(BTreeSet::new()))
 }
 
-#[cfg(unix)]
 fn acquire_os_lock(path: &Path) -> Result<File, String> {
-    use std::os::fd::AsRawFd;
-
     let file = OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -135,53 +128,14 @@ fn acquire_os_lock(path: &Path) -> Result<File, String> {
         .write(true)
         .open(path)
         .map_err(|error| format!("open verifier run lock {}: {error}", path.display()))?;
-    // SAFETY: flock only observes the valid descriptor owned by `file`.
-    let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
-    if result == 0 {
-        return Ok(file);
-    }
-    let error = std::io::Error::last_os_error();
-    if error.kind() == std::io::ErrorKind::WouldBlock {
-        Err(lock_busy_message(path))
-    } else {
-        Err(format!(
+    match FileExt::try_lock(&file) {
+        Ok(()) => Ok(file),
+        Err(TryLockError::WouldBlock) => Err(lock_busy_message(path)),
+        Err(TryLockError::Error(error)) => Err(format!(
             "acquire verifier run lock {}: {error}",
             path.display()
-        ))
+        )),
     }
-}
-
-#[cfg(not(unix))]
-fn acquire_os_lock(path: &Path) -> Result<File, String> {
-    // Without an advisory-lock dependency, the fallback is an exclusive
-    // sentinel. It fails closed after a crash until the stale path is removed.
-    OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(path)
-        .map_err(|error| {
-            if error.kind() == std::io::ErrorKind::AlreadyExists {
-                lock_busy_message(path)
-            } else {
-                format!("create verifier run lock {}: {error}", path.display())
-            }
-        })
-}
-
-#[cfg(unix)]
-fn release_os_lock(file: File, _path: &Path) {
-    use std::os::fd::AsRawFd;
-
-    // SAFETY: flock only observes the valid descriptor owned by `file`.
-    unsafe {
-        libc::flock(file.as_raw_fd(), libc::LOCK_UN);
-    }
-}
-
-#[cfg(not(unix))]
-fn release_os_lock(file: File, path: &Path) {
-    drop(file);
-    let _ = std::fs::remove_file(path);
 }
 
 fn lock_busy_message(path: &Path) -> String {
@@ -193,7 +147,7 @@ fn lock_busy_message(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{lock_path, VerifyRunLock, LOCK_FILE_NAME};
+    use super::{lock_busy_message, lock_path, VerifyRunLock, LOCK_FILE_NAME};
     use std::{
         path::{Path, PathBuf},
         process::{Command, Stdio},
@@ -203,15 +157,35 @@ mod tests {
     const HELPER_ROOT_ENV: &str = "ACACIA_TEST_VERIFY_RUN_LOCK_ROOT";
 
     #[test]
-    fn same_process_acquisition_fails_closed_and_drop_releases_the_lock() {
+    fn second_acquire_while_held_reports_the_busy_message() {
         let root = git_workspace();
+        let path = lock_path(root.path()).unwrap();
         let first = VerifyRunLock::acquire(root.path()).unwrap();
         let error = VerifyRunLock::acquire(root.path())
             .err()
             .expect("a concurrent verifier must not acquire the workspace lock");
-        assert!(error.contains("already using this workspace"), "{error}");
+        assert_eq!(error, lock_busy_message(&path));
 
         drop(first);
+    }
+
+    #[test]
+    fn acquire_succeeds_again_after_release() {
+        let root = git_workspace();
+        let first = VerifyRunLock::acquire(root.path()).unwrap();
+
+        drop(first);
+        VerifyRunLock::acquire(root.path()).unwrap();
+    }
+
+    #[test]
+    fn remaining_lock_file_does_not_block_a_fresh_acquire() {
+        let root = git_workspace();
+        let path = lock_path(root.path()).unwrap();
+        let first = VerifyRunLock::acquire(root.path()).unwrap();
+
+        drop(first);
+        assert!(path.is_file());
         VerifyRunLock::acquire(root.path()).unwrap();
     }
 

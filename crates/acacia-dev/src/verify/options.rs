@@ -223,20 +223,45 @@ impl VerifyTier {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+const VERIFY_PLAN_VALUE_OPTIONS: &[&str] = &["--only", "--skip", "--timeout"];
+const VERIFY_CHECK_VALUE_OPTIONS: &[&str] = &["--only", "--skip", "--timeout", "--log-dir"];
+
+#[derive(Clone, Debug, Eq, PartialEq, clap::Parser)]
+#[command(
+    disable_help_flag = true,
+    disable_version_flag = true,
+    args_override_self = true,
+    color = clap::ColorChoice::Never
+)]
 pub(crate) struct VerifyOptions {
+    #[arg(skip = VerifyTier::Fast)]
     pub(crate) tier: VerifyTier,
+    #[arg(skip = VerifyMode::Check)]
     pub(crate) mode: VerifyMode,
+    #[arg(long)]
     pub(crate) keep_going: bool,
+    #[arg(long)]
     pub(crate) all: bool,
+    #[arg(long)]
     pub(crate) no_cache: bool,
+    #[arg(long)]
     pub(crate) no_prewarm: bool,
+    #[arg(long)]
     pub(crate) json: bool,
+    #[arg(long)]
     pub(crate) help: bool,
+    #[arg(long)]
     pub(crate) only: Vec<String>,
+    #[arg(long)]
     pub(crate) skip: Vec<String>,
+    #[arg(long = "timeout", value_parser = parse_timeout)]
     pub(crate) timeout_override: Option<Duration>,
+    #[arg(skip)]
     pub(crate) log_dir: Option<PathBuf>,
+    #[arg(long = "log-dir", value_name = "LOG_DIR")]
+    log_dir_arg: Option<String>,
+    #[arg(value_name = "TIER", value_parser = VerifyTier::parse)]
+    tiers: Vec<VerifyTier>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -254,25 +279,6 @@ impl VerifyMode {
     }
 }
 
-impl Default for VerifyOptions {
-    fn default() -> Self {
-        Self {
-            tier: VerifyTier::Fast,
-            mode: VerifyMode::Check,
-            keep_going: false,
-            all: false,
-            no_cache: false,
-            no_prewarm: false,
-            json: false,
-            help: false,
-            only: Vec::new(),
-            skip: Vec::new(),
-            timeout_override: None,
-            log_dir: None,
-        }
-    }
-}
-
 impl VerifyOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
         Self::parse_for(args, VerifyMode::Check)
@@ -283,83 +289,52 @@ impl VerifyOptions {
     }
 
     fn parse_for(args: Vec<String>, mode: VerifyMode) -> Result<Self, String> {
-        let mut options = Self {
-            mode,
-            ..Self::default()
+        let value_options = match mode {
+            VerifyMode::Check => VERIFY_CHECK_VALUE_OPTIONS,
+            VerifyMode::Plan => VERIFY_PLAN_VALUE_OPTIONS,
         };
-        let mut has_explicit_tier = false;
-        let mut index = 0;
-        while index < args.len() {
-            let arg = &args[index];
-            match arg.as_str() {
-                "--" => {}
-                "--keep-going" if mode == VerifyMode::Check => options.keep_going = true,
-                // The tier named "all" is positional; this flag is the cache bypass.
-                "--all" if mode == VerifyMode::Check => options.all = true,
-                "--no-cache" if mode == VerifyMode::Check => options.no_cache = true,
-                "--no-prewarm" if mode == VerifyMode::Check => options.no_prewarm = true,
-                "--json" => options.json = true,
-                "-h" | "--help" => options.help = true,
-                "--only" => {
-                    index += 1;
-                    let value = args
-                        .get(index)
-                        .ok_or_else(|| "--only requires a step-ID substring".to_string())?;
-                    options.only.push(value.to_string());
-                }
-                "--skip" => {
-                    index += 1;
-                    let value = args
-                        .get(index)
-                        .ok_or_else(|| "--skip requires a step-ID substring".to_string())?;
-                    options.skip.push(value.to_string());
-                }
-                "--timeout" => {
-                    index += 1;
-                    let value = args
-                        .get(index)
-                        .ok_or_else(|| "--timeout requires seconds".to_string())?;
-                    options.timeout_override = Some(parse_timeout(value)?);
-                }
-                "--log-dir" if mode == VerifyMode::Check => {
-                    index += 1;
-                    let value = args
-                        .get(index)
-                        .ok_or_else(|| "--log-dir requires a path".to_string())?;
-                    options.log_dir = Some(PathBuf::from(value));
-                }
-                value if value.starts_with("--only=") => {
-                    options.only.push(value["--only=".len()..].to_string());
-                }
-                value if value.starts_with("--skip=") => {
-                    options.skip.push(value["--skip=".len()..].to_string());
-                }
-                value if value.starts_with("--timeout=") => {
-                    options.timeout_override = Some(parse_timeout(&value["--timeout=".len()..])?);
-                }
-                value if mode == VerifyMode::Check && value.starts_with("--log-dir=") => {
-                    options.log_dir = Some(PathBuf::from(&value["--log-dir=".len()..]));
-                }
-                value if !value.starts_with('-') => {
-                    if has_explicit_tier {
-                        return Err(format!(
-                            "{} accepts at most one tier; unexpected '{value}'",
-                            mode.name()
-                        ));
-                    }
-                    options.tier = VerifyTier::parse(value)?;
-                    has_explicit_tier = true;
-                }
-                other => return Err(format!("unknown {} option '{other}'", mode.name())),
-            }
-            index += 1;
+        let clap_args = acacia_dev_bundle::prepare_clap_args(&args, value_options);
+        if mode == VerifyMode::Plan {
+            reject_plan_check_options(&clap_args)?;
         }
+        let mut options = acacia_dev_bundle::parse_clap::<Self>(mode.name(), &clap_args)?;
+        let mut tiers = std::mem::take(&mut options.tiers).into_iter();
+        let tier = tiers.next().unwrap_or(VerifyTier::Fast);
+        if let Some(unexpected) = tiers.next() {
+            return Err(format!(
+                "{} accepts at most one tier; unexpected '{}'",
+                mode.name(),
+                unexpected.name()
+            ));
+        }
+        options.tier = tier;
+        options.mode = mode;
+        options.log_dir = options.log_dir_arg.take().map(PathBuf::from);
         Ok(options)
     }
 
     pub(super) fn effective_timeout(&self, step: &Step) -> Duration {
         self.timeout_override.unwrap_or(step.timeout)
     }
+}
+
+fn reject_plan_check_options(args: &[String]) -> Result<(), String> {
+    for arg in args {
+        if ["--keep-going", "--all", "--no-cache", "--no-prewarm"]
+            .iter()
+            .any(|option| {
+                arg == *option
+                    || arg
+                        .strip_prefix(*option)
+                        .is_some_and(|suffix| suffix.starts_with('='))
+            })
+            || arg == "--log-dir"
+            || arg.starts_with("--log-dir=")
+        {
+            return Err(format!("unknown plan option '{arg}'"));
+        }
+    }
+    Ok(())
 }
 
 fn parse_timeout(value: &str) -> Result<Duration, String> {

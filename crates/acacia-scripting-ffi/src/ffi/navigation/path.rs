@@ -68,16 +68,22 @@ pub unsafe extern "C" fn acacia_nav_find_path(
     out_is_complete: *mut u8,
     out_total_length: *mut f32,
 ) -> i32 {
-    let path = with_world(|world| match world.get_resource::<NavigationWorld>() {
-        Some(nav) => Some(nav.find_path(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)),
-        None => {
+    let path = match read_resource_optional::<NavigationWorld, _>(|nav| {
+        nav.find_path(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
+    }) {
+        Some(Some(path)) => Some(path),
+        Some(None) => {
             set_last_error("NavigationWorld resource not found");
             None
         }
-    });
+        None => {
+            set_last_error("no world pointer set");
+            return ERROR_NO_WORLD;
+        }
+    };
 
     match path {
-        Some(Some(path)) => unsafe {
+        Some(path) => unsafe {
             write_path_into_buffer(
                 &path,
                 out_waypoints,
@@ -87,11 +93,7 @@ pub unsafe extern "C" fn acacia_nav_find_path(
                 out_total_length,
             )
         },
-        Some(None) => ERROR_INVALID_ARG,
-        None => {
-            set_last_error("no world pointer set");
-            ERROR_NO_WORLD
-        }
+        None => ERROR_INVALID_ARG,
     }
 }
 
@@ -107,10 +109,8 @@ pub extern "C" fn acacia_nav_find_path_async(
     goal: FfiVec3,
     agent_type_id: u32,
 ) -> u64 {
-    let handle = match with_world_mut(|world| {
-        world.get_resource::<NavigationWorld>().map(|nav| {
-            nav.find_path_async(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
-        })
+    let handle = match write_resource_optional::<NavigationWorld, _>(|nav| {
+        nav.find_path_async(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {
         Some(Some(handle)) => handle,
         Some(None) => {
@@ -227,15 +227,14 @@ pub unsafe extern "C" fn acacia_nav_sample_position(
         set_last_error("out_hit must not be null");
         return FFI_ERROR;
     }
-    let hit = match with_world(|world| match world.get_resource::<NavigationWorld>() {
-        Some(nav) => Ok(nav.sample_position(vec3_from_ffi(world_pos), max_distance, agent_type_id)),
-        None => {
-            set_last_error("NavigationWorld resource not found");
-            Err(())
-        }
+    let hit = match read_resource_optional::<NavigationWorld, _>(|nav| {
+        nav.sample_position(vec3_from_ffi(world_pos), max_distance, agent_type_id)
     }) {
-        Some(Ok(hit)) => hit,
-        Some(Err(())) => return FFI_ERROR,
+        Some(Some(hit)) => hit,
+        Some(None) => {
+            set_last_error("NavigationWorld resource not found");
+            return FFI_ERROR;
+        }
         None => {
             set_last_error("no world pointer set");
             return FFI_ERROR;
@@ -283,17 +282,15 @@ pub unsafe extern "C" fn acacia_nav_raycast(
         set_last_error("out_hit must not be null");
         return FFI_ERROR;
     }
-    let result = match with_world(|world| match world.get_resource::<NavigationWorld>() {
-        Some(nav) => Ok(nav
-            .get_query(agent_type_id)
-            .map(|q| q.raycast(vec3_from_ffi(start), vec3_from_ffi(end)))),
-        None => {
-            set_last_error("NavigationWorld resource not found");
-            Err(())
-        }
+    let result = match read_resource_optional::<NavigationWorld, _>(|nav| {
+        nav.get_query(agent_type_id)
+            .map(|q| q.raycast(vec3_from_ffi(start), vec3_from_ffi(end)))
     }) {
-        Some(Ok(result)) => result,
-        Some(Err(())) => return FFI_ERROR,
+        Some(Some(result)) => result,
+        Some(None) => {
+            set_last_error("NavigationWorld resource not found");
+            return FFI_ERROR;
+        }
         None => {
             set_last_error("no world pointer set");
             return FFI_ERROR;
@@ -333,15 +330,14 @@ pub unsafe extern "C" fn acacia_nav_raycast(
 /// Safe to call from any thread that has the world pointer set.
 #[no_mangle]
 pub extern "C" fn acacia_nav_is_reachable(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u8 {
-    match with_world(|world| match world.get_resource::<NavigationWorld>() {
-        Some(nav) => Ok(nav.is_reachable(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)),
-        None => {
-            set_last_error("NavigationWorld resource not found");
-            Err(())
-        }
+    match read_resource_optional::<NavigationWorld, _>(|nav| {
+        nav.is_reachable(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {
-        Some(Ok(reachable)) => ffi_bool(reachable),
-        Some(Err(())) => FFI_ERROR,
+        Some(Some(reachable)) => ffi_bool(reachable),
+        Some(None) => {
+            set_last_error("NavigationWorld resource not found");
+            FFI_ERROR
+        }
         None => {
             set_last_error("no world pointer set");
             FFI_ERROR
@@ -360,17 +356,14 @@ pub extern "C" fn acacia_nav_set_area_cost(
         set_last_error("area index out of range");
         return StatusCode::InvalidArgument;
     }
-    match with_world_mut(|world| {
-        world
-            .get_resource_mut::<NavigationWorld>()
-            .and_then(|nav| nav.query_mut(agent_type_id))
-            .map(|q| {
-                q.set_area_cost(area_index as u8, cost);
-                StatusCode::Ok
-            })
+    match write_resource_optional::<NavigationWorld, _>(|nav| {
+        nav.query_mut(agent_type_id).map(|q| {
+            q.set_area_cost(area_index as u8, cost);
+            StatusCode::Ok
+        })
     }) {
-        Some(Some(status)) => status,
-        Some(None) => {
+        Some(Some(Some(status))) => status,
+        Some(Some(None)) | Some(None) => {
             set_last_error("no navmesh loaded for agent type");
             StatusCode::ComponentNotFound
         }
@@ -390,20 +383,19 @@ pub extern "C" fn acacia_nav_get_area_cost(agent_type_id: u32, area_index: u32) 
         set_last_error("area index out of range");
         return f32::NAN;
     }
-    match with_world(|world| match world.get_resource::<NavigationWorld>() {
-        Some(nav) => nav
-            .get_query(agent_type_id)
+    match read_resource_optional::<NavigationWorld, _>(|nav| {
+        nav.get_query(agent_type_id)
             .map(|q| q.area_cost(area_index as u8))
             .unwrap_or_else(|| {
                 set_last_error("no navmesh loaded for agent type");
                 f32::NAN
-            }),
-        None => {
+            })
+    }) {
+        Some(Some(cost)) => cost,
+        Some(None) => {
             set_last_error("NavigationWorld resource not found");
             f32::NAN
         }
-    }) {
-        Some(cost) => cost,
         None => {
             set_last_error("no world pointer set");
             f32::NAN

@@ -7,7 +7,8 @@ pub(super) struct SettingsScan {
     pub errors: Vec<String>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("{}", .errors.join("; "))]
 pub struct SettingsScanError {
     errors: Vec<String>,
 }
@@ -17,14 +18,6 @@ impl SettingsScanError {
         &self.errors
     }
 }
-
-impl std::fmt::Display for SettingsScanError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.errors.join("; "))
-    }
-}
-
-impl std::error::Error for SettingsScanError {}
 
 impl SettingsScan {
     fn into_result(self) -> Result<Vec<SettingsFile>, SettingsScanError> {

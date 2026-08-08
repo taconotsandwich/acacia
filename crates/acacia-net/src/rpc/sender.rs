@@ -53,38 +53,22 @@ pub enum RpcTarget {
 }
 
 /// Reason a `send_rpc` could not deliver.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum RpcDispatchError {
     /// Owner resolution failed: the entity has no `NetworkOwner` component
     /// (or the entity is not alive in this world).
+    #[error("RPC target entity has no NetworkOwner")]
     UnknownOwner,
     /// The underlying `Sender::send` returned `NetError::Backpressure` /
     /// `NetError::Transport` / etc. for at least one recipient. The
     /// failures are collected so callers can decide per-conn retry.
+    #[error("RPC dispatch had {} transport failure(s)", .0.len())]
     Transport(Vec<(ConnectionId, NetError)>),
     /// The `authority` feature is not enabled but the target requires
     /// owner resolution (`Owner` / `Others`).
+    #[error("RpcTarget::Owner/Others requires the 'authority' feature")]
     AuthorityFeatureDisabled,
 }
-
-impl std::fmt::Display for RpcDispatchError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            RpcDispatchError::UnknownOwner => write!(f, "RPC target entity has no NetworkOwner"),
-            RpcDispatchError::Transport(errs) => {
-                write!(f, "RPC dispatch had {} transport failure(s)", errs.len())
-            }
-            RpcDispatchError::AuthorityFeatureDisabled => {
-                write!(
-                    f,
-                    "RpcTarget::Owner/Others requires the 'authority' feature"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for RpcDispatchError {}
 
 /// Resolve an `RpcTarget` to the set of `ConnectionId`s that should receive
 /// the message. Pure function; callers may invoke it without holding a

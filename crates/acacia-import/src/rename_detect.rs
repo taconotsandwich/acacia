@@ -102,7 +102,7 @@ fn collect_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), std::io::Er
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
-        if path.is_dir() {
+        if entry.file_type()?.is_dir() {
             collect_inner(&path, files)?;
         } else {
             files.push(path);

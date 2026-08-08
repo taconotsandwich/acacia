@@ -1,5 +1,7 @@
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{
+    read_component, read_world as with_world, write_world as with_world_mut,
+};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::FfiCamera3D;
@@ -210,17 +212,9 @@ pub unsafe extern "C" fn acacia_camera3d_get_main(out: *mut FfiEntity) -> Status
 /// The world pointer must be set before calling this function.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return u32::MAX;
-        }
-        world
-            .get_component::<acacia_render3d::Camera3D>(e)
-            .map(|camera| camera.culling_mask)
-            .unwrap_or(u32::MAX)
-    })
-    .unwrap_or(u32::MAX)
+    let e = acacia_core::Entity::from(entity);
+    read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask)
+        .unwrap_or(u32::MAX)
 }
 
 /// Set the camera's culling mask bitmask.

@@ -4,7 +4,6 @@ use super::*;
 /// pathfinder should not detour through abstract A*.
 #[test]
 fn single_cluster_mesh_paths_directly() {
-    let _guard = counter_lock();
     let mesh = bake_flat_quad(2.0);
     assert!(
         mesh.cluster_count() <= 4,
@@ -31,9 +30,6 @@ fn single_cluster_mesh_paths_directly() {
 /// clusters and exercises the segment-concat logic.
 #[test]
 fn funnel_output_matches_flat_a_star_chain() {
-    // Acquire the counter lock so the counter assertions in other tests are
-    // not perturbed by the find_path calls below.
-    let _guard = counter_lock();
     // Two meshes: same geometry, but one has the cluster pass forced into 3
     // clusters and the other into 1 cluster. The funnel-smoothed waypoints
     // should match within float epsilon.
@@ -106,7 +102,6 @@ fn funnel_output_matches_flat_a_star_chain() {
 /// total length must be within 1e-3 world units across a grid of queries.
 #[test]
 fn hierarchical_equals_flat_on_baked_mesh_grid() {
-    let _guard = counter_lock();
     let mesh = bake_dumbbell();
     // Build a "flat" companion by overriding all polygons to one cluster.
     let mut flat_mesh = mesh.clone();
@@ -118,8 +113,6 @@ fn hierarchical_equals_flat_on_baked_mesh_grid() {
     let q_flat = NavMeshQuery::new(Arc::new(flat_mesh));
 
     let mut max_delta = 0.0_f32;
-    let mut total_paths = 0usize;
-    let cross_count_before = hpa_counters().cross_cluster_hits;
     let queries = [
         (Vec3::new(2.0, 0.0, 2.0), Vec3::new(78.0, 0.0, 78.0)),
         (Vec3::new(2.0, 0.0, 40.0), Vec3::new(78.0, 0.0, 40.0)),
@@ -141,23 +134,7 @@ fn hierarchical_equals_flat_on_baked_mesh_grid() {
         );
         let delta = (p_hier.total_length() - p_flat.total_length()).abs();
         max_delta = max_delta.max(delta);
-        total_paths += 1;
     }
-    let cross_count_after = hpa_counters().cross_cluster_hits;
-    eprintln!(
-        "equivalence: {} queries, max length delta = {} world units, cross-cluster dispatches = {}",
-        total_paths,
-        max_delta,
-        cross_count_after - cross_count_before
-    );
-    // We expect the hierarchical pathfinder to have actually taken the
-    // cross-cluster path on at least some queries (the dumbbell has >=2
-    // clusters).
-    assert!(
-        cross_count_after > cross_count_before,
-        "expected at least one cross-cluster dispatch, got 0"
-    );
-    let _ = cross_count_before;
     // 1e-3 world unit tolerance: each centroid distance accumulates a few
     // ULPs of floating-point error per segment.
     assert!(

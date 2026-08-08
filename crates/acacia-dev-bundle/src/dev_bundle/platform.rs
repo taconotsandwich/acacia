@@ -1,6 +1,6 @@
 use std::env;
 
-use super::options::DesktopTargetPlatform;
+use crate::target_platform::TargetPlatform;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum HostPlatform {
@@ -15,8 +15,8 @@ impl HostPlatform {
 
     pub(super) fn target(
         self,
-        requested: Option<DesktopTargetPlatform>,
-    ) -> Result<(DesktopTargetPlatform, bool), String> {
+        requested: Option<TargetPlatform>,
+    ) -> Result<(TargetPlatform, bool), String> {
         let from_host = requested.is_none();
         let target = match requested {
             Some(target) => target,
@@ -30,9 +30,9 @@ impl HostPlatform {
         self == Self::MacOs
     }
 
-    fn default_target(self) -> Result<DesktopTargetPlatform, String> {
+    fn default_target(self) -> Result<TargetPlatform, String> {
         match self {
-            Self::MacOs => Ok(DesktopTargetPlatform::MacOs),
+            Self::MacOs => Ok(TargetPlatform::MacOs),
             Self::Linux => {
                 let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
                 detect_linux_target(&os_release)
@@ -40,15 +40,15 @@ impl HostPlatform {
         }
     }
 
-    fn validate_target(self, target: DesktopTargetPlatform) -> Result<(), String> {
+    fn validate_target(self, target: TargetPlatform) -> Result<(), String> {
         match (self, target) {
-            (Self::MacOs, DesktopTargetPlatform::MacOs) => Ok(()),
+            (Self::MacOs, TargetPlatform::MacOs) => Ok(()),
             (Self::Linux, target) if target.is_linux() => Ok(()),
             (Self::MacOs, target) if target.is_linux() => Err(format!(
                 "target platform '{}' is a Linux desktop bundle and must be built on a Linux host",
                 target.id()
             )),
-            (Self::Linux, DesktopTargetPlatform::MacOs) => {
+            (Self::Linux, TargetPlatform::MacOs) => {
                 Err("target platform 'macos' must be built on Apple Silicon macOS".to_string())
             }
             _ => Err(format!(
@@ -80,7 +80,7 @@ fn detect_host_platform(os: &str, arch: &str) -> Result<HostPlatform, String> {
     }
 }
 
-fn detect_linux_target(os_release: &str) -> Result<DesktopTargetPlatform, String> {
+fn detect_linux_target(os_release: &str) -> Result<TargetPlatform, String> {
     let id = os_release_value(os_release, "ID").unwrap_or_default();
     let id_like = os_release_value(os_release, "ID_LIKE").unwrap_or_default();
     let families = id
@@ -91,17 +91,17 @@ fn detect_linux_target(os_release: &str) -> Result<DesktopTargetPlatform, String
         .iter()
         .any(|value| matches!(*value, "steamos" | "holo"))
     {
-        DesktopTargetPlatform::SteamOs
+        TargetPlatform::SteamOs
     } else if families
         .iter()
         .any(|value| matches!(*value, "fedora" | "rhel" | "centos"))
     {
-        DesktopTargetPlatform::Fedora
+        TargetPlatform::Fedora
     } else if families
         .iter()
         .any(|value| matches!(*value, "ubuntu" | "debian"))
     {
-        DesktopTargetPlatform::Ubuntu
+        TargetPlatform::Ubuntu
     } else {
         return Err(format!(
             "unsupported Linux distribution '{id}'; expected fedora, steamos, or ubuntu"
@@ -128,10 +128,7 @@ mod tests {
     fn macos_defaults_to_macos() {
         let host = detect_host_platform("macos", "aarch64").unwrap();
 
-        assert_eq!(
-            host.target(None).unwrap(),
-            (DesktopTargetPlatform::MacOs, true)
-        );
+        assert_eq!(host.target(None).unwrap(), (TargetPlatform::MacOs, true));
     }
 
     #[test]
@@ -140,9 +137,9 @@ mod tests {
         let fedora = detect_linux_target("ID=rocky\nID_LIKE=\"rhel centos fedora\"\n").unwrap();
         let ubuntu = detect_linux_target("ID=linuxmint\nID_LIKE=\"ubuntu debian\"\n").unwrap();
 
-        assert_eq!(steamos, DesktopTargetPlatform::SteamOs);
-        assert_eq!(fedora, DesktopTargetPlatform::Fedora);
-        assert_eq!(ubuntu, DesktopTargetPlatform::Ubuntu);
+        assert_eq!(steamos, TargetPlatform::SteamOs);
+        assert_eq!(fedora, TargetPlatform::Fedora);
+        assert_eq!(ubuntu, TargetPlatform::Ubuntu);
     }
 
     #[test]
@@ -150,20 +147,20 @@ mod tests {
         let host = HostPlatform::Linux;
 
         assert_eq!(
-            host.target(Some(DesktopTargetPlatform::Ubuntu)).unwrap(),
-            (DesktopTargetPlatform::Ubuntu, false)
+            host.target(Some(TargetPlatform::Ubuntu)).unwrap(),
+            (TargetPlatform::Ubuntu, false)
         );
     }
 
     #[test]
     fn cross_os_targets_are_rejected() {
         let err = HostPlatform::MacOs
-            .target(Some(DesktopTargetPlatform::Ubuntu))
+            .target(Some(TargetPlatform::Ubuntu))
             .unwrap_err();
         assert!(err.contains("must be built on a Linux host"));
 
         let err = HostPlatform::Linux
-            .target(Some(DesktopTargetPlatform::MacOs))
+            .target(Some(TargetPlatform::MacOs))
             .unwrap_err();
         assert!(err.contains("must be built on Apple Silicon macOS"));
     }

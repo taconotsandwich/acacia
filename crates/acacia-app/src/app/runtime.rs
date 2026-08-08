@@ -35,18 +35,11 @@ impl App {
 
 /// Error returned by [`App::update_guarded`] when a system panicked during the
 /// tick. Carries the panic payload's message for logging.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
+#[error("engine tick panicked: {message}")]
 pub struct TickPanic {
     pub message: String,
 }
-
-impl std::fmt::Display for TickPanic {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "engine tick panicked: {}", self.message)
-    }
-}
-
-impl std::error::Error for TickPanic {}
 
 /// Best-effort extraction of a human-readable message from a panic payload.
 /// Rust's `panic!`/`unwrap`/`expect` produce `&'static str` or `String`

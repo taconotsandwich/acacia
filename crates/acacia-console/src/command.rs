@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use acacia_ecs::World;
 
@@ -71,7 +71,7 @@ pub struct ConsoleVar {
 
 /// Registry of all console commands and variables.
 pub struct CommandRegistry {
-    commands: HashMap<String, RegisteredCommand>,
+    commands: HashMap<String, Arc<RegisteredCommand>>,
     variables: HashMap<String, ConsoleVar>,
 }
 
@@ -93,11 +93,11 @@ impl CommandRegistry {
         let name = name.into();
         self.commands.insert(
             name.clone(),
-            RegisteredCommand {
+            Arc::new(RegisteredCommand {
                 name: name.clone(),
                 description: description.into(),
                 handler: CommandHandler::Rust(Box::new(handler)),
-            },
+            }),
         );
     }
 
@@ -111,11 +111,11 @@ impl CommandRegistry {
         let name = name.into();
         self.commands.insert(
             name.clone(),
-            RegisteredCommand {
+            Arc::new(RegisteredCommand {
                 name: name.clone(),
                 description: description.into(),
                 handler: CommandHandler::World(Box::new(handler)),
-            },
+            }),
         );
     }
 
@@ -188,15 +188,10 @@ impl CommandRegistry {
             return self.execute_get(&args, world);
         }
 
-        match self.commands.get(name.as_str()) {
+        match self.commands.get(name.as_str()).cloned() {
             Some(cmd) => {
-                // Safety: we need to split the borrow — the handler reference
-                // is immutable while we pass `world` mutably.
-                let handler = &cmd.handler as *const CommandHandler;
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    // SAFETY: `handler` points into `self.commands` which we
-                    // don't modify during this call.
-                    match unsafe { &*handler } {
+                let result =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &cmd.handler {
                         CommandHandler::Rust(f) => f(&args),
                         CommandHandler::World(f) => match world {
                             Some(w) => f(&args, w),
@@ -204,8 +199,7 @@ impl CommandRegistry {
                                 "command '{name}' requires engine context"
                             )),
                         },
-                    }
-                }));
+                    }));
                 match result {
                     Ok(r) => r,
                     Err(_) => CommandResult::Error(format!("command '{name}' panicked")),
@@ -485,14 +479,22 @@ mod tests {
     }
 
     #[test]
-    fn command_panic_caught() {
+    fn command_panic_caught_and_registry_remains_usable() {
         let mut reg = CommandRegistry::new();
         reg.register("boom", "Explode", |_| {
             panic!("kaboom");
         });
+        reg.register("ping", "Pong!", |_| {
+            CommandResult::Ok(Some("pong".to_string()))
+        });
 
         let result = reg.execute("boom");
-        assert!(matches!(result, CommandResult::Error(ref msg) if msg.contains("panicked")));
+        assert!(
+            matches!(result, CommandResult::Error(ref msg) if msg == "command 'boom' panicked")
+        );
+
+        let result = reg.execute("ping");
+        assert!(matches!(result, CommandResult::Ok(Some(ref msg)) if msg == "pong"));
     }
 
     #[test]

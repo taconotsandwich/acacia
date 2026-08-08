@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::fmt;
 
 use xxhash_rust::xxh3::xxh3_64;
 
@@ -37,7 +36,11 @@ pub struct ComposedVariant {
 }
 
 /// A composition or validation failure for one variant of a set.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
+#[error(
+    "shader variant '{set_name}' [{}] failed:\n{message}",
+    .defines.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")
+)]
 pub struct VariantValidationError {
     pub set_name: String,
     pub defines: BTreeSet<String>,
@@ -45,21 +48,6 @@ pub struct VariantValidationError {
     /// locations via the preprocessor source map where possible.
     pub message: String,
 }
-
-impl fmt::Display for VariantValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let defines: Vec<&str> = self.defines.iter().map(|s| s.as_str()).collect();
-        write!(
-            f,
-            "shader variant '{}' [{}] failed:\n{}",
-            self.set_name,
-            defines.join(","),
-            self.message
-        )
-    }
-}
-
-impl std::error::Error for VariantValidationError {}
 
 /// Content hash over composed WGSL plus its sorted define set. This is the
 /// exact scheme the runtime [`crate::ShaderVariantCache`] keys entries with,

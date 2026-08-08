@@ -5,50 +5,13 @@ use std::{
     process::Command,
 };
 
-use serde::Deserialize;
+use cargo_metadata::{
+    DepKindInfo, DependencyKind, Metadata, Node, NodeDep, Package, PackageId, Resolve,
+};
 
 use crate::platform::{GraphicsBackend, TargetPlatform};
 
 use super::{BuildContext, CliError};
-
-#[derive(Debug, Deserialize)]
-struct CargoMetadata {
-    packages: Vec<CargoPackage>,
-    resolve: Option<CargoResolve>,
-}
-
-#[derive(Debug, Deserialize)]
-struct CargoPackage {
-    id: String,
-    name: String,
-    manifest_path: std::path::PathBuf,
-}
-
-#[derive(Debug, Deserialize)]
-struct CargoResolve {
-    nodes: Vec<CargoNode>,
-}
-
-#[derive(Debug, Deserialize)]
-struct CargoNode {
-    id: String,
-    #[serde(default)]
-    deps: Vec<CargoNodeDependency>,
-    #[serde(default)]
-    features: Vec<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct CargoNodeDependency {
-    pkg: String,
-    #[serde(default)]
-    dep_kinds: Vec<CargoDependencyKind>,
-}
-
-#[derive(Debug, Deserialize)]
-struct CargoDependencyKind {
-    kind: Option<String>,
-}
 
 pub(super) fn plugin_directly_depends_on_rust_scripts(
     crate_dir: &Path,
@@ -68,8 +31,8 @@ pub(super) fn plugin_directly_depends_on_rust_scripts(
         &mut command,
         &format!("native plugin '{package_name}' dependency graph"),
     )?;
-    let package_id = metadata.package_id(&manifest_path, package_name)?;
-    metadata.has_direct_normal_dependency(&package_id, "acacia-script-rs")
+    let package_id = package_id(&metadata, &manifest_path, package_name)?;
+    has_direct_normal_dependency(&metadata, &package_id, "acacia-script-rs")
 }
 
 pub(super) fn validate_release_host_graph(
@@ -78,7 +41,7 @@ pub(super) fn validate_release_host_graph(
 ) -> Result<(), CliError> {
     let mut command = cargo_metadata_command(host_manifest_path, ctx.target);
     let metadata = run_cargo_metadata(&mut command, "generated release host graph")?;
-    let host_id = metadata.package_id(host_manifest_path, "acacia-runtime-host")?;
+    let host_id = package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
     validate_release_graph(&metadata, &host_id, ctx.target)?;
     Ok(())
 }
@@ -97,7 +60,7 @@ fn cargo_metadata_command(manifest_path: &Path, target: TargetPlatform) -> Comma
     command
 }
 
-fn run_cargo_metadata(command: &mut Command, description: &str) -> Result<CargoMetadata, CliError> {
+fn run_cargo_metadata(command: &mut Command, description: &str) -> Result<Metadata, CliError> {
     let output = command.output().map_err(|error| {
         CliError::Other(format!(
             "failed to resolve {description} with cargo metadata: {error}"
@@ -117,121 +80,126 @@ fn run_cargo_metadata(command: &mut Command, description: &str) -> Result<CargoM
     })
 }
 
-impl CargoMetadata {
-    fn package_id(&self, manifest_path: &Path, package_name: &str) -> Result<String, CliError> {
-        let expected =
-            std::fs::canonicalize(manifest_path).unwrap_or_else(|_| manifest_path.to_path_buf());
-        self.packages
-            .iter()
-            .find(|package| {
-                package.name == package_name
-                    && std::fs::canonicalize(&package.manifest_path)
-                        .unwrap_or_else(|_| package.manifest_path.clone())
-                        == expected
-            })
-            .map(|package| package.id.clone())
-            .ok_or_else(|| {
-                CliError::Other(format!(
-                    "cargo metadata did not resolve package '{package_name}' from {}",
-                    manifest_path.display()
-                ))
-            })
-    }
-
-    fn resolve(&self) -> Result<&CargoResolve, CliError> {
-        self.resolve
-            .as_ref()
-            .ok_or_else(|| CliError::Other("cargo metadata returned no resolve graph".to_string()))
-    }
-
-    fn node(&self, id: &str) -> Result<&CargoNode, CliError> {
-        self.resolve()?
-            .nodes
-            .iter()
-            .find(|node| node.id == id)
-            .ok_or_else(|| {
-                CliError::Other(format!("cargo metadata resolve graph has no node '{id}'"))
-            })
-    }
-
-    fn has_direct_normal_dependency(
-        &self,
-        package_id: &str,
-        dependency_name: &str,
-    ) -> Result<bool, CliError> {
-        let package_names = self
-            .packages
-            .iter()
-            .map(|package| (package.id.as_str(), package.name.as_str()))
-            .collect::<HashMap<_, _>>();
-        Ok(self.node(package_id)?.deps.iter().any(|dependency| {
-            dependency_is_normal(dependency)
-                && package_names.get(dependency.pkg.as_str()) == Some(&dependency_name)
-        }))
-    }
-
-    fn normal_closure(&self, root_id: &str) -> Result<HashSet<String>, CliError> {
-        let mut closure = HashSet::new();
-        let mut pending = vec![root_id.to_string()];
-        while let Some(id) = pending.pop() {
-            if !closure.insert(id.clone()) {
-                continue;
-            }
-            for dependency in &self.node(&id)?.deps {
-                if dependency_is_normal(dependency) {
-                    pending.push(dependency.pkg.clone());
-                }
-            }
-        }
-        Ok(closure)
-    }
+fn package_id(
+    metadata: &Metadata,
+    manifest_path: &Path,
+    package_name: &str,
+) -> Result<PackageId, CliError> {
+    let expected =
+        std::fs::canonicalize(manifest_path).unwrap_or_else(|_| manifest_path.to_path_buf());
+    metadata
+        .packages
+        .iter()
+        .find(|package| {
+            package.name == package_name
+                && std::fs::canonicalize(package.manifest_path.as_std_path())
+                    .unwrap_or_else(|_| package.manifest_path.as_std_path().to_path_buf())
+                    == expected
+        })
+        .map(|package| package.id.clone())
+        .ok_or_else(|| {
+            CliError::Other(format!(
+                "cargo metadata did not resolve package '{package_name}' from {}",
+                manifest_path.display()
+            ))
+        })
 }
 
-fn dependency_is_normal(dependency: &CargoNodeDependency) -> bool {
+fn resolve(metadata: &Metadata) -> Result<&Resolve, CliError> {
+    metadata
+        .resolve
+        .as_ref()
+        .ok_or_else(|| CliError::Other("cargo metadata returned no resolve graph".to_string()))
+}
+
+fn node<'a>(metadata: &'a Metadata, id: &PackageId) -> Result<&'a Node, CliError> {
+    resolve(metadata)?
+        .nodes
+        .iter()
+        .find(|node| node.id == *id)
+        .ok_or_else(|| CliError::Other(format!("cargo metadata resolve graph has no node '{id}'")))
+}
+
+fn has_direct_normal_dependency(
+    metadata: &Metadata,
+    package_id: &PackageId,
+    dependency_name: &str,
+) -> Result<bool, CliError> {
+    let package_names = metadata
+        .packages
+        .iter()
+        .map(|package| (package.id.clone(), package.name.as_ref()))
+        .collect::<HashMap<_, _>>();
+    Ok(node(metadata, package_id)?.deps.iter().any(|dependency| {
+        dependency_is_normal(dependency)
+            && package_names.get(&dependency.pkg).copied() == Some(dependency_name)
+    }))
+}
+
+fn normal_closure(
+    metadata: &Metadata,
+    root_id: &PackageId,
+) -> Result<HashSet<PackageId>, CliError> {
+    let mut closure = HashSet::new();
+    let mut pending = vec![root_id.clone()];
+    while let Some(id) = pending.pop() {
+        if !closure.insert(id.clone()) {
+            continue;
+        }
+        for dependency in &node(metadata, &id)?.deps {
+            if dependency_is_normal(dependency) {
+                pending.push(dependency.pkg.clone());
+            }
+        }
+    }
+    Ok(closure)
+}
+
+fn dependency_is_normal(dependency: &NodeDep) -> bool {
     dependency.dep_kinds.is_empty()
         || dependency
             .dep_kinds
             .iter()
-            .any(|kind| kind.kind.as_deref().is_none_or(|kind| kind == "normal"))
+            .any(|kind: &DepKindInfo| kind.kind == DependencyKind::Normal)
 }
 
 fn validate_release_graph(
-    metadata: &CargoMetadata,
-    root_id: &str,
+    metadata: &Metadata,
+    root_id: &PackageId,
     target: TargetPlatform,
 ) -> Result<(), CliError> {
-    let closure = metadata.normal_closure(root_id)?;
+    let closure = normal_closure(metadata, root_id)?;
     let packages = metadata
         .packages
         .iter()
-        .map(|package| (package.id.as_str(), package))
-        .collect::<HashMap<_, _>>();
-    let nodes = metadata
-        .resolve()?
+        .map(|package| (package.id.clone(), package))
+        .collect::<HashMap<PackageId, &Package>>();
+    let nodes = resolve(metadata)?
         .nodes
         .iter()
-        .map(|node| (node.id.as_str(), node))
+        .map(|node| (node.id.clone(), node))
         .collect::<HashMap<_, _>>();
 
     let mut names = HashSet::new();
     for id in &closure {
-        let package = packages.get(id.as_str()).ok_or_else(|| {
+        let package = packages.get(id).ok_or_else(|| {
             CliError::Other(format!("cargo metadata has no package record for '{id}'"))
         })?;
-        let node = nodes.get(id.as_str()).ok_or_else(|| {
+        let node = nodes.get(id).ok_or_else(|| {
             CliError::Other(format!("cargo metadata has no resolve node for '{id}'"))
         })?;
-        names.insert(package.name.as_str());
+        names.insert(package.name.as_ref());
 
-        if let Some(reason) = forbidden_release_package(&package.name) {
+        if let Some(reason) = forbidden_release_package(package.name.as_ref()) {
             return release_graph_error(&format!("{reason} package '{}'", package.name));
         }
         for feature in &node.features {
+            let feature = feature.as_ref();
             let forbidden = feature == "authoring"
                 || feature == "hot-reload"
                 || feature.starts_with("editor-")
                 || (package.name == "acacia-dylib" && feature == "loader")
-                || (matches!(package.name.as_str(), "acacia-app" | "acacia-runtime")
+                || (matches!(package.name.as_ref(), "acacia-app" | "acacia-runtime")
                     && feature == "native-plugin-dylib");
             if forbidden {
                 return release_graph_error(&format!("feature '{}::{}'", package.name, feature));
@@ -291,35 +259,60 @@ mod tests {
 
     type NodeSpec<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
 
-    fn metadata(packages: &[(&str, &str)], nodes: &[NodeSpec<'_>]) -> CargoMetadata {
-        CargoMetadata {
-            packages: packages
-                .iter()
-                .map(|(id, name)| CargoPackage {
-                    id: (*id).to_string(),
-                    name: (*name).to_string(),
-                    manifest_path: format!("/{name}/Cargo.toml").into(),
-                })
-                .collect(),
-            resolve: Some(CargoResolve {
-                nodes: nodes
-                    .iter()
-                    .map(|(id, deps, features)| CargoNode {
-                        id: (*id).to_string(),
-                        deps: deps
-                            .iter()
-                            .map(|(pkg, kind)| CargoNodeDependency {
-                                pkg: (*pkg).to_string(),
-                                dep_kinds: vec![CargoDependencyKind {
-                                    kind: (!kind.is_empty()).then(|| (*kind).to_string()),
-                                }],
-                            })
-                            .collect(),
-                        features: features.iter().map(|value| (*value).to_string()).collect(),
-                    })
-                    .collect(),
-            }),
+    fn id(repr: &str) -> PackageId {
+        PackageId {
+            repr: repr.to_string(),
         }
+    }
+
+    fn metadata(packages: &[(&str, &str)], nodes: &[NodeSpec<'_>]) -> Metadata {
+        let packages = packages
+            .iter()
+            .map(|(id, name)| {
+                serde_json::json!({
+                    "name": name,
+                    "version": "0.0.0",
+                    "id": id,
+                    "dependencies": [],
+                    "targets": [],
+                    "features": {},
+                    "manifest_path": format!("/{name}/Cargo.toml"),
+                })
+            })
+            .collect::<Vec<_>>();
+        let nodes = nodes
+            .iter()
+            .map(|(id, deps, features)| {
+                let deps = deps
+                    .iter()
+                    .map(|(pkg, kind)| {
+                        serde_json::json!({
+                            "name": pkg,
+                            "pkg": pkg,
+                            "dep_kinds": [{
+                                "kind": (!kind.is_empty()).then_some(*kind),
+                                "target": null,
+                            }],
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                serde_json::json!({
+                    "id": id,
+                    "deps": deps,
+                    "dependencies": [],
+                    "features": features,
+                })
+            })
+            .collect::<Vec<_>>();
+        serde_json::from_value(serde_json::json!({
+            "packages": packages,
+            "workspace_members": [],
+            "resolve": { "nodes": nodes, "root": null },
+            "workspace_root": "/",
+            "target_directory": "/target",
+            "version": 1,
+        }))
+        .unwrap()
     }
 
     #[test]
@@ -328,9 +321,7 @@ mod tests {
             &[("plugin", "gameplay"), ("scripts", "acacia-script-rs")],
             &[("plugin", &[("scripts", "")], &[]), ("scripts", &[], &[])],
         );
-        assert!(graph
-            .has_direct_normal_dependency("plugin", "acacia-script-rs")
-            .unwrap());
+        assert!(has_direct_normal_dependency(&graph, &id("plugin"), "acacia-script-rs").unwrap());
     }
 
     #[test]
@@ -342,9 +333,7 @@ mod tests {
                 ("scripts", &[], &[]),
             ],
         );
-        assert!(!graph
-            .has_direct_normal_dependency("plugin", "acacia-script-rs")
-            .unwrap());
+        assert!(!has_direct_normal_dependency(&graph, &id("plugin"), "acacia-script-rs").unwrap());
     }
 
     #[test]
@@ -407,7 +396,8 @@ script-api = { package = \"acacia-script-rs\", path = \"../scripts\" }
                 ("tool", &[], &["authoring"]),
             ],
         );
-        validate_release_graph(&valid, "host", TargetPlatform::MacOS).unwrap();
+        let host_id = id("host");
+        validate_release_graph(&valid, &host_id, TargetPlatform::MacOS).unwrap();
 
         let widened = metadata(
             &[
@@ -421,7 +411,7 @@ script-api = { package = \"acacia-script-rs\", path = \"../scripts\" }
                 ("loader", &[], &[]),
             ],
         );
-        assert!(validate_release_graph(&widened, "host", TargetPlatform::MacOS).is_err());
+        assert!(validate_release_graph(&widened, &host_id, TargetPlatform::MacOS).is_err());
     }
 
     #[test]
@@ -438,8 +428,9 @@ script-api = { package = \"acacia-script-rs\", path = \"../scripts\" }
                 ("wgpu", &[], &[]),
             ],
         );
-        assert!(validate_release_graph(&graph, "host", TargetPlatform::MacOS).is_err());
-        validate_release_graph(&graph, "host", TargetPlatform::Linux).unwrap();
-        validate_release_graph(&graph, "host", TargetPlatform::Ios).unwrap();
+        let host_id = id("host");
+        assert!(validate_release_graph(&graph, &host_id, TargetPlatform::MacOS).is_err());
+        validate_release_graph(&graph, &host_id, TargetPlatform::Linux).unwrap();
+        validate_release_graph(&graph, &host_id, TargetPlatform::Ios).unwrap();
     }
 }

@@ -55,7 +55,6 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::RenderPipeline;
 use acacia_render3d::components::{MeshFilter, MeshRenderer};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
-use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::lod::LodIndex;
 use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
 use acacia_render3d::{InstanceBuffer, MultiBatchArgs};
@@ -63,9 +62,12 @@ use glam::Mat4;
 
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, MultiBatchDraw};
-use crate::gpu_driven_unlit::{build_batch_resources, UnlitBatchInput, UnlitGpuDrivenState};
+use crate::gpu_driven_unlit::{
+    build_batch_resources, build_eligible_entity_indices, cached_lod_gpu_mesh,
+    representative_material_bind_group, stable_key, UnlitBatchInput, UnlitGpuDrivenState,
+};
 use crate::lit::LitMaterial;
-use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
+use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore};
 
 /// Stable id of the Forward+ lighting feature. The producer checks the
 /// [`RenderPipeline`] for an enabled feature with this id to decide whether the
@@ -245,15 +247,6 @@ impl RenderFeature for LitGpuCullFeature {
     }
 }
 
-/// Collapse a 16-byte UUID into a stable 64-bit batch/material key.
-fn stable_key(bytes: &[u8; 16]) -> u64 {
-    use std::collections::hash_map::DefaultHasher;
-    use std::hash::{Hash, Hasher};
-    let mut hasher = DefaultHasher::new();
-    bytes.hash(&mut hasher);
-    hasher.finish()
-}
-
 /// True when this lit material's alpha mode renders on a GPU-driven-compatible
 /// pipeline. The GPU-driven lit (bindless) pipeline is built with
 /// `depth_write_enabled: true` and `blend: None` -- exactly the legacy
@@ -288,20 +281,6 @@ fn forward_plus_active(world: &World) -> bool {
                 .any(|f| f.id == FORWARD_PLUS_FEATURE_ID && f.enabled)
         })
         .unwrap_or(false)
-}
-
-/// Read-only LOD-aware lookup of the GPU mesh `collect_draw_lists` uploaded for
-/// this entity this frame (LOD slot, then primary fallback), without mutating.
-fn cached_lod_gpu_mesh(
-    mesh_filter: &MeshFilter,
-    level: u8,
-    mesh_gpu_store: &acacia_render3d::MeshGpuStore,
-) -> Option<GpuMesh> {
-    let selected = mesh_filter.lod_mesh(level);
-    if let Some(mesh) = mesh_gpu_store.get(selected.id()) {
-        return Some(mesh.clone());
-    }
-    mesh_gpu_store.get(mesh_filter.mesh.id()).cloned()
 }
 
 /// PreRender (exclusive) producer for the live GPU-driven LIT forward pass.
@@ -427,26 +406,15 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
     };
 
     // Map eligible inputs back to their commands' `entity_index`.
-    let ineligible_set: std::collections::HashSet<usize> =
-        batches.ineligible.iter().copied().collect();
-    let eligible_entity_indices: std::collections::HashSet<u32> = entity_indices
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| !ineligible_set.contains(i))
-        .map(|(_, &entity_index)| entity_index)
-        .collect();
+    let (_ineligible_set, eligible_entity_indices) =
+        build_eligible_entity_indices(&batches.ineligible, &entity_indices);
 
     // Capture a group-3 lit bind group from any ELIGIBLE command as the bindless
     // pipeline's group-3 DUMMY (the bindless lit fragment ignores group 3; the
     // per-material params live on group 6). Bail to legacy if none resolves.
     let representative_material_bg = {
         let draw_lists = world.resource::<DrawLists>();
-        draw_lists
-            .lit
-            .iter()
-            .filter(|cmd| !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT))
-            .filter(|cmd| eligible_entity_indices.contains(&cmd.entity_index))
-            .find_map(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD))
+        representative_material_bind_group(&draw_lists.lit, &eligible_entity_indices)
     };
     let Some(representative_material_bg) = representative_material_bg else {
         clear_gpu_driven_lit_resources(world);

@@ -116,6 +116,7 @@
 
 mod document;
 mod emit;
+mod frontend_helpers;
 mod material;
 mod node_build;
 mod settings;

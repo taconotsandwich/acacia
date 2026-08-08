@@ -33,9 +33,13 @@ impl ImportPipeline {
                 owners.insert(source_key.clone());
             }
             if owners.is_empty() {
-                return Err(selected_source_failure(
-                    path,
+                return Err(source_failure(
+                    FailingSource {
+                        key: Some(&source_key),
+                        ..FailingSource::at(path)
+                    },
                     &self.target,
+                    ImportFailurePhase::Preparation,
                     ImportFailureKind::InvalidInput,
                     AssetRegistryError::Import(format!(
                         "selected source `{}` has no published import owner",

@@ -323,3 +323,14 @@ fn asset_table(field: &'static str, asset: AssetId) -> acacia_binary::Value {
     );
     acacia_binary::Value::Table(table)
 }
+
+fn bone_count_table(bone_count: usize) -> acacia_binary::Value {
+    let mut table = acacia_binary::Table::new();
+    table.insert(
+        "BoneCount".to_string(),
+        acacia_binary::Value::Integer(bone_count as i64),
+    );
+    acacia_binary::Value::Table(table)
+}
+
+mod derived_components;

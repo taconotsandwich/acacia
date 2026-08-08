@@ -3,9 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::target_platform::TargetPlatform;
+
 use super::{
     file_ops::{copy_dir_contents, remove_dir_if_exists, write_text_file},
-    options::DesktopTargetPlatform,
     process::{require_tool_in_path, run_status},
     stage::BUNDLE_SHORT_VERSION,
 };
@@ -169,7 +170,7 @@ pub(super) fn package_macos_app(
 pub(super) fn package_tarball(
     root: &Path,
     bundle_dir: &Path,
-    target: DesktopTargetPlatform,
+    target: TargetPlatform,
 ) -> Result<PathBuf, String> {
     require_tool_in_path("tar")?;
     if !bundle_dir.is_dir() {
@@ -529,7 +530,7 @@ mod tests {
             .file_type()
             .is_symlink());
 
-        let tarball = package_tarball(root, &bundle_dir, DesktopTargetPlatform::Fedora).unwrap();
+        let tarball = package_tarball(root, &bundle_dir, TargetPlatform::Fedora).unwrap();
         assert_eq!(
             tarball,
             root.join("target/dev-package/acacia-0.1.0-fedora.tar.gz")

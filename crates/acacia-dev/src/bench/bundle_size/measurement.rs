@@ -141,10 +141,14 @@ fn find_app_bundle(build_dir: &Path, name: &str) -> Result<PathBuf, String> {
         for entry in fs::read_dir(&directory)
             .map_err(|error| format!("read build directory {}: {error}", directory.display()))?
         {
-            let path = entry
+            let entry = entry
+                .map_err(|error| format!("read build entry in {}: {error}", directory.display()))?;
+            let path = entry.path();
+            if !entry
+                .file_type()
                 .map_err(|error| format!("read build entry in {}: {error}", directory.display()))?
-                .path();
-            if !path.is_dir() {
+                .is_dir()
+            {
                 continue;
             }
             if path.file_name().and_then(|value| value.to_str()) == Some(&bundle_name) {

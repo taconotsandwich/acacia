@@ -45,8 +45,9 @@ fn remove_browser_wasm_dirs_for_configuration(
     }
 
     for entry in std::fs::read_dir(root)? {
-        let path = entry?.path();
-        if !path.is_dir() {
+        let entry = entry?;
+        let path = entry.path();
+        if !entry.file_type()?.is_dir() {
             continue;
         }
 
@@ -66,8 +67,9 @@ fn remove_browser_wasm_dirs_below(root: &Path) -> Result<(), CliError> {
     }
 
     for entry in std::fs::read_dir(root)? {
-        let path = entry?.path();
-        if !path.is_dir() {
+        let entry = entry?;
+        let path = entry.path();
+        if !entry.file_type()?.is_dir() {
             continue;
         }
 

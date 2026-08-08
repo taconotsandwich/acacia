@@ -18,19 +18,9 @@ use acacia_navigation::bake::NavMeshBakeSettings;
 use acacia_navigation::navmesh::{ClusterPortal, NavMesh, NavMeshPolygon};
 use acacia_navigation::query::NavMeshQuery;
 use acacia_navigation::serialize::{read_navmesh, write_navmesh};
-use acacia_navigation::{hpa_counters, AgentType, BakeSurface, NavMeshBuilder};
+use acacia_navigation::{AgentType, BakeSurface, NavMeshBuilder};
 use glam::Vec3;
-use std::sync::{Arc, Mutex, OnceLock};
-
-/// Serialize tests that touch the global HPA counters so they don't race when
-/// `cargo test` runs them in parallel. Tolerates poisoning so a panicking
-/// counter-aware test doesn't take down its sibling tests.
-fn counter_lock() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-}
+use std::sync::Arc;
 
 /// Bake a flat 10x10 m quad. The bake produces enough polygons that the
 /// clustering BFS partitions them into multiple clusters when the threshold
@@ -345,14 +335,6 @@ fn rewrite_portal_trailer(
 // Tests
 // ---------------------------------------------------------------------------
 
-/// Fast-path instrumentation: when start and goal sit in the same cluster the
-/// hierarchical pathfinder must increment the `same_cluster_hits` counter and
-/// not increment `cross_cluster_hits`. We use a global counter so tests must
-/// look at *deltas* (the test runner runs tests in parallel and other tests
-/// may interleave) -- but a single `find_path` call still produces exactly
-/// one increment, on exactly one of the two counters. We force the same-
-/// cluster case by feeding a forced-cluster mesh where both endpoints share
-/// the same cluster id.
 #[path = "pathfind_hierarchical/clusters.rs"]
 mod clusters;
 
