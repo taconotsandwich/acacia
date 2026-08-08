@@ -166,6 +166,26 @@ fn fresh_store_and_first_generation_round_trip() {
 }
 
 #[test]
+fn immutable_open_validates_store_without_creating_writer_lock() {
+    let project = tempfile::tempdir().expect("project");
+    let committed = ProjectImportStore::begin_write(project.path())
+        .expect("begin")
+        .commit()
+        .expect("commit");
+    let expected_generation = committed
+        .generation_sha256()
+        .expect("generation")
+        .to_owned();
+    let lock = project.path().join(".acacia/imports/.writer.lock");
+    std::fs::remove_file(&lock).expect("remove writer lock");
+
+    let opened = ProjectImportStore::open_immutable(project.path()).expect("open immutable");
+
+    assert_eq!(opened.generation_sha256(), Some(&expected_generation));
+    assert!(!lock.exists(), "immutable open must not create {lock:?}");
+}
+
+#[test]
 fn unchanged_state_reuses_deterministic_generation_digest() {
     let project = tempfile::tempdir().expect("project");
     let first = ProjectImportStore::begin_write(project.path())

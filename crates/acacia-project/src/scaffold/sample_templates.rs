@@ -196,7 +196,7 @@ fn validate_sample_project(source_dir: &Path, id: &str) -> Result<(), ProjectErr
             manifest_path.display()
         )));
     }
-    let store = acacia_asset::ProjectImportStore::open(source_dir)
+    let store = acacia_asset::ProjectImportStore::open_immutable(source_dir)
         .map_err(|error| ProjectError::Other(format!("sample '{id}' import store: {error}")))?;
     if store.generation_sha256().is_none() {
         return Err(ProjectError::Other(format!(

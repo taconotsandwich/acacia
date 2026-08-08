@@ -297,7 +297,7 @@ fn same_file_identity(_opened: &std::fs::Metadata, _named: &std::fs::Metadata) -
     false
 }
 
-fn reject_pending_marker(layout: &StoreLayout) -> Result<(), AssetRegistryError> {
+pub(super) fn reject_pending_marker(layout: &StoreLayout) -> Result<(), AssetRegistryError> {
     let marker = layout.write_fence_marker();
     match std::fs::symlink_metadata(&marker) {
         Ok(metadata) if metadata.file_type().is_file() => {
