@@ -33,6 +33,7 @@ owner = "core"
 runner = "cargo-criterion"
 package = "acacia-ecs"
 bench = "transform_scale"
+features = ["dimension-2d", "dimension-3d"]
 samples = ["2d-minimal", "3d-minimal"]
 cases = [
   "transform.deep-chain-8192.2d",
