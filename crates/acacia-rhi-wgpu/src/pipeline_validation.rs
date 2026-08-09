@@ -9,7 +9,7 @@ use acacia_rhi::{
 use crate::formats::texture_format;
 
 pub(crate) fn validate_pipeline_layouts(
-    object: &'static str,
+    _object: &'static str,
     layouts: &[&BindGroupLayoutDescriptor],
     capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
@@ -67,14 +67,17 @@ pub(crate) fn validate_pipeline_layouts(
             ),
         ));
     }
-    if layouts
+    let non_sampler_bindings = layouts
         .iter()
         .flat_map(|layout| &layout.entries)
         .filter(|entry| !matches!(entry.ty, BindingType::Sampler(_)))
-        .count()
-        > capabilities.limits.max_non_sampler_bindings as usize
-    {
-        return Err(invalid(object, "pipeline exceeds max_non_sampler_bindings"));
+        .count();
+    if non_sampler_bindings > capabilities.limits.max_non_sampler_bindings as usize {
+        return Err(limit(
+            "max_non_sampler_bindings",
+            non_sampler_bindings as u64,
+            u64::from(capabilities.limits.max_non_sampler_bindings),
+        ));
     }
     validate_stage_binding_limits(layouts, capabilities)?;
     Ok(())
@@ -203,10 +206,20 @@ pub(crate) fn validate_render_pipeline(
     let mut locations = BTreeSet::new();
     let mut attribute_count = 0usize;
     for buffer in &descriptor.vertex.buffers {
-        if buffer.array_stride == 0
-            || buffer.array_stride > u64::from(limits.max_vertex_buffer_array_stride)
-            || !buffer.array_stride.is_multiple_of(4)
-        {
+        if buffer.array_stride == 0 {
+            return Err(invalid(
+                "render pipeline",
+                "vertex buffer stride is zero, unaligned, or exceeds the device limit",
+            ));
+        }
+        if buffer.array_stride > u64::from(limits.max_vertex_buffer_array_stride) {
+            return Err(limit(
+                "max_vertex_buffer_array_stride",
+                buffer.array_stride,
+                u64::from(limits.max_vertex_buffer_array_stride),
+            ));
+        }
+        if !buffer.array_stride.is_multiple_of(4) {
             return Err(invalid(
                 "render pipeline",
                 "vertex buffer stride is zero, unaligned, or exceeds the device limit",
@@ -265,17 +278,20 @@ pub(crate) fn validate_render_pipeline(
 
 pub(crate) fn validate_compute_workgroup(
     workgroup_size: [u32; 3],
+    workgroup_memory_size: u32,
     capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
-    if workgroup_size
-        .iter()
+    for (actual, supported) in workgroup_size
+        .into_iter()
         .zip(capabilities.limits.max_compute_workgroup_size)
-        .any(|(actual, limit)| *actual > limit)
     {
-        return Err(invalid(
-            "compute pipeline",
-            "shader workgroup dimension exceeds the device limit",
-        ));
+        if actual > supported {
+            return Err(limit(
+                "max_compute_workgroup_size",
+                u64::from(actual),
+                u64::from(supported),
+            ));
+        }
     }
     let invocations = workgroup_size
         .into_iter()
@@ -286,6 +302,13 @@ pub(crate) fn validate_compute_workgroup(
             "max_compute_invocations_per_workgroup",
             u64::from(invocations),
             u64::from(capabilities.limits.max_compute_invocations_per_workgroup),
+        ));
+    }
+    if workgroup_memory_size > capabilities.limits.max_compute_workgroup_storage_size {
+        return Err(limit(
+            "max_compute_workgroup_storage_size",
+            u64::from(workgroup_memory_size),
+            u64::from(capabilities.limits.max_compute_workgroup_storage_size),
         ));
     }
     Ok(())
@@ -487,3 +510,7 @@ fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
         reason: reason.into(),
     }
 }
+
+#[cfg(test)]
+#[path = "pipeline_validation_tests.rs"]
+mod tests;

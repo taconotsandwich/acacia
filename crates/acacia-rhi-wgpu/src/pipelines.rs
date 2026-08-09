@@ -108,7 +108,7 @@ impl WgpuDevice {
             Some(fragment) => validate_immediate_size(
                 "render pipeline",
                 descriptor.immediate_data_size,
-                self.device.limits().max_immediate_size,
+                &self.info.capabilities,
                 &[
                     (&vertex_shader.metadata, ShaderStage::Vertex),
                     (&fragment.shader.metadata, ShaderStage::Fragment),
@@ -117,7 +117,7 @@ impl WgpuDevice {
             None => validate_immediate_size(
                 "render pipeline",
                 descriptor.immediate_data_size,
-                self.device.limits().max_immediate_size,
+                &self.info.capabilities,
                 &[(&vertex_shader.metadata, ShaderStage::Vertex)],
             )?,
         };
@@ -256,7 +256,11 @@ impl WgpuDevice {
             ShaderStage::Compute,
             &descriptor.constants,
         )?;
-        validate_compute_workgroup(stage.interface.workgroup_size, &self.info.capabilities)?;
+        validate_compute_workgroup(
+            stage.interface.workgroup_size,
+            stage.interface.workgroup_memory_size,
+            &self.info.capabilities,
+        )?;
         let binding_requirements = validate_shader_bindings(
             "compute pipeline",
             &layout_descriptors,
@@ -265,7 +269,7 @@ impl WgpuDevice {
         let immediate_size = validate_immediate_size(
             "compute pipeline",
             descriptor.immediate_data_size,
-            self.device.limits().max_immediate_size,
+            &self.info.capabilities,
             &[(&shader.metadata, ShaderStage::Compute)],
         )?;
         let layout = self

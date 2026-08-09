@@ -6,6 +6,7 @@ mod compute;
 mod device;
 mod factory;
 mod formats;
+mod pipeline_mapping;
 mod pipeline_validation;
 mod pipelines;
 mod render;

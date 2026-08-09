@@ -1,118 +1,149 @@
 use std::collections::HashSet;
 
 use acacia_rhi::{
-    BindGroupEntry, BindGroupLayoutDescriptor, BindingType, BufferBindingType, FilterMode,
-    MipmapFilterMode, RhiError, RhiResult, SamplerBindingType, SamplerDescriptor,
-    StorageTextureAccess, TextureAspect, TextureFormat, TextureFormatFeatures, TextureSampleType,
+    BindGroupDescriptor, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource,
+    BindingType, BufferBindingType, BufferDescriptor, BufferUsages, FilterMode,
+    GraphicsCapabilities, GraphicsFeatures, MipmapFilterMode, RhiError, RhiResult,
+    SamplerBindingType, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureAspect,
+    TextureDescriptor, TextureFormat, TextureFormatFeatures, TextureSampleClass, TextureSampleType,
     TextureUsages, TextureViewDimension,
 };
 
-use super::resources::NativeTextureView;
-
-#[cfg(test)]
-use super::resource_validation::validate_buffer_descriptor;
-
 pub(super) fn validate_sampler_binding(
-    ty: SamplerBindingType,
-    descriptor: &SamplerDescriptor,
+    entry: &BindGroupLayoutEntry,
+    sampler: &SamplerDescriptor,
 ) -> RhiResult<()> {
-    let compatible = match ty {
-        SamplerBindingType::Filtering => descriptor.compare.is_none(),
-        SamplerBindingType::NonFiltering => {
-            descriptor.compare.is_none()
-                && descriptor.mag_filter == FilterMode::Nearest
-                && descriptor.min_filter == FilterMode::Nearest
-                && descriptor.mipmap_filter == MipmapFilterMode::Nearest
-                && descriptor.max_anisotropy == 1
-        }
-        SamplerBindingType::Comparison => descriptor.compare.is_some(),
+    let BindingType::Sampler(ty) = entry.ty else {
+        return Err(invalid(
+            "bind group",
+            "sampler bound to a non-sampler binding",
+        ));
     };
-    if compatible {
-        Ok(())
-    } else {
-        Err(RhiError::UsageMismatch {
-            reason: format!("sampler is incompatible with {ty:?} binding type"),
-        })
+    match ty {
+        SamplerBindingType::Comparison if sampler.compare.is_none() => Err(invalid(
+            "bind group",
+            "comparison binding requires a comparison sampler",
+        )),
+        SamplerBindingType::Filtering | SamplerBindingType::NonFiltering
+            if sampler.compare.is_some() =>
+        {
+            Err(invalid(
+                "bind group",
+                "non-comparison binding cannot use a comparison sampler",
+            ))
+        }
+        SamplerBindingType::NonFiltering
+            if sampler.mag_filter != FilterMode::Nearest
+                || sampler.min_filter != FilterMode::Nearest
+                || sampler.mipmap_filter != MipmapFilterMode::Nearest
+                || sampler.max_anisotropy != 1 =>
+        {
+            Err(invalid(
+                "bind group",
+                "non-filtering binding requires nearest filtering without anisotropy",
+            ))
+        }
+        _ => Ok(()),
     }
 }
 
-pub(super) fn validate_sampled_texture_binding(
-    view: &NativeTextureView,
-    sample_type: TextureSampleType,
-    dimension: TextureViewDimension,
-    multisampled: bool,
-    capabilities: &acacia_rhi::GraphicsCapabilities,
+pub(super) fn validate_texture_binding(
+    entry: &BindGroupLayoutEntry,
+    texture: &TextureDescriptor,
+    view_format: TextureFormat,
+    view_dimension: TextureViewDimension,
+    view_aspect: TextureAspect,
+    view_mip_level_count: u32,
+    capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
-    let format = capabilities
-        .formats
-        .iter()
-        .find(|capability| capability.format == view.format)
-        .ok_or_else(|| RhiError::UsageMismatch {
-            reason: "texture view format is not advertised".to_string(),
-        })?;
-    let sample_type_matches = match sample_type {
-        TextureSampleType::Float { filterable } => {
-            !view.format.is_depth_stencil()
-                && !is_signed_integer(view.format)
-                && !is_unsigned_integer(view.format)
-                && (!filterable || format.features.contains(TextureFormatFeatures::FILTERABLE))
+    match entry.ty {
+        BindingType::Texture {
+            sample_type,
+            view_dimension: expected_dimension,
+            multisampled,
+        } => {
+            if !texture.usage.contains(TextureUsages::TEXTURE_BINDING) {
+                return Err(RhiError::UsageMismatch {
+                    reason:
+                        "sampled texture usage, dimension, sample count, or sample type is incompatible"
+                            .into(),
+                });
+            }
+            let format = capabilities
+                .formats
+                .iter()
+                .find(|candidate| candidate.format == view_format)
+                .ok_or_else(|| invalid("bind group", "texture view format is not advertised"))?;
+            let sample_type_matches = match (sample_type, view_format.sample_class(view_aspect)) {
+                (TextureSampleType::Float { filterable }, Some(TextureSampleClass::Float)) => {
+                    !filterable || format.features.contains(TextureFormatFeatures::FILTERABLE)
+                }
+                (TextureSampleType::Depth, Some(TextureSampleClass::Depth))
+                | (TextureSampleType::Sint, Some(TextureSampleClass::Sint))
+                | (TextureSampleType::Uint, Some(TextureSampleClass::Uint)) => true,
+                _ => false,
+            };
+            if !sample_type_matches
+                || view_dimension != expected_dimension
+                || (texture.sample_count > 1) != multisampled
+            {
+                return Err(invalid(
+                    "bind group",
+                    "texture view type does not match its sampled-texture binding",
+                ));
+            }
         }
-        TextureSampleType::Depth => {
-            has_depth(view.format) && view.aspect != TextureAspect::StencilOnly
+        BindingType::StorageTexture {
+            access,
+            format,
+            view_dimension: expected_dimension,
+        } => {
+            if !texture.usage.contains(TextureUsages::STORAGE_BINDING) {
+                return Err(invalid(
+                    "bind group",
+                    "bound texture lacks STORAGE_BINDING usage",
+                ));
+            }
+            if !capabilities
+                .formats
+                .iter()
+                .any(|candidate| candidate.format == view_format)
+            {
+                return Err(invalid(
+                    "bind group",
+                    "texture view format is not advertised",
+                ));
+            }
+            let supports_access = capabilities.formats.iter().any(|candidate| {
+                candidate.format == format
+                    && candidate
+                        .allowed_usages
+                        .contains(TextureUsages::STORAGE_BINDING)
+                    && candidate.features.contains(storage_feature(access))
+            });
+            if !supports_access {
+                return Err(invalid(
+                    "bind group",
+                    "storage texture format does not support the declared access",
+                ));
+            }
+            if view_format != format
+                || view_dimension != expected_dimension
+                || view_mip_level_count != 1
+                || texture.sample_count != 1
+            {
+                return Err(invalid(
+                    "bind group",
+                    "texture view does not match its storage-texture binding",
+                ));
+            }
         }
-        TextureSampleType::Sint => is_signed_integer(view.format),
-        TextureSampleType::Uint => {
-            view.aspect == TextureAspect::StencilOnly || is_unsigned_integer(view.format)
+        _ => {
+            return Err(invalid(
+                "bind group",
+                "texture bound to a non-texture binding",
+            ))
         }
-    };
-    if !view
-        .descriptor
-        .usage
-        .contains(TextureUsages::TEXTURE_BINDING)
-        || view.dimension != dimension
-        || (view.descriptor.sample_count > 1) != multisampled
-        || !sample_type_matches
-    {
-        return Err(RhiError::UsageMismatch {
-            reason:
-                "sampled texture usage, dimension, sample count, or sample type is incompatible"
-                    .to_string(),
-        });
-    }
-    Ok(())
-}
-
-pub(super) fn validate_storage_texture_binding(
-    view: &NativeTextureView,
-    access: StorageTextureAccess,
-    format: TextureFormat,
-    dimension: TextureViewDimension,
-    capabilities: &acacia_rhi::GraphicsCapabilities,
-) -> RhiResult<()> {
-    let required = match access {
-        StorageTextureAccess::WriteOnly => TextureFormatFeatures::STORAGE_WRITE_ONLY,
-        StorageTextureAccess::ReadOnly => TextureFormatFeatures::STORAGE_READ_ONLY,
-        StorageTextureAccess::ReadWrite => TextureFormatFeatures::STORAGE_READ_WRITE,
-        StorageTextureAccess::Atomic => TextureFormatFeatures::STORAGE_ATOMIC,
-    };
-    let supports_access = capabilities
-        .formats
-        .iter()
-        .any(|capability| capability.format == format && capability.features.contains(required));
-    if !view
-        .descriptor
-        .usage
-        .contains(TextureUsages::STORAGE_BINDING)
-        || view.format != format
-        || view.dimension != dimension
-        || view.descriptor.sample_count != 1
-        || !supports_access
-    {
-        return Err(RhiError::UsageMismatch {
-            reason:
-                "storage texture usage, access, format, dimension, or sample count is incompatible"
-                    .to_string(),
-        });
     }
     Ok(())
 }
@@ -128,208 +159,409 @@ pub(super) fn has_depth(format: TextureFormat) -> bool {
     )
 }
 
-pub(super) fn is_signed_integer(format: TextureFormat) -> bool {
-    matches!(
-        format,
-        TextureFormat::R8Sint
-            | TextureFormat::R16Sint
-            | TextureFormat::Rg8Sint
-            | TextureFormat::R32Sint
-            | TextureFormat::Rg16Sint
-            | TextureFormat::Rgba8Sint
-            | TextureFormat::Rg32Sint
-            | TextureFormat::Rgba16Sint
-            | TextureFormat::Rgba32Sint
-    )
-}
-
-pub(super) fn is_unsigned_integer(format: TextureFormat) -> bool {
-    matches!(
-        format,
-        TextureFormat::R8Uint
-            | TextureFormat::R16Uint
-            | TextureFormat::Rg8Uint
-            | TextureFormat::R32Uint
-            | TextureFormat::Rg16Uint
-            | TextureFormat::Rgba8Uint
-            | TextureFormat::Rgb10a2Uint
-            | TextureFormat::Rg32Uint
-            | TextureFormat::Rgba16Uint
-            | TextureFormat::Rgba32Uint
-    )
-}
 pub(super) fn validate_bind_group_layout(
     descriptor: &BindGroupLayoutDescriptor,
-    capabilities: &acacia_rhi::GraphicsCapabilities,
+    capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
     if descriptor.entries.len() > capabilities.limits.max_bindings_per_bind_group as usize {
-        return Err(RhiError::InvalidDescriptor {
-            object: "bind group layout",
-            reason: "binding count exceeds the adapter limit".to_string(),
-        });
+        return Err(limit(
+            "max_bindings_per_bind_group",
+            descriptor.entries.len() as u64,
+            u64::from(capabilities.limits.max_bindings_per_bind_group),
+        ));
     }
     let mut bindings = HashSet::with_capacity(descriptor.entries.len());
-    let mut dynamic_uniforms = 0;
-    let mut dynamic_storage = 0;
     for entry in &descriptor.entries {
         if !bindings.insert(entry.binding)
             || entry.visibility.is_empty()
-            || !acacia_rhi::ShaderStages::all().contains(entry.visibility)
+            || !ShaderStages::all().contains(entry.visibility)
         {
-            return Err(RhiError::InvalidDescriptor {
-                object: "bind group layout",
-                reason: "binding numbers must be unique and visibility nonempty".to_string(),
-            });
+            return Err(invalid(
+                "bind group layout",
+                "binding numbers must be unique and visibility nonempty",
+            ));
         }
-        if entry.count == Some(0) {
-            return Err(RhiError::InvalidDescriptor {
-                object: "bind group layout",
-                reason: "binding array count must be nonzero".to_string(),
-            });
+        if entry.binding >= capabilities.limits.max_bindings_per_bind_group {
+            return Err(limit(
+                "max_bindings_per_bind_group",
+                u64::from(entry.binding) + 1,
+                u64::from(capabilities.limits.max_bindings_per_bind_group),
+            ));
         }
-        if entry.count.is_some() {
-            return Err(RhiError::Unsupported {
-                operation:
-                    "Metal binding arrays require an AOT argument-buffer ABI and are not advertised",
-            });
-        }
-        match entry.ty {
-            BindingType::Buffer {
-                ty,
-                has_dynamic_offset,
-                min_binding_size,
-            } => {
-                let maximum = match ty {
-                    BufferBindingType::Uniform => {
-                        dynamic_uniforms += u32::from(has_dynamic_offset);
-                        capabilities.limits.max_uniform_buffer_binding_size
-                    }
-                    BufferBindingType::Storage { .. } => {
-                        dynamic_storage += u32::from(has_dynamic_offset);
-                        capabilities.limits.max_storage_buffer_binding_size
-                    }
-                };
-                if min_binding_size.is_some_and(|size| size == 0 || size > maximum) {
-                    return Err(RhiError::InvalidDescriptor {
-                        object: "bind group layout",
-                        reason: format!("binding {} minimum buffer size is invalid", entry.binding),
-                    });
-                }
-            }
-            BindingType::Sampler(SamplerBindingType::Comparison)
-                if !capabilities
-                    .features
-                    .contains(acacia_rhi::GraphicsFeatures::COMPARISON_SAMPLERS) =>
-            {
-                return Err(RhiError::Unsupported {
-                    operation: "comparison samplers are not advertised",
-                });
-            }
-            BindingType::StorageTexture { access, format, .. } => {
-                let required = match access {
-                    StorageTextureAccess::WriteOnly => TextureFormatFeatures::STORAGE_WRITE_ONLY,
-                    StorageTextureAccess::ReadOnly => TextureFormatFeatures::STORAGE_READ_ONLY,
-                    StorageTextureAccess::ReadWrite => TextureFormatFeatures::STORAGE_READ_WRITE,
-                    StorageTextureAccess::Atomic => TextureFormatFeatures::STORAGE_ATOMIC,
-                };
-                if !capabilities.formats.iter().any(|capability| {
-                    capability.format == format
-                        && capability
-                            .allowed_usages
-                            .contains(TextureUsages::STORAGE_BINDING)
-                        && capability.features.contains(required)
-                }) {
-                    return Err(RhiError::Unsupported {
-                        operation: "storage texture layout format or access is not advertised",
-                    });
-                }
-            }
-            _ => {}
-        }
+        validate_layout_entry(entry, capabilities)?;
     }
-    if dynamic_uniforms
-        > capabilities
+    let has_binding_array = descriptor.entries.iter().any(|entry| entry.count.is_some());
+    let has_dynamic_buffer = descriptor.entries.iter().any(|entry| {
+        matches!(
+            entry.ty,
+            BindingType::Buffer {
+                has_dynamic_offset: true,
+                ..
+            }
+        )
+    });
+    if has_binding_array && has_dynamic_buffer {
+        return Err(invalid(
+            "bind group layout",
+            "a layout cannot mix binding arrays with dynamic buffer offsets",
+        ));
+    }
+    let dynamic_uniforms = descriptor
+        .entries
+        .iter()
+        .filter(|entry| {
+            matches!(
+                entry.ty,
+                BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    ..
+                }
+            )
+        })
+        .count() as u64;
+    let max_dynamic_uniforms = u64::from(
+        capabilities
             .limits
-            .max_dynamic_uniform_buffers_per_pipeline_layout
-        || dynamic_storage
-            > capabilities
-                .limits
-                .max_dynamic_storage_buffers_per_pipeline_layout
-    {
-        return Err(RhiError::InvalidDescriptor {
-            object: "bind group layout",
-            reason: "dynamic buffer count exceeds the pipeline-layout limit".to_string(),
-        });
+            .max_dynamic_uniform_buffers_per_pipeline_layout,
+    );
+    if dynamic_uniforms > max_dynamic_uniforms {
+        return Err(limit(
+            "max_dynamic_uniform_buffers_per_pipeline_layout",
+            dynamic_uniforms,
+            max_dynamic_uniforms,
+        ));
+    }
+    let dynamic_storage = descriptor
+        .entries
+        .iter()
+        .filter(|entry| {
+            matches!(
+                entry.ty,
+                BindingType::Buffer {
+                    ty: BufferBindingType::Storage { .. },
+                    has_dynamic_offset: true,
+                    ..
+                }
+            )
+        })
+        .count() as u64;
+    let max_dynamic_storage = u64::from(
+        capabilities
+            .limits
+            .max_dynamic_storage_buffers_per_pipeline_layout,
+    );
+    if dynamic_storage > max_dynamic_storage {
+        return Err(limit(
+            "max_dynamic_storage_buffers_per_pipeline_layout",
+            dynamic_storage,
+            max_dynamic_storage,
+        ));
     }
     Ok(())
 }
 
-pub(super) fn validate_bind_group_entries(
-    layout: &BindGroupLayoutDescriptor,
-    entries: &[BindGroupEntry],
+fn validate_layout_entry(
+    entry: &BindGroupLayoutEntry,
+    capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
-    if entries.len() != layout.entries.len() {
-        return Err(RhiError::InvalidDescriptor {
-            object: "bind group",
-            reason: "entries must exactly cover the layout".to_string(),
-        });
+    if let Some(count) = entry.count {
+        if count == 0 {
+            return Err(invalid(
+                "bind group layout",
+                "binding array count must be nonzero",
+            ));
+        }
+        let (feature, supported, limit_name, limit_value) = match entry.ty {
+            BindingType::Sampler(_) => (
+                GraphicsFeatures::TEXTURE_BINDING_ARRAY,
+                "TEXTURE_BINDING_ARRAY",
+                "max_binding_array_sampler_elements_per_shader_stage",
+                capabilities
+                    .limits
+                    .max_binding_array_sampler_elements_per_shader_stage,
+            ),
+            BindingType::Texture { .. } => (
+                GraphicsFeatures::TEXTURE_BINDING_ARRAY,
+                "TEXTURE_BINDING_ARRAY",
+                "max_binding_array_elements_per_shader_stage",
+                capabilities
+                    .limits
+                    .max_binding_array_elements_per_shader_stage,
+            ),
+            BindingType::Buffer {
+                ty: BufferBindingType::Uniform,
+                ..
+            } => (
+                GraphicsFeatures::BUFFER_BINDING_ARRAY,
+                "BUFFER_BINDING_ARRAY",
+                "max_binding_array_elements_per_shader_stage",
+                capabilities
+                    .limits
+                    .max_binding_array_elements_per_shader_stage,
+            ),
+            BindingType::Buffer { .. } => (
+                GraphicsFeatures::BUFFER_BINDING_ARRAY
+                    | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
+                "BUFFER_BINDING_ARRAY and STORAGE_RESOURCE_BINDING_ARRAY",
+                "max_binding_array_elements_per_shader_stage",
+                capabilities
+                    .limits
+                    .max_binding_array_elements_per_shader_stage,
+            ),
+            BindingType::StorageTexture { .. } => (
+                GraphicsFeatures::TEXTURE_BINDING_ARRAY
+                    | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
+                "TEXTURE_BINDING_ARRAY and STORAGE_RESOURCE_BINDING_ARRAY",
+                "max_binding_array_elements_per_shader_stage",
+                capabilities
+                    .limits
+                    .max_binding_array_elements_per_shader_stage,
+            ),
+        };
+        if !capabilities.features.contains(feature) {
+            return Err(RhiError::RequiredFeatureMissing { feature: supported });
+        }
+        if count > limit_value {
+            return Err(limit(limit_name, u64::from(count), u64::from(limit_value)));
+        }
+        if matches!(
+            entry.ty,
+            BindingType::Buffer {
+                has_dynamic_offset: true,
+                ..
+            }
+        ) {
+            return Err(invalid(
+                "bind group layout",
+                "binding arrays cannot use dynamic buffer offsets",
+            ));
+        }
     }
-    let mut bindings = HashSet::with_capacity(entries.len());
-    if entries.iter().any(|entry| {
+
+    match entry.ty {
+        BindingType::Buffer {
+            ty,
+            min_binding_size,
+            ..
+        } => {
+            let (name, maximum) = match ty {
+                BufferBindingType::Uniform => (
+                    "max_uniform_buffer_binding_size",
+                    capabilities.limits.max_uniform_buffer_binding_size,
+                ),
+                BufferBindingType::Storage { .. } => (
+                    "max_storage_buffer_binding_size",
+                    capabilities.limits.max_storage_buffer_binding_size,
+                ),
+            };
+            if min_binding_size == Some(0) {
+                return Err(invalid(
+                    "bind group layout",
+                    format!("binding {} minimum buffer size is invalid", entry.binding),
+                ));
+            }
+            if let Some(required) = min_binding_size.filter(|size| *size > maximum) {
+                return Err(limit(name, required, maximum));
+            }
+        }
+        BindingType::Sampler(SamplerBindingType::Comparison)
+            if !capabilities
+                .features
+                .contains(GraphicsFeatures::COMPARISON_SAMPLERS) =>
+        {
+            return Err(RhiError::RequiredFeatureMissing {
+                feature: "COMPARISON_SAMPLERS",
+            });
+        }
+        BindingType::StorageTexture { access, format, .. } => {
+            if !capabilities.formats.iter().any(|capability| {
+                capability.format == format
+                    && capability
+                        .allowed_usages
+                        .contains(TextureUsages::STORAGE_BINDING)
+                    && capability.features.contains(storage_feature(access))
+            }) {
+                return Err(invalid(
+                    "bind group layout",
+                    "storage texture layout format or access is not advertised",
+                ));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+pub(super) fn validate_bind_group_shape(
+    value: &BindGroupDescriptor,
+    layout: &BindGroupLayoutDescriptor,
+) -> RhiResult<()> {
+    if value.entries.len() != layout.entries.len() {
+        return Err(invalid(
+            "bind group",
+            "entries must exactly cover the layout",
+        ));
+    }
+    let mut bindings = HashSet::with_capacity(value.entries.len());
+    if value.entries.iter().any(|entry| {
         !bindings.insert(entry.binding)
             || !layout
                 .entries
                 .iter()
                 .any(|layout| layout.binding == entry.binding)
     }) {
-        return Err(RhiError::InvalidDescriptor {
-            object: "bind group",
-            reason: "entry bindings are duplicate or absent from the layout".to_string(),
-        });
+        return Err(invalid(
+            "bind group",
+            "entry bindings are duplicate or absent from the layout",
+        ));
+    }
+    for entry in &value.entries {
+        let expected = layout
+            .entries
+            .iter()
+            .find(|candidate| candidate.binding == entry.binding)
+            .expect("bind group coverage was validated");
+        if expected.count.is_none() {
+            continue;
+        }
+        let (actual_class, actual_count) = binding_resource_shape(&entry.resource);
+        if binding_type_class(expected.ty) != actual_class {
+            return Err(invalid(
+                "bind group",
+                "resource kind differs from its layout binding type",
+            ));
+        }
+        if expected.count.map(|count| count as usize) != actual_count {
+            return Err(invalid(
+                "bind group",
+                "resource array shape differs from its layout",
+            ));
+        }
     }
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use acacia_rhi::{BufferDescriptor, BufferUsages, MemoryIntent};
-
-    #[test]
-    fn private_mapped_buffer_is_rejected() {
-        let descriptor = BufferDescriptor {
-            label: None,
-            size: 16,
-            usage: BufferUsages::MAP_READ,
-            memory: MemoryIntent::GpuOnly,
-        };
-        assert!(validate_buffer_descriptor(&descriptor, 1024).is_err());
-    }
-
-    #[test]
-    fn binding_arrays_fail_instead_of_using_an_implicit_abi() {
-        let descriptor = BindGroupLayoutDescriptor {
-            label: None,
-            entries: vec![acacia_rhi::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: acacia_rhi::ShaderStages::VERTEX,
-                ty: BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
-                count: Some(4),
-            }],
-        };
-        let limits = acacia_rhi::GraphicsLimits {
-            max_bindings_per_bind_group: 16,
-            ..Default::default()
-        };
-        let capabilities = acacia_rhi::GraphicsCapabilities {
-            features: acacia_rhi::GraphicsFeatures::empty(),
-            limits,
-            formats: Vec::new(),
-            timestamp_period_picoseconds: acacia_rhi::Fact::unavailable(),
-        };
-        assert!(matches!(
-            validate_bind_group_layout(&descriptor, &capabilities),
-            Err(RhiError::Unsupported { .. })
+pub(super) fn validate_buffer_binding(
+    entry: &BindGroupLayoutEntry,
+    buffer: &BufferDescriptor,
+    offset: u64,
+    size: u64,
+    capabilities: &GraphicsCapabilities,
+) -> RhiResult<()> {
+    let BindingType::Buffer {
+        ty,
+        min_binding_size,
+        ..
+    } = entry.ty
+    else {
+        return Err(invalid(
+            "bind group",
+            "buffer bound to a non-buffer binding",
+        ));
+    };
+    let (usage, alignment, maximum, limit_name) = match ty {
+        BufferBindingType::Uniform => (
+            BufferUsages::UNIFORM,
+            u64::from(capabilities.limits.min_uniform_buffer_offset_alignment),
+            capabilities.limits.max_uniform_buffer_binding_size,
+            "max_uniform_buffer_binding_size",
+        ),
+        BufferBindingType::Storage { .. } => (
+            BufferUsages::STORAGE,
+            u64::from(capabilities.limits.min_storage_buffer_offset_alignment),
+            capabilities.limits.max_storage_buffer_binding_size,
+            "max_storage_buffer_binding_size",
+        ),
+    };
+    if min_binding_size.is_some_and(|minimum| size < minimum) {
+        return Err(invalid(
+            "bind group",
+            format!("binding {} buffer range is invalid", entry.binding),
         ));
     }
+    if !buffer.usage.contains(usage) {
+        return Err(RhiError::UsageMismatch {
+            reason: format!(
+                "binding {} buffer usage, alignment, or size is incompatible",
+                entry.binding
+            ),
+        });
+    }
+    if !offset.is_multiple_of(alignment) {
+        return Err(invalid(
+            "bind group",
+            "buffer binding offset does not satisfy the device alignment",
+        ));
+    }
+    if size > maximum {
+        return Err(limit(limit_name, size, maximum));
+    }
+    if matches!(ty, BufferBindingType::Storage { .. })
+        && !size.is_multiple_of(acacia_rhi::COPY_BUFFER_ALIGNMENT)
+    {
+        return Err(invalid(
+            "bind group",
+            "storage buffer binding size is not four-byte aligned",
+        ));
+    }
+    Ok(())
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ResourceClass {
+    Buffer,
+    Sampler,
+    TextureView,
+}
+
+fn binding_type_class(value: BindingType) -> ResourceClass {
+    match value {
+        BindingType::Buffer { .. } => ResourceClass::Buffer,
+        BindingType::Sampler(_) => ResourceClass::Sampler,
+        BindingType::Texture { .. } | BindingType::StorageTexture { .. } => {
+            ResourceClass::TextureView
+        }
+    }
+}
+
+fn binding_resource_shape(value: &BindingResource) -> (ResourceClass, Option<usize>) {
+    match value {
+        BindingResource::Buffer(_) => (ResourceClass::Buffer, None),
+        BindingResource::BufferArray(values) => (ResourceClass::Buffer, Some(values.len())),
+        BindingResource::Sampler(_) => (ResourceClass::Sampler, None),
+        BindingResource::SamplerArray(values) => (ResourceClass::Sampler, Some(values.len())),
+        BindingResource::TextureView(_) => (ResourceClass::TextureView, None),
+        BindingResource::TextureViewArray(values) => {
+            (ResourceClass::TextureView, Some(values.len()))
+        }
+    }
+}
+
+fn storage_feature(access: StorageTextureAccess) -> TextureFormatFeatures {
+    match access {
+        StorageTextureAccess::ReadOnly => TextureFormatFeatures::STORAGE_READ_ONLY,
+        StorageTextureAccess::WriteOnly => TextureFormatFeatures::STORAGE_WRITE_ONLY,
+        StorageTextureAccess::ReadWrite => TextureFormatFeatures::STORAGE_READ_WRITE,
+        StorageTextureAccess::Atomic => TextureFormatFeatures::STORAGE_ATOMIC,
+    }
+}
+
+fn limit(name: &'static str, required: u64, supported: u64) -> RhiError {
+    RhiError::LimitExceeded {
+        name,
+        required,
+        supported,
+    }
+}
+
+fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
+    RhiError::InvalidDescriptor {
+        object,
+        reason: reason.into(),
+    }
+}
+
+#[cfg(test)]
+#[path = "binding_validation_tests.rs"]
+mod tests;

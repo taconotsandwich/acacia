@@ -65,6 +65,7 @@ pub(crate) struct ShaderEntryInterface {
     pub(crate) bindings: Vec<ShaderBinding>,
     pub(crate) sampling_pairs: Vec<ShaderSamplingPair>,
     pub(crate) workgroup_size: [u32; 3],
+    pub(crate) workgroup_memory_size: u32,
 }
 
 pub(crate) fn reflect_entry_interfaces(
@@ -72,6 +73,10 @@ pub(crate) fn reflect_entry_interfaces(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
 ) -> RhiResult<Vec<ShaderEntryInterface>> {
+    let mut layouter = naga::proc::Layouter::default();
+    layouter
+        .update(module.to_ctx())
+        .map_err(|error| rejected(format!("shader type layout failed: {error}")))?;
     abi.entry_points
         .iter()
         .map(|abi_entry| {
@@ -88,13 +93,20 @@ pub(crate) fn reflect_entry_interfaces(
             let entry = &module.entry_points[entry_index];
             let entry_info = info.get_entry_point(entry_index);
             let mut bindings = Vec::new();
+            let mut workgroup_memory_size = 0u32;
             for (handle, variable) in module.global_variables.iter() {
-                let Some(binding) = variable.binding else {
-                    continue;
-                };
                 if entry_info[handle].is_empty() {
                     continue;
                 }
+                if variable.space == naga::AddressSpace::WorkGroup {
+                    workgroup_memory_size = add_workgroup_memory_size(
+                        workgroup_memory_size,
+                        layouter[variable.ty].size,
+                    )?;
+                }
+                let Some(binding) = variable.binding else {
+                    continue;
+                };
                 bindings.push(reflect_binding(module, variable, binding)?);
             }
             bindings.sort_unstable_by_key(|binding| binding.key);
@@ -117,6 +129,7 @@ pub(crate) fn reflect_entry_interfaces(
                 bindings,
                 sampling_pairs,
                 workgroup_size: entry.workgroup_size,
+                workgroup_memory_size,
             })
         })
         .collect()
@@ -303,8 +316,68 @@ const fn key(binding: naga::ResourceBinding) -> ShaderBindingKey {
     }
 }
 
+fn add_workgroup_memory_size(total: u32, additional: u32) -> RhiResult<u32> {
+    total
+        .checked_add(additional)
+        .ok_or_else(|| rejected("workgroup memory size overflows u32"))
+}
+
 fn rejected(reason: impl Into<String>) -> RhiError {
     RhiError::ShaderRejected {
         reason: reason.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acacia_rhi::{ShaderEntryPointId, ShaderStage, ShaderStages};
+
+    use super::*;
+    use crate::{WgpuBackendAbi, WgpuEntryPointAbi};
+
+    #[test]
+    fn reflection_derives_checked_per_entry_workgroup_storage_size() {
+        // Old wgpu: reflected no storage size and skipped the limit; old Metal: carried a checked per-entry ABI size.
+        let module = naga::front::wgsl::parse_str(
+            "var<workgroup> first: array<u32, 4>;\n\
+             var<workgroup> second: vec4<u32>;\n\
+             @compute @workgroup_size(1)\n\
+             fn uses_first() { first[0] = 1u; }\n\
+             @compute @workgroup_size(1)\n\
+             fn uses_both() { first[0] = second.x; }",
+        )
+        .expect("test WGSL parses");
+        let info = naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("test WGSL validates");
+        let abi = WgpuBackendAbi {
+            interface_digest: [1; 32],
+            entry_points: vec![
+                WgpuEntryPointAbi {
+                    id: ShaderEntryPointId::new(1, 1).expect("nonzero entry point"),
+                    stage: ShaderStage::Compute,
+                    emitted_name: "uses_first".to_string(),
+                },
+                WgpuEntryPointAbi {
+                    id: ShaderEntryPointId::new(1, 2).expect("nonzero entry point"),
+                    stage: ShaderStage::Compute,
+                    emitted_name: "uses_both".to_string(),
+                },
+            ],
+            overrides: Vec::new(),
+            immediate_data_size: 0,
+            immediate_stages: ShaderStages::empty(),
+        };
+        let interfaces = reflect_entry_interfaces(&abi, &module, &info).unwrap();
+        assert_eq!(interfaces[0].workgroup_memory_size, 16);
+        assert_eq!(interfaces[1].workgroup_memory_size, 32);
+        assert!(matches!(
+            add_workgroup_memory_size(u32::MAX, 1),
+            Err(RhiError::ShaderRejected { reason })
+                if reason == "workgroup memory size overflows u32"
+        ));
     }
 }

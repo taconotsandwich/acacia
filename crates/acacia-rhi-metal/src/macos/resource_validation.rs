@@ -2,25 +2,34 @@ use std::collections::HashSet;
 
 use acacia_rhi::{
     AddressMode, AddressSpace, BufferDescriptor, BufferUsages, CompareFunction, FilterMode,
-    MemoryIntent, MipmapFilterMode, RhiError, RhiResult, SamplerBorderColor, SamplerDescriptor,
-    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatFeatures,
-    TextureUsages, TextureViewDescriptor, TextureViewDimension,
+    GraphicsCapabilities, GraphicsFeatures, MemoryIntent, MipmapFilterMode, RhiError, RhiResult,
+    SamplerBorderColor, SamplerDescriptor, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureFormatFeatures, TextureUsages, TextureViewDescriptor,
+    TextureViewDimension,
 };
 use objc2_metal::{
     MTLCompareFunction, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerBorderColor,
     MTLSamplerMinMagFilter, MTLSamplerMipFilter, MTLStorageMode, MTLTextureType, MTLTextureUsage,
 };
 
-use super::{binding_validation::has_depth, formats::is_compressed};
+use super::binding_validation::has_depth;
 
 pub(super) fn validate_buffer_descriptor(
     descriptor: &BufferDescriptor,
-    maximum: u64,
+    capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
-    if descriptor.size == 0 || descriptor.size > maximum {
+    let maximum = capabilities.limits.max_buffer_size;
+    if descriptor.size == 0 {
         return Err(RhiError::InvalidDescriptor {
             object: "buffer",
             reason: format!("size {} is outside 1..={maximum}", descriptor.size),
+        });
+    }
+    if descriptor.size > maximum {
+        return Err(RhiError::LimitExceeded {
+            name: "max_buffer_size",
+            required: descriptor.size,
+            supported: maximum,
         });
     }
     if descriptor.usage.is_empty() {
@@ -73,7 +82,7 @@ pub(super) fn buffer_resource_options(
 
 pub(super) fn validate_texture_descriptor(
     descriptor: &TextureDescriptor,
-    capabilities: &acacia_rhi::GraphicsCapabilities,
+    capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
     if descriptor.size.width == 0
         || descriptor.size.height == 0
@@ -102,48 +111,55 @@ pub(super) fn validate_texture_descriptor(
     }
     let maximum_dimension = match descriptor.dimension {
         TextureDimension::D1 => {
-            if descriptor.size.height != 1
-                || descriptor.size.depth_or_array_layers != 1
-                || descriptor.size.width > capabilities.limits.max_texture_dimension_1d
-            {
+            if descriptor.size.height != 1 || descriptor.size.depth_or_array_layers != 1 {
                 return Err(RhiError::InvalidDescriptor {
                     object: "texture",
                     reason: "1D textures must have height and layer count of 1 and fit the adapter limit"
                         .to_string(),
                 });
             }
+            if descriptor.size.width > capabilities.limits.max_texture_dimension_1d {
+                return Err(RhiError::LimitExceeded {
+                    name: "max_texture_dimension_1d",
+                    required: u64::from(descriptor.size.width),
+                    supported: u64::from(capabilities.limits.max_texture_dimension_1d),
+                });
+            }
             descriptor.size.width
         }
         TextureDimension::D2 => {
-            if descriptor.size.width > capabilities.limits.max_texture_dimension_2d
-                || descriptor.size.height > capabilities.limits.max_texture_dimension_2d
-                || descriptor.size.depth_or_array_layers
-                    > capabilities.limits.max_texture_array_layers
-            {
-                return Err(RhiError::InvalidDescriptor {
-                    object: "texture",
-                    reason: "2D texture extent or array length exceeds the adapter limits"
-                        .to_string(),
+            let required_dimension = descriptor.size.width.max(descriptor.size.height);
+            if required_dimension > capabilities.limits.max_texture_dimension_2d {
+                return Err(RhiError::LimitExceeded {
+                    name: "max_texture_dimension_2d",
+                    required: u64::from(required_dimension),
+                    supported: u64::from(capabilities.limits.max_texture_dimension_2d),
                 });
             }
-            descriptor.size.width.max(descriptor.size.height)
+            if descriptor.size.depth_or_array_layers > capabilities.limits.max_texture_array_layers
+            {
+                return Err(RhiError::LimitExceeded {
+                    name: "max_texture_array_layers",
+                    required: u64::from(descriptor.size.depth_or_array_layers),
+                    supported: u64::from(capabilities.limits.max_texture_array_layers),
+                });
+            }
+            required_dimension
         }
         TextureDimension::D3 => {
-            if descriptor.size.width > capabilities.limits.max_texture_dimension_3d
-                || descriptor.size.height > capabilities.limits.max_texture_dimension_3d
-                || descriptor.size.depth_or_array_layers
-                    > capabilities.limits.max_texture_dimension_3d
-            {
-                return Err(RhiError::InvalidDescriptor {
-                    object: "texture",
-                    reason: "3D texture extent exceeds the adapter limit".to_string(),
-                });
-            }
-            descriptor
+            let required_dimension = descriptor
                 .size
                 .width
                 .max(descriptor.size.height)
-                .max(descriptor.size.depth_or_array_layers)
+                .max(descriptor.size.depth_or_array_layers);
+            if required_dimension > capabilities.limits.max_texture_dimension_3d {
+                return Err(RhiError::LimitExceeded {
+                    name: "max_texture_dimension_3d",
+                    required: u64::from(required_dimension),
+                    supported: u64::from(capabilities.limits.max_texture_dimension_3d),
+                });
+            }
+            required_dimension
         }
     };
     let maximum_mips = u32::BITS - maximum_dimension.leading_zeros();
@@ -187,10 +203,21 @@ pub(super) fn validate_texture_descriptor(
                 .to_string(),
         });
     }
-    if is_compressed(descriptor.format) && descriptor.dimension != TextureDimension::D2 {
+    let (width_multiple, height_multiple) = descriptor.format.block_dimensions();
+    if !descriptor.size.width.is_multiple_of(width_multiple)
+        || !descriptor.size.height.is_multiple_of(height_multiple)
+    {
         return Err(RhiError::InvalidDescriptor {
             object: "texture",
-            reason: "compressed Metal textures are limited to 2D in this backend".to_string(),
+            reason: "texture dimensions do not satisfy the format block-size requirements"
+                .to_string(),
+        });
+    }
+    if descriptor.format.is_compressed() && descriptor.dimension == TextureDimension::D3 {
+        return Err(RhiError::InvalidDescriptor {
+            object: "texture",
+            reason: "compressed 3D textures require sliced-3D features outside the RHI contract"
+                .to_string(),
         });
     }
     if descriptor.view_formats.contains(&descriptor.format) {
@@ -219,13 +246,7 @@ pub(super) fn validate_texture_descriptor(
 }
 
 pub(super) fn is_view_format_compatible(source: TextureFormat, alternate: TextureFormat) -> bool {
-    matches!(
-        (source, alternate),
-        (TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb)
-            | (TextureFormat::Rgba8UnormSrgb, TextureFormat::Rgba8Unorm)
-            | (TextureFormat::Bgra8Unorm, TextureFormat::Bgra8UnormSrgb)
-            | (TextureFormat::Bgra8UnormSrgb, TextureFormat::Bgra8Unorm)
-    )
+    source != alternate && source.view_family() == alternate.view_family()
 }
 
 pub(super) fn texture_type(descriptor: &TextureDescriptor) -> MTLTextureType {
@@ -299,40 +320,45 @@ pub(super) fn texture_usage(descriptor: &TextureDescriptor) -> MTLTextureUsage {
     usage
 }
 
-pub(super) fn validate_texture_view_descriptor(
-    source: &TextureDescriptor,
+pub(super) struct ValidatedTextureView {
+    pub(super) format: TextureFormat,
+    pub(super) dimension: TextureViewDimension,
+    pub(super) mip_level_count: u32,
+    pub(super) array_layer_count: u32,
+}
+
+pub(super) fn validate_texture_view(
     view: &TextureViewDescriptor,
-) -> RhiResult<()> {
+    texture: &TextureDescriptor,
+) -> RhiResult<ValidatedTextureView> {
     let mip_count = view
         .mip_level_count
-        .unwrap_or_else(|| source.mip_level_count.saturating_sub(view.base_mip_level));
-    let layer_count = texture_view_layers(source, view);
+        .unwrap_or(texture.mip_level_count.saturating_sub(view.base_mip_level));
+    let layer_count = texture_view_layers(texture, view);
     if mip_count == 0
         || view
             .base_mip_level
             .checked_add(mip_count)
-            .is_none_or(|end| end > source.mip_level_count)
+            .is_none_or(|end| end > texture.mip_level_count)
         || layer_count == 0
-        || source.dimension != TextureDimension::D3
-            && view
-                .base_array_layer
-                .checked_add(layer_count)
-                .is_none_or(|end| end > source.size.depth_or_array_layers)
+        || view
+            .base_array_layer
+            .checked_add(layer_count)
+            .is_none_or(|end| end > texture.size.depth_or_array_layers)
     {
         return Err(RhiError::InvalidDescriptor {
             object: "texture view",
             reason: "subresource range is empty or out of bounds".to_string(),
         });
     }
-    if let Some(format) = view.format {
-        if format != source.format && !source.view_formats.contains(&format) {
-            return Err(RhiError::InvalidDescriptor {
-                object: "texture view",
-                reason: "format was not declared in the texture view_formats".to_string(),
-            });
-        }
+    let format = view.format.unwrap_or(texture.format);
+    if format != texture.format && !texture.view_formats.contains(&format) {
+        return Err(RhiError::InvalidDescriptor {
+            object: "texture view",
+            reason: "format was not declared in the texture view_formats".to_string(),
+        });
     }
-    if !aspect_is_compatible(source.format, view.aspect) {
+    if !aspect_is_compatible(texture.format, view.aspect) {
         return Err(RhiError::InvalidDescriptor {
             object: "texture view",
             reason: "aspect is incompatible with the texture format".to_string(),
@@ -340,18 +366,22 @@ pub(super) fn validate_texture_view_descriptor(
     }
     let dimension = view
         .dimension
-        .unwrap_or_else(|| default_view_dimension(source));
-    let dimension_compatible = match (source.dimension, dimension) {
-        (TextureDimension::D1, TextureViewDimension::D1) => layer_count == 1,
+        .unwrap_or_else(|| default_view_dimension(texture));
+    let dimension_compatible = match (texture.dimension, dimension) {
+        (TextureDimension::D1, TextureViewDimension::D1) => {
+            view.base_array_layer == 0 && layer_count == 1
+        }
         (TextureDimension::D2, TextureViewDimension::D2) => layer_count == 1,
         (TextureDimension::D2, TextureViewDimension::D2Array) => true,
         (TextureDimension::D2, TextureViewDimension::Cube) => {
-            source.sample_count == 1 && layer_count == 6 && source.size.width == source.size.height
+            texture.sample_count == 1
+                && layer_count == 6
+                && texture.size.width == texture.size.height
         }
         (TextureDimension::D2, TextureViewDimension::CubeArray) => {
-            source.sample_count == 1
+            texture.sample_count == 1
                 && layer_count.is_multiple_of(6)
-                && source.size.width == source.size.height
+                && texture.size.width == texture.size.height
         }
         (TextureDimension::D3, TextureViewDimension::D3) => {
             view.base_array_layer == 0 && view.array_layer_count.is_none()
@@ -364,7 +394,12 @@ pub(super) fn validate_texture_view_descriptor(
             reason: "view dimension is incompatible with its layer range".to_string(),
         });
     }
-    Ok(())
+    Ok(ValidatedTextureView {
+        format,
+        dimension,
+        mip_level_count: mip_count,
+        array_layer_count: layer_count,
+    })
 }
 
 pub(super) fn aspect_is_compatible(format: TextureFormat, aspect: TextureAspect) -> bool {
@@ -378,13 +413,6 @@ pub(super) fn aspect_is_compatible(format: TextureFormat, aspect: TextureAspect)
                 | TextureFormat::Depth32FloatStencil8
         ),
     }
-}
-
-pub(super) fn view_format(
-    source: acacia_rhi::TextureFormat,
-    descriptor: &TextureViewDescriptor,
-) -> acacia_rhi::TextureFormat {
-    descriptor.format.unwrap_or(source)
 }
 
 pub(super) fn default_view_dimension(source: &TextureDescriptor) -> TextureViewDimension {
@@ -428,7 +456,10 @@ pub(super) fn view_texture_type(
     }
 }
 
-pub(super) fn validate_sampler_descriptor(descriptor: &SamplerDescriptor) -> RhiResult<()> {
+pub(super) fn validate_sampler_descriptor(
+    descriptor: &SamplerDescriptor,
+    capabilities: &GraphicsCapabilities,
+) -> RhiResult<()> {
     if !descriptor.lod_min_clamp.is_finite()
         || !descriptor.lod_max_clamp.is_finite()
         || descriptor.lod_min_clamp < 0.0
@@ -450,6 +481,34 @@ pub(super) fn validate_sampler_descriptor(descriptor: &SamplerDescriptor) -> Rhi
         return Err(RhiError::InvalidDescriptor {
             object: "sampler",
             reason: "border color must be present exactly when clamp-to-border is used".to_string(),
+        });
+    }
+    if descriptor.max_anisotropy != 1
+        && (descriptor.mag_filter != FilterMode::Linear
+            || descriptor.min_filter != FilterMode::Linear
+            || descriptor.mipmap_filter != MipmapFilterMode::Linear)
+    {
+        return Err(RhiError::InvalidDescriptor {
+            object: "sampler",
+            reason: "anisotropic sampling requires every filter to be linear".to_string(),
+        });
+    }
+    if uses_border
+        && !capabilities
+            .features
+            .contains(GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER)
+    {
+        return Err(RhiError::RequiredFeatureMissing {
+            feature: "ADDRESS_MODE_CLAMP_TO_BORDER",
+        });
+    }
+    if descriptor.border_color == Some(SamplerBorderColor::Zero)
+        && !capabilities
+            .features
+            .contains(GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO)
+    {
+        return Err(RhiError::RequiredFeatureMissing {
+            feature: "ADDRESS_MODE_CLAMP_TO_ZERO",
         });
     }
     Ok(())

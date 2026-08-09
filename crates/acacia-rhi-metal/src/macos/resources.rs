@@ -36,6 +36,7 @@ pub(crate) struct NativeTextureView {
     pub(crate) format: acacia_rhi::TextureFormat,
     pub(crate) dimension: TextureViewDimension,
     pub(crate) aspect: TextureAspect,
+    pub(crate) mip_level_count: u32,
     pub(crate) width: u32,
     pub(crate) height: u32,
 }

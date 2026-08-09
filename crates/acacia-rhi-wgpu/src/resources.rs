@@ -175,7 +175,7 @@ impl WgpuDevice {
         descriptor: &SamplerDescriptor,
     ) -> RhiResult<SamplerHandle> {
         self.check_lost()?;
-        validate_sampler_descriptor(descriptor, self.info.capabilities.features)?;
+        validate_sampler_descriptor(descriptor, &self.info.capabilities)?;
         let value = self.device.create_sampler(&wgpu::SamplerDescriptor {
             label: descriptor.label.as_deref(),
             address_mode_u: address_mode(descriptor.address_mode_u),
@@ -525,7 +525,15 @@ impl WgpuDevice {
     ) -> RhiResult<NativeTextureView> {
         let view = self.texture_views.lock().get_cloned(handle)?;
         let texture = self.textures.lock().get_cloned(view.texture)?;
-        validate_texture_binding(expected, &view, &texture, self.device.features())?;
+        validate_texture_binding(
+            expected,
+            &texture.descriptor,
+            view.format,
+            view.dimension,
+            view.descriptor.aspect,
+            view.mip_level_count,
+            &self.info.capabilities,
+        )?;
         Ok(view)
     }
 }

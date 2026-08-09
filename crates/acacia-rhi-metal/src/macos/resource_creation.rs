@@ -3,10 +3,10 @@ use std::sync::Arc;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType,
-    BufferBindingType, BufferDescriptor, BufferHandle, BufferUsages, MemoryIntent, ObjectHandle,
-    QuerySetDescriptor, QuerySetHandle, QueryType, RhiError, RhiResult, SamplerDescriptor,
-    SamplerHandle, ShaderDescriptor, ShaderHandle, TextureDescriptor, TextureHandle,
-    TextureViewDescriptor, TextureViewHandle,
+    BufferDescriptor, BufferHandle, BufferUsages, MemoryIntent, ObjectHandle, QuerySetDescriptor,
+    QuerySetHandle, QueryType, RhiError, RhiResult, SamplerDescriptor, SamplerHandle,
+    ShaderDescriptor, ShaderHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
+    TextureViewHandle,
 };
 use dispatch2::DispatchData;
 use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo, NSRange, NSString};
@@ -76,7 +76,7 @@ impl MetalDevice {
         &self,
         descriptor: &BufferDescriptor,
     ) -> RhiResult<BufferHandle> {
-        validate_buffer_descriptor(descriptor, self.info.capabilities.limits.max_buffer_size)?;
+        validate_buffer_descriptor(descriptor, &self.info.capabilities)?;
         let address_space = self.info.address_space.value().copied();
         let options = buffer_resource_options(descriptor.memory, address_space);
         let value = self
@@ -140,23 +140,21 @@ impl MetalDevice {
         descriptor: &TextureViewDescriptor,
     ) -> RhiResult<TextureViewHandle> {
         let source = self.textures.lock().get(texture)?.clone();
-        validate_texture_view_descriptor(&source.descriptor, descriptor)?;
-        let format = view_format(source.descriptor.format, descriptor);
-        let dimension = descriptor
-            .dimension
-            .unwrap_or_else(|| default_view_dimension(&source.descriptor));
-        let mip_count = descriptor
-            .mip_level_count
-            .unwrap_or(source.descriptor.mip_level_count - descriptor.base_mip_level);
-        let layers = texture_view_layers(&source.descriptor, descriptor);
+        let validated = validate_texture_view(descriptor, &source.descriptor)?;
         let value = unsafe {
             source
                 .value
                 .newTextureViewWithPixelFormat_textureType_levels_slices(
-                    metal_view_pixel_format(format, descriptor.aspect),
-                    view_texture_type(dimension, source.descriptor.sample_count),
-                    NSRange::new(descriptor.base_mip_level as usize, mip_count as usize),
-                    NSRange::new(descriptor.base_array_layer as usize, layers as usize),
+                    metal_view_pixel_format(validated.format, descriptor.aspect),
+                    view_texture_type(validated.dimension, source.descriptor.sample_count),
+                    NSRange::new(
+                        descriptor.base_mip_level as usize,
+                        validated.mip_level_count as usize,
+                    ),
+                    NSRange::new(
+                        descriptor.base_array_layer as usize,
+                        validated.array_layer_count as usize,
+                    ),
                 )
         }
         .ok_or_else(|| RhiError::InvalidDescriptor {
@@ -173,9 +171,10 @@ impl MetalDevice {
             value,
             texture,
             descriptor: source.descriptor,
-            format,
-            dimension,
+            format: validated.format,
+            dimension: validated.dimension,
             aspect: descriptor.aspect,
+            mip_level_count: validated.mip_level_count,
             width,
             height,
         }))
@@ -185,7 +184,7 @@ impl MetalDevice {
         &self,
         descriptor: &SamplerDescriptor,
     ) -> RhiResult<SamplerHandle> {
-        validate_sampler_descriptor(descriptor)?;
+        validate_sampler_descriptor(descriptor, &self.info.capabilities)?;
         let native = MTLSamplerDescriptor::new();
         native.setMinFilter(min_mag_filter(descriptor.min_filter));
         native.setMagFilter(min_mag_filter(descriptor.mag_filter));
@@ -290,7 +289,7 @@ impl MetalDevice {
             .lock()
             .get(descriptor.layout)?
             .clone();
-        validate_bind_group_entries(&layout.descriptor, &descriptor.entries)?;
+        validate_bind_group_shape(descriptor, &layout.descriptor)?;
         let entries = descriptor
             .entries
             .iter()
@@ -314,14 +313,7 @@ impl MetalDevice {
             .find(|value| value.binding == entry.binding)
             .expect("bind group structure was validated");
         let resource = match (&layout_entry.ty, &entry.resource) {
-            (
-                BindingType::Buffer {
-                    ty,
-                    min_binding_size,
-                    ..
-                },
-                BindingResource::Buffer(binding),
-            ) => {
+            (BindingType::Buffer { .. }, BindingResource::Buffer(binding)) => {
                 let buffer = self.buffers.lock().get(binding.buffer)?.clone();
                 let size = binding
                     .size
@@ -331,91 +323,52 @@ impl MetalDevice {
                     .checked_add(size)
                     .is_none_or(|end| end > buffer.descriptor.size)
                     || size == 0
-                    || min_binding_size.is_some_and(|minimum| size < minimum)
                 {
                     return Err(RhiError::InvalidDescriptor {
                         object: "bind group",
                         reason: format!("binding {} buffer range is invalid", entry.binding),
                     });
                 }
-                let (usage, alignment, maximum) = match ty {
-                    BufferBindingType::Uniform => (
-                        BufferUsages::UNIFORM,
-                        self.info
-                            .capabilities
-                            .limits
-                            .min_uniform_buffer_offset_alignment,
-                        self.info
-                            .capabilities
-                            .limits
-                            .max_uniform_buffer_binding_size,
-                    ),
-                    BufferBindingType::Storage { .. } => (
-                        BufferUsages::STORAGE,
-                        self.info
-                            .capabilities
-                            .limits
-                            .min_storage_buffer_offset_alignment,
-                        self.info
-                            .capabilities
-                            .limits
-                            .max_storage_buffer_binding_size,
-                    ),
-                };
-                if !buffer.descriptor.usage.contains(usage)
-                    || !binding.offset.is_multiple_of(u64::from(alignment))
-                    || size > maximum
-                {
-                    return Err(RhiError::UsageMismatch {
-                        reason: format!(
-                            "binding {} buffer usage, alignment, or size is incompatible",
-                            entry.binding
-                        ),
-                    });
-                }
+                validate_buffer_binding(
+                    layout_entry,
+                    &buffer.descriptor,
+                    binding.offset,
+                    size,
+                    &self.info.capabilities,
+                )?;
                 NativeBindingResource::Buffer {
                     value: buffer.value,
                     offset: binding.offset,
                     size,
                 }
             }
-            (BindingType::Sampler(ty), BindingResource::Sampler(handle)) => {
+            (BindingType::Sampler(_), BindingResource::Sampler(handle)) => {
                 let sampler = self.samplers.lock().get(*handle)?.clone();
-                validate_sampler_binding(*ty, &sampler.descriptor)?;
+                validate_sampler_binding(layout_entry, &sampler.descriptor)?;
                 NativeBindingResource::Sampler(sampler.value)
             }
-            (
-                BindingType::Texture {
-                    sample_type,
-                    view_dimension,
-                    multisampled,
-                },
-                BindingResource::TextureView(handle),
-            ) => {
+            (BindingType::Texture { .. }, BindingResource::TextureView(handle)) => {
                 let view = self.texture_views.lock().get(*handle)?.clone();
-                validate_sampled_texture_binding(
-                    &view,
-                    *sample_type,
-                    *view_dimension,
-                    *multisampled,
+                validate_texture_binding(
+                    layout_entry,
+                    &view.descriptor,
+                    view.format,
+                    view.dimension,
+                    view.aspect,
+                    view.mip_level_count,
                     &self.info.capabilities,
                 )?;
                 NativeBindingResource::Texture(view.value)
             }
-            (
-                BindingType::StorageTexture {
-                    access,
-                    format,
-                    view_dimension,
-                },
-                BindingResource::TextureView(handle),
-            ) => {
+            (BindingType::StorageTexture { .. }, BindingResource::TextureView(handle)) => {
                 let view = self.texture_views.lock().get(*handle)?.clone();
-                validate_storage_texture_binding(
-                    &view,
-                    *access,
-                    *format,
-                    *view_dimension,
+                validate_texture_binding(
+                    layout_entry,
+                    &view.descriptor,
+                    view.format,
+                    view.dimension,
+                    view.aspect,
+                    view.mip_level_count,
                     &self.info.capabilities,
                 )?;
                 NativeBindingResource::Texture(view.value)

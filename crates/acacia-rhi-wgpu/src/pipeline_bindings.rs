@@ -317,6 +317,7 @@ mod tests {
             ],
             sampling_pairs: Vec::new(),
             workgroup_size: [0; 3],
+            workgroup_memory_size: 0,
         })
     }
 
