@@ -426,6 +426,7 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
                     .with_expected_ignored(row.ignored.clone())
             })
             .collect::<Vec<_>>();
+        let suites = super::recorded_passed_inventories(first.step_id, suites);
         let command = command_selection(&first.args)
             .map_err(|error| format!("breadth step `{}`: {error}", first.step_id))?;
         if command.include_ignored {

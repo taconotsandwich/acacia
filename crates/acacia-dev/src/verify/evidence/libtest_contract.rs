@@ -144,7 +144,7 @@ impl<T> HostExpectations<T> {
         }
     }
 
-    pub(super) fn values(&self) -> [(&'static str, Option<&T>); 3] {
+    pub(crate) fn values(&self) -> [(&'static str, Option<&T>); 3] {
         [
             ("aarch64-apple-darwin", self.macos_aarch64.as_ref()),
             ("x86_64-unknown-linux-gnu", self.linux_x86_64.as_ref()),
