@@ -229,17 +229,21 @@ impl Asset for TerrainData {}
 
 /// Per-tile binary payload loaded by the streaming system.
 ///
-/// The four blob fields (heightmap, splatmaps, hole mask, detail
-/// density) correspond 1:1 with the `THGT` / `TSPL` / `THOL` / `TDTL`
-/// chunks defined in the spec's runtime binary format. The blobs are
-/// stored as raw byte vectors so the binary loader can shovel them
-/// straight onto the GPU without an intermediate parse step.
+/// The heightmap, splatmap, and detail-density blobs stay as raw byte
+/// vectors so the loader can shovel them straight onto the GPU without
+/// an intermediate conversion.
 ///
 /// `heightmap_mips` carries the complete precomputed mip chain after base
 /// level 0. `normal_map` carries baked per-vertex world-space normals.
-/// Both are mandatory in encoded v1 assets; programmatic authoring code may
+/// Both are mandatory in encoded assets; programmatic authoring code may
 /// construct them empty only until `rebuild_derived_tile_data` runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(try_from = "crate::tile_loader::RawTerrainTileData")]
+#[cfg_attr(
+    any(feature = "authoring", test),
+    serde(into = "crate::tile_loader::RawTerrainTileData")
+)]
 pub struct TerrainTileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
     pub coord: UVec2,
@@ -262,7 +266,7 @@ pub struct TerrainTileData {
     /// Precomputed per-vertex world-space normal map. RGBA8
     /// of length `heightmap_resolution * heightmap_resolution * 4` —
     /// world XYZ packed into RGB (alpha unused, written as `0xff` by
-    /// the encoder). Encoded v1 assets require this payload;
+    /// the encoder). Encoded assets require this payload;
     /// programmatic authoring may leave it empty only until derived
     /// data is rebuilt.
     pub normal_map: Vec<u8>,

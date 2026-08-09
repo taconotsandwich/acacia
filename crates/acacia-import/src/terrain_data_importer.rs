@@ -10,7 +10,7 @@ use acacia_asset::{
 
 use crate::image_import_settings::{TerrainHeightmapFormat, TerrainImageSettings};
 
-pub const TERRAIN_TILE_IMPORTER_V1: &str = "v1";
+pub const TERRAIN_TILE_IMPORTER_ALGORITHM: &str = "typed-payload";
 
 pub struct TerrainTileImporter;
 
@@ -18,7 +18,7 @@ impl Importer for TerrainTileImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "terrain-tile",
-            TERRAIN_TILE_IMPORTER_V1,
+            TERRAIN_TILE_IMPORTER_ALGORITHM,
             "acacia-terrain",
             ["terrain-tile"],
             ImportStage::Source,

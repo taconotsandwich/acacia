@@ -29,12 +29,3 @@ fn small_tile() -> TerrainTileData {
     .expect("derive fixture data");
     tile
 }
-
-fn write_test_header(bytes: &mut Vec<u8>, splatmap_count: u32, chunk_flags: u32) {
-    bytes.extend_from_slice(&TILE_MAGIC);
-    bytes.extend_from_slice(&TERRAIN_TILE_V1.to_le_bytes());
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-    bytes.extend_from_slice(&splatmap_count.to_le_bytes());
-    bytes.extend_from_slice(&chunk_flags.to_le_bytes());
-}

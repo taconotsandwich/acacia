@@ -1,10 +1,10 @@
 //! Source-format → engine-format conversion for terrain tiles.
 //!
 //! The runtime loader (`acacia_terrain::TerrainTileDataLoader`)
-//! consumes a binary blob of concatenated `THGT` / `TSPL` / `THOL` /
-//! `TDTL` chunks. This crate converts authoring-friendly PNG / TIFF
-//! / EXR inputs into that blob via [`encode_heightmap_image`] and
-//! its friends. Each function is pure, so the same code paths drive
+//! consumes a typed `TerrainTileData` payload. This crate converts
+//! authoring-friendly PNG / TIFF / EXR inputs into that payload via
+//! [`encode_heightmap_image`] and its friends. Each function is pure,
+//! so the same code paths drive
 //! both the CLI binary (`acacia-terrain-import`) and integration
 //! tests / editor plugins.
 //!
@@ -192,7 +192,7 @@ pub fn encode_heightmap_image_with_r32_range(
     }
 }
 
-/// Convert an RGBA8 splatmap image into the per-chunk byte payload.
+/// Convert an RGBA8 splatmap image into its byte payload.
 ///
 /// Source images that arrive as RGB are promoted to RGBA with full
 /// alpha; the runtime treats all four channels as equal-weight

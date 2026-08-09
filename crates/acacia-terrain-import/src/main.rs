@@ -17,8 +17,7 @@
 //!     --out tile_0_0.terrain-tile
 //! ```
 //!
-//! Spec the design notes §9.4 documents the binary chunk format
-//! (`THGT` / `TSPL` / `THOL` / `TDTL`) the produced blob conforms to.
+//! The produced blob uses Acacia's typed baked-asset payload envelope.
 //! All conversion logic lives in [`acacia_terrain_import`] (the
 //! library half of this crate) so editor plugins and integration
 //! tests share the same code path as the CLI.

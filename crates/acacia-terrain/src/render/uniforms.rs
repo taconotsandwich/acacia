@@ -47,8 +47,8 @@ pub(super) fn build_frame_uniform(
         lod_transition_width: 0.1,
         // `TERRAIN_PRECOMPUTED_NORMALS` (spec §5 / §11). Auto-on
         // once the upload system has populated a resident slot with
-        // its required baked normal map. Strict-v1 tiles all carry a
-        // `TNRM` chunk, and a slot whose upload fails is withheld
+        // its required baked normal map. Baked tiles all carry the
+        // normal-map payload, and a slot whose upload fails is withheld
         // from rendering. The marker keeps startup frames on the
         // central-difference path before the first tile is resident.
         use_precomputed_normals: u32::from(storage.has_any_normal_map()),

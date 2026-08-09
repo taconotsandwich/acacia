@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::MAX_RESOLUTION;
 
+mod u32_le_bytes_serde;
+
 /// Sentinel height value substituted for hole vertices wherever a hole's
 /// height is sampled or encoded (query sampling, authoring gizmos, the
 /// `[physics]` loader validation, and — when the `physics-3d` feature is
@@ -80,6 +82,7 @@ pub struct HoleMask {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RawHoleMask {
     pub resolution: u32,
+    #[serde(with = "u32_le_bytes_serde")]
     pub bits: Vec<u32>,
 }
 
@@ -221,6 +224,7 @@ impl HoleMask {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::mem::size_of;
 
     fn linear_index(mask: &HoleMask, idx: usize) -> (u32, u32) {
         let res = mask.resolution() as usize;
@@ -452,7 +456,7 @@ mod tests {
         // out-of-bounds word read.
         let raw = serde_json::json!({
             "resolution": 8,
-            "bits": [0u32],
+            "bits": [0u8, 0, 0, 0],
         });
         let err = serde_json::from_value::<HoleMask>(raw).expect_err("must reject");
         assert!(
@@ -479,6 +483,34 @@ mod tests {
         });
         let err = serde_json::from_value::<HoleMask>(raw).expect_err("must reject");
         assert!(err.to_string().contains("must be in 1"));
+    }
+
+    #[test]
+    fn serde_rejects_non_word_aligned_packed_bytes() {
+        let raw = serde_json::json!({
+            "resolution": 8,
+            "bits": [0u8, 0, 0],
+        });
+        let error = serde_json::from_value::<HoleMask>(raw).expect_err("partial word must fail");
+        assert!(error.to_string().contains("not divisible by 4"));
+    }
+
+    #[test]
+    fn fully_set_max_resolution_mask_uses_fixed_width_postcard_words() {
+        const TYPE_NAME: &str = "HoleMask";
+        const ENVELOPE_PREFIX_LEN: usize = 4 + 2 + 4 + TYPE_NAME.len();
+        const POSTCARD_METADATA_LEN: usize = 2 + 4;
+
+        let word_count = HoleMask::word_count(MAX_RESOLUTION);
+        let mask = HoleMask::from_packed(MAX_RESOLUTION, vec![u32::MAX; word_count]).unwrap();
+        let encoded = acacia_binary::typed_payload::encode(TYPE_NAME, &mask);
+        let fixed_width_bytes = word_count * size_of::<u32>();
+
+        assert_eq!(fixed_width_bytes, 8_388_608);
+        assert_eq!(
+            encoded.len(),
+            ENVELOPE_PREFIX_LEN + POSTCARD_METADATA_LEN + fixed_width_bytes,
+        );
     }
 
     // -----------------------------------------------------------------

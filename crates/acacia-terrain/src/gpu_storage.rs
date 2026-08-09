@@ -117,7 +117,7 @@ pub struct TerrainGpuStorage {
     /// Slots that have had a precomputed normal map uploaded into the
     /// `terrain_normal` texture array. Tracks the data on a per-slot
     /// basis so the render feature can enable baked normals after the
-    /// first strict-v1 tile upload completes. Cleared on
+    /// first baked tile upload completes. Cleared on
     /// `release_slot` so the next occupant starts fresh, and on
     /// `replace_with` because the texture array is reallocated.
     normal_map_slots: std::collections::HashSet<u32>,

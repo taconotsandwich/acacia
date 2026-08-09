@@ -9,7 +9,7 @@ pub fn required_heightmap_mip_count(base_resolution: u32) -> usize {
     count
 }
 
-/// Build the complete strict-v1 heightmap mip chain.
+/// Build the complete required heightmap mip chain.
 pub fn build_heightmap_mips(
     base: &[u8],
     base_resolution: u32,
@@ -22,7 +22,7 @@ pub fn build_heightmap_mips(
         .collect())
 }
 
-/// Bake world-space normals for the strict-v1 `TNRM` payload.
+/// Bake the world-space normal-map payload.
 pub fn bake_normal_map(
     heightmap: &[u8],
     resolution: u32,
@@ -99,10 +99,9 @@ pub(crate) fn validate_derived_tile_data(
     validate_base_heightmap(&tile.heightmap, resolution, format)?;
 
     let actual_mip_levels = tile.heightmap_mips.len();
-    if (actual_mip_levels as u32).saturating_add(1) > MAX_MIP_LEVELS {
-        return Err(TileBlobError::TooManyMipLevels(
-            actual_mip_levels as u32 + 1,
-        ));
+    let total_mip_levels = actual_mip_levels.saturating_add(1);
+    if total_mip_levels > MAX_MIP_LEVELS {
+        return Err(TileBlobError::TooManyMipLevels(total_mip_levels));
     }
     let expected_mips = required_heightmap_mip_count(resolution);
     if actual_mip_levels != expected_mips {
