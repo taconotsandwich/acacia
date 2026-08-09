@@ -96,6 +96,9 @@ fn editor_ux_snapshot_test_step() -> Step {
             CargoTestTarget::IntegrationTest("ux_snapshots"),
             vec!["routes::route_schema_and_session_replay_ux_contract_snapshot"],
             9,
+        )
+        .with_passed_inventory_digest(
+            "65720844aea2bacb7a7a5a440b456b84b7c2b42664564a5899962577a6592e8b",
         ),
         Duration::from_secs(180),
     )
