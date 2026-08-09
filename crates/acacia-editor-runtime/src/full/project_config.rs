@@ -12,6 +12,8 @@ use acacia_physics3d_rapier::Physics3DPlugin;
 use acacia_project::manifest::{
     load_persistence_settings, load_rendering_2d_settings, ManifestError, ProjectManifest,
 };
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::native_plugins::ResolvedNativePlugin;
 
 /// Load a project manifest for editor play, treating missing manifests as empty
@@ -44,6 +46,26 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     if packages.contains("acacia-render") {
         #[cfg(test)]
         _app.add_resource(acacia_gpu::test_helpers::gpu_test_graphics_config());
+        // An authored manifest that demands the software rasterizer overrides
+        // the ambient default, including the test config added above: staged
+        // benchmark samples request it so headless inspection admits llvmpipe.
+        if manifest.graphics.software_adapter == GraphicsSoftwareAdapterPolicy::Require {
+            _app.add_resource(acacia_gpu::GraphicsConfig {
+                adapter: acacia_gpu::AdapterSelection {
+                    preference: match manifest.graphics.device_preference {
+                        GraphicsDevicePreference::Auto => acacia_gpu::DevicePreference::Auto,
+                        GraphicsDevicePreference::Performance => {
+                            acacia_gpu::DevicePreference::Performance
+                        }
+                        GraphicsDevicePreference::Efficiency => {
+                            acacia_gpu::DevicePreference::Efficiency
+                        }
+                    },
+                    software: acacia_gpu::SoftwareAdapterPolicy::Require,
+                },
+                ..acacia_gpu::GraphicsConfig::default()
+            });
+        }
         GpuPlugin::try_build(_app).map_err(|err| {
             PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
         })?;

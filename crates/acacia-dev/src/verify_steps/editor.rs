@@ -1,19 +1,14 @@
 fn import_fixture_worker_step() -> Step {
+    let mut args = IMPORT_FIXTURE_WORKER_BUILD_ARGS.to_vec();
+    args.extend([
+        "--target-dir",
+        "target/acacia-dev/import-fixture-worker",
+    ]);
     Step::command(
         "import.fixture-worker",
         "import fixture worker",
         "cargo",
-        vec![
-            "build",
-            "-p",
-            "acacia-import",
-            "--bin",
-            "acacia-import-worker",
-            "--features",
-            "import-worker-fixtures",
-            "--target-dir",
-            "target/acacia-dev/import-fixture-worker",
-        ],
+        args,
     )
     .with_artifact_evidence()
     .producing_workspace_executable(IMPORT_FIXTURE_WORKER)

@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use acacia_project::manifest::GraphicsSoftwareAdapterPolicy;
+
 #[path = "bench/baseline.rs"]
 mod baseline;
 #[path = "bench/bundle_size.rs"]
@@ -24,8 +26,23 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
     let registry = BenchmarkRegistry::load(&root)?;
     let selection = registry.select(&options.set)?;
     let sample_paths = canonical_sample_paths(&selection.samples)?;
+    let software_adapter_policy = if options.allowed_unavailable.contains("gpu") {
+        GraphicsSoftwareAdapterPolicy::Require
+    } else {
+        GraphicsSoftwareAdapterPolicy::Forbid
+    };
+    let import_fixture_worker = if software_adapter_policy == GraphicsSoftwareAdapterPolicy::Require
+    {
+        Some(super::import_artifacts::build_import_fixture_worker(&root)?)
+    } else {
+        None
+    };
     for sample in &selection.samples {
-        super::inspect::inspect(vec![sample.clone()])?;
+        super::inspect::inspect(
+            vec![sample.clone()],
+            software_adapter_policy,
+            import_fixture_worker.as_deref(),
+        )?;
     }
     let report = runner::run_selection(
         &root,
