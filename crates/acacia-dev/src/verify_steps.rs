@@ -10,6 +10,13 @@ use crate::managed_artifacts::{
     MANAGED_HTTP_LIBRARY, MANAGED_NET_LIBRARY, MANAGED_RUNTIME_LIBRARY,
 };
 
+#[path = "verify_steps/inventories.rs"]
+mod inventories;
+
+pub(crate) fn validate_passed_inventories() -> Result<(), String> {
+    inventories::validate()
+}
+
 fn libtest_step(
     id: &'static str,
     name: &'static str,

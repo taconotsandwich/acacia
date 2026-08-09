@@ -46,6 +46,9 @@ impl CargoInventory {
             if let Err(error) = crate::verify::verify_steps::validate_breadth_registry() {
                 errors.push(error);
             }
+            if let Err(error) = crate::verify::verify_steps::validate_passed_inventories() {
+                errors.push(error);
+            }
         }
         if errors.is_empty() {
             let complete_catalog = all_steps();

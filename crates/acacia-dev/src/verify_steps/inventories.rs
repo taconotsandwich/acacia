@@ -1,0 +1,444 @@
+//! Recorded passed-test inventories.
+//!
+//! Each libtest suite the verifier runs is pinned to the exact set of tests
+//! that passed, so a test that quietly stops running fails the gate instead of
+//! shrinking a still-green run. These lists are measurements, not assertions:
+//! the recorder writes them from an observed run and nothing else may.
+//!
+//! One file per batch. A section header is `# ` followed by tab-separated
+//! fields naming the step, the package and the cargo test target; every other
+//! line is one test name, so a diff lands on the alphabetical line that changed:
+//!
+//! ```text
+//! acacia-passed-inventory-v1
+//! # breadth.e10.acacia-import <TAB> acacia-import <TAB> lib
+//! animator::tests::component_name_matches_2d_public_api
+//! ```
+//!
+//! A section header carries a fourth field only for the few suites whose
+//! contents genuinely differ per host. That field is the target triple, the
+//! same spelling `HostExpectations::values` and `current_host_triple` use.
+//!
+//! The target field is `CargoTestTarget::descriptor`, so a section key is the
+//! exact string the run reports and nothing has to translate between spellings.
+
+use std::{collections::BTreeMap, str::from_utf8};
+
+use crate::verify::StepId;
+
+const HEADER: &str = "acacia-passed-inventory-v1";
+const HOSTS: &[&str] = &[
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+];
+const TARGET_KINDS: &[&str] = &["bin", "doc-tests", "test"];
+
+const E9: &[u8] = include_bytes!("inventories/e9.txt");
+const E10: &[u8] = include_bytes!("inventories/e10.txt");
+const E11: &[u8] = include_bytes!("inventories/e11.txt");
+const E12: &[u8] = include_bytes!("inventories/e12.txt");
+const STEPS: &[u8] = include_bytes!("inventories/steps.txt");
+
+/// Identifies one recorded cargo test target inside one verifier step.
+///
+/// Field order is the file's sort order, so a shard reads as a plain sorted
+/// text file and the recorder can rewrite it deterministically.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) struct InventoryKey {
+    pub(crate) step_id: &'static str,
+    pub(crate) package: &'static str,
+    pub(crate) target_key: &'static str,
+    pub(crate) host: Option<&'static str>,
+}
+
+type Index = BTreeMap<InventoryKey, Vec<&'static str>>;
+
+#[derive(Debug)]
+struct Section {
+    key: InventoryKey,
+    names: Vec<&'static str>,
+}
+
+pub(crate) fn validate() -> Result<(), String> {
+    parse_all().map(|_| ())
+}
+
+fn shards() -> [(&'static str, &'static [u8]); 5] {
+    [
+        ("e9", E9),
+        ("e10", E10),
+        ("e11", E11),
+        ("e12", E12),
+        ("steps", STEPS),
+    ]
+}
+
+fn parse_all() -> Result<Index, String> {
+    let mut index = Index::new();
+    for (batch, bytes) in shards() {
+        let source =
+            from_utf8(bytes).map_err(|error| format!("{batch} inventory is not UTF-8: {error}"))?;
+        for section in parse_shard(batch, source)? {
+            let key = section.key;
+            if index.insert(key, section.names).is_some() {
+                return Err(format!(
+                    "{batch} inventory repeats a section recorded in another shard: {}",
+                    describe(key)
+                ));
+            }
+        }
+    }
+    validate_host_groups(&index)?;
+    Ok(index)
+}
+
+fn parse_shard(batch: &str, source: &'static str) -> Result<Vec<Section>, String> {
+    if !source.ends_with('\n') {
+        return Err(format!("{batch} inventory must end with one newline"));
+    }
+    let mut lines = source.lines();
+    if lines.next() != Some(HEADER) {
+        return Err(format!(
+            "{batch} inventory must start with the exact `{HEADER}` banner"
+        ));
+    }
+    let mut sections: Vec<Section> = Vec::new();
+    for (offset, line) in lines.enumerate() {
+        let line_number = offset + 2;
+        if line.is_empty() || line.trim() != line {
+            return Err(format!(
+                "{batch} inventory line {line_number} must be nonempty with no surrounding whitespace"
+            ));
+        }
+        if let Some(header) = line.strip_prefix("# ") {
+            let key = parse_section_key(batch, line_number, header)?;
+            if sections.last().is_some_and(|last| last.key >= key) {
+                return Err(format!(
+                    "{batch} inventory sections must be strictly sorted at line {line_number}"
+                ));
+            }
+            sections.push(Section {
+                key,
+                names: Vec::new(),
+            });
+            continue;
+        }
+        let Some(section) = sections.last_mut() else {
+            return Err(format!(
+                "{batch} inventory line {line_number} names a test before any section header"
+            ));
+        };
+        if line.contains('\t') || line.bytes().any(|byte| byte.is_ascii_control()) {
+            return Err(format!(
+                "{batch} inventory line {line_number} has an invalid test name"
+            ));
+        }
+        if section.names.last().is_some_and(|last| *last >= line) {
+            return Err(format!(
+                "{batch} inventory names must be strictly sorted at line {line_number}"
+            ));
+        }
+        section.names.push(line);
+    }
+    validate_shard_ownership(batch, &sections)?;
+    Ok(sections)
+}
+
+fn parse_section_key(
+    batch: &str,
+    line_number: usize,
+    header: &'static str,
+) -> Result<InventoryKey, String> {
+    let fields = header.split('\t').collect::<Vec<_>>();
+    if !(3..=4).contains(&fields.len()) {
+        return Err(format!(
+            "{batch} inventory line {line_number} must name a step, package and target"
+        ));
+    }
+    let step_id = fields[0];
+    if !StepId::new(step_id).is_valid() {
+        return Err(format!(
+            "{batch} inventory line {line_number} has invalid step ID `{step_id}`"
+        ));
+    }
+    let package = fields[1];
+    if !valid_crate_name(package) {
+        return Err(format!(
+            "{batch} inventory line {line_number} has invalid package `{package}`"
+        ));
+    }
+    let target_key = fields[2];
+    if !valid_target_key(target_key) {
+        return Err(format!(
+            "{batch} inventory line {line_number} has invalid target `{target_key}`"
+        ));
+    }
+    let host = match fields.get(3) {
+        None => None,
+        Some(host) if HOSTS.contains(host) => Some(*host),
+        Some(host) => {
+            return Err(format!(
+                "{batch} inventory line {line_number} has unknown host `{host}`"
+            ))
+        }
+    };
+    Ok(InventoryKey {
+        step_id,
+        package,
+        target_key,
+        host,
+    })
+}
+
+fn valid_crate_name(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+fn valid_target_key(value: &str) -> bool {
+    if value == "lib" {
+        return true;
+    }
+    value
+        .split_once(':')
+        .is_some_and(|(kind, name)| TARGET_KINDS.contains(&kind) && valid_crate_name(name))
+}
+
+/// Keeps every section in the shard that owns its step, so a row cannot drift
+/// into a file nobody looks at when its batch is edited.
+fn validate_shard_ownership(batch: &str, sections: &[Section]) -> Result<(), String> {
+    let breadth_prefix = format!("breadth.{batch}.");
+    for section in sections {
+        let step_id = section.key.step_id;
+        let owned = if batch == "steps" {
+            !step_id.starts_with("breadth.")
+        } else {
+            step_id.starts_with(&breadth_prefix)
+        };
+        if !owned {
+            return Err(format!(
+                "{batch} inventory records `{step_id}`, which belongs to another shard"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// A suite is either host-independent or recorded per host, never both. `None`
+/// sorts before `Some`, so a mixed target puts the two kinds side by side.
+fn validate_host_groups(index: &Index) -> Result<(), String> {
+    let mut previous: Option<InventoryKey> = None;
+    for key in index.keys() {
+        if let Some(previous) = previous {
+            let same_target = previous.step_id == key.step_id
+                && previous.package == key.package
+                && previous.target_key == key.target_key;
+            if same_target && previous.host.is_none() {
+                return Err(format!(
+                    "{} mixes a host-independent inventory with per-host inventories",
+                    describe(*key)
+                ));
+            }
+        }
+        previous = Some(*key);
+    }
+    Ok(())
+}
+
+fn describe(key: InventoryKey) -> String {
+    let InventoryKey {
+        step_id,
+        package,
+        target_key,
+        host,
+    } = key;
+    match host {
+        Some(host) => format!("{step_id} {package}:{target_key} on {host}"),
+        None => format!("{step_id} {package}:{target_key}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(source: &'static str) -> Result<Vec<Section>, String> {
+        parse_shard("steps", source)
+    }
+
+    #[test]
+    fn checked_in_inventories_parse() {
+        validate().expect("checked-in passed inventories must be valid");
+    }
+
+    #[test]
+    fn reads_names_under_their_section() {
+        let sections = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\tlib\n",
+            "verify::tests::alpha\n",
+            "verify::tests::beta\n",
+        ))
+        .expect("canonical shard parses");
+        assert_eq!(sections.len(), 1);
+        assert_eq!(sections[0].key.step_id, "fast.dev-tests");
+        assert_eq!(sections[0].key.package, "acacia-dev");
+        assert_eq!(sections[0].key.target_key, "lib");
+        assert_eq!(sections[0].key.host, None);
+        assert_eq!(
+            sections[0].names,
+            vec!["verify::tests::alpha", "verify::tests::beta"]
+        );
+    }
+
+    #[test]
+    fn keeps_an_empty_suite_declared() {
+        let sections = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\tdoc-tests:acacia-dev\n",
+        ))
+        .expect("an empty section parses");
+        assert_eq!(sections.len(), 1);
+        assert!(sections[0].names.is_empty());
+    }
+
+    #[test]
+    fn separates_hosts_that_run_different_tests() {
+        let sections = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\tlib\taarch64-apple-darwin\n",
+            "verify::tests::alpha\n",
+            "verify::tests::metal\n",
+            "# fast.dev-tests\tacacia-dev\tlib\tx86_64-unknown-linux-gnu\n",
+            "verify::tests::alpha\n",
+        ))
+        .expect("host-suffixed sections parse");
+        assert_eq!(sections.len(), 2);
+        assert_eq!(sections[0].key.host, Some("aarch64-apple-darwin"));
+        assert_eq!(sections[0].names.len(), 2);
+        assert_eq!(sections[1].key.host, Some("x86_64-unknown-linux-gnu"));
+        assert_eq!(sections[1].names.len(), 1);
+    }
+
+    #[test]
+    fn rejects_a_missing_banner() {
+        let error = parse("# fast.dev-tests\tacacia-dev\tlib\n").expect_err("banner is required");
+        assert!(error.contains("banner"), "{error}");
+    }
+
+    #[test]
+    fn rejects_a_missing_trailing_newline() {
+        let error = parse("acacia-passed-inventory-v1").expect_err("trailing newline is required");
+        assert!(error.contains("one newline"), "{error}");
+    }
+
+    #[test]
+    fn rejects_unsorted_names() {
+        let error = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\tlib\n",
+            "verify::tests::beta\n",
+            "verify::tests::alpha\n",
+        ))
+        .expect_err("names must be sorted");
+        assert!(error.contains("strictly sorted"), "{error}");
+    }
+
+    #[test]
+    fn rejects_a_repeated_name() {
+        let error = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\tlib\n",
+            "verify::tests::alpha\n",
+            "verify::tests::alpha\n",
+        ))
+        .expect_err("names must be unique");
+        assert!(error.contains("strictly sorted"), "{error}");
+    }
+
+    #[test]
+    fn rejects_unsorted_sections() {
+        let error = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\tlib\n",
+            "# fast.dev-tests\tacacia-build\tlib\n",
+        ))
+        .expect_err("sections must be sorted");
+        assert!(error.contains("strictly sorted"), "{error}");
+    }
+
+    #[test]
+    fn rejects_a_name_outside_any_section() {
+        let error = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "verify::tests::alpha\n",
+        ))
+        .expect_err("a name needs a section");
+        assert!(error.contains("before any section header"), "{error}");
+    }
+
+    #[test]
+    fn rejects_an_unknown_host() {
+        let error = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\tlib\tx86_64-apple-darwin\n",
+        ))
+        .expect_err("hosts are a closed set");
+        assert!(error.contains("unknown host"), "{error}");
+    }
+
+    #[test]
+    fn rejects_an_invalid_target() {
+        let error = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\texample:demo\n",
+        ))
+        .expect_err("target kinds are a closed set");
+        assert!(error.contains("invalid target"), "{error}");
+    }
+
+    #[test]
+    fn rejects_a_section_belonging_to_another_shard() {
+        let error = parse_shard(
+            "e10",
+            concat!(
+                "acacia-passed-inventory-v1\n",
+                "# breadth.e11.acacia-import\tacacia-import\tlib\n",
+            ),
+        )
+        .expect_err("a breadth shard owns only its own batch");
+        assert!(error.contains("belongs to another shard"), "{error}");
+
+        let error = parse(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# breadth.e10.acacia-import\tacacia-import\tlib\n",
+        ))
+        .expect_err("breadth steps never live in the step shard");
+        assert!(error.contains("belongs to another shard"), "{error}");
+    }
+
+    #[test]
+    fn rejects_mixing_host_independent_and_per_host_records() {
+        let uniform = InventoryKey {
+            step_id: "fast.dev-tests",
+            package: "acacia-dev",
+            target_key: "lib",
+            host: None,
+        };
+        let index = Index::from([
+            (uniform, Vec::new()),
+            (
+                InventoryKey {
+                    host: Some("aarch64-apple-darwin"),
+                    ..uniform
+                },
+                Vec::new(),
+            ),
+        ]);
+        let error = validate_host_groups(&index).expect_err("a suite picks one form or the other");
+        assert!(error.contains("mixes a host-independent"), "{error}");
+    }
+}
