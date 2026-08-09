@@ -238,7 +238,14 @@ fn linux_owner_is_acacia_dev(pid: libc::pid_t) -> Result<bool, String> {
     let path = format!("/proc/{pid}/exe");
     let executable = std::fs::read_link(&path)
         .map_err(|error| format!("inspect verifier executable `{path}`: {error}"))?;
-    Ok(executable.file_name() == Some(OsStr::new("acacia-dev")))
+    Ok(executable
+        .file_name()
+        .is_some_and(linux_verifier_executable_name))
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn linux_verifier_executable_name(name: &OsStr) -> bool {
+    name == OsStr::new("acacia-dev") || name == OsStr::new("acacia-dev (deleted)")
 }
 
 #[cfg(test)]
@@ -302,5 +309,16 @@ mod tests {
                 .unwrap_err()
                 .contains("is not owned below verifier")
         );
+        assert!(linux_verifier_executable_name(OsStr::new("acacia-dev")));
+        assert!(linux_verifier_executable_name(OsStr::new(
+            "acacia-dev (deleted)"
+        )));
+        assert!(!linux_verifier_executable_name(OsStr::new("cargo")));
+        assert!(!linux_verifier_executable_name(OsStr::new(
+            "acacia-dev-old"
+        )));
+        assert!(!linux_verifier_executable_name(OsStr::new(
+            "cargo (deleted)"
+        )));
     }
 }
