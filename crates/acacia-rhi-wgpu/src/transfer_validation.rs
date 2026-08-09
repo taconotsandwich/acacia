@@ -1,5 +1,6 @@
 use acacia_rhi::{
-    BufferDataLayout, Extent3d, RhiError, RhiResult, TextureCopyView, TextureDimension,
+    validation::texture_copy_regions_overlap, BufferDataLayout, Extent3d, RhiError, RhiResult,
+    TextureCopyView, TextureDimension,
 };
 
 use crate::{
@@ -176,9 +177,11 @@ pub(crate) fn validate_texture_to_texture(
     destination_view: TextureCopyView,
     size: Extent3d,
 ) -> RhiResult<()> {
-    let source_format = texture_format(source.descriptor.format);
-    let destination_format = texture_format(destination.descriptor.format);
-    if source_format.remove_srgb_suffix() != destination_format.remove_srgb_suffix() {
+    if !source
+        .descriptor
+        .format
+        .is_copy_compatible_with(destination.descriptor.format)
+    {
         return Err(invalid(
             "texture-to-texture copy formats are not copy-compatible",
         ));
@@ -188,11 +191,11 @@ pub(crate) fn validate_texture_to_texture(
             "texture-to-texture copy sample counts do not match",
         ));
     }
-    for (format, view) in [
-        (source_format, source_view),
-        (destination_format, destination_view),
+    for (descriptor, view) in [
+        (&source.descriptor, source_view),
+        (&destination.descriptor, destination_view),
     ] {
-        if format.aspect_specific_format(texture_aspect(view.aspect)) != Some(format) {
+        if !descriptor.format.aspect_is_whole_format(view.aspect) {
             return Err(invalid(
                 "texture-to-texture copies must include every format aspect",
             ));
@@ -200,37 +203,18 @@ pub(crate) fn validate_texture_to_texture(
     }
     if source_view.texture == destination_view.texture
         && source_view.mip_level == destination_view.mip_level
+        && texture_copy_regions_overlap(
+            source.descriptor.dimension,
+            source_view.origin,
+            destination_view.origin,
+            size,
+        )
     {
-        let overlaps = if source.descriptor.dimension == TextureDimension::D3 {
-            boxes_overlap(source_view.origin, destination_view.origin, size)
-        } else {
-            intervals_overlap(
-                source_view.origin.z,
-                destination_view.origin.z,
-                size.depth_or_array_layers,
-            )
-        };
-        if overlaps {
-            return Err(invalid(
-                "source and destination texture subresources overlap",
-            ));
-        }
+        return Err(invalid(
+            "source and destination texture subresources overlap",
+        ));
     }
     Ok(())
-}
-
-fn boxes_overlap(
-    first: acacia_rhi::Origin3d,
-    second: acacia_rhi::Origin3d,
-    size: Extent3d,
-) -> bool {
-    intervals_overlap(first.x, second.x, size.width)
-        && intervals_overlap(first.y, second.y, size.height)
-        && intervals_overlap(first.z, second.z, size.depth_or_array_layers)
-}
-
-fn intervals_overlap(first: u32, second: u32, length: u32) -> bool {
-    first < second.saturating_add(length) && second < first.saturating_add(length)
 }
 
 fn validate_buffer_copy_format(
@@ -266,26 +250,5 @@ fn invalid(reason: impl Into<String>) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "compiled frame",
         reason: reason.into(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use acacia_rhi::{Extent3d, Origin3d};
-
-    use super::{boxes_overlap, intervals_overlap};
-
-    #[test]
-    fn d3_copy_regions_may_be_adjacent_but_not_overlap() {
-        let size = Extent3d {
-            width: 4,
-            height: 4,
-            depth_or_array_layers: 4,
-        };
-        let origin = Origin3d { x: 0, y: 0, z: 0 };
-        assert!(boxes_overlap(origin, Origin3d { x: 3, y: 0, z: 0 }, size));
-        assert!(!boxes_overlap(origin, Origin3d { x: 4, y: 0, z: 0 }, size));
-        assert!(intervals_overlap(2, 3, 2));
-        assert!(!intervals_overlap(2, 4, 2));
     }
 }

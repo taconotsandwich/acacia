@@ -1,9 +1,9 @@
 use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
-    BufferUsages, Extent3d, MemoryIntent, QueryType, RhiError, RhiResult, TextureAspect,
-    TextureCopyView, TextureDimension, TextureFormat, TextureUsages, TransferCommand,
-    TransferPacket,
+    validation::texture_copy_regions_overlap, BufferUsages, Extent3d, MemoryIntent, QueryType,
+    RhiError, RhiResult, TextureAspect, TextureCopyView, TextureDimension, TextureFormat,
+    TextureUsages, TransferCommand, TransferPacket,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::{NSRange, NSString};
@@ -435,15 +435,38 @@ fn validate_texture_to_texture(
 ) -> RhiResult<()> {
     validate_texture_copy_extent(&source.descriptor, source_view, size)?;
     validate_texture_copy_extent(&destination.descriptor, destination_view, size)?;
-    if source.descriptor.format != destination.descriptor.format
+    if !source
+        .descriptor
+        .format
+        .is_copy_compatible_with(destination.descriptor.format)
         || source.descriptor.sample_count != destination.descriptor.sample_count
-        || source_view.aspect != TextureAspect::All
-        || destination_view.aspect != TextureAspect::All
+        || !source
+            .descriptor
+            .format
+            .aspect_is_whole_format(source_view.aspect)
+        || !destination
+            .descriptor
+            .format
+            .aspect_is_whole_format(destination_view.aspect)
     {
         return Err(RhiError::InvalidDescriptor {
             object: "texture copy",
             reason: "texture-to-texture copies require equal formats/sample counts and all aspects"
                 .to_string(),
+        });
+    }
+    if source_view.texture == destination_view.texture
+        && source_view.mip_level == destination_view.mip_level
+        && texture_copy_regions_overlap(
+            source.descriptor.dimension,
+            source_view.origin,
+            destination_view.origin,
+            size,
+        )
+    {
+        return Err(RhiError::InvalidDescriptor {
+            object: "texture copy",
+            reason: "source and destination texture subresources overlap".to_string(),
         });
     }
     Ok(())

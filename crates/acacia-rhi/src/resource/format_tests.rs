@@ -241,7 +241,22 @@ fn format_properties_cover_every_variant_and_aspect() {
                 TextureAspect::DepthOnly => expected.depth.then_some(expected.copy_size).flatten(),
             };
 
+            let whole_format = match aspect {
+                TextureAspect::All => true,
+                TextureAspect::StencilOnly => expected.stencil && !expected.depth,
+                TextureAspect::DepthOnly => expected.depth && !expected.stencil,
+            };
+
             assert_eq!(format.supports_aspect(aspect), supported, "{format:?}");
+            assert_eq!(
+                format.aspect_is_whole_format(aspect),
+                whole_format,
+                "{format:?}"
+            );
+            assert!(
+                !whole_format || supported,
+                "{format:?} names a whole-format aspect it does not support"
+            );
             assert_eq!(format.sample_class(aspect), sample_class, "{format:?}");
             assert_eq!(
                 format.sample_class(aspect).is_none(),
@@ -282,5 +297,25 @@ fn view_families_are_exact_and_round_trip() {
             assert!(srgb.is_srgb(), "{format:?}");
             assert_eq!(srgb.view_family().linear, family.linear, "{format:?}");
         }
+    }
+}
+
+#[test]
+fn srgb_pairs_are_not_texture_copy_compatible() {
+    // wgpu used to accept a copy between a format and its sRGB twin, matching
+    // `remove_srgb_suffix()`; Metal always demanded exact format equality.
+    // Metal's rule is the portable one and is now the only one.
+    for format in all_formats() {
+        let family = format.view_family();
+        assert!(format.is_copy_compatible_with(format), "{format:?}");
+        let Some(srgb) = family.srgb else {
+            continue;
+        };
+        if srgb == format {
+            continue;
+        }
+        assert!(!format.is_copy_compatible_with(srgb), "{format:?}");
+        assert!(!srgb.is_copy_compatible_with(format), "{format:?}");
+        assert_eq!(family.linear, format);
     }
 }

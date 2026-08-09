@@ -1,5 +1,7 @@
 mod texture;
 
+pub use texture::texture_copy_regions_overlap;
+
 use crate::{GraphicsFeatures, ObjectKind, RhiResult, TransferCommand};
 
 use super::common::{invalid, require_aligned, require_feature, require_live, require_range};
