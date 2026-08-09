@@ -202,9 +202,9 @@ pub(super) fn emit_tilemaps(
                 (0, 0, Vec::new())
             };
             let bytes = TileData::from_tiles(cells).to_bytes();
-            let fragment = format!("tilemap/{layer_index:04}/frame/{frame:04}.bin");
+            let fragment = format!("tilemap/{layer_index:04}/frame/{frame:04}.acaciadata");
             let asset_id = derived_asset_id(ctx, &fragment)?;
-            let path = cache_path_for_subasset(ctx, asset_id, "bin");
+            let path = cache_path_for_subasset(ctx, asset_id, "acaciadata");
             write_file(&path, &bytes)?;
             outputs.push(ImportOutput {
                 asset_id,
@@ -426,9 +426,9 @@ pub(super) fn emit_tilesets(
                 tileset.id
             ))
         })?;
-        let fragment = format!("tileset/{index:04}.tileset");
+        let fragment = format!("tileset/{index:04}.acaciadata");
         let asset_id = derived_asset_id(ctx, &fragment)?;
-        let path = cache_path_for_subasset(ctx, asset_id, "tileset");
+        let path = cache_path_for_subasset(ctx, asset_id, "acaciadata");
         write_file(&path, &bytes)?;
         outputs.push(ImportOutput {
             asset_id,

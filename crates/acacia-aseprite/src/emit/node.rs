@@ -206,7 +206,7 @@ fn native_tilemap_node(
 
     let animation = derived_asset_id(
         ctx,
-        &format!("tilemap/{layer_index:04}/animation/default.tilemap-anim"),
+        &format!("tilemap/{layer_index:04}/animation/default.acaciadata"),
     )?;
     if !assets.tilemap_animations.contains(&animation) {
         return Err(AsepriteError::Import(format!(

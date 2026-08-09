@@ -42,7 +42,7 @@ use acacia_import_support::compression::{
 use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const TILESET_IMPORTER_ALGORITHM: &str = "binary-value";
+pub const TILESET_IMPORTER_ALGORITHM: &str = "binary-value-acaciadata";
 
 /// Source image extensions searched in order when resolving the sibling image.
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "tga", "bmp", "webp"];
@@ -262,18 +262,18 @@ impl Importer for TilesetImporter {
 
         // Step 8 & 9: build StoredTileset and write its cache file.
         let atlas_subasset_id = ctx.subasset_id("atlas.acaciadata")?;
-        let tileset_subasset_id = ctx.subasset_id("tileset.tileset")?;
+        let tileset_subasset_id = ctx.subasset_id("tileset.acaciadata")?;
 
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
         let tileset_bytes = encode_stored(&stored_tileset).map_err(|err| {
             AssetRegistryError::Import(format!("failed to serialize StoredTileset: {err}"))
         })?;
-        let tileset_cache_path = cache_parent.join(format!("{}.tileset", tileset_subasset_id));
+        let tileset_cache_path = cache_parent.join(format!("{}.acaciadata", tileset_subasset_id));
         fs::write(&tileset_cache_path, &tileset_bytes)?;
 
         let tileset_output = ImportOutput {
             asset_id: tileset_subasset_id,
-            subasset: Some("tileset.tileset".to_string()),
+            subasset: Some("tileset.acaciadata".to_string()),
             type_name: "Tileset".to_string(),
             output_path: tileset_cache_path.to_string_lossy().to_string(),
             dependencies: vec![atlas_subasset_id],

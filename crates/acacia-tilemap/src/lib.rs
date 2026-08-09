@@ -3,7 +3,7 @@
 //! Shipped on this branch:
 //! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`] (+ stored
 //!   siblings)
-//! - TOML cache loader: [`TilesetLoader`]
+//! - Baked `.acaciadata` loader: [`TilesetLoader`]
 //! - [`Tilemap`] component, [`TileData`] binary asset + [`TileDataLoader`]
 //! - Node-file descriptor for `Tilemap`
 //! - Pure-logic visible-tile-range culling ([`visible_tile_range`])

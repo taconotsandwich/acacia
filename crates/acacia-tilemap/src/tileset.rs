@@ -4,7 +4,7 @@
 //! and carries per-tile definitions: a UV rect within the atlas, an optional
 //! collision shape, and a free-form properties table. The on-disk counterpart
 //! [`StoredTileset`] is what [`crate::loader::TilesetLoader`] deserialises
-//! from a binary `.tileset` cache record.
+//! from a baked binary `.acaciadata` record.
 //!
 //! These types follow the same pattern as `Sprite` / `TextureAtlas` in
 //! `acacia-render2d`: the runtime form holds a typed [`Handle`] and `glam`

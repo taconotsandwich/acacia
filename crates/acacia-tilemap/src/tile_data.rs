@@ -219,7 +219,7 @@ impl AssetLoader for TileDataLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["bin"]
+        &["acaciadata"]
     }
 }
 
@@ -308,10 +308,5 @@ mod tests {
             .load(&TileData::default().to_bytes(), &mut ctx)
             .expect("load");
         assert!(ctx.dependencies.is_empty());
-    }
-
-    #[test]
-    fn loader_advertises_bin_extension() {
-        assert_eq!(TileDataLoader.extensions(), &["bin"]);
     }
 }

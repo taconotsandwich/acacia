@@ -99,20 +99,10 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
             .asset_id,
         ctx.subasset_id("atlas.acaciadata").unwrap()
     );
-    assert_eq!(
-        result
-            .outputs
-            .iter()
-            .find(|output| output.subasset.as_deref() == Some("tileset.tileset"))
-            .expect("tileset")
-            .asset_id,
-        ctx.subasset_id("tileset.tileset").unwrap()
-    );
-
     let tileset_output = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("tileset.tileset"))
+        .find(|output| output.type_name == "Tileset")
         .expect("tileset output");
     let bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);

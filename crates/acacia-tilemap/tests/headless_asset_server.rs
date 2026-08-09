@@ -123,7 +123,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     catalog.push_str(&catalog_entry(
         tileset_id,
         "Tileset",
-        "project://assets/generated/terrain.tileset",
+        "project://assets/generated/terrain.acaciadata",
         &tileset_bytes,
         &[atlas_id],
     ));

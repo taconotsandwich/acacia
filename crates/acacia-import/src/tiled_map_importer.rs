@@ -6,7 +6,7 @@
 //!   child per object in every object layer.
 //! - One `Texture` + `TextureAtlas` + N `Sprite` + one `Tileset` per embedded
 //!   or external tileset.
-//! - One `.bin` `TileData` blob per tile layer.
+//! - One `.acaciadata` `TileData` blob per contributing tile-layer/tileset pair.
 //!
 //! # Multi-tileset layers
 //!
@@ -16,8 +16,8 @@
 //! partitions cells by which tileset their GID belongs to and emits one
 //! `TileData` + one child Tilemap node per (layer × tileset) pair that has
 //! at least one in-range cell. Every tileset slice uses the uniform
-//! `tile_data/{layer_id}/{first_gid}.bin` subasset key and a `_ts{first_gid}` child
-//! suffix.
+//! `tile_data/{layer_id}/{first_gid}.acaciadata` subasset key and a
+//! `_ts{first_gid}` child suffix.
 //!
 //! # Flip bits
 //!

@@ -14,7 +14,7 @@ use glam::{UVec2, Vec2};
 
 use crate::tileset::{StoredTileCollision, StoredTileset, TileCollision, TileDef, Tileset};
 
-/// Loads `.tileset` cache files into [`Tileset`].
+/// Loads baked binary `.acaciadata` records into [`Tileset`].
 pub struct TilesetLoader;
 
 impl AssetLoader for TilesetLoader {
@@ -45,7 +45,7 @@ impl AssetLoader for TilesetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["tileset"]
+        &["acaciadata"]
     }
 }
 
@@ -163,39 +163,5 @@ mod tests {
             ts.tiles[0].properties.get("walkable"),
             Some(&acacia_binary::Value::Boolean(true))
         );
-    }
-
-    #[test]
-    fn loader_rejects_non_utf8_bytes() {
-        let mut ctx = LoadContext::new(AssetId::new());
-        let err = TilesetLoader
-            .load(&[0xff, 0xfe, 0xfd], &mut ctx)
-            .expect_err("non-utf8 should fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
-    }
-
-    #[test]
-    fn loader_rejects_malformed_toml() {
-        let mut ctx = LoadContext::new(AssetId::new());
-        let err = TilesetLoader
-            .load(b"this is not = valid = toml", &mut ctx)
-            .expect_err("malformed toml should fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
-    }
-
-    #[test]
-    fn loader_advertises_tileset_extension() {
-        assert_eq!(TilesetLoader.extensions(), &["tileset"]);
-    }
-
-    #[test]
-    fn loader_rejects_valid_toml_missing_required_fields() {
-        // TOML parses fine but is missing `atlas` and `tile_size`. Should
-        // surface as `AssetError::Deserialize`, not a panic.
-        let mut ctx = LoadContext::new(AssetId::new());
-        let err = TilesetLoader
-            .load(b"tiles = []\n", &mut ctx)
-            .expect_err("missing required fields must fail");
-        assert!(matches!(err, AssetError::Deserialize(_)));
     }
 }

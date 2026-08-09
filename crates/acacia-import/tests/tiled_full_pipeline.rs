@@ -264,7 +264,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         "tile-layer should reference a real TileData asset"
     );
 
-    // The .bin tile-data cache file should exist on disk under the same
+    // The baked tile-data cache file should exist on disk under the same
     // target directory so the runtime loader can read it.
     let tile_data_path = transaction
         .output_path(tile_data_id)
@@ -272,7 +272,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         .expect("manifest records tile data output");
     assert!(
         tile_data_path.exists(),
-        "tile data .bin should exist at {}",
+        "baked tile data should exist at {}",
         tile_data_path.display()
     );
 

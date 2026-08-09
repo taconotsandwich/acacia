@@ -37,7 +37,7 @@ pub(crate) fn emit_tilemap_animations(
                 document.frames.len()
             )));
         }
-        let fragment = format!("tilemap/{layer_index:04}/animation/default.tilemap-anim");
+        let fragment = format!("tilemap/{layer_index:04}/animation/default.acaciadata");
         let output = write_tilemap_animation(
             ctx,
             &fragment,
@@ -52,7 +52,7 @@ pub(crate) fn emit_tilemap_animations(
             let start = usize::from(tag.from_frame);
             let end = usize::from(tag.to_frame) + 1;
             let fragment =
-                format!("tilemap/{layer_index:04}/animation/tag/{tag_index:04}.tilemap-anim");
+                format!("tilemap/{layer_index:04}/animation/tag/{tag_index:04}.acaciadata");
             let output = write_tilemap_animation(
                 ctx,
                 &fragment,
@@ -104,7 +104,7 @@ fn write_tilemap_animation(
         ))
     })?;
     let asset_id = derived_asset_id(ctx, fragment)?;
-    let path = cache_path_for_subasset(ctx, asset_id, "tilemap-anim");
+    let path = cache_path_for_subasset(ctx, asset_id, "acaciadata");
     write_file(&path, &bytes)?;
     Ok(ImportOutput {
         asset_id,

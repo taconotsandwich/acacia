@@ -84,17 +84,17 @@ cell_size = [16, 16]
     assert_eq!(atlas_count, 1, "expected 1 TextureAtlas output");
     assert_eq!(tileset_count, 1, "expected 1 Tileset output");
 
-    // Verify the .tileset TOML round-trips through TilesetLoader.
+    // Verify the baked tileset payload round-trips through TilesetLoader.
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("tileset.tileset"))
+        .find(|o| o.type_name == "Tileset")
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset file");
     let mut load_ctx = LoadContext::new(asset_id);
     let runtime_tileset = TilesetLoader
         .load(&tileset_bytes, &mut load_ctx)
-        .expect("TilesetLoader should parse the emitted .tileset file");
+        .expect("TilesetLoader should parse the emitted tileset");
     assert_eq!(runtime_tileset.tiles.len(), 16);
     assert_eq!(runtime_tileset.tile_size.x, 16);
     assert_eq!(runtime_tileset.tile_size.y, 16);
@@ -147,13 +147,13 @@ walkable = false
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("tileset.tileset"))
+        .find(|o| o.type_name == "Tileset")
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
     let runtime_tileset = TilesetLoader
         .load(&tileset_bytes, &mut load_ctx)
-        .expect("TilesetLoader should parse the emitted .tileset file");
+        .expect("TilesetLoader should parse the emitted tileset");
 
     use acacia_tilemap::tileset::TileCollision;
     assert_eq!(
@@ -219,13 +219,13 @@ anchor = [32.0, 176.0]
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("tileset.tileset"))
+        .find(|o| o.type_name == "Tileset")
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
     let runtime_tileset = TilesetLoader
         .load(&tileset_bytes, &mut load_ctx)
-        .expect("TilesetLoader should parse the emitted .tileset file");
+        .expect("TilesetLoader should parse the emitted tileset");
     assert_eq!(runtime_tileset.tile_size.x, 64);
     assert_eq!(
         runtime_tileset.tile_size.y, 32,

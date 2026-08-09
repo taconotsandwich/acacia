@@ -35,7 +35,7 @@ impl TiledTilesetAssetScope {
         Self {
             texture_fragment: None,
             atlas_fragment: "atlas.acaciadata".to_string(),
-            tileset_fragment: "tileset.tileset".to_string(),
+            tileset_fragment: "tileset.acaciadata".to_string(),
             sprite_fragment_prefix: "sprite".to_string(),
             first_tile_id: 0,
         }
@@ -45,7 +45,7 @@ impl TiledTilesetAssetScope {
         Self {
             texture_fragment: Some(format!("texture/{first_gid}.tex")),
             atlas_fragment: format!("atlas/{first_gid}.acaciadata"),
-            tileset_fragment: format!("tileset/{first_gid}.tileset"),
+            tileset_fragment: format!("tileset/{first_gid}.acaciadata"),
             sprite_fragment_prefix: format!("sprite/{first_gid}"),
             first_tile_id: first_gid,
         }
@@ -349,7 +349,7 @@ fn emit_tileset(
             tileset.name
         ))
     })?;
-    let output_path = cache_parent.join(format!("{}.tileset", ids.tileset_id));
+    let output_path = cache_parent.join(format!("{}.acaciadata", ids.tileset_id));
     fs::write(&output_path, &serialized)?;
 
     Ok(ImportOutput {
