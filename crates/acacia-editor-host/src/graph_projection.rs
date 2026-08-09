@@ -17,13 +17,13 @@ use acacia_graph::{
 mod bounds;
 mod interaction;
 
-pub(crate) use bounds::graph_bounds;
+pub use bounds::graph_bounds;
 #[cfg(test)]
 use bounds::{minimap_fit_region, minimap_transform};
 use interaction::graph_wire_segment;
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};
-pub(crate) use interaction::{
+pub use interaction::{
     graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
     GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap, GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
 };
@@ -38,11 +38,11 @@ const MIN_SURFACE_HEIGHT: f32 = 720.0;
 const MAX_SURFACE_EXTENT: f32 = 4096.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct GraphRect {
-    pub(crate) x: f32,
-    pub(crate) y: f32,
-    pub(crate) width: f32,
-    pub(crate) height: f32,
+pub struct GraphRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 /// Geometry and labels the native Slint graph surface paints one node from, and
@@ -50,71 +50,71 @@ pub(crate) struct GraphRect {
 /// model: their stable ids and coordinates are derived from the `GraphDocument`
 /// on every projection.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct GraphNodeProjection {
-    pub(crate) id: NodeId,
-    pub(crate) title: String,
-    pub(crate) kind: String,
-    pub(crate) rect: GraphRect,
-    pub(crate) selected: bool,
+pub struct GraphNodeProjection {
+    pub id: NodeId,
+    pub title: String,
+    pub kind: String,
+    pub rect: GraphRect,
+    pub selected: bool,
     /// Half-open range `[port_start, port_start + port_count)` of this node's rows
     /// in the flat `ports` vector. The projection fills `ports` grouped per node in
     /// ascending-id order, so each node owns a contiguous slice; the Slint side
     /// renders exactly this node's ports inside its own subtree by indexing that
     /// slice, so a topmost node cleanly occludes an earlier one.
-    pub(crate) port_start: usize,
-    pub(crate) port_count: usize,
+    pub port_start: usize,
+    pub port_count: usize,
     /// Half-open range of this node's rows in the flat `properties` vector, filled
     /// contiguously per node exactly like `port_start`/`port_count`.
-    pub(crate) prop_start: usize,
-    pub(crate) prop_count: usize,
+    pub prop_start: usize,
+    pub prop_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct GraphPortProjection {
-    pub(crate) id: PortId,
-    pub(crate) node: NodeId,
-    pub(crate) label: String,
-    pub(crate) direction: PortDirection,
-    pub(crate) rect: GraphRect,
-    pub(crate) anchor: [f32; 2],
-    pub(crate) selected: bool,
+pub struct GraphPortProjection {
+    pub id: PortId,
+    pub node: NodeId,
+    pub label: String,
+    pub direction: PortDirection,
+    pub rect: GraphRect,
+    pub anchor: [f32; 2],
+    pub selected: bool,
     /// Muted per-data-type color (the only chroma on the surface). Derived from
     /// `data_type.key`; see `port_tint`.
-    pub(crate) tint: [u8; 3],
+    pub tint: [u8; 3],
     /// True when this port is an endpoint of at least one edge. Sourced from an
     /// order-independent set so the projected rows stay stable.
-    pub(crate) connected: bool,
-    pub(crate) type_key: String,
-    pub(crate) type_label: String,
+    pub connected: bool,
+    pub type_key: String,
+    pub type_label: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct GraphWireProjection {
-    pub(crate) id: EdgeId,
-    pub(crate) path: String,
+pub struct GraphWireProjection {
+    pub id: EdgeId,
+    pub path: String,
     pub(crate) start: [f32; 2],
     pub(crate) end: [f32; 2],
-    pub(crate) selected: bool,
+    pub selected: bool,
     /// Inherited from the source (output) port so a wire reads as the data type
     /// it carries.
-    pub(crate) tint: [u8; 3],
+    pub tint: [u8; 3],
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct GraphGroupProjection {
-    pub(crate) id: GroupId,
-    pub(crate) title: String,
-    pub(crate) rect: GraphRect,
-    pub(crate) selected: bool,
+pub struct GraphGroupProjection {
+    pub id: GroupId,
+    pub title: String,
+    pub rect: GraphRect,
+    pub selected: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct GraphNoteProjection {
-    pub(crate) id: NoteId,
-    pub(crate) title: String,
-    pub(crate) text: String,
-    pub(crate) rect: GraphRect,
-    pub(crate) selected: bool,
+pub struct GraphNoteProjection {
+    pub id: NoteId,
+    pub title: String,
+    pub text: String,
+    pub rect: GraphRect,
+    pub selected: bool,
 }
 
 /// Flat data model for one node property row, mirroring `GraphPropertyRow` in
@@ -124,57 +124,57 @@ pub(crate) struct GraphNoteProjection {
 /// derives the control kind and value text so the native field controls render and
 /// the by-text setters parse the value strings back.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct GraphPropertyProjection {
-    pub(crate) node: NodeId,
+pub struct GraphPropertyProjection {
+    pub node: NodeId,
     /// Descriptor key of the property; the commit callback's target (later commit).
-    pub(crate) property: String,
-    pub(crate) label: String,
+    pub property: String,
+    pub label: String,
     /// Absolute surface-space geometry of the row. The row height is the constant
     /// `PROPERTY_ROW_HEIGHT`, so it is not carried per row.
-    pub(crate) x: f32,
-    pub(crate) y: f32,
-    pub(crate) width: f32,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
     /// "text" | "slider" | "bool" | "enum" | "vector" | "color".
-    pub(crate) control_kind: &'static str,
+    pub control_kind: &'static str,
     /// Whole-value text for text/slider; the current enum label for enum; empty
     /// for bool/vector/color (whose state rides `checked`/the channel texts).
-    pub(crate) value: String,
-    pub(crate) checked: bool,
+    pub value: String,
+    pub checked: bool,
     /// 0 for scalars; 2/3/4 for a vector; 4 for a color's channels.
-    pub(crate) component_count: i32,
-    pub(crate) value_x: String,
-    pub(crate) value_y: String,
-    pub(crate) value_z: String,
-    pub(crate) value_w: String,
+    pub component_count: i32,
+    pub value_x: String,
+    pub value_y: String,
+    pub value_z: String,
+    pub value_w: String,
     /// Swatch fill as straight `[r, g, b, a]` bytes, transparent (`[0,0,0,0]`)
     /// unless the row is a color. Clamped and rounded by `swatch_rgba`.
-    pub(crate) swatch: [u8; 4],
-    pub(crate) is_color: bool,
+    pub swatch: [u8; 4],
+    pub is_color: bool,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct GraphProjection {
-    pub(crate) surface_size: [u32; 2],
-    pub(crate) origin: [f32; 2],
-    pub(crate) element_rects: BTreeMap<GraphElementId, GraphRect>,
+pub struct GraphProjection {
+    pub surface_size: [u32; 2],
+    pub origin: [f32; 2],
+    pub element_rects: BTreeMap<GraphElementId, GraphRect>,
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) port_anchors: BTreeMap<PortId, [f32; 2]>,
-    pub(crate) nodes: Vec<GraphNodeProjection>,
-    pub(crate) ports: Vec<GraphPortProjection>,
-    pub(crate) wires: Vec<GraphWireProjection>,
-    pub(crate) groups: Vec<GraphGroupProjection>,
-    pub(crate) notes: Vec<GraphNoteProjection>,
+    pub nodes: Vec<GraphNodeProjection>,
+    pub ports: Vec<GraphPortProjection>,
+    pub wires: Vec<GraphWireProjection>,
+    pub groups: Vec<GraphGroupProjection>,
+    pub notes: Vec<GraphNoteProjection>,
     /// Flat property rows across every node, ordered ascending by node id then by
     /// property index (nodes are id-sorted and each node's map iterates in key
     /// order), matching the ordering the other row vectors use.
-    pub(crate) properties: Vec<GraphPropertyProjection>,
+    pub properties: Vec<GraphPropertyProjection>,
 }
 
 #[derive(Default)]
-pub(crate) struct GraphProjector {}
+pub struct GraphProjector {}
 
 impl GraphProjector {
-    pub(crate) fn project(
+    pub fn project(
         &self,
         graph: &GraphDocument,
         selected: &HashSet<GraphElementId>,

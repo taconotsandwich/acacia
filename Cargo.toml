@@ -75,6 +75,7 @@ members = [
     "crates/acacia-editor-manifest",
     "crates/acacia-editor-mcp",
     "crates/acacia-editor-runtime",
+    "crates/acacia-editor-host",
     "crates/acacia-editor-shell",
     "crates/acacia-launcher",
     "crates/acacia-dev",

@@ -1,0 +1,15 @@
+[package]
+name = "acacia-editor-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["editor-package-acacia-graph"]
+editor-package-acacia-graph = ["dep:acacia-graph"]
+
+[dependencies]
+acacia-graph = { path = "../acacia-graph", optional = true }
+
+[dev-dependencies]
+uuid = { workspace = true }

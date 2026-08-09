@@ -218,6 +218,7 @@ breadth.e12.acacia-build.nativeaot	formal.breadth.e12.acacia-build.nativeaot
 breadth.e12.acacia-cli	formal.breadth.e12.acacia-cli
 breadth.e12.acacia-dev-bundle	formal.breadth.e12.acacia-dev-bundle
 breadth.e12.acacia-editor-cli	formal.breadth.e12.acacia-editor-cli
+breadth.e12.acacia-editor-host	formal.breadth.e12.acacia-editor-host
 breadth.e12.acacia-editor-manifest	formal.breadth.e12.acacia-editor-manifest
 breadth.e12.acacia-editor-play	formal.breadth.e12.acacia-editor-play
 breadth.e12.acacia-editor-protocol	formal.breadth.e12.acacia-editor-protocol

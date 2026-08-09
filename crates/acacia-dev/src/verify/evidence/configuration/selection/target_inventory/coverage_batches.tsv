@@ -23,6 +23,7 @@ acacia-dev-bundle	E12
 acacia-dylib	E11
 acacia-ecs	E9
 acacia-editor-cli	E12
+acacia-editor-host	E12
 acacia-editor-manifest	E12
 acacia-editor-play	E12
 acacia-editor-protocol	E12

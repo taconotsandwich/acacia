@@ -218,6 +218,7 @@ formal.breadth.e12.acacia-build.nativeaot	breadth	macos-aarch64
 formal.breadth.e12.acacia-cli	breadth	macos-aarch64
 formal.breadth.e12.acacia-dev-bundle	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-cli	breadth	macos-aarch64
+formal.breadth.e12.acacia-editor-host	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-manifest	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-play	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-protocol	breadth	macos-aarch64

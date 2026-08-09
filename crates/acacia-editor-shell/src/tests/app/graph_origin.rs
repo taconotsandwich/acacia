@@ -292,7 +292,7 @@ fn graph_origin_shift_compensation_does_not_leak_across_a_document_switch() {
 /// so bumping one constant without the other trips here.
 #[test]
 fn graph_layout_constants_mirror_the_rust_projection_consts() {
-    let rust_src = include_str!("../../graph_projection.rs");
+    let rust_src = include_str!("../../../../acacia-editor-host/src/graph_projection.rs");
     let slint_src = include_str!("../../../ui/panels/graph.slint");
 
     // `const NAME: f32 = <n>;` -> <n>.

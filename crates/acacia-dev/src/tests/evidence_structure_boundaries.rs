@@ -124,6 +124,7 @@ const E12_PACKAGE_WIDE_STEPS: &[&str] = &[
     "breadth.e12.acacia-cli",
     "breadth.e12.acacia-dev-bundle",
     "breadth.e12.acacia-editor-cli",
+    "breadth.e12.acacia-editor-host",
     "breadth.e12.acacia-editor-manifest",
     "breadth.e12.acacia-editor-play",
     "breadth.e12.acacia-editor-protocol",
@@ -308,6 +309,10 @@ const E12_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     (
         "breadth.e12.acacia-editor-cli",
         "acacia_editor_cli",
+    ),
+    (
+        "breadth.e12.acacia-editor-host",
+        "acacia_editor_host",
     ),
     (
         "breadth.e12.acacia-editor-manifest",

@@ -121,6 +121,7 @@ pub(crate) const EDITOR_PACKAGES: &[&str] = &[
     "acacia-dev",
     "acacia-editor",
     "acacia-editor-cli",
+    "acacia-editor-host",
     "acacia-editor-mcp",
     "acacia-editor-runtime",
     "acacia-editor-shell",

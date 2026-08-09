@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) fn graph_bounds(graph: &GraphDocument) -> GraphRect {
+pub fn graph_bounds(graph: &GraphDocument) -> GraphRect {
     let mut min_x = 0.0f32;
     let mut min_y = 0.0f32;
     let mut max_x = 0.0f32;

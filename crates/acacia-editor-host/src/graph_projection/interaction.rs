@@ -57,9 +57,9 @@ pub(crate) fn graph_wire_at(
 /// coordinate space `graph_wire_at` samples. `kind` is one of
 /// `port`/`node`/`edge`/`group`/`note`, or `""` for empty space.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct GraphHit {
-    pub(crate) kind: &'static str,
-    pub(crate) id: String,
+pub struct GraphHit {
+    pub kind: &'static str,
+    pub id: String,
 }
 
 /// Pure hit-test over the projected geometry. Priority, highest first: a port
@@ -76,7 +76,7 @@ pub(crate) struct GraphHit {
 /// click lands on what the user sees, not on whatever is buried underneath.
 /// Ports keep first-match: they are the highest-priority kind and never
 /// overlap within a node, so their order is immaterial and cheaper left as-is.
-pub(crate) fn graph_hit_at(
+pub fn graph_hit_at(
     element_rects: &BTreeMap<GraphElementId, GraphRect>,
     wires: &[GraphWireProjection],
     point: [f32; 2],
@@ -166,7 +166,7 @@ fn rect_contains(rect: &GraphRect, point: [f32; 2]) -> bool {
 /// curve actually crosses the band, so both are excluded. Intersection is
 /// inclusive of touching edges, matching `rect_contains`'s treatment of a rect
 /// boundary as inside.
-pub(crate) fn graph_elements_in_rect(
+pub fn graph_elements_in_rect(
     element_rects: &BTreeMap<GraphElementId, GraphRect>,
     band: GraphRect,
 ) -> Vec<GraphElementId> {
@@ -194,9 +194,9 @@ fn rects_intersect(a: &GraphRect, b: &GraphRect) -> bool {
 /// indices, so the caller keeps the full option (which also holds the `kind` the
 /// create command commits).
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct GraphCreateCandidate<'a> {
-    pub(crate) label: &'a str,
-    pub(crate) category: &'a str,
+pub struct GraphCreateCandidate<'a> {
+    pub label: &'a str,
+    pub category: &'a str,
 }
 
 /// Rank the create-popover `candidates` against a search `filter`, returning the
@@ -213,7 +213,7 @@ pub(crate) struct GraphCreateCandidate<'a> {
 /// the passthrough case: every index in source order, so the popover shows the
 /// full categorized list unchanged. Pure and UI-free, so it is unit-testable
 /// without any Slint or editor state.
-pub(crate) fn rank_graph_create_options(
+pub fn rank_graph_create_options(
     candidates: &[GraphCreateCandidate<'_>],
     filter: &str,
 ) -> Vec<usize> {
@@ -241,13 +241,13 @@ pub(crate) fn rank_graph_create_options(
 
 /// Grid that the drag snap rounds an unaligned axis to, in surface pixels. Small
 /// enough to feel free while dragging, large enough to line rows and columns up.
-pub(crate) const GRAPH_SNAP_GRID: f32 = 8.0;
+pub const GRAPH_SNAP_GRID: f32 = 8.0;
 
 /// Alignment capture radius in surface pixels. A dragged edge or center within
 /// this distance of another element's matching feature snaps to exact alignment.
 /// Kept a hair tighter than one grid cell so alignment reads as intentional
 /// rather than sticky.
-pub(crate) const GRAPH_ALIGN_THRESHOLD: f32 = 6.0;
+pub const GRAPH_ALIGN_THRESHOLD: f32 = 6.0;
 
 /// One alignment guide emitted by `graph_drag_snap`, in surface coordinates. A
 /// `vertical` guide is a column at `position` on the x axis spanning `span_from`
@@ -255,20 +255,20 @@ pub(crate) const GRAPH_ALIGN_THRESHOLD: f32 = 6.0;
 /// covers both the dragged element (at its snapped position) and the element it
 /// aligned to, so the drawn line visibly ties the two together.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct GraphGuide {
-    pub(crate) orientation: &'static str,
-    pub(crate) position: f32,
-    pub(crate) span_from: f32,
-    pub(crate) span_to: f32,
+pub struct GraphGuide {
+    pub orientation: &'static str,
+    pub position: f32,
+    pub span_from: f32,
+    pub span_to: f32,
 }
 
 /// Result of snapping a dragged element's desired top-left: the resolved surface
 /// position plus any alignment guides to draw. Computed purely from geometry, so
 /// it is unit-testable without any UI.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct GraphSnap {
-    pub(crate) position: [f32; 2],
-    pub(crate) guides: Vec<GraphGuide>,
+pub struct GraphSnap {
+    pub position: [f32; 2],
+    pub guides: Vec<GraphGuide>,
 }
 
 /// Snap a dragged element's desired top-left against the rest of the canvas.
@@ -284,7 +284,7 @@ pub(crate) struct GraphSnap {
 /// Ties resolve deterministically: the nearest candidate wins, and on an exact
 /// distance tie the first in iteration order (BTreeMap id order, then the dragged
 /// rect's low/center/high feature order) is kept.
-pub(crate) fn graph_drag_snap(
+pub fn graph_drag_snap(
     element_rects: &BTreeMap<GraphElementId, GraphRect>,
     dragged: GraphElementId,
     desired: [f32; 2],

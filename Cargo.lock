@@ -608,6 +608,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-editor-host"
+version = "0.1.0"
+dependencies = [
+ "acacia-graph",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-editor-manifest"
 version = "0.1.0"
 dependencies = [
@@ -745,6 +753,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-editor",
+ "acacia-editor-host",
  "acacia-editor-manifest",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
