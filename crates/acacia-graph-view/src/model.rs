@@ -320,11 +320,7 @@ impl GraphViewElementRef<'_> {
 /// All topology fields are private and exposed only through shared references.
 /// The sole construction path is the validated payload loader; authoring and
 /// encoding live in the build-only `acacia-graph-view-build` crate.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(
-    try_from = "crate::payload::RawGraphViewAsset",
-    into = "crate::payload::RawGraphViewAsset"
-)]
+#[derive(Debug, Clone)]
 pub struct GraphViewAsset {
     pub(crate) graph_id: GraphViewGraphId,
     pub(crate) domain: GraphViewDescriptor,
