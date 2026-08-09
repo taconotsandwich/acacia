@@ -1,15 +1,18 @@
-//! `TileData` binary asset.
+//! `TileData` baked asset.
 //!
-//! A payload starts with the eight-byte `ACTLDATA` magic and then stores one
-//! little-endian `u64` per row-major cell. The low 32 bits are the tile id;
-//! bits 32 through 35 are occupied, horizontal flip, vertical flip, and
-//! diagonal flip. All remaining bits are reserved and rejected.
+//! The runtime keeps each cell as a packed `u64`, while the typed payload
+//! envelope stores empty cells as `None` and occupied cells as a compact tile
+//! id and flag byte. The low 32 runtime bits are the tile id; bits 32 through
+//! 35 are occupied, horizontal flip, vertical flip, and diagonal flip. All
+//! remaining bits are reserved and rejected.
 
+use acacia_binary::typed_payload;
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
+use serde::{Deserialize, Serialize};
 
-const MAGIC: &[u8; 8] = b"ACTLDATA";
+const TILE_DATA_PAYLOAD_TYPE: &str = "TileData";
 const OCCUPIED_BIT: u64 = 1 << 32;
 const FLIP_HORIZONTAL_BIT: u64 = 1 << 33;
 const FLIP_VERTICAL_BIT: u64 = 1 << 34;
@@ -116,16 +119,6 @@ impl TileCell {
         }
         [tile_id, flags]
     }
-
-    const fn from_raw(raw: u64) -> Result<Self, TileDataDecodeErrorKind> {
-        if raw & !VALID_BITS != 0 {
-            return Err(TileDataDecodeErrorKind::ReservedBits);
-        }
-        if raw & OCCUPIED_BIT == 0 && raw != 0 {
-            return Err(TileDataDecodeErrorKind::UnoccupiedData);
-        }
-        Ok(Self(raw))
-    }
 }
 
 /// A strict decoding failure for the canonical `TileData` payload.
@@ -148,11 +141,76 @@ enum TileDataDecodeErrorKind {
     UnoccupiedData,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct TileCellPayload {
+    tile_id: u32,
+    flags: u8,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct RawTileData {
+    tiles: Vec<Option<TileCellPayload>>,
+}
+
 /// Decoded row-major tile-grid data. Consumers validate its length against
 /// the owning `Tilemap`, which carries the grid dimensions.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawTileData", into = "RawTileData")]
 pub struct TileData {
     pub tiles: Vec<TileCell>,
+}
+
+impl TryFrom<RawTileData> for TileData {
+    type Error = TileDataDecodeError;
+
+    fn try_from(payload: RawTileData) -> Result<Self, Self::Error> {
+        let mut tiles = Vec::with_capacity(payload.tiles.len());
+        for (index, payload_cell) in payload.tiles.into_iter().enumerate() {
+            let raw = payload_cell.map_or(0, |cell| {
+                u64::from(cell.tile_id) | (u64::from(cell.flags) << 32)
+            });
+            let error_kind = if raw & !VALID_BITS != 0 {
+                Some(TileDataDecodeErrorKind::ReservedBits)
+            } else if raw & OCCUPIED_BIT == 0 && raw != 0 {
+                Some(TileDataDecodeErrorKind::UnoccupiedData)
+            } else {
+                None
+            };
+            if let Some(kind) = error_kind {
+                let reason = match kind {
+                    TileDataDecodeErrorKind::ReservedBits => "sets reserved bits",
+                    TileDataDecodeErrorKind::UnoccupiedData => {
+                        "contains tile data or transforms without the occupied bit"
+                    }
+                };
+                return Err(decode_error(format!(
+                    "TileData cell {index} {reason}: {raw:#018x}"
+                )));
+            }
+            tiles.push(TileCell(raw));
+        }
+        Ok(Self { tiles })
+    }
+}
+
+impl From<TileData> for RawTileData {
+    fn from(tile_data: TileData) -> Self {
+        let tiles = tile_data
+            .tiles
+            .into_iter()
+            .map(|cell| {
+                if cell.is_empty() {
+                    None
+                } else {
+                    Some(TileCellPayload {
+                        tile_id: cell.0 as u32,
+                        flags: (cell.0 >> 32) as u8,
+                    })
+                }
+            })
+            .collect();
+        Self { tiles }
+    }
 }
 
 impl TileData {
@@ -160,43 +218,15 @@ impl TileData {
         Self { tiles }
     }
 
+    #[cfg(any(feature = "authoring", test))]
     pub fn to_bytes(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(MAGIC.len() + self.tiles.len() * 8);
-        out.extend_from_slice(MAGIC);
-        for cell in &self.tiles {
-            out.extend_from_slice(&cell.0.to_le_bytes());
-        }
-        out
+        typed_payload::encode(TILE_DATA_PAYLOAD_TYPE, self)
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TileDataDecodeError> {
-        if !bytes.starts_with(MAGIC) {
-            return Err(decode_error(
-                "TileData payload has invalid or missing ACTLDATA magic",
-            ));
-        }
-        let cells = &bytes[MAGIC.len()..];
-        if !cells.len().is_multiple_of(8) {
-            return Err(decode_error(format!(
-                "TileData cell payload must be a whole number of 8-byte cells, got {} bytes",
-                cells.len()
-            )));
-        }
-        let mut tiles = Vec::with_capacity(cells.len() / 8);
-        for (index, chunk) in cells.chunks_exact(8).enumerate() {
-            let raw = u64::from_le_bytes(chunk.try_into().expect("eight-byte chunk"));
-            let cell = TileCell::from_raw(raw).map_err(|kind| {
-                let reason = match kind {
-                    TileDataDecodeErrorKind::ReservedBits => "sets reserved bits",
-                    TileDataDecodeErrorKind::UnoccupiedData => {
-                        "contains tile data or transforms without the occupied bit"
-                    }
-                };
-                decode_error(format!("TileData cell {index} {reason}: {raw:#018x}"))
-            })?;
-            tiles.push(cell);
-        }
-        Ok(Self { tiles })
+        let payload: RawTileData = typed_payload::decode(TILE_DATA_PAYLOAD_TYPE, bytes)
+            .map_err(|error| decode_error(error.to_string()))?;
+        payload.try_into()
     }
 }
 
@@ -239,13 +269,6 @@ mod tests {
     }
 
     #[test]
-    fn two_byte_cells_are_rejected_even_when_total_length_is_eight() {
-        let two_byte_cells = [0x00, 0x00, 0x01, 0x00, 0xff, 0xff, 0x02, 0x00];
-        let error = load(&two_byte_cells).expect_err("two-byte payload must fail");
-        assert!(error.to_string().contains("ACTLDATA magic"));
-    }
-
-    #[test]
     fn all_cell_state_round_trips() {
         let original = TileData::from_tiles(vec![
             TileCell::EMPTY,
@@ -257,25 +280,25 @@ mod tests {
         assert_eq!(load(&original.to_bytes()).unwrap(), original);
     }
 
-    #[test]
-    fn partial_cell_is_rejected() {
-        let mut bytes = MAGIC.to_vec();
-        bytes.extend_from_slice(&[0; 7]);
-        assert!(load(&bytes).is_err());
+    fn encoded_payload_cell(tile_id: u32, flags: u8) -> Vec<u8> {
+        typed_payload::encode(
+            TILE_DATA_PAYLOAD_TYPE,
+            &RawTileData {
+                tiles: vec![Some(TileCellPayload { tile_id, flags })],
+            },
+        )
     }
 
     #[test]
     fn reserved_bits_are_rejected() {
-        let mut bytes = MAGIC.to_vec();
-        bytes.extend_from_slice(&(1u64 << 63).to_le_bytes());
+        let bytes = encoded_payload_cell(0, 1 << 7);
         let error = load(&bytes).expect_err("reserved bit must fail");
         assert!(error.to_string().contains("reserved bits"));
     }
 
     #[test]
     fn data_on_an_empty_cell_is_rejected() {
-        let mut bytes = MAGIC.to_vec();
-        bytes.extend_from_slice(&1u64.to_le_bytes());
+        let bytes = encoded_payload_cell(1, 0);
         let error = load(&bytes).expect_err("unoccupied data must fail");
         assert!(error.to_string().contains("without the occupied bit"));
     }

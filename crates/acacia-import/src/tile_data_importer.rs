@@ -17,13 +17,15 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
+pub const TILE_DATA_IMPORTER_ALGORITHM: &str = "typed-payload";
+
 pub struct TileDataImporter;
 
 impl Importer for TileDataImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "tile-data",
-            "canonical-tile-cell",
+            TILE_DATA_IMPORTER_ALGORITHM,
             "acacia-render2d",
             ["tile-data"],
             ImportStage::Source,
@@ -119,24 +121,6 @@ mod tests {
         assert_eq!(output.type_name, "TileData");
         let cached = fs::read(&output.output_path).expect("read cache");
         assert_eq!(cached, bytes);
-
-        let _ = fs::remove_dir_all(&asset_dir);
-        let _ = fs::remove_dir_all(&cache_dir);
-    }
-
-    #[test]
-    fn rejects_two_byte_tile_data() {
-        let asset_dir = temp();
-        let cache_dir = temp();
-        let source = asset_dir.join("grid.tile-data");
-        fs::write(&source, [1u8, 0]).expect("write two-byte payload");
-
-        let ctx = make_ctx(&cache_dir, &source);
-        let err = match TileDataImporter.execute(&ctx) {
-            Ok(_) => panic!("two-byte payload should fail"),
-            Err(err) => err,
-        };
-        assert!(format!("{err}").contains("ACTLDATA magic"));
 
         let _ = fs::remove_dir_all(&asset_dir);
         let _ = fs::remove_dir_all(&cache_dir);
