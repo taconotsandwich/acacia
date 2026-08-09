@@ -161,7 +161,7 @@ pub(super) fn valid_sha256(value: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-pub(super) fn libtest_passed_digest(names: &[String]) -> String {
+pub(crate) fn libtest_passed_digest(names: &[String]) -> String {
     let mut sorted = names.to_vec();
     sorted.sort();
     let mut hasher = Sha256::new();

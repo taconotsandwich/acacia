@@ -70,7 +70,12 @@ struct Section {
 }
 
 pub(crate) fn validate() -> Result<(), String> {
-    parse_all().map(|_| ())
+    recorded().map(|_| ())
+}
+
+/// Every checked-in section, keyed across all shards.
+pub(crate) fn recorded() -> Result<Shard, String> {
+    parse_all()
 }
 
 /// The shard that owns a step's sections, mirroring `validate_shard_ownership`.
