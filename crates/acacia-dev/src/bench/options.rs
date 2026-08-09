@@ -1,6 +1,17 @@
 use std::collections::BTreeSet;
 
-const BENCH_VALUE_OPTIONS: &[&str] = &["--allow-unavailable"];
+const BENCH_VALUE_OPTIONS: &[&str] = &[
+    "--allow-unavailable",
+    "--baseline",
+    "--regression-threshold",
+];
+const DEFAULT_REGRESSION_THRESHOLD: f64 = 5.0;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum BaselineMode {
+    Record,
+    Compare,
+}
 
 #[derive(Debug, clap::Parser)]
 #[command(
@@ -12,16 +23,22 @@ const BENCH_VALUE_OPTIONS: &[&str] = &["--allow-unavailable"];
 struct BenchArgs {
     #[arg(long = "allow-unavailable")]
     allowed_unavailable: Vec<String>,
+    #[arg(long, value_parser = parse_baseline_mode)]
+    baseline: Option<BaselineMode>,
     #[arg(long)]
     help: bool,
+    #[arg(long, value_parser = parse_regression_threshold)]
+    regression_threshold: Option<f64>,
     #[arg(value_name = "SET")]
     sets: Vec<String>,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub(super) struct BenchOptions {
     pub(super) set: String,
     pub(super) allowed_unavailable: BTreeSet<String>,
+    pub(super) baseline: Option<BaselineMode>,
+    pub(super) regression_threshold: f64,
     pub(super) help: bool,
 }
 
@@ -34,11 +51,16 @@ impl BenchOptions {
             return Ok(Self {
                 set: "all".to_string(),
                 allowed_unavailable: BTreeSet::new(),
+                baseline: None,
+                regression_threshold: DEFAULT_REGRESSION_THRESHOLD,
                 help: true,
             });
         }
         let clap_args = acacia_dev_bundle::prepare_clap_args(&args, BENCH_VALUE_OPTIONS);
         let parsed = acacia_dev_bundle::parse_clap::<BenchArgs>("bench", &clap_args)?;
+        if parsed.regression_threshold.is_some() && parsed.baseline != Some(BaselineMode::Compare) {
+            return Err("--regression-threshold requires --baseline compare".to_string());
+        }
         let mut sets = parsed.sets.into_iter();
         let set = sets.next();
         if let Some(unexpected) = sets.next() {
@@ -51,9 +73,31 @@ impl BenchOptions {
         Ok(Self {
             set: set.unwrap_or_else(|| "all".to_string()),
             allowed_unavailable,
+            baseline: parsed.baseline,
+            regression_threshold: parsed
+                .regression_threshold
+                .unwrap_or(DEFAULT_REGRESSION_THRESHOLD),
             help: parsed.help,
         })
     }
+}
+
+fn parse_baseline_mode(value: &str) -> Result<BaselineMode, String> {
+    match value {
+        "record" => Ok(BaselineMode::Record),
+        "compare" => Ok(BaselineMode::Compare),
+        _ => Err("expected one of: record, compare".to_string()),
+    }
+}
+
+fn parse_regression_threshold(value: &str) -> Result<f64, String> {
+    let threshold = value
+        .parse::<f64>()
+        .map_err(|_| "expected a finite, non-negative percentage".to_string())?;
+    if !threshold.is_finite() || threshold < 0.0 {
+        return Err("expected a finite, non-negative percentage".to_string());
+    }
+    Ok(threshold)
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -97,7 +141,22 @@ mod tests {
             BenchOptions::parse(strings(["--", "core", "--", "--allow-unavailable=gpu"])).unwrap();
         assert_eq!(options.set, "core");
         assert!(options.allowed_unavailable.contains("gpu"));
+        assert_eq!(options.baseline, None);
+        assert_eq!(options.regression_threshold, 5.0);
         assert!(!options.help);
+        let options = BenchOptions::parse(strings([
+            "core",
+            "--baseline",
+            "compare",
+            "--regression-threshold",
+            "7.5",
+        ]))
+        .unwrap();
+        assert_eq!(options.baseline, Some(BaselineMode::Compare));
+        assert_eq!(options.regression_threshold, 7.5);
+        let options = BenchOptions::parse(strings(["core", "--baseline=record"])).unwrap();
+        assert_eq!(options.baseline, Some(BaselineMode::Record));
+        assert_eq!(options.regression_threshold, 5.0);
         assert_eq!(
             BenchOptions::parse(strings(["--allow-unavailable=cpu"])).unwrap_err(),
             "unknown unavailable capability 'cpu'; expected gpu"
@@ -115,6 +174,28 @@ mod tests {
             BenchOptions::parse(strings(["core", "network"])).unwrap_err(),
             "unexpected bench argument 'network'"
         );
+        let error = BenchOptions::parse(strings(["--baseline=unknown"])).unwrap_err();
+        assert!(error.contains("record"));
+        assert!(error.contains("compare"));
+        for threshold in ["-1", "NaN", "inf", "not-a-number"] {
+            let error = BenchOptions::parse(strings([
+                "--baseline=compare",
+                &format!("--regression-threshold={threshold}"),
+            ]))
+            .unwrap_err();
+            assert!(error.contains("finite, non-negative percentage"));
+        }
+        assert_eq!(
+            BenchOptions::parse(strings(["--regression-threshold=7.5"])).unwrap_err(),
+            "--regression-threshold requires --baseline compare"
+        );
+        assert_eq!(
+            BenchOptions::parse(strings(
+                ["--baseline=record", "--regression-threshold=7.5",]
+            ))
+            .unwrap_err(),
+            "--regression-threshold requires --baseline compare"
+        );
     }
 
     #[test]
@@ -123,6 +204,8 @@ mod tests {
             let options = BenchOptions::parse(strings(["--bogus", flag]))
                 .expect("help must short-circuit invalid arguments");
             assert!(options.help);
+            assert_eq!(options.baseline, None);
+            assert_eq!(options.regression_threshold, 5.0);
             assert_eq!(
                 parse_single_set(strings([flag]), "bench-list").unwrap(),
                 SetSelection::Help

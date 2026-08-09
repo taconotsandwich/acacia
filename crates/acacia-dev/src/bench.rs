@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+#[path = "bench/baseline.rs"]
+mod baseline;
 #[path = "bench/bundle_size.rs"]
 mod bundle_size;
 #[path = "bench/options.rs"]
@@ -25,12 +27,16 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
     for sample in &selection.samples {
         super::inspect::inspect(vec![sample.clone()])?;
     }
-    runner::run_selection(
+    let report = runner::run_selection(
         &root,
         &selection,
         &sample_paths,
         &options.allowed_unavailable,
-    )
+    )?;
+    if let Some(mode) = options.baseline {
+        baseline::apply(&root, &report.cases, mode, options.regression_threshold)?;
+    }
+    Ok(())
 }
 
 pub(super) fn list(args: Vec<String>) -> Result<(), String> {
@@ -58,9 +64,12 @@ pub(super) fn list(args: Vec<String>) -> Result<(), String> {
 }
 
 fn print_bench_help() {
-    println!("just bench [set] [--allow-unavailable gpu]");
+    println!("just bench [set] [--allow-unavailable gpu] [--baseline record|compare]");
+    println!("           [--regression-threshold percent]");
     println!();
     println!("Run one extendable benchmark set after inspecting its canonical samples.");
+    println!("Record or compare Criterion medians with --baseline (default threshold: 5.0%).");
+    println!("--regression-threshold is valid only with --baseline compare.");
     println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain, build");
 }
 

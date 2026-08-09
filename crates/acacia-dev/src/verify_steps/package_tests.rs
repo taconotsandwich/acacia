@@ -39,11 +39,9 @@ fn dev_bin_suite() -> LibtestSuite {
         CargoTestTarget::Bin("acacia-dev"),
         HostExpectations::unix(
             LibtestOutcome::new(required.clone())
-                .with_expected_ignored(ignored.clone())
-                ,
+                .with_expected_ignored(ignored.clone()),
             LibtestOutcome::new(required)
-                .with_expected_ignored(ignored)
-                ,
+                .with_expected_ignored(ignored),
         ),
     )
 }
