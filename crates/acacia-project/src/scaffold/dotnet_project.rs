@@ -234,15 +234,25 @@ pub fn generate_directory_build_props(
     let weave_target = match &paths.weaver_dll {
         Some(weaver_dll) => format!(
             r#"
+  <Target Name="AcaciaResolveDotNetHost">
+    <PropertyGroup>
+      <AcaciaDotNetHostFileName>dotnet</AcaciaDotNetHostFileName>
+      <AcaciaDotNetHostFileName Condition="'$(OS)' == 'Windows_NT'">dotnet.exe</AcaciaDotNetHostFileName>
+      <AcaciaDotNetHostPath Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</AcaciaDotNetHostPath>
+      <AcaciaDotNetHostPath Condition="'$(AcaciaDotNetHostPath)' == ''">$([MSBuild]::NormalizePath('$(NetCoreRoot)', '$(AcaciaDotNetHostFileName)'))</AcaciaDotNetHostPath>
+    </PropertyGroup>
+    <Error Condition="'$(AcaciaDotNetHostPath)' == '' Or !Exists('$(AcaciaDotNetHostPath)')" Text="Acacia could not resolve the active dotnet host used to run the IL weaver." />
+  </Target>
   <Target Name="AcaciaWeaveAssembly"
           Condition="'$(AcaciaGameAssembly)' == 'true'"
           AfterTargets="Compile"
+          DependsOnTargets="AcaciaResolveDotNetHost"
           Inputs="@(IntermediateAssembly);{weaver_dll}"
           Outputs="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')">
     <WriteLinesToFile File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
                       Lines="@(ReferencePath)"
                       Overwrite="true" />
-    <Exec Command="&quot;$(DotNetHostPath)&quot; &quot;{weaver_dll}&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
+    <Exec Command="&quot;$(AcaciaDotNetHostPath)&quot; &quot;{weaver_dll}&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
     <Touch Files="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')" AlwaysCreate="true" />
   </Target>"#,
             weaver_dll = xml_escape(&weaver_dll.to_string_lossy()),
@@ -289,7 +299,8 @@ pub fn generate_directory_build_props(
             r#"
   <Target Name="AcaciaImportWeaveReferences"
           Condition="'$(AcaciaGameAssembly)' == 'true' And '$(DesignTimeBuild)' != 'true'"
-          AfterTargets="ResolveAssemblyReferences">
+          AfterTargets="ResolveAssemblyReferences"
+          DependsOnTargets="AcaciaResolveDotNetHost">
     <Delete Files="$(IntermediateOutputPath)acacia-import-originals.txt;$(IntermediateOutputPath)acacia-import-wovens.txt;$(IntermediateOutputPath)acacia-import-metadata.txt" />
     <ItemGroup>
       <_AcaciaImportCandidate Include="@(ReferencePath)"
@@ -304,7 +315,7 @@ pub fn generate_directory_build_props(
                       Overwrite="true"
                       Condition="'@(_AcaciaImportCandidate)' != ''" />
     <Exec Condition="'@(_AcaciaImportCandidate)' != ''"
-          Command="&quot;$(DotNetHostPath)&quot; &quot;{weaver_dll}&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --metadata-out &quot;$(IntermediateOutputPath)acacia-import-metadata.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;" />
+          Command="&quot;$(AcaciaDotNetHostPath)&quot; &quot;{weaver_dll}&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --metadata-out &quot;$(IntermediateOutputPath)acacia-import-metadata.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;" />
     <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-originals.txt">
       <Output TaskParameter="Lines" ItemName="_AcaciaImportOriginal" />
     </ReadLinesFromFile>

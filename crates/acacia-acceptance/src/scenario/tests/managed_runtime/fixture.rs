@@ -304,6 +304,7 @@ fn configure_dotnet_command(
             "PATH",
             env::join_paths(paths).expect("join exact dotnet PATH"),
         )
+        .env("DOTNET_HOST_PATH", &toolchain.dotnet)
         .env("DOTNET_CLI_HOME", cli_home)
         .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
         .env("DOTNET_NOLOGO", "1")

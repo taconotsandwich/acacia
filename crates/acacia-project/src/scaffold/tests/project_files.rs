@@ -484,8 +484,28 @@ fn generates_directory_build_props_when_paths_provided() {
         .map(|tail| tail.split_once("/>").expect("generated Exec must close").0)
         .collect::<Vec<_>>();
     assert_eq!(exec_nodes.len(), 2, "generated props must contain both Exec nodes");
+    let resolver_target = content
+        .split_once("<Target Name=\"AcaciaResolveDotNetHost\">")
+        .expect("generated props must contain the dotnet-host resolver target")
+        .1
+        .split_once("</Target>")
+        .expect("dotnet-host resolver target must close")
+        .0;
+    assert!(resolver_target.contains(
+        "<AcaciaDotNetHostFileName>dotnet</AcaciaDotNetHostFileName>"
+    ));
+    assert!(resolver_target.contains(
+        "<AcaciaDotNetHostFileName Condition=\"'$(OS)' == 'Windows_NT'\">dotnet.exe</AcaciaDotNetHostFileName>"
+    ));
+    assert!(resolver_target.contains(
+        "<AcaciaDotNetHostPath Condition=\"'$(DOTNET_HOST_PATH)' != ''\">$(DOTNET_HOST_PATH)</AcaciaDotNetHostPath>"
+    ));
+    assert!(resolver_target.contains(
+        "$([MSBuild]::NormalizePath('$(NetCoreRoot)', '$(AcaciaDotNetHostFileName)'))"
+    ));
+    assert_eq!(content.matches("DependsOnTargets=\"AcaciaResolveDotNetHost\"").count(), 2);
     assert!(exec_nodes.iter().all(|node| node.contains(
-        "Command=\"&quot;$(DotNetHostPath)&quot; &quot;"
+        "Command=\"&quot;$(AcaciaDotNetHostPath)&quot; &quot;"
     )));
     assert!(!content.contains("Command=\"dotnet"));
     assert!(!content.contains("'%(ReferencePath.HintPath)' != ''"));

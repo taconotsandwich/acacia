@@ -39,9 +39,20 @@
        properties, which the lifecycle tests exercise end to end. Hooks
        AfterTargets="Compile" so the intermediate assembly is rewritten before
        it is copied to bin. -->
+  <Target Name="AcaciaResolveDotNetHost">
+    <PropertyGroup>
+      <AcaciaDotNetHostFileName>dotnet</AcaciaDotNetHostFileName>
+      <AcaciaDotNetHostFileName Condition="'$(OS)' == 'Windows_NT'">dotnet.exe</AcaciaDotNetHostFileName>
+      <AcaciaDotNetHostPath Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</AcaciaDotNetHostPath>
+      <AcaciaDotNetHostPath Condition="'$(AcaciaDotNetHostPath)' == ''">$([MSBuild]::NormalizePath('$(NetCoreRoot)', '$(AcaciaDotNetHostFileName)'))</AcaciaDotNetHostPath>
+    </PropertyGroup>
+    <Error Condition="'$(AcaciaDotNetHostPath)' == '' Or !Exists('$(AcaciaDotNetHostPath)')"
+           Text="Acacia could not resolve the active dotnet host used to run the IL weaver." />
+  </Target>
   <Target Name="AcaciaWeaveAssembly"
           Condition="'$(AcaciaGameAssembly)' == 'true'"
           AfterTargets="Compile"
+          DependsOnTargets="AcaciaResolveDotNetHost"
           Inputs="@(IntermediateAssembly);@(AcaciaWeaverTool)"
           Outputs="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')">
     <Error Condition="'@(AcaciaWeaverTool)' == ''"
@@ -49,7 +60,7 @@
     <WriteLinesToFile File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
                       Lines="@(ReferencePath)"
                       Overwrite="true" />
-    <Exec Command="&quot;$(DotNetHostPath)&quot; &quot;@(AcaciaWeaverTool)&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
+    <Exec Command="&quot;$(AcaciaDotNetHostPath)&quot; &quot;@(AcaciaWeaverTool)&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
     <Touch Files="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')" AlwaysCreate="true" />
   </Target>
   <Target Name="AcaciaWriteMetadataAssemblyList"
