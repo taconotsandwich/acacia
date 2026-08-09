@@ -43,7 +43,7 @@ pub fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate::
 // u16-prefixed `write_str`/`read_str` pair above.
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "typed-payload-encoding", test))]
 pub fn write_str32(buf: &mut Vec<u8>, s: &str) {
     let bytes = s.as_bytes();
     buf.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
@@ -69,7 +69,7 @@ pub fn read_str32<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate
 // Fixed-width little-endian integers
 // ---------------------------------------------------------------------------
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "typed-payload-encoding", test))]
 pub fn write_u16(buf: &mut Vec<u8>, v: u16) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
