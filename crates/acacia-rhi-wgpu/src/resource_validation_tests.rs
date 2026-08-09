@@ -316,6 +316,30 @@ fn d3_texture_view_regression_has_no_array_layers() {
 }
 
 #[test]
+fn implicit_view_dimension_regression_follows_the_texture() {
+    // Old wgpu result: D2, taken from the view's own layer count, which disagreed with the
+    // native view wgpu creates when the descriptor omits a dimension. Old Metal result:
+    // D2Array. A bind-group layout declaring D2 was accepted by wgpu and rejected by Metal.
+    let mut texture = texture_descriptor(TextureDimension::D2);
+    texture.size.depth_or_array_layers = 4;
+
+    let single_layer = TextureViewDescriptor {
+        base_array_layer: 2,
+        array_layer_count: Some(1),
+        ..TextureViewDescriptor::default()
+    };
+    let validated = validate_texture_view(&single_layer, &texture).unwrap();
+    assert_eq!(validated.dimension, TextureViewDimension::D2Array);
+    assert_eq!(validated.array_layer_count, 1);
+
+    let mut single_layer_texture = texture_descriptor(TextureDimension::D2);
+    single_layer_texture.size.depth_or_array_layers = 1;
+    let validated =
+        validate_texture_view(&TextureViewDescriptor::default(), &single_layer_texture).unwrap();
+    assert_eq!(validated.dimension, TextureViewDimension::D2);
+}
+
+#[test]
 fn multisampled_cube_view_regression_is_rejected() {
     // Old wgpu result: Ok; old Metal result: InvalidDescriptor.
     let mut texture = texture_descriptor(TextureDimension::D2);

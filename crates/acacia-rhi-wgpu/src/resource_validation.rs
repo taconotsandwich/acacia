@@ -318,7 +318,7 @@ pub(crate) fn validate_texture_view(
     }
     let dimension = view.dimension.unwrap_or(match texture.dimension {
         TextureDimension::D1 => TextureViewDimension::D1,
-        TextureDimension::D2 if layer_count == 1 => TextureViewDimension::D2,
+        TextureDimension::D2 if texture.size.depth_or_array_layers == 1 => TextureViewDimension::D2,
         TextureDimension::D2 => TextureViewDimension::D2Array,
         TextureDimension::D3 => TextureViewDimension::D3,
     });
