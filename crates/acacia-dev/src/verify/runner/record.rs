@@ -1,8 +1,13 @@
 //! Rewrites the recorded passed-test inventories from a completed run.
 //!
-//! The recorder only ever copies a measurement out of a step that passed, so it
-//! cannot turn a red green: a step that failed, timed out or never ran keeps the
-//! inventory it already had, and the run still reports its own failure.
+//! Every measurement comes out of the passed-inventory review a step writes, and
+//! `review_libtest` refuses to write one when any test actually failed, so the
+//! recorder cannot turn a red green. It does take from a step that failed on
+//! inventory drift alone, because once the recorded names are the contract,
+//! drift is exactly the failure this command exists to resolve. Anything else —
+//! a step that was skipped, timed out, ran while the tree moved, or left no
+//! review covering the suites it declared — keeps the inventory it already had,
+//! and the run still reports its own failure.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -14,6 +19,8 @@ use crate::{
     process_helpers::step_inventory_path,
     verify::verify_steps::inventories::{self, InventoryKey, Shard},
 };
+
+use super::cache_identity::is_source_stability_failure;
 
 use super::super::{
     evidence::{current_host_triple, parse_libtest_review, LibtestTarget},
@@ -50,11 +57,21 @@ pub(super) fn record_passed_inventories(
         let Some(target) = step.evidence_policy.libtest_target() else {
             continue;
         };
-        if *outcome != StepOutcome::Passed {
-            withheld.push(format!("{} ({})", step.id.as_str(), outcome.label()));
-            continue;
+        let step_id = step.id.as_str();
+        let passed = match outcome {
+            StepOutcome::Passed => true,
+            StepOutcome::Failed(reason) if !is_source_stability_failure(reason) => false,
+            _ => {
+                withheld.push(format!("{step_id} ({})", outcome.label()));
+                continue;
+            }
+        };
+        let batch = inventories::shard_for(step_id)?;
+        match observe_step(log_dir, *index, step_id, target, batch) {
+            Ok(found) => observations.extend(found),
+            Err(Refusal(reason)) if passed => return Err(format!("step `{step_id}` {reason}")),
+            Err(Refusal(reason)) => withheld.push(format!("{step_id} (failed: {reason})")),
         }
-        observations.extend(observe_step(log_dir, *index, step, target)?);
     }
     write_shards(root, observations, output)?;
     if !withheld.is_empty() {
@@ -74,28 +91,37 @@ pub(super) fn record_passed_inventories(
     Ok(())
 }
 
+/// Why a step yielded nothing to record. On a step that passed this is a hard
+/// error, because a passing step must have executed everything it declared. On
+/// a step that failed it is only a reason to withhold: a genuine red leaves no
+/// review behind, and that is what keeps the recorder from turning one green.
+struct Refusal(String);
+
 /// Reads back the review this step wrote and pairs it with the suites the step
-/// declared, so a suite that silently stopped being executed is a recorder
-/// error rather than a section quietly left behind.
+/// declared, so a suite that stopped being executed is refused outright rather
+/// than a section quietly left behind at its old contents.
 fn observe_step(
     log_dir: &Path,
     index: usize,
-    step: &Step,
+    step_id: &str,
     target: &LibtestTarget,
-) -> Result<Vec<Observation>, String> {
-    let step_id = step.id.as_str();
-    let batch = inventories::shard_for(step_id)?;
+    batch: &'static str,
+) -> Result<Vec<Observation>, Refusal> {
     let path = step_inventory_path(log_dir, index, step_id);
-    let payload = std::fs::read_to_string(&path)
-        .map_err(|error| format!("read passed-inventory review {}: {error}", path.display()))?;
-    let mut reviewed =
-        parse_libtest_review(&payload).map_err(|error| format!("{}: {error}", path.display()))?;
+    let payload = std::fs::read_to_string(&path).map_err(|error| {
+        Refusal(format!(
+            "wrote no readable passed-inventory review at {}: {error}",
+            path.display()
+        ))
+    })?;
+    let mut reviewed = parse_libtest_review(&payload)
+        .map_err(|error| Refusal(format!("wrote {}, which {error}", path.display())))?;
     let mut observations = Vec::new();
     for suite in &target.required_suites {
         let descriptor = suite.descriptor();
-        let names = reviewed.remove(&descriptor).ok_or_else(|| {
-            format!("step `{step_id}` passed without executing cargo test target `{descriptor}`")
-        })?;
+        let names = reviewed
+            .remove(&descriptor)
+            .ok_or_else(|| Refusal(format!("did not execute cargo test target `{descriptor}`")))?;
         observations.push(Observation {
             batch,
             key: InventoryKey {
@@ -108,9 +134,9 @@ fn observe_step(
         });
     }
     if let Some(undeclared) = reviewed.keys().next() {
-        return Err(format!(
-            "step `{step_id}` executed undeclared cargo test target `{undeclared}`"
-        ));
+        return Err(Refusal(format!(
+            "executed undeclared cargo test target `{undeclared}`"
+        )));
     }
     Ok(observations)
 }
@@ -412,13 +438,13 @@ mod tests {
     }
 
     #[test]
-    fn takes_nothing_from_a_step_that_did_not_pass() {
+    fn takes_nothing_from_a_step_the_run_never_measured() {
         for outcome in [
-            StepOutcome::Failed("a test failed".to_owned()),
             StepOutcome::Unreadable("output was malformed".to_owned()),
             StepOutcome::Unavailable("wrong host".to_owned()),
             StepOutcome::TimedOut(std::time::Duration::from_secs(1)),
             StepOutcome::Cached,
+            StepOutcome::Failed(super::super::cache_identity::SOURCES_MOVED.to_owned()),
         ] {
             let temp = workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
             let label = outcome.label();
@@ -433,14 +459,70 @@ mod tests {
         }
     }
 
+    /// Drift is how a changed inventory reports itself, so the step the
+    /// recorder most needs to read is one that failed.
+    #[test]
+    fn records_from_a_step_that_failed_on_drift() {
+        let temp = workspace(&fixture_review(
+            "fixture:lib",
+            &["proves_behavior", "proves_more_behavior"],
+        ));
+        let reported = record(
+            &temp,
+            StepOutcome::Failed("cargo test target `fixture:lib` executed 2 tests".to_owned()),
+        )
+        .expect("a drifted step records");
+        assert_eq!(
+            recorded_shard(&temp),
+            concat!(
+                "acacia-passed-inventory-v1\n",
+                "# record.fixture\tfixture\tlib\n",
+                "proves_behavior\n",
+                "proves_more_behavior\n",
+            )
+        );
+        assert!(reported.contains("+2 -0 (first recording)"), "{reported}");
+    }
+
+    /// The safety property the carve-out rests on: `review_libtest` writes no
+    /// review when a test actually failed, so a genuine red has nothing to copy.
+    #[test]
+    fn takes_nothing_from_a_step_that_left_no_review() {
+        let temp = workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
+        std::fs::remove_file(step_inventory_path(
+            &temp.path().join("logs"),
+            0,
+            "record.fixture",
+        ))
+        .unwrap();
+        let reported = record(&temp, StepOutcome::Failed("a test failed".to_owned()))
+            .expect("withholding is not a recorder fault");
+        assert_eq!(recorded_shard(&temp), EMPTY_SHARD);
+        assert!(
+            reported.contains("no readable passed-inventory"),
+            "{reported}"
+        );
+    }
+
     #[test]
     fn refuses_when_a_declared_cargo_target_did_not_execute() {
         let temp = workspace(&fixture_review("fixture:test:other", &["proves_behavior"]));
         let error = record(&temp, StepOutcome::Passed)
             .expect_err("a suite that stopped running is not a recording");
-        assert!(error.contains("without executing"), "{error}");
+        assert!(error.contains("did not execute"), "{error}");
         assert!(error.contains("fixture:lib"), "{error}");
         assert_eq!(recorded_shard(&temp), EMPTY_SHARD);
+    }
+
+    /// The same shape only withholds on a step that failed, because a red step
+    /// legitimately abandons the targets that never got to run.
+    #[test]
+    fn withholds_rather_than_refuses_when_a_failed_step_ran_only_some_targets() {
+        let temp = workspace(&fixture_review("fixture:test:other", &["proves_behavior"]));
+        let reported = record(&temp, StepOutcome::Failed("a test failed".to_owned()))
+            .expect("withholding is not a recorder fault");
+        assert_eq!(recorded_shard(&temp), EMPTY_SHARD);
+        assert!(reported.contains("did not execute"), "{reported}");
     }
 
     #[test]
