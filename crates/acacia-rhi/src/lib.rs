@@ -57,8 +57,10 @@ pub use resource::{
     AddressMode, AstcBlock, AstcChannel, BufferDescriptor, BufferUsages, Color, CompareFunction,
     Extent3d, FilterMode, MemoryIntent, MipmapFilterMode, Origin3d, SamplerBorderColor,
     SamplerDescriptor, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureFormatCapabilities, TextureFormatFeatures, TextureUsages, TextureViewDescriptor,
-    TextureViewDimension,
+    TextureFormatCapabilities, TextureFormatFamily, TextureFormatFeatures, TextureSampleClass,
+    TextureUsages, TextureViewDescriptor, TextureViewDimension, COPY_BUFFER_ALIGNMENT,
+    COPY_BYTES_PER_ROW_ALIGNMENT, IMMEDIATE_DATA_ALIGNMENT, INDIRECT_BUFFER_OFFSET_ALIGNMENT,
+    QUERY_RESOLVE_BUFFER_ALIGNMENT, VERTEX_BUFFER_OFFSET_ALIGNMENT,
 };
 pub use shader::{
     ArtifactFormatId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
