@@ -62,7 +62,7 @@ fn trailing_bytes_are_rejected() {
 
 #[test]
 fn loader_advertises_terrain_tile_extension() {
-    assert_eq!(TerrainTileDataLoader.extensions(), &["terrain-tile"]);
+    assert_eq!(TerrainTileDataLoader.extensions(), &["acaciadata"]);
 }
 
 #[test]

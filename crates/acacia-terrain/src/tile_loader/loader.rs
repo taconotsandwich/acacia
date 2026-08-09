@@ -17,6 +17,6 @@ impl AssetLoader for TerrainTileDataLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["terrain-tile"]
+        &["acaciadata"]
     }
 }

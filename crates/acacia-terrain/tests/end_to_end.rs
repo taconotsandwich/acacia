@@ -54,8 +54,8 @@ fn binary_tile_round_trips_through_loader() {
 }
 
 #[test]
-fn binary_loader_extension_is_terrain_tile() {
-    assert_eq!(TerrainTileDataLoader.extensions(), &["terrain-tile"]);
+fn binary_loader_extension_is_acaciadata() {
+    assert_eq!(TerrainTileDataLoader.extensions(), &["acaciadata"]);
 }
 
 #[test]
