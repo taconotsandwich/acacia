@@ -17,7 +17,7 @@ use acacia_import_support::compression::{
 
 /// The sub-asset fragment extension a baked texture uses
 /// (`texture/{i}.acaciadata`), matching standalone ATEX output.
-const ATEX_EXTENSION: &str = "acaciadata";
+const BAKED_TEXTURE_EXTENSION: &str = "acaciadata";
 
 /// Encodes embedded model textures into ATEX containers, tuned to a platform
 /// target so the output matches a standalone image import.
@@ -73,7 +73,7 @@ impl TextureEncoder for AtexTextureEncoder {
         .map_err(AssetRegistryError::Import)?;
         Ok(EncodedTexture {
             bytes: baked.atex,
-            extension: ATEX_EXTENSION.to_string(),
+            extension: BAKED_TEXTURE_EXTENSION.to_string(),
         })
     }
 }
