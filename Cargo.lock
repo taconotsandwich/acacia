@@ -1223,6 +1223,7 @@ name = "acacia-mesh"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-gpu",
  "acacia-loader",

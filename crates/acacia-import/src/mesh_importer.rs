@@ -5,20 +5,22 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-/// Imports pre-encoded Acacia mesh (`.mesh`, ACM binary) source files.
+const MESH_IMPORTER_ALGORITHM: &str = "typed-payload";
+
+/// Imports pre-encoded Acacia mesh (`.mesh`) source files.
 ///
-/// Editor-authored primitive meshes are written straight to disk in the ACM
-/// runtime format (via `acacia_mesh::encode_mesh`), so this importer simply
-/// copies the bytes into the asset cache and types the asset as `Mesh` — the
-/// same type the glTF importer emits — making procedurally-created primitives
-/// loadable through the normal asset pipeline without a model authoring tool.
+/// Editor-authored primitive meshes are written straight to disk in the typed
+/// payload envelope via `acacia_mesh::encode_mesh`, so this importer copies the
+/// bytes into the asset cache and types the asset as `Mesh` — the same type the
+/// glTF importer emits — making procedurally-created primitives loadable through
+/// the normal asset pipeline without a model authoring tool.
 pub struct MeshImporter;
 
 impl Importer for MeshImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "mesh",
-            "v1",
+            MESH_IMPORTER_ALGORITHM,
             "acacia-render3d",
             ["mesh"],
             ImportStage::Source,
@@ -70,7 +72,7 @@ mod tests {
         let cache = dir.join("cache");
         fs::create_dir_all(&dir).unwrap();
         let source = dir.join("cube.mesh");
-        let bytes = b"ACM1-fake-mesh-bytes".to_vec();
+        let bytes = b"encoded-mesh-bytes".to_vec();
         fs::write(&source, &bytes).unwrap();
 
         let asset_id = AssetId::new();

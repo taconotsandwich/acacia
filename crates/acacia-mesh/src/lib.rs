@@ -4,9 +4,9 @@ pub mod primitives;
 pub mod vertex;
 
 use acacia_app::{App, Plugin};
+use acacia_binary::typed_payload;
 use acacia_core::{Asset, Resource};
 use acacia_loader::server::AssetServer;
-use acacia_loader::AssetError;
 use serde::{Deserialize, Serialize};
 
 pub use loader::MeshLoader;
@@ -73,457 +73,182 @@ impl Mesh {
     }
 }
 
-// ---------------------------------------------------------------------------
-// MeshLoader
-// ---------------------------------------------------------------------------
+const MESH_PAYLOAD_TYPE: &str = "Mesh";
 
-const MESH_MAGIC: &[u8; 4] = b"ACM1";
-const MESH_ENVELOPE_SIZE: usize = 8;
-
-/// Which trailing LOD section (if any) follows the base mesh body.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum LodSection {
-    None = 0,
-    Embedded = 1,
-    Reference = 2,
+#[derive(Serialize, Deserialize)]
+struct MeshPayload {
+    base: MeshBodyPayload,
+    lods: MeshLodPayload,
 }
 
-impl LodSection {
-    fn from_byte(value: u8) -> Result<Self, AssetError> {
-        match value {
-            0 => Ok(Self::None),
-            1 => Ok(Self::Embedded),
-            2 => Ok(Self::Reference),
-            _ => Err(AssetError::Deserialize(format!(
-                "unknown mesh LOD storage mode: {value}"
-            ))),
+#[derive(Serialize, Deserialize)]
+struct MeshBodyPayload {
+    positions: Vec<[f32; 3]>,
+    attributes: MeshVertexAttributes,
+    uv_sets: Vec<Vec<[f32; 2]>>,
+    colors: Vec<[f32; 4]>,
+    tangents: Vec<[f32; 4]>,
+    indices: Vec<u32>,
+    bounds: BoundingBox,
+}
+
+#[derive(Serialize, Deserialize)]
+enum MeshVertexAttributes {
+    Position,
+    PositionNormal {
+        normals: Vec<[f32; 3]>,
+    },
+    PositionNormalUv {
+        normals: Vec<[f32; 3]>,
+        uvs: Vec<[f32; 2]>,
+    },
+}
+
+#[derive(Serialize, Deserialize)]
+enum MeshLodPayload {
+    None,
+    Embedded(Vec<MeshLodLevelPayload>),
+    Reference(Vec<f32>),
+}
+
+#[derive(Serialize, Deserialize)]
+struct MeshLodLevelPayload {
+    mesh: MeshBodyPayload,
+    screen_threshold: f32,
+}
+
+impl From<&Mesh> for MeshPayload {
+    fn from(mesh: &Mesh) -> Self {
+        let lods = if mesh.lods.is_empty() {
+            MeshLodPayload::None
+        } else {
+            MeshLodPayload::Embedded(mesh.lods.iter().map(Into::into).collect())
+        };
+        Self {
+            base: mesh.into(),
+            lods,
         }
     }
 }
 
-/// An empty mesh body used as a placeholder for reference-only LOD
-/// levels, whose real geometry is loaded from a separate subasset.
-fn empty_mesh() -> Mesh {
-    Mesh {
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: Vec::new(),
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
+impl From<MeshPayload> for Mesh {
+    fn from(payload: MeshPayload) -> Self {
+        let mut mesh = Mesh::from(payload.base);
+        mesh.lods = match payload.lods {
+            MeshLodPayload::None => Vec::new(),
+            MeshLodPayload::Embedded(levels) => levels.into_iter().map(Into::into).collect(),
+            MeshLodPayload::Reference(thresholds) => {
+                thresholds.into_iter().map(reference_lod).collect()
+            }
+        };
+        mesh
+    }
+}
+
+impl From<&Mesh> for MeshBodyPayload {
+    fn from(mesh: &Mesh) -> Self {
+        let attributes = match mesh.vertex_format {
+            VertexFormat::Position => MeshVertexAttributes::Position,
+            VertexFormat::PositionNormal => MeshVertexAttributes::PositionNormal {
+                normals: mesh.normals.clone(),
+            },
+            VertexFormat::PositionNormalUv => MeshVertexAttributes::PositionNormalUv {
+                normals: mesh.normals.clone(),
+                uvs: mesh.uvs.clone(),
+            },
+        };
+        Self {
+            positions: mesh.positions.clone(),
+            attributes,
+            uv_sets: mesh.uv_sets.clone(),
+            colors: mesh.colors.clone(),
+            tangents: mesh.tangents.clone(),
+            indices: mesh.indices.clone(),
+            bounds: mesh.bounds.clone(),
+        }
+    }
+}
+
+impl From<MeshBodyPayload> for Mesh {
+    fn from(payload: MeshBodyPayload) -> Self {
+        let (vertex_format, normals, uvs) = match payload.attributes {
+            MeshVertexAttributes::Position => (VertexFormat::Position, Vec::new(), Vec::new()),
+            MeshVertexAttributes::PositionNormal { normals } => {
+                (VertexFormat::PositionNormal, normals, Vec::new())
+            }
+            MeshVertexAttributes::PositionNormalUv { normals, uvs } => {
+                (VertexFormat::PositionNormalUv, normals, uvs)
+            }
+        };
+        Self {
+            positions: payload.positions,
+            normals,
+            uvs,
+            uv_sets: payload.uv_sets,
+            colors: payload.colors,
+            tangents: payload.tangents,
+            indices: payload.indices,
+            bounds: payload.bounds,
+            vertex_format,
+            lods: Vec::new(),
+        }
+    }
+}
+
+impl From<&LodLevel> for MeshLodLevelPayload {
+    fn from(level: &LodLevel) -> Self {
+        Self {
+            mesh: (&level.mesh).into(),
+            screen_threshold: level.screen_threshold,
+        }
+    }
+}
+
+impl From<MeshLodLevelPayload> for LodLevel {
+    fn from(level: MeshLodLevelPayload) -> Self {
+        Self {
+            mesh: level.mesh.into(),
+            screen_threshold: level.screen_threshold,
+        }
+    }
+}
+
+fn reference_lod(screen_threshold: f32) -> LodLevel {
+    LodLevel {
+        mesh: Mesh {
+            positions: Vec::new(),
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: Vec::new(),
+            bounds: BoundingBox {
+                min: [0.0; 3],
+                max: [0.0; 3],
+            },
+            vertex_format: VertexFormat::Position,
+            lods: Vec::new(),
         },
-        vertex_format: VertexFormat::Position,
-        lods: Vec::new(),
+        screen_threshold,
     }
 }
 
-/// Decode a single mesh body (format byte through bounds) starting at
-/// `*offset`, advancing it past the body. The returned mesh has an empty
-/// `lods` field; callers populate LODs separately. This mirrors the bytes
-/// written by `encode_mesh_body`.
-fn decode_mesh_body(bytes: &[u8], offset: &mut usize) -> Result<Mesh, AssetError> {
-    if *offset + 4 > bytes.len() {
-        return Err(AssetError::Deserialize("truncated mesh body header".into()));
-    }
-    let format_byte = bytes[*offset];
-    let vertex_format = match format_byte {
-        0 => VertexFormat::Position,
-        1 => VertexFormat::PositionNormal,
-        2 => VertexFormat::PositionNormalUv,
-        _ => {
-            return Err(AssetError::Deserialize(format!(
-                "unknown vertex format: {format_byte}"
-            )))
-        }
-    };
-    // Skip the format byte plus 3 bytes of alignment padding.
-    *offset += 4;
-
-    let vertex_count = read_u32(bytes, offset)? as usize;
-    let index_count = read_u32(bytes, offset)? as usize;
-    let tangent_count = read_u32(bytes, offset)? as usize;
-    let color_count = read_u32(bytes, offset)? as usize;
-    let uv_set_count = read_u32(bytes, offset)? as usize;
-
-    let positions = read_f32x3_array(bytes, offset, vertex_count)?;
-
-    let normals = if matches!(
-        vertex_format,
-        VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-    ) {
-        read_f32x3_array(bytes, offset, vertex_count)?
-    } else {
-        Vec::new()
-    };
-
-    let uvs = if vertex_format == VertexFormat::PositionNormalUv {
-        read_f32x2_array(bytes, offset, vertex_count)?
-    } else {
-        Vec::new()
-    };
-
-    let tangents = read_f32x4_array(bytes, offset, tangent_count)?;
-    let colors = read_f32x4_array(bytes, offset, color_count)?;
-    let mut uv_sets = Vec::with_capacity(uv_set_count);
-    for _ in 0..uv_set_count {
-        let count = read_u32(bytes, offset)? as usize;
-        uv_sets.push(read_f32x2_array(bytes, offset, count)?);
-    }
-    let indices = read_u32_array(bytes, offset, index_count)?;
-
-    if *offset + 24 > bytes.len() {
-        return Err(AssetError::Deserialize("missing bounds data".into()));
-    }
-    let min = read_f32x3(bytes, offset);
-    let max = read_f32x3(bytes, offset);
-    let bounds = BoundingBox { min, max };
-
-    Ok(Mesh {
-        positions,
-        normals,
-        uvs,
-        uv_sets,
-        colors,
-        tangents,
-        indices,
-        bounds,
-        vertex_format,
-        lods: Vec::new(),
-    })
-}
-
-fn read_f32x3(bytes: &[u8], offset: &mut usize) -> [f32; 3] {
-    let x = f32::from_le_bytes([
-        bytes[*offset],
-        bytes[*offset + 1],
-        bytes[*offset + 2],
-        bytes[*offset + 3],
-    ]);
-    let y = f32::from_le_bytes([
-        bytes[*offset + 4],
-        bytes[*offset + 5],
-        bytes[*offset + 6],
-        bytes[*offset + 7],
-    ]);
-    let z = f32::from_le_bytes([
-        bytes[*offset + 8],
-        bytes[*offset + 9],
-        bytes[*offset + 10],
-        bytes[*offset + 11],
-    ]);
-    *offset += 12;
-    [x, y, z]
-}
-
-fn read_u32(bytes: &[u8], offset: &mut usize) -> Result<u32, AssetError> {
-    if *offset + 4 > bytes.len() {
-        return Err(AssetError::Deserialize("truncated mesh header".into()));
-    }
-    let value = u32::from_le_bytes([
-        bytes[*offset],
-        bytes[*offset + 1],
-        bytes[*offset + 2],
-        bytes[*offset + 3],
-    ]);
-    *offset += 4;
-    Ok(value)
-}
-
-/// Read a single little-endian `f32` at `*offset`, advancing past it.
-/// `what` names the field for the truncation error message.
-fn read_f32(bytes: &[u8], offset: &mut usize, what: &str) -> Result<f32, AssetError> {
-    if *offset + 4 > bytes.len() {
-        return Err(AssetError::Deserialize(what.into()));
-    }
-    let value = f32::from_le_bytes([
-        bytes[*offset],
-        bytes[*offset + 1],
-        bytes[*offset + 2],
-        bytes[*offset + 3],
-    ]);
-    *offset += 4;
-    Ok(value)
-}
-
-fn read_f32x3_array(
-    bytes: &[u8],
-    offset: &mut usize,
-    count: usize,
-) -> Result<Vec<[f32; 3]>, AssetError> {
-    let needed = count * 12;
-    if *offset + needed > bytes.len() {
-        return Err(AssetError::Deserialize(
-            "truncated position/normal data".into(),
-        ));
-    }
-    let mut result = Vec::with_capacity(count);
-    for _ in 0..count {
-        result.push(read_f32x3(bytes, offset));
-    }
-    Ok(result)
-}
-
-fn read_f32x4_array(
-    bytes: &[u8],
-    offset: &mut usize,
-    count: usize,
-) -> Result<Vec<[f32; 4]>, AssetError> {
-    let needed = count * 16;
-    if *offset + needed > bytes.len() {
-        return Err(AssetError::Deserialize("truncated f32x4 data".into()));
-    }
-    let mut result = Vec::with_capacity(count);
-    for _ in 0..count {
-        let x = f32::from_le_bytes([
-            bytes[*offset],
-            bytes[*offset + 1],
-            bytes[*offset + 2],
-            bytes[*offset + 3],
-        ]);
-        let y = f32::from_le_bytes([
-            bytes[*offset + 4],
-            bytes[*offset + 5],
-            bytes[*offset + 6],
-            bytes[*offset + 7],
-        ]);
-        let z = f32::from_le_bytes([
-            bytes[*offset + 8],
-            bytes[*offset + 9],
-            bytes[*offset + 10],
-            bytes[*offset + 11],
-        ]);
-        let w = f32::from_le_bytes([
-            bytes[*offset + 12],
-            bytes[*offset + 13],
-            bytes[*offset + 14],
-            bytes[*offset + 15],
-        ]);
-        *offset += 16;
-        result.push([x, y, z, w]);
-    }
-    Ok(result)
-}
-
-fn read_f32x2_array(
-    bytes: &[u8],
-    offset: &mut usize,
-    count: usize,
-) -> Result<Vec<[f32; 2]>, AssetError> {
-    let needed = count * 8;
-    if *offset + needed > bytes.len() {
-        return Err(AssetError::Deserialize("truncated UV data".into()));
-    }
-    let mut result = Vec::with_capacity(count);
-    for _ in 0..count {
-        let u = f32::from_le_bytes([
-            bytes[*offset],
-            bytes[*offset + 1],
-            bytes[*offset + 2],
-            bytes[*offset + 3],
-        ]);
-        let v = f32::from_le_bytes([
-            bytes[*offset + 4],
-            bytes[*offset + 5],
-            bytes[*offset + 6],
-            bytes[*offset + 7],
-        ]);
-        *offset += 8;
-        result.push([u, v]);
-    }
-    Ok(result)
-}
-
-fn read_u32_array(bytes: &[u8], offset: &mut usize, count: usize) -> Result<Vec<u32>, AssetError> {
-    let needed = count * 4;
-    if *offset + needed > bytes.len() {
-        return Err(AssetError::Deserialize("truncated index data".into()));
-    }
-    let mut result = Vec::with_capacity(count);
-    for _ in 0..count {
-        let v = u32::from_le_bytes([
-            bytes[*offset],
-            bytes[*offset + 1],
-            bytes[*offset + 2],
-            bytes[*offset + 3],
-        ]);
-        *offset += 4;
-        result.push(v);
-    }
-    Ok(result)
-}
-
-/// Serialize a Mesh into the binary format that MeshLoader can read.
-///
-/// The sole ACM1 envelope records whether the trailing LOD data is absent or
-/// embeds complete level geometry.
+/// Serialize a mesh into the typed payload envelope that [`MeshLoader`] reads.
 pub fn encode_mesh(mesh: &Mesh) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(encoded_mesh_len(mesh));
-    buf.extend_from_slice(MESH_MAGIC);
-    let lod_section = if mesh.lods.is_empty() {
-        LodSection::None
-    } else {
-        LodSection::Embedded
-    };
-    buf.push(lod_section as u8);
-    buf.extend_from_slice(&[0, 0, 0]);
-    encode_mesh_body(mesh, &mut buf);
-    if matches!(lod_section, LodSection::Embedded) {
-        buf.extend_from_slice(&(mesh.lods.len() as u32).to_le_bytes());
-        for level in &mesh.lods {
-            buf.extend_from_slice(&level.screen_threshold.to_le_bytes());
-            encode_mesh_body(&level.mesh, &mut buf);
-        }
-    }
-    buf
+    typed_payload::encode(MESH_PAYLOAD_TYPE, &MeshPayload::from(mesh))
 }
 
-/// Serialize a base mesh plus a reference-only LOD table into ACM1.
+/// Serialize a base mesh plus a reference-only LOD table into a typed payload.
 ///
-/// The base mesh's own geometry is written, but its `lods` field is ignored:
-/// instead, `thresholds` becomes a reference table of one `screen_threshold`
-/// per LOD level with NO embedded geometry. The geometry for each level is
-/// expected to live in a separate subasset; this keeps the base asset small
-/// and avoids duplicating decimated meshes. Decoding repopulates
-/// `Mesh::lods` with `thresholds.len()` threshold-only placeholder levels so
-/// the runtime can read the LOD count from `mesh.lods.len()`.
+/// The base mesh's own geometry is written, but its `lods` field is ignored.
+/// Each threshold represents geometry stored in a separate subasset.
 pub fn encode_mesh_with_lod_refs(base: &Mesh, thresholds: &[f32]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(encoded_mesh_with_lod_refs_len(base, thresholds.len()));
-    buf.extend_from_slice(MESH_MAGIC);
-    buf.push(LodSection::Reference as u8);
-    buf.extend_from_slice(&[0, 0, 0]);
-    encode_mesh_body(base, &mut buf);
-    buf.extend_from_slice(&(thresholds.len() as u32).to_le_bytes());
-    for threshold in thresholds {
-        buf.extend_from_slice(&threshold.to_le_bytes());
-    }
-    buf
-}
-
-fn encoded_mesh_len(mesh: &Mesh) -> usize {
-    let body_len = encoded_mesh_body_len(mesh);
-    if mesh.lods.is_empty() {
-        MESH_ENVELOPE_SIZE + body_len
-    } else {
-        MESH_ENVELOPE_SIZE
-            + body_len
-            + 4
-            + mesh
-                .lods
-                .iter()
-                .map(|level| 4 + encoded_mesh_body_len(&level.mesh))
-                .sum::<usize>()
-    }
-}
-
-fn encoded_mesh_with_lod_refs_len(base: &Mesh, threshold_count: usize) -> usize {
-    MESH_ENVELOPE_SIZE + encoded_mesh_body_len(base) + 4 + threshold_count * 4
-}
-
-fn encoded_mesh_body_len(mesh: &Mesh) -> usize {
-    let normal_bytes = if matches!(
-        mesh.vertex_format,
-        VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-    ) {
-        mesh.normals.len() * 12
-    } else {
-        0
+    let payload = MeshPayload {
+        base: base.into(),
+        lods: MeshLodPayload::Reference(thresholds.to_vec()),
     };
-    let uv_bytes = if mesh.vertex_format == VertexFormat::PositionNormalUv {
-        mesh.uvs.len() * 8
-    } else {
-        0
-    };
-    let uv_set_bytes = mesh
-        .uv_sets
-        .iter()
-        .map(|uv_set| 4 + uv_set.len() * 8)
-        .sum::<usize>();
-
-    24 + mesh.positions.len() * 12
-        + normal_bytes
-        + uv_bytes
-        + mesh.tangents.len() * 16
-        + mesh.colors.len() * 16
-        + uv_set_bytes
-        + mesh.indices.len() * 4
-        + 24
-}
-
-/// Append a mesh body (format byte through bounds, no magic, no LOD section)
-/// to `buf`. This is the unit that `decode_mesh_body` reads back.
-fn encode_mesh_body(mesh: &Mesh, buf: &mut Vec<u8>) {
-    let format_byte: u8 = match mesh.vertex_format {
-        VertexFormat::Position => 0,
-        VertexFormat::PositionNormal => 1,
-        VertexFormat::PositionNormalUv => 2,
-    };
-    buf.push(format_byte);
-    buf.extend_from_slice(&[0, 0, 0]); // padding to align
-
-    buf.extend_from_slice(&(mesh.positions.len() as u32).to_le_bytes());
-    buf.extend_from_slice(&(mesh.indices.len() as u32).to_le_bytes());
-    buf.extend_from_slice(&(mesh.tangents.len() as u32).to_le_bytes());
-    buf.extend_from_slice(&(mesh.colors.len() as u32).to_le_bytes());
-    buf.extend_from_slice(&(mesh.uv_sets.len() as u32).to_le_bytes());
-
-    for p in &mesh.positions {
-        for f in p {
-            buf.extend_from_slice(&f.to_le_bytes());
-        }
-    }
-
-    if matches!(
-        mesh.vertex_format,
-        VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
-    ) {
-        for n in &mesh.normals {
-            for f in n {
-                buf.extend_from_slice(&f.to_le_bytes());
-            }
-        }
-    }
-
-    if mesh.vertex_format == VertexFormat::PositionNormalUv {
-        for uv in &mesh.uvs {
-            for f in uv {
-                buf.extend_from_slice(&f.to_le_bytes());
-            }
-        }
-    }
-
-    for tangent in &mesh.tangents {
-        for f in tangent {
-            buf.extend_from_slice(&f.to_le_bytes());
-        }
-    }
-    for color in &mesh.colors {
-        for f in color {
-            buf.extend_from_slice(&f.to_le_bytes());
-        }
-    }
-    for uv_set in &mesh.uv_sets {
-        buf.extend_from_slice(&(uv_set.len() as u32).to_le_bytes());
-        for uv in uv_set {
-            for f in uv {
-                buf.extend_from_slice(&f.to_le_bytes());
-            }
-        }
-    }
-
-    for idx in &mesh.indices {
-        buf.extend_from_slice(&idx.to_le_bytes());
-    }
-
-    for f in &mesh.bounds.min {
-        buf.extend_from_slice(&f.to_le_bytes());
-    }
-    for f in &mesh.bounds.max {
-        buf.extend_from_slice(&f.to_le_bytes());
-    }
+    typed_payload::encode(MESH_PAYLOAD_TYPE, &payload)
 }
 
 // ---------------------------------------------------------------------------
