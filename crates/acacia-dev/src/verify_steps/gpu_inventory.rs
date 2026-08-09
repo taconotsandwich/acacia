@@ -354,6 +354,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                     "plugin::tests::plugin_preserves_an_injected_device_and_stores",
                     "plugin::tests::try_build_reports_failure_or_inserts_resources",
                     "render_texture::tests::create_with_gpu_allocates_and_destroy_releases_texture",
+                    "render_texture::tests::multisampled_render_texture_omits_the_copy_usages",
                     "runtime_texture::tests::cpu_destroy_rejects_gpu_backed_texture",
                     "sampler_cache::tests::different_desc_different_handle",
                     "sampler_cache::tests::sampler_dedup",
