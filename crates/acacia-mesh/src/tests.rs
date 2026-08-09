@@ -246,7 +246,7 @@ fn mesh_vertex_and_index_count() {
 #[test]
 fn mesh_loader_extensions() {
     let loader = MeshLoader;
-    assert_eq!(loader.extensions(), &["mesh"]);
+    assert_eq!(loader.extensions(), &["acaciadata"]);
 }
 
 #[test]

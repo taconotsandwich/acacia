@@ -42,8 +42,8 @@
 //!
 //! ```text
 //! <primary>                     # first of: mesh 0, else skeleton, else material 0, else node file
-//! mesh/{i}.mesh                 # each non-primary mesh split (one per material slot / primitive)
-//! lod/{j}.mesh                  # generated LOD levels, namespaced under their owning mesh's id
+//! mesh/{i}.acaciadata           # each non-primary mesh split (one per material slot / primitive)
+//! lod/{j}.acaciadata            # generated LOD levels, namespaced under their owning mesh's id
 //! skeleton.acaciadata           # the shared skeleton (typed payload envelope)
 //! animation/{i}.acaciadata      # one clip per FBX take / glTF animation
 //! animation/graph.acaciadata    # a play-clip-0 graph wiring skeleton + clip 0

@@ -122,7 +122,7 @@ pub fn emit_model(
                 primary_written = true;
                 (ctx.asset_id(), None)
             } else {
-                let fragment = format!("mesh/{index}.mesh");
+                let fragment = format!("mesh/{index}.acaciadata");
                 (ctx.subasset_id(&fragment)?, Some(fragment))
             };
 
@@ -141,9 +141,9 @@ pub fn emit_model(
             let mut lod_outputs = Vec::with_capacity(levels.len());
             for (level_index, level) in levels.iter().enumerate() {
                 let registry_fragment = if index == 0 {
-                    format!("lod/{level_index}.mesh")
+                    format!("lod/{level_index}.acaciadata")
                 } else {
-                    format!("mesh/{index}.mesh/lod/{level_index}.mesh")
+                    format!("mesh/{index}.acaciadata/lod/{level_index}.acaciadata")
                 };
                 let lod_id = ctx.subasset_id(&registry_fragment)?;
                 lod_outputs.push(write_output(

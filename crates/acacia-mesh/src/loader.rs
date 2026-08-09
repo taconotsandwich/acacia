@@ -15,6 +15,6 @@ impl AssetLoader for MeshLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["mesh"]
+        &["acaciadata"]
     }
 }
