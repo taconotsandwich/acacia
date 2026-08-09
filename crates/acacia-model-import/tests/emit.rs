@@ -475,7 +475,7 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     assert_eq!(node_output.asset_id, node_id);
     assert_eq!(
         std::path::Path::new(&node_output.output_path),
-        output_dir.join(format!("{node_id}.bin")),
+        output_dir.join(format!("{node_id}.acaciadata")),
         "node.acacia bytes must be written beneath the request output directory"
     );
 
