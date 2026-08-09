@@ -17,7 +17,7 @@ impl Importer for ObjImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "obj",
-            acacia_obj::OBJ_IMPORTER_V1,
+            acacia_obj::OBJ_IMPORTER_ALGORITHM,
             "acacia-import-obj",
             ["obj"],
             ImportStage::Aggregate,

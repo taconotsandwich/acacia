@@ -37,9 +37,9 @@ impl Importer for GltfImporter {
         ImporterMetadata::new(
             "gltf",
             if self.animation_enabled && cfg!(feature = "acacia-animation3d") {
-                acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
+                acacia_gltf::GLTF_IMPORTER_ANIMATED_ALGORITHM
             } else {
-                acacia_gltf::GLTF_IMPORTER_STATIC_V1
+                acacia_gltf::GLTF_IMPORTER_STATIC_ALGORITHM
             },
             "acacia-import-gltf",
             ["gltf", "glb"],
@@ -226,12 +226,12 @@ mod tests {
 
         assert_eq!(
             GltfImporter::new(false).metadata().algorithm_version,
-            acacia_gltf::GLTF_IMPORTER_STATIC_V1
+            acacia_gltf::GLTF_IMPORTER_STATIC_ALGORITHM
         );
         #[cfg(feature = "acacia-animation3d")]
         assert_eq!(
             GltfImporter::new(true).metadata().algorithm_version,
-            acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
+            acacia_gltf::GLTF_IMPORTER_ANIMATED_ALGORITHM
         );
 
         assert!(result.outputs.iter().all(|output| !matches!(

@@ -133,24 +133,24 @@ fn importer_modes_participate_in_import_identity() {
             .unwrap()
             .metadata()
             .algorithm_version,
-        "v1-static",
-        "FBX must expose its active V1 asset shape"
+        "typed-payload-static",
+        "FBX must expose its active typed-payload asset shape"
     );
     assert_eq!(
         catalog_entry(&static_service, "gltf")
             .unwrap()
             .metadata()
             .algorithm_version,
-        "v1-static",
-        "glTF must expose its active V1 asset shape"
+        "typed-payload-static",
+        "glTF must expose its active typed-payload asset shape"
     );
     assert_eq!(
         catalog_entry(&static_service, "obj")
             .unwrap()
             .metadata()
             .algorithm_version,
-        "v1",
-        "OBJ must expose its V1 asset shape"
+        "typed-payload",
+        "OBJ must expose its typed-payload asset shape"
     );
 
     let static_mode = catalog_entry(&static_service, "gltf")
@@ -174,7 +174,7 @@ fn importer_modes_participate_in_import_identity() {
         .metadata()
         .algorithm_version
         .clone();
-    assert_eq!(animated_mode, "v1-animation");
+    assert_eq!(animated_mode, "typed-payload-animation");
     assert_ne!(
         static_mode, animated_mode,
         "importer modes must have distinct action provenance"

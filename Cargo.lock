@@ -136,7 +136,6 @@ dependencies = [
  "acacia-physics3d",
  "acacia-reflect",
  "acacia-render3d",
- "bincode",
  "bytemuck",
  "glam 0.30.10",
  "proptest",

@@ -12,6 +12,6 @@ mod local_inputs;
 
 pub use gltf_importer::{
     model_dependencies as gltf_model_dependencies, model_import_capabilities,
-    model_input_files as gltf_model_input_files, GltfImporter, GLTF_IMPORTER_ANIMATED_V1,
-    GLTF_IMPORTER_STATIC_V1,
+    model_input_files as gltf_model_input_files, GltfImporter, GLTF_IMPORTER_ANIMATED_ALGORITHM,
+    GLTF_IMPORTER_STATIC_ALGORITHM,
 };

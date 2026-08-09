@@ -24,9 +24,9 @@ use acacia_model_import::{
 
 use acacia_ufbx::{build_document, resolve_relative, ExternalTexture, ExternalTextures};
 
-/// V1 algorithm variants distinguish the asset shape emitted with animation.
-pub const FBX_IMPORTER_STATIC_V1: &str = "v1-static";
-pub const FBX_IMPORTER_ANIMATED_V1: &str = "v1-animation";
+/// Typed-payload algorithms distinguish the asset shape emitted with animation.
+pub const FBX_IMPORTER_STATIC_ALGORITHM: &str = "typed-payload-static";
+pub const FBX_IMPORTER_ANIMATED_ALGORITHM: &str = "typed-payload-animation";
 
 #[must_use]
 pub const fn model_import_capabilities(animation_enabled: bool) -> ModelImportCapabilities {
@@ -83,9 +83,9 @@ impl Importer for FbxImporter {
         ImporterMetadata::new(
             "fbx",
             if cfg!(feature = "animation") {
-                FBX_IMPORTER_ANIMATED_V1
+                FBX_IMPORTER_ANIMATED_ALGORITHM
             } else {
-                FBX_IMPORTER_STATIC_V1
+                FBX_IMPORTER_STATIC_ALGORITHM
             },
             "acacia-import-fbx",
             ["fbx"],

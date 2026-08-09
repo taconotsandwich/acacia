@@ -28,8 +28,8 @@ use acacia_model_import::{
 
 use acacia_ufbx::{build_document, resolve_relative, ExternalTexture, ExternalTextures};
 
-/// V1 importer algorithm identity for OBJ.
-pub const OBJ_IMPORTER_V1: &str = "v1";
+/// Typed-payload importer algorithm identity for OBJ.
+pub const OBJ_IMPORTER_ALGORITHM: &str = "typed-payload";
 
 #[must_use]
 pub const fn model_import_capabilities() -> ModelImportCapabilities {
@@ -73,7 +73,7 @@ impl Importer for ObjImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "obj",
-            OBJ_IMPORTER_V1,
+            OBJ_IMPORTER_ALGORITHM,
             "acacia-import-obj",
             ["obj"],
             ImportStage::Aggregate,

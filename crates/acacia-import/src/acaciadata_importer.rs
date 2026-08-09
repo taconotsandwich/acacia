@@ -32,7 +32,7 @@ use glam::{Quat, Vec3};
 #[cfg(any(feature = "acacia-animation3d", feature = "acacia-render2d"))]
 use serde::Deserialize;
 
-const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value";
+const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload";
 #[cfg(feature = "acacia-render2d")]
 const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
 #[cfg(feature = "acacia-animation3d")]
