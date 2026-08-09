@@ -16,10 +16,9 @@
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
 //   dotnet/Acacia/Engine/AcaciaNet.cs              -- the public managed API
 //   dotnet/Acacia/Engine/NetSession.cs             -- the session backing
-//   dotnet/Acacia/Engine/AcaciaNetBincode.cs       -- the bincode encoder
+//   dotnet/Acacia/Engine/AcaciaNetPostcard.cs      -- the postcard codec
 
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -439,8 +438,7 @@ public sealed partial class NetworkingIntegrationTests {
         host.StartHost(WebSocketServer((ushort)port));
         host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
         host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
-        byte[] encoded = new byte[4];
-        BinaryPrimitives.WriteUInt32LittleEndian(encoded, 30);
+        byte[] encoded = new byte[] { 30 };
         uint rawStatus = host.SendRaw(
             ClientId.None,
             PingTypeId,

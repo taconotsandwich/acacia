@@ -9,7 +9,6 @@ fn runtime_view_manifest_excludes_authoring_and_encoder_crates() {
         "acacia-graph-view-build =",
         "toml.workspace",
         "toml_edit",
-        "serde.workspace",
     ] {
         assert!(
             !manifest.contains(forbidden),

@@ -101,6 +101,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 criterion.workspace = true
@@ -115,7 +116,7 @@ toml = { workspace = true, features = ["parse"] }
 [[bench]]
 name = "terrain_hot_paths"
 harness = false
-required-features = ["runtime"]
+required-features = ["authoring"]
 
 [[test]]
 name = "directory_loader"
@@ -125,12 +126,12 @@ required-features = ["source"]
 [[test]]
 name = "end_to_end_asset_io"
 path = "tests/end_to_end_asset_io.rs"
-required-features = ["runtime"]
+required-features = ["authoring"]
 
 [[test]]
 name = "end_to_end"
 path = "tests/end_to_end.rs"
-required-features = ["runtime"]
+required-features = ["authoring"]
 
 [[test]]
 name = "ffi"
@@ -140,7 +141,7 @@ required-features = ["ffi", "authoring"]
 [[test]]
 name = "node_descriptor"
 path = "tests/node_descriptor.rs"
-required-features = ["runtime"]
+required-features = ["authoring"]
 
 [[test]]
 name = "shader_parse"
@@ -150,7 +151,7 @@ required-features = ["shader-authoring"]
 [[test]]
 name = "streaming_asset_io"
 path = "tests/streaming_asset_io.rs"
-required-features = ["runtime"]
+required-features = ["authoring"]
 
 [[test]]
 name = "streaming_collider_integration"

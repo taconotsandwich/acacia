@@ -236,7 +236,7 @@ impl AssetLoader for AnimationClip3DLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["animclip"]
+        &["acaciadata"]
     }
 }
 

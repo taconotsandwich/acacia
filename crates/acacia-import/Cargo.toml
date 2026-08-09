@@ -101,7 +101,7 @@ acacia-input = ["acacia-core"]
 acacia-animation3d = [
     "acacia-core",
     "dep:acacia-animation3d",
-    "acacia-animation3d/runtime",
+    "acacia-animation3d/authoring",
     "acacia-gltf?/animation",
     "acacia-fbx?/animation",
 ]

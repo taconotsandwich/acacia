@@ -31,7 +31,7 @@ use acacia_import_support::sprite_settings::{
 };
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "binary-value";
+pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
 
 #[derive(Debug, Default, Deserialize)]
 pub struct SpriteAtlasFile {
@@ -258,13 +258,11 @@ impl Importer for SpriteAtlasImporter {
             .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
-        let cache_bin = ctx.output_path(ctx.asset_id());
-        let cache_bin_path = Path::new(&cache_bin);
-        let cache_parent = cache_bin_path.parent().ok_or_else(|| {
+        let output_path = ctx.output_path(ctx.asset_id());
+        let cache_parent = Path::new(&output_path).parent().ok_or_else(|| {
             AssetRegistryError::Import("atlas cache path has no parent".to_string())
         })?;
         fs::create_dir_all(cache_parent)?;
-        let output_path = cache_parent.join(format!("{}.tex", ctx.asset_id()));
 
         let mut data: Vec<u8> = Vec::new();
         data.extend_from_slice(ATEX_MAGIC);
@@ -282,7 +280,7 @@ impl Importer for SpriteAtlasImporter {
             asset_id: ctx.asset_id(),
             subasset: None,
             type_name: "Texture".to_string(),
-            output_path: output_path.to_string_lossy().to_string(),
+            output_path,
             dependencies: Vec::new(),
         };
 
@@ -298,7 +296,7 @@ impl Importer for SpriteAtlasImporter {
         let mut sub = emit_sprite_outputs(
             ctx,
             ctx.asset_id(),
-            "atlas.atlas",
+            "atlas.acaciadata",
             page_w,
             page_h,
             &emissions,
@@ -614,7 +612,7 @@ path = "ui/*.png"
         let atlas_output = result
             .outputs
             .iter()
-            .find(|o| o.subasset.as_deref() == Some("atlas.atlas"))
+            .find(|o| o.subasset.as_deref() == Some("atlas.acaciadata"))
             .expect("atlas output");
         let atlas_bytes = fs::read(&atlas_output.output_path).expect("read atlas cache");
         let stored: acacia_render2d::sprite_asset::StoredTextureAtlas = acacia_binary::from_value(

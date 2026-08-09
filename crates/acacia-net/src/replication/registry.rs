@@ -51,7 +51,7 @@ pub struct ReplicatedTypeRecord {
     pub wire_id: ReplicatedTypeId,
     pub rust_type_id: ComponentTypeId,
     pub type_name: &'static str,
-    /// Encode a full bincode snapshot of a `T` given a raw column pointer.
+    /// Encode a full postcard snapshot of a `T` given a raw column pointer.
     ///
     /// **W4.5 visibility widening:** now `pub` (was `pub(crate)`) so
     /// sibling modules can invoke it via
@@ -115,7 +115,7 @@ impl ReplicationRegistry {
         self.order.is_empty()
     }
 
-    /// Dump full bincode snapshots of every registered component on
+    /// Dump full postcard snapshots of every registered component on
     /// `entity`, in registration order. Returns `(ReplicatedTypeId,
     /// payload)` pairs ready for inclusion in a `DeltaEntry` (with
     /// `full = true`) or in a `SpawnMessage::payload`.

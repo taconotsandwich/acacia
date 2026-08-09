@@ -82,9 +82,9 @@ public partial class SourceGeneratorTests
         Assert.Contains("public static byte[] Encode(in global::MyGame.Combat.RequestFire message)", source);
         Assert.Contains("public static global::MyGame.Combat.RequestFire Decode(ReadOnlySpan<byte> bytes)", source);
         Assert.Contains("if (!r.IsExhausted)", source);
-        // String encoding uses bincode-compatible WriteString (u64-LE length + UTF-8 bytes).
+        // String encoding uses postcard-compatible WriteString (varint byte length + UTF-8 bytes).
         Assert.Contains("w.WriteString(message.Text);", source);
-        // List<int> encoding uses bincode-compatible u64-LE length prefix.
+        // List<int> encoding uses a postcard-compatible varint length prefix.
         Assert.Contains("w.WriteSeqLen(__c);", source);
         Assert.DoesNotContain("ReplicatedFieldEntry", source, StringComparison.Ordinal);
         Assert.DoesNotContain("NetworkIdentityRequiredScriptIds", source, StringComparison.Ordinal);

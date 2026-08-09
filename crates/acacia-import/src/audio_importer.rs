@@ -178,7 +178,7 @@ impl Importer for AudioImporter {
             AudioImportLoadType::Streaming => AudioClipLoadType::Streaming,
         };
 
-        // Write engine-native audio format into the normal imported .bin cache:
+        // Write engine-native audio format into the normal imported cache:
         //   [4] magic "AAUD"
         //   [4] version (u32 LE)
         //   [4] codec id (u32 LE)
@@ -374,8 +374,7 @@ mod tests {
 
         let result = AudioImporter.execute(&ctx).expect("import should succeed");
 
-        assert!(result.outputs[0].output_path.ends_with(".bin"));
-
+        assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"AAUD");
         let version = u32::from_le_bytes(cached[4..8].try_into().unwrap());

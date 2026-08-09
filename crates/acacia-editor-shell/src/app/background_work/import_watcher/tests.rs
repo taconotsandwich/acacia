@@ -505,7 +505,7 @@ fn action_digest_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
             child_id.to_string(),
             "walk",
             "AnimationClip3D",
-            "assets/hero.glb#animation/1.animclip",
+            "assets/hero.glb#animation/1.acaciadata",
         )
         .with_import_action_sha256("old-model"),
     ];

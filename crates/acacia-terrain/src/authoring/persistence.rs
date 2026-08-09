@@ -68,8 +68,8 @@
 //!
 //! ## Cross-process determinism
 //!
-//! The encoded bytes go through [`encode_tile`] and use the sole v1
-//! tile container shared with the loader and import pipeline.
+//! The encoded bytes go through [`encode_tile`] and use the typed
+//! payload envelope shared with the loader and import pipeline.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

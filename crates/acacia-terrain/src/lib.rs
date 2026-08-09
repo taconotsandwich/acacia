@@ -13,15 +13,10 @@
 //! - [`TerrainDirectoryLoader`]: loader for the sole v1
 //!   `*.acaciadata/terrain.toml` descriptor
 //! - [`TerrainTileDataLoader`]: binary loader producing [`TerrainTileData`]
-//!   from concatenated `THGT`/`TSPL`/`THOL`/`TDTL` chunks (spec sec 9.4)
+//!   from the shared typed payload envelope
 //! - [`StoredTerrainData`], [`StoredTerrainLayer`]: TOML descriptor types
 //!   the loader deserialises before resolving handles
 //!
-//! Later slices add the ECS streaming systems, GPU upload, clipmap
-//! rendering, Rapier collider sync, authoring tools, and the C# wrappers.
-//! LZ4 decompression of tile blobs (spec sec 9.4) is deferred to the
-//! streaming-system slice that wires the asset I/O end-to-end.
-
 /// Hard upper bound on per-tile vertex resolution.
 ///
 /// The spec table caps practical authoring at 1025 vertices per edge.

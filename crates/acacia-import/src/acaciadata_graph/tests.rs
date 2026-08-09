@@ -122,7 +122,7 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
     assert_eq!(result.outputs[2].type_name, "GraphView");
     assert_eq!(
         result.outputs[2].subasset.as_deref(),
-        Some("graph/view.acgv")
+        Some("graph/view.acaciadata")
     );
     let view_bytes = fs::read(&result.outputs[2].output_path).unwrap();
     let view = acacia_graph_view::decode_graph_view_asset(&view_bytes).unwrap();

@@ -38,9 +38,9 @@ impl Importer for FbxImporter {
         ImporterMetadata::new(
             "fbx",
             if self.animation_enabled && cfg!(feature = "acacia-animation3d") {
-                acacia_fbx::FBX_IMPORTER_ANIMATED_V1
+                acacia_fbx::FBX_IMPORTER_ANIMATED_ALGORITHM
             } else {
-                acacia_fbx::FBX_IMPORTER_STATIC_V1
+                acacia_fbx::FBX_IMPORTER_STATIC_ALGORITHM
             },
             "acacia-import-fbx",
             ["fbx"],
@@ -160,7 +160,7 @@ Connections:  {
         let result = FbxImporter::default().execute(&ctx).expect("import fbx");
         let output = &result.outputs[0];
         assert!(Path::new(&output.output_path).exists());
-        assert!(output.output_path.ends_with(".bin"));
+        assert!(output.output_path.ends_with(".acaciadata"));
         assert!(output.dependencies.is_empty());
 
         let bytes = fs::read(&output.output_path).expect("read cached mesh");
@@ -208,12 +208,12 @@ Connections:  {
 
         assert_eq!(
             FbxImporter::new(false).metadata().algorithm_version,
-            acacia_fbx::FBX_IMPORTER_STATIC_V1
+            acacia_fbx::FBX_IMPORTER_STATIC_ALGORITHM
         );
         #[cfg(feature = "acacia-animation3d")]
         assert_eq!(
             FbxImporter::new(true).metadata().algorithm_version,
-            acacia_fbx::FBX_IMPORTER_ANIMATED_V1
+            acacia_fbx::FBX_IMPORTER_ANIMATED_ALGORITHM
         );
 
         assert!(result.outputs.iter().all(|output| !matches!(

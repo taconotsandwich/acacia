@@ -59,7 +59,7 @@ impl AssetLoader for BoneMaskLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acmask", "bonemask"]
+        &["acaciadata"]
     }
 }
 

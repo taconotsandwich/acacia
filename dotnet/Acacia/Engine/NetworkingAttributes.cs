@@ -9,7 +9,7 @@ namespace Acacia.Engine;
 /// <summary>
 /// Marks a struct as a wire-serialisable network message.
 /// The <c>NetworkingGenerator</c> emits a <c>{Type}_Net</c> codec class with
-/// bincode-1.3-compatible Encode / Decode helpers and a deterministic
+/// postcard-compatible Encode / Decode helpers and a deterministic
 /// <c>MessageTypeId</c> (xxh3-64 of the namespace-qualified path).
 /// </summary>
 /// <remarks>

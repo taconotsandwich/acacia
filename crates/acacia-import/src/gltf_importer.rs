@@ -37,9 +37,9 @@ impl Importer for GltfImporter {
         ImporterMetadata::new(
             "gltf",
             if self.animation_enabled && cfg!(feature = "acacia-animation3d") {
-                acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
+                acacia_gltf::GLTF_IMPORTER_ANIMATED_ALGORITHM
             } else {
-                acacia_gltf::GLTF_IMPORTER_STATIC_V1
+                acacia_gltf::GLTF_IMPORTER_STATIC_ALGORITHM
             },
             "acacia-import-gltf",
             ["gltf", "glb"],
@@ -176,7 +176,7 @@ mod tests {
             .expect("import should succeed");
 
         assert!(
-            result.outputs[0].output_path.ends_with(".bin"),
+            result.outputs[0].output_path.ends_with(".acaciadata"),
             "output should be the canonical cache file, got: {}",
             result.outputs[0].output_path,
         );
@@ -226,12 +226,12 @@ mod tests {
 
         assert_eq!(
             GltfImporter::new(false).metadata().algorithm_version,
-            acacia_gltf::GLTF_IMPORTER_STATIC_V1
+            acacia_gltf::GLTF_IMPORTER_STATIC_ALGORITHM
         );
         #[cfg(feature = "acacia-animation3d")]
         assert_eq!(
             GltfImporter::new(true).metadata().algorithm_version,
-            acacia_gltf::GLTF_IMPORTER_ANIMATED_V1
+            acacia_gltf::GLTF_IMPORTER_ANIMATED_ALGORITHM
         );
 
         assert!(result.outputs.iter().all(|output| !matches!(
@@ -351,13 +351,13 @@ mod tests {
             .execute(&ctx)
             .expect("textured glTF import");
 
-        // The embedded texture is emitted as an ATEX sub-asset whose fragment
-        // now carries the `.tex` extension instead of the source `.png`.
+        // The embedded texture is emitted as an ATEX subasset whose fragment
+        // selects the baked-data loader rather than retaining the source PNG.
         let texture = result
             .outputs
             .iter()
-            .find(|o| o.subasset.as_deref() == Some("texture/0.tex"))
-            .expect("embedded texture emitted at texture/0.tex");
+            .find(|output| output.subasset.as_deref() == Some("texture/0.acaciadata"))
+            .expect("embedded texture emitted at texture/0.acaciadata");
         assert_eq!(texture.type_name, "Texture");
 
         let bytes = fs::read(&texture.output_path).expect("read texture sub-asset");
@@ -370,14 +370,14 @@ mod tests {
         // It loads through the same runtime image loader standalone textures
         // use, compressed to the target's codec (BC7).
         let mut load_ctx = LoadContext::new(texture.asset_id);
-        load_ctx.extension = Some("tex".to_string());
+        load_ctx.extension = Some("acaciadata".to_string());
         let image = acacia_image::ImageLoader
             .load(&bytes, &mut load_ctx)
             .expect("embedded texture loads as ATEX");
         assert_eq!(image.format, acacia_image::ImageFormat::Bc7);
         assert!(image.is_data_complete());
 
-        // The co-emitted material references the freshly-minted `.tex` id.
+        // The co-emitted material references the freshly minted texture id.
         let material = result
             .outputs
             .iter()

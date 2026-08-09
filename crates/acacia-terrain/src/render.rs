@@ -519,10 +519,10 @@ fn draw_terrain_passes(
                 // Binding 9: precomputed normal map (spec §5 / §11
                 // `TERRAIN_PRECOMPUTED_NORMALS`). Now wired to the
                 // dedicated `terrain_normal` texture populated by
-                // `upload_tile_normal_map` from a tile blob's `TNRM`
-                // chunk. The vertex stage gates its sample against
+                // `upload_tile_normal_map` from the tile's normal-map
+                // payload. The vertex stage gates its sample against
                 // `frame.use_precomputed_normals` until the first
-                // strict-v1 tile upload completes.
+                // baked tile upload completes.
                 acacia_gpu::api::BindGroupEntry {
                     binding: 9,
                     resource: acacia_gpu::api::BindingResource::TextureView(&terrain_normal_view),

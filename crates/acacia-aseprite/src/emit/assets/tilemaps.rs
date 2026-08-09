@@ -5,9 +5,7 @@ use acacia_core::AssetId;
 use acacia_import_support::compression::{
     bake_atex_texture, target_texture_format, AtexBakeOptions,
 };
-use acacia_import_support::sprite_emit::{
-    cache_path_for_subasset, emit_sprite_outputs, encode_stored,
-};
+use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 use acacia_render2d::Rect2;
 use acacia_tilemap::tileset::{StoredTileDef, StoredTileset};
@@ -202,9 +200,9 @@ pub(super) fn emit_tilemaps(
                 (0, 0, Vec::new())
             };
             let bytes = TileData::from_tiles(cells).to_bytes();
-            let fragment = format!("tilemap/{layer_index:04}/frame/{frame:04}.bin");
+            let fragment = format!("tilemap/{layer_index:04}/frame/{frame:04}.acaciadata");
             let asset_id = derived_asset_id(ctx, &fragment)?;
-            let path = cache_path_for_subasset(ctx, asset_id, "bin");
+            let path = ctx.output_path(asset_id);
             write_file(&path, &bytes)?;
             outputs.push(ImportOutput {
                 asset_id,
@@ -322,7 +320,7 @@ pub(super) fn emit_tilesets(
         let source = crate::composite::decode_image(document, 0, image, false)?;
         let mut sheet =
             build_native_tileset_sheet(&source, tileset, plan, ctx.target().max_texture_size())?;
-        let texture_fragment = format!("tileset/{index:04}/texture.tex");
+        let texture_fragment = format!("tileset/{index:04}/texture.acaciadata");
         let texture_id = derived_asset_id(ctx, &texture_fragment)?;
         let rgba = std::mem::take(&mut sheet.rgba);
         let baked = bake_atex_texture(
@@ -344,7 +342,7 @@ pub(super) fn emit_tilesets(
                 tileset.id
             )));
         }
-        let texture_path = cache_path_for_subasset(ctx, texture_id, "tex");
+        let texture_path = ctx.output_path(texture_id);
         write_file(&texture_path, &baked.atex)?;
         outputs.push(ImportOutput {
             asset_id: texture_id,
@@ -395,7 +393,7 @@ pub(super) fn emit_tilesets(
                 }
             })
             .collect::<Vec<_>>();
-        let atlas_fragment = format!("tileset/{index:04}/atlas.atlas");
+        let atlas_fragment = format!("tileset/{index:04}/atlas.acaciadata");
         outputs.extend(
             emit_sprite_outputs(
                 ctx,
@@ -426,9 +424,9 @@ pub(super) fn emit_tilesets(
                 tileset.id
             ))
         })?;
-        let fragment = format!("tileset/{index:04}.tileset");
+        let fragment = format!("tileset/{index:04}.acaciadata");
         let asset_id = derived_asset_id(ctx, &fragment)?;
-        let path = cache_path_for_subasset(ctx, asset_id, "tileset");
+        let path = ctx.output_path(asset_id);
         write_file(&path, &bytes)?;
         outputs.push(ImportOutput {
             asset_id,

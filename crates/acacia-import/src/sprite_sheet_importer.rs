@@ -47,7 +47,7 @@ use acacia_import_support::sprite_emit::{
 use acacia_import_support::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "binary-value";
+pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
 
 #[derive(Debug, Deserialize)]
 pub struct SpriteSheetDescriptor {
@@ -227,13 +227,11 @@ impl Importer for SpriteSheetImporter {
         .map_err(AssetRegistryError::Import)?;
         let pixel_format = mip.format;
 
-        let cache_bin = ctx.output_path(ctx.asset_id());
-        let cache_bin_path = Path::new(&cache_bin);
-        let cache_parent = cache_bin_path.parent().ok_or_else(|| {
+        let texture_path = ctx.output_path(ctx.asset_id());
+        let cache_parent = Path::new(&texture_path).parent().ok_or_else(|| {
             AssetRegistryError::Import("sprite-sheet cache path has no parent".to_string())
         })?;
         fs::create_dir_all(cache_parent)?;
-        let texture_path = cache_parent.join(format!("{}.tex", ctx.asset_id()));
 
         let mut tex_data: Vec<u8> = Vec::new();
         tex_data.extend_from_slice(ATEX_MAGIC);
@@ -251,7 +249,7 @@ impl Importer for SpriteSheetImporter {
             asset_id: ctx.asset_id(),
             subasset: None,
             type_name: "Texture".to_string(),
-            output_path: texture_path.to_string_lossy().to_string(),
+            output_path: texture_path,
             dependencies: Vec::new(),
         };
 
@@ -266,7 +264,7 @@ impl Importer for SpriteSheetImporter {
         let mut sprite_and_atlas = emit_sprite_outputs(
             ctx,
             ctx.asset_id(),
-            "atlas.atlas",
+            "atlas.acaciadata",
             image_w,
             image_h,
             &emissions,

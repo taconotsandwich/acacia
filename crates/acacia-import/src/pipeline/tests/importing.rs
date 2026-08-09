@@ -76,7 +76,7 @@ repeat_count = 0
 direction = "forward"
 
 [[frames]]
-sprite = "project://assets/textures/sheet.png#sprite/idle.sprite"
+sprite = "project://assets/textures/sheet.png#sprite/idle.acaciadata"
 duration = 1.0
 "#,
     )
@@ -280,7 +280,7 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
         .import_file(&unrelated_path)
         .expect("unrelated import");
 
-    let child_path = "assets/hero.shrink#child/0.tex";
+    let child_path = "assets/hero.shrink#child/0.acaciadata";
     let child_id = pipeline
         .registry()
         .lookup_by_path(child_path)
@@ -289,7 +289,7 @@ fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
     let child_cache = resolved_output_path(&pipeline, child_id);
     let unrelated_child_id = pipeline
         .registry()
-        .lookup_by_path("assets/other.shrink#child/0.tex")
+        .lookup_by_path("assets/other.shrink#child/0.acaciadata")
         .expect("unrelated child")
         .id();
     let unrelated_cache = resolved_output_path(&pipeline, unrelated_child_id);

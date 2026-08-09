@@ -16,10 +16,9 @@
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
 //   dotnet/Acacia/Engine/AcaciaNet.cs              -- the public managed API
 //   dotnet/Acacia/Engine/NetSession.cs             -- the session backing
-//   dotnet/Acacia/Engine/AcaciaNetBincode.cs       -- the bincode encoder
+//   dotnet/Acacia/Engine/AcaciaNetPostcard.cs      -- the postcard codec
 
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -39,7 +38,7 @@ namespace Acacia.Engine.Tests;
 // ---------------------------------------------------------------------------
 // Test message types. These mirror the Rust smoke example's `Ping` / `Pong`
 // (see crates/acacia-net/examples/smoke.rs). Field order is preserved so the
-// bincode wire layout matches byte-for-byte.
+// postcard wire layout matches byte-for-byte.
 //
 // The C# source generator (NetworkingGenerator) emits the per-type registry
 // entries for any [NetMessage] struct in the consuming project. As of
@@ -383,7 +382,7 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
 
     private static int PingEncode(in Ping value, Span<byte> dest)
     {
-        BincodeWriter w = new BincodeWriter(8);
+        PostcardWriter w = new PostcardWriter(8);
         w.WriteU32(value.Seq);
         ReadOnlySpan<byte> bytes = w.AsSpan();
         bytes.CopyTo(dest);
@@ -392,15 +391,22 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
 
     private static bool PingDecode(ReadOnlySpan<byte> payload, out Ping value)
     {
-        if (payload.Length < 4) { value = default; return false; }
-        BincodeReader r = new BincodeReader(payload);
-        value = new Ping { Seq = r.ReadU32() };
-        return true;
+        try
+        {
+            PostcardReader r = new PostcardReader(payload);
+            value = new Ping { Seq = r.ReadU32() };
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            value = default;
+            return false;
+        }
     }
 
     private static int PongEncode(in Pong value, Span<byte> dest)
     {
-        BincodeWriter w = new BincodeWriter(8);
+        PostcardWriter w = new PostcardWriter(8);
         w.WriteU32(value.Seq);
         ReadOnlySpan<byte> bytes = w.AsSpan();
         bytes.CopyTo(dest);
@@ -409,17 +415,24 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
 
     private static bool PongDecode(ReadOnlySpan<byte> payload, out Pong value)
     {
-        if (payload.Length < 4) { value = default; return false; }
-        BincodeReader r = new BincodeReader(payload);
-        value = new Pong { Seq = r.ReadU32() };
-        return true;
+        try
+        {
+            PostcardReader r = new PostcardReader(payload);
+            value = new Pong { Seq = r.ReadU32() };
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            value = default;
+            return false;
+        }
     }
 
     // -----------------------------------------------------------------------
     // (3) Wire compatibility tests -- pure managed, no FFI required.
     //
     // These are the highest-confidence portion of the suite: they prove the
-    // C# bincode encoder and the C# XxHash3 implementation produce
+    // C# postcard encoder and the C# XxHash3 implementation produce
     // byte-identical output to the Rust side for fixed inputs. The Rust
     // side is locked at crates/acacia-net/src/core/message.rs::
     // message_type_id_snapshot_locked_value -- if either C# or Rust drifts,
@@ -427,23 +440,23 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void WireCompat_Ping_BincodeMatchesLittleEndianU32()
+    public void WireCompat_Ping_PostcardMatchesVarintU32()
     {
-        // Rust:  bincode::serialize(&Ping { seq: 42 }) -> [42, 0, 0, 0]
-        // The bincode 1.x default config uses fixed-width little-endian
-        // integers with no length prefix for struct fields.
+        // Rust:  postcard::to_allocvec(&Ping { seq: 42 }) -> [42]
+        // postcard encodes unsigned integers as LEB128 varints, so a u32
+        // below 128 costs a single byte and struct fields carry no framing.
         byte[] csharpBytes = PingEncode42();
-        Assert.Equal(new byte[] { 42, 0, 0, 0 }, csharpBytes);
+        Assert.Equal(new byte[] { 42 }, csharpBytes);
     }
 
     [Fact]
-    public void WireCompat_Pong_BincodeMatchesLittleEndianU32()
+    public void WireCompat_Pong_PostcardMatchesVarintU32()
     {
         Pong pong = new Pong { Seq = 7 };
         byte[] buf = new byte[16];
         int written = PongEncode(in pong, buf);
         byte[] csharpBytes = buf[..written];
-        Assert.Equal(new byte[] { 7, 0, 0, 0 }, csharpBytes);
+        Assert.Equal(new byte[] { 7 }, csharpBytes);
     }
 
     [Fact]

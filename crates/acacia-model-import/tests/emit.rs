@@ -298,19 +298,19 @@ fn fragment_strings_and_ids_and_primary_rule() {
         *output
     };
 
-    let mesh1 = expect("mesh/1.mesh");
+    let mesh1 = expect("mesh/1.acaciadata");
     assert_eq!(mesh1.type_name, "Mesh");
-    let skeleton = expect("skeleton.acskeleton");
+    let skeleton = expect("skeleton.acaciadata");
     assert_eq!(skeleton.type_name, "Skeleton");
-    expect("animation/0.animclip");
-    expect("animation/1.animclip");
+    expect("animation/0.acaciadata");
+    expect("animation/1.acaciadata");
     let material0 = expect("material/0.acaciadata");
     assert_eq!(material0.type_name, "PbrMaterial");
     expect("material/1.acaciadata");
     let texture = expect("texture/0.png");
     assert_eq!(texture.type_name, "Texture");
-    expect("skin/0.acskin");
-    expect("morph/0.acmorph");
+    expect("skin/0.acaciadata");
+    expect("morph/0.acaciadata");
     let diagnostics = expect("diagnostics/fbx-import.txt");
     assert_eq!(diagnostics.type_name, "TextAsset");
     let node = expect("node.acacia");
@@ -325,10 +325,10 @@ fn fragment_strings_and_ids_and_primary_rule() {
     assert_eq!(clip_count, 2);
 
     // The graph is wired to clip 0 (and the skeleton) only.
-    let graph = expect("animation/0.acanimgraph");
+    let graph = expect("animation/graph.acaciadata");
     assert_eq!(graph.type_name, "AnimationGraph");
-    let skeleton_id = AssetId::subasset(asset_id, "skeleton.acskeleton");
-    let clip0_id = AssetId::subasset(asset_id, "animation/0.animclip");
+    let skeleton_id = AssetId::subasset(asset_id, "skeleton.acaciadata");
+    let clip0_id = AssetId::subasset(asset_id, "animation/0.acaciadata");
     assert_eq!(graph.dependencies, vec![skeleton_id, clip0_id]);
 
     // The material references the embedded texture as a dependency.
@@ -396,14 +396,17 @@ fn lod_ids_derive_from_source_id_and_canonical_registry_fragment() {
     // Every LOD id derives from the source asset and its complete canonical
     // registry fragment.
     let ids: Vec<AssetId> = lod_outputs.iter().map(|output| output.asset_id).collect();
-    assert!(ids.contains(&AssetId::subasset(asset_id, "lod/0.mesh")));
-    assert!(ids.contains(&AssetId::subasset(asset_id, "mesh/1.mesh/lod/0.mesh")));
+    assert!(ids.contains(&AssetId::subasset(asset_id, "lod/0.acaciadata")));
+    assert!(ids.contains(&AssetId::subasset(
+        asset_id,
+        "mesh/1.acaciadata/lod/0.acaciadata"
+    )));
     let registry_fragments: Vec<&str> = lod_outputs
         .iter()
         .filter_map(|output| output.subasset.as_deref())
         .collect();
-    assert!(registry_fragments.contains(&"lod/0.mesh"));
-    assert!(registry_fragments.contains(&"mesh/1.mesh/lod/0.mesh"));
+    assert!(registry_fragments.contains(&"lod/0.acaciadata"));
+    assert!(registry_fragments.contains(&"mesh/1.acaciadata/lod/0.acaciadata"));
     let unique_registry_fragments: std::collections::HashSet<&str> =
         registry_fragments.iter().copied().collect();
     assert_eq!(unique_registry_fragments.len(), registry_fragments.len());
@@ -413,7 +416,7 @@ fn lod_ids_derive_from_source_id_and_canonical_registry_fragment() {
     assert_eq!(mesh0_out.asset_id, mesh0_base);
     assert!(mesh0_out
         .dependencies
-        .contains(&AssetId::subasset(asset_id, "lod/0.mesh")));
+        .contains(&AssetId::subasset(asset_id, "lod/0.acaciadata")));
 }
 
 #[test]
@@ -432,7 +435,7 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
     let skin_output = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("skin/0.acskin"))
+        .find(|output| output.subasset.as_deref() == Some("skin/0.acaciadata"))
         .expect("skin output");
     let bytes = std::fs::read(&skin_output.output_path).unwrap();
     let skin: Skin = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
@@ -472,7 +475,7 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     assert_eq!(node_output.asset_id, node_id);
     assert_eq!(
         std::path::Path::new(&node_output.output_path),
-        output_dir.join(format!("{node_id}.bin")),
+        output_dir.join(format!("{node_id}.acaciadata")),
         "node.acacia bytes must be written beneath the request output directory"
     );
 
@@ -521,12 +524,12 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     // and morph assets (collected by the emitter as node dependencies).
     let deps = &node_output.dependencies;
     assert!(deps.contains(&asset_id)); // mesh 0 is the primary asset id
-    assert!(deps.contains(&AssetId::subasset(asset_id, "mesh/1.mesh")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "mesh/1.acaciadata")));
     assert!(deps.contains(&AssetId::subasset(asset_id, "material/0.acaciadata")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "skeleton.acskeleton")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "skin/0.acskin")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "animation/0.acanimgraph")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "morph/0.acmorph")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "skeleton.acaciadata")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "skin/0.acaciadata")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "animation/graph.acaciadata")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "morph/0.acaciadata")));
 }
 
 /// Exact fragment-to-output mapping used by this emitter integration test.

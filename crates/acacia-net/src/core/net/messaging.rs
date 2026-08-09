@@ -104,7 +104,7 @@ impl NetworkSession {
 
     /// Send a pre-encoded payload addressed to `type_id`/`channel`.
     ///
-    /// The C ABI uses this so C# code can ship bincode bytes its source
+    /// The C ABI uses this so C# code can ship postcard bytes its source
     /// generator produced without any Rust-side `T`. The caller must have
     /// previously called [`NetworkSession::register_raw_send`] (or
     /// [`NetworkSession::register_raw_recv`]) with the same `(type_id, channel)`

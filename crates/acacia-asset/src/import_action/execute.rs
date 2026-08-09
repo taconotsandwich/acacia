@@ -129,7 +129,7 @@ impl ImportExecuteRequest {
 
     pub fn output_path(&self, asset_id: AssetId) -> String {
         Path::new(&self.output_dir)
-            .join(format!("{asset_id}.bin"))
+            .join(format!("{asset_id}.acaciadata"))
             .to_string_lossy()
             .to_string()
     }

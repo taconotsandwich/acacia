@@ -140,7 +140,7 @@ fn execute_request_output_path_joins_output_directory() {
     assert_eq!(
         request.output_path(id),
         Path::new("/tmp/output")
-            .join(format!("{id}.bin"))
+            .join(format!("{id}.acaciadata"))
             .to_string_lossy()
             .to_string(),
         "output_path must be rooted in the private output directory"

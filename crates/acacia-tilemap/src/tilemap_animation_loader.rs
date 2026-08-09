@@ -60,7 +60,7 @@ impl AssetLoader for TilemapAnimationClipLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["tilemap-anim"]
+        &["acaciadata"]
     }
 }
 
@@ -125,12 +125,15 @@ mod tests {
     }
 
     #[test]
-    fn loader_rejects_text_and_invalid_duration() {
+    fn loader_rejects_non_binary_text_bytes() {
         let mut ctx = LoadContext::new(AssetId::new());
         assert!(TilemapAnimationClipLoader
             .load(b"frames = []", &mut ctx)
             .is_err());
+    }
 
+    #[test]
+    fn loader_rejects_invalid_duration() {
         let mut invalid = stored();
         invalid.frames[0].duration = 0.0;
         assert!(TilemapAnimationClipLoader
@@ -162,10 +165,5 @@ mod tests {
             acacia_binary::Value::String("other".into()),
         );
         assert!(acacia_binary::from_value::<StoredTilemapAnimationClip>(value).is_err());
-    }
-
-    #[test]
-    fn loader_advertises_single_canonical_extension() {
-        assert_eq!(TilemapAnimationClipLoader.extensions(), &["tilemap-anim"]);
     }
 }

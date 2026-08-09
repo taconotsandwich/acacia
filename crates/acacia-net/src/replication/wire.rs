@@ -4,7 +4,7 @@
 //! deltas into a single payload. `ReplicationAck` is the client-to-server
 //! acknowledgement that advances the per-connection baseline tick.
 //!
-//! Wire layout (bincode-serialised):
+//! Wire layout (postcard-serialised):
 //!
 //! ```text
 //! ReplicationMessage {
@@ -29,7 +29,7 @@
 //!
 //! Both messages travel on a single typed `Sender<T>` (`ReplicationMessage`
 //! server -> client, `ReplicationAck` client -> server), which keeps the
-//! batching benefit (one bincode encode per tick) without needing the
+//! batching benefit (one postcard encode per tick) without needing the
 //! `NetworkSession::send_bytes` escape hatch the spec leaves Tentative.
 
 use serde::{Deserialize, Serialize};
@@ -40,7 +40,22 @@ use crate::NetMessage;
 pub const MAX_REPLICATION_ENTRIES_PER_MESSAGE: usize = 65_536;
 pub const MAX_COMPONENT_REMOVALS_PER_MESSAGE: usize = 65_536;
 pub const MAX_STRUCTURAL_ENTITIES_PER_MESSAGE: usize = 65_536;
-pub const NETWORK_ENTITY_ID_ENCODED_BYTES: usize = std::mem::size_of::<u64>();
+
+/// Returns an unsigned varint's encoded width and must agree with postcard's
+/// encoding. Signed values must be zigzagged before calling it.
+pub(crate) const fn varint_len(value: u64) -> usize {
+    if value == 0 {
+        1
+    } else {
+        (64 - value.leading_zeros()).div_ceil(7) as usize
+    }
+}
+
+impl NetworkEntityId {
+    pub fn encoded_len(&self) -> usize {
+        varint_len(self.get())
+    }
+}
 
 /// Stable, path-hash identifier for a `Replicated` component type. Same
 /// derivation as `MessageTypeId` so the same identity guarantees apply.
@@ -76,10 +91,13 @@ pub struct DeltaEntry {
 }
 
 impl DeltaEntry {
-    pub const FIXED_ENCODED_BYTES: usize = 8 + 8 + 1 + 8;
-
     pub fn encoded_len(&self) -> usize {
-        Self::FIXED_ENCODED_BYTES.saturating_add(self.payload.len())
+        self.entity
+            .encoded_len()
+            .saturating_add(varint_len(self.type_id))
+            .saturating_add(1)
+            .saturating_add(varint_len(self.payload.len() as u64))
+            .saturating_add(self.payload.len())
     }
 }
 
@@ -90,7 +108,11 @@ pub struct ComponentRemoval {
 }
 
 impl ComponentRemoval {
-    pub const ENCODED_BYTES: usize = NETWORK_ENTITY_ID_ENCODED_BYTES + std::mem::size_of::<u64>();
+    pub fn encoded_len(&self) -> usize {
+        self.entity
+            .encoded_len()
+            .saturating_add(varint_len(self.type_id))
+    }
 }
 
 /// One tick's batch of replication updates. Server -> client.
@@ -115,34 +137,45 @@ pub struct ReplicationMessage {
 }
 
 impl ReplicationMessage {
-    pub const FIXED_ENCODED_BYTES: usize = 4 + 4 * 8;
-
     pub fn encoded_payload_len(&self) -> usize {
-        let structural_bytes = self
+        let size = varint_len(u64::from(self.tick))
+            .saturating_add(varint_len(self.spawns.len() as u64))
+            .saturating_add(varint_len(self.despawns.len() as u64))
+            .saturating_add(varint_len(self.removals.len() as u64))
+            .saturating_add(varint_len(self.entries.len() as u64));
+        let size = self
             .spawns
-            .len()
-            .saturating_add(self.despawns.len())
-            .saturating_mul(NETWORK_ENTITY_ID_ENCODED_BYTES);
-        let removal_bytes = self
-            .removals
-            .len()
-            .saturating_mul(ComponentRemoval::ENCODED_BYTES);
-        self.entries.iter().fold(
-            Self::FIXED_ENCODED_BYTES
-                .saturating_add(structural_bytes)
-                .saturating_add(removal_bytes),
-            |size, entry| size.saturating_add(entry.encoded_len()),
-        )
+            .iter()
+            .chain(&self.despawns)
+            .fold(size, |size, entity| {
+                size.saturating_add(entity.encoded_len())
+            });
+        let size = self.removals.iter().fold(size, |size, removal| {
+            size.saturating_add(removal.encoded_len())
+        });
+        self.entries
+            .iter()
+            .fold(size, |size, entry| size.saturating_add(entry.encoded_len()))
     }
 
     pub fn encoded_frame_len(&self) -> usize {
         crate::core::codec::FRAME_HEADER_BYTES.saturating_add(self.encoded_payload_len())
     }
 
-    pub fn single_entry_frame_len(payload_len: usize) -> usize {
+    pub fn single_entry_frame_len(
+        tick: u32,
+        entity: NetworkEntityId,
+        type_id: u64,
+        payload_len: usize,
+    ) -> usize {
         crate::core::codec::FRAME_HEADER_BYTES
-            .saturating_add(Self::FIXED_ENCODED_BYTES)
-            .saturating_add(DeltaEntry::FIXED_ENCODED_BYTES)
+            .saturating_add(varint_len(u64::from(tick)))
+            .saturating_add(varint_len(0).saturating_mul(3))
+            .saturating_add(varint_len(1))
+            .saturating_add(entity.encoded_len())
+            .saturating_add(varint_len(type_id))
+            .saturating_add(1)
+            .saturating_add(varint_len(payload_len as u64))
             .saturating_add(payload_len)
     }
 }
@@ -182,6 +215,34 @@ impl NetMessage for ReplicationAck {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn varint_len_matches_postcard_at_boundaries() {
+        let mut unsigned_values = vec![0, u64::MAX];
+        for shift in (7..64).step_by(7) {
+            let boundary = 1_u64 << shift;
+            unsigned_values.extend([boundary - 1, boundary, boundary + 1]);
+        }
+        for value in unsigned_values {
+            assert_eq!(
+                varint_len(value),
+                postcard::to_allocvec(&value).unwrap().len()
+            );
+        }
+
+        let mut signed_values = vec![i64::MIN, -1, 0, 1, i64::MAX];
+        for shift in (7..64).step_by(7) {
+            let boundary = 1_i64 << (shift - 1);
+            signed_values.extend([boundary - 1, boundary, -boundary, -boundary - 1]);
+        }
+        for value in signed_values {
+            let zigzagged = ((value as u64) << 1) ^ ((value >> 63) as u64);
+            assert_eq!(
+                varint_len(zigzagged),
+                postcard::to_allocvec(&value).unwrap().len()
+            );
+        }
+    }
 
     #[test]
     fn replicated_type_id_is_deterministic() {
@@ -228,12 +289,12 @@ mod tests {
 
     #[test]
     fn network_entity_id_rejects_zero_on_the_wire() {
-        let bytes = 0u64.to_le_bytes();
+        let bytes = [0x00];
         assert!(crate::core::codec::decode_bounded_str::<NetworkEntityId>(&bytes).is_err());
     }
 
     #[test]
-    fn encoded_size_estimator_matches_bincode() {
+    fn encoded_size_estimator_matches_wire_payload() {
         let first = NetworkEntityId::new(1).unwrap();
         let second = NetworkEntityId::new(3).unwrap();
         let removed = NetworkEntityId::new(6).unwrap();
@@ -268,11 +329,20 @@ mod tests {
             crate::core::codec::FRAME_HEADER_BYTES + encoded.len()
         );
         assert_eq!(
-            ReplicationMessage::single_entry_frame_len(257),
-            crate::core::codec::FRAME_HEADER_BYTES
-                + ReplicationMessage::FIXED_ENCODED_BYTES
-                + DeltaEntry::FIXED_ENCODED_BYTES
-                + 257
+            ReplicationMessage::single_entry_frame_len(
+                message.tick,
+                message.entries[1].entity,
+                message.entries[1].type_id,
+                message.entries[1].payload.len(),
+            ),
+            ReplicationMessage {
+                tick: message.tick,
+                spawns: Vec::new(),
+                despawns: Vec::new(),
+                removals: Vec::new(),
+                entries: vec![message.entries[1].clone()],
+            }
+            .encoded_frame_len()
         );
     }
 }

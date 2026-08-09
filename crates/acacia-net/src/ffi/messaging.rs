@@ -51,7 +51,7 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
 }
 
 /// Send a pre-encoded payload of the given `MessageTypeId` on `channel`
-/// to `conn`. The payload is the body the receiver's bincode decoder
+/// to `conn`. The payload is the body the receiver's postcard decoder
 /// will see; framing happens inside Rust. Returns
 /// `net_status::Backpressure` when the outbound queue is full.
 ///

@@ -1,3 +1,8 @@
+/// Resolution of mip `level` for a `base_resolution`-edge heightmap.
+pub fn mip_resolution(base_resolution: u32, level: u32) -> u32 {
+    base_resolution.checked_shr(level).unwrap_or(0).max(1)
+}
+
 /// Build the level-`level` mip from a row-major `base_resolution × base_resolution`
 /// heightmap by box-averaging adjacent 2×2 texel blocks. Returns the
 /// raw bytes for that mip level. Format-aware: averages R16Unorm

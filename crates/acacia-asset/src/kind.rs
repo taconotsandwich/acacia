@@ -38,7 +38,6 @@ pub fn asset_type_for_path(path: &str) -> &'static str {
         "wav" | "ogg" | "mp3" | "flac" => "AudioClip",
         "mp4" | "webm" | "mov" | "mkv" | "avi" => "VideoClip",
         "wgsl" => "Shader",
-        "acmorph" | "morph" => "MorphTargetData",
         "acacia" => "Node",
         "acaciadata" => "Data",
         "cs" => "Script",

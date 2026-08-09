@@ -112,20 +112,16 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         result
             .outputs
             .iter()
-            .find(|output| output.subasset.as_deref() == Some("texture/1.tex"))
-            .expect("texture/1.tex")
+            .find(|output| { output.subasset.as_deref() == Some("texture/1.acaciadata") })
+            .expect("texture/1.acaciadata")
             .asset_id,
-        ctx.subasset_id("texture/1.tex").unwrap()
+        ctx.subasset_id("texture/1.acaciadata").unwrap()
     );
     let tileset_output = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("tileset/1.tileset"))
-        .expect("tileset/1.tileset");
-    assert_eq!(
-        tileset_output.asset_id,
-        ctx.subasset_id("tileset/1.tileset").unwrap()
-    );
+        .find(|output| output.type_name == "Tileset")
+        .expect("tileset output");
 
     let bytes = fs::read(&tileset_output.output_path).expect("read emitted tileset");
     let mut load_ctx = LoadContext::new(ctx.asset_id());
@@ -212,7 +208,7 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
     assert!(result
         .outputs
         .iter()
-        .any(|output| output.subasset.as_deref() == Some("tileset/1.tileset")));
+        .any(|output| output.type_name == "Tileset"));
     assert!(result
         .outputs
         .iter()

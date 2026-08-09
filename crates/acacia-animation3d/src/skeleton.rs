@@ -90,7 +90,7 @@ impl AssetLoader for SkeletonLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acskeleton", "skeleton"]
+        &["acaciadata"]
     }
 }
 

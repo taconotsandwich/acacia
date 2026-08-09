@@ -8,6 +8,7 @@ publish = false
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 bytemuck.workspace = true
 serde.workspace = true

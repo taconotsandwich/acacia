@@ -6,7 +6,7 @@
 //! the subset of replicated types that are *also* `Interpolated`,
 //! holding closures that:
 //!
-//! 1. Decode an incoming bincode payload into the concrete `T`.
+//! 1. Decode an incoming postcard payload into the concrete `T`.
 //! 2. Push the decoded value into the per-type `SnapshotBuffer<T>`
 //!    resource on the world.
 //! 3. Read back the smoothed `T` for standalone interpolation apply or
@@ -28,7 +28,7 @@ use acacia_core::{Entity, Resource};
 
 use crate::replication::wire::ReplicatedTypeId;
 
-/// Decode an inbound `full == true` bincode payload and push it into
+/// Decode an inbound `full == true` postcard payload and push it into
 /// the per-type [`SnapshotBuffer<T>`](crate::interpolation::SnapshotBuffer)
 /// resource on the world.
 ///

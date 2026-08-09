@@ -25,6 +25,7 @@ acacia-node = { path = "../acacia-node", default-features = false }
 acacia-ui = { path = "../acacia-ui" }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 acacia-window = { path = "../acacia-window" }
 uuid.workspace = true

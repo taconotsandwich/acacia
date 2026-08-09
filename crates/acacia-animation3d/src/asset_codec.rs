@@ -1,32 +1,65 @@
-//! The single bincode configuration for every baked animation asset.
+//! The single on-disk encoding for every baked animation asset.
 //!
-//! `.acskeleton`, `.animclip`, `.acskin`, `.acmorph`, the montage/graph
-//! descriptors and the motion-matching database all share one on-disk
-//! encoding. Producers (`acacia-import`, `acacia-model-import`) and the asset
-//! loaders in this crate both go through here so the format is defined in
-//! exactly one place: changing [`config`] re-bakes every animation asset at
-//! once, and nothing can drift half a format behind.
-//!
-//! [`bincode::config::legacy`] is little-endian + fixed-int, which is the
-//! encoding bincode 1.x's standalone `serialize` / `deserialize` produced, so
-//! assets baked by earlier engine builds still load byte-for-byte.
+//! `.acaciadata` is the envelope and extension for skeletons, clips, skins,
+//! morph targets, montage and graph descriptors, and motion-matching databases.
+//! Producers (`acacia-import`, `acacia-model-import`) and the asset loaders in
+//! this crate both go through here so stable declared type names and the typed
+//! payload envelope are shared by every producer and consumer.
 
-use bincode::config::Config;
+use acacia_binary::{typed_payload, BinaryError};
 use serde::de::DeserializeOwned;
+#[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
-/// The on-disk configuration shared by every baked animation asset.
-pub fn config() -> impl Config {
-    bincode::config::legacy()
+/// Associates a baked animation payload with its stable on-disk type name.
+pub trait BakedAnimationAsset {
+    const TYPE_NAME: &'static str;
+}
+
+#[cfg(feature = "runtime")]
+mod runtime_assets {
+    use super::BakedAnimationAsset;
+
+    impl BakedAnimationAsset for crate::skeleton::Skeleton {
+        const TYPE_NAME: &'static str = "Skeleton";
+    }
+
+    impl BakedAnimationAsset for crate::clip::AnimationClip3D {
+        const TYPE_NAME: &'static str = "AnimationClip3D";
+    }
+
+    impl BakedAnimationAsset for crate::skinning::Skin {
+        const TYPE_NAME: &'static str = "Skin";
+    }
+
+    impl BakedAnimationAsset for crate::morph::MorphTargetData {
+        const TYPE_NAME: &'static str = "MorphTargetData";
+    }
+
+    impl BakedAnimationAsset for crate::pose::BoneMask {
+        const TYPE_NAME: &'static str = "BoneMask";
+    }
+
+    impl BakedAnimationAsset for crate::montage::Montage {
+        const TYPE_NAME: &'static str = "Montage";
+    }
+
+    impl BakedAnimationAsset for crate::graph::node::MirrorMapping {
+        const TYPE_NAME: &'static str = "MirrorMapping";
+    }
+
+    impl BakedAnimationAsset for crate::motion_matching::database::MotionDatabase {
+        const TYPE_NAME: &'static str = "MotionDatabase";
+    }
 }
 
 /// Encode a baked animation asset.
-pub fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, bincode::error::EncodeError> {
-    bincode::serde::encode_to_vec(value, config())
+#[cfg(any(feature = "authoring", test))]
+pub fn encode<T: BakedAnimationAsset + Serialize>(value: &T) -> Result<Vec<u8>, BinaryError> {
+    Ok(typed_payload::encode(T::TYPE_NAME, value))
 }
 
-/// Decode a baked animation asset. Trailing bytes are ignored, matching the
-/// tolerant behaviour the loaders had before this module existed.
-pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, bincode::error::DecodeError> {
-    bincode::serde::decode_from_slice::<T, _>(bytes, config()).map(|(value, _)| value)
+/// Decode a baked animation asset.
+pub fn decode<T: BakedAnimationAsset + DeserializeOwned>(bytes: &[u8]) -> Result<T, BinaryError> {
+    typed_payload::decode(T::TYPE_NAME, bytes)
 }

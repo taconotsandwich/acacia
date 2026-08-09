@@ -176,11 +176,11 @@ repeat_count = 0
 direction = "forward"
 
 [[frames]]
-sprite = "project://assets/textures/hero.png#sprite/idle0.sprite"
+sprite = "project://assets/textures/hero.png#sprite/idle0.acaciadata"
 duration = 0.125
 
 [[frames]]
-sprite = "project://assets/textures/hero.png#sprite/idle1.sprite"
+sprite = "project://assets/textures/hero.png#sprite/idle1.acaciadata"
 duration = 0.25
 "#,
     )
@@ -205,12 +205,12 @@ duration = 0.25
     // Find the hero sprite ids.
     let idle0_id = pipeline
         .registry()
-        .lookup_by_path("assets/textures/hero.png#sprite/idle0.sprite")
+        .lookup_by_path("assets/textures/hero.png#sprite/idle0.acaciadata")
         .expect("idle0 entry")
         .id();
     let idle1_id = pipeline
         .registry()
-        .lookup_by_path("assets/textures/hero.png#sprite/idle1.sprite")
+        .lookup_by_path("assets/textures/hero.png#sprite/idle1.acaciadata")
         .expect("idle1 entry")
         .id();
 
@@ -249,7 +249,7 @@ duration = 0.25
 }
 
 /// `AnimationClip3D` `.acaciadata` bakes authored bone and morph curves into
-/// the runtime `.animclip` cache format.
+/// the runtime `.acaciadata` cache format.
 #[test]
 fn animation_clip3d_acaciadata_bakes_curve_tracks() {
     let project = temp_dir("anim3d-project");
@@ -341,7 +341,7 @@ value = 1.0
         .output_path(animation_id)
         .expect("resolve 3D animation output")
         .expect("3D animation manifest output");
-    let bytes = fs::read(animation_output).expect("read animclip");
+    let bytes = fs::read(animation_output).expect("read animation clip");
     let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).expect("decode AnimationClip3D");
 
     assert_eq!(clip.duration, 1.0);

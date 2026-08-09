@@ -74,7 +74,7 @@ fn skinned_skeleton_skin_and_clips() {
     assert_eq!(result.outputs[0].type_name, "Mesh");
 
     let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
-        &fs::read(&by_subasset(&result, "skeleton.acskeleton").output_path).unwrap(),
+        &fs::read(&by_subasset(&result, "skeleton.acaciadata").output_path).unwrap(),
     )
     .unwrap();
     assert_eq!(skeleton.bone_count, 2);
@@ -83,11 +83,11 @@ fn skinned_skeleton_skin_and_clips() {
 
     // Two clips with the two takes' durations.
     let clip0: AnimationClip3D = acacia_animation3d::asset_codec::decode(
-        &fs::read(&by_subasset(&result, "animation/0.animclip").output_path).unwrap(),
+        &fs::read(&by_subasset(&result, "animation/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
     let clip1: AnimationClip3D = acacia_animation3d::asset_codec::decode(
-        &fs::read(&by_subasset(&result, "animation/1.animclip").output_path).unwrap(),
+        &fs::read(&by_subasset(&result, "animation/1.acaciadata").output_path).unwrap(),
     )
     .unwrap();
     assert!(
@@ -103,16 +103,16 @@ fn skinned_skeleton_skin_and_clips() {
     assert!(!clip0.tracks.is_empty());
 
     // The graph wires the skeleton and clip 0.
-    let graph = by_subasset(&result, "animation/0.acanimgraph");
-    let skeleton_id = AssetId::subasset(asset_id, "skeleton.acskeleton");
-    let clip0_id = AssetId::subasset(asset_id, "animation/0.animclip");
+    let graph = by_subasset(&result, "animation/graph.acaciadata");
+    let skeleton_id = AssetId::subasset(asset_id, "skeleton.acaciadata");
+    let clip0_id = AssetId::subasset(asset_id, "animation/0.acaciadata");
     assert_eq!(graph.dependencies, vec![skeleton_id, clip0_id]);
 
     // The skin's shared vertex (control point 2) is influenced by both bones
     // with weights that renormalize to 0.5 / 0.5, while a corner welded to a
     // single bone stays fully weighted.
     let skin: Skin = acacia_animation3d::asset_codec::decode(
-        &fs::read(&by_subasset(&result, "skin/0.acskin").output_path).unwrap(),
+        &fs::read(&by_subasset(&result, "skin/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
     assert_eq!(skin.influences.len(), 4);

@@ -227,7 +227,7 @@ fn encode_schema<T: serde::Serialize>(
     output: &mut Vec<u8>,
     value: &T,
 ) -> Result<(), EcsIrWireError> {
-    let bytes = bincode::serde::encode_to_vec(value, bincode_config())
+    let bytes = postcard::to_allocvec(value)
         .map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
     checked_extend(output, &bytes)
 }
@@ -236,10 +236,12 @@ fn decode_schema<T>(bytes: &[u8]) -> Result<T, EcsIrWireError>
 where
     T: serde::de::DeserializeOwned,
 {
-    let (value, read) = bincode::serde::decode_from_slice::<T, _>(bytes, bincode_config())
+    if bytes.len() > MAX_APPLICATION_PAYLOAD_BYTES {
+        return Err(EcsIrWireError::PayloadLimit);
+    }
+    let (value, rest) = postcard::take_from_bytes(bytes)
         .map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
-    // bincode 2.x reports how much it consumed instead of offering a
-    // `reject_trailing_bytes` switch; schema payloads must be exact.
+    let read = bytes.len() - rest.len();
     if read != bytes.len() {
         return Err(EcsIrWireError::InvalidSchema(format!(
             "schema payload has {} trailing byte(s)",
@@ -247,10 +249,6 @@ where
         )));
     }
     Ok(value)
-}
-
-fn bincode_config() -> impl bincode::config::Config {
-    bincode::config::legacy().with_limit::<MAX_APPLICATION_PAYLOAD_BYTES>()
 }
 
 fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(), EcsIrWireError> {
@@ -537,22 +535,27 @@ mod tests {
             acacia_scripting_core::ReferenceSchemaDigest::new(1),
         )
         .unwrap();
-        let mut offer = encode_ecs_ir_message(&EcsIrMessage::SchemaOffer(ScriptSchemaOffer::new(
-            SchemaGeneration::INITIAL,
-            &schema,
-        )))
-        .unwrap();
-        offer[HEADER_BYTES + 8] ^= 1;
+        let schema_offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
+        let digest_offset = HEADER_BYTES
+            + postcard::to_allocvec(&schema_offer.generation())
+                .unwrap()
+                .len();
+        let mut offer = encode_ecs_ir_message(&EcsIrMessage::SchemaOffer(schema_offer)).unwrap();
+        offer[digest_offset] ^= 1;
         assert!(matches!(
             decode_ecs_ir_message(&offer),
             Err(EcsIrWireError::InvalidSchema(_))
         ));
 
-        let mut reference_digest = encode_ecs_ir_message(&EcsIrMessage::SchemaOffer(
-            ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema),
-        ))
-        .unwrap();
-        reference_digest[HEADER_BYTES + 8 + 16] ^= 1;
+        let schema_offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
+        let reference_digest_offset = HEADER_BYTES
+            + postcard::to_allocvec(&schema_offer.generation())
+                .unwrap()
+                .len()
+            + postcard::to_allocvec(&schema_offer.digest()).unwrap().len();
+        let mut reference_digest =
+            encode_ecs_ir_message(&EcsIrMessage::SchemaOffer(schema_offer)).unwrap();
+        reference_digest[reference_digest_offset] ^= 1;
         assert!(matches!(
             decode_ecs_ir_message(&reference_digest),
             Err(EcsIrWireError::InvalidSchema(_))

@@ -44,7 +44,7 @@ impl AssetLoader for MorphTargetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acmorph", "morph"]
+        &["acaciadata"]
     }
 }
 

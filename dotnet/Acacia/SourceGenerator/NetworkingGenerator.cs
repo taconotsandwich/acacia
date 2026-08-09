@@ -4,7 +4,7 @@
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
 //     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
 //     matching the Rust derive in acacia-net-derive) plus Encode/Decode
-//     methods that produce/consume bincode-1.3-compatible bytes.
+//     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI
@@ -44,7 +44,7 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor UnsupportedNetFieldRule = new DiagnosticDescriptor(
             id: "ACACIA101",
             title: "Unsupported [NetMessage] field type",
-            messageFormat: "Field '{0}' on '{1}' has type '{2}' which is not supported by the bincode-compatible source generator. Use one of the primitive types (u8..u64, i8..i64, f32, f64, bool, string), an array/List of a supported primitive type, an Option<T> of a supported primitive type, an enum, or a System.Numerics math type (Vector2/3/4, Quaternion).",
+            messageFormat: "Field '{0}' on '{1}' has type '{2}' which is not supported by the postcard-compatible source generator. Use one of the primitive types (u8..u64, i8..i64, f32, f64, bool, string), an array/List of a supported primitive type, an Option<T> of a supported primitive type, an enum, or a System.Numerics math type (Vector2/3/4, Quaternion).",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -68,7 +68,7 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor UnsupportedRpcParamRule = new DiagnosticDescriptor(
             id: "ACACIA104",
             title: "Unsupported [ServerRpc] / [ClientRpc] parameter type",
-            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}' which is not supported by the bincode-compatible source generator. Use a primitive (u8..u64, i8..i64, f32, f64, bool, string), an enum, an array/List of a supported primitive type, an Option<T>, or a System.Numerics math type (Vector2/3/4, Quaternion).",
+            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}' which is not supported by the postcard-compatible source generator. Use a primitive (u8..u64, i8..i64, f32, f64, bool, string), an enum, an array/List of a supported primitive type, an Option<T>, or a System.Numerics math type (Vector2/3/4, Quaternion).",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -244,7 +244,7 @@ namespace Acacia.SourceGenerator
                 : symbol.Name;
             ulong messageTypeId = XxHash3.HashUtf8(pathInput);
 
-            // Collect fields in declaration order (the bincode wire layout is
+            // Collect fields in declaration order (the postcard wire layout is
             // field-order concatenation with no length prefix for structs).
             List<NetFieldInfo> fields = new List<NetFieldInfo>();
             List<NetFieldViolation> violations = new List<NetFieldViolation>();

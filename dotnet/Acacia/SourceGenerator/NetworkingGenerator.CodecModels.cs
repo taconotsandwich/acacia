@@ -4,7 +4,7 @@
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
 //     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
 //     matching the Rust derive in acacia-net-derive) plus Encode/Decode
-//     methods that produce/consume bincode-1.3-compatible bytes.
+//     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI
@@ -176,7 +176,7 @@ namespace Acacia.SourceGenerator
             U8, I8, U16, I16, U32, I32, U64, I64, F32, F64, Bool, String,
             Enum, Array, List, OptionValue,
             // W8.5 A3: System.Numerics math types encoded as N consecutive f32s.
-            // Wire layout matches the Rust side's bincode-1.3 sequential
+            // Wire layout matches the Rust side's postcard sequential
             // f32 encoding for `glam::Vec2/3/4 / Quat`.
             Vector2, Vector3, Vector4, Quaternion,
         }

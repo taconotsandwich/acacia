@@ -1,5 +1,4 @@
 use std::fs;
-use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
@@ -34,7 +33,6 @@ pub(super) struct TileLayerNodeInfo {
 
 pub(super) fn emit_tile_layer_data(
     ctx: &ImportExecuteRequest,
-    cache_parent: &Path,
     map: &TiledMap,
     projection: Projection,
     tileset_infos: &[TilesetInfo],
@@ -122,20 +120,21 @@ pub(super) fn emit_tile_layer_data(
                     continue;
                 }
 
-                let subasset_key = format!("tile_data/{}/{}.bin", tile_layer.id, ts.first_gid);
+                let subasset_key =
+                    format!("tile_data/{}/{}.acaciadata", tile_layer.id, ts.first_gid);
                 let tile_data_id = ctx.subasset_id(&subasset_key)?;
 
                 let tile_data = TileData::from_tiles(tiles);
                 let bytes = tile_data.to_bytes();
 
-                let bin_path = cache_parent.join(format!("{tile_data_id}.bin"));
-                fs::write(&bin_path, &bytes)?;
+                let output_path = ctx.output_path(tile_data_id);
+                fs::write(&output_path, &bytes)?;
 
                 all_outputs.push(ImportOutput {
                     asset_id: tile_data_id,
                     subasset: Some(subasset_key),
                     type_name: "TileData".to_string(),
-                    output_path: bin_path.to_string_lossy().to_string(),
+                    output_path,
                     dependencies: Vec::new(),
                 });
 

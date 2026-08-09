@@ -5,9 +5,9 @@
 //! resolve every `AssetId` field through `LoadContext::add_dependency`, and
 //! wrap each id in a typed [`Handle<T>`] for the runtime struct.
 //!
-//! Loaders register the *cache* file extension (`sprite`, `atlas`) for binary
-//! records written by the importer pipeline, not source files an artist edits.
-//! The `.sprite-anim` clip loader lives in `acacia-animation2d`.
+//! Loaders register the canonical `acaciadata` extension for baked binary
+//! records written by the importer pipeline. The animation clip loader lives
+//! in `acacia-animation2d`.
 
 use acacia_core::AssetId;
 use acacia_image::Image;
@@ -36,7 +36,7 @@ fn parse_optional_image_handle(
     id.map(|id| parse_image_handle(id, ctx))
 }
 
-/// Loads binary `.sprite` cache records into [`Sprite`].
+/// Loads baked binary `.acaciadata` records into [`Sprite`].
 pub struct SpriteLoader;
 
 impl AssetLoader for SpriteLoader {
@@ -87,8 +87,8 @@ impl AssetLoader for SpriteLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        // `.sprite` is the cache file extension, not the source extension.
-        &["sprite"]
+        // Sprite assets use the canonical baked-asset envelope extension.
+        &["acaciadata"]
     }
 }
 

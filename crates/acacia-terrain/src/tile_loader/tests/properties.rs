@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------
-// Property-based tests (verification harness, pre-slice-3)
+// Property-based payload validation
 // -----------------------------------------------------------------
 
 mod properties {
@@ -76,8 +76,7 @@ mod properties {
         /// Any well-sized tile round-trips through encode + decode
         /// without loss. Sweeps every resolution 2..=8, both
         /// heightmap formats, 0..=4 splatmaps, arbitrary coords and
-        /// arbitrary byte contents. Catches any encoder/decoder
-        /// asymmetry the hand-written tests didn't reach.
+        /// arbitrary byte contents.
         #[test]
         fn encode_decode_round_trip(
             (tile, format) in arb_tile(),
@@ -87,23 +86,16 @@ mod properties {
             prop_assert_eq!(decoded, tile);
         }
 
-        /// `decode_tile` must NEVER panic, no matter what bytes it
-        /// is fed. Random inputs sweep the parser's error paths.
-        /// This is the cheap-and-dirty fuzz of the binary parser
-        /// without needing libfuzzer.
+        /// `decode_tile` must never panic, no matter what bytes it is fed.
         #[test]
         fn decode_never_panics_on_random_bytes(
             bytes in vec(any::<u8>(), 0..1024),
         ) {
-            // Result either way; we only care that it returns.
             let _ = decode_tile(&bytes);
         }
 
         /// Appending arbitrary junk to a valid encoded tile must
-        /// produce a typed `TrailingBytes` error (not a panic, not
-        /// a silent accept). The strict trailing-bytes check guards
-        /// against an attacker hiding a second payload inside a
-        /// legitimate tile blob.
+        /// be rejected by the typed payload envelope.
         #[test]
         fn appending_bytes_to_valid_tile_yields_trailing_bytes_error(
             (tile, format) in arb_tile(),
@@ -113,8 +105,10 @@ mod properties {
             let extra = junk.len();
             bytes.extend(junk);
             let err = decode_tile(&bytes).expect_err("trailing bytes");
-            let is_trailing = matches!(err, TileBlobError::TrailingBytes(n) if n == extra);
-            prop_assert!(is_trailing);
+            prop_assert_eq!(
+                err.to_string(),
+                format!("typed payload: {extra} trailing byte(s) after complete payload"),
+            );
         }
     }
 }

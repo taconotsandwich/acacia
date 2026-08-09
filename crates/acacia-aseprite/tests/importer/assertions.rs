@@ -4,13 +4,13 @@ pub(super) fn assert_canonical_output_suffixes(outputs: &[acacia_asset::ImportOu
     for output in outputs {
         let expected = match output.type_name.as_str() {
             "Node" => "acacia",
-            "Texture" => "tex",
-            "TextureAtlas" => "atlas",
-            "Sprite" => "sprite",
-            "AnimationClip2D" => "sprite-anim",
-            "TileData" => "bin",
-            "Tileset" => "tileset",
-            "TilemapAnimationClip" => "tilemap-anim",
+            "Texture"
+            | "TextureAtlas"
+            | "Sprite"
+            | "AnimationClip2D"
+            | "TileData"
+            | "Tileset"
+            | "TilemapAnimationClip" => "acaciadata",
             other => panic!("unexpected Aseprite output type {other}"),
         };
         assert_eq!(

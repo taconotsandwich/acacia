@@ -62,17 +62,17 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         .filter_map(|output| output.subasset.as_deref())
         .collect::<Vec<_>>();
     assert!(!fragments.contains(&"metadata"));
-    assert!(fragments.contains(&"sprite/frame/0000.sprite"));
-    assert!(fragments.contains(&"sprite/frame/0001.sprite"));
-    assert!(fragments.contains(&"animation/default.sprite-anim"));
-    assert!(fragments.contains(&"animation/tag/0000.sprite-anim"));
-    assert!(fragments.contains(&"animation/slice/0000.sprite-anim"));
+    assert!(fragments.contains(&"sprite/frame/0000.acaciadata"));
+    assert!(fragments.contains(&"sprite/frame/0001.acaciadata"));
+    assert!(fragments.contains(&"animation/default.acaciadata"));
+    assert!(fragments.contains(&"animation/tag/0000.acaciadata"));
+    assert!(fragments.contains(&"animation/slice/0000.acaciadata"));
 
     let default = read_animation(
         result
             .outputs
             .iter()
-            .find(|output| output.subasset.as_deref() == Some("animation/default.sprite-anim"))
+            .find(|output| output.subasset.as_deref() == Some("animation/default.acaciadata"))
             .unwrap(),
     );
     assert_eq!(default.frames.len(), 2);
@@ -84,7 +84,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         result
             .outputs
             .iter()
-            .find(|output| output.subasset.as_deref() == Some("animation/tag/0000.sprite-anim"))
+            .find(|output| output.subasset.as_deref() == Some("animation/tag/0000.acaciadata"))
             .unwrap(),
     );
     assert_eq!(tagged.repeat_count, 3);
@@ -226,6 +226,7 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     );
     let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
+
     for texture in result
         .outputs
         .iter()
@@ -239,14 +240,8 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     let tile_data_output = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("tilemap/0001/frame/0000.bin"))
+        .find(|output| output.subasset.as_deref() == Some("tilemap/0001/frame/0000.acaciadata"))
         .unwrap();
-    assert_eq!(
-        Path::new(&tile_data_output.output_path)
-            .extension()
-            .and_then(|extension| extension.to_str()),
-        Some("bin")
-    );
     let tile_data =
         TileData::from_bytes(&fs::read(&tile_data_output.output_path).unwrap()).unwrap();
     assert_eq!(tile_data.tiles.len(), 1);
@@ -259,7 +254,7 @@ fn importer_emits_native_tilemap_frames_and_animation() {
         .outputs
         .iter()
         .find(|output| {
-            output.subasset.as_deref() == Some("tilemap/0001/animation/default.tilemap-anim")
+            output.subasset.as_deref() == Some("tilemap/0001/animation/default.acaciadata")
         })
         .unwrap();
     let animation: StoredTilemapAnimationClip = read_stored(animation_output);
@@ -279,12 +274,12 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     let tileset_output = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("tileset/0001.tileset"))
+        .find(|output| output.subasset.as_deref() == Some("tileset/0001.acaciadata"))
         .unwrap();
     let unrelated_tileset_output = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("tileset/0000.tileset"))
+        .find(|output| output.subasset.as_deref() == Some("tileset/0000.acaciadata"))
         .unwrap();
     let node_bytes = fs::read(&result.outputs[0].output_path).unwrap();
     let node = acacia_node::binary::read_binary(&node_bytes).unwrap();
@@ -376,18 +371,18 @@ fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
     let frame_zero = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("tilemap/0001/frame/0000.bin"))
+        .find(|output| output.subasset.as_deref() == Some("tilemap/0001/frame/0000.acaciadata"))
         .unwrap();
     let frame_one = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("tilemap/0001/frame/0001.bin"))
+        .find(|output| output.subasset.as_deref() == Some("tilemap/0001/frame/0001.acaciadata"))
         .unwrap();
     let animation_output = result
         .outputs
         .iter()
         .find(|output| {
-            output.subasset.as_deref() == Some("tilemap/0001/animation/default.tilemap-anim")
+            output.subasset.as_deref() == Some("tilemap/0001/animation/default.acaciadata")
         })
         .unwrap();
     let animation: StoredTilemapAnimationClip = read_stored(animation_output);

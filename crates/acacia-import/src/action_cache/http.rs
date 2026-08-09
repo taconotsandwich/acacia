@@ -446,7 +446,7 @@ fn materialize_result(
             let object = objects
                 .get(&output.object_sha256)
                 .ok_or(ActionCacheError::ObjectSetMismatch)?;
-            let output_path = output_dir.join(format!("{}.bin", output.asset_id));
+            let output_path = output_dir.join(format!("{}.acaciadata", output.asset_id));
             let (temp, mut destination) = CacheTempFile::create(output_dir)?;
             let mut source = File::open(object.path()).map_err(|source| ActionCacheError::Io {
                 operation: "open downloaded object",

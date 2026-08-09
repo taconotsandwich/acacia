@@ -3,12 +3,11 @@
 //! Closes the verification gap where the existing loader tests use
 //! synthetic in-memory bytes only — nothing covers the full
 //! "write to disk → read from disk → loader.load() → struct"
-//! path. A regression in file-I/O wiring (encoding error, missing
-//! magic, or version handling) would not surface in the unit
-//! tests alone.
+//! path. A regression in file-I/O wiring would not surface in the
+//! unit tests alone.
 //!
 //! `terrain_tile_round_trips_through_disk` encodes a
-//!    `TerrainTileData` to the sole v1 format, writes it to a tempdir,
+//!    `TerrainTileData` to the typed payload envelope, writes it to a tempdir,
 //!    reads it back, and calls `TerrainTileDataLoader.load()`.
 
 use acacia_core::AssetId;
@@ -66,7 +65,7 @@ fn terrain_tile_round_trips_through_disk() {
     let mut ctx = LoadContext::new(AssetId::new());
     let decoded = TerrainTileDataLoader
         .load(&bytes, &mut ctx)
-        .expect("loader should parse v1 tile");
+        .expect("loader should parse typed terrain tile");
     assert_eq!(decoded.coord, UVec2::new(3, 7));
     assert_eq!(decoded.heightmap.len(), pixels * 2);
     assert_eq!(decoded.heightmap, tile.heightmap, "heightmap bytes match");

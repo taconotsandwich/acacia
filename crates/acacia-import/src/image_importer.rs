@@ -23,8 +23,8 @@ use crate::image_import_settings::{
 #[derive(Default)]
 pub struct ImageImporter;
 
-/// Importer algorithm identity for the binary stored-sprite and atlas payloads.
-pub const IMAGE_IMPORTER_ALGORITHM: &str = "binary-value";
+/// Importer algorithm identity for ATEX textures and binary-value sprite metadata.
+pub const IMAGE_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
 
 impl Importer for ImageImporter {
     fn metadata(&self) -> ImporterMetadata {
@@ -140,12 +140,10 @@ fn import_texture_or_sprite(
     #[cfg(feature = "acacia-render2d")]
     let (width, height) = (baked.width, baked.height);
 
-    let cache_bin = ctx.output_path(ctx.asset_id());
-    let cache_bin_path = Path::new(&cache_bin);
-    let cache_parent = cache_bin_path
+    let output_path = ctx.output_path(ctx.asset_id());
+    let cache_parent = Path::new(&output_path)
         .parent()
         .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
-    let output_path = cache_parent.join(format!("{}.tex", ctx.asset_id()));
     fs::create_dir_all(cache_parent)?;
 
     fs::write(&output_path, &baked.atex)?;
@@ -158,7 +156,7 @@ fn import_texture_or_sprite(
         asset_id: ctx.asset_id(),
         subasset: None,
         type_name: "Texture".to_string(),
-        output_path: output_path.to_string_lossy().to_string(),
+        output_path,
         dependencies: dependencies.clone(),
     };
 
@@ -203,7 +201,7 @@ fn import_texture_or_sprite(
         let mut subasset_outputs = emit_sprite_outputs(
             ctx,
             ctx.asset_id(),
-            "atlas.atlas",
+            "atlas.acaciadata",
             width,
             height,
             &emissions,
@@ -360,7 +358,7 @@ mod tests {
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"ATEX");
         assert!(Path::new(&result.outputs[0].output_path).is_file());
-        assert!(result.outputs[0].output_path.ends_with(".tex"));
+        assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -394,7 +392,7 @@ mod tests {
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(&cached[..4], b"ATEX");
-        assert!(result.outputs[0].output_path.ends_with(".tex"));
+        assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -478,7 +476,7 @@ mod tests {
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
         let loader = acacia_image::ImageLoader;
         let mut load_ctx = LoadContext::new(asset_id);
-        load_ctx.extension = Some("tex".to_string());
+        load_ctx.extension = Some("acaciadata".to_string());
         let image = loader
             .load(&cached, &mut load_ctx)
             .expect("runtime loader should decode imported texture");
@@ -548,7 +546,7 @@ mod tests {
 
         let loader = acacia_image::ImageLoader;
         let mut load_ctx = LoadContext::new(asset_id);
-        load_ctx.extension = Some("tex".to_string());
+        load_ctx.extension = Some("acaciadata".to_string());
         let image = loader
             .load(&cached, &mut load_ctx)
             .expect("runtime loader should decode compressed texture");

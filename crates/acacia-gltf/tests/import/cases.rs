@@ -55,7 +55,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
     assert_eq!(skeleton.rest_pose[0].scale.to_array(), [2.0, 3.0, 4.0]);
 
     let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
-        &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
+        &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
     assert_eq!(clip.tracks.len(), 1);
@@ -347,7 +347,7 @@ mod mesh_feature {
             .expect("SimpleSkin import");
 
         let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
-            &fs::read(&by_subasset(&imported.result, "skeleton.acskeleton").output_path).unwrap(),
+            &fs::read(&by_subasset(&imported.result, "skeleton.acaciadata").output_path).unwrap(),
         )
         .unwrap();
         assert_eq!(skeleton.bone_count, 2, "SimpleSkin has two joints");
@@ -372,13 +372,14 @@ mod mesh_feature {
 
         let imported = import_bytes("morph.glb", &unskinned_morph_animation_glb());
         let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
-            &fs::read(&by_subasset(&imported.result, "skeleton.acskeleton").output_path).unwrap(),
+            &fs::read(&by_subasset(&imported.result, "skeleton.acaciadata").output_path).unwrap(),
         )
         .unwrap();
         assert_eq!(skeleton.bone_count, 1);
 
         let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
-            &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
+            &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path)
+                .unwrap(),
         )
         .unwrap();
         assert!(clip.tracks.is_empty());
@@ -405,7 +406,8 @@ mod mesh_feature {
 
         let imported = import_bytes("two-faces.glb", &same_named_morphs_on_two_nodes_glb());
         let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(
-            &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
+            &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path)
+                .unwrap(),
         )
         .unwrap();
         assert_eq!(clip.morph_tracks.len(), 2);

@@ -8,8 +8,8 @@ use acacia_import_support::compression::{
     bake_atex_texture, target_texture_format, AtexBakeOptions, InputColorSpace,
 };
 use acacia_import_support::sprite_emit::{
-    cache_path_for_subasset, emit_sprite_outputs, encode_stored, map_color_space, map_filter,
-    map_wrap, sprite_fragment, StoredSpriteCommon,
+    emit_sprite_outputs, encode_stored, map_color_space, map_filter, map_wrap, sprite_fragment,
+    StoredSpriteCommon,
 };
 use acacia_import_support::sprite_settings::TextureColorSpace;
 use acacia_import_support::sprite_slicing::SpriteEmission;
@@ -74,7 +74,7 @@ fn emit_sprite_pages(
     let mut outputs = Vec::new();
     let common = sprite_common(settings);
     for (page_index, page) in pages.iter().enumerate() {
-        let texture_fragment = format!("texture/page/{page_index:04}.tex");
+        let texture_fragment = format!("texture/page/{page_index:04}.acaciadata");
         let texture_id = derived_asset_id(ctx, &texture_fragment)?;
         let rgba = render_page(page, items, settings.atlas_padding);
         let baked = bake_atex_texture(
@@ -90,7 +90,7 @@ fn emit_sprite_pages(
             },
         )
         .map_err(AsepriteError::Import)?;
-        let texture_path = cache_path_for_subasset(ctx, texture_id, "tex");
+        let texture_path = ctx.output_path(texture_id);
         write_file(&texture_path, &baked.atex)?;
         outputs.push(ImportOutput {
             asset_id: texture_id,
@@ -121,7 +121,7 @@ fn emit_sprite_pages(
                 }
             })
             .collect::<Vec<_>>();
-        let atlas_fragment = format!("atlas/page/{page_index:04}.atlas");
+        let atlas_fragment = format!("atlas/page/{page_index:04}.acaciadata");
         outputs.extend(
             emit_sprite_outputs(
                 ctx,
@@ -210,7 +210,7 @@ fn write_animation(
         AsepriteError::Import(format!("animation serialization failed: {error}"))
     })?;
     let asset_id = derived_asset_id(ctx, &fragment)?;
-    let path = cache_path_for_subasset(ctx, asset_id, "sprite-anim");
+    let path = ctx.output_path(asset_id);
     write_file(&path, &bytes)?;
     Ok(ImportOutput {
         asset_id,
@@ -222,7 +222,7 @@ fn write_animation(
 }
 
 fn animation_fragment(basis: &str) -> String {
-    format!("{basis}.sprite-anim")
+    format!("{basis}.acaciadata")
 }
 
 fn sprite_common(settings: &AsepriteImportSettings) -> StoredSpriteCommon {

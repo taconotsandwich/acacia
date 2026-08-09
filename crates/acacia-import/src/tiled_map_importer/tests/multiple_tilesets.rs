@@ -81,17 +81,21 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         "expected 2 TileData outputs (one per tileset slice)"
     );
 
-    // Every tileset uses `tile_data/{layer_id}/{first_gid}.bin`.
+    // Every tileset uses `tile_data/{layer_id}/{first_gid}.acaciadata`.
     let ts_a_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1.bin"))
-        .expect("tile_data/1/1.bin (first tileset) output");
+        .find(|o| {
+            o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1.acaciadata")
+        })
+        .expect("tile_data/1/1.acaciadata (first tileset) output");
     let ts_b_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/5.bin"))
-        .expect("tile_data/1/5.bin (second tileset) output");
+        .find(|o| {
+            o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/5.acaciadata")
+        })
+        .expect("tile_data/1/5.acaciadata (second tileset) output");
 
     // Decode both blobs through the production loader.
     let ts_a_bytes = fs::read(&ts_a_output.output_path).expect("read ts_a bin");
@@ -334,7 +338,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
             .count(),
         2
     );
-    for fragment in ["tileset/1.tileset", "tileset/5.tileset"] {
+    for fragment in ["tileset/1.acaciadata", "tileset/5.acaciadata"] {
         assert_eq!(
             result
                 .outputs

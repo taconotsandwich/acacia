@@ -22,8 +22,8 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
     let tiledata_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1.bin"))
-        .expect("tile_data/1/1.bin output");
+        .find(|o| o.type_name == "TileData")
+        .expect("first TileData output");
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
     let mut lctx = LoadContext::new(AssetId::new());

@@ -9,8 +9,8 @@ use acacia_net::core::codec::MAX_FRAME_BYTES;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{
-    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationBudgets,
-    ReplicationMessage, ReplicationPlugin,
+    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait,
+    ReplicationAcks, ReplicationBudgets, ReplicationMessage, ReplicationPlugin,
 };
 use acacia_net::{NetPlugin, NetworkSession, Replicated};
 use serde::{Deserialize, Serialize};
@@ -114,10 +114,17 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
         50,
     ));
 
+    let first_network_id = NetworkEntityId::new(1).unwrap();
+    let constrained_frame_bytes = ReplicationMessage::single_entry_frame_len(
+        0,
+        first_network_id,
+        <BudgetValue as ReplicatedTrait>::wire_id().raw(),
+        8,
+    );
     server
         .world
         .resource_mut::<ReplicationBudgets>()
-        .max_frame_bytes_per_message = ReplicationMessage::single_entry_frame_len(8);
+        .max_frame_bytes_per_message = constrained_frame_bytes;
     let entity = server.world.spawn();
     server.world.insert(
         entity,

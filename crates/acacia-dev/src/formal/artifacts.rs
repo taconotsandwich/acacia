@@ -60,7 +60,7 @@ pub(crate) fn formal_reachability_steps() -> Vec<Step> {
         ),
         (
             "formal.reachability.terrain-hot-paths",
-            "compile the reviewed terrain runtime benchmark configuration",
+            "compile the reviewed terrain authoring benchmark configuration",
             vec![
                 "check",
                 "-p",
@@ -69,7 +69,7 @@ pub(crate) fn formal_reachability_steps() -> Vec<Step> {
                 "terrain_hot_paths",
                 "--no-default-features",
                 "--features",
-                "runtime",
+                "authoring",
             ],
         ),
         (

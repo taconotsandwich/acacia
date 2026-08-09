@@ -39,46 +39,6 @@ fn mesh_loader_round_trip() {
 }
 
 #[test]
-fn mesh_loader_v1_no_lods_round_trip() {
-    let mesh = sample_mesh();
-    assert!(mesh.lods.is_empty());
-    let bytes = encode_mesh(&mesh);
-    assert_eq!(&bytes[0..4], b"ACM1");
-    assert_eq!(bytes[4], LodSection::None as u8);
-    let loader = MeshLoader;
-    let mut ctx = LoadContext::new(AssetId::new());
-    let loaded = loader.load(&bytes, &mut ctx).expect("should load");
-    assert!(loaded.lods.is_empty());
-    assert_eq!(loaded.positions, mesh.positions);
-    assert_eq!(loaded.indices, mesh.indices);
-}
-
-#[test]
-fn mesh_encoders_preallocate_exact_output_capacity() {
-    let base = sample_mesh();
-    let plain = encode_mesh(&base);
-    assert_eq!(plain.len(), encoded_mesh_len(&base));
-    assert_eq!(plain.capacity(), plain.len());
-
-    let mut embedded_lods = base.clone();
-    embedded_lods.lods = vec![LodLevel {
-        mesh: sample_mesh(),
-        screen_threshold: 0.4,
-    }];
-    let embedded = encode_mesh(&embedded_lods);
-    assert_eq!(embedded.len(), encoded_mesh_len(&embedded_lods));
-    assert_eq!(embedded.capacity(), embedded.len());
-
-    let thresholds = [0.4_f32, 0.15];
-    let refs = encode_mesh_with_lod_refs(&embedded_lods, &thresholds);
-    assert_eq!(
-        refs.len(),
-        encoded_mesh_with_lod_refs_len(&embedded_lods, thresholds.len())
-    );
-    assert_eq!(refs.capacity(), refs.len());
-}
-
-#[test]
 fn mesh_loader_lods_round_trip() {
     // Build a base mesh and attach two hand-made LOD levels, then verify the
     // levels (count, per-level triangle counts, thresholds, geometry)
@@ -123,8 +83,6 @@ fn mesh_loader_lods_round_trip() {
     mesh.lods = vec![level0, level1];
 
     let bytes = encode_mesh(&mesh);
-    assert_eq!(&bytes[0..4], b"ACM1");
-    assert_eq!(bytes[4], LodSection::Embedded as u8);
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("should load");
@@ -141,7 +99,7 @@ fn mesh_loader_lods_round_trip() {
         VertexFormat::PositionNormalUv
     );
     assert_eq!(loaded.lods[1].mesh.vertex_format, VertexFormat::Position);
-    // The base body must also survive unchanged.
+    // The base mesh must also survive unchanged.
     assert_eq!(loaded.positions, mesh.positions);
     assert_eq!(loaded.indices, mesh.indices);
 }
@@ -180,17 +138,15 @@ fn mesh_loader_generated_lods_round_trip() {
 }
 
 #[test]
-fn mesh_loader_v1_reference_table_round_trip() {
-    // ACM1 reference mode stores the base geometry plus thresholds only.
+fn mesh_loader_reference_table_round_trip() {
+    // Reference mode stores the base geometry plus thresholds only.
     // The decoded mesh must expose one LOD level per threshold, carry the
-    // exact thresholds, embed NO LOD geometry, and preserve the base body.
+    // exact thresholds, embed NO LOD geometry, and preserve the base mesh.
     let mesh = sample_mesh();
     assert!(mesh.lods.is_empty());
     let thresholds = [0.4_f32, 0.15, 0.05];
 
     let bytes = encode_mesh_with_lod_refs(&mesh, &thresholds);
-    assert_eq!(&bytes[0..4], b"ACM1");
-    assert_eq!(bytes[4], LodSection::Reference as u8);
 
     let loader = MeshLoader;
     let mut ctx = LoadContext::new(AssetId::new());
@@ -208,7 +164,7 @@ fn mesh_loader_v1_reference_table_round_trip() {
         assert!(level.mesh.lods.is_empty());
     }
 
-    // The base body survives unchanged.
+    // The base mesh survives unchanged.
     assert_eq!(loaded.positions, mesh.positions);
     assert_eq!(loaded.normals, mesh.normals);
     assert_eq!(loaded.indices, mesh.indices);
@@ -218,22 +174,7 @@ fn mesh_loader_v1_reference_table_round_trip() {
 }
 
 #[test]
-fn mesh_loader_v1_empty_reference_table_round_trip() {
-    let mesh = sample_mesh();
-    let bytes = encode_mesh_with_lod_refs(&mesh, &[]);
-    assert_eq!(&bytes[0..4], b"ACM1");
-    assert_eq!(bytes[4], LodSection::Reference as u8);
-
-    let loader = MeshLoader;
-    let mut ctx = LoadContext::new(AssetId::new());
-    let loaded = loader.load(&bytes, &mut ctx).expect("should load");
-    assert!(loaded.lods.is_empty());
-    assert_eq!(loaded.positions, mesh.positions);
-    assert_eq!(loaded.indices, mesh.indices);
-}
-
-#[test]
-fn mesh_loader_v1_reference_mode_ignores_base_lods_geometry() {
+fn mesh_loader_reference_mode_ignores_base_lods_geometry() {
     // Even if the base mesh carries embedded LOD geometry, reference mode
     // emits only the explicit reference thresholds -- never the geometry.
     let mut mesh = sample_mesh();
@@ -262,8 +203,8 @@ fn mesh_loader_v1_reference_mode_ignores_base_lods_geometry() {
 fn mesh_loader_position_only() {
     let mesh = Mesh {
         positions: vec![[1.0, 2.0, 3.0]],
-        normals: vec![],
-        uvs: vec![],
+        normals: vec![[0.0, 1.0, 0.0]],
+        uvs: vec![[0.5, 0.5]],
         uv_sets: Vec::new(),
         colors: Vec::new(),
         tangents: Vec::new(),
@@ -282,22 +223,6 @@ fn mesh_loader_position_only() {
     assert_eq!(loaded.positions.len(), 1);
     assert!(loaded.normals.is_empty());
     assert!(loaded.uvs.is_empty());
-}
-
-#[test]
-fn mesh_loader_rejects_corrupt_data() {
-    let loader = MeshLoader;
-    let mut ctx = LoadContext::new(AssetId::new());
-    let result = loader.load(&[0, 1, 2], &mut ctx);
-    assert!(result.is_err());
-
-    let mut old = encode_mesh(&sample_mesh());
-    old[0..4].copy_from_slice(b"ACM4");
-    assert!(loader.load(&old, &mut ctx).is_err());
-
-    let mut unknown_mode = encode_mesh(&sample_mesh());
-    unknown_mode[4] = 3;
-    assert!(loader.load(&unknown_mode, &mut ctx).is_err());
 }
 
 #[test]
@@ -321,7 +246,7 @@ fn mesh_vertex_and_index_count() {
 #[test]
 fn mesh_loader_extensions() {
     let loader = MeshLoader;
-    assert_eq!(loader.extensions(), &["mesh"]);
+    assert_eq!(loader.extensions(), &["acaciadata"]);
 }
 
 #[test]

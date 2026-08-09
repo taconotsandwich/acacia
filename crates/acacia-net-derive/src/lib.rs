@@ -101,11 +101,11 @@ fn parse_wire_attrs(
 ///
 /// Generates:
 /// - `wire_id()` — stable u64 path hash for this replicated type.
-/// - `encode_full(&self)` — bincode-serialize the whole value (used for the
+/// - `encode_full(&self)` — postcard-serialize the whole value (used for the
 ///   first delta a receiver sees and for re-baselining after dropped acks).
 /// - `decode_full(&[u8])` — inverse of `encode_full`.
 /// - `encode_delta(&self, baseline)` — produces a length-prefixed bitmask of
-///   changed fields followed by bincode payloads for each changed field, in
+///   changed fields followed by postcard payloads for each changed field, in
 ///   declaration order. Returns `None` when nothing changed (caller can skip).
 /// - `apply_delta(&mut self, &[u8])` — reads the bitmask + per-field payloads
 ///   and writes them into `self`. Unchanged fields are left untouched.
@@ -182,12 +182,10 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
     // Decode branches per field. We emit a sequential match on the bitmask bits.
     //
     // W10 M4 hardening: per-field decode goes through the shared
-    // `decode_bounded_from_str` helper (which uses `bounded_bincode_config`
-    // with `with_limit(MAX_FRAME_BYTES)`) instead of bincode's standalone
-    // `deserialize_from`, which has no upper bound on declared sequence
-    // lengths. Crafted `Vec<_>` field headers can no longer drive a
-    // 1e6-element pre-allocation; the limit is shared with `decode_full`
-    // below and the top-level frame decoder in `core::codec`.
+    // `take_bounded_str` helper. It rejects a cursor larger than the frame
+    // payload cap before postcard reads it, and postcard withholds sequence
+    // allocation hints that exceed the remaining capped input. Crafted
+    // `Vec<_>` headers therefore cannot drive a large pre-allocation.
     let decode_branches = field_names
         .iter()
         .zip(field_byte_idx.iter())
@@ -195,7 +193,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
         .map(|((name, byte), bit)| {
             quote! {
                 if mask[#byte] & (1u8 << #bit) != 0 {
-                    let value: _ = ::acacia_net::core::codec::decode_bounded_from_str(&mut cursor)
+                    let value: _ = ::acacia_net::core::codec::take_bounded_str(&mut cursor)
                         .map_err(|e| format!("apply_delta field {}: {}", stringify!(#name), e))?;
                     self.#name = value;
                 }
@@ -233,14 +231,14 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 
             fn encode_full(&self) -> ::std::vec::Vec<u8> {
                 ::acacia_net::core::codec::encode_bounded_str(self)
-                    .expect("Replicated::encode_full: bincode")
+                    .expect("Replicated::encode_full: postcard")
             }
 
             fn decode_full(bytes: &[u8]) -> ::std::result::Result<Self, ::std::string::String> {
                 // W10 M4: route through `decode_bounded_str` so a crafted
                 // `Vec<_>` length header in the full snapshot cannot drive
-                // a large pre-allocation. Same wire format (fixed-int +
-                // allow-trailing) as bincode's standalone `deserialize`.
+                // a large pre-allocation. Trailing bytes remain accepted for
+                // the replication framing contract.
                 ::acacia_net::core::codec::decode_bounded_str::<Self>(bytes)
             }
 
@@ -255,7 +253,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                             &self.#field_names,
                             &mut payload,
                         )
-                        .expect("Replicated::encode_delta: bincode");
+                        .expect("Replicated::encode_delta: postcard");
                         any = true;
                     }
                 )*

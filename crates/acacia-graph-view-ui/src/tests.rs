@@ -2,8 +2,11 @@ use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::World;
 use acacia_graph_view::{
     decode_graph_view_asset, GraphView, GraphViewDiagnosticSeverity, GraphViewElementId,
-    GraphViewExecutionStatus, GraphViewNodeId, GraphViewRuntimeDiagnostic, GraphViewSelectionMode,
-    GraphViewTelemetry,
+    GraphViewExecutionStatus, GraphViewNodeId, GraphViewPortCapacity, GraphViewPortDirection,
+    GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewTelemetry, GraphViewVariableScope,
+    RawGraphViewAsset, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
+    RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
+    GRAPH_VIEW_PAYLOAD_TYPE,
 };
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
@@ -240,166 +243,125 @@ fn overlay_canvas() -> UICanvas {
 }
 
 fn fixture_asset() -> acacia_graph_view::GraphViewAsset {
-    decode_graph_view_asset(&fixture_bytes()).expect("fixture GraphView binary is valid")
-}
-
-fn fixture_bytes() -> Vec<u8> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&acacia_graph_view::GRAPH_VIEW_BINARY_MAGIC);
-    u16_value(&mut bytes, acacia_graph_view::GRAPH_VIEW_BINARY_VERSION);
-    u16_value(&mut bytes, 0);
-    uuid(&mut bytes, 1);
-    descriptor(&mut bytes, "test.runtime", "Runtime Graph");
-    u32_value(&mut bytes, 1);
-    string(&mut bytes, "Gameplay <Graph>");
-
-    u32_value(&mut bytes, 2);
-    node(
-        &mut bytes,
-        NODE_A,
-        "test.source",
-        "Compute <script id=\"injected\">bad</script> & \"x\"",
-        [20.0, 30.0],
-        [180.0, 110.0],
-        PORT_A,
-        true,
-    );
-    node(
-        &mut bytes,
-        NODE_B,
-        "test.target",
-        "Output",
-        [320.0, 90.0],
-        [170.0, 100.0],
-        PORT_B,
-        false,
-    );
-
-    u32_value(&mut bytes, 1);
-    uuid(&mut bytes, EDGE);
-    descriptor(&mut bytes, "test.edge", "Flow");
-    uuid(&mut bytes, NODE_A);
-    optional_uuid(&mut bytes, Some(PORT_A));
-    uuid(&mut bytes, NODE_B);
-    optional_uuid(&mut bytes, Some(PORT_B));
-    bytes.push(0);
-
-    u32_value(&mut bytes, 1);
-    uuid(&mut bytes, VARIABLE);
-    string(&mut bytes, "Speed");
-    descriptor(&mut bytes, "type.float", "Float");
-    bytes.push(1);
-    i32_value(&mut bytes, 0);
-    optional_string(&mut bytes, Some("1.0"));
-
-    u32_value(&mut bytes, 1);
-    uuid(&mut bytes, GROUP);
-    string(&mut bytes, "Main Group");
-    vec4(&mut bytes, [10.0, 10.0, 500.0, 210.0]);
-    u32_value(&mut bytes, 2);
-    uuid(&mut bytes, NODE_A);
-    uuid(&mut bytes, NODE_B);
-
-    u32_value(&mut bytes, 1);
-    uuid(&mut bytes, NOTE);
-    optional_string(&mut bytes, Some("Runtime note"));
-    string(&mut bytes, "Safe <b id=\"injected-note\">text</b>");
-    vec2(&mut bytes, [50.0, 240.0]);
-    vec2(&mut bytes, [190.0, 80.0]);
-    bytes
-}
-
-#[allow(clippy::too_many_arguments)]
-fn node(
-    bytes: &mut Vec<u8>,
-    id: u128,
-    key: &str,
-    label: &str,
-    position: [f32; 2],
-    size: [f32; 2],
-    port_id: u128,
-    output: bool,
-) {
-    uuid(bytes, id);
-    descriptor(bytes, key, label);
-    string(bytes, "Test");
-    bytes.push(0);
-    optional_string(bytes, Some("A safe summary"));
-    vec2(bytes, position);
-    vec2(bytes, size);
-    optional_uuid(bytes, None);
-    u32_value(bytes, 1);
-    uuid(bytes, port_id);
-    descriptor(
-        bytes,
-        if output { "out" } else { "in" },
-        if output { "Out" } else { "In" },
-    );
-    descriptor(bytes, "type.float", "Float");
-    bytes.push(u8::from(output));
-    bytes.push(2);
-    i32_value(bytes, 0);
-    optional_string(bytes, Some("0.0"));
-}
-
-fn descriptor(bytes: &mut Vec<u8>, key: &str, label: &str) {
-    string(bytes, key);
-    string(bytes, label);
-    bytes.push(0);
-}
-
-fn optional_string(bytes: &mut Vec<u8>, value: Option<&str>) {
-    match value {
-        None => bytes.push(0),
-        Some(value) => {
-            bytes.push(1);
-            string(bytes, value);
-        }
-    }
-}
-
-fn optional_uuid(bytes: &mut Vec<u8>, value: Option<u128>) {
-    match value {
-        None => bytes.push(0),
-        Some(value) => {
-            bytes.push(1);
-            uuid(bytes, value);
-        }
-    }
-}
-
-fn string(bytes: &mut Vec<u8>, value: &str) {
-    u32_value(bytes, value.len() as u32);
-    bytes.extend_from_slice(value.as_bytes());
-}
-
-fn uuid(bytes: &mut Vec<u8>, value: u128) {
-    bytes.extend_from_slice(Uuid::from_u128(value).as_bytes());
-}
-
-fn vec2(bytes: &mut Vec<u8>, value: [f32; 2]) {
-    f32_value(bytes, value[0]);
-    f32_value(bytes, value[1]);
-}
-
-fn vec4(bytes: &mut Vec<u8>, value: [f32; 4]) {
-    for value in value {
-        f32_value(bytes, value);
-    }
-}
-
-fn f32_value(bytes: &mut Vec<u8>, value: f32) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn i32_value(bytes: &mut Vec<u8>, value: i32) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn u32_value(bytes: &mut Vec<u8>, value: u32) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn u16_value(bytes: &mut Vec<u8>, value: u16) {
-    bytes.extend_from_slice(&value.to_le_bytes());
+    let payload = RawGraphViewAsset {
+        graph_id: Uuid::from_u128(1).into_bytes(),
+        domain: RawGraphViewDescriptor {
+            key: "test.runtime".to_owned(),
+            label: "Runtime Graph".to_owned(),
+            color: None,
+        },
+        domain_version: 1,
+        title: "Gameplay <Graph>".to_owned(),
+        nodes: vec![
+            RawGraphViewNode {
+                id: Uuid::from_u128(NODE_A).into_bytes(),
+                descriptor: RawGraphViewDescriptor {
+                    key: "test.source".to_owned(),
+                    label: "Compute <script id=\"injected\">bad</script> & \"x\"".to_owned(),
+                    color: None,
+                },
+                category: "Test".to_owned(),
+                icon: None,
+                summary: Some("A safe summary".to_owned()),
+                position: [20.0, 30.0],
+                size: [180.0, 110.0],
+                parent: None,
+                ports: vec![RawGraphViewPort {
+                    id: Uuid::from_u128(PORT_A).into_bytes(),
+                    descriptor: RawGraphViewDescriptor {
+                        key: "out".to_owned(),
+                        label: "Out".to_owned(),
+                        color: None,
+                    },
+                    data_type: RawGraphViewDescriptor {
+                        key: "type.float".to_owned(),
+                        label: "Float".to_owned(),
+                        color: None,
+                    },
+                    direction: GraphViewPortDirection::Output,
+                    capacity: GraphViewPortCapacity::Multi,
+                    order: 0,
+                    value_preview: Some("0.0".to_owned()),
+                }],
+            },
+            RawGraphViewNode {
+                id: Uuid::from_u128(NODE_B).into_bytes(),
+                descriptor: RawGraphViewDescriptor {
+                    key: "test.target".to_owned(),
+                    label: "Output".to_owned(),
+                    color: None,
+                },
+                category: "Test".to_owned(),
+                icon: None,
+                summary: Some("A safe summary".to_owned()),
+                position: [320.0, 90.0],
+                size: [170.0, 100.0],
+                parent: None,
+                ports: vec![RawGraphViewPort {
+                    id: Uuid::from_u128(PORT_B).into_bytes(),
+                    descriptor: RawGraphViewDescriptor {
+                        key: "in".to_owned(),
+                        label: "In".to_owned(),
+                        color: None,
+                    },
+                    data_type: RawGraphViewDescriptor {
+                        key: "type.float".to_owned(),
+                        label: "Float".to_owned(),
+                        color: None,
+                    },
+                    direction: GraphViewPortDirection::Input,
+                    capacity: GraphViewPortCapacity::Multi,
+                    order: 0,
+                    value_preview: Some("0.0".to_owned()),
+                }],
+            },
+        ],
+        edges: vec![RawGraphViewEdge {
+            id: Uuid::from_u128(EDGE).into_bytes(),
+            descriptor: RawGraphViewDescriptor {
+                key: "test.edge".to_owned(),
+                label: "Flow".to_owned(),
+                color: None,
+            },
+            from: RawGraphViewEndpoint {
+                node: Uuid::from_u128(NODE_A).into_bytes(),
+                port: Some(Uuid::from_u128(PORT_A).into_bytes()),
+            },
+            to: RawGraphViewEndpoint {
+                node: Uuid::from_u128(NODE_B).into_bytes(),
+                port: Some(Uuid::from_u128(PORT_B).into_bytes()),
+            },
+            order: None,
+        }],
+        variables: vec![RawGraphViewVariable {
+            id: Uuid::from_u128(VARIABLE).into_bytes(),
+            name: "Speed".to_owned(),
+            data_type: RawGraphViewDescriptor {
+                key: "type.float".to_owned(),
+                label: "Float".to_owned(),
+                color: None,
+            },
+            scope: GraphViewVariableScope::Input,
+            order: 0,
+            value_preview: Some("1.0".to_owned()),
+        }],
+        groups: vec![RawGraphViewGroup {
+            id: Uuid::from_u128(GROUP).into_bytes(),
+            title: "Main Group".to_owned(),
+            bounds: [10.0, 10.0, 500.0, 210.0],
+            members: vec![
+                Uuid::from_u128(NODE_A).into_bytes(),
+                Uuid::from_u128(NODE_B).into_bytes(),
+            ],
+        }],
+        notes: vec![RawGraphViewNote {
+            id: Uuid::from_u128(NOTE).into_bytes(),
+            title: Some("Runtime note".to_owned()),
+            text: "Safe <b id=\"injected-note\">text</b>".to_owned(),
+            position: [50.0, 240.0],
+            size: [190.0, 80.0],
+        }],
+    };
+    let bytes = acacia_binary::typed_payload::encode(GRAPH_VIEW_PAYLOAD_TYPE, &payload);
+    decode_graph_view_asset(&bytes).expect("fixture GraphView payload is valid")
 }

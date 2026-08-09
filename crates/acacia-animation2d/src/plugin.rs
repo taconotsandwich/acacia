@@ -1,10 +1,10 @@
 //! `Animation2DPlugin` — the 2D animation domain's registration surface.
 //!
 //! Registers the `Animator2D` component, its `.node` descriptor, the
-//! `.sprite-anim` loader, the `Phase::Update` tick, and the effective-sprite
-//! override that lets `acacia-render2d`'s collect step draw the resolved
-//! frame. Data-only: no GPU dependency, so headless and server builds install
-//! it exactly like `SpritePlugin`.
+//! `.acaciadata` animation loader, the `Phase::Update` tick, and the
+//! effective-sprite override that lets `acacia-render2d`'s collect step draw
+//! the resolved frame. Data-only: no GPU dependency, so headless and server
+//! builds install it exactly like `SpritePlugin`.
 
 use acacia_app::{App, Plugin};
 use acacia_core::{Entity, TypedComponentTypeId};

@@ -16,7 +16,7 @@
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
 //   dotnet/Acacia/Engine/AcaciaNet.cs              -- the public managed API
 //   dotnet/Acacia/Engine/NetSession.cs             -- the session backing
-//   dotnet/Acacia/Engine/AcaciaNetBincode.cs       -- the bincode encoder
+//   dotnet/Acacia/Engine/AcaciaNetPostcard.cs      -- the postcard codec
 
 using System;
 using System.Buffers.Binary;

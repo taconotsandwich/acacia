@@ -287,7 +287,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     let mut mip_writes: Vec<(Entity, u32, u32)> = Vec::new();
     // Same idea, but for normal-map uploads. Records the
     // `(terrain_entity, slot)` pair for every job that successfully
-    // wrote a TNRM payload so the post-pass can flip the storage's
+    // wrote a normal-map payload so the post-pass can flip the storage's
     // per-slot bit (drives `frame.use_precomputed_normals`).
     let mut normal_map_writes: Vec<(Entity, u32)> = Vec::new();
     // Tile uploads that completed all critical texture writes. Only

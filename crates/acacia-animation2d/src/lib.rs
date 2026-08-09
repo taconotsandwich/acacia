@@ -6,7 +6,7 @@
 //! - Playback helpers: [`playback_frame_at`], [`playback_cycle_duration`],
 //!   [`playback_repeat_duration`]
 //! - Component: [`Animator2D`] + [`animator2d_tick_system`]
-//! - [`AnimationClip2DLoader`] for `.sprite-anim` cache records
+//! - [`AnimationClip2DLoader`] for baked `.acaciadata` records
 //! - [`Animation2DPlugin`] — data-only registration (no GPU dependency)
 //!
 //! Clip frames are `Handle<acacia_render2d::sprite_asset::Sprite>` values, so

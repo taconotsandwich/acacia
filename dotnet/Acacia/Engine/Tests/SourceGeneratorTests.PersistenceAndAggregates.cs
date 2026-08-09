@@ -259,63 +259,64 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void Bincode_RoundTripPrimitivesMatchesByteSequence()
+    public void PostcardReader_EnforcesPerWidthVarintCaps()
     {
-        // The encoder must produce byte-identical output to Rust's
-        // bincode::serialize for the supported simple types. The reader is
-        // the exact inverse.
-        BincodeWriter w = new BincodeWriter(0);
-        w.WriteU32(0x01020304);
-        w.WriteF32(1.0f);
-        w.WriteString("hi");
-        w.WriteBool(true);
-        w.WriteOptionTag(true);
-        w.WriteI32(-1);
+        InvalidOperationException u16 = Assert.Throws<InvalidOperationException>(ReadUnterminatedU16);
+        InvalidOperationException u32 = Assert.Throws<InvalidOperationException>(ReadUnterminatedU32);
+        InvalidOperationException u64 = Assert.Throws<InvalidOperationException>(ReadUnterminatedU64);
 
-        byte[] bytes = w.ToArray();
-        // Expected bytes:
-        //   u32 0x01020304 -> 04 03 02 01 (LE)
-        //   f32 1.0        -> 00 00 80 3F
-        //   string "hi"    -> 02 00 00 00 00 00 00 00 68 69
-        //   bool true      -> 01
-        //   option(some)   -> 01
-        //   i32 -1         -> FF FF FF FF
-        Assert.Equal(new byte[]
+        Assert.Contains("3-byte limit", u16.Message);
+        Assert.Contains("5-byte limit", u32.Message);
+        Assert.Contains("10-byte limit", u64.Message);
+
+        static void ReadUnterminatedU16()
         {
-            0x04, 0x03, 0x02, 0x01,
-            0x00, 0x00, 0x80, 0x3F,
-            0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x68, 0x69,
-            0x01,
-            0x01,
-            0xFF, 0xFF, 0xFF, 0xFF,
-        }, bytes);
+            PostcardReader reader = new PostcardReader(new byte[] { 0x80, 0x80, 0x80, 0x00 });
+            reader.ReadU16();
+        }
 
-        BincodeReader r = new BincodeReader(bytes);
-        Assert.Equal(0x01020304U, r.ReadU32());
-        Assert.Equal(1.0f, r.ReadF32());
-        Assert.Equal("hi", r.ReadString());
-        Assert.True(r.ReadBool());
-        Assert.True(r.ReadOptionTag());
-        Assert.Equal(-1, r.ReadI32());
-        Assert.True(r.IsExhausted);
+        static void ReadUnterminatedU32()
+        {
+            PostcardReader reader = new PostcardReader(new byte[] { 0x80, 0x80, 0x80, 0x80, 0x80, 0x00 });
+            reader.ReadU32();
+        }
+
+        static void ReadUnterminatedU64()
+        {
+            PostcardReader reader = new PostcardReader(new byte[]
+            {
+                0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00,
+            });
+            reader.ReadU64();
+        }
     }
 
     [Fact]
-    public void Bincode_RejectsInvalidWriterInputs()
+    public void PostcardReader_RejectsTerminalVarintOverflow()
     {
-        Assert.Throws<ArgumentNullException>(WriteNullString);
-        Assert.Throws<ArgumentOutOfRangeException>(WriteNegativeSequenceLength);
+        Assert.Throws<InvalidOperationException>(ReadOverflowingU16);
+        Assert.Throws<InvalidOperationException>(ReadOverflowingU32);
+        Assert.Throws<InvalidOperationException>(ReadOverflowingU64);
 
-        static void WriteNullString()
+        static void ReadOverflowingU16()
         {
-            BincodeWriter w = new BincodeWriter(0);
-            w.WriteString(null!);
+            PostcardReader reader = new PostcardReader(new byte[] { 0x80, 0x80, 0x04 });
+            reader.ReadU16();
         }
 
-        static void WriteNegativeSequenceLength()
+        static void ReadOverflowingU32()
         {
-            BincodeWriter w = new BincodeWriter(0);
-            w.WriteSeqLen(-1);
+            PostcardReader reader = new PostcardReader(new byte[] { 0x80, 0x80, 0x80, 0x80, 0x10 });
+            reader.ReadU32();
+        }
+
+        static void ReadOverflowingU64()
+        {
+            PostcardReader reader = new PostcardReader(new byte[]
+            {
+                0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02,
+            });
+            reader.ReadU64();
         }
     }
 

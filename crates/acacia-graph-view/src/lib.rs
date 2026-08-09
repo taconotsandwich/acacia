@@ -1,22 +1,23 @@
 //! Immutable, decode-only runtime presentation for authored Acacia graphs.
 //!
 //! This crate intentionally has no dependency on the `acacia-graph` authoring
-//! model and exposes no graph source, topology mutation, construction, or
-//! encoding API. Build-time projection and deterministic encoding live in the
-//! separate `acacia-graph-view-build` crate.
+//! model and exposes no graph source or topology mutation. A validated
+//! [`GraphViewAsset`] cannot be encoded and can be constructed only through
+//! [`decode_graph_view_asset`] or `TryFrom<RawGraphViewAsset>`. The public `Raw*`
+//! payload types keep that validating construction path available to the
+//! build-only `acacia-graph-view-build` crate.
 
 mod component;
 mod decode;
 mod ids;
 mod loader;
 mod model;
+mod payload;
 mod state;
+mod validation;
 
 pub use component::GraphView;
-pub use decode::{
-    decode_graph_view_asset, GraphViewDecodeError, GRAPH_VIEW_BINARY_MAGIC,
-    GRAPH_VIEW_BINARY_VERSION,
-};
+pub use decode::{decode_graph_view_asset, GraphViewDecodeError};
 pub use ids::{
     GraphViewEdgeId, GraphViewElementId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
     GraphViewNoteId, GraphViewPortId, GraphViewVariableId,
@@ -26,6 +27,11 @@ pub use model::{
     GraphViewAsset, GraphViewDescriptor, GraphViewEdge, GraphViewElementRef, GraphViewEndpoint,
     GraphViewGroup, GraphViewNode, GraphViewNote, GraphViewPort, GraphViewPortCapacity,
     GraphViewPortDirection, GraphViewVariable, GraphViewVariableScope,
+};
+pub use payload::{
+    RawGraphViewAsset, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
+    RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
+    GRAPH_VIEW_PAYLOAD_TYPE,
 };
 pub use state::{
     GraphViewDiagnosticSeverity, GraphViewExecutionStatus, GraphViewRuntimeDiagnostic,

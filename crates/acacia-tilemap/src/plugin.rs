@@ -72,8 +72,8 @@ impl Plugin for TilemapPlugin {
         }
 
         // Ensure AssetServer exists and register the tilemap loaders so the
-        // importer pipeline's `.tileset` cache files and `.bin` tile-grid
-        // payloads can be loaded into runtime handles.
+        // importer pipeline's baked `.acaciadata` tileset, tile-grid, and
+        // animation payloads can be loaded into runtime handles.
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }

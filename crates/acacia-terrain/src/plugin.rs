@@ -11,7 +11,7 @@
 //!   Rapier heightfield even when `Physics3DPlugin` is omitted (spec §4
 //!   table makes `Physics3DPlugin` a soft dep);
 //! - registering [`TerrainTileDataLoader`] with the shared
-//!   [`AssetServer`] so the asset pipeline can resolve strict v1
+//!   [`AssetServer`] so the asset pipeline can resolve baked
 //!   `*.terrain-tile` imports;
 //! - scheduling [`terrain_streaming_system`] (camera-driven tile
 //!   load/unload) and [`sync_terrain_colliders_system`] (Rapier

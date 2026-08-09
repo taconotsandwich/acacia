@@ -150,7 +150,7 @@ fn decode_texture(
 ) -> Option<Image> {
     let bytes = resolve_texture(id)?;
     let mut ctx = LoadContext::new(id);
-    ctx.extension = Some("tex".to_string());
+    ctx.extension = Some("acaciadata".to_string());
     match ImageLoader.load(&bytes, &mut ctx) {
         Ok(image) => Some(image),
         Err(err) => {
@@ -310,17 +310,17 @@ mod tests {
     }
 
     #[test]
-    fn hydrates_albedo_texture_from_the_tex_cache() {
+    fn hydrates_albedo_texture_from_baked_cache() {
         let material_id = AssetId::new();
         let texture_id = AssetId::new();
         let material_bytes = pbr_material_with_albedo(texture_id);
-        let tex_bytes = atex_1x1([10, 20, 30, 255]);
+        let texture_bytes = atex_1x1([10, 20, 30, 255]);
         let mut world = world_with_material_renderer(material_id);
 
         let loaded = hydrate_material_assets(
             &mut world,
             |id| (id == material_id).then(|| material_bytes.clone()),
-            |id| (id == texture_id).then(|| tex_bytes.clone()),
+            |id| (id == texture_id).then(|| texture_bytes.clone()),
         );
 
         assert_eq!(loaded, 1, "the material should hydrate");

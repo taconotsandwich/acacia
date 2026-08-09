@@ -16,7 +16,7 @@
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
 //   dotnet/Acacia/Engine/AcaciaNet.cs              -- the public managed API
 //   dotnet/Acacia/Engine/NetSession.cs             -- the session backing
-//   dotnet/Acacia/Engine/AcaciaNetBincode.cs       -- the bincode encoder
+//   dotnet/Acacia/Engine/AcaciaNetPostcard.cs      -- the postcard codec
 
 using System;
 using System.Buffers.Binary;
@@ -323,8 +323,8 @@ public sealed partial class NetworkingIntegrationTests
         // Encode via the source-generator-emitted codec.
         byte[] bytes = global::Acacia.Engine.Generated.PoseSnapshot_Net.Encode(in pose);
 
-        // Layout sanity: 4 + 12 (Vec3) + 16 (Quat) + 8 (Vec2) + 16 (Vec4) = 56.
-        Assert.Equal(56, bytes.Length);
+        // Layout sanity: 1 + 12 (Vec3) + 16 (Quat) + 8 (Vec2) + 16 (Vec4) = 53.
+        Assert.Equal(53, bytes.Length);
 
         PoseSnapshot back = global::Acacia.Engine.Generated.PoseSnapshot_Net.Decode(bytes);
         Assert.Equal(pose.EntityId, back.EntityId);

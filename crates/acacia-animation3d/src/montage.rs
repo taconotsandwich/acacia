@@ -109,7 +109,7 @@ impl AssetLoader for MontageLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acmontage", "montage"]
+        &["acaciadata"]
     }
 }
 

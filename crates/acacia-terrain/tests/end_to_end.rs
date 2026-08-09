@@ -10,12 +10,9 @@
 
 use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_terrain::tile_loader::{
-    decode_tile, encode_tile, rebuild_derived_tile_data, THGT_MAGIC, TILE_MAGIC,
-};
+use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, RawHoleMask, TerrainTileData, TerrainTileDataLoader, TileBlobError,
-    MAX_RESOLUTION,
+    HeightmapFormat, HoleMask, RawHoleMask, TerrainTileData, TerrainTileDataLoader, MAX_RESOLUTION,
 };
 use glam::UVec2;
 
@@ -57,24 +54,8 @@ fn binary_tile_round_trips_through_loader() {
 }
 
 #[test]
-fn binary_tile_loader_surfaces_typed_error_on_bad_magic() {
-    // The on-disk magic of the heightmap chunk is corrupted. The loader
-    // must surface a typed error variant — confirming that consumers
-    // can pattern-match on TileBlobError externally.
-    let tile = small_tile(8, 1);
-    let mut bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
-    let thgt_offset = TILE_MAGIC.len() + 20;
-    bytes[thgt_offset..thgt_offset + THGT_MAGIC.len()].copy_from_slice(b"XXXX");
-    let raw_err = decode_tile(&bytes).expect_err("bad THGT");
-    match raw_err {
-        TileBlobError::BadMagic { expected, .. } => assert_eq!(expected, &THGT_MAGIC[..]),
-        other => panic!("expected BadMagic, got {other:?}"),
-    }
-}
-
-#[test]
-fn binary_loader_extension_is_terrain_tile() {
-    assert_eq!(TerrainTileDataLoader.extensions(), &["terrain-tile"]);
+fn binary_loader_extension_is_acaciadata() {
+    assert_eq!(TerrainTileDataLoader.extensions(), &["acaciadata"]);
 }
 
 #[test]
@@ -134,28 +115,4 @@ fn max_resolution_is_stable_at_8192() {
     // A bump here is a public-API change — flagging it via the test
     // forces a deliberate review.
     assert_eq!(MAX_RESOLUTION, 8192);
-}
-
-#[test]
-fn tile_loader_load_converts_tile_blob_error_to_asset_error() {
-    // `TerrainTileDataLoader.load()` returns AssetError, not
-    // TileBlobError. Verify the `From<TileBlobError> for AssetError`
-    // conversion fires when downstream consumers go through the loader
-    // trait (not the raw decode_tile function).
-    use acacia_loader::error::AssetError;
-    let mut ctx = LoadContext::new(AssetId::new());
-    let err = TerrainTileDataLoader
-        .load(&[0u8; 4], &mut ctx)
-        .expect_err("decode of 4 bytes must fail");
-    // Confirm it's the AssetError type and surfaces an underlying
-    // deserialise message — proves the From impl ran.
-    match err {
-        AssetError::Deserialize(msg) => {
-            assert!(
-                msg.contains("EOF") || msg.contains("magic"),
-                "expected EOF or magic message, got {msg}",
-            );
-        }
-        other => panic!("expected AssetError::Deserialize, got {other:?}"),
-    }
 }

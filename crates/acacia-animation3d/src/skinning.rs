@@ -42,7 +42,7 @@ impl AssetLoader for SkinLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acskin", "skin"]
+        &["acaciadata"]
     }
 }
 

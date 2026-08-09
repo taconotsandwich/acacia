@@ -367,10 +367,8 @@ pub fn frame_ring_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, 
 ///   instead of running the central-difference gradient. Vertex-only
 ///   visibility — the fragment reads the varying, not the texture
 ///   directly. Spec §5 / §11 `TERRAIN_PRECOMPUTED_NORMALS`. In the
-///   current shader-only sub-commit the render pass binds the
-///   heightmap view as a placeholder for binding 9; the upload-side
-///   sub-commit (2b) replaces the placeholder with the per-tile
-///   normal texture decoded from the tile blob's `TNRM` chunk.
+///   The render pass binds the per-tile normal texture decoded from
+///   the tile payload.
 pub fn terrain_texture_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
     let array_texture_entry = |binding: u32, visibility: ShaderStages| BindGroupLayoutEntry {
         binding,

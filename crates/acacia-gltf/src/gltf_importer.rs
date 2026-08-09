@@ -23,9 +23,9 @@ use acacia_model_import::{
     PassthroughEncoder, ResolvedModelImportSettings, TextureEncoder,
 };
 
-/// V1 algorithm variants distinguish the asset shape emitted with animation.
-pub const GLTF_IMPORTER_STATIC_V1: &str = "v1-static";
-pub const GLTF_IMPORTER_ANIMATED_V1: &str = "v1-animation";
+/// Typed-payload algorithms distinguish the asset shape emitted with animation.
+pub const GLTF_IMPORTER_STATIC_ALGORITHM: &str = "typed-payload-static";
+pub const GLTF_IMPORTER_ANIMATED_ALGORITHM: &str = "typed-payload-acaciadata-animation";
 
 #[must_use]
 pub const fn model_import_capabilities(animation_enabled: bool) -> ModelImportCapabilities {
@@ -91,9 +91,9 @@ impl Importer for GltfImporter {
         ImporterMetadata::new(
             "gltf",
             if cfg!(feature = "animation") {
-                GLTF_IMPORTER_ANIMATED_V1
+                GLTF_IMPORTER_ANIMATED_ALGORITHM
             } else {
-                GLTF_IMPORTER_STATIC_V1
+                GLTF_IMPORTER_STATIC_ALGORITHM
             },
             "acacia-import-gltf",
             ["gltf", "glb"],

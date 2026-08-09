@@ -3,9 +3,10 @@
 //! An authored `type = "Graph"` source is never catalogued as a runtime asset.
 //! It is compiled by the registered domain compiler into a runtime artifact
 //! (for the built-in shader domain, a WGSL `Shader`) plus a baked, immutable
-//! `…#graph/view.acgv` [`GraphView`](acacia_graph_view) subasset that the editor
-//! loads for authoring. When the source's domain has no registered compiler the
-//! import fails explicitly rather than copying the topology through.
+//! `…#graph/view.acaciadata` [`GraphView`](acacia_graph_view) subasset that
+//! the editor loads for authoring. When the source's domain has no registered
+//! compiler the import fails explicitly rather than copying the topology
+//! through.
 
 mod view;
 
@@ -30,7 +31,7 @@ use view::append_graph_view_output;
 
 pub(crate) const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
 const GRAPH_HANDLER_VERSION: &str = "2";
-const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acgv";
+const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acaciadata";
 const GRAPH_VIEW_RUNTIME_TYPE: &str = "GraphView";
 
 /// Source-sensitive action variant for a `Graph` source: the handler version,
@@ -370,7 +371,7 @@ fn install_graph_outputs(
         let fragment = format!("graph/{}", auxiliary.name);
         let asset_id = ctx.subasset_id(&fragment)?;
         // Cache artifacts are addressed by asset id, not by source fragment.
-        // Keeping every Graph subasset at the standard `<id>.bin` location
+        // Keeping every Graph subasset at the standard `<id>.acaciadata` location
         // makes development loading, packing, and hot-reload lookup use the
         // same path contract as all other imported assets.
         let final_path = PathBuf::from(ctx.output_path(asset_id));

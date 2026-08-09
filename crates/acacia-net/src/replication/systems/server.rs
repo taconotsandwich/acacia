@@ -11,8 +11,8 @@ use crate::replication::entity::NetworkEntityId;
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
 use crate::replication::wire::{
-    DeltaEntry, ReplicationMessage, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
-    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, NETWORK_ENTITY_ID_ENCODED_BYTES,
+    varint_len, DeltaEntry, ReplicationMessage, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
+    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
 };
 
 use super::server_identity;
@@ -306,21 +306,22 @@ pub(crate) fn net_sync_server(world: &mut World) {
             *conn,
             &identity,
             &desired_entities,
+            tick,
             max_message_frame_bytes,
         );
         let leaving = identity_plan.leaving.clone();
         let despawns: Vec<_> = leaving.iter().map(|(network_id, _)| *network_id).collect();
 
-        let mut entries: Vec<DeltaEntry> = Vec::new();
+        let mut message = ReplicationMessage {
+            tick,
+            spawns: Vec::new(),
+            despawns,
+            removals: Vec::new(),
+            entries: Vec::new(),
+        };
         let mut entering = Vec::new();
         let mut entering_entities = HashSet::new();
-        let mut message_frame_bytes = crate::core::codec::FRAME_HEADER_BYTES
-            .saturating_add(ReplicationMessage::FIXED_ENCODED_BYTES)
-            .saturating_add(
-                despawns
-                    .len()
-                    .saturating_mul(NETWORK_ENTITY_ID_ENCODED_BYTES),
-            );
+        let mut message_frame_bytes = message.encoded_frame_len();
         let removal_plan = server_removal::plan(
             &identity,
             &identity_plan,
@@ -330,6 +331,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             max_message_frame_bytes.saturating_sub(message_frame_bytes),
         );
         message_frame_bytes = message_frame_bytes.saturating_add(removal_plan.encoded_bytes);
+        message.removals = removal_plan.wire;
         let mut pending_updates: Vec<PendingUpdate> = Vec::new();
         let mut projected_pending_count = *pending_count;
         let mut projected_pending_bytes = *pending_snapshot_bytes;
@@ -347,7 +349,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
             }
 
             let key = (*entity, *rust_tid);
-            if entries.len()
+            if message.entries.len()
                 >= budgets
                     .max_entries_per_message
                     .min(MAX_REPLICATION_ENTRIES_PER_MESSAGE)
@@ -431,10 +433,26 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 payload,
             };
             let adds_spawn = is_spawn && !entering_entities.contains(entity);
-            let spawn_bytes = usize::from(adds_spawn) * NETWORK_ENTITY_ID_ENCODED_BYTES;
-            let single_entry_frame_bytes =
-                ReplicationMessage::single_entry_frame_len(entry.payload.len())
-                    .saturating_add(spawn_bytes);
+            let spawn_bytes = if adds_spawn {
+                let next_count = message.spawns.len() + 1;
+                network_id.encoded_len().saturating_add(
+                    varint_len(next_count as u64)
+                        .saturating_sub(varint_len(message.spawns.len() as u64)),
+                )
+            } else {
+                0
+            };
+            let single_entry_frame_bytes = ReplicationMessage::single_entry_frame_len(
+                tick,
+                entry.entity,
+                entry.type_id,
+                entry.payload.len(),
+            )
+            .saturating_add(if adds_spawn {
+                network_id.encoded_len()
+            } else {
+                0
+            });
             if single_entry_frame_bytes > crate::core::codec::MAX_FRAME_BYTES {
                 world
                     .resource_mut::<ReplicationAcks>()
@@ -450,18 +468,24 @@ pub(crate) fn net_sync_server(world: &mut World) {
                 deferred_keys.push(key);
                 continue;
             }
+            let next_entry_count = message.entries.len() + 1;
             let candidate_frame_bytes = message_frame_bytes
                 .saturating_add(spawn_bytes)
-                .saturating_add(entry.encoded_len());
+                .saturating_add(entry.encoded_len())
+                .saturating_add(
+                    varint_len(next_entry_count as u64)
+                        .saturating_sub(varint_len(message.entries.len() as u64)),
+                );
             if candidate_frame_bytes > max_message_frame_bytes {
                 deferred_keys.push(key);
                 continue;
             }
             message_frame_bytes = candidate_frame_bytes;
-            entries.push(entry);
+            message.entries.push(entry);
             if adds_spawn {
                 entering_entities.insert(*entity);
                 entering.push((network_id, *entity));
+                message.spawns.push(network_id);
             }
             pending_updates.push(PendingUpdate {
                 entity: *entity,
@@ -478,26 +502,19 @@ pub(crate) fn net_sync_server(world: &mut World) {
             dirty_requeues.push((*conn, deferred_keys));
         }
 
-        let spawns: Vec<_> = entering.iter().map(|(network_id, _)| *network_id).collect();
-        debug_assert!(spawns.len() <= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE);
+        debug_assert!(message.spawns.len() <= MAX_STRUCTURAL_ENTITIES_PER_MESSAGE);
+        debug_assert_eq!(message_frame_bytes, message.encoded_frame_len());
         let removed_components = removal_plan.keys;
-        let removals = removal_plan.wire;
-        if (!spawns.is_empty()
-            || !despawns.is_empty()
-            || !removals.is_empty()
-            || !entries.is_empty()
+        if (!message.spawns.is_empty()
+            || !message.despawns.is_empty()
+            || !message.removals.is_empty()
+            || !message.entries.is_empty()
             || *heartbeat_due)
             && message_frame_bytes <= max_message_frame_bytes
         {
             outbound.push(OutboundBatch {
                 conn: *conn,
-                message: ReplicationMessage {
-                    tick,
-                    spawns,
-                    despawns,
-                    removals,
-                    entries,
-                },
+                message,
                 pending: pending_updates,
                 removed_components,
                 entering,

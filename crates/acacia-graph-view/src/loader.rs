@@ -13,7 +13,7 @@ impl AssetLoader for GraphViewAssetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acgv", "acaciagraphview"]
+        &["acaciadata"]
     }
 }
 
