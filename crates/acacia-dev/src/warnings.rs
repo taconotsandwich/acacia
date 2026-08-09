@@ -51,7 +51,6 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-import-test-support",
     "acacia-input",
     "acacia-input-core",
-    "acacia-launcher",
     "acacia-light2d",
     "acacia-light3d",
     "acacia-line",
@@ -126,6 +125,7 @@ pub(crate) const EDITOR_PACKAGES: &[&str] = &[
     "acacia-editor-runtime",
     "acacia-editor-shell",
     "acacia-editor-theme",
+    "acacia-launcher",
 ];
 
 /// The package-qualified features that a `required-features` Cargo target needs

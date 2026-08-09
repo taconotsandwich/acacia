@@ -1,5 +1,3 @@
-use std::fmt::Write as _;
-
 fn main() {
     rerun_if_changed_recursive(std::path::Path::new("ui"));
     let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR is set"));
@@ -15,78 +13,11 @@ fn main() {
 }
 
 fn write_theme_tokens(out_dir: &std::path::Path) {
-    use acacia_editor_theme::{COLOR_TOKENS, LENGTH_TOKENS, STRING_TOKENS};
-
-    assert_tokens_present("color", &COLOR_TOKENS);
-    assert_tokens_present("length", &LENGTH_TOKENS);
-    assert_tokens_present("string", &STRING_TOKENS);
-
-    let mut source = String::from("export global Theme {\n");
-    for &(name, value) in &COLOR_TOKENS {
-        assert_valid_token_name(name);
-        writeln!(
-            source,
-            "    out property <color> {name}: #{:02x}{:02x}{:02x}{:02x};",
-            value.red, value.green, value.blue, value.alpha
-        )
-        .expect("writing to a String cannot fail");
-    }
-    for &(name, value) in &LENGTH_TOKENS {
-        assert_valid_token_name(name);
-        assert!(
-            value.is_finite(),
-            "theme length token `{name}` must be finite"
-        );
-        writeln!(source, "    out property <length> {name}: {value}px;")
-            .expect("writing to a String cannot fail");
-    }
-    for &(name, value) in &STRING_TOKENS {
-        assert_valid_token_name(name);
-        write!(source, "    out property <string> {name}: \"")
-            .expect("writing to a String cannot fail");
-        for character in value.chars() {
-            match character {
-                '\\' => source.push_str("\\\\"),
-                '"' => source.push_str("\\\""),
-                '\n' => source.push_str("\\n"),
-                character if character.is_control() => {
-                    panic!("theme string token `{name}` contains an unsupported control character")
-                }
-                character => source.push(character),
-            }
-        }
-        source.push_str("\";\n");
-    }
-    source.push_str("}\n");
-
+    let source = acacia_editor_theme::slint_tokens_source();
     let path = out_dir.join("theme_tokens.slint");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(source.as_str()) {
         std::fs::write(&path, source).expect("failed to write generated Slint theme tokens");
     }
-}
-
-fn assert_tokens_present<T>(kind: &str, tokens: &[T]) {
-    assert!(
-        !tokens.is_empty(),
-        "theme {kind} token array must not be empty"
-    );
-}
-
-fn assert_valid_token_name(name: &str) {
-    let mut characters = name.chars();
-    let starts_with_lowercase = characters
-        .next()
-        .is_some_and(|character| character.is_ascii_lowercase());
-    let has_valid_characters = characters.all(|character| {
-        character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
-    });
-    assert!(
-        starts_with_lowercase
-            && has_valid_characters
-            && !name.ends_with('-')
-            && !name.contains("--"),
-        "malformed Slint theme token name `{name}`"
-    );
 }
 
 fn rerun_if_changed_recursive(path: &std::path::Path) {
