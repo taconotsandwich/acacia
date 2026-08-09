@@ -197,7 +197,6 @@ const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-terrain/authoring",
     "acacia-terrain/ffi",
     "acacia-terrain/physics-3d",
-    "acacia-terrain/runtime",
     "acacia-terrain/runtime-render",
     "acacia-terrain/shader-authoring",
     "acacia-terrain/source",
