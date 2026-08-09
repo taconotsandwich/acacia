@@ -4,7 +4,7 @@
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
 //     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
 //     matching the Rust derive in acacia-net-derive) plus Encode/Decode
-//     methods that produce/consume bincode-1.3-compatible bytes.
+//     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI
@@ -45,7 +45,7 @@ namespace Acacia.SourceGenerator
         /// `System.Numerics.Quaternion` so [NetMessage] fields and RPC
         /// parameters can use them. The wire format is N sequential f32s
         /// (X, then Y, then Z, then W as applicable) matching the Rust
-        /// side's `bincode::serde::encode(&glam::Vec3)`.
+        /// side's `postcard::to_allocvec(&glam::Vec3)`.
         /// </summary>
         private static NetFieldKind? ClassifyMathStruct(ITypeSymbol type)
         {

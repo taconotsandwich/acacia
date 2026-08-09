@@ -16,10 +16,9 @@
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
 //   dotnet/Acacia/Engine/AcaciaNet.cs              -- the public managed API
 //   dotnet/Acacia/Engine/NetSession.cs             -- the session backing
-//   dotnet/Acacia/Engine/AcaciaNetBincode.cs       -- the bincode encoder
+//   dotnet/Acacia/Engine/AcaciaNetPostcard.cs      -- the postcard codec
 
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -255,7 +254,9 @@ public sealed partial class NetworkingIntegrationTests {
         bool sent = false;
         const uint Expected = 0xA11CE;
         byte[] payload = new byte[8_193];
-        BinaryPrimitives.WriteUInt32LittleEndian(payload, Expected);
+        payload[0] = 0xCE;
+        payload[1] = 0xA3;
+        payload[2] = 0x28;
         for (int i = 0; i < 300 && received.Count == 0; i++)
         {
             server.Tick();

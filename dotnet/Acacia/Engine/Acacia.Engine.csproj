@@ -255,7 +255,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NET'))">
     <Compile Remove="AcaciaNet*.cs" />
-    <Compile Remove="AcaciaNetBincode.cs" />
     <Compile Remove="ManagedNetWire.cs" />
     <Compile Remove="ManagedWebSocket*.cs" />
     <Compile Remove="NativeMethodsNet.cs" />

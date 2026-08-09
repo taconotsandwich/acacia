@@ -135,7 +135,7 @@ public sealed partial class NetSession {
     // Typed send/broadcast.
     //
     // The source generator emits per-T helpers that ultimately route into
-    // these three entry points after encoding the payload into bincode-
+    // these three entry points after encoding the payload into postcard-
     // compatible bytes. The encoded payload is then handed to the C ABI's
     // `acacia_net_send_bytes` / `acacia_net_broadcast_bytes`.
     // -----------------------------------------------------------------------

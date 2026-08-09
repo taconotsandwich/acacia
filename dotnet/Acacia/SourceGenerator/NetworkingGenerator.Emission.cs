@@ -4,7 +4,7 @@
 //   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
 //     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
 //     matching the Rust derive in acacia-net-derive) plus Encode/Decode
-//     methods that produce/consume bincode-1.3-compatible bytes.
+//     methods that produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI
@@ -228,7 +228,7 @@ namespace Acacia.SourceGenerator
         {
             sb.AppendLine("        // -------- per-RPC dispatchers --------");
             sb.AppendLine("        // Each [ServerRpc] / [ClientRpc] method produces an internal helper that");
-            sb.AppendLine("        // bincode-encodes its parameters and forwards the bytes through");
+            sb.AppendLine("        // postcard-encodes its parameters and forwards the bytes through");
             sb.AppendLine("        // Network.SendRpcRaw so the active session backend owns transport.");
             foreach (NetworkScriptInfo s in scripts)
             {
@@ -249,7 +249,7 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine($"        /// </summary>");
                     sb.AppendLine($"        internal static uint {fnName}({paramSig}{commaIfArgs}{targetParam})");
                     sb.AppendLine("        {");
-                    sb.AppendLine("            BincodeWriter w = new BincodeWriter(64);");
+                    sb.AppendLine("            PostcardWriter w = new PostcardWriter(64);");
                     foreach (RpcParameterInfo p in r.Parameters)
                     {
                         sb.AppendLine("            " + EmitEncodeStatement("w", p.Name, p.Classification, indent: ""));
@@ -351,7 +351,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine($"        public static byte[] Encode(in {m.CodeQualifiedName} message)");
             sb.AppendLine("        {");
-            sb.AppendLine("            BincodeWriter w = new BincodeWriter(64);");
+            sb.AppendLine("            PostcardWriter w = new PostcardWriter(64);");
             foreach (NetFieldInfo f in m.Fields)
             {
                 sb.AppendLine("            " + EmitEncodeStatement("w", "message." + f.Name, f, indent: ""));
@@ -361,14 +361,14 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine($"        public static {m.CodeQualifiedName} Decode(ReadOnlySpan<byte> bytes)");
             sb.AppendLine("        {");
-            sb.AppendLine("            BincodeReader r = new BincodeReader(bytes);");
+            sb.AppendLine("            PostcardReader r = new PostcardReader(bytes);");
             sb.AppendLine($"            {m.CodeQualifiedName} result = default!;");
             foreach (NetFieldInfo f in m.Fields)
             {
                 sb.AppendLine("            " + EmitDecodeStatement("r", "result." + f.Name, f, indent: ""));
             }
             sb.AppendLine("            if (!r.IsExhausted)");
-            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"BincodeReader: trailing bytes after {Escape(m.FullyQualifiedName)}.\");");
+            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {Escape(m.FullyQualifiedName)}.\");");
             sb.AppendLine("            return result;");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
