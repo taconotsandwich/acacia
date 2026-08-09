@@ -429,8 +429,35 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     }
 
     // -----------------------------------------------------------------------
-    // (3) Managed codec round-trip and wire type-id compatibility.
+    // (3) Wire compatibility tests -- pure managed, no FFI required.
+    //
+    // These are the highest-confidence portion of the suite: they prove the
+    // C# postcard encoder and the C# XxHash3 implementation produce
+    // byte-identical output to the Rust side for fixed inputs. The Rust
+    // side is locked at crates/acacia-net/src/core/message.rs::
+    // message_type_id_snapshot_locked_value -- if either C# or Rust drifts,
+    // one of these tests fires.
     // -----------------------------------------------------------------------
+
+    [Fact]
+    public void WireCompat_Ping_PostcardMatchesVarintU32()
+    {
+        // Rust:  postcard::to_allocvec(&Ping { seq: 42 }) -> [42]
+        // postcard encodes unsigned integers as LEB128 varints, so a u32
+        // below 128 costs a single byte and struct fields carry no framing.
+        byte[] csharpBytes = PingEncode42();
+        Assert.Equal(new byte[] { 42 }, csharpBytes);
+    }
+
+    [Fact]
+    public void WireCompat_Pong_PostcardMatchesVarintU32()
+    {
+        Pong pong = new Pong { Seq = 7 };
+        byte[] buf = new byte[16];
+        int written = PongEncode(in pong, buf);
+        byte[] csharpBytes = buf[..written];
+        Assert.Equal(new byte[] { 7 }, csharpBytes);
+    }
 
     [Fact]
     public void WireCompat_Ping_EncodeDecodeRoundTrip()
