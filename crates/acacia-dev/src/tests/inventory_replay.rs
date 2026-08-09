@@ -54,6 +54,7 @@ const STALE_ON_MAIN: &[(&str, &str)] = &[
     ("breadth.e11.acacia-scripting-ffi", "lib"),
     ("breadth.e12.acacia-build", "lib"),
     ("breadth.e12.acacia-cli", "lib"),
+    ("breadth.e12.acacia-dev-bundle", "lib"),
     ("physics.2d-rapier", "lib"),
     ("physics.3d-rapier", "lib"),
     ("physics.3d-rapier", "test:physics_phase_gate"),
