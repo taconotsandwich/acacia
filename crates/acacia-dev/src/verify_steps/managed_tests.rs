@@ -44,7 +44,7 @@ fn dotnet_engine_test_step() -> Step {
             ),
         ],
         1_690,
-        Some("a8a2a2358b172d284c3a4a1ce611b91f1f55e031d82467863eeeb07c111a104f"),
+        Some("81d0a0122ab92f7fe1fdc69eafa3a268e84837857310aaf785750f4720a88071"),
     )
     .with_env("ACACIA_REQUIRE_NATIVE_FFI", "1")
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
