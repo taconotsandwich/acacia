@@ -8,6 +8,7 @@
 
 pub mod binary_io;
 pub mod binary_value;
+pub mod typed_payload;
 pub mod value;
 
 #[cfg(any(feature = "authoring", test))]
