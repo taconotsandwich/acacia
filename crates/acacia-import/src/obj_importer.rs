@@ -122,13 +122,13 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
         );
         let result = ObjImporter.execute(&ctx).expect("obj import");
 
-        // The diffuse map is emitted as an ATEX sub-asset whose fragment carries
-        // the `.tex` extension instead of the source `.png`.
+        // The diffuse map is emitted as an ATEX subasset whose fragment selects
+        // the baked-data loader rather than retaining the source PNG.
         let texture = result
             .outputs
             .iter()
-            .find(|o| o.subasset.as_deref() == Some("texture/0.tex"))
-            .expect("diffuse texture emitted at texture/0.tex");
+            .find(|output| output.subasset.as_deref() == Some("texture/0.acaciadata"))
+            .expect("diffuse texture emitted at texture/0.acaciadata");
         assert_eq!(texture.type_name, "Texture");
 
         let bytes = fs::read(&texture.output_path).expect("read texture sub-asset");
@@ -141,14 +141,14 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
         // It loads through the runtime image loader, compressed to the target's
         // codec (BC7).
         let mut load_ctx = LoadContext::new(texture.asset_id);
-        load_ctx.extension = Some("tex".to_string());
+        load_ctx.extension = Some("acaciadata".to_string());
         let image = acacia_image::ImageLoader
             .load(&bytes, &mut load_ctx)
             .expect("texture loads as ATEX");
         assert_eq!(image.format, acacia_image::ImageFormat::Bc7);
         assert!(image.is_data_complete());
 
-        // The co-emitted material references the freshly-minted `.tex` id.
+        // The co-emitted material references the freshly minted texture id.
         let material = result
             .outputs
             .iter()

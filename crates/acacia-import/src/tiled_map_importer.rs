@@ -51,7 +51,7 @@ use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 use validation::validate_supported_map;
 
 /// Importer algorithm identity for binary Tiled sidecar payloads.
-pub const TILED_MAP_IMPORTER_ALGORITHM: &str = "canonical-tile-cell-transforms";
+pub const TILED_MAP_IMPORTER_ALGORITHM: &str = "canonical-tile-cell-transforms-acaciadata";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -122,24 +122,17 @@ impl Importer for TiledMapImporter {
             .and_then(|s| s.to_str())
             .unwrap_or("map");
 
-        // Set up cache directory.
-        let cache_bin = ctx.output_path(ctx.asset_id());
-        let cache_path_obj = Path::new(&cache_bin);
-        let cache_parent = cache_path_obj.parent().ok_or_else(|| {
+        let staging_path = ctx.output_path(ctx.asset_id());
+        let output_dir = Path::new(&staging_path).parent().ok_or_else(|| {
             AssetRegistryError::Import("map cache path has no parent".to_string())
         })?;
-        fs::create_dir_all(cache_parent)?;
+        fs::create_dir_all(output_dir)?;
+        let node_output_path = output_dir.join(format!("{}.acacia", ctx.asset_id()));
 
         let (mut all_outputs, tileset_infos) = tilesets::emit(ctx, &source_path, &map)?;
 
-        let tile_layer_node_infos = emit_tile_layer_data(
-            ctx,
-            cache_parent,
-            &map,
-            projection,
-            &tileset_infos,
-            &mut all_outputs,
-        )?;
+        let tile_layer_node_infos =
+            emit_tile_layer_data(ctx, &map, projection, &tileset_infos, &mut all_outputs)?;
         // Step 5: Build the .node file.
         let root_uuid = stable_node_uuid(ctx.asset_id(), "root");
         let mut nodes: Vec<NodeData> = vec![NodeData {
@@ -386,14 +379,13 @@ impl Importer for TiledMapImporter {
         let node_bytes = acacia_node::binary::write_binary(&node_file).map_err(|err| {
             AssetRegistryError::Import(format!("node file packing failed: {err}"))
         })?;
-        let node_output_path = cache_parent.join(format!("{}.acacia", ctx.asset_id()));
         fs::write(&node_output_path, &node_bytes)?;
 
         let primary = ImportOutput {
             asset_id: ctx.asset_id(),
             subasset: None,
             type_name: "Node".to_string(),
-            output_path: node_output_path.to_string_lossy().to_string(),
+            output_path: node_output_path.to_string_lossy().into_owned(),
             dependencies: Vec::new(),
         };
 

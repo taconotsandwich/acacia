@@ -467,7 +467,7 @@ fn import_animation_clip_2d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(ctx, "AnimationClip2D", "acaciadata", &bytes, dependencies)
+    write_single_output(ctx, "AnimationClip2D", &bytes, dependencies)
 }
 
 #[cfg(feature = "acacia-animation3d")]
@@ -569,31 +569,28 @@ fn import_animation_clip_3d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(ctx, "AnimationClip3D", "animclip", &bytes, dependencies)
+    write_single_output(ctx, "AnimationClip3D", &bytes, dependencies)
 }
 
 #[cfg(any(feature = "acacia-animation3d", feature = "acacia-render2d"))]
 fn write_single_output(
     ctx: &ImportExecuteRequest,
     type_name: &str,
-    extension: &str,
     bytes: &[u8],
     dependencies: Vec<AssetId>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let cache_bin = ctx.output_path(ctx.asset_id());
-    let cache_bin_path = Path::new(&cache_bin);
-    let cache_parent = cache_bin_path.parent().ok_or_else(|| {
+    let output_path = ctx.output_path(ctx.asset_id());
+    let output_dir = Path::new(&output_path).parent().ok_or_else(|| {
         AssetRegistryError::Import("acaciadata cache path has no parent".to_string())
     })?;
-    fs::create_dir_all(cache_parent)?;
-    let output_path = cache_parent.join(format!("{}.{}", ctx.asset_id(), extension));
+    fs::create_dir_all(output_dir)?;
     fs::write(&output_path, bytes)?;
     Ok(ImportResult {
         outputs: vec![ImportOutput {
             asset_id: ctx.asset_id(),
             subasset: None,
             type_name: type_name.to_string(),
-            output_path: output_path.to_string_lossy().to_string(),
+            output_path,
             dependencies,
         }],
     })

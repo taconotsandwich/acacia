@@ -110,7 +110,7 @@ impl AssetLoader for HeadlessImageDependencyLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["tex", "png", "jpg", "jpeg", "bmp", "tga", "gif"]
+        &["acaciadata", "png", "jpg", "jpeg", "bmp", "tga", "gif"]
     }
 }
 

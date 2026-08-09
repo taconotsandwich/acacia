@@ -101,26 +101,26 @@ impl Importer for ShrinkingOutputImporter {
             dependencies: Vec::new(),
         }];
         if mode == "with-child" {
-            let fragment = "child/0.tex";
+            let fragment = "child/0.acaciadata";
             let child_id = request.subasset_id(fragment)?;
-            let child_path = PathBuf::from(request.output_path(child_id)).with_extension("tex");
+            let child_path = request.output_path(child_id);
             fs::write(&child_path, b"child")?;
             outputs.push(acacia_asset::ImportOutput {
                 asset_id: child_id,
                 subasset: Some(fragment.to_string()),
                 type_name: "Texture".to_string(),
-                output_path: child_path.to_string_lossy().to_string(),
+                output_path: child_path,
                 dependencies: vec![request.asset_id()],
             });
         } else if mode == "invalid" {
-            let fragment = "broken/0.tex";
+            let fragment = "broken/0.acaciadata";
             let broken_id = request.subasset_id(fragment)?;
-            let missing_path = PathBuf::from(request.output_path(broken_id)).with_extension("tex");
+            let missing_path = request.output_path(broken_id);
             outputs.push(acacia_asset::ImportOutput {
                 asset_id: broken_id,
                 subasset: Some(fragment.to_string()),
                 type_name: "Texture".to_string(),
-                output_path: missing_path.to_string_lossy().to_string(),
+                output_path: missing_path,
                 dependencies: vec![request.asset_id()],
             });
         }

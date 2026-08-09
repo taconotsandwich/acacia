@@ -5,13 +5,15 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
+pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-acaciadata";
+
 pub struct CopyImporter;
 
 impl Importer for CopyImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "copy",
-            "v1",
+            COPY_IMPORTER_ALGORITHM,
             "acacia-core",
             [
                 "txt", "json", "toml", "yaml", "cur", "eot", "otf", "svg", "ttf", "woff", "woff2",

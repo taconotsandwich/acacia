@@ -222,9 +222,9 @@ fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<Image> {
 /// a `.gif` is owned by the image importer (its kind resolves to `Sprite`, never
 /// `VideoClip`), so the inspector treats it as an image, but `is_image_path`
 /// excludes `.gif`, so admitting it here is what gives an animated GIF a
-/// first-frame poster thumbnail instead of a bare glyph. The baked blob is not
-/// matched by extension — it is `{asset_id}.bin` and is caught by the
-/// `VideoClip` kind check above.
+/// first-frame poster thumbnail instead of a bare glyph. Baked `.acaciadata`
+/// output is not matched by extension and is caught by the `VideoClip` kind
+/// check above.
 pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
     if kind == "VideoClip" {
         return true;
@@ -365,9 +365,8 @@ mod tests {
     #[test]
     fn is_video_asset_matches_kind_and_container_extensions() {
         assert!(is_video_asset("VideoClip", "videos/intro.avi"));
-        // The baked blob is `{asset_id}.bin`, admitted via the VideoClip kind
-        // (never by extension — `.bin`/`.avid` are not video extensions).
-        assert!(is_video_asset("VideoClip", "videos/intro.bin"));
+        // Baked output is admitted via the VideoClip kind, never by extension.
+        assert!(is_video_asset("VideoClip", "videos/intro.acaciadata"));
         assert!(is_video_asset("Unknown", "clips/loop.GIF"));
         assert!(is_video_asset("Unknown", "footage/scene.avi"));
         // `.avid` is a phantom: the importer never emits it (the magic `AVID` is

@@ -43,7 +43,7 @@ impl TiledTilesetAssetScope {
 
     pub(crate) fn map(first_gid: u32) -> Self {
         Self {
-            texture_fragment: Some(format!("texture/{first_gid}.tex")),
+            texture_fragment: Some(format!("texture/{first_gid}.acaciadata")),
             atlas_fragment: format!("atlas/{first_gid}.acaciadata"),
             tileset_fragment: format!("tileset/{first_gid}.acaciadata"),
             sprite_fragment_prefix: format!("sprite/{first_gid}"),
@@ -103,15 +103,15 @@ pub(crate) fn emit_tiled_tileset_assets(
         .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
     let ids = asset_ids(ctx, scope)?;
-    let cache_bin = ctx.output_path(ctx.asset_id());
-    let cache_parent = Path::new(&cache_bin)
+    let primary_output = ctx.output_path(ctx.asset_id());
+    let output_dir = Path::new(&primary_output)
         .parent()
         .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
-    fs::create_dir_all(cache_parent)?;
+    fs::create_dir_all(output_dir)?;
 
     let texture_output = emit_texture(
+        ctx,
         &ids,
-        cache_parent,
         rgba.into_raw(),
         image_width,
         image_height,
@@ -134,13 +134,12 @@ pub(crate) fn emit_tiled_tileset_assets(
         [image_width, image_height],
         &emissions,
         &common,
-        cache_parent,
     )?;
 
     let tileset_output = emit_tileset(
+        ctx,
         &tileset,
         &ids,
-        cache_parent,
         build_stored_tileset(&tileset, ids.atlas_id),
     )?;
 
@@ -175,8 +174,8 @@ fn asset_ids(
 }
 
 fn emit_texture(
+    ctx: &ImportExecuteRequest,
     ids: &AssetIds,
-    cache_parent: &Path,
     rgba_bytes: Vec<u8>,
     width: u32,
     height: u32,
@@ -198,7 +197,7 @@ fn emit_texture(
     )
     .map_err(AssetRegistryError::Import)?;
 
-    let output_path = cache_parent.join(format!("{}.tex", ids.texture_id));
+    let output_path = ctx.output_path(ids.texture_id);
     let mut data = Vec::new();
     data.extend_from_slice(ATEX_MAGIC);
     data.extend_from_slice(&ATEX_V1.to_le_bytes());
@@ -213,7 +212,7 @@ fn emit_texture(
         asset_id: ids.texture_id,
         subasset: ids.texture_fragment.clone(),
         type_name: "Texture".to_string(),
-        output_path: output_path.to_string_lossy().to_string(),
+        output_path,
         dependencies: Vec::new(),
     })
 }
@@ -257,7 +256,6 @@ fn emit_sprite_outputs(
     image_size: [u32; 2],
     emissions: &[SpriteEmission],
     common: &StoredSpriteCommon,
-    cache_parent: &Path,
 ) -> Result<Vec<ImportOutput>, AssetRegistryError> {
     let [width, height] = image_size;
     let mut outputs = Vec::with_capacity(emissions.len() + 1);
@@ -294,14 +292,14 @@ fn emit_sprite_outputs(
                 emission.name
             ))
         })?;
-        let output_path = cache_parent.join(format!("{sprite_id}.acaciadata"));
+        let output_path = ctx.output_path(sprite_id);
         fs::write(&output_path, &serialized)?;
 
         outputs.push(ImportOutput {
             asset_id: sprite_id,
             subasset: Some(fragment),
             type_name: "Sprite".to_string(),
-            output_path: output_path.to_string_lossy().to_string(),
+            output_path,
             dependencies: vec![ids.atlas_id],
         });
         atlas_entries.push(StoredAtlasEntry {
@@ -324,13 +322,13 @@ fn emit_sprite_outputs(
     let serialized = encode_stored(&atlas).map_err(|error| {
         AssetRegistryError::Import(format!("failed to serialize atlas: {error}"))
     })?;
-    let output_path = cache_parent.join(format!("{}.acaciadata", ids.atlas_id));
+    let output_path = ctx.output_path(ids.atlas_id);
     fs::write(&output_path, &serialized)?;
     outputs.push(ImportOutput {
         asset_id: ids.atlas_id,
         subasset: Some(ids.atlas_fragment.clone()),
         type_name: "TextureAtlas".to_string(),
-        output_path: output_path.to_string_lossy().to_string(),
+        output_path,
         dependencies: vec![ids.texture_id],
     });
 
@@ -338,9 +336,9 @@ fn emit_sprite_outputs(
 }
 
 fn emit_tileset(
+    ctx: &ImportExecuteRequest,
     tileset: &TiledTileset,
     ids: &AssetIds,
-    cache_parent: &Path,
     stored: StoredTileset,
 ) -> Result<ImportOutput, AssetRegistryError> {
     let serialized = encode_stored(&stored).map_err(|error| {
@@ -349,14 +347,14 @@ fn emit_tileset(
             tileset.name
         ))
     })?;
-    let output_path = cache_parent.join(format!("{}.acaciadata", ids.tileset_id));
+    let output_path = ctx.output_path(ids.tileset_id);
     fs::write(&output_path, &serialized)?;
 
     Ok(ImportOutput {
         asset_id: ids.tileset_id,
         subasset: Some(ids.tileset_fragment.clone()),
         type_name: "Tileset".to_string(),
-        output_path: output_path.to_string_lossy().to_string(),
+        output_path,
         dependencies: vec![ids.atlas_id],
     })
 }

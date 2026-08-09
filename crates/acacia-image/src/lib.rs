@@ -182,9 +182,9 @@ fn mip_extent(width: u32, height: u32, level: u32) -> (u32, u32) {
 // ImageLoader
 // ---------------------------------------------------------------------------
 
-/// Loads an `Image` according to its exact registered extension. Engine-native
-/// `.tex` assets contain ATEX data; source image formats are normalized to
-/// RGBA8.
+/// Loads an `Image` according to its exact registered extension. Baked
+/// `.acaciadata` assets contain ATEX data; source image formats are normalized
+/// to RGBA8.
 pub struct ImageLoader;
 
 impl AssetLoader for ImageLoader {
@@ -193,7 +193,7 @@ impl AssetLoader for ImageLoader {
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Image, AssetError> {
         let extension = ctx.extension.clone();
         match extension.as_deref() {
-            Some("tex") => load_atex(bytes),
+            Some("acaciadata") => load_atex(bytes),
             Some(extension @ ("png" | "jpg" | "jpeg" | "bmp" | "tga" | "gif")) => {
                 load_loose(bytes, ctx, extension)
             }
@@ -208,7 +208,7 @@ impl AssetLoader for ImageLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["tex", "png", "jpg", "jpeg", "bmp", "tga", "gif"]
+        &["acaciadata", "png", "jpg", "jpeg", "bmp", "tga", "gif"]
     }
 }
 
@@ -476,11 +476,12 @@ mod tests {
     }
 
     #[test]
-    fn image_loader_extensions() {
+    fn image_loader_registers_baked_and_authored_image_extensions() {
         let loader = ImageLoader;
-        assert!(loader.extensions().contains(&"tex"));
-        assert!(loader.extensions().contains(&"png"));
-        assert!(loader.extensions().contains(&"jpg"));
+        assert_eq!(
+            loader.extensions(),
+            &["acaciadata", "png", "jpg", "jpeg", "bmp", "tga", "gif"]
+        );
     }
 
     #[test]
@@ -494,10 +495,10 @@ mod tests {
 
     #[test]
     fn image_loader_rejects_source_bytes_for_native_texture_extension() {
-        let mut ctx = load_context("tex");
+        let mut ctx = load_context("acaciadata");
         let error = ImageLoader
             .load(b"\x89PNG\r\n\x1a\n", &mut ctx)
-            .expect_err(".tex must only decode ATEX");
+            .expect_err("baked textures must only decode ATEX");
         assert!(error.to_string().contains("ATEX"));
     }
 
@@ -524,7 +525,7 @@ mod tests {
         bytes.extend_from_slice(&[128u8; 4]);
 
         let loader = ImageLoader;
-        let mut ctx = load_context("tex");
+        let mut ctx = load_context("acaciadata");
         let img = loader.load(&bytes, &mut ctx).expect("should decode ATEX");
         assert_eq!(img.width, 2);
         assert_eq!(img.height, 2);
@@ -547,7 +548,7 @@ mod tests {
         bytes.extend_from_slice(&[0u8; 16]);
 
         let loader = ImageLoader;
-        let mut ctx = load_context("tex");
+        let mut ctx = load_context("acaciadata");
         let img = loader.load(&bytes, &mut ctx).expect("should decode ATEX");
         assert_eq!(img.format, ImageFormat::Bc7);
         assert_eq!(img.expected_data_len(), 16);
@@ -567,7 +568,7 @@ mod tests {
         bytes.extend_from_slice(&[0u8; 15]);
 
         let loader = ImageLoader;
-        let mut ctx = load_context("tex");
+        let mut ctx = load_context("acaciadata");
         let result = loader.load(&bytes, &mut ctx);
         assert!(result.is_err());
     }
@@ -579,7 +580,7 @@ mod tests {
         bytes[..4].copy_from_slice(ATEX_MAGIC);
         bytes[4..8].copy_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());
 
-        let mut ctx = load_context("tex");
+        let mut ctx = load_context("acaciadata");
         let err = ImageLoader
             .load(&bytes, &mut ctx)
             .expect_err("unsupported ATEX versions must be rejected");

@@ -370,7 +370,7 @@ fn install_graph_outputs(
         let fragment = format!("graph/{}", auxiliary.name);
         let asset_id = ctx.subasset_id(&fragment)?;
         // Cache artifacts are addressed by asset id, not by source fragment.
-        // Keeping every Graph subasset at the standard `<id>.bin` location
+        // Keeping every Graph subasset at the standard `<id>.acaciadata` location
         // makes development loading, packing, and hot-reload lookup use the
         // same path contract as all other imported assets.
         let final_path = PathBuf::from(ctx.output_path(asset_id));

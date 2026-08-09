@@ -15,9 +15,9 @@ use acacia_import_support::compression::{
     bake_atex_texture, target_texture_format, AtexBakeOptions, InputColorSpace,
 };
 
-/// The sub-asset fragment extension a baked texture uses (`texture/{i}.tex`),
-/// matching the standalone image importer's `.tex` ATEX output.
-const ATEX_EXTENSION: &str = "tex";
+/// The sub-asset fragment extension a baked texture uses
+/// (`texture/{i}.acaciadata`), matching standalone ATEX output.
+const ATEX_EXTENSION: &str = "acaciadata";
 
 /// Encodes embedded model textures into ATEX containers, tuned to a platform
 /// target so the output matches a standalone image import.
@@ -165,7 +165,7 @@ mod tests {
             target.clone(),
         );
         let result = importer.execute(&ctx).expect("standalone import");
-        let bytes = fs::read(&result.outputs[0].output_path).expect("read standalone .tex");
+        let bytes = fs::read(&result.outputs[0].output_path).expect("read standalone ATEX");
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -188,7 +188,7 @@ mod tests {
         let png = varied_png(8, 8);
 
         let embedded = encode(&png, &target, ColorSpace::Srgb);
-        assert_eq!(embedded.extension, "tex");
+        assert_eq!(embedded.extension, "acaciadata");
 
         // Byte-identical to a loose image import of the same pixels: both paths
         // funnel through the shared `bake_atex_texture`.
@@ -198,7 +198,7 @@ mod tests {
         // The bytes are a valid ATEX container the runtime image loader reads,
         // compressed to the target's codec.
         let mut load_ctx = LoadContext::new(AssetId::new());
-        load_ctx.extension = Some("tex".to_string());
+        load_ctx.extension = Some("acaciadata".to_string());
         let image = ImageLoader
             .load(&embedded.bytes, &mut load_ctx)
             .expect("embedded texture loads as ATEX");

@@ -5,9 +5,11 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
+pub const SHADER_IMPORTER_ALGORITHM: &str = "wgsl-text-acaciadata";
+
 /// Importer for WGSL shader files.
 ///
-/// Copies `.wgsl` source files to the cache with a `.shader` extension.
+/// Copies `.wgsl` source files to the cache as baked `.acaciadata` output.
 /// The cached source is a build input only: `acacia build` composes it into the
 /// selected backend library and replaces runtime roots with baked shader assets.
 pub struct ShaderImporter;
@@ -16,7 +18,7 @@ impl Importer for ShaderImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "shader",
-            "v1",
+            SHADER_IMPORTER_ALGORITHM,
             "acacia-render",
             ["wgsl"],
             ImportStage::Source,
@@ -49,21 +51,17 @@ impl Importer for ShaderImporter {
             ));
         }
 
-        // Compose the target cache directory from `ctx.cache_path` and
-        // swap the default `.bin` extension for `.shader`.
-        let cache_bin = ctx.output_path(ctx.asset_id());
-        let cache_bin_path = Path::new(&cache_bin);
-        let cache_parent = cache_bin_path
+        let output_path = ctx.output_path(ctx.asset_id());
+        let cache_parent = Path::new(&output_path)
             .parent()
             .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
-        let output_path = cache_parent.join(format!("{}.shader", ctx.asset_id()));
         fs::create_dir_all(cache_parent)?;
         fs::write(&output_path, source_text.as_bytes())?;
 
         Ok(ImportResult::single(
             ctx.asset_id(),
             "Shader",
-            output_path.to_string_lossy().to_string(),
+            output_path,
             ctx.asset_dependencies()
                 .iter()
                 .map(acacia_asset::ImportAssetDependency::asset_id)
@@ -109,7 +107,7 @@ mod tests {
 
         let result = ShaderImporter.execute(&ctx).expect("import should succeed");
 
-        assert!(result.outputs[0].output_path.ends_with(".shader"));
+        assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
         let cached = fs::read_to_string(&result.outputs[0].output_path).expect("read cached file");
         assert_eq!(cached, shader_src);
 

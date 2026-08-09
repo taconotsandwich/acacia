@@ -112,10 +112,10 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         result
             .outputs
             .iter()
-            .find(|output| output.subasset.as_deref() == Some("texture/1.tex"))
-            .expect("texture/1.tex")
+            .find(|output| { output.subasset.as_deref() == Some("texture/1.acaciadata") })
+            .expect("texture/1.acaciadata")
             .asset_id,
-        ctx.subasset_id("texture/1.tex").unwrap()
+        ctx.subasset_id("texture/1.acaciadata").unwrap()
     );
     let tileset_output = result
         .outputs

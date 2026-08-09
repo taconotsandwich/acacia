@@ -160,7 +160,7 @@ Connections:  {
         let result = FbxImporter::default().execute(&ctx).expect("import fbx");
         let output = &result.outputs[0];
         assert!(Path::new(&output.output_path).exists());
-        assert!(output.output_path.ends_with(".bin"));
+        assert!(output.output_path.ends_with(".acaciadata"));
         assert!(output.dependencies.is_empty());
 
         let bytes = fs::read(&output.output_path).expect("read cached mesh");

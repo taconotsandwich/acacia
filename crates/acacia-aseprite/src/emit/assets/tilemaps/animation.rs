@@ -1,7 +1,7 @@
 use acacia_animation2d::PlaybackDirection;
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
-use acacia_import_support::sprite_emit::{cache_path_for_subasset, encode_stored};
+use acacia_import_support::sprite_emit::encode_stored;
 use acacia_tilemap::{StoredTilemapAnimationClip, StoredTilemapAnimationFrame};
 
 use super::super::{map_direction, write_file};
@@ -104,7 +104,7 @@ fn write_tilemap_animation(
         ))
     })?;
     let asset_id = derived_asset_id(ctx, fragment)?;
-    let path = cache_path_for_subasset(ctx, asset_id, "acaciadata");
+    let path = ctx.output_path(asset_id);
     write_file(&path, &bytes)?;
     Ok(ImportOutput {
         asset_id,
