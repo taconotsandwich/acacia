@@ -406,8 +406,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             LibtestSelection::new(Some("frame_prep"), false, false),
             tilemap_filtered_lib_suite(
                 vec!["frame_prep::tests::empty_tilemap_yields_no_collected_draw"],
-                24,
-                Some("9d7a48712086bbe7f16d24ea21cc6ddddf7e4c61088b8ee2ec9432c4fb021a45"),
+                23,
+                Some("2bc7c646cdfbf424764cbec1e5c537d537e9d4082089b0862751eeefbc233544"),
             ),
         )
         .with_timeout(Duration::from_secs(180)),

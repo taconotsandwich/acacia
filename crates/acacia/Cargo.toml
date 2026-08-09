@@ -15,7 +15,10 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-input = { path = "../acacia-input", default-features = false }
 acacia-light2d = { path = "../acacia-light2d" }
 acacia-light3d = { path = "../acacia-light3d" }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["lz4", "zstd"] }
+# No codec features here. acacia-runtime's `content-lz4`/`content-zstd` select
+# exactly the one decoder a build packs with, and `none` selects neither; naming
+# a codec on this edge unions it back in for every facade game and defeats that.
+acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 acacia-physics2d = { path = "../acacia-physics2d" }

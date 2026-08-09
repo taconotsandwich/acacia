@@ -47,6 +47,49 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
         !project_path.join("game-scripts/target").exists(),
         "the scaffold must not copy a plugin crate's build directory"
     );
+
+    assert!(
+        project_path.join(".acacia/imports/assets.registry").is_file(),
+        "a scaffolded project must inherit the sample's import store"
+    );
+}
+
+#[test]
+fn template_rust_minimal_plugin_links_into_the_embedded_host() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_path = dir.path().join("template-rust-crate-type");
+
+    create_project(
+        &project_path,
+        "template-rust-crate-type",
+        ScaffoldOptions {
+            template_id: "rust-minimal".to_string(),
+            skip_git_init: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    let crate_manifest = toml::from_str::<toml::Value>(
+        &std::fs::read_to_string(project_path.join("game-scripts/Cargo.toml")).unwrap(),
+    )
+    .unwrap();
+    let crate_types = crate_manifest["lib"]["crate-type"]
+        .as_array()
+        .expect("the plugin crate must declare its crate types")
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect::<Vec<_>>();
+
+    assert!(
+        crate_types.contains(&"cdylib"),
+        "a dev/editor build loads the plugin as a dynamic library: {crate_types:?}"
+    );
+    assert!(
+        crate_types.contains(&"rlib"),
+        "a release build reaches the plugin through `extern crate`, which a \
+         cdylib alone cannot satisfy: {crate_types:?}"
+    );
 }
 
 #[test]
