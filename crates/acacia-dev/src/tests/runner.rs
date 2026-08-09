@@ -604,7 +604,7 @@ fn coreclr_steps_are_process_isolated() {
 fn gpu_subtiers_match_combined_gpu_tier() {
     assert_eq!(gpu_runtime_steps().len(), 1);
     assert_eq!(gpu_readback_steps().len(), 2);
-    assert_eq!(gpu_shell_steps().len(), 1);
+    assert_eq!(gpu_shell_steps().len(), 2);
 
     let expected = [
         gpu_runtime_steps(),

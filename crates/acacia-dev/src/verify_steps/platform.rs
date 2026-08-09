@@ -132,7 +132,8 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
 }
 
 pub(crate) fn gpu_shell_steps() -> Vec<Step> {
-    vec![required_libtest_step(
+    vec![
+        required_libtest_step(
         "gpu.shell-viewport-model",
         "shell viewport model tests",
         vec![
@@ -175,25 +176,47 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "viewport::presentation_tests::resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive",
                 "viewport::world_loading::canonical_fragment_tests::animation::canonical_fragment_hydrates_and_refreshes_animation_subassets",
                 "viewport::world_loading::canonical_fragment_tests::canonical_fragment_instance_hydrates_every_member_mesh_and_material",
-                "viewport_world::app::tests::editor_viewport_registers_imported_animation_components",
-                "viewport_world::app::tests::editor_viewport_app_registers_ui_preview_path",
-                "viewport_world::app::tests::editor_viewport_renders_ui_after_2d_world_before_composite",
-                "viewport_world::app::tests::editor_viewport_installs_video_ui_and_orders_overlays",
-                "viewport_world::app::tests::hydrates_ui_document_assets_from_html_bytes",
-                "viewport_world::app::tests::source_ui_document_replaces_loaded_catalog_handle",
-                "viewport_world::app::tests::styled_ui_canvas_produces_overlay_draw_entries",
-                "viewport_world::app::tests::styled_screen_camera_ui_canvas_produces_camera_draw_entries",
-                "viewport_world::app::tests::editor_viewport_registers_render2d_authored_constructor",
-                "viewport_world::app::tests::game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing",
             ]
+        )],
         )
-        ],
-    )
-    .requiring_host(HostPlatform::UnixDesktop)
-    // 966s observed on the software adapter while sharing the host with the
-    // rest of the tier; leave headroom for scheduling jitter.
-    .with_timeout(Duration::from_secs(1_800))
-    .no_cache()]
+        .requiring_host(HostPlatform::UnixDesktop)
+        // 966s observed on the software adapter while sharing the host with the
+        // rest of the tier; leave headroom for scheduling jitter.
+        .with_timeout(Duration::from_secs(1_800))
+        .no_cache(),
+        required_libtest_step(
+            "gpu.host-viewport-model",
+            "host viewport model tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-host",
+                "--lib",
+                "--",
+            ],
+            RequiredCapabilityKind::GpuAdapter,
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-editor-host",
+                CargoTestTarget::Lib,
+                vec![
+                    "viewport_world::app::tests::editor_viewport_registers_imported_animation_components",
+                    "viewport_world::app::tests::editor_viewport_app_registers_ui_preview_path",
+                    "viewport_world::app::tests::editor_viewport_renders_ui_after_2d_world_before_composite",
+                    "viewport_world::app::tests::editor_viewport_installs_video_ui_and_orders_overlays",
+                    "viewport_world::app::tests::hydrates_ui_document_assets_from_html_bytes",
+                    "viewport_world::app::tests::source_ui_document_replaces_loaded_catalog_handle",
+                    "viewport_world::app::tests::styled_ui_canvas_produces_overlay_draw_entries",
+                    "viewport_world::app::tests::styled_screen_camera_ui_canvas_produces_camera_draw_entries",
+                    "viewport_world::app::tests::editor_viewport_registers_render2d_authored_constructor",
+                    "viewport_world::app::tests::game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing",
+                ]
+            )],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(600))
+        .no_cache(),
+    ]
 }
 
 pub(crate) fn ui_linux_steps() -> Vec<Step> {

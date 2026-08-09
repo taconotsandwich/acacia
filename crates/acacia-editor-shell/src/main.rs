@@ -26,7 +26,7 @@ mod viewport_contract;
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
 ))]
-mod viewport_world;
+pub(crate) use acacia_editor_host::viewport_world;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 slint::include_modules!();

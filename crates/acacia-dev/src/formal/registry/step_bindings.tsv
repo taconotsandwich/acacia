@@ -76,6 +76,7 @@ gpu.light2d-plugin	formal.gpu.light2d-plugin
 gpu.shell-model-thumbnails	formal.gpu.shell-model-thumbnails
 gpu.scripting-ffi-readback	formal.gpu.scripting-ffi-readback
 gpu.shell-viewport-model	formal.gpu.shell-viewport-model
+gpu.host-viewport-model	formal.gpu.host-viewport-model
 dogfood.backend-conformance	formal.dogfood.backend-conformance
 coreclr.runtime-api-probe	formal.coreclr.runtime-api-probe
 isolation.node-featureless-tests	formal.isolation.node-featureless-tests

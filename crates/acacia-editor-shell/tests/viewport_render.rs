@@ -10,9 +10,7 @@
 
 // The binary drives the full camera (pan/look/fly/frame via input callbacks);
 // this test only exercises orbit/zoom, so allow the rest to read as unused here.
-#[allow(dead_code)]
-#[path = "../src/viewport_world.rs"]
-mod viewport_world;
+use acacia_editor_host::viewport_world;
 
 #[allow(dead_code)]
 #[path = "../src/viewport_contract.rs"]

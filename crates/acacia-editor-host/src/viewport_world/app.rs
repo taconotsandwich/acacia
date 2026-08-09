@@ -18,7 +18,7 @@ use super::video;
 use super::{pipeline, render3d};
 
 #[cfg(feature = "editor-package-acacia-rendering")]
-pub(crate) fn create_editor_gpu() -> Result<GpuDevice, acacia_gpu::GpuError> {
+pub fn create_editor_gpu() -> Result<GpuDevice, acacia_gpu::GpuError> {
     let config = acacia_gpu::adapter::graphics_config_from_adapter_env()?;
     let device = GpuDevice::new_with_backend_factory(
         None,
@@ -34,8 +34,8 @@ pub fn build_editor_viewport_app() -> App {
     build_editor_viewport_app_with_gpu(shared_test_gpu())
 }
 
-#[cfg(test)]
-pub(crate) fn shared_test_gpu() -> Option<GpuDevice> {
+#[cfg(any(test, feature = "test-support"))]
+pub fn shared_test_gpu() -> Option<GpuDevice> {
     static GPU: acacia_gpu_test_support::GpuTestHarness =
         acacia_gpu_test_support::GpuTestHarness::new();
     GPU.get_or_probe(create_editor_gpu)

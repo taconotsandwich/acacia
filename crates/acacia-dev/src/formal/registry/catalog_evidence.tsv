@@ -76,6 +76,7 @@ formal.gpu.light2d-plugin	gpu	headless
 formal.gpu.shell-model-thumbnails	gpu	unix-desktop
 formal.gpu.scripting-ffi-readback	gpu	headless
 formal.gpu.shell-viewport-model	gpu	unix-desktop
+formal.gpu.host-viewport-model	gpu	unix-desktop
 formal.dogfood.backend-conformance	dogfood	linux-x86_64
 formal.coreclr.runtime-api-probe	coreclr	unix-desktop
 formal.isolation.node-featureless-tests	isolation	headless

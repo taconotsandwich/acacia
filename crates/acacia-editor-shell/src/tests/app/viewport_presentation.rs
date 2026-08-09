@@ -1,6 +1,6 @@
 #[test]
 fn editor_viewports_use_the_explicit_wgpu_rhi_context() {
-    let editor_gpu = include_str!("../../viewport_world/app.rs");
+    let editor_gpu = include_str!("../../../../acacia-editor-host/src/viewport_world/app.rs");
     let startup = include_str!("../../app/viewport_startup.rs");
 
     assert!(editor_gpu.contains("GpuDevice::new_with_backend_factory"));
