@@ -54,13 +54,13 @@ mod picking2d_geometry;
 #[path = "viewport/picking3d.rs"]
 mod picking3d;
 #[path = "viewport/presentation.rs"]
-mod presentation;
+pub(crate) mod presentation;
 #[path = "viewport/profiler.rs"]
 mod profiler;
 #[path = "viewport/readback.rs"]
 mod readback;
 #[path = "viewport/rendering.rs"]
-mod rendering;
+pub(crate) mod rendering;
 #[path = "viewport/screen_camera_preview.rs"]
 mod screen_camera_preview;
 #[path = "viewport/selection.rs"]

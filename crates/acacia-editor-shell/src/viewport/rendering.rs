@@ -1,10 +1,15 @@
 use acacia_ecs::GlobalTransform3D;
+use acacia_editor::viewport::{
+    ViewportOverlayPlane, ViewportPresentationSurface, ViewportReadiness, ViewportSurfaceKind,
+    ViewportTextureId,
+};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::MeshRenderer3D;
 use acacia_render3d::{Camera3D, Projection};
 
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
+use super::presentation::readback_presentation;
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
 use crate::viewport_contract::ViewportPresentation;
@@ -14,6 +19,27 @@ enum SurfaceUpdate {
     Rendered,
     Unavailable,
     FrozenAfterDeviceLoss,
+}
+
+pub type PreparedViewportFrame<'frame> =
+    (ViewportPresentationSurface, &'frame [u8], Option<Vec<u8>>);
+
+pub(crate) fn render_presented(renderer: &mut ViewportRenderer) -> Option<ViewportPresentation> {
+    render_presented_with_surface(renderer, ViewportSurfaceKind::EditorWorld)
+}
+
+pub(crate) fn render_runtime_presented(
+    renderer: &mut ViewportRenderer,
+) -> Option<ViewportPresentation> {
+    render_presented_with_surface(renderer, ViewportSurfaceKind::RuntimeGameView)
+}
+
+fn render_presented_with_surface(
+    renderer: &mut ViewportRenderer,
+    surface: ViewportSurfaceKind,
+) -> Option<ViewportPresentation> {
+    let (surface, frame, overlay) = renderer.presentation_frame(Some(surface))?;
+    Some(readback_presentation(surface, frame, overlay))
 }
 
 impl ViewportRenderer {
@@ -29,28 +55,57 @@ impl ViewportRenderer {
         self.render_capture_with_surface(RenderSurface::Runtime)
     }
 
-    pub fn render_presented(&mut self) -> Option<ViewportPresentation> {
-        self.render_presented_with_surface(RenderSurface::Editor)
-    }
-
-    pub fn render_runtime_presented(&mut self) -> Option<ViewportPresentation> {
-        self.render_presented_with_surface(RenderSurface::Runtime)
-    }
-
-    fn render_presented_with_surface(
+    pub fn presentation_frame(
         &mut self,
-        surface: RenderSurface,
-    ) -> Option<ViewportPresentation> {
-        match self.update_surface(surface) {
-            SurfaceUpdate::Rendered => {
-                if self.advance_surface_readback() {
-                    self.completed_readbacks += 1;
+        surface: Option<ViewportSurfaceKind>,
+    ) -> Option<PreparedViewportFrame<'_>> {
+        if let Some(surface) = surface {
+            let surface = match surface {
+                ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
+                ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
+            };
+            match self.update_surface(surface) {
+                SurfaceUpdate::Rendered => {
+                    if self.advance_surface_readback() {
+                        self.completed_readbacks += 1;
+                    }
                 }
-                Some(self.readback_presentation())
+                SurfaceUpdate::FrozenAfterDeviceLoss => {}
+                SurfaceUpdate::Unavailable => return None,
             }
-            SurfaceUpdate::FrozenAfterDeviceLoss => Some(self.readback_presentation()),
-            SurfaceUpdate::Unavailable => None,
+        } else {
+            self.poll_pending_frame()?;
         }
+
+        let surface = self.presentation_surface();
+        let overlay =
+            (self.current_surface == RenderSurface::Editor).then(|| self.authoring_overlay_frame());
+        Some((surface, &self.last_frame, overlay))
+    }
+
+    fn presentation_surface(&self) -> ViewportPresentationSurface {
+        let (kind, overlay_plane) = match self.current_surface {
+            RenderSurface::Editor => (
+                ViewportSurfaceKind::EditorWorld,
+                ViewportOverlayPlane::Separate,
+            ),
+            RenderSurface::Runtime => (
+                ViewportSurfaceKind::RuntimeGameView,
+                ViewportOverlayPlane::None,
+            ),
+        };
+        ViewportPresentationSurface::cpu_readback(
+            kind,
+            ViewportTextureId::new(self.target.texture.to_bits()),
+            self.width,
+            self.height,
+            self.scale_factor,
+            ViewportReadiness {
+                readback_pending: self.pending_readback.is_some(),
+                completed_readbacks: self.completed_readbacks,
+            },
+            overlay_plane,
+        )
     }
 
     fn render_capture_with_surface(&mut self, surface: RenderSurface) -> Vec<u8> {

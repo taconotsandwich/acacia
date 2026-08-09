@@ -187,24 +187,12 @@ impl ViewportRenderer {
         None
     }
 
-    pub fn poll_pending_presentation(&mut self) -> Option<ViewportPresentation> {
-        None
-    }
-
     pub fn render(&mut self) -> Vec<u8> {
         self.frame.clone()
     }
 
     pub fn render_runtime(&mut self) -> Vec<u8> {
         self.frame.clone()
-    }
-
-    pub fn render_presented(&mut self) -> Option<ViewportPresentation> {
-        None
-    }
-
-    pub fn render_runtime_presented(&mut self) -> Option<ViewportPresentation> {
-        None
     }
 
     pub fn runtime_camera_status(&self) -> String {
@@ -261,6 +249,22 @@ impl ViewportRenderer {
         self.scale_factor = sanitize_scale_factor(scale_factor);
         self.frame = opaque_black(self.width, self.height);
     }
+}
+
+pub(crate) fn poll_pending_presentation(
+    _renderer: &mut ViewportRenderer,
+) -> Option<ViewportPresentation> {
+    None
+}
+
+pub(crate) fn render_presented(_renderer: &mut ViewportRenderer) -> Option<ViewportPresentation> {
+    None
+}
+
+pub(crate) fn render_runtime_presented(
+    _renderer: &mut ViewportRenderer,
+) -> Option<ViewportPresentation> {
+    None
 }
 
 fn opaque_black(width: u32, height: u32) -> Vec<u8> {

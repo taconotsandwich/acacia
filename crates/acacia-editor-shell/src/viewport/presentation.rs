@@ -1,9 +1,6 @@
 use std::time::Duration;
 
-use acacia_editor::viewport::{
-    ViewportOverlayPlane, ViewportPresentationSurface, ViewportReadiness, ViewportSurfaceKind,
-    ViewportTextureId,
-};
+use acacia_editor::viewport::ViewportPresentationSurface;
 use acacia_gpu::GpuDevice;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
@@ -15,6 +12,38 @@ use super::drawing::restore_rgba_rect;
 use super::readback::poll_readback;
 use super::{RenderSurface, ViewportGpuState, ViewportRenderer};
 use crate::viewport_contract::ViewportPresentation;
+
+pub(crate) fn poll_pending_presentation(
+    renderer: &mut ViewportRenderer,
+) -> Option<ViewportPresentation> {
+    let (surface, frame, overlay) = renderer.presentation_frame(None)?;
+    Some(readback_presentation(surface, frame, overlay))
+}
+
+pub(super) fn readback_presentation(
+    surface: ViewportPresentationSurface,
+    frame: &[u8],
+    overlay_frame: Option<Vec<u8>>,
+) -> ViewportPresentation {
+    let pixels =
+        SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(frame, surface.width, surface.height);
+    ViewportPresentation {
+        image: Image::from_rgba8(pixels),
+        overlay: authoring_overlay_image(overlay_frame.as_deref(), surface.width, surface.height),
+        surface,
+    }
+}
+
+fn authoring_overlay_image(frame: Option<&[u8]>, width: u32, height: u32) -> Image {
+    let Some(frame) = frame else {
+        return Image::default();
+    };
+    if !frame.chunks_exact(4).any(|pixel| pixel[3] != 0) {
+        return Image::default();
+    }
+    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(frame, width, height);
+    Image::from_rgba8_premultiplied(buffer)
+}
 
 impl ViewportRenderer {
     /// Whether the viewport still has a usable GPU device. An initially
@@ -48,62 +77,6 @@ impl ViewportRenderer {
         } else {
             None
         }
-    }
-
-    pub fn poll_pending_presentation(&mut self) -> Option<ViewportPresentation> {
-        self.poll_pending_frame()?;
-        Some(self.readback_presentation())
-    }
-
-    pub(super) fn readback_presentation(&self) -> ViewportPresentation {
-        let pixels = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
-            &self.last_frame,
-            self.width,
-            self.height,
-        );
-        ViewportPresentation {
-            surface: self.presentation_surface(),
-            image: Image::from_rgba8(pixels),
-            overlay: self.authoring_overlay_image(),
-        }
-    }
-
-    fn presentation_surface(&self) -> ViewportPresentationSurface {
-        let (kind, overlay_plane) = match self.current_surface {
-            RenderSurface::Editor => (
-                ViewportSurfaceKind::EditorWorld,
-                ViewportOverlayPlane::Separate,
-            ),
-            RenderSurface::Runtime => (
-                ViewportSurfaceKind::RuntimeGameView,
-                ViewportOverlayPlane::None,
-            ),
-        };
-        ViewportPresentationSurface::cpu_readback(
-            kind,
-            ViewportTextureId::new(self.target.texture.to_bits()),
-            self.width,
-            self.height,
-            self.scale_factor,
-            ViewportReadiness {
-                readback_pending: self.pending_readback.is_some(),
-                completed_readbacks: self.completed_readbacks,
-            },
-            overlay_plane,
-        )
-    }
-
-    fn authoring_overlay_image(&self) -> Image {
-        if self.current_surface != RenderSurface::Editor {
-            return Image::default();
-        }
-        let frame = self.authoring_overlay_frame();
-        if !frame.chunks_exact(4).any(|pixel| pixel[3] != 0) {
-            return Image::default();
-        }
-        let buffer =
-            SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&frame, self.width, self.height);
-        Image::from_rgba8_premultiplied(buffer)
     }
 
     pub(super) fn authoring_overlay_frame(&self) -> Vec<u8> {

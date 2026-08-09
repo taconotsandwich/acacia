@@ -10,6 +10,13 @@ use glam::Vec3;
 use slint::Image;
 
 use crate::thumbnails::ThumbnailCache;
+#[cfg(feature = "editor-package-acacia-render3d")]
+use crate::viewport::{
+    presentation::poll_pending_presentation,
+    rendering::{render_presented, render_runtime_presented},
+};
+#[cfg(not(feature = "editor-package-acacia-render3d"))]
+use crate::viewport_base::{poll_pending_presentation, render_presented, render_runtime_presented};
 use crate::viewport_contract::{ViewportPresentation, ViewportRenderer};
 use crate::MainWindow;
 
@@ -254,7 +261,7 @@ fn drive_world_viewport_surface(
         live_frame_available,
     );
     if !should_render {
-        let frame = renderer.poll_pending_presentation().filter(|_| visible);
+        let frame = poll_pending_presentation(renderer).filter(|_| visible);
         return WorldViewportSurfaceTick {
             frame,
             view_mode: None,
@@ -289,7 +296,7 @@ fn drive_world_viewport_surface(
 
     consume_frame_request(frame_requests, drive_continuously);
 
-    let frame = renderer.render_presented();
+    let frame = render_presented(renderer);
     WorldViewportSurfaceTick {
         frame: frame.filter(|_| visible),
         view_mode: Some(renderer.view_mode()),
@@ -370,7 +377,7 @@ fn drive_asset_preview_surface(
     let requested_frames = *frame_requests;
     let should_render = drive_continuously || (visible && (requested_frames > 0 || size_changed));
     if !should_render {
-        let frame = renderer.poll_pending_presentation().filter(|_| visible);
+        let frame = poll_pending_presentation(renderer).filter(|_| visible);
         return AssetPreviewSurfaceTick {
             frame,
             image: None,
@@ -409,9 +416,9 @@ fn drive_asset_preview_surface(
         .as_ref()
         .is_some_and(asset_preview_uses_runtime_surface);
     let frame = if uses_runtime_surface {
-        renderer.render_runtime_presented()
+        render_runtime_presented(renderer)
     } else {
-        renderer.render_presented()
+        render_presented(renderer)
     };
     AssetPreviewSurfaceTick {
         frame: frame.filter(|_| visible),
@@ -459,7 +466,7 @@ fn drive_game_view_surface(
         live_frame_available,
     );
     if !should_render {
-        let frame = renderer.poll_pending_presentation().filter(|_| visible);
+        let frame = poll_pending_presentation(renderer).filter(|_| visible);
         return GameViewSurfaceTick {
             frame,
             camera_status: None,
@@ -488,7 +495,7 @@ fn drive_game_view_surface(
 
     consume_frame_request(frame_requests, drive_continuously);
 
-    let frame = renderer.render_runtime_presented();
+    let frame = render_runtime_presented(renderer);
     GameViewSurfaceTick {
         frame: frame.filter(|_| visible),
         camera_status: Some(renderer.runtime_camera_status()),
