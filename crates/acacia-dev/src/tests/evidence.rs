@@ -543,7 +543,7 @@ fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
     assert!(salt.contains("evidence=libtest-target:"));
     assert_ne!(
         salt,
-        step_with_inventory(vec!["contract::proves_behavior", "contract::proves_more"])
+        step_with_inventory(vec!["contract::proves_more"])
             .fingerprint_salt(step.timeout),
         "changing only the recorded inventory must invalidate cache evidence"
     );
