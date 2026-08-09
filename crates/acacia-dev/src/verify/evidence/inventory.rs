@@ -3,7 +3,6 @@ use std::{collections::BTreeMap, fmt::Write};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-const LIBTEST_DOMAIN: &[u8] = b"acacia-libtest-passed-inventory-v1\0";
 const DOTNET_DOMAIN: &[u8] = b"acacia-dotnet-passed-inventory-v1\0";
 const REVIEW_FORMAT: &str = "acacia-passed-inventory-review-v1";
 
@@ -17,15 +16,15 @@ pub(crate) struct PassedInventoryReview {
 struct LibtestReview {
     format: &'static str,
     kind: &'static str,
-    suite_digests: Vec<LibtestSuiteDigest>,
+    suites: Vec<LibtestSuiteDeclaration>,
     rows: Vec<LibtestRow>,
 }
 
+/// Names a suite the run covered, so a suite that passed nothing still appears.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct LibtestSuiteDigest {
+struct LibtestSuiteDeclaration {
     suite: String,
-    passed_inventory_sha256: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -42,7 +41,7 @@ struct LibtestRow {
 struct LibtestReviewDocument {
     format: String,
     kind: String,
-    suite_digests: Vec<LibtestSuiteDigest>,
+    suites: Vec<LibtestSuiteDeclaration>,
     rows: Vec<LibtestRow>,
 }
 
@@ -68,11 +67,10 @@ impl PassedInventoryReview {
             names.sort();
         }
         suites.sort();
-        let suite_digests = suites
+        let declarations = suites
             .iter()
-            .map(|(suite, names)| LibtestSuiteDigest {
+            .map(|(suite, _)| LibtestSuiteDeclaration {
                 suite: suite.clone(),
-                passed_inventory_sha256: libtest_passed_digest(names),
             })
             .collect();
         let rows = suites
@@ -87,7 +85,7 @@ impl PassedInventoryReview {
         Self::serialize(&LibtestReview {
             format: REVIEW_FORMAT,
             kind: "libtest",
-            suite_digests,
+            suites: declarations,
             rows,
         })
     }
@@ -138,9 +136,9 @@ pub(crate) fn parse_libtest_review(payload: &str) -> Result<BTreeMap<String, Vec
         ));
     }
     let mut suites = document
-        .suite_digests
+        .suites
         .into_iter()
-        .map(|digest| (digest.suite, Vec::new()))
+        .map(|declaration| (declaration.suite, Vec::new()))
         .collect::<BTreeMap<_, Vec<String>>>();
     for row in document.rows {
         let Some(names) = suites.get_mut(&row.suite) else {
@@ -159,17 +157,6 @@ pub(super) fn valid_sha256(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
-pub(crate) fn libtest_passed_digest(names: &[String]) -> String {
-    let mut sorted = names.to_vec();
-    sorted.sort();
-    let mut hasher = Sha256::new();
-    hasher.update(LIBTEST_DOMAIN);
-    for name in sorted {
-        update_field(&mut hasher, name.as_bytes());
-    }
-    finish(hasher)
 }
 
 pub(super) fn dotnet_passed_digest(rows: &[(String, String)]) -> String {
@@ -202,27 +189,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn inventory_digests_are_sorted_framed_and_domain_separated() {
-        let first = vec!["beta".to_string(), "alpha".to_string()];
-        let second = vec!["alpha".to_string(), "beta".to_string()];
-        assert_eq!(
-            libtest_passed_digest(&first),
-            libtest_passed_digest(&second)
-        );
-        assert_ne!(
-            libtest_passed_digest(&["ab".to_string(), "c".to_string()]),
-            libtest_passed_digest(&["a".to_string(), "bc".to_string()])
-        );
-        assert_ne!(
-            libtest_passed_digest(&first),
-            dotnet_passed_digest(&[
-                ("alpha".to_string(), String::new()),
-                ("beta".to_string(), String::new()),
-            ])
-        );
-    }
-
-    #[test]
     fn digest_validation_requires_canonical_lowercase_sha256() {
         assert!(valid_sha256(
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -237,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn libtest_review_is_sorted_and_row_substitution_changes_payload_and_digest() {
+    fn libtest_review_is_sorted_and_row_substitution_changes_payload() {
         let first = PassedInventoryReview::libtest(vec![
             (
                 "suite-b".to_string(),
@@ -264,7 +230,6 @@ mod tests {
 
         let first: serde_json::Value = serde_json::from_str(first.contents()).unwrap();
         let substituted: serde_json::Value = serde_json::from_str(substituted.contents()).unwrap();
-        assert_ne!(first["suiteDigests"], substituted["suiteDigests"]);
         assert_ne!(first["rows"], substituted["rows"]);
     }
 

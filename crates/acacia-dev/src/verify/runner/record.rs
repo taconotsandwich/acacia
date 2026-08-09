@@ -377,7 +377,7 @@ mod tests {
         serde_json::json!({
             "format": "acacia-passed-inventory-review-v1",
             "kind": "libtest",
-            "suiteDigests": [{ "suite": suite, "passedInventorySha256": "" }],
+            "suites": [{ "suite": suite }],
             "rows": names
                 .iter()
                 .map(|name| serde_json::json!({ "suite": suite, "passedName": name }))
@@ -532,9 +532,9 @@ mod tests {
             serde_json::json!({
                 "format": "acacia-passed-inventory-review-v1",
                 "kind": "libtest",
-                "suiteDigests": [
-                    { "suite": "fixture:lib", "passedInventorySha256": "" },
-                    { "suite": "fixture:bin:extra", "passedInventorySha256": "" },
+                "suites": [
+                    { "suite": "fixture:lib" },
+                    { "suite": "fixture:bin:extra" },
                 ],
                 "rows": [{ "suite": "fixture:lib", "passedName": "proves_behavior" }],
             })
